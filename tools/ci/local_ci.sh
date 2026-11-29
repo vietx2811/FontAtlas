@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# CI chạy trên máy Mac của dự án, thay cho GitHub Actions.
+# CI trên máy Mac của dự án. Cổng chính là GitHub Actions (.github/workflows/ci.yml); CI máy bổ sung phần GitHub không làm được (native QA)
+# và hook pre-push đòi CẢ HAI cho dev/mvp, main.
 #
-#   bash tools/ci/local_ci.sh [ref] [--no-qa] [--qa-only] [--no-cache] [--print-keys] [--no-wait] [--priority]
+#   bash tools/ci/local_ci.sh [ref] [--full] [--no-qa] [--qa-only] [--no-cache] [--print-keys] [--no-wait] [--priority]
 #   bash tools/ci/local_ci.sh --status
 #
-# - ref mặc định là dev/mvp. Kiểm đúng commit đã commit (checkout sạch trong ~/.fontatlas-ci/worktree),
+# - ref mặc định là dev/mvp. Kiểm đúng commit đã commit (checkout sạch trong ~/.fontatlas-ci/worktree-shared),
 #   không bao giờ kiểm cây đang sửa dở.
-# - Các bước: npm ci + vite build, tsc, vitest, cargo test --workspace (sinh lại bindings và bắt lệch),
-#   clippy -D warnings, QA trên app native thật (bản debug, dữ liệu tạm).
+# - Chế độ light (MẶC ĐỊNH): npm ci + vite build, tsc, vitest, notices, qa-prep-test, tauri debug build, QA trên app native thật
+#   (bản debug, dữ liệu tạm). KHÔNG chạy cargo test, bindings-drift, clippy: ci.yml trên GitHub đã chạy (ubuntu, macOS, Windows).
+# - --full: hành vi cũ, thêm cargo test --workspace (sinh lại bindings và bắt lệch) và clippy -D warnings. Dùng khi phát hành hoặc không có GitHub.
+# - Rust build vào cache dùng chung CARGO_TARGET_DIR=$FONTATLAS_CARGO_TARGET (mặc định ~/.fontatlas-ci/cargo-target-shared).
+#   Cấu hình riêng của máy (không commit): ~/.fontatlas-ci/env, được nạp nếu có và chưa đặt FONTATLAS_CI_HOME; đặt ở đó các ổ đĩa muốn dùng.
+#   Bundle debug được chép về thư mục riêng của CI (UX/src-tauri/target của checkout CI là symlink tới đó; FONTATLAS_CI_BUNDLE_HOME để đổi)
+#   và kiểm là đúng do checkout CI build, vì phiên khác có thể ghi đè bundle trong cache dùng chung.
 # - Kết quả: ~/.fontatlas-ci/runs/<sha>/ (log từng bước + summary.json) và git note ở refs/notes/ci.
 #   Hook pre-push (tools/ci/install_hook.sh) đọc note này để chặn push dev/mvp và main chưa xanh.
 # - Hàng đợi FIFO (mặc định --wait): mỗi lần chạy lấy một vé ~/.fontatlas-ci/queue/<Q|P><thời gian>-<pid>-<ref>, chỉ chạy khi vé đứng đầu
@@ -23,11 +29,13 @@
 # - Không đụng thư viện thật: QA dùng FONTATLAS_DATA_DIR tạm, chỉ chạy bản debug.
 set -uo pipefail
 
-REF="dev/mvp"; QA=1; WAIT=1; PRIO=0; STATUS=0; QAONLY=0; CACHE=1; PRINTKEYS=0; CANCEL=""; EXPECT=""
+REF="dev/mvp"; MODE=light; QA=1; WAIT=1; PRIO=0; STATUS=0; QAONLY=0; CACHE=1; PRINTKEYS=0; CANCEL=""; EXPECT=""
 for a in "$@"; do
   if [ "$EXPECT" = cancel ]; then CANCEL="$a"; EXPECT=""; continue; fi
   case "$a" in
     --cancel) EXPECT=cancel ;;
+    --full) MODE=full ;;
+    --light) MODE=light ;;
     --no-qa) QA=0 ;;
     --qa-only) QAONLY=1 ;;
     --no-cache) CACHE=0 ;;
@@ -36,11 +44,13 @@ for a in "$@"; do
     --no-wait) WAIT=0 ;;
     --priority) PRIO=1 ;;
     --status) STATUS=1 ;;
-    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
     *) REF="$a" ;;
   esac
 done
 
+# Cấu hình riêng của máy (đường dẫn ổ đĩa…) nằm ngoài repo. Test đặt FONTATLAS_CI_HOME nên không bao giờ nạp nó.
+if [ -z "${FONTATLAS_CI_HOME:-}" ] && [ -f "$HOME/.fontatlas-ci/env" ]; then . "$HOME/.fontatlas-ci/env"; fi
 CI="${FONTATLAS_CI_HOME:-$HOME/.fontatlas-ci}"
 LOCK="$CI/lock"; QUEUE="$CI/queue"
 mkdir -p "$CI/runs" "$QUEUE"
@@ -111,7 +121,7 @@ PY
 fi
 
 REPO="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 2
-WT="$CI/worktree"
+WT="$CI/worktree-shared"   # khác $CI/worktree của bản cũ: nhánh chưa có chế độ light chạy song song không đụng symlink target của nhau
 
 SHA="$(git --git-dir="$REPO" rev-parse --verify "$REF^{commit}")" || { echo "không tìm thấy ref: $REF"; exit 2; }
 TREE="$(git --git-dir="$REPO" rev-parse "$SHA^{tree}")"
@@ -180,16 +190,15 @@ fi
 cd "$WT" || exit 2
 git checkout -q --detach -f "$SHA" || exit 2
 
-# target/ của Rust rất nặng (~30 GB). Đặt nó ở ổ dữ liệu, không ở ổ hệ thống:
-# UX/src-tauri/target là symlink tới $FONTATLAS_CI_TARGET (mặc định ổ VXData nếu có).
-CI_TARGET="${FONTATLAS_CI_TARGET:-}"
-[ -z "$CI_TARGET" ] && [ -d /Volumes/VXData/Users/VietX ] && CI_TARGET="/Volumes/VXData/Users/VietX/.fontatlas-ci/target"
-if [ -n "$CI_TARGET" ] && [ ! -L UX/src-tauri/target ]; then
-  mkdir -p "$CI_TARGET" || exit 2
-  if [ -e UX/src-tauri/target ]; then echo "UX/src-tauri/target vẫn là thư mục thật; xoá nó để chuyển sang $CI_TARGET"; exit 2; fi
-  ln -s "$CI_TARGET" UX/src-tauri/target || exit 2
-fi
-touch "$CI/.metadata_never_index" ${CI_TARGET:+"$CI_TARGET/.metadata_never_index"}   # Spotlight không index target/ và worktree (không đổi cấu hình hệ thống)
+# Cache biên dịch DÙNG CHUNG cho mọi worktree (mỗi target/ riêng nặng 40–150 GB, từng làm đầy ổ dữ liệu).
+CARGO_SHARED="${FONTATLAS_CARGO_TARGET:-$CI/cargo-target-shared}"
+export CARGO_TARGET_DIR="$CARGO_SHARED"
+# UX/src-tauri/target của checkout CI là symlink tới thư mục riêng chỉ chứa bundle debug đã chép về (run.sh đọc bundle ở đó).
+BUNDLE_HOME="${FONTATLAS_CI_BUNDLE_HOME:-$CI/bundle-home}"
+mkdir -p "$CARGO_SHARED" "$BUNDLE_HOME/debug/bundle" || exit 2
+if [ -e UX/src-tauri/target ] && [ ! -L UX/src-tauri/target ]; then echo "UX/src-tauri/target vẫn là thư mục thật; xoá nó để chuyển sang $BUNDLE_HOME"; exit 2; fi
+ln -sfn "$BUNDLE_HOME" UX/src-tauri/target || exit 2   # chỉ đổi symlink, không đụng thư mục target cũ
+touch "$CI/.metadata_never_index" "$CARGO_SHARED/.metadata_never_index" "$BUNDLE_HOME/.metadata_never_index"   # Spotlight không index (không đổi cấu hình hệ thống)
 JOBS=$(( $(sysctl -n hw.ncpu 2>/dev/null || echo 8) * 2 / 3 )); [ $JOBS -ge 1 ] || JOBS=1
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$JOBS}"   # chừa CPU cho máy/worker khác; ghi đè bằng CARGO_BUILD_JOBS
 git clean -ffdxq -e UX/src-tauri/target -e UX/node_modules
@@ -239,7 +248,7 @@ sampler() {
 sampler & SAMPLER_PID=$!
 STEPS=(); FAILED=(); CACHED=()
 mkdir -p "$CI/cache"
-echo "local CI · $SHORT ($REF) · log: $OUT"
+echo "local CI ($MODE) · $SHORT ($REF) · log: $OUT"
 
 # step <tên> <thư mục> <lệnh...>: ghi log, in một dòng kết quả, không dừng cả lượt khi một bước đỏ.
 step() {
@@ -306,7 +315,19 @@ rust_tests() {
   local c; for c in $(doc_crates); do echo "doc-tests (có ví dụ trong doc comment): $c"; cargo test --doc --locked -p "$c" || return 1; done
 }
 
-if [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
+# Chép bundle vừa build từ cache dùng chung về thư mục riêng của CI; đỏ nếu nó đổi trong lúc chép hoặc không do checkout này build.
+fetch_bundle() {
+  local src="$CARGO_TARGET_DIR/debug/bundle/macos/Font Atlas.app" dst="$WT/UX/src-tauri/target/debug/bundle/macos" before
+  before="$(stat -f '%m:%z:%i' "$src/Contents/MacOS/app")" || { echo "không thấy bundle ở $src"; return 1; }
+  rm -rf "${dst:?}/Font Atlas.app"; mkdir -p "$dst" && cp -Rp "$src" "$dst/" || return 1
+  [ "$(stat -f '%m:%z:%i' "$src/Contents/MacOS/app")" = "$before" ] || { echo "bundle trong cache dùng chung đổi khi đang chép"; return 1; }
+  # Binary debug chứa đường dẫn mã nguồn đã build nó.
+  LC_ALL=C grep -a -q -F "$WT/UX/src-tauri" "$dst/Font Atlas.app/Contents/MacOS/app" || { echo "bundle không do checkout CI build (phiên khác ghi đè trong cache dùng chung)"; return 1; }
+}
+
+if [ $MODE = light ]; then
+  for s in cargo-test bindings-drift clippy; do skip "$s" "light: GitHub ci.yml chạy"; done
+elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
   cstep cargo-test "$RUST_KEY" UX/src-tauri rust_tests
   # drift chỉ được SKIP khi cargo-test cũng được lấy từ cache (cùng một đơn vị, xem rust_tests); nếu cargo-test chạy thật thì drift chạy thật.
   if [ "${#CACHED[@]}" -gt 0 ] && printf '%s\n' "${CACHED[@]}" | grep -q '^cargo-test='; then
@@ -329,7 +350,15 @@ elif [ $NOTICES = 0 ]; then
 else
   BKEY="${STAMP%.built-sha}.built-key"   # khoá nội dung của bundle (Rust + frontend, không tính tests/qa)
   APPBIN="$WT/UX/src-tauri/target/debug/bundle/macos/Font Atlas.app/Contents/MacOS/app"
-  build_debug() { cargo tauri build --debug --bundles app && echo "$BUNDLE_KEY" > "$WT/$BKEY" && echo "$SHA" > "$WT/$STAMP"; }
+  build_debug() {
+    local try
+    for try in 1 2; do
+      cargo tauri build --debug --bundles app || return 1
+      if fetch_bundle; then echo "$BUNDLE_KEY" > "$WT/$BKEY" && echo "$SHA" > "$WT/$STAMP"; return; fi
+      echo "thử build lại (lần $try hỏng ở bước chép bundle)"
+    done
+    return 1
+  }
   BUILD_OK=0
   if [ $CACHE = 1 ] && [ -x "$APPBIN" ] && [ "$(cat "$WT/$BKEY" 2>/dev/null)" = "$BUNDLE_KEY" ]; then
     # Cùng nội dung đầu vào ⇒ bundle y hệt: chỉ cập nhật stamp sang SHA này để run.sh chấp nhận.
@@ -365,26 +394,43 @@ tops = collections.Counter(r[2].split(" | ")[0].split(":", 1)[1].split("(")[0] f
 if loads: print("samples=%d max_load=%.1f avg_load=%.1f top=%s" % (len(loads), max(loads), sum(loads) / len(loads), tops.most_common(1)[0][0] if tops else "?"))
 PY2
 )"
-export SAMPLER_STR LOAD_START LOAD_END CACHE_STR
+export SAMPLER_STR LOAD_START LOAD_END CACHE_STR MODE
 python3 - "$OUT/summary.json" "$SHA" "$TREE" "$REF" "$RESULT" "$TOTAL" "$DATE" "$QA" $STEP_STR <<'PY'
 import json, os, sys
 out, sha, tree, ref, result, total, date, qa, *steps = sys.argv[1:]
-json.dump({"sha": sha, "tree": tree, "ref": ref, "result": result, "seconds": int(total), "date": date,
+json.dump({"sha": sha, "tree": tree, "ref": ref, "mode": os.environ.get("MODE"), "result": result, "seconds": int(total), "date": date,
            "qa": qa == "1", "load_start": os.environ.get("LOAD_START"), "load_end": os.environ.get("LOAD_END"), "cached": os.environ.get("CACHE_STR", "").split(), "sampler": os.environ.get("SAMPLER_STR", ""), "steps": [dict(zip(("name", "status", "seconds"), s.split(":"))) for s in steps]},
           open(out, "w"), indent=2)
 PY
 
-# Dòng đầu note là thứ hook pre-push đọc: "<pass|fail> tree=<tree> qa=<0|1>".
+# note_action <dòng đầu note cũ> <mode mới> <qa mới> <result mới> <tree> → "keep" (giữ dòng đầu cũ, ghi thêm dòng phụ) hoặc "replace".
+# Giữ PASS cũ của cùng cây khi lượt mới đỏ hoặc yếu hơn (có QA > không QA; full > light). Note cũ không ghi mode là của lượt đủ (full).
+# Ngoại lệ: lượt --full đỏ thay PASS của lượt light (light không chạy cargo test/clippy).
+note_action() {
+  local old="$1" mode="$2" qa="$3" result="$4" tree="$5" om=full oq=0
+  [ "${old#pass tree=$tree }" != "$old" ] || { echo replace; return; }
+  [[ "$old" == *mode=light* ]] && om=light
+  [[ "$old" == *qa=1* ]] && oq=1
+  if [ "$result" = fail ]; then
+    if [ "$mode" = full ] && [ $om = light ]; then echo replace; else echo keep; fi
+    return
+  fi
+  local orank=$(( oq * 10 + 1 )) nrank=$(( qa * 10 + 1 ))
+  [ $om = full ] && orank=$(( orank + 1 )); [ "$mode" = full ] && nrank=$(( nrank + 1 ))
+  if [ $orank -gt $nrank ]; then echo keep; else echo replace; fi
+}
+
+# Dòng đầu note là thứ hook pre-push đọc: "<pass|fail> tree=<tree> qa=<0|1> mode=<light|full>".
 NOTE_BODY="$DATE $(hostname -s) ${TOTAL}s
 $STEP_STR
 cache: ${CACHE_STR:-none}"
 OLD_NOTE="$(git --git-dir="$REPO" notes --ref=ci show "$SHA" 2>/dev/null | head -1)"
-if [ "$RESULT" = fail ] && [ "${OLD_NOTE#pass tree=$TREE }" != "$OLD_NOTE" ]; then
-  # Chạy lại một cây đã PASS mà đỏ: giữ PASS (hook pre-push đọc dòng đầu), ghi lượt đỏ thành dòng phụ; log ở runs/$SHA.
-  git --git-dir="$REPO" notes --ref=ci append -m "rerun-fail: $DATE ${TOTAL}s (${FAILED[*]}) — giữ PASS cũ, log: runs/$SHA" "$SHA" >/dev/null
-  echo "(giữ note PASS cũ của cây này; lượt đỏ ghi ở dòng phụ + runs/$SHA)"
+if [ "$(note_action "$OLD_NOTE" "$MODE" "$QA" "$RESULT" "$TREE")" = keep ]; then
+  # Hook pre-push đọc dòng đầu: giữ nó, ghi lượt này thành dòng phụ; log ở runs/$SHA.
+  git --git-dir="$REPO" notes --ref=ci append -m "rerun-$RESULT: $DATE ${TOTAL}s mode=$MODE qa=$QA ${FAILED[*]:-} — giữ PASS cũ, log: runs/$SHA" "$SHA" >/dev/null
+  echo "(giữ note PASS cũ của cây này; lượt này ghi ở dòng phụ + runs/$SHA)"
 else
-  git --git-dir="$REPO" notes --ref=ci add -f -m "$RESULT tree=$TREE qa=$QA
+  git --git-dir="$REPO" notes --ref=ci add -f -m "$RESULT tree=$TREE qa=$QA mode=$MODE
 $NOTE_BODY" "$SHA" >/dev/null
 fi
 

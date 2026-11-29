@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn ignores_local_paths_and_lookalikes() {
         assert_eq!(p("/Users/a/Fonts"), None);
-        assert_eq!(p("/Volumes/VXData/Users/VietX/Fonts"), None);
+        assert_eq!(p("/Volumes/Data/Users/u/Fonts"), None);
         assert_eq!(p("/Users/a/Library/Fonts"), None);
         assert_eq!(p("/Users/a/Library/CloudStorage"), None, "thiếu thư mục provider");
         // phải đúng vị trí Library/CloudStorage, không khớp rải rác

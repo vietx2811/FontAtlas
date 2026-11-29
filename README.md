@@ -141,7 +141,7 @@ cd UX && npx tsc --noEmit && npx vitest run
 cd UX/src-tauri && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-`tools/ci/local_ci.sh` runs every check above plus native QA on a debug build.
+GitHub Actions (`.github/workflows/ci.yml`) is the main gate. `tools/ci/local_ci.sh` adds what GitHub cannot do: by default (light mode) it runs the frontend checks, a debug build and native QA on this Mac; `--full` also runs `cargo test` and `clippy` locally. See [`tools/ci/README.md`](tools/ci/README.md).
 
 ## Licenses and credits
 

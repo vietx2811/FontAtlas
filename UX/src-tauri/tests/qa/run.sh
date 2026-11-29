@@ -34,8 +34,9 @@ echo "khoá QA: $LOCK, pid $$ (người giữ trước: ${LAST_HOLDER:-không})"
 release_lock() { [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"; true; }
 trap release_lock EXIT
 # Thư mục tạm của QA (ảnh chụp + dữ liệu, ~40 MB/lượt) đặt ở ổ dữ liệu khi có, không ở ổ hệ thống (đang thiếu chỗ).
+# Đường dẫn riêng của máy không nằm trong repo: đặt FONTATLAS_QA_TMP trong ~/.fontatlas-ci/env (không commit). Không đặt thì dùng TMPDIR.
+if [ -z "${FONTATLAS_CI_HOME:-}" ] && [ -f "$HOME/.fontatlas-ci/env" ]; then . "$HOME/.fontatlas-ci/env"; fi
 QA_BASE="${FONTATLAS_QA_TMP:-}"
-[ -z "$QA_BASE" ] && [ -d /Volumes/VXData/Users/VietX ] && QA_BASE="/Volumes/VXData/Users/VietX/fontatlas-tmp/qa"
 # Dọn đăng ký font còn sót từ lượt QA trước bị ngắt giữa chừng (persistent scope sống qua tiến trình). Chỉ file dưới thư mục QA có qa.js,
 # dưới thư mục QA tạm (QA_BASE) hoặc dưới các thư mục trong FONTATLAS_QA_SWEEP_DIRS (phân cách bằng ':'). Không bao giờ font hệ thống / Fonts.
 sweep_qa_fonts() {

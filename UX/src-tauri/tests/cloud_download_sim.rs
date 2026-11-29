@@ -1,5 +1,5 @@
 //! Điều tra lỗi beta.3 (library trống thoáng qua, sidebar không hiện số ngay, library tự nạp lại): mô phỏng một nguồn cloud
-//! đang tải font bằng thư mục tạm (đặt bằng `FA_SIM_DIR`, nên trỏ vào VXData). KHÔNG chạm thư mục cloud/Library thật.
+//! đang tải font bằng thư mục tạm (đặt bằng `FA_SIM_DIR`, nên trỏ vào ổ dữ liệu). KHÔNG chạm thư mục cloud/Library thật.
 //! Các test in số liệu ra stderr (`--nocapture`); khẳng định chỉ ghi lại hành vi hiện có để làm bằng chứng.
 
 use std::path::{Path, PathBuf};

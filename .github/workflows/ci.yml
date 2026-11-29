@@ -1,6 +1,7 @@
 name: ci
 # Hai tầng: "fast" (ubuntu, mỗi push/PR) và "full" (macOS: workspace đầy đủ + tauri debug build).
-# CI cục bộ (tools/ci/local_ci.sh + hook pre-push) vẫn chạy song song để so kết quả; native QA: xem qa-spike.yml.
+# Đây là cổng chính: hook tools/ci/pre-push đòi workflow `ci` (sự kiện push) xanh trên đúng SHA trước khi vào dev/mvp, main (push lên int/** trước).
+# CI máy (tools/ci/local_ci.sh, chế độ light) bổ sung native QA; xem tools/ci/README.md.
 on:
   push:
     branches: [main, 'dev/**', 'int/**']
