@@ -1,4 +1,7 @@
 {
+  "aiMcpCases": false,
+  "aiMcpOpenOnly": false,
+  "aiMcpRead": true,
   "cloudPreviewDownload": true,
   "cloudWatch": true,
   "embedEnabled": true,

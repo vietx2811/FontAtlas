@@ -1,4 +1,5 @@
 //! DTO của IPC: bản sao trong app crate của mọi kiểu lõi đi qua IPC (crate lõi không phụ thuộc `ts-rs`).
+pub mod ai;
 pub mod activation;
 pub mod analysis;
 pub mod auto;

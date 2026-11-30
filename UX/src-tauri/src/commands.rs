@@ -25,7 +25,9 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
+use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
+    ai_connect,
     app_sets,
     activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, model, onboarding, pairs,
     preview,
@@ -245,6 +247,9 @@ macro_rules! command_list {
             async auto_log(limit: Option<u32>) -> Result<Vec<AutoLogDto>, CmdError>;
             async auto_forget_key() -> Result<AutoStatusDto, CmdError>;
             async auto_probe() -> Result<AutoStatusDto, CmdError>;
+            async ai_apps_status() -> Result<Vec<AiAppStatusDto>, CmdError>;
+            async ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> Result<AiPreviewDto, CmdError>;
+            async ai_connect_apply(token: String) -> Result<AiApplyDto, CmdError>;
         }
     };
 }
@@ -415,6 +420,9 @@ cmd!(auto_remove(target: AutoTargetDto) -> AutoStatusDto => |s| auto::remove(s, 
 cmd!(auto_log(limit: Option<u32>) -> Vec<AutoLogDto> => |s| auto::log(s, limit));
 cmd!(auto_forget_key() -> AutoStatusDto => |s| auto::forget_key(s));
 cmd!(auto_probe() -> AutoStatusDto => |s| auto::probe(s));
+cmd!(ai_apps_status() -> Vec<AiAppStatusDto> => |s| ai_connect::ai_apps_status(s));
+cmd!(ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> AiPreviewDto => |s| ai_connect::ai_connect_preview(s, app_id, action));
+cmd!(ai_connect_apply(token: String) -> AiApplyDto => |s| ai_connect::ai_connect_apply(s, &token));
 cmd!(disk_free(target: String) -> u64 => |s| system::disk_free(s, &target));
 cmd!(get_ui_state() -> UiStateDto => |s| system::get_ui_state(s));
 cmd!(set_ui_state(state: UiStateDto) -> () => |s| system::set_ui_state(s, &state));

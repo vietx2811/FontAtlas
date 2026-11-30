@@ -135,6 +135,7 @@ pub struct AppState {
     /// Theo dõi thay đổi thư mục nguồn (FSEvents) để xếp quét lại.
     pub cloud_watch: crate::services::cloud_watch::CloudWatch,
     pub app_sets: crate::services::app_sets::AppSets,
+    pub ai: crate::services::ai_connect::AiConnect,
     pub index: IndexSlot,
     pub rebuild: RebuildState,
     pub deps: Deps,
@@ -181,6 +182,7 @@ impl AppState {
             reconcile_makeup: Default::default(),
             cloud_watch: Default::default(),
             app_sets: Default::default(),
+            ai: Default::default(),
             index: RwLock::new(None),
             rebuild: RebuildState::default(),
             deps,

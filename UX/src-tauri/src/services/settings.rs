@@ -7,6 +7,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::dto::model::{SettingsDto, SettingsPatchDto};
 use crate::error::CmdError;
+use crate::mcp::{SETTING_CASES, SETTING_OPEN_ONLY, SETTING_READ};
 use crate::services::keys;
 use crate::state::AppState;
 
@@ -34,6 +35,10 @@ pub fn get_settings(state: &AppState) -> Result<SettingsDto, CmdError> {
             rescan_on_launch: flag(u, keys::RESCAN_ON_LAUNCH, true)?,
             cloud_preview_download: flag(u, keys::CLOUD_PREVIEW_DOWNLOAD, true)?,
             cloud_watch: flag(u, keys::CLOUD_WATCH, true)?,
+            // đúng quy tắc mà `mcp/session.rs` đọc
+            ai_mcp_read: u.setting(SETTING_READ)?.as_deref() != Some("0"),
+            ai_mcp_cases: u.setting(SETTING_CASES)?.as_deref() == Some("1"),
+            ai_mcp_open_only: u.setting(SETTING_OPEN_ONLY)?.as_deref() == Some("1"),
         })
     })
 }
@@ -73,6 +78,11 @@ pub fn set_settings(state: &Arc<AppState>, p: SettingsPatchDto) -> Result<Settin
         }
         if let Some(v) = p.cloud_watch {
             u.set_setting(keys::CLOUD_WATCH, b(v))?;
+        }
+        for (key, v) in [(SETTING_READ, p.ai_mcp_read), (SETTING_CASES, p.ai_mcp_cases), (SETTING_OPEN_ONLY, p.ai_mcp_open_only)] {
+            if let Some(v) = v {
+                u.set_setting(key, b(v))?;
+            }
         }
         Ok(())
     })?;

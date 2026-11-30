@@ -5,6 +5,11 @@ import type { ActivationEvent } from './ActivationEvent';
 import type { ActivationReportDto } from './ActivationReportDto';
 import type { ActivationStateDto } from './ActivationStateDto';
 import type { AddToCaseDto } from './AddToCaseDto';
+import type { AiActionDto } from './AiActionDto';
+import type { AiAppIdDto } from './AiAppIdDto';
+import type { AiAppStatusDto } from './AiAppStatusDto';
+import type { AiApplyDto } from './AiApplyDto';
+import type { AiPreviewDto } from './AiPreviewDto';
 import type { AutoLogDto } from './AutoLogDto';
 import type { AutoStatusDto } from './AutoStatusDto';
 import type { AutoTargetDto } from './AutoTargetDto';
@@ -318,6 +323,9 @@ export interface TauriCommandMap {
   auto_log: { args: { limit: number | null }; result: AutoLogDto[] };
   auto_forget_key: { args: Record<string, never>; result: AutoStatusDto };
   auto_probe: { args: Record<string, never>; result: AutoStatusDto };
+  ai_apps_status: { args: Record<string, never>; result: AiAppStatusDto[] };
+  ai_connect_preview: { args: { appId: AiAppIdDto; action: AiActionDto }; result: AiPreviewDto };
+  ai_connect_apply: { args: { token: string }; result: AiApplyDto };
 }
 
 export type CommandName = keyof TauriCommandMap;

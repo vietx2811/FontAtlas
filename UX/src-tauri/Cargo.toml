@@ -48,6 +48,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "io-std", "macros"] }
 # Cùng crate Tauri dùng để định vị thư mục dữ liệu (chế độ --mcp không có AppHandle).
 dirs = "6"
 rusqlite = { version = "=0.31.0", features = ["bundled"] }
+# "Kết nối AI": sửa cấu hình AI app mà giữ nguyên định dạng và chú thích.
+jsonc-parser = { version = "=0.34.0", features = ["cst", "serde_json"] }
+toml_edit = "=0.23.9"
 
 # Unix (macOS, Linux): `libc` cho xử lý tín hiệu thoát gọn (signals.rs) và các lời gọi hệ thống.
 [target.'cfg(unix)'.dependencies]

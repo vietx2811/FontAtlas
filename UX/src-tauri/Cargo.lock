@@ -120,6 +120,7 @@ dependencies = [
  "fontatlas-index",
  "fontatlas-preview",
  "fontatlas-store",
+ "jsonc-parser",
  "libc",
  "log",
  "notify",
@@ -141,6 +142,7 @@ dependencies = [
  "thiserror 2.0.17",
  "tiny_http",
  "tokio",
+ "toml_edit 0.23.9",
  "ts-rs",
  "unicode-normalization",
 ]
@@ -3250,6 +3252,15 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "jsonc-parser"
+version = "0.34.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ecded084f9b9a718d39668a42657c32253663d1f6afb3fbb9134f0305f73f48"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
@@ -6813,6 +6824,7 @@ dependencies = [
  "indexmap 2.12.1",
  "toml_datetime 0.7.3",
  "toml_parser",
+ "toml_writer",
  "winnow 0.7.14",
 ]
 
