@@ -58,7 +58,7 @@ fn dev_sibling(p: &Path) -> PathBuf {
 
 /// Chọn thư mục. `data`/`cache` là thư mục chuẩn của hệ điều hành theo identifier (bản phát hành dùng nguyên).
 /// Bản debug KHÔNG bao giờ dùng chung với bản phát hành: có `override_root` (không rỗng) thì mọi thứ nằm dưới đó, không thì thư mục hậu tố `-dev`
-/// (một link `fontatlas-dev://` có thể mở bất kỳ bản debug cũ nào mà không có biến môi trường). Bản release bỏ qua `override_root`.
+/// (mở thẳng một bản debug cũ từ Finder thì không có biến môi trường). Bản release bỏ qua `override_root`.
 pub fn choose_dirs(debug: bool, override_root: Option<&OsStr>, data: PathBuf, cache: PathBuf) -> AppDirs {
     if debug {
         if let Some(root) = override_root.filter(|r| !r.is_empty()) {
@@ -151,8 +151,6 @@ pub struct AppState {
     pub fontreq_error: Mutex<Option<String>>,
     /// Tên probe tự kiểm sức khoẻ mà nguồn font request đã nhận (xem services/fontreq::probe). Tối đa vài mục gần nhất.
     pub fontreq_seen: Mutex<Vec<String>>,
-    /// Link `fontatlas://` đã nhận, chờ giao diện lấy (`services::figma::take_pending_imports`).
-    pub pending_imports: Mutex<Vec<crate::dto::figma::PendingImportDto>>,
     /// Báo luồng thử lại dừng (thoát app).
     pub fontreq_stop: std::sync::atomic::AtomicBool,
     /// Chỉ app thật (lib.rs `run`) bật: cho phép đăng ký thứ có phạm vi CẢ phiên đăng nhập (nguồn font request). Test và
@@ -194,7 +192,6 @@ impl AppState {
             fontreq: Mutex::new(None),
             fontreq_error: Mutex::new(None),
             fontreq_seen: Mutex::new(Vec::new()),
-            pending_imports: Mutex::new(Vec::new()),
             fontreq_stop: std::sync::atomic::AtomicBool::new(false),
             system_hooks: std::sync::atomic::AtomicBool::new(false),
         })

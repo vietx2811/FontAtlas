@@ -1,4 +1,3 @@
-import { FigmaImportHost } from './components/figma/FigmaImportHost';
 import React, { useEffect, useState } from 'react';
 import { getApi, type Api } from './api';
 import { DetailPanel } from './components/detail/DetailPanel';
@@ -114,7 +113,6 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
         <ActivationDialogHost api={api} />
         <AppPickerHost api={api} />
         <DeriveCopyDialog api={api} />
-        <FigmaImportHost api={api} />
         </FaceActionsProvider>
     );
 };

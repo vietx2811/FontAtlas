@@ -11,6 +11,5 @@ pub mod model;
 pub mod organized;
 pub mod preview;
 pub mod settings;
-pub mod figma;
 pub mod suggest;
 pub mod tasks;

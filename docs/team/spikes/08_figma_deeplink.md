@@ -1,5 +1,7 @@
 # Spike B6 — Plugin Figma và link `fontatlas://`
 
+> **ĐÃ HUỶ theo owner 2026-12-01:** không làm tính năng nhập từ Figma / "Dán từ Figma". Mã đã gỡ khỏi app (nhánh `chore/remove-figma-import`), gồm cả scheme `fontatlas://` và `fontatlas-dev://`. Giữ tài liệu để tham khảo; mọi mô tả "đã làm" bên dưới không còn đúng. `spikes/figma-plugin/` là mã thử, không dùng.
+
 > Người làm: 08 · Ngày: 2026-11-13 · Trạng thái: SPIKE (code thử bỏ đi, `spikes/figma-plugin/`)
 > Nền: dev/mvp `1b64934b`. Không cài gì vào Figma thật, không đụng tài khoản Figma của chủ app, không đăng ký URL scheme trên máy này.
 
