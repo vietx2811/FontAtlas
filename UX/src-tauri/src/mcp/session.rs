@@ -76,7 +76,7 @@ impl Session {
         if self.built_at != Some(now) {
             let reader = Store::open_reader_strict(&dir)?;
             let bundle = IndexBundle::build(&reader, Some(&current_model_version())).map_err(|e| {
-                eprintln!("fontatlas mcp: index: {}", e.message);
+                eprintln!("fontatlas mcp: index: {}", e.code);
                 ToolError::new("index_unavailable")
             })?;
             if let Ok(mut slot) = state.index.write() {

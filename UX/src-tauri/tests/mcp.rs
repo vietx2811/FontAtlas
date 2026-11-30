@@ -278,6 +278,31 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
     let case = m.ok("get_case", json!({ "id": case_id }));
     assert_eq!(case["name"], "Secret client");
     assert_eq!(case["faces"].as_array().unwrap().len(), 2);
+    assert_eq!(case["faceTotal"], 2);
+    let tags = m.ok("list_tags", json!({ "limit": 1 }));
+    assert_eq!((tags["total"].as_u64(), tags["limit"].as_u64(), tags["items"][0]["count"].as_u64()), (Some(1), Some(1), Some(2)), "{tags}");
+    assert_eq!(m.ok("list_collections", json!({ "offset": 1 }))["items"], json!([]));
+
+    // đối số lạ và đầu vào quá trần → invalid_arg
+    let long = "x".repeat(201);
+    let many: Vec<&str> = vec!["vie"; 21];
+    for (tool, args) in [
+        ("search_fonts", json!({ "text": "Roboto" })),
+        ("list_facets", json!({ "limit": 1 })),
+        ("search_fonts", json!({ "query": long })),
+        ("search_fonts", json!({ "language": many })),
+        ("search_fonts", json!({ "class": [long] })),
+        ("role_fit", json!({ "ref": a, "role": long })),
+        ("suggest_combos", json!({ "roles": ["a", "b", "c", "d", "e", "f", "g"] })),
+        ("suggest_combos", json!({ "locked": [{ "role": "body", "ref": a, "extra": 1 }] })),
+        ("suggest_partners", json!({ "ref": a, "styles": [["nested"]] })),
+        ("get_font", json!({ "ref": { "a": 1 } })),
+    ] {
+        let v = m.call(tool, args);
+        assert_eq!(v["error"]["data"]["code"], "invalid_arg", "{tool}: {v}");
+    }
+    let size = |m: &mut Mcp, tool: &str, args: Value| m.call(tool, args).to_string().len();
+    println!("get_font trả {} byte", size(&mut m, "get_font", json!({ "ref": a })));
     assert_no_paths(&case, &lib.root);
 
     // mã lạ → -32602 unknown_ref; tham số sai dạng → -32602 invalid_arg
@@ -381,6 +406,20 @@ fn calls_keep_working_while_the_app_is_writing_and_see_committed_data() {
     assert_eq!(m.error_code("list_tags", json!({})), "ai_cases_disabled");
 }
 
+/// S1: GUI không được coi server `--mcp` (AI app giữ sống) là một Font Atlas khác; và server không đăng ký làm ứng dụng
+/// (Finder mở GUI bình thường, không có cửa sổ nào để bị focus).
+#[cfg(target_os = "macos")]
+#[test]
+fn a_running_mcp_server_is_recognised_and_is_not_registered_as_an_app() {
+    let tmp = tempfile::tempdir().unwrap();
+    let m = Mcp::start(tmp.path(), tmp.path());
+    let pid = m.child.id();
+    assert!(app_lib::services::instances::is_mcp_process(pid));
+    assert!(!app_lib::services::instances::is_mcp_process(std::process::id()), "tiến trình test không có --mcp");
+    let ls = Command::new("/usr/bin/lsappinfo").args(["find", &format!("pid={pid}")]).output().unwrap();
+    assert!(String::from_utf8_lossy(&ls.stdout).trim().is_empty(), "LaunchServices coi server là app: {ls:?}");
+}
+
 #[test]
 fn missing_or_mismatched_data_gives_a_clear_error_and_creates_nothing() {
     let tmp = tempfile::tempdir().unwrap();
@@ -398,5 +437,71 @@ fn missing_or_mismatched_data_gives_a_clear_error_and_creates_nothing() {
         drop(c);
         let mut m = Mcp::start(&lib.data, &lib.root);
         assert_eq!(m.error_code("search_fonts", json!({})), "library_version", "{file}");
+    }
+}
+
+/// Đo thời gian mỗi lần gọi ở thư viện 5.000 face (bản sao của 6 font mẫu, KHÔNG có embedding). Chạy tay:
+/// `CARGO_PROFILE_DEV_OPT_LEVEL=3 cargo test -p app --test mcp bench -- --ignored --nocapture`
+/// (KHÔNG dùng `--release`: bản release bỏ qua `FONTATLAS_DATA_DIR`.)
+#[test]
+#[ignore]
+fn bench_calls_on_a_5000_face_library() {
+    if !cfg!(debug_assertions) {
+        panic!("bản release bỏ qua FONTATLAS_DATA_DIR: không chạy bench này bằng --release");
+    }
+    use fontatlas_store::{Analysis, IngestItem, ScannedFile, SourceKind};
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut s, _) = Store::open(tmp.path()).unwrap();
+    let src = s.add_source(SourceKind::Directory, "Fonts", Some(Path::new("/nowhere"))).unwrap();
+    let base: Vec<_> = FONTS.iter().map(|n| fontatlas_core::analyze_path(&Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures").join(n)).unwrap()).collect();
+    let mut items = Vec::new();
+    for i in 0..5000 {
+        let mut r = base[i % base.len()].clone();
+        let hash = blake3::hash(format!("bench{i}").as_bytes());
+        r.hash_hex = hash.to_hex().to_string();
+        r.faces.truncate(1);
+        for f in &mut r.faces {
+            f.metadata.family = Some(format!("Bench {}", i / 4));
+            f.metadata.typographic_family = None;
+            f.metadata.full_name = Some(format!("Bench {i}"));
+            f.metadata.postscript_name = Some(format!("Bench-{i}"));
+        }
+        let file = ScannedFile { path: format!("/nowhere/b{i}.ttf").into(), size: 1000, mtime_ns: 1, created_ns: None };
+        items.push(IngestItem { source_id: src, file, hash: *hash.as_bytes(), analysis: Analysis::Report(r) });
+        if items.len() == 500 {
+            s.ingest(std::mem::take(&mut items), 10).unwrap();
+        }
+    }
+    s.set_setting(SETTING_CASES, "1").unwrap();
+    drop(s);
+    let mut m = Mcp::start(tmp.path(), tmp.path());
+    let t = std::time::Instant::now();
+    let first = m.ok("search_fonts", json!({}));
+    println!("[bench] {} face; lần gọi đầu (dựng Index): {} ms", first["total"], t.elapsed().as_millis());
+    let a = first["items"][0]["ref"].clone();
+    let b = first["items"][1]["ref"].clone();
+    for (tool, args) in [
+        ("search_fonts", json!({})),
+        ("search_fonts", json!({ "query": "Bench 12", "limit": 50 })),
+        ("list_facets", json!({})),
+        ("get_font", json!({ "ref": a })),
+        ("find_similar", json!({ "ref": a })),
+        ("suggest_partners", json!({ "ref": a })),
+        ("role_fit", json!({ "ref": a, "role": "body" })),
+        ("suggest_combos", json!({})),
+        ("compare_fonts", json!({ "refs": [a, b] })),
+        ("list_active_fonts", json!({})),
+        ("get_library_health", json!({})),
+        ("list_tags", json!({})),
+    ] {
+        let mut ms: Vec<u128> = (0..5)
+            .map(|_| {
+                let t = std::time::Instant::now();
+                m.ok(tool, args.clone());
+                t.elapsed().as_millis()
+            })
+            .collect();
+        ms.sort_unstable();
+        println!("[bench] {tool}: trung vị {} ms, max {} ms", ms[2], ms[4]);
     }
 }

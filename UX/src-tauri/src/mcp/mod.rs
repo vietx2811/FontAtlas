@@ -70,6 +70,10 @@ impl ServerHandler for Server {
             return Err(ErrorData::invalid_params("unknown_tool", Some(json!({ "code": "unknown_tool" }))));
         }
         let args = request.arguments.unwrap_or_default();
+        // chặn đầu vào quá trần/đối số lạ TRƯỚC khi mở dữ liệu
+        if let Err(e) = tools::check_args(&name, &args) {
+            return Err(ErrorData::invalid_params(e.code.clone(), Some(json!({ "code": e.code }))));
+        }
         let session = Arc::clone(&self.session);
         let result = tokio::task::spawn_blocking(move || respond(&session, &name, &args))
             .await

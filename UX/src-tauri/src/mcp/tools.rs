@@ -21,6 +21,11 @@ pub const MAX_LIMIT: u32 = 50;
 /// `license_class` được coi là giấy phép mở (công tắc `ai_mcp_open_only`).
 const OPEN_LICENSES: [&str; 2] = ["ofl", "apache"];
 const MAX_VI_MISSING: usize = 60;
+/// Trần đầu vào (hợp đồng §2): chuỗi, mảng lọc, `roles`/`locked`/`refs`.
+const MAX_INPUT_STRING: usize = 200;
+const MAX_INPUT_ARRAY: usize = 20;
+const MAX_ROLES: usize = 6;
+const MAX_CASE_FACES: usize = 200;
 
 /// Lỗi của một lần gọi: chỉ có MÃ. `protocol` → lỗi JSON-RPC `-32602`.
 #[derive(Debug)]
@@ -39,7 +44,7 @@ impl ToolError {
     }
 
     /// Tham số sai dạng so với schema.
-    fn invalid() -> ToolError {
+    pub fn invalid() -> ToolError {
         ToolError { code: "invalid_arg".into(), protocol: true }
     }
 }
@@ -56,14 +61,16 @@ fn code_of(code: &str) -> &str {
 
 impl From<StoreError> for ToolError {
     fn from(e: StoreError) -> ToolError {
-        eprintln!("fontatlas mcp: store: {e}");
+        // chỉ mã: thông điệp có thể chứa đường dẫn DB
+        eprintln!("fontatlas mcp: store: {}", e.code());
         ToolError::new(code_of(e.code()))
     }
 }
 
 impl From<CmdError> for ToolError {
     fn from(e: CmdError) -> ToolError {
-        eprintln!("fontatlas mcp: {}: {}", e.code, e.message);
+        // chỉ mã: thông điệp có thể chép chuỗi người gọi hoặc đường dẫn
+        eprintln!("fontatlas mcp: {}", e.code);
         ToolError::new(code_of(&e.code))
     }
 }
@@ -182,19 +189,52 @@ pub fn specs() -> Vec<Spec> {
             schema: object(json!({}), &[]),
             output: returns(&[("duplicateGroups", "integer"), ("missingFiles", "integer"), ("nameClashes", "array"), ("problems", "integer")]),
         },
-        Spec { name: "list_collections", description: "Collections (only when sharing Cases and Collections is turned on in FontAtlas).", schema: object(json!({}), &[]), output: returns(&[("items", "array")]) },
-        Spec { name: "list_tags", description: "Tags (only when sharing is turned on in FontAtlas).", schema: object(json!({}), &[]), output: returns(&[("items", "array")]) },
+        Spec { name: "list_collections", description: "Collections (only when sharing Cases and Collections is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
+        Spec { name: "list_tags", description: "Tags (only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec { name: "list_cases", description: "Cases (client or project font sets; only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec {
             name: "get_case",
             description: "Fonts and combos of one Case (only when sharing is turned on). Free-text notes are never returned.",
             schema: object(json!({ "id": integer }), &["id"]),
-            output: returns(&[("id", "integer"), ("name", "string"), ("faces", "array"), ("combos", "array")]),
+            output: returns(&[("id", "integer"), ("name", "string"), ("faceTotal", "integer"), ("faces", "array"), ("combos", "array")]),
         },
     ]
 }
 
 // ---- đọc tham số ----
+
+/// Kiểm đầu vào trước khi đọc bất cứ gì: đối số lạ bị từ chối (schema khai `additionalProperties: false`), chuỗi và mảng có trần.
+pub fn check_args(name: &str, args: &Map<String, Value>) -> Result<(), ToolError> {
+    let spec = specs().into_iter().find(|s| s.name == name).ok_or_else(ToolError::invalid)?;
+    check_object(&spec.schema, args)
+}
+
+fn check_object(schema: &Value, args: &Map<String, Value>) -> Result<(), ToolError> {
+    for (key, value) in args {
+        let prop = schema["properties"].get(key).ok_or_else(ToolError::invalid)?;
+        match value {
+            Value::String(s) if s.chars().count() > MAX_INPUT_STRING => return Err(ToolError::invalid()),
+            Value::Array(items) => {
+                let max = if matches!(key.as_str(), "roles" | "locked" | "refs") { MAX_ROLES } else { MAX_INPUT_ARRAY };
+                if items.len() > max {
+                    return Err(ToolError::invalid());
+                }
+                for item in items {
+                    match item {
+                        Value::String(s) if s.chars().count() > MAX_INPUT_STRING => return Err(ToolError::invalid()),
+                        Value::Object(o) => check_object(&prop["items"], o)?,
+                        Value::Array(_) => return Err(ToolError::invalid()),
+                        _ => {}
+                    }
+                }
+            }
+            // không tool nào nhận object trực tiếp
+            Value::Object(_) => return Err(ToolError::invalid()),
+            _ => {}
+        }
+    }
+    Ok(())
+}
 
 struct Args<'a>(&'a Map<String, Value>);
 
@@ -436,7 +476,7 @@ fn list_facets(c: &Ctx) -> Result<Value, ToolError> {
         "licenses": counts(licenses.iter().map(|x| (x.0, x.1))),
     });
     if c.r.share_cases {
-        out["tags"] = list_tags(c)?["items"].clone();
+        out["tags"] = Value::Array(named_counts(c, library::list_tags(&c.r.state)?.into_iter().map(|x| (x.id, x.name)).collect(), true)?);
     }
     Ok(out)
 }
@@ -481,7 +521,20 @@ fn get_font(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     if let (Some(o), Value::Object(e)) = (out.as_object_mut(), extra) {
         o.extend(e);
     }
+    // trường tuỳ chọn không có giá trị thì bỏ hẳn (get_font là phản hồi lớn nhất)
+    drop_nulls(&mut out);
     Ok(out)
+}
+
+fn drop_nulls(v: &mut Value) {
+    match v {
+        Value::Object(o) => {
+            o.retain(|_, x| !x.is_null());
+            o.values_mut().for_each(drop_nulls);
+        }
+        Value::Array(a) => a.iter_mut().for_each(drop_nulls),
+        _ => {}
+    }
 }
 
 fn find_similar(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
@@ -515,10 +568,8 @@ fn suggest_partners(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     let items: Vec<Value> = found
         .items
         .iter()
-        .map(|p| {
-            let styles: Vec<Value> = p.styles.iter().map(|id| json!({ "id": id, "fit": p.style_fit, "reasons": p.reasons })).collect();
-            json!({ "face": c.summary(&p.row), "gate": p.gate, "roleFit": p.role_fit, "styles": styles, "warnings": p.warnings })
-        })
+        // mức và lý do là của CẢ đối tác, không tách theo style
+        .map(|p| json!({ "face": c.summary(&p.row), "gate": p.gate, "roleFit": p.role_fit, "styles": p.styles, "styleFit": p.style_fit, "reasons": p.reasons, "warnings": p.warnings }))
         .collect();
     Ok(page(found.total, limit, offset, items))
 }
@@ -615,24 +666,34 @@ fn get_library_health(c: &Ctx) -> Result<Value, ToolError> {
     }))
 }
 
-fn list_collections(c: &Ctx) -> Result<Value, ToolError> {
-    c.require_sharing()?;
-    let mut items = Vec::new();
-    for x in library::list_collections(&c.r.state)? {
-        let count = c.count(FaceQueryDto { collection_id: Some(x.id), ..c.base_query() })?;
-        items.push(json!({ "id": x.id, "name": x.name, "count": count }));
-    }
-    Ok(json!({ "items": items }))
+/// `{id, name, count}` của tag (`tags`) hoặc collection; `count` chỉ tính font được thấy.
+fn named_counts(c: &Ctx, items: Vec<(i64, String)>, tags: bool) -> Result<Vec<Value>, ToolError> {
+    items
+        .into_iter()
+        .map(|(id, name)| {
+            let q = c.base_query();
+            let q = if tags { FaceQueryDto { tag_ids: vec![id], ..q } } else { FaceQueryDto { collection_id: Some(id), ..q } };
+            Ok(json!({ "id": id, "name": name, "count": c.count(q)? }))
+        })
+        .collect()
 }
 
-fn list_tags(c: &Ctx) -> Result<Value, ToolError> {
+fn paged_names(c: &Ctx, a: &Args, all: Vec<(i64, String)>, tags: bool) -> Result<Value, ToolError> {
+    let (limit, offset) = a.page()?;
+    let total = all.len() as u64;
+    Ok(page(total, limit, offset, named_counts(c, slice(all, limit, offset), tags)?))
+}
+
+fn list_collections(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     c.require_sharing()?;
-    let mut items = Vec::new();
-    for x in library::list_tags(&c.r.state)? {
-        let count = c.count(FaceQueryDto { tag_ids: vec![x.id], ..c.base_query() })?;
-        items.push(json!({ "id": x.id, "name": x.name, "count": count }));
-    }
-    Ok(json!({ "items": items }))
+    let all = library::list_collections(&c.r.state)?.into_iter().map(|x| (x.id, x.name)).collect();
+    paged_names(c, a, all, false)
+}
+
+fn list_tags(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    c.require_sharing()?;
+    let all = library::list_tags(&c.r.state)?.into_iter().map(|x| (x.id, x.name)).collect();
+    paged_names(c, a, all, true)
 }
 
 fn list_cases(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
@@ -659,7 +720,8 @@ fn get_case(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     keys.extend(case.combos.iter().flat_map(|x| x.slots.iter().map(|s| s.key.clone())));
     let rows = c.rows(&keys)?;
     let face = |k: &FaceKeyDto| rows.get(&(k.hash_hex.clone(), k.face_index)).map(|r| c.summary(r));
-    let faces: Vec<Value> = case.faces.iter().filter_map(|f| face(&f.key)).take(200).map(|f| json!({ "face": f })).collect();
+    let face_total = case.faces.iter().filter(|f| c.visible(&f.key)).count();
+    let faces: Vec<Value> = case.faces.iter().filter_map(|f| face(&f.key)).take(MAX_CASE_FACES).map(|f| json!({ "face": f })).collect();
     // ghi chú (combo, slot) và brief là văn bản tự do: không trả
     let combos: Vec<Value> = case
         .combos
@@ -679,7 +741,7 @@ fn get_case(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
             json!({ "name": x.name, "slots": slots })
         })
         .collect();
-    Ok(json!({ "id": case.id, "name": case.name, "faces": faces, "combos": combos }))
+    Ok(json!({ "id": case.id, "name": case.name, "faceTotal": face_total, "faces": faces, "combos": combos }))
 }
 
 pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, ToolError> {
@@ -700,8 +762,8 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, T
         "compare_fonts" => compare_fonts(&c, &a),
         "list_active_fonts" => list_active_fonts(&c, &a),
         "get_library_health" => get_library_health(&c),
-        "list_collections" => list_collections(&c),
-        "list_tags" => list_tags(&c),
+        "list_collections" => list_collections(&c, &a),
+        "list_tags" => list_tags(&c, &a),
         "list_cases" => list_cases(&c, &a),
         "get_case" => get_case(&c, &a),
         _ => Err(ToolError::invalid()),
