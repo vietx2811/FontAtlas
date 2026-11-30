@@ -138,7 +138,7 @@ describe('Settings → Kết nối AI', () => {
     const dlg = screen.getByRole('dialog');
     expect(dlg.textContent).toContain('Nối lại Claude Desktop?');
     expect(dlg.textContent).toContain('Chỉ sửa mục');
-    expect(within(dlg).getByTestId('ai-lost')).toBeTruthy();
+    expect(within(dlg).queryByTestId('ai-lost')).toBeNull(); // sửa qua tệp chỉ đổi command, giữ env/args
     expect(dlg.textContent).not.toContain('Chỉ thêm mục');
     expect(screen.getByTestId('ai-confirm').textContent).toBe('Nối lại');
     expect(status('claude_desktop').textContent).toBe('Cần nối lại');
@@ -156,6 +156,18 @@ describe('Settings → Kết nối AI', () => {
     fireEvent.click(sw);
     await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('false'));
     expect(screen.queryByTestId('ai-save-error')).toBeNull();
+  });
+
+  it('relink through a file keeps env/args (no warning); through the CLI it warns', async () => {
+    await mount(createMockApi({ ai: { status: { claude_code: 'needs_relink' } } }));
+    await scan();
+    fireEvent.click(within(row('cursor')).getByTestId('ai-connect'));
+    await screen.findByRole('dialog');
+    expect(screen.queryByTestId('ai-lost')).toBeNull();
+    fireEvent.click(screen.getByTestId('ai-cancel'));
+    fireEvent.click(within(row('claude_code')).getByTestId('ai-connect'));
+    await screen.findByRole('dialog');
+    expect(screen.getByTestId('ai-lost').textContent).toContain('sẽ mất');
   });
 
   it('apply error stays on the row with the backup path; preview error does too', async () => {

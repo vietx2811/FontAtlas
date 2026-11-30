@@ -212,7 +212,7 @@ function Confirm({ p, busy, onCancel, onConfirm }: { p: Pending; busy: boolean; 
       {cli && app.configPath && <p className="fa-set-note">{t('ai.dlg.cliFile', { path: app.configPath })}</p>}
       <p className="fa-ai-h">{t(preview.action === 'disconnect' ? 'ai.dlg.remove' : relink ? 'ai.dlg.update' : 'ai.dlg.add')}</p>
       <pre className="fa-ai-code" data-testid="ai-addition" tabIndex={0}>{preview.addition}</pre>
-      {verb !== 'connect' && <p className="fa-set-note" data-testid="ai-lost">{t('ai.dlg.lost')}</p>}
+      {(verb === 'disconnect' || (verb === 'relink' && cli)) && <p className="fa-set-note" data-testid="ai-lost">{t('ai.dlg.lost')}</p>}
       <p className="fa-set-note" data-testid="ai-backup-line">{t(preview.willBackup ? 'ai.dlg.backup' : 'ai.dlg.noBackup')}</p>
       {firstTime && (
         <div className="fa-ai-notice" data-testid="ai-notice">

@@ -25,7 +25,7 @@ export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.dlg.changed': 'The config just changed. Review it and confirm again.',
   'ai.dlg.working': 'Writing…', 'ai.cancel': 'Cancel',
   'ai.notice.title': 'Font data will reach a cloud AI',
-  'ai.notice.body': 'Information written in your fonts (names, maker, license) and measurements, including for commercial fonts, are sent to the AI service behind the app you connect. You are responsible for complying with your font licenses. You can limit this under “Shared with AI”.',
+  'ai.notice.body': 'Information written in your fonts (names, maker, license) and measurements, including for commercial fonts, is sent to the AI service behind the app you connect. You are responsible for complying with your font licenses. You can limit this under “Shared with AI”.',
   'ai.restart': 'Restart {app} to pick up the change.', 'ai.newSession': 'Start a new {app} session to pick up the change.',
   'ai.backupAt': 'Backup: {path}',
   'ai.done.connect': '{app} connected', 'ai.done.disconnect': 'Removed from {app}',
