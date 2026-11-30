@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, within, waitFor } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useNoticeStore } from '../../../store/notices';
+import { readFileSync } from 'node:fs';
+import { useCloudDownloadStore } from '../../../store/cloudDownload';
 import { useScanStore } from '../../../store/scan';
 import { useUiStore } from '../../../store/ui';
 import { useFaceDragStore } from '../../../store/faceDrag';
@@ -239,6 +241,32 @@ describe('Sidebar', () => {
       expect(ls.mock.calls.length).toBe(l0 + 1);
       expect(tags.mock.calls.length).toBe(t0);
       expect(cols.mock.calls.length).toBe(c0);
+    });
+    it('khối phụ đúng MỘT dòng: đang tải + có cloud-hint cùng một container, ✕ nằm ngay sau tiến độ, bỏ ✓M', async () => {
+      await mount();
+      act(() => useUiStore.getState().setView('src:2'));
+      act(() => useCloudDownloadStore.getState().set(2, { done: 214, total: 1983, failed: 0, cancelling: false }));
+      const lines = document.querySelectorAll('.fa-cloud');
+      expect(lines).toHaveLength(1);
+      const line = screen.getByTestId('src-cloud-line');
+      expect(line).toBe(lines[0]);
+      expect(line.contains(screen.getByTestId('cloud-hint'))).toBe(true);
+      expect(line.contains(screen.getByTestId('not-downloaded'))).toBe(true);
+      expect(screen.queryByTestId('cloud-ready')).toBeNull();
+      const box = screen.getByTestId('cloud-dl-running').parentElement!; // ✕ cùng hộp với tiến độ, đi liền sau nó
+      expect(box.className).toContain('fa-cloud-runbox');
+      expect(box.contains(screen.getByTestId('cloud-dl-cancel'))).toBe(true);
+      act(() => useCloudDownloadStore.getState().set(2, null));
+      expect(document.querySelectorAll('.fa-cloud')).toHaveLength(1); // xong/huỷ: vẫn đúng một dòng
+      expect(screen.getByTestId('cloud-ready')).toBeTruthy();
+    });
+
+    it('CSS: dòng phụ không wrap, cao cố định, số tabular-nums', () => {
+      const css = readFileSync('components/sidebar/sidebar.css', 'utf8');
+      const rule = css.match(/^\.fa-cloud-stats \{[^}]*\}/m)![0];
+      expect(rule).toMatch(/flex-wrap: nowrap/);
+      expect(rule).toMatch(/height: 26px/);
+      expect(rule).toMatch(/tabular-nums/);
     });
     it('đã tải hết (cloudOnlyCount 0, lastScan.notDownloaded 0): không có ☁N, không có nút Tải về máy', async () => {
       const api = createMockApi();

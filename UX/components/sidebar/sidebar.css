@@ -83,11 +83,17 @@
 .fa-cloud { padding: 0 9px 4px 40px; margin-top: -2px; }
 .fa-scan-cloud { margin-left: 4px; }
 .fa-cloud-dl { cursor: default; gap: 8px; margin-top: 0; }
-.fa-cloud-stats { gap: 10px; cursor: default; }
+.fa-cloud-stats { gap: 6px; cursor: default; flex-wrap: nowrap; white-space: nowrap; min-width: 0; overflow: hidden; height: 26px; box-sizing: border-box; padding: 0 9px 4px 40px; font-variant-numeric: tabular-nums; }
+.fa-cloud-stats > * { flex: none; }
+/* Chỉ ô tiến độ được co (ellipsis) khi số quá dài; ✕ luôn đi liền sau số. */
+.fa-cloud-stats > .fa-cloud-runbox { display: inline-flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; }
+.fa-cloud-runlbl { min-width: 0; overflow: hidden; }
+.fa-cloud-runlbl .fa-cloud-run { display: flex; min-width: 0; }
+.fa-cloud-num { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fa-cloud-stats > .fa-cloud-hint { margin: 0 0 0 auto; }
 .fa-status { display: inline-grid; place-items: center; margin-left: 4px; color: var(--muted); cursor: help; }
 .fa-side[data-collapsed="true"] .fa-status { display: none; }
 .fa-cloud-n, .fa-cloud-run { display: inline-flex; align-items: center; gap: 3px; cursor: help; font-variant-numeric: tabular-nums; }
-.fa-cloud-stats [data-testid="cloud-dl-running"] { display: inline-flex; align-items: center; gap: 4px; }
 .fa-cloud-btn, .fa-cloud-x { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius-md); text-decoration: none; }
 .fa-cloud-btn:hover, .fa-cloud-x:hover { background: var(--chrome-active); }
 .fa-cloud-dl button { color: var(--accent-ink); font-size: var(--text-xs); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
