@@ -1,15 +1,16 @@
 # Kế hoạch: kết nối AI qua MCP (đọc thư viện font từ các AI app trên máy)
 
-> Người soạn: 08 · Ngày: 2026-12-01 · Trạng thái: **chờ Lead review và chủ app duyệt, chưa có mã**
+> Người soạn: 08 · Ngày: 2026-12-01 · Trạng thái: **bản 2, chờ Lead review và gửi chủ app; chưa có mã sản phẩm**
 > Nền: `dev/mvp` `484e124b`. Dựa trên `docs/team/research/08_ai_mcp.md` (2026-10-15, kèm spike đã chạy) và tài liệu của từng app đọc ngày 2026-12-01.
 
 ## 0. Tóm tắt
 
 - AI app (Claude, Cursor, …) tự chạy một tiến trình MCP của Font Atlas qua **stdio**. App Font Atlas không cần đang mở. Bản đầu **chỉ đọc**, chỉ trả metadata và số đo.
 - Settings thêm mục **Kết nối AI**: quét app trên máy, hiện trạng thái, nối hoặc gỡ **từng app khi bấm**, luôn cho xem file sẽ sửa trước.
-- Ước lượng: **khoảng 14–17 ngày công**, 3 pha trước khi phát hành.
+- Ước lượng: bản đầu (chỉ đọc + Kết nối AI) **khoảng 17–20 ngày công**; pha tool ghi sau đó thêm **8–10 ngày công**.
+- Q1–Q4 đi tiếp theo đề xuất (Case/Collection tắt sẵn; số đo font thương mại kèm thông báo; đợt 1: Claude Desktop, Claude Code, Cursor, Codex/ChatGPT desktop; đóng gói `app --mcp`). Chủ app có thể đổi sau.
 
-**Chủ app cần quyết (mặc định đề xuất in đậm):**
+**Bốn lựa chọn đang áp dụng (in đậm):**
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
@@ -21,7 +22,44 @@
 ## 1. Phạm vi
 
 Trong bản đầu: tool đọc, màn Kết nối AI, nối và gỡ, kiểm đường dẫn khi app đổi chỗ. macOS trước.
-Ngoài bản đầu: tool ghi (bật font, tạo Case), ảnh specimen, MCP qua HTTP, gói `.mcpb`, tìm bằng câu mô tả, Windows.
+Pha sau: tool ghi (§2.5, đã thiết kế). Chưa lên lịch: ứng viên §2.6, ảnh specimen, MCP qua HTTP, gói `.mcpb`, Windows.
+
+### 1.1 Bảng tính năng
+
+Bộ cơ bản lấy theo những gì các trình quản lý font có MCP hiện làm (tham khảo RightFont, diễn đạt lại theo cách của ta). **Đọc** = bản đầu (pha 1), **Ghi** = pha 5, **Sau** = chưa lên lịch.
+
+| Nhóm | Việc AI làm được | Font Atlas hiện có | Pha |
+|---|---|---|---|
+| Tìm | theo tên, class, weight/width, ngôn ngữ, giấy phép, nguồn, tag, favorite, variable, đang bật | Có | Đọc |
+| Chi tiết | designer, foundry, phiên bản, giấy phép, quyền nhúng, ngôn ngữ, class, trục variable, OpenType, số glyph, tag | Có | Đọc |
+| Các bản trùng tên | liệt kê các bản của một font | Có (Duplicates) | Đọc |
+| Sức khoẻ thư viện | bản trùng, file mất, PostScript name đụng nhau, font lỗi | Có | Đọc (chỉ báo cáo) |
+| Đang bật | liệt kê font đang kích hoạt | Có | Đọc |
+| Tổ chức (xem) | collection, tag, Case, nguồn | Có | Đọc (collection/Case theo Q1) |
+| Bật / tắt | theo font, collection, Case; tạm hoặc giữ | Có | Ghi |
+| Tổ chức (sửa) | tạo/đổi tên collection, tag, Case; thêm/bớt font; favorite | Có | Ghi |
+| Xoá | collection, tag, Case; dọn bản trùng (tối đa vào Thùng rác) | Có | Ghi |
+| Tiến độ | trạng thái việc đã yêu cầu | Có hàng việc nền | Ghi |
+| Ghi chú, smart set | note theo font; bộ tự lọc theo luật | Thiếu | Sau |
+| Kiểm tài liệu | đọc file thiết kế để biết font thiếu | Một phần (panel Illustrator/InDesign tự bật); chưa đọc file | Sau |
+| Đặt font trong app thiết kế | áp font lên chữ đang chọn | Thiếu (có panel CEP) | Sau |
+| Xuất gói giao khách | chép font kèm giấy phép, nén | Thiếu (chỉ có sao lưu/khôi phục thư viện) | Sau |
+| Nhập từ app font khác | giữ bộ, tag, sao | Thiếu | Sau |
+| Google Fonts | tìm và thêm | Thiếu | Sau |
+
+### 1.2 Khác biệt, đưa vào bản đầu
+
+| Tính năng | AI nhận được | Dựa trên |
+|---|---|---|
+| Giống về hình | font nhìn giống, giống/khác ở trục nào (không chỉ weight/width) | embedding + trục đo |
+| Pairing / Combo | gợi ý theo vai (Display, Heading, Body, …), Pairing Style, mức good/ok/weak/unknown **kèm mã lý do**, không điểm số | `suggest_pair`, `role_fit` |
+| Case | dự án/khách hàng với vai và Combo (không trả ghi chú tự do) | cases |
+| Tiếng Việt bằng số | số ký tự thiếu và danh sách thiếu, trạng thái hỗ trợ | phân tích có sẵn |
+| OpenType dễ đọc | nhóm Figures, Small caps, Ligatures… | metadata |
+| Trục variable | dải từng trục; phân bố trục đo trong thư viện | metadata, `axis_histogram` |
+| Font cloud | font nào chưa tải về máy (không tự tải) | nguồn iCloud/OneDrive |
+
+Đề xuất type scale (cỡ, line-height tính dấu chồng) **chưa có trong app** nên không đưa vào; xếp "Sau".
 
 ## 2. Chương trình MCP
 
@@ -46,22 +84,48 @@ Ngoài bản đầu: tool ghi (bật font, tạo Case), ảnh specimen, MCP qua 
 - Index (tương tự, gợi ý ghép) dựng khi tool cần lần đầu. Thời gian dựng ở thư viện 5k face **chưa đo**.
 - Công tắc **"Cho phép AI đọc thư viện"** trong app: tắt thì mọi tool trả lỗi, kể cả khi cấu hình vẫn còn.
 
-### 2.3 Tool (đều `readOnlyHint`, `openWorldHint=false`)
+### 2.3 Tool đọc (pha 1; đều `readOnlyHint`, `openWorldHint=false`, phân trang `limit`/`offset`)
 
 | Tool | Trả về | Dựa trên |
 |---|---|---|
-| `search_fonts` | tìm theo tên, lọc class / weight / tiếng Việt / giấy phép / collection; ≤50, có phân trang | `library::query_faces` |
-| `get_font` | family, style, class, giấy phép, số đo, độ phủ tiếng Việt | face detail |
-| `find_similar` | font tương tự, giống/khác ở trục nào | Index + embedding có sẵn |
-| `suggest_partners` | gợi ý ghép: mức good/ok/weak/unknown + mã lý do, **không điểm số** | `suggest_pair` |
-| `role_fit` | mức hợp một vai | `suggest` |
-| `list_collections`, `list_cases`, `get_case` | tên và danh sách font; chỉ khi bật Q1; không trả ghi chú tự do | cases / library |
+| `search_fonts` | tên, class, weight/width, ngôn ngữ, tiếng Việt, giấy phép, nguồn, tag, favorite, variable, đang bật, chưa tải về, lọc trục; ≤50; mỗi kết quả có `ref` mờ | `query_faces` |
+| `list_facets` | class, ngôn ngữ, giấy phép, tag, nguồn kèm số lượng | `class_facets`, `language_list` |
+| `get_font` | chi tiết, số đo, tiếng Việt dạng số, nhóm OpenType, trục variable, các bản trùng, trạng thái cloud/kích hoạt | `get_face` |
+| `find_similar` | giống về hình, giống/khác ở đâu | `similar` |
+| `suggest_partners`, `role_fit`, `suggest_combos` | gợi ý ghép kèm lý do | dịch vụ gợi ý |
+| `compare_fonts` | bảng số đo 2–6 font | `compare_faces` |
+| `list_active_fonts` | font đang bật, bật bởi đâu | activation state |
+| `get_library_health` | bản trùng, file mất, đụng PostScript name, font lỗi (chỉ báo cáo) | Duplicates, `name_clashes`, `list_problems` |
+| `list_collections`, `list_tags`, `list_cases`, `get_case` | khi bật Q1 (tag theo cùng công tắc) | library, cases |
+
+Embedding thiếu (model chưa tải) thì `find_similar` chỉ dùng trục đo và nói rõ trong kết quả.
 
 ### 2.4 An toàn dữ liệu
 
 - Chỉ metadata và số đo. Không file font, không ảnh glyph, **không đường dẫn file**. Font được chỉ bằng mã mờ; mã lạ bị từ chối.
 - Tên font, family, tên Case là **dữ liệu không tin cậy** (có thể chứa câu lệnh nhắm vào AI): cắt độ dài, bỏ ký tự điều khiển, chỉ đặt trong trường dữ liệu, không bao giờ trong mô tả tool hay thông báo hướng dẫn.
-- Giới hạn kích thước mỗi phản hồi. Tool ghi (pha sau) phải được **xác nhận trong app Font Atlas**, không chỉ trong AI app.
+- Giới hạn kích thước mỗi phản hồi. Tool ghi (pha sau) phải được **xác nhận trong app Font Atlas**, không chỉ trong AI app (§2.5).
+
+### 2.5 Tool ghi (pha 5, thiết kế trước)
+
+**Tiến trình MCP không bao giờ ghi DB.** Nó gửi yêu cầu cho app đang chạy qua broker localhost sẵn có (cổng + token trong `broker.json`); app mới là nơi hỏi và thực hiện. App chưa mở thì trả lỗi "mở Font Atlas".
+
+- Tool ghi trả ngay `task_id`; `get_task_status` trả `waiting_for_confirmation | running | done | failed | cancelled`. Yêu cầu chờ quá 10 phút tự huỷ.
+- App hiện hộp xác nhận: AI app nào hỏi, làm gì, danh sách font; Tên do AI đặt hiển thị như dữ liệu.
+- Nhiều yêu cầu **xoá** trong vài giây gom vào **một** hộp xác nhận.
+- **Xác nhận trong chat** (`confirm_token` + `confirm_removal`): chỉ khi người dùng **bật công tắc trong Settings của Font Atlas** (mặc định tắt). Một cờ do mô hình gửi là chưa đủ, vì nội dung độc hại có thể khiến mô hình tự đặt cờ. Token dùng một lần, gắn đúng danh sách đã hiện, hết hạn nhanh.
+- Xoá tối đa là **vào Thùng rác**; không có tool xoá hẳn. Không có tool gỡ nguồn.
+- Có `dry_run` cho việc làm nhiều mục.
+
+**Bật/tắt font (đề xuất):** không cần hộp xác nhận khi đủ cả ba: bật tạm (hết phiên là mất), tối đa 20 face, không đụng tên font nào đang có. App vẫn hiện thông báo kèm **Hoàn tác** và ghi nhật ký. Tắt không cần hỏi chỉ với font mà chính AI đã bật trong phiên đó. Mọi trường hợp khác (giữ lâu dài, thay font trùng, tắt font người dùng tự bật, tắt hàng loạt) đều hỏi.
+
+### 2.6 Ứng viên cho sau (chưa ước lượng)
+
+- `check_document` / `delivery_report`: đọc file .ai, .indd, .pdf để biết font đang dùng, font thiếu.
+- `apply_font_to_selection` qua panel CEP (Illustrator trước).
+- Xuất gói giao khách: font + file giấy phép + zip. Cần rà giấy phép; app hiện trách nhiệm, không chặn.
+- Nhập từ app font khác, không sửa dữ liệu của họ.
+- Smart set, ghi chú theo font, Google Fonts, đề xuất type scale, tìm bằng câu mô tả.
 
 ## 3. Màn "Kết nối AI"
 
@@ -117,16 +181,16 @@ Mọi chuỗi có vi và en; mã trạng thái và lỗi từ backend, giao di�
 
 ## 5. Pha, ước lượng, chia việc
 
-| Pha | Nội dung | Ai | Ngày công | Xong khi |
-|---|---|---|---|---|
-| 0 | Kiểm chứng: `rmcp` bản mới; mở DB chỉ đọc khi app đóng và khi app đang quét (WAL); thời gian dựng Index 5k face; chốt Q1–Q4 | 08 | 1–2 | có số đo, chốt hợp đồng tool |
-| 1 | Server đọc: chế độ `--mcp`, `AppState` chỉ đọc, các tool §2.3, test | 02 (08 viết hợp đồng, rà an toàn) | 4–5 | Inspector/JSON-RPC gọi đủ tool trên fixture |
-| 2 | Lõi kết nối đợt 1: phát hiện, trạng thái, sao lưu, sửa, gỡ, lệnh Tauri | 02 | 4–5 | bộ mẫu vàng xanh trên HOME giả |
-| 3 | Màn Kết nối AI, công tắc, hộp xác nhận, vi+en | 05 | 3 | vitest + QA native với HOME giả |
-| 4 | QA tổng, thử một app thật (khi được phép), tài liệu người dùng | 07, 08 | 2 | cổng đầy đủ xanh |
-| Sau | App đợt 2; tool ghi có xác nhận trong app; `.mcpb`; tìm bằng mô tả | — | chưa ước | — |
+| Pha | Nội dung | 02 (Rust) | 05 (FE) | 08 | Ngày công | Xong khi |
+|---|---|---|---|---|---|---|
+| 0 | Kiểm chứng: `rmcp`; mở DB chỉ đọc khi app đóng và khi đang ghi (WAL); dựng Index 5k face | — | — | kiểm chứng | 1–2 | có số đo |
+| 1 | Server đọc: `--mcp`, `AppState` chỉ đọc, tool §2.3 | tool, test | — | hợp đồng, rà an toàn | 6–7 | JSON-RPC gọi đủ tool trên fixture, DB không đổi |
+| 2 | Lõi kết nối đợt 1: phát hiện, trạng thái, sao lưu, sửa, gỡ, lệnh Tauri | module + lệnh | — | rà định dạng từng app | 4–5 | mẫu vàng xanh trên HOME giả |
+| 3 | Màn Kết nối AI, công tắc, hộp xác nhận ghi cấu hình, vi+en | — | UI | chuỗi, TermTip | 3–4 | vitest + QA native HOME giả |
+| 4 | QA tổng, thử một app thật (khi được phép), tài liệu | sửa lỗi | sửa lỗi | QA (cùng 07) | 3 | cổng đầy đủ xanh → **phát hành bản đọc** |
+| 5 | Tool ghi §2.5 | broker, hàng việc, tool (4–5) | hộp xác nhận, thông báo, Hoàn tác (3) | hợp đồng, kiểm tấn công (1–2) | 8–10 | test đủ các đường từ chối/huỷ |
 
-Thứ tự: 0 → 1 và 2 song song được (khác file) → 3 → 4.
+Bản đầu (pha 0–4): **17–20 ngày công**. Thứ tự: 0 → 1 và 2 song song (khác file) → 3 → 4 → 5.
 
 ## 6. Rủi ro
 
@@ -138,6 +202,7 @@ Thứ tự: 0 → 1 và 2 song song được (khác file) → 3 → 4.
 | App AI đổi đường dẫn, định dạng (đã xảy ra: Windsurf → Devin, VS Code đổi file) | Cao | bảng app là dữ liệu trong một chỗ; không nhận ra thì hiện "chưa hỗ trợ", không đoán |
 | SQLite WAL mở chỉ đọc khi app chưa từng chạy hoặc đang migrate | Trung bình | kiểm ở pha 0, trả lỗi rõ |
 | App đang chạy ghi đè file cấu hình sau khi ta sửa | Thấp–TB | đọc lại, hiện trạng thái thật, nhắc khởi động lại |
+| (Pha 5) Mô hình bị dẫn dắt để yêu cầu ghi/xoá | Cao | hộp xác nhận trong app, công tắc cho xác nhận trong chat, Thùng rác là mức tối đa, nhật ký |
 | Chế độ `--mcp` vô tình khởi tạo phần giao diện hoặc ghi stdout | Trung bình | test chạy binary thật, kiểm stdout từng dòng là JSON |
 
 ## 7. Nguồn (đọc 2026-12-01)
