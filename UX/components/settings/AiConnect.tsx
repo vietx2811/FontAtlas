@@ -54,6 +54,7 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
   const alive = useRef(true);
   const running = useRef(false); // một lệnh một lúc, chống bấm đôi
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -100,7 +101,13 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
       if (!alive.current) return;
       // File đổi giữa xem trước và xác nhận: quay lại bước xác nhận với bản xem trước mới.
       if (code === 'changed' || code === 'bad_token') {
-        try { await ask(app, preview.action, true); return; }
+        // Đọc lại trạng thái TRƯỚC: hộp mới phải nói đúng việc apply sẽ làm (thêm mới / sửa mục có sẵn).
+        try {
+          const list = await api.aiAppsStatus();
+          if (alive.current) setApps(list);
+          await ask(list.find(a => a.id === app.id) ?? app, preview.action, true);
+          return;
+        }
         catch (again) { if (alive.current) { setPending(null); note(app.id, { kind: 'error', code: codeOf(again), backup: backupOf(e) }); await read(); } return; }
       }
       setPending(null);
@@ -181,11 +188,12 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
           ['read', 'aiMcpRead'], ['cases', 'aiMcpCases'], ['open', 'aiMcpOpenOnly'],
         ] as const).map(([k, field]) => (
           <div className="fa-set-row" key={k}>
-            <span>{t(`ai.share.${k}`)}<small className="fa-auto-sub" id={`ai-share-${k}`}>{t(`ai.share.${k}.note`)}</small></span>
+            <span>{t(`ai.share.${k}`)}<small className="fa-auto-sub" id={`ai-share-${k}`}>{t(`ai.share.${k}.note`)}{k === 'open' && <> {t('ai.share.open.kinds')} <Word term="ofl" /> / <Word term="apache" /></>}</small></span>
             <button type="button" role="switch" className="fa-switch" data-testid={`ai-share-${k}-switch`} aria-checked={s[field]} aria-label={t(`ai.share.${k}`)} aria-describedby={`ai-share-${k}`}
-              onClick={() => void patch({ [field]: !s[field] })} />
+              onClick={() => { setSaveFailed(false); patch({ [field]: !s[field] }).catch(() => { if (alive.current) setSaveFailed(true); }); }} />
           </div>
         ))}
+        {saveFailed && <p className="fa-ai-warn" role="alert" data-testid="ai-save-error">{t('ai.share.saveFail')}</p>}
       </fieldset>
       {pending && <Confirm p={pending} busy={busy} onCancel={() => { if (!running.current) setPending(null); }} onConfirm={() => void apply(pending)} />}
     </div>
@@ -204,6 +212,7 @@ function Confirm({ p, busy, onCancel, onConfirm }: { p: Pending; busy: boolean; 
       {cli && app.configPath && <p className="fa-set-note">{t('ai.dlg.cliFile', { path: app.configPath })}</p>}
       <p className="fa-ai-h">{t(preview.action === 'disconnect' ? 'ai.dlg.remove' : relink ? 'ai.dlg.update' : 'ai.dlg.add')}</p>
       <pre className="fa-ai-code" data-testid="ai-addition" tabIndex={0}>{preview.addition}</pre>
+      {verb !== 'connect' && <p className="fa-set-note" data-testid="ai-lost">{t('ai.dlg.lost')}</p>}
       <p className="fa-set-note" data-testid="ai-backup-line">{t(preview.willBackup ? 'ai.dlg.backup' : 'ai.dlg.noBackup')}</p>
       {firstTime && (
         <div className="fa-ai-notice" data-testid="ai-notice">

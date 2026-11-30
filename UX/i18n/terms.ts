@@ -84,6 +84,8 @@ export const TERM_GLOSS = {
   'term.library.gloss': 'Thư viện: chỉ xem font của các nguồn đã chọn, hoặc font Yêu thích.',
   'term.license.gloss': 'Giấy phép: loại giấy phép đọc từ chính tệp font (OFL, Apache, khác, chưa rõ). Hãy tự kiểm điều khoản trước khi dùng.',
   'term.tags.gloss': 'Thẻ: nhãn bạn tự gắn cho font để gom nhóm.',
+  'term.ofl.gloss': 'OFL (SIL Open Font License): giấy phép mở phổ biến cho font; được dùng, chia sẻ và chỉnh sửa theo điều khoản của nó, không được bán riêng file font.',
+  'term.apache.gloss': 'Apache License 2.0: giấy phép mở; được dùng, chia sẻ và chỉnh sửa, phải giữ thông báo bản quyền và giấy phép.',
   'term.mcp.gloss': 'MCP (Model Context Protocol): cách chuẩn để app AI gọi công cụ của app khác. Font Atlas dùng nó để app AI hỏi về thư viện font của bạn.',
   'term.server.gloss': 'Server: chương trình nhỏ trả lời yêu cầu. Ở đây là Font Atlas chạy ngầm khi app AI cần hỏi, chỉ trên máy bạn.',
   'term.cli.gloss': 'CLI: công cụ dòng lệnh của app đó. Có CLI thì Font Atlas nhờ nó tự sửa cấu hình thay vì sửa tay.',

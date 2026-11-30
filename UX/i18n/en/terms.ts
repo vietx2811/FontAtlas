@@ -81,6 +81,8 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'term.library.gloss': 'Library: only fonts from the chosen sources, or your favorites.',
   'term.license.gloss': 'License: the license type read from the font file itself (OFL, Apache, other, unknown). Check the terms yourself before using.',
   'term.tags.gloss': 'Tags: labels you add to fonts to group them.',
+  'term.ofl.gloss': 'OFL (SIL Open Font License): a common open license for fonts; use, share and modify under its terms, but the font files cannot be sold on their own.',
+  'term.apache.gloss': 'Apache License 2.0: an open license; use, share and modify, keeping the copyright and license notices.',
   'term.mcp.gloss': 'MCP (Model Context Protocol): a standard way for an AI app to call another app’s tools. Font Atlas uses it so AI apps can ask about your font library.',
   'term.server.gloss': 'Server: a small program that answers requests. Here it is Font Atlas running in the background when an AI app asks, on your machine only.',
   'term.cli.gloss': 'CLI: the app’s command-line tool. When present, Font Atlas asks it to edit its own config instead of editing the file.',

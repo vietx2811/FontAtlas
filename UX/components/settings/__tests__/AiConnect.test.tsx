@@ -11,7 +11,7 @@ const status = (id: string) => within(row(id)).getByTestId('ai-status');
 
 async function mount(api: Api = createMockApi()) {
   const s = await api.getSettings();
-  const patch = vi.fn(async () => {});
+  const patch = vi.fn(async (_p: object) => {});
   render(<AiConnect api={api} s={s} patch={patch} />);
   return { api, patch };
 }
@@ -74,6 +74,8 @@ describe('Settings → Kết nối AI', () => {
     expect(within(dlg).getByTestId('ai-addition').textContent).toContain('"fontatlas"');
     expect(within(dlg).getByTestId('ai-backup-line').textContent).toContain('sao lưu');
     expect(within(dlg).getByTestId('ai-notice').textContent).toContain('font thương mại');
+    expect(within(dlg).getByTestId('ai-notice').textContent).toContain('giấy phép');
+    expect(within(dlg).queryByTestId('ai-lost')).toBeNull();
     fireEvent.click(within(dlg).getByTestId('ai-cancel'));
     expect(apply).not.toHaveBeenCalled();
     expect(await api.getSetting(AI_NOTICE_KEY)).toBeNull();
@@ -101,6 +103,7 @@ describe('Settings → Kết nối AI', () => {
     fireEvent.click(within(row('claude_code')).getByTestId('ai-disconnect'));
     const dlg = await screen.findByRole('dialog');
     expect(within(dlg).queryByTestId('ai-notice')).toBeNull();
+    expect(within(dlg).getByTestId('ai-lost').textContent).toContain('sẽ mất');
     expect(within(dlg).getByTestId('ai-target').textContent).toBe('claude mcp remove --scope user fontatlas');
     fireEvent.click(within(dlg).getByTestId('ai-confirm'));
     await waitFor(() => expect(status('claude_code').textContent).toBe('Đã cài'));
@@ -118,6 +121,41 @@ describe('Settings → Kết nối AI', () => {
     expect(status('claude_desktop').textContent).toBe('Đã cài');
     fireEvent.click(screen.getByTestId('ai-confirm'));
     await waitFor(() => expect(status('claude_desktop').textContent).toBe('Đã nối'));
+  });
+
+  it('after `changed`, the new dialog follows the status read again, not the old one', async () => {
+    const api = createMockApi({ ai: { applyError: 'changed' } });
+    const real = api.aiAppsStatus.bind(api);
+    let drifted = false;
+    vi.spyOn(api, 'aiAppsStatus').mockImplementation(async () => (await real()).map(a => (drifted && a.id === 'claude_desktop' ? { ...a, status: 'needs_relink' as const } : a)));
+    await mount(api);
+    await scan();
+    fireEvent.click(within(row('claude_desktop')).getByTestId('ai-connect'));
+    expect((await screen.findByRole('dialog')).textContent).toContain('Chỉ thêm mục');
+    drifted = true;
+    fireEvent.click(screen.getByTestId('ai-confirm'));
+    await screen.findByTestId('ai-changed');
+    const dlg = screen.getByRole('dialog');
+    expect(dlg.textContent).toContain('Nối lại Claude Desktop?');
+    expect(dlg.textContent).toContain('Chỉ sửa mục');
+    expect(within(dlg).getByTestId('ai-lost')).toBeTruthy();
+    expect(dlg.textContent).not.toContain('Chỉ thêm mục');
+    expect(screen.getByTestId('ai-confirm').textContent).toBe('Nối lại');
+    expect(status('claude_desktop').textContent).toBe('Cần nối lại');
+  });
+
+  it('a switch that fails to save goes back to the stored value and says so', async () => {
+    const api = createMockApi();
+    vi.spyOn(api, 'setSettings').mockRejectedValueOnce(new Error('disk'));
+    render(<Settings api={api} onClose={() => {}} onRerunOnboarding={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Kết nối AI' }));
+    const sw = await screen.findByTestId('ai-share-read-switch');
+    fireEvent.click(sw);
+    expect((await screen.findByTestId('ai-save-error')).textContent).toContain('Không lưu được');
+    await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('true'));
+    fireEvent.click(sw);
+    await waitFor(() => expect(sw.getAttribute('aria-checked')).toBe('false'));
+    expect(screen.queryByTestId('ai-save-error')).toBeNull();
   });
 
   it('apply error stays on the row with the backup path; preview error does too', async () => {
@@ -158,6 +196,8 @@ describe('Settings → Kết nối AI', () => {
     fireEvent.click(sw('open'));
     expect(patch.mock.calls).toEqual([[{ aiMcpRead: false }], [{ aiMcpCases: true }], [{ aiMcpOpenOnly: true }]]);
     expect(screen.getByTestId('ai-share').textContent).toContain('OFL / Apache');
+    expect(document.querySelector('[data-term="ofl"]')).toBeTruthy();
+    expect(document.querySelector('[data-term="apache"]')).toBeTruthy();
   });
 
   it('English strings', async () => {

@@ -69,8 +69,15 @@ export function Settings({ api, onClose, onRerunOnboarding, modelStore = useMode
     return () => document.removeEventListener('keydown', on);
   }, [onClose]);
   const patch = useCallback(async (p: Partial<SettingsDto>) => {
-    setS(prev => (prev ? { ...prev, ...p } : prev));
-    await api.setSettings(p);
+    let before: SettingsDto | null = null;
+    setS(prev => { before = prev; return prev ? { ...prev, ...p } : prev; });
+    try { await api.setSettings(p); }
+    catch (e) {
+      // Không lưu được: không để giao diện hiện giá trị mới (vd "Cho AI đọc thư viện" tắt mà thật ra vẫn bật).
+      const real = await api.getSettings().catch(() => before);
+      if (real) setS(real);
+      throw e;
+    }
   }, [api]);
 
   const label = SETTINGS_GROUPS.find(g => g.id === group)!.label;
