@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, ErrorCode, OpenFlags};
 
 use crate::error::StoreError;
-use crate::schema::{LIBRARY_MIGRATIONS, USER_MIGRATIONS, USER_VERSION, migrate, user_version};
+use crate::schema::{LIBRARY_MIGRATIONS, LIBRARY_VERSION, USER_MIGRATIONS, USER_VERSION, migrate, user_version};
 
 pub const LIBRARY_FILE: &str = "library.db";
 pub const USER_FILE: &str = "user.db";
@@ -139,6 +139,23 @@ impl Store {
         Ok(Store { conn, dir: dir.to_path_buf(), claim: Default::default(), absent: Default::default() })
     }
 
+    /// Như `open_reader`, cho tiến trình bên ngoài chỉ được ĐỌC (server MCP): cả hai file mở `mode=ro` (không chỉ dựa vào
+    /// `query_only`), đòi ĐÚNG phiên bản lược đồ của cả hai, không tạo file. Chưa khởi tạo → `NotInitialized`.
+    pub fn open_reader_strict(dir: &Path) -> Result<Store, StoreError> {
+        let (lib_path, user_path) = (dir.join(LIBRARY_FILE), dir.join(USER_FILE));
+        if !lib_path.is_file() || !user_path.is_file() {
+            return Err(StoreError::NotInitialized);
+        }
+        check_exact_version(&lib_path, "library", LIBRARY_VERSION)?;
+        check_exact_version(&user_path, "user", USER_VERSION)?;
+        // SQLITE_OPEN_URI để ATTACH hiểu `file:…?mode=ro`
+        let conn = Connection::open_with_flags(&lib_path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI)?;
+        conn.busy_timeout(BUSY_TIMEOUT)?;
+        conn.execute("ATTACH DATABASE ?1 AS u", [read_only_uri(&user_path)])?;
+        conn.execute_batch("PRAGMA query_only=ON;")?;
+        Ok(Store { conn, dir: dir.to_path_buf(), claim: Default::default(), absent: Default::default() })
+    }
+
     /// Kết nối thô — cho chẩn đoán và test.
     pub fn conn(&self) -> &Connection {
         &self.conn
@@ -154,6 +171,35 @@ fn open_library_existing(path: &Path) -> Result<Connection, StoreError> {
     c.busy_timeout(BUSY_TIMEOUT)?;
     c.execute_batch("PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL;")?;
     Ok(c)
+}
+
+fn check_exact_version(path: &Path, db: &'static str, supported: u32) -> Result<(), StoreError> {
+    let ro = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    ro.busy_timeout(BUSY_TIMEOUT)?;
+    let found = user_version(&ro)?;
+    match found.cmp(&supported) {
+        std::cmp::Ordering::Greater => Err(StoreError::NewerSchema { db, found, supported }),
+        std::cmp::Ordering::Less => Err(StoreError::OutdatedSchema { db, found, supported }),
+        std::cmp::Ordering::Equal => Ok(()),
+    }
+}
+
+/// `file:` URI chỉ đọc cho một đường dẫn bất kỳ (mã hoá `?`, `#`, `%`, khoảng trắng, chữ có dấu).
+fn read_only_uri(path: &Path) -> String {
+    let mut p = path.to_string_lossy().into_owned();
+    if cfg!(windows) {
+        p = p.replace('\\', "/");
+    }
+    let mut uri = String::from(if p.starts_with('/') { "file://" } else { "file:///" });
+    for b in p.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b'~' | b':') {
+            uri.push(b as char);
+        } else {
+            uri.push_str(&format!("%{b:02X}"));
+        }
+    }
+    uri.push_str("?mode=ro");
+    uri
 }
 
 fn check_user_version(user_path: &Path) -> Result<(), StoreError> {

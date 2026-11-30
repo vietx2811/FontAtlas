@@ -7,6 +7,10 @@ pub enum StoreError {
     Io(#[from] std::io::Error),
     #[error("{db} có schema v{found}, app chỉ hỗ trợ tới v{supported}")]
     NewerSchema { db: &'static str, found: u32, supported: u32 },
+    #[error("{db} còn schema v{found}, cần v{supported}: mở FontAtlas một lần để cập nhật")]
+    OutdatedSchema { db: &'static str, found: u32, supported: u32 },
+    #[error("chưa có dữ liệu FontAtlas: mở app một lần")]
+    NotInitialized,
     #[error("migration {db} v{from}→v{to} lỗi: {source}")]
     Migration {
         db: &'static str,
@@ -40,6 +44,8 @@ impl StoreError {
             StoreError::Sqlite(_) => "sqlite",
             StoreError::Io(_) => "io",
             StoreError::NewerSchema { .. } => "newer_schema",
+            StoreError::OutdatedSchema { .. } => "outdated_schema",
+            StoreError::NotInitialized => "not_initialized",
             StoreError::Migration { .. } => "migration",
             StoreError::BadHash(_) => "bad_hash",
             StoreError::Legacy(_) => "legacy",
