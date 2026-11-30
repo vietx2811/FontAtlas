@@ -1,0 +1,10 @@
+{
+	"mcpServers": {
+		"other": { "command": "x" },
+		"fontatlas": {
+			"type": "stdio",
+			"command": "/Applications/Font Atlas.app/Contents/MacOS/app",
+			"args": ["--mcp"]
+		}
+	}
+}

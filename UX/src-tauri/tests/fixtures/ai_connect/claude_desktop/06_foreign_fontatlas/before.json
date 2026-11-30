@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "fontatlas": { "command": "/usr/local/bin/khac", "args": [] }
+  }
+}

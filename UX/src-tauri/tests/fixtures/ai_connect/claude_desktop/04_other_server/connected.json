@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "other": {
+      "command": "npx",
+      "args": ["-y", "x"],
+      "env": { "TOKEN": "secret-giu-nguyen" }
+    },
+    "fontatlas": {
+      "command": "/Applications/Font Atlas.app/Contents/MacOS/app",
+      "args": ["--mcp"]
+    }
+  },
+  "unicode": "Tiếng Việt ✓"
+}

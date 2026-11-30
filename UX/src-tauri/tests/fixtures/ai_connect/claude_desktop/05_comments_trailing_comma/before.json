@@ -1,0 +1,11 @@
+{
+  // ghi chú của người dùng
+  "mcpServers": {
+    /* khối */
+    "other": {
+      "command": "npx",
+      "args": ["-y", "x"],
+      "env": { "TOKEN": "secret-giu-nguyen" }
+    },
+  }
+}

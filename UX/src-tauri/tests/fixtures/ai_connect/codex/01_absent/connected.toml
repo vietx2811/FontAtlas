@@ -1,0 +1,3 @@
+[mcp_servers.fontatlas]
+command = "/Applications/Font Atlas.app/Contents/MacOS/app"
+args = ["--mcp"]

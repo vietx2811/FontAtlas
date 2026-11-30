@@ -1,0 +1,291 @@
+{
+  "appCommand": "/Applications/Font Atlas.app/Contents/MacOS/app",
+  "args": [
+    "--mcp"
+  ],
+  "cases": [
+    {
+      "kind": "claude_desktop",
+      "case": "01_absent",
+      "expect": "connect",
+      "note": "chưa có file: tạo mới, quyền 0600",
+      "files": [
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "02_empty_object",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "03_no_mcpservers",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "04_other_server",
+      "expect": "connect",
+      "note": "khoá khác, token, Unicode giữ nguyên",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "05_comments_trailing_comma",
+      "expect": "connect_or_refuse",
+      "note": "JSONC: giữ được chú thích và dấu phẩy thì ghi, không thì từ chối; tuyệt đối không viết lại làm mất chú thích",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "06_foreign_fontatlas",
+      "expect": "refuse_foreign",
+      "note": "khoá trùng tên không phải của ta: không đè, không gỡ",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "07_stale_path",
+      "expect": "relink",
+      "note": "của ta nhưng trỏ app cũ: trạng thái needs_relink",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "08_broken",
+      "expect": "refuse_unreadable",
+      "note": "file hỏng: không ghi, không sao lưu đè",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "09_crlf_tabs_no_newline",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "10_empty_mcpservers",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "claude_desktop",
+      "case": "11_mcpservers_not_object",
+      "expect": "refuse_unreadable",
+      "note": "",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "01_absent",
+      "expect": "connect",
+      "note": "chưa có file: tạo mới, quyền 0600",
+      "files": [
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "02_empty_object",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "03_no_mcpservers",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "04_other_server",
+      "expect": "connect",
+      "note": "khoá khác, token, Unicode giữ nguyên",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "05_comments_trailing_comma",
+      "expect": "connect_or_refuse",
+      "note": "JSONC: giữ được chú thích và dấu phẩy thì ghi, không thì từ chối; tuyệt đối không viết lại làm mất chú thích",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "06_foreign_fontatlas",
+      "expect": "refuse_foreign",
+      "note": "khoá trùng tên không phải của ta: không đè, không gỡ",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "07_stale_path",
+      "expect": "relink",
+      "note": "của ta nhưng trỏ app cũ: trạng thái needs_relink",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "08_broken",
+      "expect": "refuse_unreadable",
+      "note": "file hỏng: không ghi, không sao lưu đè",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "09_crlf_tabs_no_newline",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "10_empty_mcpservers",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "cursor",
+      "case": "11_mcpservers_not_object",
+      "expect": "refuse_unreadable",
+      "note": "",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "codex",
+      "case": "01_absent",
+      "expect": "connect",
+      "note": "",
+      "files": [
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "codex",
+      "case": "02_comments_other_server",
+      "expect": "connect",
+      "note": "đo bằng codex-cli 0.166.0: add/remove giữ chú thích, gỡ xong giống hệt",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "codex",
+      "case": "03_foreign_fontatlas",
+      "expect": "refuse_foreign",
+      "note": "`codex mcp add` SẼ ĐÈ không hỏi: ta phải kiểm trước khi gọi",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "codex",
+      "case": "04_stale_path",
+      "expect": "relink",
+      "note": "",
+      "files": [
+        "before",
+        "connected",
+        "disconnected"
+      ]
+    },
+    {
+      "kind": "codex",
+      "case": "05_broken",
+      "expect": "refuse_unreadable",
+      "note": "",
+      "files": [
+        "before"
+      ]
+    },
+    {
+      "kind": "codex",
+      "case": "06_inline_table",
+      "expect": "connect_or_refuse",
+      "note": "bảng inline: ghi được mà không làm hỏng thì ghi, không thì từ chối",
+      "files": [
+        "before"
+      ]
+    }
+  ]
+}
