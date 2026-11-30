@@ -140,6 +140,10 @@ Mục 1, 2 và 4 (Figma thật) vẫn chưa thử.
 
 **Rủi ro còn lại, đã thấy trên máy thật:** hơn chục bản debug cũ cùng nhận `fontatlas-dev://`; sau khi gỡ bản thử, macOS trỏ scheme này về một bản debug trong thư mục CI. Bấm link thì bản đó mở **không có `FONTATLAS_DATA_DIR`**, mà bản debug khi đó dùng chung thư mục dữ liệu với bản phát hành (`resolve_dirs`). Đề xuất: bản debug không có biến này thì dùng thư mục dữ liệu riêng (hậu tố `-dev`).
 
+**Đã sửa** (nhánh `fix/debug-data-dir-dev`): link `fontatlas-dev://` mở một bản debug không có biến thì bản đó vào thư mục `<dữ liệu>-dev` / `<cache>-dev`, không đụng dữ liệu bản phát hành; bản debug cũng không nhận nguồn font request và không cài vào thư mục Adobe. Bản debug build TRƯỚC khi sửa vẫn giữ hành vi cũ.
+
+Còn dùng chung giữa debug và phát hành (cùng identifier hoặc cùng phiên đăng nhập): kho WebKit/preferences của webview; font đăng ký CoreText (nếu bản debug bật rồi tắt đúng file mà bản phát hành đang bật, đăng ký đó mất).
+
 Rủi ro:
 - **Phát hành plugin trên Figma Community** cần duyệt và dịch vụ của Figma; có thể phải cập nhật khi API đổi. Với MVP có thể chỉ dùng plugin phát triển cục bộ (nhập manifest), không cần Community.
 - Tên font Figma ≠ tên thư viện (Google Fonts đặt tên khác, font Adobe, font người dùng đổi tên): sẽ có tỉ lệ không khớp; phải hiển thị thật thà ("không khớp chắc") thay vì đoán.

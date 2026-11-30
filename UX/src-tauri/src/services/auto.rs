@@ -245,7 +245,7 @@ pub fn status(state: &AppState) -> Result<AutoStatusDto, CmdError> {
         signing_key_present: crate::services::cep::key_present(state),
         isolated_build: is_isolated(state),
         isolated: !state.system_hooks.load(std::sync::atomic::Ordering::SeqCst)
-            || (std::env::var_os("FONTATLAS_DATA_DIR").is_some() && std::env::var_os("FONTATLAS_FONTREQ").is_none()),
+            || (crate::state::is_private_run() && std::env::var_os("FONTATLAS_FONTREQ").is_none()),
         installed_apps: installed_app_names(),
         running_exes: running_exes(),
         cep: crate::services::cep::status(state),
@@ -261,8 +261,8 @@ pub fn set_enabled(state: &AppState, on: bool) -> Result<AutoStatusDto, CmdError
     status(state)
 }
 
-/// Cài/xoá khoá ghi vào HOME THẬT của người dùng (thư mục Adobe). Bản chạy cô lập (QA/test/`FONTATLAS_DATA_DIR`) dùng dữ liệu
-/// tạm nhưng vẫn trỏ vào HOME thật, nên không được phép làm việc đó.
+/// Cài/xoá khoá ghi vào HOME THẬT của người dùng (thư mục Adobe). Bản chạy cô lập (mọi bản debug, QA/test/`FONTATLAS_DATA_DIR`) dùng dữ liệu
+/// riêng nhưng vẫn trỏ vào HOME thật, nên không được phép làm việc đó.
 fn require_real_app(state: &AppState) -> Result<(), CmdError> {
     if is_isolated(state) {
         return Err(CmdError::new("isolated_build", "bản chạy với dữ liệu riêng (QA/test) không được cài vào thư mục Adobe thật"));
@@ -271,7 +271,7 @@ fn require_real_app(state: &AppState) -> Result<(), CmdError> {
 }
 
 fn is_isolated(state: &AppState) -> bool {
-    !state.system_hooks.load(std::sync::atomic::Ordering::SeqCst) || std::env::var_os("FONTATLAS_DATA_DIR").is_some()
+    !state.system_hooks.load(std::sync::atomic::Ordering::SeqCst) || crate::state::is_private_run()
 }
 
 /// Tự kiểm lại nguồn font request (nút "Kiểm tra lại" và khi mở Settings): một tiến trình con hỏi font ngẫu nhiên; chặn tối đa
