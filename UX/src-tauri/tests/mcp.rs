@@ -269,7 +269,8 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
         assert!(!out.to_string().contains("SecretFolderName"), "{tool}: {out}");
     }
     let font = m.ok("get_font", json!({ "ref": a }));
-    assert!(!font["axes"].as_array().unwrap().is_empty() && !font["languages"].as_array().unwrap().is_empty(), "{font}");
+    assert!(!font["axes"].as_array().unwrap().is_empty() && !font["languages"]["full"].as_array().unwrap().is_empty(), "{font}");
+    assert!(font["languages"]["near"].is_array() && font["languages"]["full"][0].is_string(), "{font}");
     assert_eq!(m.ok("find_similar", json!({ "ref": a }))["method"], "axes_only");
     assert_eq!(m.ok("list_active_fonts", json!({}))["items"][0]["scope"], "session");
     assert!(m.ok("get_library_health", json!({}))["problems"].as_u64().unwrap() >= 1);
@@ -387,6 +388,20 @@ fn open_license_only_hides_every_other_font_in_results_and_totals() {
     assert!(facets["licenses"].as_array().unwrap().iter().all(|l| l["id"] == "ofl" || l["id"] == "apache"), "{facets}");
     let n: u64 = facets["classes"].as_array().unwrap().iter().map(|x| x["count"].as_u64().unwrap()).sum();
     assert_eq!(n, open["total"].as_u64().unwrap(), "{facets}");
+}
+
+#[test]
+fn list_facets_shows_at_most_fifty_tags() {
+    let lib = library_fixture();
+    setting(&lib, SETTING_CASES, "1");
+    let (mut s, _) = Store::open(&lib.data).unwrap();
+    for i in 0..60 {
+        s.tag(&format!("t{i:02}")).unwrap();
+    }
+    drop(s);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    assert_eq!(m.ok("list_facets", json!({}))["tags"].as_array().unwrap().len(), 50);
+    assert_eq!(m.ok("list_tags", json!({}))["total"], 61);
 }
 
 #[test]

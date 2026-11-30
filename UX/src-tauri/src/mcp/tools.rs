@@ -26,6 +26,8 @@ const MAX_INPUT_STRING: usize = 200;
 const MAX_INPUT_ARRAY: usize = 20;
 const MAX_ROLES: usize = 6;
 const MAX_CASE_FACES: usize = 200;
+/// `list_facets.tags`: phần còn lại lấy bằng `list_tags`.
+const MAX_FACET_TAGS: usize = 50;
 
 /// Lỗi của một lần gọi: chỉ có MÃ. `protocol` → lỗi JSON-RPC `-32602`.
 #[derive(Debug)]
@@ -142,7 +144,7 @@ pub fn specs() -> Vec<Spec> {
             name: "get_font",
             description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies and activation state.",
             schema: object(json!({ "ref": font }), &["ref"]),
-            output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "array"), ("openType", "array"), ("vietnamese", "object")]),
+            output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "object"), ("openType", "array"), ("vietnamese", "object")]),
         },
         Spec {
             name: "find_similar",
@@ -476,7 +478,8 @@ fn list_facets(c: &Ctx) -> Result<Value, ToolError> {
         "licenses": counts(licenses.iter().map(|x| (x.0, x.1))),
     });
     if c.r.share_cases {
-        out["tags"] = Value::Array(named_counts(c, library::list_tags(&c.r.state)?.into_iter().map(|x| (x.id, x.name)).collect(), true)?);
+        let first = library::list_tags(&c.r.state)?.into_iter().take(MAX_FACET_TAGS).map(|x| (x.id, x.name)).collect();
+        out["tags"] = Value::Array(named_counts(c, first, true)?);
     }
     Ok(out)
 }
@@ -485,15 +488,17 @@ fn get_font(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     let key = c.font(a.parsed("ref")?)?;
     let d = analysis::get_face(&c.r.state, &key, LangDto::En)?;
     let m = &d.metadata;
-    let languages: Vec<Value> = c.r.state.with_store(|s| {
+    let languages: Vec<(String, String)> = c.r.state.with_store(|s| {
         let read = || -> rusqlite::Result<Vec<(String, String)>> {
             let hash = blake3::Hash::from_hex(&key.hash_hex).map(|h| h.as_bytes().to_vec()).unwrap_or_default();
             let mut st = s.conn().prepare("SELECT lang, level FROM face_langs WHERE hash = ?1 AND face_index = ?2 ORDER BY lang")?;
             let rows = st.query_map(rusqlite::params![hash, key.face_index], |x| Ok((x.get(0)?, x.get(1)?)))?;
             rows.collect()
         };
-        Ok(read().map_err(StoreError::from)?.into_iter().map(|(code, level)| json!({ "code": code, "level": level })).collect())
+        Ok(read().map_err(StoreError::from)?)
     })?;
+    // gọn: hai mảng mã thay vì một object cho mỗi ngôn ngữ
+    let codes = |level: &str| languages.iter().filter(|x| x.1 == level).map(|x| x.0.as_str()).collect::<Vec<_>>();
     let copies: Vec<String> = duplicates::duplicate_groups(&c.r.state, &c.base_query())?
         .into_iter()
         .filter(|g| g.faces.iter().any(|f| f.row.hash_hex == key.hash_hex && f.row.face_index == key.face_index))
@@ -511,7 +516,7 @@ fn get_font(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         "licenseUrl": m.license_url,
         "embedding": d.extras.embedding,
         "glyphCount": d.file.num_glyphs,
-        "languages": languages,
+        "languages": { "full": codes("full"), "near": codes("near") },
         "axes": d.axes.iter().map(|x| json!({ "id": x.key, "value": x.value, "percentile": x.percentile, "estimated": x.quality == "estimated" })).collect::<Vec<_>>(),
         "variationAxes": m.variable_axes,
         "openType": d.extras.ot_groups.iter().map(|g| json!({ "group": g.group, "features": g.tags })).collect::<Vec<_>>(),
