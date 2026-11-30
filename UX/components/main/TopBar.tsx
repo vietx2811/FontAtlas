@@ -7,13 +7,13 @@ import { Icon } from '../sidebar/icons';
 import { SearchField } from './SearchField';
 import { useViewSummary } from './useViewSummary';
 import './topbar.css';
-import { AdvancedFilters } from '../filter/AdvancedFilters';
 import { filterChips, useSources } from './FilterChips';
 import { TopBarActions } from './TopBarActions';
 import { Tooltip } from '../ui/Tooltip';
 import { ViewOptions } from './ViewOptions';
 import { t } from '../../i18n';
-import { AddFilterButton, CHIPS_MOCK, FilterBar, useFilterBar } from '../filter/FilterBar';
+import { AddFilterButton, FilterBar } from '../filter/FilterBar';
+import { useFilterBar } from '../../store/filterBar';
 
 export function TopBar({ api }: { api: Api }): React.JSX.Element {
   const { title, count } = useViewSummary(api);
@@ -30,15 +30,14 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
   const view = useUiStore(s => s.view);
   useSources(api); // nguồn dùng cho nhãn "Thư viện" của tóm tắt bộ lọc
   const hasFilters = filterChips(filters, [], view).length > 0;
-  const added = useFilterBar(s => s.added);
-  const chipRow = CHIPS_MOCK && (hasFilters || added.length > 0);
+  const pinned = useFilterBar(s => s.chips.some(c => c.pinned));
+  const chipRow = hasFilters || pinned;
   return (
-    <header className={`fa-topbar${CHIPS_MOCK ? ' chips-mock' : ''}${familyScope ? ' has-family' : ''}${familyScope || showSelection || chipRow ? ' has-row' : ''}`}>
+    <header className={`fa-topbar${familyScope ? ' has-family' : ''}${familyScope || showSelection || chipRow ? ' has-row' : ''}`}>
       <div className="fa-ttl"><h1>{familyScope ? t('main.library') : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
       <SearchField />
-      {CHIPS_MOCK && <AddFilterButton />}
+      <AddFilterButton />
       <Tooltip label={t('main.viOnlyTip')}><button type="button" className="fa-vi-toggle" aria-pressed={viOnly} onClick={() => setViOnly(!viOnly)}>Ặ vi</button></Tooltip>
-      <AdvancedFilters api={api} />
       <TopBarActions api={api} />
       <ViewOptions />
       <div className="fa-seg" role="group" aria-label={t('main.layoutGroup')}>

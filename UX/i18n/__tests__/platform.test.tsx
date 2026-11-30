@@ -1,17 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi as vt } from 'vitest';
 import { createMockApi } from '../../api/mock';
-import { AdvancedFilters } from '../../components/filter/AdvancedFilters';
+import { AddFilterButton } from '../../components/filter/FilterBar';
 import { ShortcutsOverlay } from '../../components/help/ShortcutsOverlay';
 import { SHORTCUTS } from '../../components/help/shortcuts';
 import { WindowShell } from '../../components/shell/WindowShell';
-import { useAdvancedSheet } from '../../store/advancedSheet';
+import { useFilterBar } from '../../store/filterBar';
 import { en } from '../en';
 import { EN_ONE, setLocale, t, tn, vi, type I18nKey } from '..';
 import { platformText } from '../platformText';
 import { detect, getOs, modKey, setOsForTest, shortcutKeys, shortcutText } from '../../platform';
 
-afterEach(() => { setOsForTest('mac'); setLocale('vi'); useAdvancedSheet.setState({ open: false }); });
+afterEach(() => { setOsForTest('mac'); setLocale('vi'); useFilterBar.setState({ menuOpen: false }); });
 
 describe('platform detection', () => {
   it('jsdom (unknown) counts as macOS; forced values win', () => {
@@ -40,18 +40,18 @@ describe('shortcut text', () => {
     expect(container.textContent).not.toMatch(/[⌘⌥⇧]/);
     expect(SHORTCUTS.some(s => s.keys.includes('⌘'))).toBe(true); // nguồn vẫn viết bằng ký hiệu mac
   });
-  it('Advanced sheet opens with Ctrl+Alt+F on Windows, not ⌘⌥F; on mac only ⌘⌥F', () => {
-    render(<AdvancedFilters api={createMockApi()} />);
+  it('the Add filter menu opens with Ctrl+Alt+F on Windows, not ⌘⌥F; on mac only ⌘⌥F', () => {
+    render(<AddFilterButton />);
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', metaKey: true, altKey: true });
-    expect(useAdvancedSheet.getState().open).toBe(true);
-    useAdvancedSheet.setState({ open: false });
+    expect(useFilterBar.getState().menuOpen).toBe(true);
+    useFilterBar.setState({ menuOpen: false });
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', ctrlKey: true, altKey: true });
-    expect(useAdvancedSheet.getState().open).toBe(false);
+    expect(useFilterBar.getState().menuOpen).toBe(false);
     setOsForTest('windows');
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', metaKey: true, altKey: true });
-    expect(useAdvancedSheet.getState().open).toBe(false);
+    expect(useFilterBar.getState().menuOpen).toBe(false);
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', ctrlKey: true, altKey: true });
-    expect(useAdvancedSheet.getState().open).toBe(true);
+    expect(useFilterBar.getState().menuOpen).toBe(true);
   });
 });
 

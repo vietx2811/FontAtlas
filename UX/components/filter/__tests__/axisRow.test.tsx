@@ -64,13 +64,13 @@ describe('RangeSlider', () => {
     const a = setup({ value: null }); fireEvent.doubleClick(screen.getByTestId('rs-track')); expect(a.onReset).not.toHaveBeenCalled();
   });
 
-  it('dragging commits once on release, with the snapped value', () => {
+  it('dragging writes the snapped value while moving; releasing does not repeat it', () => {
     const { onChange } = setup({ value: [0, 10] });
     const track = screen.getByTestId('rs-track');
     track.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, right: 100, bottom: 4, height: 4, x: 0, y: 0, toJSON() {} });
     fireEvent.pointerDown(screen.getByTestId('rs-hi'), { clientX: 100, pointerId: 1 });
     act(() => { window.dispatchEvent(new MouseEvent('pointermove', { clientX: 52 })); });
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith([0, 5]);
     act(() => { window.dispatchEvent(new MouseEvent('pointerup')); });
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith([0, 5]);

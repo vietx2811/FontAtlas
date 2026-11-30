@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { toGridQuery, useUiStore } from '../../../store/ui';
-import { AdvancedSheet } from '../../filter/AdvancedSheet';
+import { FilterEditor } from '../../filter/FilterEditor';
 import { filterChips } from '../FilterChips';
 import { useSourcesStore } from '../../../store/sources';
 import { LICENSE_OPTIONS } from '../filterOptions';
@@ -13,8 +13,8 @@ beforeEach(() => useUiStore.setState(initial, true));
 const mount = async () => {
   const api = createMockApi();
   await useSourcesStore.getState().load(api, `t${Math.random()}`);
-  render(<AdvancedSheet api={api} onClose={() => {}} />);
-  await screen.findByRole('dialog', { name: 'Advanced filters' });
+  render(<><FilterEditor api={api} type="class" /><FilterEditor api={api} type="style" /><FilterEditor api={api} type="vi" /><FilterEditor api={api} type="library" /><FilterEditor api={api} type="license" /></>);
+  await screen.findByRole('group', { name: 'Phân loại' });
   return api;
 };
 
@@ -141,7 +141,7 @@ describe('filter facets', () => {
     useUiStore.getState().setFilters({ classes: ['blackletter'] });
     const api = createMockApi();
     vi.spyOn(api, 'classFacets').mockRejectedValue(new Error('down'));
-    render(<AdvancedSheet api={api} onClose={() => {}} />);
+    render(<FilterEditor api={api} type="class" />);
     const grp = await screen.findByRole('group', { name: 'Phân loại' });
     expect((within(grp).getByRole('checkbox', { name: /Blackletter/ }) as HTMLInputElement).checked).toBe(true);
   });

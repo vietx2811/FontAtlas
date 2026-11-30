@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUiStore } from '../../../store/ui';
 import { FILTER_HISTORY_LIMIT, isEditableTarget, useFilterHistory } from '../useFilterHistory';
 
@@ -56,5 +56,22 @@ describe('useFilterHistory', () => {
     expect(isEditableTarget(mk('checkbox'))).toBe(false);
     expect(isEditableTarget(document.createElement('button'))).toBe(false);
     expect(isEditableTarget(null)).toBe(false);
+  });
+});
+
+describe('one drag is one undo step', () => {
+  it('pausing longer than the coalesce window mid-drag does not add a step', async () => {
+    const { beginRangeGesture, endRangeGesture } = await import('../useFilterHistory');
+    useUiStore.getState().setFilters({});
+    const { result } = renderHook(() => useFilterHistory());
+    vi.useFakeTimers();
+    act(() => { beginRangeGesture(); });
+    act(() => { useUiStore.getState().setFilters({ weightClass: [200, 900] }); });
+    act(() => { vi.advanceTimersByTime(2000); });
+    act(() => { useUiStore.getState().setFilters({ weightClass: [300, 900] }); });
+    act(() => { endRangeGesture(); vi.advanceTimersByTime(1); });
+    act(() => { result.current.undo(); });
+    expect(useUiStore.getState().filters).toEqual({});
+    vi.useRealTimers();
   });
 });
