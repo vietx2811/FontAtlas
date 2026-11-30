@@ -159,10 +159,24 @@ pub fn isolated_home(fake: Option<&OsStr>, real_homes: &[PathBuf]) -> Result<Pat
     let refuse = || CmdError::new("isolated_build", format!("set {FAKE_HOME_VAR} to a throwaway home directory"));
     let fake = fake.filter(|f| !f.is_empty()).ok_or_else(refuse)?;
     let fake = std::fs::canonicalize(fake).map_err(|_| refuse())?;
-    if !fake.is_dir() || real_homes.iter().any(|r| std::fs::canonicalize(r).is_ok_and(|r| r == fake)) {
+    if !fake.is_dir() || real_homes.iter().any(|r| same_dir(r, &fake)) {
         return Err(refuse());
     }
     Ok(fake)
+}
+
+/// Cùng một thư mục. So cả (thiết bị, inode): firmlink của macOS (`/System/Volumes/Data/…`) không bị `canonicalize` gỡ.
+fn same_dir(real: &Path, canonical: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(a), Ok(b)) = (std::fs::metadata(real), std::fs::metadata(canonical))
+            && (a.dev(), a.ino()) == (b.dev(), b.ino())
+        {
+            return true;
+        }
+    }
+    std::fs::canonicalize(real).is_ok_and(|r| r == canonical)
 }
 
 /// HOME theo tài khoản hệ thống (không phụ thuộc biến môi trường).

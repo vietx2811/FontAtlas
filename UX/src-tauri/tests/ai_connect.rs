@@ -393,6 +393,13 @@ fn private_runs_refuse_a_missing_or_real_home() {
         std::os::unix::fs::symlink(real.path(), &link).unwrap();
         assert_eq!(code(Some(&link)), Err("isolated_build".into()));
     }
+    // firmlink: cùng thư mục dưới tên khác mà `canonicalize` giữ nguyên
+    #[cfg(target_os = "macos")]
+    {
+        let via_data = Path::new("/System/Volumes/Data").join(fs::canonicalize(real.path()).unwrap().strip_prefix("/").unwrap());
+        assert!(via_data.is_dir(), "{via_data:?}");
+        assert_eq!(code(Some(&via_data)), Err("isolated_build".into()));
+    }
     assert_eq!(code(Some(other.path())), Ok(fs::canonicalize(other.path()).unwrap()));
 }
 
@@ -513,6 +520,65 @@ fn codex_uses_its_cli_when_present_and_never_over_a_foreign_entry() {
     fs::write(&path, "").unwrap();
     run(&f, App::Codex, Action::Connect).unwrap();
     assert_eq!(f.calls.lock().unwrap()[0].args, ["mcp", "add", "fontatlas", "--", APP, "--mcp"]);
+}
+
+#[test]
+fn claude_code_status_survives_lone_surrogates_that_file_editors_still_refuse() {
+    let text = format!(r#"{{"history":["cut emoji \ud83d"],"mcpServers":{{"fontatlas":{{"command":"{APP}","args":["--mcp"]}}}}}}"#);
+    let f = fx();
+    install(&f, App::ClaudeCode, Some(text.as_bytes()));
+    assert_eq!(status_of(&f.env, App::ClaudeCode).status, Status::Connected);
+    assert_eq!(preview(&f, App::ClaudeCode, Action::Disconnect).unwrap().method, AiMethodDto::Cli);
+    // đường ta tự sửa file: giữ nguyên là không đọc được
+    let path = install(&f, App::Cursor, Some(text.as_bytes()));
+    assert_eq!(status_of(&f.env, App::Cursor).status, Status::Unreadable);
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+}
+
+#[test]
+fn cli_plans_only_care_about_our_entry_while_file_plans_care_about_the_whole_file() {
+    // CLI: phần khác của file đổi giữa xem trước và áp dụng → vẫn áp dụng
+    let mut f = fx();
+    let path = install(&f, App::ClaudeCode, Some(b"{}"));
+    with_fake_cli(&mut f, App::ClaudeCode, false);
+    let p = preview(&f, App::ClaudeCode, Action::Connect).unwrap();
+    fs::write(&path, r#"{"numStartups": 2}"#).unwrap();
+    assert_eq!(ai::apply(&f.env, &f.store, &p.token).unwrap().status, Status::Connected);
+
+    // CLI: mục của ta đổi, hoặc thành mục lạ → `changed`, không gọi CLI
+    for now in [STALE.to_string(), r#"{"mcpServers":{"fontatlas":{"command":"/x"}}}"#.to_string(), "{}".to_string()] {
+        let p = preview(&f, App::ClaudeCode, Action::Disconnect).unwrap();
+        let connected = fs::read(&path).unwrap();
+        fs::write(&path, &now).unwrap();
+        f.calls.lock().unwrap().clear();
+        assert_eq!(ai::apply(&f.env, &f.store, &p.token).unwrap_err().code, "changed", "{now}");
+        assert!(f.calls.lock().unwrap().is_empty());
+        fs::write(&path, connected).unwrap();
+    }
+
+    // file: đổi chỗ khác cũng là `changed`
+    let path = install(&f, App::Cursor, Some(b"{}"));
+    let p = preview(&f, App::Cursor, Action::Connect).unwrap();
+    fs::write(&path, r#"{"khac": 1}"#).unwrap();
+    assert_eq!(ai::apply(&f.env, &f.store, &p.token).unwrap_err().code, "changed");
+}
+
+#[test]
+fn repeated_cli_failures_do_not_push_out_the_original_backup_and_relink_shows_both_commands() {
+    let mut f = fx();
+    let path = install(&f, App::ClaudeCode, Some(b"{}"));
+    for _ in 0..4 {
+        assert_eq!(run(&f, App::ClaudeCode, Action::Connect).unwrap_err().code, "cli_failed");
+    }
+    assert_eq!(backups(&path).len(), 1);
+
+    fs::write(&path, STALE).unwrap();
+    with_fake_cli(&mut f, App::ClaudeCode, false);
+    let p = preview(&f, App::ClaudeCode, Action::Connect).unwrap();
+    assert_eq!(
+        p.target,
+        format!("claude mcp remove --scope user fontatlas\nclaude mcp add --transport stdio --scope user fontatlas -- '{APP}' --mcp")
+    );
 }
 
 #[test]

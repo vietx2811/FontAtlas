@@ -39,6 +39,45 @@ fn classify(command: Option<&str>, has_mcp: bool) -> Entry {
     }
 }
 
+/// CHỈ cho đường chỉ đọc: escape surrogate lẻ (`JSON.stringify` của Node vẫn ghi ra, vd emoji bị cắt trong lịch sử) được thay
+/// bằng `\ufffd` trên bản sao, để một chuỗi như vậy không làm cả file thành không đọc được. Không dùng cho đường sửa file.
+pub fn replace_lone_surrogates(text: &str) -> std::borrow::Cow<'_, str> {
+    fn unit(b: &[u8], at: usize) -> Option<u16> {
+        let esc = b.get(at..at + 6)?;
+        if &esc[..2] != b"\\u" || !esc[2..].iter().all(u8::is_ascii_hexdigit) {
+            return None;
+        }
+        u16::from_str_radix(std::str::from_utf8(&esc[2..]).ok()?, 16).ok()
+    }
+    let b = text.as_bytes();
+    let mut lone = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] != b'\\' {
+            i += 1;
+            continue;
+        }
+        i += match unit(b, i) {
+            Some(0xD800..=0xDBFF) if matches!(unit(b, i + 6), Some(0xDC00..=0xDFFF)) => 12,
+            Some(0xD800..=0xDFFF) => {
+                lone.push(i);
+                6
+            }
+            Some(_) => 6,
+            // escape khác (kể cả `\\`): bỏ cả hai ký tự
+            None => 2,
+        };
+    }
+    if lone.is_empty() {
+        return text.into();
+    }
+    let mut out = text.to_string();
+    for at in lone {
+        out.replace_range(at..at + 6, "\\ufffd");
+    }
+    out.into()
+}
+
 pub fn inspect(format: Format, text: &str) -> Res<Entry> {
     if text.starts_with('\u{feff}') {
         return Err(Unreadable);
@@ -383,6 +422,13 @@ fn toml_disconnect(text: &str) -> Res<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_lone_surrogate_escapes_are_replaced() {
+        let kept = r#"{"a":"\ud83d\ude00 \\ud83d \u0041 \n"}"#;
+        assert_eq!(replace_lone_surrogates(kept), kept);
+        assert_eq!(replace_lone_surrogates(r#""cut \ud83d" "\ude00x" "\ud83d\ud83d\ude00""#), r#""cut \ufffd" "\ufffdx" "\ufffd\ud83d\ude00""#);
+    }
 
     #[test]
     fn hashes_inside_strings_are_not_comments() {

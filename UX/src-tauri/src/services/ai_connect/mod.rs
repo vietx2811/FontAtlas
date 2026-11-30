@@ -106,8 +106,13 @@ impl Seen {
         self.bytes.as_deref().and_then(|b| std::str::from_utf8(b).ok())
     }
 
-    fn hash(&self) -> Option<blake3::Hash> {
-        self.bytes.as_deref().map(blake3::hash)
+    /// Điều phải còn nguyên giữa xem trước và áp dụng. Đường file: cả nội dung. Đường CLI: chỉ trạng thái và lệnh của mục
+    /// `fontatlas` (vd Claude Code ghi `~/.claude.json` liên tục vì lý do khác).
+    fn fingerprint(&self, app: AiAppIdDto) -> Option<blake3::Hash> {
+        match self.method(app) {
+            AiMethodDto::Cli => Some(blake3::hash(format!("{:?}\0{:?}", self.status, self.command).as_bytes())),
+            _ => self.bytes.as_deref().map(blake3::hash),
+        }
     }
 }
 
@@ -141,7 +146,11 @@ fn look(env: &Env, app: AiAppIdDto, bundles: &HashSet<String>) -> Seen {
         Err(_) => AiStatusDto::Unreadable,
         Ok(None) => AiStatusDto::NotConnected,
         Ok(Some(bytes)) => {
-            let entry = std::str::from_utf8(&bytes).ok().map(|t| doc::inspect(format_of(app), t));
+            // Claude Code: ta chỉ đọc file này (CLI ghi), nên bỏ qua được surrogate lẻ
+            let entry = std::str::from_utf8(&bytes).ok().map(|t| match app {
+                AiAppIdDto::ClaudeCode => doc::inspect(format_of(app), &doc::replace_lone_surrogates(t)),
+                _ => doc::inspect(format_of(app), t),
+            });
             seen.bytes = Some(bytes);
             match entry {
                 Some(Ok(Entry::Absent)) => AiStatusDto::NotConnected,
@@ -235,7 +244,8 @@ pub fn preview(env: &Env, store: &AiConnect, app: AiAppIdDto, action: AiActionDt
     let target = match (method, &seen.cli) {
         (AiMethodDto::Cli, Some(cli)) => {
             let program = cli.file_name().unwrap_or_default().to_string_lossy();
-            command_line(&program, &cli_args(app, action, command))
+            let line = |action| command_line(&program, &cli_args(app, action, command));
+            if removes_first(app, action, seen.status) { format!("{}\n{}", line(AiActionDto::Disconnect), line(action)) } else { line(action) }
         }
         _ => env.display(&seen.config),
     };
@@ -248,7 +258,7 @@ pub fn preview(env: &Env, store: &AiConnect, app: AiAppIdDto, action: AiActionDt
         will_backup: seen.bytes.is_some(),
     };
     let mut plans = store.plans.lock().unwrap_or_else(PoisonError::into_inner);
-    plans.push_back((dto.token.clone(), Plan { app, action, hash: seen.hash(), cli: seen.cli }));
+    plans.push_back((dto.token.clone(), Plan { app, action, hash: seen.fingerprint(app), cli: seen.cli }));
     while plans.len() > MAX_PLANS {
         plans.pop_front();
     }
@@ -264,7 +274,7 @@ pub fn apply(env: &Env, store: &AiConnect, token: &str) -> Result<AiApplyDto, Cm
     };
     let bundles = env.installed_bundles();
     let seen = look(env, plan.app, &bundles);
-    if seen.hash() != plan.hash || seen.cli != plan.cli {
+    if seen.fingerprint(plan.app) != plan.hash || seen.cli != plan.cli {
         return Err(fail("changed"));
     }
     allowed(seen.status, plan.action)?;
@@ -303,6 +313,11 @@ pub fn apply(env: &Env, store: &AiConnect, token: &str) -> Result<AiApplyDto, Cm
     Ok(AiApplyDto { status: want, backup_path })
 }
 
+/// `claude mcp add` không đè: nối lại phải gỡ trước. `codex mcp add` đè luôn (mục lạ đã bị chặn từ trước).
+fn removes_first(app: AiAppIdDto, action: AiActionDto, status: AiStatusDto) -> bool {
+    app == AiAppIdDto::ClaudeCode && action == AiActionDto::Connect && status == AiStatusDto::NeedsRelink
+}
+
 /// Sau mỗi lệnh đọc lại file để xác nhận, không tin mã thoát.
 fn run_cli(env: &Env, plan: &Plan, seen: &Seen, command: &str, want: AiStatusDto, bundles: &HashSet<String>) -> Result<(), CmdError> {
     let cli = seen.cli.as_deref().ok_or_else(|| fail("cli_failed"))?;
@@ -315,9 +330,7 @@ fn run_cli(env: &Env, plan: &Plan, seen: &Seen, command: &str, want: AiStatusDto
         env.call(cli, &args.iter().map(String::as_str).collect::<Vec<_>>());
         look(env, plan.app, bundles).status
     };
-    // `claude mcp add` không đè: nối lại phải gỡ trước. `codex mcp add` đè luôn (đã kiểm mục lạ ở trên).
-    let remove_first = plan.app == AiAppIdDto::ClaudeCode && plan.action == AiActionDto::Connect && seen.status == AiStatusDto::NeedsRelink;
-    if remove_first && run(AiActionDto::Disconnect) != AiStatusDto::NotConnected {
+    if removes_first(plan.app, plan.action, seen.status) && run(AiActionDto::Disconnect) != AiStatusDto::NotConnected {
         return Err(fail("cli_failed"));
     }
     let after = run(plan.action);

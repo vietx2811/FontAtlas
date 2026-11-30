@@ -105,7 +105,8 @@ fn is_backup_of(name: &str, candidate: &str) -> bool {
     })
 }
 
-/// Sao lưu `bytes` cạnh `path` (cùng quyền), chỉ giữ `KEEP_BACKUPS` bản mới nhất của đúng file này.
+/// Sao lưu `bytes` cạnh `path` (cùng quyền), chỉ giữ `KEEP_BACKUPS` bản mới nhất của đúng file này. Trùng nội dung bản mới
+/// nhất thì dùng lại bản đó (vài lần CLI lỗi liên tiếp không đẩy mất bản gốc).
 pub fn backup(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     let dir = path.parent().ok_or_else(|| io::Error::other("no parent directory"))?;
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -119,6 +120,11 @@ pub fn backup(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
         .filter(|n| is_backup_of(&name, n))
         .collect();
     existing.sort();
+    if let Some(last) = existing.last().map(|n| dir.join(n))
+        && read(&last).is_ok_and(|b| b.as_deref() == Some(bytes))
+    {
+        return Ok(last);
+    }
     let made = loop {
         let candidate = format!("{name}{BACKUP_MARK}{}", stamp(secs));
         if existing.last().is_none_or(|last| *last < candidate) {
