@@ -74,3 +74,28 @@ Tìm CLI: app giao diện có `PATH` tối thiểu, nên thử theo thứ tự `
 Thêm test riêng (không cần mẫu): symlink, quyền 0600 giữ nguyên, file đổi giữa lúc xác nhận và lúc ghi, đường dẫn có khoảng trắng và Unicode, app chạy từ DMG hoặc thư mục tạm thì từ chối nối.
 
 Thụt lề và vị trí chèn trong `connected` là tham khảo, không bắt buộc so từng byte phần của ta.
+
+## 8. Bề mặt lệnh Tauri (pha 2)
+
+Giao diện chỉ gửi **id app**, hành động và **token**; không bao giờ gửi đường dẫn, lệnh hay nội dung. Tên theo quy ước hiện có của dự án; ý nghĩa dưới đây là bắt buộc.
+
+| Lệnh | Vào | Ra |
+|---|---|---|
+| `ai_apps_status` | — | `[{id, name, status, method: file\|cli\|none, configPath}]` (`configPath` rút gọn `~`, chỉ để hiển thị) |
+| `ai_connect_preview` | `appId`, `action: connect\|disconnect` | `{token, action, method, target, addition, willBackup}`: `target` = file hoặc lệnh; `addition` = **chỉ** mục `fontatlas` sẽ thêm hoặc bỏ |
+| `ai_connect_apply` | `token` | `{status, backupPath?}` |
+
+- `token`: kế hoạch giữ ở phía Rust (app, hành động, băm nội dung file lúc xem trước), dùng một lần, không dựng được từ giao diện. Gỡ cũng qua xem trước + xác nhận. `needs_relink` đi bằng `action: connect`.
+- Mã lỗi: `not_installed`, `foreign_entry`, `unreadable`, `changed` (xem trước lại), `unstable_location`, `isolated_build`, `cli_failed`, `cli_removed_not_added`, `io_failed`, `bad_token`.
+- Ba công tắc `ai_mcp_read` (thiếu = bật), `ai_mcp_cases` (thiếu = tắt), `ai_mcp_open_only` (thiếu = tắt): thêm vào đường đọc/ghi settings hiện có (`SettingsDto` và patch), ghi đúng khoá và giá trị `"1"`/`"0"` mà `mcp/session.rs` đang đọc.
+
+## 9. Điểm rà an toàn (bắt buộc)
+
+1. **Biến môi trường của CLI:** khi gọi `claude`/`codex`, đặt `HOME=env.home`, `CODEX_HOME=env.codex_home`, và bỏ `CLAUDE_CONFIG_DIR`. Bản debug chạy từ shell mà thừa hưởng ba biến này sẽ ghi vào cấu hình thật.
+2. Bản chạy riêng: so `FONTATLAS_AI_HOME` với HOME thật sau `canonicalize` (symlink tới HOME thật cũng bị từ chối); `app_roots` và đường tìm CLI cũng lấy từ `Env`, test không bao giờ gọi CLI thật.
+3. `unstable_location`: `command` không kết thúc bằng `Font Atlas.app/Contents/MacOS/app` (kể cả `cargo run`); App Translocation; thư mục tạm; ổ **chỉ đọc** (DMG). Không từ chối chỉ vì đường dẫn nằm dưới `/Volumes/` (HOME có thể ở ổ ngoài).
+4. Không đưa nội dung file, stdout/stderr của CLI, hay mục `foreign_entry` (có thể chứa `env` với token) vào log, lỗi, phản hồi lệnh.
+5. Ghi: file tạm cùng thư mục, `create_new`, đặt quyền **trước** khi ghi nội dung, `fsync`, `rename`; giữ quyền cũ. Bản sao lưu cũng vậy. Xoá bản sao cũ chỉ với tên khớp đúng mẫu của chính file đó, và chỉ giữ 3 bản.
+6. File JSON có khoá trùng ở gốc hoặc trong `mcpServers` → `unreadable`. BOM: giữ nguyên hoặc `unreadable`. File quá 50 MB → `unreadable`.
+7. CLI có hạn giờ; sau lệnh phải đọc lại file để xác nhận, không tin mã thoát.
+8. Thư viện gợi ý (giữ định dạng): `jsonc-parser` với feature `cst` (MIT), `toml_edit` (MIT/Apache-2.0). Kiểm lại phiên bản và `deny` trước khi thêm.
