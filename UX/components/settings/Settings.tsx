@@ -24,14 +24,15 @@ import { useNoticeStore } from '../../store/notices';
 import './settings.css';
 import { ModelDetails, ModelSpinner } from '../model/ModelFeedback';
 import { AutoActivation } from './AutoActivation';
+import { AiConnect } from './AiConnect';
 import { takeSettingsGroup } from './groupRequest';
 import { Icon, type IconName } from '../sidebar/icons';
 
-const GROUP_ICON: Record<string, IconName> = { general: 'cog', library: 'book', vision: 'eye', activation: 'power', auto: 'bolt', license: 'doc', data: 'db', shortcuts: 'keyboard', help: 'help', credits: 'heart' };
+const GROUP_ICON: Record<string, IconName> = { general: 'cog', library: 'book', vision: 'eye', activation: 'power', auto: 'bolt', ai: 'link', license: 'doc', data: 'db', shortcuts: 'keyboard', help: 'help', credits: 'heart' };
 
 export const SETTINGS_GROUPS = [
   { id: 'general', get label() { return t('set.g.general'); } }, { id: 'library', get label() { return t('set.g.library'); } }, { id: 'vision', get label() { return t('set.g.vision'); } },
-  { id: 'activation', get label() { return t('set.g.activation'); } }, { id: 'auto', get label() { return t('auto.group'); } }, { id: 'license', get label() { return t('set.g.license'); } }, { id: 'data', get label() { return t('set.g.data'); } },
+  { id: 'activation', get label() { return t('set.g.activation'); } }, { id: 'auto', get label() { return t('auto.group'); } }, { id: 'ai', get label() { return t('ai.group'); } }, { id: 'license', get label() { return t('set.g.license'); } }, { id: 'data', get label() { return t('set.g.data'); } },
   { id: 'shortcuts', get label() { return t('set.g.shortcuts'); } }, { id: 'help', get label() { return t('set.g.help'); } }, { id: 'credits', get label() { return t('set.g.credits'); } },
 ] as const;
 type GroupId = typeof SETTINGS_GROUPS[number]['id'];
@@ -87,6 +88,7 @@ export function Settings({ api, onClose, onRerunOnboarding, modelStore = useMode
         {s && group === 'vision' && <Vision api={api} s={s} patch={patch} store={modelStore} />}
         {s && group === 'activation' && <Activation api={api} s={s} patch={patch} />}
         {group === 'auto' && <AutoActivation api={api} />}
+        {s && group === 'ai' && <AiConnect api={api} s={s} patch={patch} />}
         {group === 'license' && (
           <div className="fa-set-text">
             <p>{t('set.lic1')}</p>

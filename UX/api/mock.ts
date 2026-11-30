@@ -70,13 +70,15 @@ function svgPreview(text: string, px: PxBucket, family: string, weight: number, 
 import { createMockCases } from './mockCases';
 import { createMockSuggest } from './mockSuggest';
 import { createMockAuto, type MockAutoOptions } from './mockAuto';
+import { createMockAi, type MockAiOptions } from './mockAi';
 import { badgeOf, coverageFor, listFor, matchesLangs } from './mockLang';
 import { createMockResolve } from './mockResolve';
 import type { DuplicateGroupDto, DuplicateMemberDto, BootStatusDto, EmbedStatusDto, LegacyStateDto, ModelStatusDto, OnboardingDto, ScanEvent, AxisHistogramDto, NameClashDto } from './types';
-export type MockOptions = { auto?: MockAutoOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
+export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
 
 export function createMockApi(o: MockOptions = {}): Api {
   const auto = createMockAuto(o.auto);
+  const ai = createMockAi(o.ai);
   const rows = mockRows();
   const byKey = new Map(rows.map(r => [keyOf(r), r]));
   const familyOf = new Map(rows.map(r => [r.hashHex, r.family]));
@@ -588,6 +590,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     async taskSubscribe() { return () => {}; },
     ...act,
     ...auto,
+    ...ai,
   };
 }
 

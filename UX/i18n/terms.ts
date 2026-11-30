@@ -84,6 +84,10 @@ export const TERM_GLOSS = {
   'term.library.gloss': 'Thư viện: chỉ xem font của các nguồn đã chọn, hoặc font Yêu thích.',
   'term.license.gloss': 'Giấy phép: loại giấy phép đọc từ chính tệp font (OFL, Apache, khác, chưa rõ). Hãy tự kiểm điều khoản trước khi dùng.',
   'term.tags.gloss': 'Thẻ: nhãn bạn tự gắn cho font để gom nhóm.',
+  'term.mcp.gloss': 'MCP (Model Context Protocol): cách chuẩn để app AI gọi công cụ của app khác. Font Atlas dùng nó để app AI hỏi về thư viện font của bạn.',
+  'term.server.gloss': 'Server: chương trình nhỏ trả lời yêu cầu. Ở đây là Font Atlas chạy ngầm khi app AI cần hỏi, chỉ trên máy bạn.',
+  'term.cli.gloss': 'CLI: công cụ dòng lệnh của app đó. Có CLI thì Font Atlas nhờ nó tự sửa cấu hình thay vì sửa tay.',
+  'term.config.gloss': 'Config file: tệp cấu hình của app AI, nơi ghi danh sách server MCP nó được gọi.',
   'term.hybrid.gloss': 'Hybrid: font mang đặc điểm của hai class (vd Display kiểu stencil nhưng nét sans). Bật "Gồm cả font lai" để khớp thêm các font có class phụ thuộc class đã chọn; số đếm cũng gồm font lai nên tổng có thể lớn hơn số font. Mỗi font vẫn thuộc đúng một class chính.',
   'term.auto_activation.gloss': 'Auto-activation (bật font tự động): app thiết kế mở tài liệu thiếu font sẽ hỏi Font Atlas; Font Atlas tìm trong thư viện và bật font đó cho app. Khác "Kích hoạt font" thủ công ở chỗ bạn không phải làm gì.',
 } as const;

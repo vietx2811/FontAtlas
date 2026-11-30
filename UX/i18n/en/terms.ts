@@ -81,5 +81,9 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'term.library.gloss': 'Library: only fonts from the chosen sources, or your favorites.',
   'term.license.gloss': 'License: the license type read from the font file itself (OFL, Apache, other, unknown). Check the terms yourself before using.',
   'term.tags.gloss': 'Tags: labels you add to fonts to group them.',
+  'term.mcp.gloss': 'MCP (Model Context Protocol): a standard way for an AI app to call another app’s tools. Font Atlas uses it so AI apps can ask about your font library.',
+  'term.server.gloss': 'Server: a small program that answers requests. Here it is Font Atlas running in the background when an AI app asks, on your machine only.',
+  'term.cli.gloss': 'CLI: the app’s command-line tool. When present, Font Atlas asks it to edit its own config instead of editing the file.',
+  'term.config.gloss': 'Config file: the AI app’s settings file, which lists the MCP servers it may call.',
   'term.hybrid.gloss': 'Hybrid: a font that carries traits of two classes (e.g. a Display with stencil structure but sans strokes). Turn on “Include hybrid fonts” to also match fonts whose secondary class is the one you selected; counts include hybrids too, so the total can exceed the number of fonts. Each font still belongs to exactly one main class.',
 };

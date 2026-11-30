@@ -251,6 +251,9 @@ export function createTauriApi(): Api {
     getSettings: () => call('get_settings'),
     setSettings: patch => call('set_settings', { patch: settingsPatch(patch) }),
     // Model, embed
+    aiAppsStatus: () => call('ai_apps_status'),
+    aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
+    aiConnectApply: token => call('ai_connect_apply', { token }),
     autoStatus: () => call('auto_status'),
     autoSetEnabled: on => call('auto_set_enabled', { on }),
     autoInstall: target => call('auto_install', { target }),
