@@ -1,0 +1,4 @@
+fail tree=2dbc0af876eff600af786810ff1954fe2e3cf2f3 qa=1 mode=light
+2026-11-30T19:09:02Z vxmacmini 507s
+npm-ci:ok:0 vite-build:ok:2 tsc:ok:8 vitest:ok:28 notices:ok:1 qa-prep-test:ok:3 cargo-test:skip:0 bindings-drift:skip:0 clippy:skip:0 tauri-debug-build:ok:59 native-qa:fail:406
+cache: none
