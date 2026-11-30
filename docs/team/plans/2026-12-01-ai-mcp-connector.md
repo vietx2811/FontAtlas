@@ -1,13 +1,13 @@
 # Kế hoạch: kết nối AI qua MCP (đọc thư viện font từ các AI app trên máy)
 
-> Người soạn: 08 · Ngày: 2026-12-01 · Trạng thái: **bản 2, chờ Lead review và gửi chủ app; chưa có mã sản phẩm**
+> Người soạn: 08 · Ngày: 2026-12-01 · Trạng thái: **bản 3, chờ Lead review và gửi chủ app; chưa có mã sản phẩm**
 > Nền: `dev/mvp` `484e124b`. Dựa trên `docs/team/research/08_ai_mcp.md` (2026-10-15, kèm spike đã chạy) và tài liệu của từng app đọc ngày 2026-12-01.
 
 ## 0. Tóm tắt
 
 - AI app (Claude, Cursor, …) tự chạy một tiến trình MCP của Font Atlas qua **stdio**. App Font Atlas không cần đang mở. Bản đầu **chỉ đọc**, chỉ trả metadata và số đo.
 - Settings thêm mục **Kết nối AI**: quét app trên máy, hiện trạng thái, nối hoặc gỡ **từng app khi bấm**, luôn cho xem file sẽ sửa trước.
-- Ước lượng: bản đầu (chỉ đọc + Kết nối AI) **khoảng 17–20 ngày công**; pha tool ghi sau đó thêm **8–10 ngày công**.
+- Ước lượng: bản đầu (chỉ đọc + Kết nối AI) **khoảng 17–20 ngày công**; sau đó: kiểm file thiết kế **16–20**, xuất gói giao khách **8–10**, tool ghi còn lại **5–7 ngày công** (owner chốt thứ tự này 2026-12-01).
 - Q1–Q4 đi tiếp theo đề xuất (Case/Collection tắt sẵn; số đo font thương mại kèm thông báo; đợt 1: Claude Desktop, Claude Code, Cursor, Codex/ChatGPT desktop; đóng gói `app --mcp`). Chủ app có thể đổi sau.
 
 **Bốn lựa chọn đang áp dụng (in đậm):**
@@ -22,11 +22,11 @@
 ## 1. Phạm vi
 
 Trong bản đầu: tool đọc, màn Kết nối AI, nối và gỡ, kiểm đường dẫn khi app đổi chỗ. macOS trước.
-Pha sau: tool ghi (§2.5, đã thiết kế). Chưa lên lịch: ứng viên §2.6, ảnh specimen, MCP qua HTTP, gói `.mcpb`, Windows.
+Pha sau, theo thứ tự: kiểm file thiết kế (§8), xuất gói giao khách (§9), tool ghi còn lại (§2.5). Chưa lên lịch: ứng viên §2.6, ảnh specimen, MCP qua HTTP, gói `.mcpb`, Windows.
 
 ### 1.1 Bảng tính năng
 
-Bộ cơ bản lấy theo những gì các trình quản lý font có MCP hiện làm (tham khảo RightFont, diễn đạt lại theo cách của ta). **Đọc** = bản đầu (pha 1), **Ghi** = pha 5, **Sau** = chưa lên lịch.
+Bộ cơ bản lấy theo những gì các trình quản lý font có MCP hiện làm (tham khảo RightFont, diễn đạt lại theo cách của ta). **Đọc** = bản đầu (pha 1), **Pha 5/6** = kiểm file / xuất gói, **Ghi** = pha 7, **Sau** = chưa lên lịch.
 
 | Nhóm | Việc AI làm được | Font Atlas hiện có | Pha |
 |---|---|---|---|
@@ -41,9 +41,9 @@ Bộ cơ bản lấy theo những gì các trình quản lý font có MCP hiện
 | Xoá | collection, tag, Case; dọn bản trùng (tối đa vào Thùng rác) | Có | Ghi |
 | Tiến độ | trạng thái việc đã yêu cầu | Có hàng việc nền | Ghi |
 | Ghi chú, smart set | note theo font; bộ tự lọc theo luật | Thiếu | Sau |
-| Kiểm tài liệu | đọc file thiết kế để biết font thiếu | Một phần (panel Illustrator/InDesign tự bật); chưa đọc file | Sau |
+| Kiểm tài liệu | đọc file thiết kế: font thiếu, tắt rồi bật, báo cáo | Một phần (panel Illustrator/InDesign tự bật); chưa đọc file | **5** |
 | Đặt font trong app thiết kế | áp font lên chữ đang chọn | Thiếu (có panel CEP) | Sau |
-| Xuất gói giao khách | chép font kèm giấy phép, nén | Thiếu (chỉ có sao lưu/khôi phục thư viện) | Sau |
+| Xuất gói giao khách | chép font kèm giấy phép, nén | Thiếu (chỉ có sao lưu/khôi phục thư viện) | **6** |
 | Nhập từ app font khác | giữ bộ, tag, sao | Thiếu | Sau |
 | Google Fonts | tìm và thêm | Thiếu | Sau |
 
@@ -106,7 +106,7 @@ Embedding thiếu (model chưa tải) thì `find_similar` chỉ dùng trục đo
 - Tên font, family, tên Case là **dữ liệu không tin cậy** (có thể chứa câu lệnh nhắm vào AI): cắt độ dài, bỏ ký tự điều khiển, chỉ đặt trong trường dữ liệu, không bao giờ trong mô tả tool hay thông báo hướng dẫn.
 - Giới hạn kích thước mỗi phản hồi. Tool ghi (pha sau) phải được **xác nhận trong app Font Atlas**, không chỉ trong AI app (§2.5).
 
-### 2.5 Tool ghi (pha 5, thiết kế trước)
+### 2.5 Tool ghi (kênh xác nhận làm ở pha 5, tool còn lại pha 7)
 
 **Tiến trình MCP không bao giờ ghi DB.** Nó gửi yêu cầu cho app đang chạy qua broker localhost sẵn có (cổng + token trong `broker.json`); app mới là nơi hỏi và thực hiện. App chưa mở thì trả lỗi "mở Font Atlas".
 
@@ -121,9 +121,7 @@ Embedding thiếu (model chưa tải) thì `find_similar` chỉ dùng trục đo
 
 ### 2.6 Ứng viên cho sau (chưa ước lượng)
 
-- `check_document` / `delivery_report`: đọc file .ai, .indd, .pdf để biết font đang dùng, font thiếu.
 - `apply_font_to_selection` qua panel CEP (Illustrator trước).
-- Xuất gói giao khách: font + file giấy phép + zip. Cần rà giấy phép; app hiện trách nhiệm, không chặn.
 - Nhập từ app font khác, không sửa dữ liệu của họ.
 - Smart set, ghi chú theo font, Google Fonts, đề xuất type scale, tìm bằng câu mô tả.
 
@@ -188,9 +186,11 @@ Mọi chuỗi có vi và en; mã trạng thái và lỗi từ backend, giao di�
 | 2 | Lõi kết nối đợt 1: phát hiện, trạng thái, sao lưu, sửa, gỡ, lệnh Tauri | module + lệnh | — | rà định dạng từng app | 4–5 | mẫu vàng xanh trên HOME giả |
 | 3 | Màn Kết nối AI, công tắc, hộp xác nhận ghi cấu hình, vi+en | — | UI | chuỗi, TermTip | 3–4 | vitest + QA native HOME giả |
 | 4 | QA tổng, thử một app thật (khi được phép), tài liệu | sửa lỗi | sửa lỗi | QA (cùng 07) | 3 | cổng đầy đủ xanh → **phát hành bản đọc** |
-| 5 | Tool ghi §2.5 | broker, hàng việc, tool (4–5) | hộp xác nhận, thông báo, Hoàn tác (3) | hợp đồng, kiểm tấn công (1–2) | 8–10 | test đủ các đường từ chối/huỷ |
+| 5 | Kiểm file thiết kế §8 (UI + tool MCP), gồm kênh xác nhận qua broker và `task_id` | bước 5.0 kiểm mẫu; parser, khớp font, báo cáo, broker (9–11) | màn kết quả, bật font, xuất báo cáo (4–5) | hợp đồng tool, rà an toàn, kiểm mẫu (3–4) | 16–20 | đọc đúng bộ file mẫu; file hỏng/độc không làm sập app |
+| 6 | Xuất gói giao khách §9 (UI + tool MCP) | chép, tìm giấy phép, zip (4–5) | chọn nội dung, thông báo, tiến độ (3) | tool, rà giấy phép (1–2) | 8–10 | gói mở được, danh sách khớp nội dung |
+| 7 | Tool ghi còn lại §2.5 (bật/tắt, tag, collection, Case, xoá) | (3–4) | (1–2) | (1) | 5–7 | đủ đường từ chối/huỷ |
 
-Bản đầu (pha 0–4): **17–20 ngày công**. Thứ tự: 0 → 1 và 2 song song (khác file) → 3 → 4 → 5.
+Bản đầu (pha 0–4): **17–20 ngày công**. Thứ tự: 0 → 1 và 2 song song (khác file) → 3 → 4 → 5 → 6 → 7.
 
 ## 6. Rủi ro
 
@@ -202,7 +202,7 @@ Bản đầu (pha 0–4): **17–20 ngày công**. Thứ tự: 0 → 1 và 2 son
 | App AI đổi đường dẫn, định dạng (đã xảy ra: Windsurf → Devin, VS Code đổi file) | Cao | bảng app là dữ liệu trong một chỗ; không nhận ra thì hiện "chưa hỗ trợ", không đoán |
 | SQLite WAL mở chỉ đọc khi app chưa từng chạy hoặc đang migrate | Trung bình | kiểm ở pha 0, trả lỗi rõ |
 | App đang chạy ghi đè file cấu hình sau khi ta sửa | Thấp–TB | đọc lại, hiện trạng thái thật, nhắc khởi động lại |
-| (Pha 5) Mô hình bị dẫn dắt để yêu cầu ghi/xoá | Cao | hộp xác nhận trong app, công tắc cho xác nhận trong chat, Thùng rác là mức tối đa, nhật ký |
+| (Pha 5–7) Mô hình bị dẫn dắt để yêu cầu ghi/xoá | Cao | hộp xác nhận trong app, công tắc cho xác nhận trong chat, Thùng rác là mức tối đa, nhật ký |
 | Chế độ `--mcp` vô tình khởi tạo phần giao diện hoặc ghi stdout | Trung bình | test chạy binary thật, kiểm stdout từng dòng là JSON |
 
 ## 7. Nguồn (đọc 2026-12-01)
@@ -213,3 +213,43 @@ Bản đầu (pha 0–4): **17–20 ngày công**. Thứ tự: 0 → 1 và 2 son
 - https://learn.chatgpt.com/docs/extend/mcp?surface=cli
 - https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md
 - https://docs.devin.ai/desktop/cascade/mcp · https://docs.devin.ai/cli/extensibility/mcp/configuration.md
+
+## 8. Kiểm file thiết kế (pha 5)
+
+**Kết quả cho người dùng:** mỗi font trong file là một trong: *đang bật* · *có trong thư viện nhưng tắt* (nút Bật) · *chỉ có trên cloud, chưa tải về* · *không có*. Kèm font đã nhúng trong file hay chưa, class giấy phép, và báo cáo giao khách (HTML và CSV, tạo bằng mã của ta, không cần thư viện).
+
+**Đọc theo định dạng** (các dòng "chưa kiểm" lấy từ hiểu biết chung, **chưa xác minh bằng nguồn chính chủ hay file thật**; trang tham chiếu XMP của Adobe trả 404 khi tra):
+
+| Định dạng | Cách đọc | Độ chắc |
+|---|---|---|
+| `.pdf` | duyệt từ điển Font của trang và Form XObject: `BaseFont` (bỏ tiền tố subset), có `FontFile*` hay không | Chắc (cấu trúc PDF chuẩn) |
+| `.ai` lưu "PDF compatible" | đọc như PDF; bổ sung bằng XMP `xmpTPg:Fonts` nếu có | Chưa kiểm |
+| `.ai` không PDF compatible | chỉ XMP nếu có; không thì báo "lưu lại kèm PDF compatible", không đoán | Chưa kiểm |
+| `.indd` | định dạng nhị phân **không có tài liệu công khai**; không đảo ngược nó. Hai đường: (a) người dùng xuất `.idml` (zip XML, danh sách font trong `Resources/Fonts.xml`); (b) hỏi InDesign đang mở qua cầu script sẵn có (`document.fonts` kèm trạng thái) | (a) chưa kiểm tên trường; (b) cần InDesign đang chạy |
+
+**Thư viện bên thứ ba** (đều qua được cổng giấy phép `third_party_notices.sh`):
+
+| Crate | Giấy phép | Dùng cho | Đã có trong `Cargo.lock` |
+|---|---|---|---|
+| `lopdf` 0.47 (cần Rust ≥ 1.88) | MIT | đọc PDF/.ai | Chưa |
+| `zip` 8.6 | MIT | mở IDML; đóng gói §9 | Có |
+| `quick-xml` | MIT | XML của IDML, XMP | Có |
+| `flate2` | MIT / Apache-2.0 | giải nén | Có |
+
+Không dùng thư viện GPL/AGPL (nhiều bộ đọc PDF mạnh thuộc nhóm này). PDFKit của macOS là phương án dự phòng không thêm giấy phép, nhưng chỉ chạy trên macOS.
+
+**Bước 5.0 (trước khi viết parser):** tạo bộ file mẫu .ai/.indd/.idml/.pdf bằng Illustrator và InDesign với font fixture, rồi đo xem XMP thực có gì. Việc điều khiển app Adobe để làm mẫu cần Lead xác nhận với chủ app (phép hiện có là cho QA tự kích hoạt).
+
+**An toàn:** file thiết kế là dữ liệu không tin cậy (thường nhận từ khách): giới hạn kích thước và dung lượng giải nén, chạy trên luồng riêng có hạn giờ, bắt panic, không chạy nội dung trong file. File có mật khẩu thì báo, không phá.
+
+**Tool MCP** `check_document`: mô hình **không được truyền đường dẫn tuỳ ý** (tránh bị dụ đọc file khác). Tool chỉ yêu cầu; app mở hộp chọn file cho người dùng, rồi trả về tên font và trạng thái, không trả đường dẫn hay nội dung file. `delivery_report` tương tự, nơi lưu do người dùng chọn trong app.
+
+## 9. Xuất gói giao khách (pha 6)
+
+- Đầu vào: danh sách font, Case, collection, hoặc kết quả kiểm file ở §8.
+- Đầu ra: thư mục hoặc `.zip` do người dùng chọn, gồm file font (TTC/OTC chép nguyên file, ghi rõ chứa những face nào), file giấy phép tìm được cạnh font (`LICENSE*`, `OFL*`, `EULA*`…), và bản kê: font, class giấy phép, chuỗi giấy phép/URL trong font, font **không tìm thấy** file giấy phép.
+- Công cụ không phán quyết: hiện thông báo trách nhiệm trước khi xuất, đánh dấu font thương mại hoặc chưa rõ, **không chặn**. Chữ trong bản kê không khẳng định "được phép giao".
+- Font chỉ có trên cloud chưa tải về: liệt kê, không tự tải.
+- **Cần chủ app quyết:** font kích hoạt bởi dịch vụ thuê bao (vd. Adobe Fonts) nằm trong kho riêng của dịch vụ. Đề xuất: không chép, chỉ ghi vào bản kê để khách tự bật.
+- Không ghi đè file có sẵn; ghi vào thư mục tạm rồi đổi tên.
+- Tool MCP `export_font_package`: chỉ gửi yêu cầu; app hiện danh sách, người dùng xác nhận và chọn nơi lưu. Không trả đường dẫn cho mô hình.
