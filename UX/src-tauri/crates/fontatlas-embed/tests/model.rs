@@ -693,6 +693,9 @@ enum Fault {
     Stall,
     StallAlways,
     Forbid403Once,
+    /// Không phải lỗi: giữ body của chunk song song đầu tiên cho tới khi HAI chunk sau nó đã gửi xong, rồi ghi lại số chunk
+    /// song song khác đã được xin lúc đó (`ahead`). Ép thứ tự bằng sự kiện, không bằng thời gian.
+    HoldFirstChunk,
 }
 struct ConcurrentSrv {
     url: String,
@@ -701,6 +704,7 @@ struct ConcurrentSrv {
     peak: Arc<AtomicUsize>,
     requests: Arc<AtomicUsize>,
     finished: Log,
+    ahead: Arc<AtomicUsize>,
     thread: Option<JoinHandle<()>>,
 }
 impl Drop for ConcurrentSrv {
@@ -734,6 +738,9 @@ fn concurrent_server(file: Vec<u8>, vision_offset: usize, fault: Fault) -> Concu
     let peak = Arc::new(AtomicUsize::new(0));
     let requests = Arc::new(AtomicUsize::new(0));
     let finished: Log = Arc::default();
+    let ahead = Arc::new(AtomicUsize::new(0));
+    let children = Arc::new(AtomicUsize::new(0));
+    let ahead_out = ahead.clone();
     let (s, act, max, reqs, done) = (
         stop.clone(),
         active.clone(),
@@ -748,6 +755,7 @@ fn concurrent_server(file: Vec<u8>, vision_offset: usize, fault: Fault) -> Concu
         while !s.load(Ordering::SeqCst) {
             match listener.accept() {
                 Ok((mut stream, _)) => {
+                    let (ahead, children) = (ahead.clone(), children.clone());
                     let (act, max, reqs, done, file, fired, stop) = (
                         act.clone(),
                         max.clone(),
@@ -759,16 +767,27 @@ fn concurrent_server(file: Vec<u8>, vision_offset: usize, fault: Fault) -> Concu
                     );
                     handles.push(std::thread::spawn(move || {
                         stream.set_nonblocking(false).unwrap();
-                        stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
-                        stream.set_write_timeout(Some(Duration::from_secs(2))).unwrap();
+                        stream.set_read_timeout(Some(Duration::from_millis(100))).unwrap();
+                        stream.set_write_timeout(Some(Duration::from_secs(30))).unwrap();
                         let mut header = Vec::new(); let mut ch = [0u8; 1];
+                        // Không đóng kết nối chỉ vì request tới muộn: client bận (CI tải nặng) sẽ thấy
+                        // "connection closed before message completed".
                         while !header.ends_with(b"\r\n\r\n") {
-                            if header.len() > 32000 || stream.read_exact(&mut ch).is_err() { return; }
-                            header.push(ch[0]);
+                            if header.len() > 32000 { return; }
+                            match stream.read(&mut ch) {
+                                Ok(0) => return,
+                                Ok(_) => header.push(ch[0]),
+                                Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted) => {
+                                    if stop.load(Ordering::SeqCst) { return; }
+                                }
+                                Err(_) => return,
+                            }
                         }
+                        // các lỗi giả lập "đứng im" vẫn tự đóng sau 2 s như trước
+                        stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
                         reqs.fetch_add(1, Ordering::SeqCst);
                         struct Guard(Arc<AtomicUsize>); impl Drop for Guard { fn drop(&mut self) { self.0.fetch_sub(1, Ordering::SeqCst); } }
-                        let n = act.fetch_add(1, Ordering::SeqCst) + 1; max.fetch_max(n, Ordering::SeqCst); let _g = Guard(act);
+                        let n = act.fetch_add(1, Ordering::SeqCst) + 1; max.fetch_max(n, Ordering::SeqCst); let mut guard = Some(Guard(act));
                         let text = String::from_utf8(header).unwrap();
                         let range = text.lines().find_map(|l| {
                             let (key, value) = l.split_once(':')?;
@@ -778,6 +797,7 @@ fn concurrent_server(file: Vec<u8>, vision_offset: usize, fault: Fault) -> Concu
                         });
                         let (a,b) = range.unwrap_or((0,file.len()-1));
                         let child = range.is_some() && a >= vision_offset + (4 << 20);
+                        if child { children.fetch_add(1, Ordering::SeqCst); }
                         let special = child && fault != Fault::None && (fault == Fault::StallAlways || !fired.swap(true, Ordering::SeqCst));
                         if special && fault == Fault::Forbid403Once {
                             let _ = write!(stream,"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -794,8 +814,23 @@ fn concurrent_server(file: Vec<u8>, vision_offset: usize, fault: Fault) -> Concu
                         if special && matches!(fault,Fault::Stall | Fault::StallAlways) { let _ = stream.flush(); let _ = stream.read(&mut ch); return; }
                         let end = if special && fault == Fault::TruncateOnce { a + ((b-a)/2) } else { b+1 };
                         // Delay the first parallel chunk so later chunks finish first.
-                        if child && a == vision_offset + (4<<20) { std::thread::sleep(Duration::from_millis(150)); }
-                        for c in file[a..end].chunks(64<<10) {
+                        let first = vision_offset + (4 << 20);
+                        if child && a == first {
+                            if fault == Fault::HoldFirstChunk {
+                                let later = || done.lock().unwrap().iter().filter(|x| x.0 > first).count();
+                                while later() < 2 && !stop.load(Ordering::SeqCst) { std::thread::sleep(Duration::from_millis(2)); }
+                                // chỉ tăng độ nhạy (cửa sổ hỏng có thêm thì giờ xin chunk thứ tư); mã đúng không thể xin thêm
+                                std::thread::sleep(Duration::from_millis(100));
+                                ahead.store(children.load(Ordering::SeqCst) - 1, Ordering::SeqCst);
+                            } else {
+                                std::thread::sleep(Duration::from_millis(150));
+                            }
+                        }
+                        let pieces = file[a..end].chunks(64<<10);
+                        let last = pieces.len().saturating_sub(1);
+                        for (i, c) in pieces.enumerate() {
+                            // trừ khỏi `active` TRƯỚC mảnh cuối: client không thể nhận đủ body (và xin chunk kế) khi ta còn được đếm
+                            if i == last { drop(guard.take()); }
                             if stop.load(Ordering::SeqCst) || stream.write_all(c).is_err() { return; }
                             if child { std::thread::sleep(Duration::from_millis(2)); }
                         }
@@ -819,6 +854,7 @@ fn concurrent_server(file: Vec<u8>, vision_offset: usize, fault: Fault) -> Concu
         peak,
         requests,
         finished,
+        ahead: ahead_out,
         thread: Some(thread),
     }
 }
@@ -1217,23 +1253,20 @@ fn sliding_window_bounds_in_flight_and_reorder_buffer() {
         ("vision_model.big".into(), vec![n], vals(n, 2.0)),
     ]);
     let mut m = manifest_for(&src, "");
-    let s = concurrent_server(src, m.source.vision_offset as usize, Fault::None);
+    let s = concurrent_server(src, m.source.vision_offset as usize, Fault::HoldFirstChunk);
     m.source.url = s.url.clone();
     let d = tempfile::tempdir().unwrap();
     let p = ensure(&store(&d, m.clone())).unwrap();
     assert_eq!(sha256_file(&p).unwrap(), m.sha256, "fed strictly in order");
     s.wait_idle();
-    assert_eq!(s.peak.load(Ordering::SeqCst), 3);
-    // The first parallel chunk is delayed 150 ms. Window of 3: at most the next two chunks can
-    // complete before it; a chunk 3 positions later cannot even start until it is consumed.
+    assert!(s.peak.load(Ordering::SeqCst) <= 3, "at most three bodies in flight");
+    // The server held the first parallel chunk until two later ones had been sent. Window of 3: exactly those
+    // two were requested by then; a chunk three positions later cannot start until the first one is consumed.
+    assert_eq!(s.ahead.load(Ordering::SeqCst), 2);
     let first = m.source.vision_offset as usize + (4 << 20);
     let finished = s.finished.lock().unwrap();
     let pos = finished.iter().position(|x| x.0 == first).unwrap();
-    let before = finished[..pos]
-        .iter()
-        .filter(|x| x.0 > m.source.vision_offset as usize)
-        .count();
-    assert!((1..=2).contains(&before), "{before} chunks finished before the delayed one");
+    assert!(finished[..pos].iter().filter(|x| x.0 > first).count() >= 2, "the held chunk finished last of its window: {finished:?}");
 }
 
 #[test]
