@@ -1,0 +1,4 @@
+pass tree=fabe531844ef29ea6b30fa965d788b1298e23b6c qa=1 mode=light
+2026-11-30T22:04:10Z vxmacmini 207s
+npm-ci:ok:0 vite-build:ok:2 tsc:ok:0 vitest:ok:0 notices:ok:0 qa-prep-test:ok:3 cargo-test:skip:0 bindings-drift:skip:0 clippy:skip:0 tauri-debug-build:ok:17 native-qa:ok:185
+cache: tsc=a3c8dfcaf vitest=a3c8dfcaf
