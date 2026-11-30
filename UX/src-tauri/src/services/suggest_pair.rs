@@ -280,6 +280,11 @@ fn mix(seed: u64, k: &IxKey) -> u64 {
 const MAX_ANCHORS: usize = 12;
 
 pub fn suggest_combos(state: &AppState, req: &SuggestCombosReqDto) -> Result<Vec<ComboSuggestionDto>, CmdError> {
+    suggest_combos_within(state, req, None)
+}
+
+/// Như `suggest_combos`, mọi font KHÔNG khoá phải nằm trong `within` nếu có (MCP: chỉ font giấy phép mở).
+pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto, within: Option<&HashSet<IxKey>>) -> Result<Vec<ComboSuggestionDto>, CmdError> {
     if req.roles.is_empty() || req.roles.len() > 6 {
         return Err(coded("roles_invalid", &req.roles.len().to_string()));
     }
@@ -306,6 +311,10 @@ pub fn suggest_combos(state: &AppState, req: &SuggestCombosReqDto) -> Result<Vec
         ("case", None) => return Err(coded("case_required", "case")),
         ("library", _) | ("", _) => None,
         (o, _) => return Err(coded("scope_unknown", o)),
+    };
+    let allowed = match (allowed, within) {
+        (Some(a), Some(w)) => Some(a.intersection(w).cloned().collect()),
+        (a, w) => a.or_else(|| w.cloned()),
     };
 
     // Mọi font khoá đều bị chiếm trước: không vai nào khác (kể cả neo tự chọn) được lấy lại. Một font khoá ở hai vai là lỗi.

@@ -17,8 +17,9 @@ fn strict_reader_reads_but_cannot_write_either_database() {
     let s = Store::open_reader_strict(&dir).unwrap();
     assert!(s.conn().query_row("SELECT count(*) FROM faces", [], |r| r.get::<_, i64>(0)).is_ok());
     assert!(s.conn().query_row("SELECT count(*) FROM u.sources", [], |r| r.get::<_, i64>(0)).is_ok());
-    // tắt query_only vẫn không ghi được: cả hai file mở mode=ro
-    s.conn().execute_batch("PRAGMA query_only=OFF;").unwrap();
+    // bảng tạm (truy vấn lọc theo danh sách font cần) vẫn dùng được
+    s.conn().execute_batch("CREATE TEMP TABLE scope(face_id INTEGER); INSERT INTO temp.scope VALUES (1);").unwrap();
+    // cả hai file mở mode=ro (không dựa vào query_only)
     assert!(s.conn().execute("UPDATE meta SET value = value", []).is_err(), "library.db phải chỉ đọc");
     assert!(s.conn().execute("CREATE TABLE u.x(a)", []).is_err(), "user.db phải chỉ đọc");
 }

@@ -139,7 +139,7 @@ impl Store {
         Ok(Store { conn, dir: dir.to_path_buf(), claim: Default::default(), absent: Default::default() })
     }
 
-    /// Như `open_reader`, cho tiến trình bên ngoài chỉ được ĐỌC (server MCP): cả hai file mở `mode=ro` (không chỉ dựa vào
+    /// Như `open_reader`, cho tiến trình bên ngoài chỉ được ĐỌC (server MCP): cả hai file mở `mode=ro` (không dựa vào
     /// `query_only`), đòi ĐÚNG phiên bản lược đồ của cả hai, không tạo file. Chưa khởi tạo → `NotInitialized`.
     pub fn open_reader_strict(dir: &Path) -> Result<Store, StoreError> {
         let (lib_path, user_path) = (dir.join(LIBRARY_FILE), dir.join(USER_FILE));
@@ -152,7 +152,7 @@ impl Store {
         let conn = Connection::open_with_flags(&lib_path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI)?;
         conn.busy_timeout(BUSY_TIMEOUT)?;
         conn.execute("ATTACH DATABASE ?1 AS u", [read_only_uri(&user_path)])?;
-        conn.execute_batch("PRAGMA query_only=ON;")?;
+        // KHÔNG bật query_only: nó chặn cả bảng tạm (`temp.scope`) mà truy vấn lọc cần; hai file đã chỉ đọc ở tầng mở file
         Ok(Store { conn, dir: dir.to_path_buf(), claim: Default::default(), absent: Default::default() })
     }
 

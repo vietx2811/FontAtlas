@@ -1,0 +1,709 @@
+//! Tool đọc theo hợp đồng `docs/team/plans/2026-12-01-ai-mcp-tool-contract.md` (đầu mối đổi: 08), dùng lại service của app.
+
+use std::collections::{HashMap, HashSet};
+
+use fontatlas_index::FaceKey as IxKey;
+use fontatlas_store::{DesiredState, StoreError};
+use serde_json::{Map, Value, json};
+
+use crate::dto::analysis::{CompareOptsDto, LangDto, SimilarOptsDto};
+use crate::dto::library::{FaceKeyDto, FaceQueryDto, FaceRowDto};
+use crate::dto::suggest::{LockedSlotDto, RoleRefDto, SuggestCombosReqDto, SuggestPartnersReqDto};
+use crate::error::CmdError;
+use crate::services::library::EffMap;
+use crate::services::{analysis, cases, compare, duplicates, langs, library, suggest, suggest_pair};
+
+use super::out::{parse_ref, ref_of};
+use super::session::Ready;
+
+pub const DEFAULT_LIMIT: u32 = 20;
+pub const MAX_LIMIT: u32 = 50;
+/// `license_class` được coi là giấy phép mở (công tắc `ai_mcp_open_only`).
+const OPEN_LICENSES: [&str; 2] = ["ofl", "apache"];
+const MAX_VI_MISSING: usize = 60;
+
+/// Lỗi của một lần gọi: chỉ có MÃ. `protocol` → lỗi JSON-RPC `-32602`.
+#[derive(Debug)]
+pub struct ToolError {
+    pub code: String,
+    pub protocol: bool,
+}
+
+impl ToolError {
+    pub fn new(code: &str) -> ToolError {
+        ToolError { code: code.into(), protocol: false }
+    }
+
+    fn unknown_ref() -> ToolError {
+        ToolError { code: "unknown_ref".into(), protocol: true }
+    }
+
+    /// Tham số sai dạng so với schema.
+    fn invalid() -> ToolError {
+        ToolError { code: "invalid_arg".into(), protocol: true }
+    }
+}
+
+fn code_of(code: &str) -> &str {
+    match code {
+        "not_initialized" => "library_not_ready",
+        "outdated_schema" | "newer_schema" => "library_version",
+        "invalid_arg" | "not_found" => code,
+        c if c.ends_with("_unknown") || c.ends_with("_invalid") || c.ends_with("_duplicate") => "invalid_arg",
+        _ => "internal",
+    }
+}
+
+impl From<StoreError> for ToolError {
+    fn from(e: StoreError) -> ToolError {
+        eprintln!("fontatlas mcp: store: {e}");
+        ToolError::new(code_of(e.code()))
+    }
+}
+
+impl From<CmdError> for ToolError {
+    fn from(e: CmdError) -> ToolError {
+        eprintln!("fontatlas mcp: {}: {}", e.code, e.message);
+        ToolError::new(code_of(&e.code))
+    }
+}
+
+// ---- khai báo ----
+
+pub struct Spec {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub schema: Value,
+    pub output: Value,
+}
+
+fn object(props: Value, required: &[&str]) -> Value {
+    json!({ "type": "object", "properties": props, "required": required, "additionalProperties": false })
+}
+
+fn paging(mut props: Value) -> Value {
+    props["limit"] = json!({ "type": "integer", "minimum": 1, "description": "Default 20, at most 50." });
+    props["offset"] = json!({ "type": "integer", "minimum": 0 });
+    props
+}
+
+/// Schema đầu ra: các khoá cấp một (đều luôn có mặt).
+fn returns(keys: &[(&str, &str)]) -> Value {
+    let props: Map<String, Value> = keys.iter().map(|(k, t)| (k.to_string(), json!({ "type": t }))).collect();
+    let required: Vec<&str> = keys.iter().map(|(k, _)| *k).collect();
+    json!({ "type": "object", "properties": props, "required": required })
+}
+
+fn page_schema() -> Value {
+    returns(&[("total", "integer"), ("offset", "integer"), ("limit", "integer"), ("items", "array")])
+}
+
+/// Mô tả tool là văn bản CỐ ĐỊNH của ta: không bao giờ chèn dữ liệu từ thư viện.
+pub fn specs() -> Vec<Spec> {
+    let font = json!({ "type": "string", "description": "A font ref returned by another tool, e.g. from search_fonts." });
+    let strings = json!({ "type": "array", "items": { "type": "string" } });
+    let boolean = json!({ "type": "boolean" });
+    let integer = json!({ "type": "integer" });
+    let role = json!({ "type": "string", "description": "e.g. heading, subheading, body, caption." });
+    vec![
+        Spec {
+            name: "search_fonts",
+            description: "Search the local font library. Returns metadata only, with an opaque ref per font. All filters are optional and combine with AND.",
+            schema: object(
+                paging(json!({
+                    "query": { "type": "string", "description": "Family or style name." },
+                    "class": { "type": "array", "items": { "type": "string" }, "description": "serif, slab, sans, mono, script, handwriting, display, blackletter, symbol, uncertain." },
+                    "weightMin": integer, "weightMax": integer,
+                    "language": { "type": "array", "items": { "type": "string" }, "description": "ISO 639-3 codes; all must be fully covered." },
+                    "vietnamese": { "type": "string", "enum": ["full", "supported"] },
+                    "license": { "type": "array", "items": { "type": "string" }, "description": "ofl, apache, other, unknown." },
+                    "italic": boolean, "variable": boolean, "favorite": boolean, "active": boolean, "cloudOnly": boolean,
+                    "tagId": integer, "collectionId": integer,
+                    "sort": { "type": "string", "enum": ["auto", "family", "weight", "added", "released", "file_created"] }
+                })),
+                &[],
+            ),
+            output: page_schema(),
+        },
+        Spec {
+            name: "list_facets",
+            description: "Counts of classes, languages and licenses in the library (and tags when sharing is on).",
+            schema: object(json!({}), &[]),
+            output: returns(&[("classes", "array"), ("languages", "array"), ("licenses", "array")]),
+        },
+        Spec {
+            name: "get_font",
+            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies and activation state.",
+            schema: object(json!({ "ref": font }), &["ref"]),
+            output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "array"), ("openType", "array"), ("vietnamese", "object")]),
+        },
+        Spec {
+            name: "find_similar",
+            description: "Fonts that look like the given one, with the traits that match and differ.",
+            schema: object(json!({ "ref": font, "limit": integer, "sameFamily": boolean }), &["ref"]),
+            output: returns(&[("method", "string"), ("items", "array")]),
+        },
+        Spec {
+            name: "suggest_partners",
+            description: "Fonts that could pair with the given heading font for a role, with reason codes. No scores.",
+            schema: object(paging(json!({ "ref": font, "role": role, "styles": strings, "vietnameseOnly": boolean })), &["ref"]),
+            output: page_schema(),
+        },
+        Spec {
+            name: "role_fit",
+            description: "How well one font fits a role: good, ok, weak or unknown, with reason codes.",
+            schema: object(json!({ "ref": font, "role": role }), &["ref", "role"]),
+            output: returns(&[("fit", "string"), ("reasons", "array")]),
+        },
+        Spec {
+            name: "suggest_combos",
+            description: "Font combinations for a list of roles. The first role is the anchor. The same seed gives the same result.",
+            schema: object(
+                json!({
+                    "roles": strings,
+                    "locked": { "type": "array", "items": object(json!({ "role": role, "ref": font }), &["role", "ref"]) },
+                    "k": { "type": "integer", "description": "3 to 6." },
+                    "seed": { "type": "integer", "minimum": 0 }
+                }),
+                &[],
+            ),
+            output: returns(&[("combos", "array")]),
+        },
+        Spec {
+            name: "compare_fonts",
+            description: "Measured traits of 2 to 6 fonts side by side. The first one is the baseline.",
+            schema: object(json!({ "refs": { "type": "array", "items": font, "minItems": 2, "maxItems": 6 } }), &["refs"]),
+            output: returns(&[("items", "array")]),
+        },
+        Spec { name: "list_active_fonts", description: "Fonts currently activated through FontAtlas.", schema: object(paging(json!({})), &[]), output: page_schema() },
+        Spec {
+            name: "get_library_health",
+            description: "Report only: counts of duplicates, missing files and unreadable fonts, and PostScript name clashes. Nothing is changed.",
+            schema: object(json!({}), &[]),
+            output: returns(&[("duplicateGroups", "integer"), ("missingFiles", "integer"), ("nameClashes", "array"), ("problems", "integer")]),
+        },
+        Spec { name: "list_collections", description: "Collections (only when sharing Cases and Collections is turned on in FontAtlas).", schema: object(json!({}), &[]), output: returns(&[("items", "array")]) },
+        Spec { name: "list_tags", description: "Tags (only when sharing is turned on in FontAtlas).", schema: object(json!({}), &[]), output: returns(&[("items", "array")]) },
+        Spec { name: "list_cases", description: "Cases (client or project font sets; only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
+        Spec {
+            name: "get_case",
+            description: "Fonts and combos of one Case (only when sharing is turned on). Free-text notes are never returned.",
+            schema: object(json!({ "id": integer }), &["id"]),
+            output: returns(&[("id", "integer"), ("name", "string"), ("faces", "array"), ("combos", "array")]),
+        },
+    ]
+}
+
+// ---- đọc tham số ----
+
+struct Args<'a>(&'a Map<String, Value>);
+
+impl Args<'_> {
+    fn get(&self, k: &str) -> Option<&Value> {
+        self.0.get(k).filter(|v| !v.is_null())
+    }
+
+    fn parsed<T: serde::de::DeserializeOwned>(&self, k: &str) -> Result<Option<T>, ToolError> {
+        self.get(k).map(|v| serde_json::from_value(v.clone()).map_err(|_| ToolError::invalid())).transpose()
+    }
+
+    fn need<T: serde::de::DeserializeOwned>(&self, k: &str) -> Result<T, ToolError> {
+        self.parsed(k)?.ok_or_else(ToolError::invalid)
+    }
+
+    fn flag(&self, k: &str) -> Result<bool, ToolError> {
+        Ok(self.parsed::<bool>(k)?.unwrap_or(false))
+    }
+
+    /// `limit` quá trần thì cắt, không báo lỗi.
+    fn page(&self) -> Result<(u32, u32), ToolError> {
+        let limit = self.parsed::<u32>("limit")?.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+        Ok((limit, self.parsed::<u32>("offset")?.unwrap_or(0)))
+    }
+}
+
+// ---- ngữ cảnh một lần gọi ----
+
+/// (hash, face_index, face_id, license_class)
+type FaceListing = (Vec<u8>, u32, i64, Option<String>);
+
+struct Ctx<'a> {
+    r: &'a Ready,
+    /// Mọi face AI được thấy: (hash, index) → face_id. Khi `open_only` chỉ có font giấy phép mở.
+    ids: HashMap<(String, u32), i64>,
+    active: HashMap<(String, u32), &'static str>,
+    classes: EffMap,
+}
+
+impl<'a> Ctx<'a> {
+    fn new(r: &'a Ready) -> Result<Ctx<'a>, ToolError> {
+        let open_only = r.open_only;
+        let (ids, active) = r.state.with_store(|s| {
+            let read = || -> rusqlite::Result<Vec<FaceListing>> {
+                let mut st = s.conn().prepare("SELECT fi.hash, f.face_index, f.face_id, f.license_class FROM faces f JOIN files fi ON fi.file_id = f.file_id")?;
+                let rows = st.query_map([], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?;
+                rows.collect()
+            };
+            let ids: HashMap<(String, u32), i64> = read()
+                .map_err(StoreError::from)?
+                .into_iter()
+                .filter(|x| !open_only || x.3.as_deref().is_some_and(|l| OPEN_LICENSES.contains(&l)))
+                .filter_map(|(h, i, id, _)| {
+                    let hash: [u8; 32] = h.try_into().ok()?;
+                    Some(((blake3::Hash::from(hash).to_hex().to_string(), i), id))
+                })
+                .collect();
+            let mut active = HashMap::new();
+            for a in s.activation_rows()? {
+                if a.state != DesiredState::Active {
+                    continue;
+                }
+                let scope = a.scope.as_str();
+                for k in s.face_keys_of_hash(&a.hash)? {
+                    let k = FaceKeyDto::from(&k);
+                    active.insert((k.hash_hex, k.face_index), scope);
+                }
+            }
+            active.retain(|k, _| ids.contains_key(k));
+            Ok((ids, active))
+        })?;
+        let classes = library::effective_classes(&r.state)?;
+        Ok(Ctx { r, ids, active, classes })
+    }
+
+    fn visible(&self, k: &FaceKeyDto) -> bool {
+        self.ids.contains_key(&(k.hash_hex.clone(), k.face_index))
+    }
+
+    /// `ref` đúng dạng VÀ có trong phần thư viện được thấy; ngược lại `unknown_ref`.
+    fn font(&self, v: Option<String>) -> Result<FaceKeyDto, ToolError> {
+        v.as_deref().and_then(parse_ref).filter(|k| self.visible(k)).ok_or_else(ToolError::unknown_ref)
+    }
+
+    /// Bộ lọc giấy phép tương ứng với công tắc (cho các service nhận `FaceQueryDto`).
+    fn base_query(&self) -> FaceQueryDto {
+        let license = if self.r.open_only { OPEN_LICENSES.iter().map(|s| s.to_string()).collect() } else { vec![] };
+        FaceQueryDto { license, ..Default::default() }
+    }
+
+    fn ix_visible(&self) -> Option<HashSet<IxKey>> {
+        self.r.open_only.then(|| self.ids.keys().map(|(h, i)| IxKey { hash: h.clone(), index: *i }).collect())
+    }
+
+    /// `FaceSummary` của hợp đồng.
+    fn summary(&self, f: &FaceRowDto) -> Value {
+        let class = self.classes.get(&f.face_id);
+        let mut v = json!({
+            "ref": super::out::font_ref(&f.hash_hex, f.face_index),
+            "family": f.family,
+            "style": f.subfamily,
+            "class": class.map(|c| c.class.clone()),
+            "weight": f.weight_class,
+            "width": f.width_class,
+            "italic": f.is_italic,
+            "variable": f.is_variable,
+            "licenseClass": f.license_class,
+            "viStatus": f.vi_status,
+            "viMissing": f.vi_missing,
+            "active": self.active.contains_key(&(f.hash_hex.clone(), f.face_index)),
+            "cloudOnly": f.on_cloud_only,
+            "missing": f.missing,
+        });
+        if let Some(sub) = class.and_then(|c| c.sub.as_ref()) {
+            v["subclass"] = json!(sub);
+        }
+        v
+    }
+
+    /// Dòng thư viện của các khoá được thấy (kể cả file đang thiếu).
+    fn rows(&self, keys: &[FaceKeyDto]) -> Result<HashMap<(String, u32), FaceRowDto>, ToolError> {
+        let mut out = HashMap::new();
+        let keys: Vec<FaceKeyDto> = keys.iter().filter(|k| self.visible(k)).cloned().collect();
+        for chunk in keys.chunks(MAX_LIMIT as usize) {
+            let q = FaceQueryDto { face_keys: Some(chunk.to_vec()), include_missing: true, limit: chunk.len() as u32, ..Default::default() };
+            for row in library::query_faces(&self.r.state, &q)?.items {
+                out.insert((row.hash_hex.clone(), row.face_index), row);
+            }
+        }
+        Ok(out)
+    }
+
+    fn require_sharing(&self) -> Result<(), ToolError> {
+        if self.r.share_cases { Ok(()) } else { Err(ToolError::new("ai_cases_disabled")) }
+    }
+
+    /// Số font được thấy của một bộ lọc (collection/tag).
+    fn count(&self, mut q: FaceQueryDto) -> Result<u64, ToolError> {
+        q.limit = 1;
+        q.include_missing = true;
+        Ok(library::query_faces(&self.r.state, &q)?.total)
+    }
+}
+
+fn role(name: &str) -> RoleRefDto {
+    RoleRefDto { name: name.chars().take(40).collect(), profile: None, size: None }
+}
+
+fn page<T: Into<Value>>(total: u64, limit: u32, offset: u32, items: Vec<T>) -> Value {
+    json!({ "total": total, "offset": offset, "limit": limit, "items": items.into_iter().map(Into::into).collect::<Vec<Value>>() })
+}
+
+fn slice<T>(all: Vec<T>, limit: u32, offset: u32) -> Vec<T> {
+    all.into_iter().skip(offset as usize).take(limit as usize).collect()
+}
+
+// ---- tool ----
+
+fn search_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let (limit, offset) = a.page()?;
+    let (tag, collection) = (a.parsed::<i64>("tagId")?, a.parsed::<i64>("collectionId")?);
+    if tag.is_some() || collection.is_some() {
+        c.require_sharing()?;
+    }
+    let mut q = Map::new();
+    for (arg, field) in [("query", "text"), ("class", "classes"), ("vietnamese", "vi"), ("license", "license"), ("italic", "italic"), ("variable", "variable"), ("sort", "sort")] {
+        if let Some(v) = a.get(arg) {
+            q.insert(field.into(), v.clone());
+        }
+    }
+    let codes = a.parsed::<Vec<String>>("language")?.unwrap_or_default();
+    q.insert("langs".into(), codes.iter().map(|c| json!({ "code": c, "level": "full" })).collect());
+    let mut q: FaceQueryDto = serde_json::from_value(Value::Object(q)).map_err(|_| ToolError::invalid())?;
+    let (lo, hi) = (a.parsed::<u16>("weightMin")?, a.parsed::<u16>("weightMax")?);
+    if lo.is_some() || hi.is_some() {
+        q.weight_class = Some([lo.unwrap_or(100).clamp(100, 900), hi.unwrap_or(900).clamp(100, 900)]);
+    }
+    q.favorites_only = a.flag("favorite")?;
+    q.tag_ids = tag.into_iter().collect();
+    q.collection_id = collection;
+    q.limit = limit;
+    q.offset = offset;
+
+    // giấy phép mở (công tắc), đang bật, chưa tải về: giao các tập face_id
+    let mut within: Option<HashSet<i64>> = c.r.open_only.then(|| c.ids.values().copied().collect());
+    let mut keep = |ids: HashSet<i64>, wanted: bool| {
+        let base: HashSet<i64> = within.take().unwrap_or_else(|| c.ids.values().copied().collect());
+        within = Some(base.into_iter().filter(|id| ids.contains(id) == wanted).collect());
+    };
+    if let Some(wanted) = a.parsed::<bool>("active")? {
+        keep(c.active.keys().filter_map(|k| c.ids.get(k).copied()).collect(), wanted);
+    }
+    if let Some(wanted) = a.parsed::<bool>("cloudOnly")? {
+        let ids = c.r.state.with_store(|s| {
+            let read = || -> rusqlite::Result<HashSet<i64>> {
+                let mut st = s.conn().prepare(
+                    "SELECT face_id FROM faces WHERE file_id IN (SELECT file_id FROM file_locations WHERE missing = 0 AND cloud_only = 1)
+                       AND file_id NOT IN (SELECT file_id FROM file_locations WHERE missing = 0 AND cloud_only = 0)",
+                )?;
+                let rows = st.query_map([], |x| x.get(0))?;
+                rows.collect()
+            };
+            Ok(read().map_err(StoreError::from)?)
+        })?;
+        keep(ids, wanted);
+    }
+    let result = library::query_faces_within(&c.r.state, &q, within.as_ref())?;
+    Ok(page(result.total, limit, offset, result.items.iter().map(|f| c.summary(f)).collect()))
+}
+
+fn counts<'a>(items: impl Iterator<Item = (&'a str, u64)>) -> Vec<Value> {
+    items.map(|(id, count)| json!({ "id": id, "count": count })).collect()
+}
+
+fn list_facets(c: &Ctx) -> Result<Value, ToolError> {
+    let q = c.base_query();
+    let classes = analysis::class_facets(&c.r.state, &q)?;
+    let languages = langs::language_list(&c.r.state, &q)?;
+    let mut licenses = Vec::new();
+    for l in ["ofl", "apache", "other", "unknown"] {
+        if c.r.open_only && !OPEN_LICENSES.contains(&l) {
+            continue;
+        }
+        let n = library::query_faces(&c.r.state, &FaceQueryDto { license: vec![l.into()], limit: 1, ..Default::default() })?.total;
+        if n > 0 {
+            licenses.push((l, n));
+        }
+    }
+    let languages: Vec<Value> = languages
+        .items
+        .iter()
+        .filter_map(|x| serde_json::to_value(x).ok())
+        .filter(|x| x["count"].as_u64().is_some_and(|n| n > 0))
+        .collect();
+    let mut out = json!({
+        "classes": counts(classes.iter().map(|x| (x.class.as_str(), u64::from(x.count)))),
+        "languages": languages,
+        "licenses": counts(licenses.iter().map(|x| (x.0, x.1))),
+    });
+    if c.r.share_cases {
+        out["tags"] = list_tags(c)?["items"].clone();
+    }
+    Ok(out)
+}
+
+fn get_font(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let key = c.font(a.parsed("ref")?)?;
+    let d = analysis::get_face(&c.r.state, &key, LangDto::En)?;
+    let m = &d.metadata;
+    let languages: Vec<Value> = c.r.state.with_store(|s| {
+        let read = || -> rusqlite::Result<Vec<(String, String)>> {
+            let hash = blake3::Hash::from_hex(&key.hash_hex).map(|h| h.as_bytes().to_vec()).unwrap_or_default();
+            let mut st = s.conn().prepare("SELECT lang, level FROM face_langs WHERE hash = ?1 AND face_index = ?2 ORDER BY lang")?;
+            let rows = st.query_map(rusqlite::params![hash, key.face_index], |x| Ok((x.get(0)?, x.get(1)?)))?;
+            rows.collect()
+        };
+        Ok(read().map_err(StoreError::from)?.into_iter().map(|(code, level)| json!({ "code": code, "level": level })).collect())
+    })?;
+    let copies: Vec<String> = duplicates::duplicate_groups(&c.r.state, &c.base_query())?
+        .into_iter()
+        .filter(|g| g.faces.iter().any(|f| f.row.hash_hex == key.hash_hex && f.row.face_index == key.face_index))
+        .flat_map(|g| g.faces)
+        .map(|f| FaceKeyDto { hash_hex: f.row.hash_hex, face_index: f.row.face_index })
+        .filter(|k| *k != key && c.visible(k))
+        .map(|k| ref_of(&k))
+        .collect();
+    let mut out = c.summary(&d.row);
+    let extra = json!({
+        "designer": m.designer,
+        "foundry": m.manufacturer,
+        "version": m.version,
+        "licenseText": m.license,
+        "licenseUrl": m.license_url,
+        "embedding": d.extras.embedding,
+        "glyphCount": d.file.num_glyphs,
+        "languages": languages,
+        "axes": d.axes.iter().map(|x| json!({ "id": x.key, "value": x.value, "percentile": x.percentile, "estimated": x.quality == "estimated" })).collect::<Vec<_>>(),
+        "variationAxes": m.variable_axes,
+        "openType": d.extras.ot_groups.iter().map(|g| json!({ "group": g.group, "features": g.tags })).collect::<Vec<_>>(),
+        "vietnamese": { "status": d.vietnamese.status, "missingCount": d.vietnamese.missing.len(), "missing": d.vietnamese.missing.iter().take(MAX_VI_MISSING).collect::<Vec<_>>() },
+        "otherCopies": copies,
+    });
+    if let (Some(o), Value::Object(e)) = (out.as_object_mut(), extra) {
+        o.extend(e);
+    }
+    Ok(out)
+}
+
+fn find_similar(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let key = c.font(a.parsed("ref")?)?;
+    let (limit, _) = a.page()?;
+    let same_family = a.flag("sameFamily")?;
+    let b = analysis::bundle(&c.r.state)?;
+    let ix = IxKey { hash: key.hash_hex.clone(), index: key.face_index };
+    let family = b.index.profile(&ix).map(|p| p.family.clone());
+    let hits = analysis::similar_where(&c.r.state, &key, &SimilarOptsDto { k: limit, ..Default::default() }, &|k| {
+        c.ids.contains_key(&(k.hash.clone(), k.index)) && (same_family || b.index.profile(k).map(|p| &p.family) != family.as_ref())
+    })?;
+    let method = if b.model_version.is_some() && b.index.has_image(&ix) { "embedding+axes" } else { "axes_only" };
+    let items: Vec<Value> = hits.iter().map(|h| json!({ "face": c.summary(&h.row), "similarOn": h.same, "differsOn": h.differ })).collect();
+    Ok(json!({ "method": method, "items": items }))
+}
+
+fn suggest_partners(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let anchor = c.font(a.parsed("ref")?)?;
+    let (limit, offset) = a.page()?;
+    let req = SuggestPartnersReqDto {
+        anchor_role: role("heading"),
+        target_role: role(&a.parsed::<String>("role")?.unwrap_or_else(|| "body".into())),
+        styles: a.parsed("styles")?.unwrap_or_default(),
+        project_vi: a.flag("vietnameseOnly")?,
+        limit,
+        offset,
+        filter: c.r.open_only.then(|| c.base_query()),
+    };
+    let found = suggest_pair::suggest_partners(&c.r.state, &anchor, &req)?;
+    let items: Vec<Value> = found
+        .items
+        .iter()
+        .map(|p| {
+            let styles: Vec<Value> = p.styles.iter().map(|id| json!({ "id": id, "fit": p.style_fit, "reasons": p.reasons })).collect();
+            json!({ "face": c.summary(&p.row), "gate": p.gate, "roleFit": p.role_fit, "styles": styles, "warnings": p.warnings })
+        })
+        .collect();
+    Ok(page(found.total, limit, offset, items))
+}
+
+fn role_fit(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let key = c.font(a.parsed("ref")?)?;
+    let name: String = a.need("role")?;
+    let x = suggest::role_fit(&c.r.state, &key, &role(&name), false)?;
+    Ok(json!({ "fit": x.fit, "reasons": x.reasons }))
+}
+
+fn suggest_combos(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let base = SuggestCombosReqDto::default();
+    let mut locked = Vec::new();
+    for l in a.parsed::<Vec<Map<String, Value>>>("locked")?.unwrap_or_default() {
+        let l = Args(&l);
+        locked.push(LockedSlotDto { role: role(&l.need::<String>("role")?), face: c.font(l.parsed("ref")?)? });
+    }
+    let roles: Vec<String> = a.parsed("roles")?.unwrap_or_default();
+    if roles.len() > 6 {
+        return Err(ToolError::invalid());
+    }
+    let req = SuggestCombosReqDto {
+        roles: if roles.is_empty() { base.roles.clone() } else { roles.iter().map(|n| role(n)).collect() },
+        locked,
+        k: a.parsed::<u32>("k")?.unwrap_or(base.k).clamp(3, 6),
+        seed: a.parsed("seed")?.unwrap_or(0),
+        ..base
+    };
+    let visible = c.ix_visible();
+    let combos: Vec<Value> = suggest_pair::suggest_combos_within(&c.r.state, &req, visible.as_ref())?
+        .iter()
+        .map(|x| {
+            let slots: Vec<Value> = x.slots.iter().map(|s| json!({ "role": s.role.name, "face": c.summary(&s.row), "fit": s.fit })).collect();
+            json!({ "slots": slots, "style": x.style, "reasons": x.reasons, "warnings": x.warnings })
+        })
+        .collect();
+    Ok(json!({ "combos": combos }))
+}
+
+fn compare_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let refs: Vec<String> = a.need("refs")?;
+    if !(2..=6).contains(&refs.len()) {
+        return Err(ToolError::invalid());
+    }
+    let keys = refs.into_iter().map(|s| c.font(Some(s))).collect::<Result<Vec<_>, _>>()?;
+    let result = compare::compare_faces(&c.r.state, &keys, &CompareOptsDto { lang: LangDto::En })?;
+    let items: Vec<Value> = result.faces.iter().map(|f| json!({ "face": c.summary(&f.row), "axes": f.axes })).collect();
+    Ok(json!({ "items": items }))
+}
+
+fn list_active_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let (limit, offset) = a.page()?;
+    let mut all: Vec<(FaceKeyDto, &str)> = c.active.iter().map(|((h, i), scope)| (FaceKeyDto { hash_hex: h.clone(), face_index: *i }, *scope)).collect();
+    all.sort_by(|x, y| (&x.0.hash_hex, x.0.face_index).cmp(&(&y.0.hash_hex, y.0.face_index)));
+    let total = all.len() as u64;
+    let shown = slice(all, limit, offset);
+    let rows = c.rows(&shown.iter().map(|x| x.0.clone()).collect::<Vec<_>>())?;
+    let items: Vec<Value> = shown.iter().filter_map(|(k, scope)| Some(json!({ "face": c.summary(rows.get(&(k.hash_hex.clone(), k.face_index))?), "scope": scope }))).collect();
+    Ok(page(total, limit, offset, items))
+}
+
+fn get_library_health(c: &Ctx) -> Result<Value, ToolError> {
+    let duplicate_groups = duplicates::duplicate_groups(&c.r.state, &c.base_query())?.len();
+    let bundle = analysis::bundle(&c.r.state)?;
+    let ref_of_id = |id: i64| {
+        let k = bundle.by_face_id.get(&id)?;
+        c.ids.contains_key(&(k.hash.clone(), k.index)).then(|| super::out::font_ref(&k.hash, k.index))
+    };
+    let clashes: Vec<Value> = library::name_clashes(&c.r.state)?
+        .into_iter()
+        .filter_map(|x| {
+            let refs: Vec<String> = std::iter::once(x.vf_face_id).chain(x.static_face_ids).filter_map(ref_of_id).collect();
+            (refs.len() >= 2).then(|| json!({ "postscriptName": x.ps_names.first(), "refs": refs }))
+        })
+        .take(MAX_LIMIT as usize)
+        .collect();
+    // file lỗi chưa đọc được giấy phép: ở chế độ chỉ-giấy-phép-mở không đếm
+    let problems = if c.r.open_only { 0 } else { library::list_problems(&c.r.state)?.len() };
+    let missing: Vec<i64> = c.r.state.with_store(|s| {
+        let read = || -> rusqlite::Result<Vec<i64>> {
+            let mut st = s.conn().prepare("SELECT face_id FROM faces WHERE file_id NOT IN (SELECT file_id FROM file_locations WHERE missing = 0)")?;
+            let rows = st.query_map([], |x| x.get(0))?;
+            rows.collect()
+        };
+        Ok(read().map_err(StoreError::from)?)
+    })?;
+    let seen: HashSet<i64> = c.ids.values().copied().collect();
+    Ok(json!({
+        "duplicateGroups": duplicate_groups,
+        "missingFiles": missing.iter().filter(|id| seen.contains(id)).count(),
+        "nameClashes": clashes,
+        "problems": problems,
+    }))
+}
+
+fn list_collections(c: &Ctx) -> Result<Value, ToolError> {
+    c.require_sharing()?;
+    let mut items = Vec::new();
+    for x in library::list_collections(&c.r.state)? {
+        let count = c.count(FaceQueryDto { collection_id: Some(x.id), ..c.base_query() })?;
+        items.push(json!({ "id": x.id, "name": x.name, "count": count }));
+    }
+    Ok(json!({ "items": items }))
+}
+
+fn list_tags(c: &Ctx) -> Result<Value, ToolError> {
+    c.require_sharing()?;
+    let mut items = Vec::new();
+    for x in library::list_tags(&c.r.state)? {
+        let count = c.count(FaceQueryDto { tag_ids: vec![x.id], ..c.base_query() })?;
+        items.push(json!({ "id": x.id, "name": x.name, "count": count }));
+    }
+    Ok(json!({ "items": items }))
+}
+
+fn list_cases(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    c.require_sharing()?;
+    let (limit, offset) = a.page()?;
+    let all = cases::list_cases(&c.r.state, false)?;
+    let total = all.len() as u64;
+    let mut items = Vec::new();
+    for x in slice(all, limit, offset) {
+        let count = if c.r.open_only { cases::get_case(&c.r.state, x.id)?.faces.iter().filter(|f| c.visible(&f.key)).count() } else { x.face_count as usize };
+        items.push(json!({ "id": x.id, "name": x.name, "faceCount": count }));
+    }
+    Ok(page(total, limit, offset, items))
+}
+
+fn get_case(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    c.require_sharing()?;
+    let id: i64 = a.need("id")?;
+    let case = cases::get_case(&c.r.state, id)?;
+    if case.deleted_at.is_some() {
+        return Err(ToolError::new("not_found"));
+    }
+    let mut keys: Vec<FaceKeyDto> = case.faces.iter().map(|f| f.key.clone()).collect();
+    keys.extend(case.combos.iter().flat_map(|x| x.slots.iter().map(|s| s.key.clone())));
+    let rows = c.rows(&keys)?;
+    let face = |k: &FaceKeyDto| rows.get(&(k.hash_hex.clone(), k.face_index)).map(|r| c.summary(r));
+    let faces: Vec<Value> = case.faces.iter().filter_map(|f| face(&f.key)).take(200).map(|f| json!({ "face": f })).collect();
+    // ghi chú (combo, slot) và brief là văn bản tự do: không trả
+    let combos: Vec<Value> = case
+        .combos
+        .iter()
+        .map(|x| {
+            let slots: Vec<Value> = x
+                .slots
+                .iter()
+                .map(|s| {
+                    let mut v = json!({ "role": s.role });
+                    if let Some(f) = face(&s.key) {
+                        v["face"] = f;
+                    }
+                    v
+                })
+                .collect();
+            json!({ "name": x.name, "slots": slots })
+        })
+        .collect();
+    Ok(json!({ "id": case.id, "name": case.name, "faces": faces, "combos": combos }))
+}
+
+pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, ToolError> {
+    // công tắc chia sẻ kiểm trước khi dựng ngữ cảnh: tool bị tắt không đọc gì thêm
+    if matches!(name, "list_collections" | "list_tags" | "list_cases" | "get_case") && !r.share_cases {
+        return Err(ToolError::new("ai_cases_disabled"));
+    }
+    let c = Ctx::new(r)?;
+    let a = Args(args);
+    match name {
+        "search_fonts" => search_fonts(&c, &a),
+        "list_facets" => list_facets(&c),
+        "get_font" => get_font(&c, &a),
+        "find_similar" => find_similar(&c, &a),
+        "suggest_partners" => suggest_partners(&c, &a),
+        "role_fit" => role_fit(&c, &a),
+        "suggest_combos" => suggest_combos(&c, &a),
+        "compare_fonts" => compare_fonts(&c, &a),
+        "list_active_fonts" => list_active_fonts(&c, &a),
+        "get_library_health" => get_library_health(&c),
+        "list_collections" => list_collections(&c),
+        "list_tags" => list_tags(&c),
+        "list_cases" => list_cases(&c, &a),
+        "get_case" => get_case(&c, &a),
+        _ => Err(ToolError::invalid()),
+    }
+}
