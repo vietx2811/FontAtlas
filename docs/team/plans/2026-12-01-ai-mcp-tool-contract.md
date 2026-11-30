@@ -36,8 +36,8 @@ FaceSummary { ref, family, style, class, subclass?, weight?, width?, italic, var
 | Tool | Vào | Ra |
 |---|---|---|
 | `search_fonts` | `query?`, `class?[]`, `weightMin?`, `weightMax?` (thang 100–900 như app; Variable khớp theo trục wght), `language?[]`, `vietnamese?` (`full`\|`supported`), `license?[]`, `italic?`, `variable?`, `favorite?`, `active?`, `cloudOnly?`, `tagId?`, `collectionId?`, `sort?` (`auto`\|`family`\|`weight`\|`added`\|`released`\|`file_created`), `limit?`, `offset?` | trang `FaceSummary` |
-| `list_facets` | — | `{classes[{id,count}], languages[…], licenses[…], tags?[…]}` (không có nguồn) |
-| `get_font` | `ref` | `FaceSummary` + `{designer?, foundry?, version?, licenseText?, licenseUrl?, embedding?, glyphCount?, languages[], axes[{id, value?, percentile?, estimated}], variationAxes[{tag,min,default,max}], openType[{group, features[]}], vietnamese{status, missingCount, missing[≤60]}, otherCopies[ref]}` |
+| `list_facets` | — | `{classes[{id,count}], languages[…], licenses[…], tags?[…]}` (không có nguồn; `tags` ≤50, còn lại dùng `list_tags`) |
+| `get_font` | `ref` | `FaceSummary` + `{designer?, foundry?, version?, licenseText?, licenseUrl?, embedding?, glyphCount?, languages{full[code], near[code]}, axes[{id, value?, percentile?, estimated}], variationAxes[{tag,min,default,max}], openType[{group, features[]}], vietnamese{status, missingCount, missing[≤60]}, otherCopies[ref]}` |
 | `find_similar` | `ref`, `limit?`, `sameFamily?` (mặc định false) | `{method: "embedding+axes"\|"axes_only", items[{face: FaceSummary, similarOn[], differsOn[]}]}` |
 | `suggest_partners` | `ref` (neo, vai Heading), `role?` (vai đối tác, mặc định Body), `styles?[]`, `vietnameseOnly?`, `limit?`, `offset?` | trang `{face, gate, roleFit, styles[id], styleFit, reasons[], warnings[]}` — mức và lý do là của **cả đối tác**, không tách theo style |
 | `role_fit` | `ref`, `role` | `{fit, reasons[]}` |
