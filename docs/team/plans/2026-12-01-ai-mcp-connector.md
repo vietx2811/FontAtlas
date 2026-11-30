@@ -238,7 +238,7 @@ Bản đầu (pha 0–4): **17–20 ngày công**. Thứ tự: 0 → 1 và 2 son
 
 Không dùng thư viện GPL/AGPL (nhiều bộ đọc PDF mạnh thuộc nhóm này). PDFKit của macOS là phương án dự phòng không thêm giấy phép, nhưng chỉ chạy trên macOS.
 
-**Bước 5.0 (trước khi viết parser):** tạo bộ file mẫu .ai/.indd/.idml/.pdf bằng Illustrator và InDesign với font fixture, rồi đo xem XMP thực có gì. Việc điều khiển app Adobe để làm mẫu cần Lead xác nhận với chủ app (phép hiện có là cho QA tự kích hoạt).
+**Bước 5.0 (trước khi viết parser):** tạo bộ file mẫu .ai/.indd/.idml/.pdf bằng Illustrator và InDesign với font fixture, rồi đo xem XMP thực có gì. Giới hạn (§10 a).
 
 **An toàn:** file thiết kế là dữ liệu không tin cậy (thường nhận từ khách): giới hạn kích thước và dung lượng giải nén, chạy trên luồng riêng có hạn giờ, bắt panic, không chạy nội dung trong file. File có mật khẩu thì báo, không phá.
 
@@ -250,6 +250,14 @@ Không dùng thư viện GPL/AGPL (nhiều bộ đọc PDF mạnh thuộc nhóm 
 - Đầu ra: thư mục hoặc `.zip` do người dùng chọn, gồm file font (TTC/OTC chép nguyên file, ghi rõ chứa những face nào), file giấy phép tìm được cạnh font (`LICENSE*`, `OFL*`, `EULA*`…), và bản kê: font, class giấy phép, chuỗi giấy phép/URL trong font, font **không tìm thấy** file giấy phép.
 - Công cụ không phán quyết: hiện thông báo trách nhiệm trước khi xuất, đánh dấu font thương mại hoặc chưa rõ, **không chặn**. Chữ trong bản kê không khẳng định "được phép giao".
 - Font chỉ có trên cloud chưa tải về: liệt kê, không tự tải.
-- **Cần chủ app quyết:** font kích hoạt bởi dịch vụ thuê bao (vd. Adobe Fonts) nằm trong kho riêng của dịch vụ. Đề xuất: không chép, chỉ ghi vào bản kê để khách tự bật.
+- **Đã chốt (§10 b):** font thuê bao (vd. Adobe Fonts) **không chép vào gói**, chỉ ghi trong bản kê để khách tự bật.
 - Không ghi đè file có sẵn; ghi vào thư mục tạm rồi đổi tên.
 - Tool MCP `export_font_package`: chỉ gửi yêu cầu; app hiện danh sách, người dùng xác nhận và chọn nơi lưu. Không trả đường dẫn cho mô hình.
+
+## 10. Quyết định 2026-12-01 (Lead chuyển lời chủ app)
+
+- **a. File mẫu pha 5:** được dùng Illustrator và InDesign (cả AppleScript/`osascript` với InDesign cho việc này) tạo .ai/.indd/.pdf/IDML bằng font fixture. Chỉ tài liệu mới do đội tạo; không mở tài liệu thật; không đổi defaults/TCC; chỉ thoát app do mình mở.
+- **b. Gói giao khách:** font thuê bao không chép, chỉ ghi trong bản kê.
+- **c. Thử nối thật:** Claude Desktop, ChatGPT desktop/Codex, Claude Code, Cursor. Chỉ sau khi có server đọc (pha 1); báo Lead trước mỗi đợt. Mỗi lần: sao lưu file cấu hình vào thư mục tạm riêng và ghi hash; chỉ thêm khoá `fontatlas`; thử xong gỡ và hash phải khớp bản gốc (không khớp thì khôi phục từ bản sao và báo); không đụng server hay khoá khác; không đọc, chép hay ghi token ra log, báo cáo. Trước đó mọi thử nghiệm trên HOME giả.
+
+Lưu ý khi làm (c): `~/.claude.json` bị chính Claude Code ghi liên tục nên hash toàn file có thể lệch dù ta không làm gì; với file này so riêng `mcpServers`.
