@@ -1,0 +1,9 @@
+{
+  "globalShortcut": "Alt+Space",
+  "mcpServers": {
+    "fontatlas": {
+      "command": "/Applications/Font Atlas.app/Contents/MacOS/app",
+      "args": ["--mcp"]
+    }
+  }
+}

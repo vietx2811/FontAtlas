@@ -1,0 +1,8 @@
+# ghi chú của người dùng
+model = "gpt-x"   # cuối dòng
+
+[mcp_servers.other]
+command = "/bin/echo"
+args = ["a"]
+
+[mcp_servers.fontatlas

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "fontatlas": {
+      "command": "/Applications/Old/Font Atlas.app/Contents/MacOS/app",
+      "args": ["--mcp"]
+    }
+  }
+}
