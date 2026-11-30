@@ -15,8 +15,8 @@ pub fn start(state: &Arc<AppState>) {
         return;
     }
     // Nguồn này là của CẢ phiên đăng nhập (mọi app hỏi font đều tới). Bản chạy với thư mục dữ liệu riêng
-    // (FONTATLAS_DATA_DIR: QA, test, thử máy) không được nhận thay thư viện thật; ép mở bằng FONTATLAS_FONTREQ=1.
-    if std::env::var_os("FONTATLAS_DATA_DIR").is_some() && std::env::var_os("FONTATLAS_FONTREQ").is_none() {
+    // (mọi bản debug, hoặc có FONTATLAS_DATA_DIR: QA, test, thử máy) không được nhận thay thư viện thật; ép mở bằng FONTATLAS_FONTREQ=1.
+    if crate::state::is_private_run() && std::env::var_os("FONTATLAS_FONTREQ").is_none() {
         return;
     }
     let backend = crate::services::broker::AppBackend::new(state);

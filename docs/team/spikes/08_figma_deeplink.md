@@ -129,6 +129,21 @@ Cần một tài khoản Figma thử riêng (không phải của chủ app) và 
 | 3 | macOS: mở link khi app chưa chạy; thứ tự `Opened` so với frontend sẵn sàng | Tránh mất link lần đầu |
 | 4 | Font bật bằng kích hoạt của app có xuất hiện trong Figma desktop/web không, cần làm mới gì | Làm cho "Kích hoạt" từ hộp thoại có ý nghĩa với Figma |
 
+### Kết quả thử thật mục 3 (2026-12-01, macOS, bản debug từ dev/mvp `484e124b`)
+Chủ app cho phép gói `.app` debug và đăng ký scheme. Bản thử là bản sao riêng (mã định danh khác, `LSEnvironment` trỏ dữ liệu tạm, nguồn là font fixture), chỉ mở bằng `open -a <bản thử> <link>`.
+- **App chưa chạy:** link mở app, hộp xem trước hiện đúng (2 `exact`, 1 `none`). Không mất link đầu.
+- **App đang chạy:** link thứ hai hiện hộp mới trong cùng tiến trình; "Tạo Case" tạo `Figma: <file>` với 2 font.
+- `Info.plist` khai `fontatlas-dev`. macOS trỏ `fontatlas://` về app trong `/Applications`, không về bản debug.
+- Đã gỡ đăng ký bản thử và xoá thư mục tạm.
+
+Mục 1, 2 và 4 (Figma thật) vẫn chưa thử.
+
+**Rủi ro còn lại, đã thấy trên máy thật:** hơn chục bản debug cũ cùng nhận `fontatlas-dev://`; sau khi gỡ bản thử, macOS trỏ scheme này về một bản debug trong thư mục CI. Bấm link thì bản đó mở **không có `FONTATLAS_DATA_DIR`**, mà bản debug khi đó dùng chung thư mục dữ liệu với bản phát hành (`resolve_dirs`). Đề xuất: bản debug không có biến này thì dùng thư mục dữ liệu riêng (hậu tố `-dev`).
+
+**Đã sửa** (nhánh `fix/debug-data-dir-dev`): link `fontatlas-dev://` mở một bản debug không có biến thì bản đó vào thư mục `<dữ liệu>-dev` / `<cache>-dev`, không đụng dữ liệu bản phát hành; bản debug cũng không nhận nguồn font request và không cài vào thư mục Adobe. Bản debug build TRƯỚC khi sửa vẫn giữ hành vi cũ.
+
+Còn dùng chung giữa debug và phát hành (cùng identifier hoặc cùng phiên đăng nhập): kho WebKit/preferences của webview; font đăng ký CoreText (nếu bản debug bật rồi tắt đúng file mà bản phát hành đang bật, đăng ký đó mất).
+
 Rủi ro:
 - **Phát hành plugin trên Figma Community** cần duyệt và dịch vụ của Figma; có thể phải cập nhật khi API đổi. Với MVP có thể chỉ dùng plugin phát triển cục bộ (nhập manifest), không cần Community.
 - Tên font Figma ≠ tên thư viện (Google Fonts đặt tên khác, font Adobe, font người dùng đổi tên): sẽ có tỉ lệ không khớp; phải hiển thị thật thà ("không khớp chắc") thay vì đoán.

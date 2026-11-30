@@ -14,18 +14,23 @@ pub mod trash;
 use tauri::Manager;
 
 use crate::services::activation::platform_api;
-use crate::state::{AppDirs, AppState};
+use crate::state::{AppDirs, AppState, choose_dirs};
 
-/// Thư mục dữ liệu. Bản debug cho phép ghi đè bằng `FONTATLAS_DATA_DIR` (test, smoke).
+/// Thư mục dữ liệu. Bản debug: `FONTATLAS_DATA_DIR` (test, smoke), không có thì thư mục hậu tố `-dev`; không bao giờ dữ liệu của bản phát hành.
 fn resolve_dirs(app: &tauri::AppHandle) -> Result<AppDirs, tauri::Error> {
+    let env = std::env::var_os("FONTATLAS_DATA_DIR");
+    Ok(choose_dirs(cfg!(debug_assertions), env.as_deref(), app.path().app_data_dir()?, app.path().app_cache_dir()?))
+}
+
+/// Nhật ký. Bản debug ghi tệp riêng (`fontatlas-dev.log`) để không trộn vào nhật ký của bản phát hành.
+fn log_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    let b = tauri_plugin_log::Builder::new();
     #[cfg(debug_assertions)]
-    if let Some(root) = std::env::var_os("FONTATLAS_DATA_DIR") {
-        return Ok(AppDirs::under(std::path::Path::new(&root)));
-    }
-    let data = app.path().app_data_dir()?;
-    let cache = app.path().app_cache_dir()?;
-    let models = data.join("models");
-    Ok(AppDirs { data, cache, models })
+    let b = {
+        use tauri_plugin_log::{Target, TargetKind};
+        b.clear_targets().targets([Target::new(TargetKind::Stdout), Target::new(TargetKind::LogDir { file_name: Some("fontatlas-dev".into()) })])
+    };
+    b.build()
 }
 
 /// Xử lý yêu cầu scheme trong `spawn_blocking` (đọc file, vẽ PNG, SQLite).
@@ -128,7 +133,7 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol(fontatlas_preview::FONT_SCHEME, |ctx, request, responder| {
             scheme(ctx.app_handle(), request, responder, true)
         })
-        .plugin(tauri_plugin_log::Builder::new().build())
+        .plugin(log_plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
