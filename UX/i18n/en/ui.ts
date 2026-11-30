@@ -1,6 +1,7 @@
 import type { UI_I18N } from '../ui';
 
 export const EN_UI: Record<keyof typeof UI_I18N, string> = {
+  'fbar.add': 'Add filter', 'fbar.addShort': 'Filter', 'fbar.any': 'any', 'fbar.bar': 'Active filters', 'fbar.remove': 'Remove {name} filter', 'fbar.count': '{n} fonts match',
   'mdl.rate.sec': 'The server is rate-limiting requests. Try again in {n} seconds.',
   'mdl.rate.at': 'The server is rate-limiting requests. Try again at {at}.',
   'mdl.rate.later': 'The server is rate-limiting requests. Please try again later.',
