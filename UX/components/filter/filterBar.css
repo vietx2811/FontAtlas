@@ -23,9 +23,11 @@
 .fa-fb-pop { position: fixed; z-index: 60; width: 300px; box-sizing: border-box; color: var(--fg); max-height: min(420px, 70vh); overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--shadow-pop, 0 8px 24px rgb(0 0 0 / .35)); outline: none; font-size: var(--text-sm); }
 .fa-fb-opt { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
 .fa-fb-n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--text-xs); }
+.fa-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fa-fb-link { font-size: var(--text-xs); color: var(--accent-ink); text-decoration: underline; padding: 4px 2px; }
 .fa-fb-err { margin: 0 0 6px; color: var(--danger, #c0392b); font-size: var(--text-xs); }
 .fa-varbtn { font-size: var(--text-2xs); font-family: ui-monospace, monospace; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); }
+.fa-varbtn[aria-disabled="true"] { opacity: .45; }
 .fa-varbtn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
 .fa-lang-search { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); color: var(--fg); font: inherit; font-size: var(--text-xs); box-sizing: border-box; }
 .fa-lang-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 220px; overflow: auto; }

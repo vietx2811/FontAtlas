@@ -56,6 +56,8 @@ export function RangeSlider({ min, max, step, ticks, value, label, format = Stri
     return snap(cur[i] + dir * step * (big ? 10 : 1));
   };
 
+  const abortDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => abortDrag.current?.(), []);
   const onThumbDown = (i: 0 | 1) => (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -73,8 +75,9 @@ export function RangeSlider({ min, max, step, ticks, value, label, format = Stri
       const wait = DRAG_EMIT_MS - (Date.now() - last);
       if (wait <= 0) emit(); else if (!trailing) trailing = setTimeout(emit, wait);
     };
-    const stop = () => { clearTimeout(trailing); window.removeEventListener('pointermove', moveTo); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); endRangeGesture(); setDrag(null); };
+    const stop = () => { clearTimeout(trailing); window.removeEventListener('pointermove', moveTo); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); abortDrag.current = null; endRangeGesture(); setDrag(null); };
     const up = () => { emit(); stop(); };
+    abortDrag.current = stop; // popover đóng / chip bị gỡ giữa lúc kéo: gỡ listener và timer, KHÔNG ghi thêm
     window.addEventListener('pointermove', moveTo); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', stop);
   };
   // Phím: giữ giá trị tạm, chỉ ghi vào bộ lọc sau KEY_COMMIT_MS không có phím mới (hoặc khi rời thanh): một bước hoàn tác, một truy vấn.

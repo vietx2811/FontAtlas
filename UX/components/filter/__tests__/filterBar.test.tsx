@@ -8,7 +8,8 @@ import { useNoticeStore } from '../../../store/notices';
 import { useUiStore } from '../../../store/ui';
 import { filterChips } from '../../main/FilterChips';
 import { ALL_AXES } from '../axisGroups';
-import { AddFilterButton, FilterBar } from '../FilterBar';
+import { AddFilterButton, ANNOUNCE_MS, FilterBar } from '../FilterBar';
+import { SearchField } from '../../main/SearchField';
 import { FilterEditor } from '../FilterEditor';
 import { DRAG_EMIT_MS, KEY_COMMIT_MS, RangeSlider } from '../RangeSlider';
 import { HISTOGRAM_DEBOUNCE_MS } from '../useAxisHistograms';
@@ -17,7 +18,7 @@ const initial = useUiStore.getState();
 const settle = async (ms = HISTOGRAM_DEBOUNCE_MS + 50) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); };
 const filters = () => useUiStore.getState().filters;
 const set = (f: object) => act(() => { useUiStore.getState().setFilters(f); });
-const reset = () => { useUiStore.setState(initial, true); useFilterBar.setState({ chips: [], open: null, menuOpen: false }); useNoticeStore.setState({ notices: [] }); };
+const reset = () => { useUiStore.setState(initial, true); useFilterBar.setState({ chips: [], open: null, menuOpen: false, dropped: null }); useNoticeStore.setState({ notices: [] }); };
 const chips = () => [...document.querySelectorAll<HTMLElement>('.fa-fb-chip')].map(c => c.dataset.chip);
 const main = (id: string) => document.querySelector<HTMLButtonElement>(`[data-chip="${id}"] .fa-fb-main`)!;
 const mount = (api = createMockApi(), count: number | null = 9) => render(<><AddFilterButton /><FilterBar api={api} count={count} /></>);
@@ -45,7 +46,9 @@ describe('FilterBar', () => {
     const menu = screen.getByRole('menu', { name: 'Thêm filter' });
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(12);
     for (const g of ['Weight & Width', 'Proportions', 'Contrast & Stress', 'Aperture', 'Spacing', 'Serif & Slant']) expect(menu.textContent).toContain(g);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); // Esc đầu đóng thẻ thuật ngữ của mục đang focus
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
     pickFromMenu('Style');
     expect(chips()).toEqual(['style']);
     expect(main('style').textContent).toContain('bất kỳ');
@@ -100,6 +103,98 @@ describe('FilterBar', () => {
     const token = /\.fa-fb-pop \{[^}]*background:\s*var\((--[a-z0-9-]+)\)/.exec(css)?.[1];
     expect(readFileSync(join(__dirname, '../../../index.css'), 'utf8')).toMatch(new RegExp(`\\s${token}:`));
     expect(css).toMatch(/\.fa-fb-scroll \{[^}]*overflow-x:\s*auto/);
+  });
+});
+
+describe('FilterBar review follow-ups', () => {
+  beforeEach(reset);
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+  const tip = () => document.querySelector('[role=tooltip]');
+
+  it('keyboard focus on a chip shows its term card; every base type and the tags chip have a gloss; menu items too', async () => {
+    mount();
+    set({ classes: ['serif'], italic: true, license: ['ofl'], favoritesOnly: true, tagIds: [1], langs: [{ code: 'vie', level: 'full' }] });
+    for (const id of ['class', 'style', 'lang', 'library', 'license', 'tags']) {
+      act(() => { main(id).focus(); });
+      expect(tip()?.querySelector('[data-term-card]'), id).toBeTruthy();
+      act(() => { main(id).blur(); });
+    }
+    set({});
+    fireEvent.click(screen.getByTestId('add-filter'));
+    act(() => { document.querySelector<HTMLElement>('.fa-mi[data-id="license"]')!.focus(); });
+    expect(tip()?.textContent).toMatch(/Giấy phép/);
+  });
+
+  it('Esc is left to a text field that still has text (search, language search); elsewhere it closes the popover', async () => {
+    render(<><SearchField /><FilterBar api={createMockApi()} count={1} /></>);
+    set({ langs: [{ code: 'vie', level: 'full' }] });
+    fireEvent.click(main('lang')); await settle(250);
+    const langSearch = screen.getByTestId('chip-popover').querySelector<HTMLInputElement>('.fa-lang-search')!;
+    fireEvent.change(langSearch, { target: { value: 'fr' } });
+    fireEvent.keyDown(langSearch, { key: 'Escape' });
+    expect(screen.queryByTestId('chip-popover')).not.toBeNull();
+    const box = screen.getByLabelText('Tìm font') as HTMLInputElement;
+    fireEvent.change(box, { target: { value: 'ab' } });
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(box.value).toBe('');
+    expect(screen.queryByTestId('chip-popover')).not.toBeNull();
+    fireEvent.change(langSearch, { target: { value: '' } });
+    fireEvent.keyDown(langSearch, { key: 'Escape' });
+    expect(screen.queryByTestId('chip-popover')).toBeNull();
+  });
+
+  it('removing a chip mid-drag (or with a pending key step) never writes its value back', async () => {
+    mount();
+    pickFromMenu('Phân loại'); act(() => useFilterBar.getState().setOpen(null));
+    fireEvent.click(screen.getByTestId('add-filter'));
+    fireEvent.click(document.querySelector('.fa-mi[data-id="g-weightwidth"]')!);
+    fireEvent.click(document.querySelector('.fa-mi[data-id="weight_class"]')!);
+    await settle();
+    const track = screen.getByTestId('rs-track');
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 800 } as DOMRect);
+    fireEvent.pointerDown(screen.getByTestId('rs-lo'), { pointerId: 1 });
+    act(() => { window.dispatchEvent(new MouseEvent('pointermove', { clientX: 300 })); });
+    expect(filters().weightClass).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Gỡ filter Weight' }));
+    expect(screen.queryByTestId('chip-popover')).toBeNull();
+    act(() => { window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 })); window.dispatchEvent(new MouseEvent('pointerup')); });
+    await settle(DRAG_EMIT_MS + 60);
+    expect(filters().weightClass).toBeUndefined();
+    // phím đang gộp rồi gỡ chip
+    fireEvent.click(screen.getByTestId('add-filter'));
+    fireEvent.click(document.querySelector('.fa-mi[data-id="g-weightwidth"]')!);
+    fireEvent.click(document.querySelector('.fa-mi[data-id="weight_class"]')!);
+    await settle();
+    fireEvent.keyDown(screen.getByTestId('rs-lo'), { key: 'ArrowRight' });
+    fireEvent.click(screen.getByRole('button', { name: 'Gỡ filter Weight' }));
+    await settle(KEY_COMMIT_MS + 60);
+    expect(filters().weightClass).toBeUndefined();
+  });
+
+  it('wght is unavailable without a weight range, and dropping the range drops the flag', async () => {
+    render(<FilterEditor api={createMockApi()} type="weight_class" />); await settle();
+    const wght = screen.getByTestId('varmatch-wght');
+    expect(wght.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(wght);
+    expect(filters().varAxisMatch).toBeUndefined();
+    set({ weightClass: [400, 700] });
+    fireEvent.click(screen.getByTestId('varmatch-wght'));
+    expect(filters().varAxisMatch).toEqual({ wght: false, wdth: true });
+    fireEvent.doubleClick(screen.getByTestId('rs-track'));
+    expect(filters().varAxisMatch).toBeUndefined();
+  });
+
+  it('the match count is announced only after it stops changing', async () => {
+    const api = createMockApi();
+    set({ italic: true });
+    const view = render(<FilterBar api={api} count={9} />);
+    await settle(ANNOUNCE_MS + 60);
+    expect(screen.getByTestId('fbar-announce').textContent).toBe('9 font khớp');
+    for (const n of [7, 5, 3]) view.rerender(<FilterBar api={api} count={n} />);
+    expect(screen.getByTestId('fbar-count').textContent).toBe('3 font khớp');
+    expect(screen.getByTestId('fbar-announce').textContent).toBe('9 font khớp');
+    await settle(ANNOUNCE_MS + 60);
+    expect(screen.getByTestId('fbar-announce').textContent).toBe('3 font khớp');
   });
 });
 

@@ -18,11 +18,14 @@ import { LangPicker } from './LangPicker';
 import { WEIGHT_TICKS, WIDTH_TICKS, weightName, widthName } from './classNames';
 import { HISTOGRAM_DEBOUNCE_MS, useAxisHistograms } from './useAxisHistograms';
 import { isAxisType } from './filterTypes';
+import { useFilterBar } from '../../store/filterBar';
 
 function patch(next: Partial<LibraryFilters>): void {
   const merged = { ...useUiStore.getState().filters, ...next } as Record<string, unknown>;
   // "Gồm cả font lai" chỉ có nghĩa khi có class/subclass được chọn: bỏ chọn hết thì cờ cũng đi.
   if (!(merged.classes as unknown[] | undefined)?.length && !(merged.subclasses as unknown[] | undefined)?.length) delete merged.includeSecondary;
+  // "Font Variable cũng khớp" chỉ có nghĩa khi có khoảng weight/width; không còn khoảng thì cờ cũng đi (không chip nào hiện để gỡ).
+  if (!merged.weightClass && !merged.widthClass) delete merged.varAxisMatch;
   for (const k of Object.keys(merged)) if (merged[k] === undefined || (Array.isArray(merged[k]) && (merged[k] as unknown[]).length === 0)) delete merged[k];
   useUiStore.getState().setFilters(merged as LibraryFilters);
 }
@@ -138,6 +141,9 @@ function ClassEditor({ api }: { api: Api }): React.JSX.Element {
   );
 }
 
+/** Chip của loại này vừa bị gỡ (hay xoá tất cả) thì giá trị còn treo của thanh trượt bị bỏ. */
+const removed = (axis: string): boolean => { const d = useFilterBar.getState().dropped; return d === axis || d === '*'; };
+
 const stepFor = (unit: string): number => unit === 'deg' ? 0.1 : 0.001;
 
 function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Element {
@@ -154,12 +160,13 @@ function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Elemen
       const isW = axis === 'weight_class';
       const which = isW ? 'wght' : 'wdth';
       const varMatch = { wght: true, wdth: true, ...(filters.varAxisMatch ?? {}) };
+      const hasRange = !!(isW ? filters.weightClass : filters.widthClass);
       const setVar = (on: boolean) => { const next = { ...varMatch, [which]: on }; patch({ varAxisMatch: next.wght && next.wdth ? undefined : next }); };
       return (
         <AxisRow axis={axis} source={t('adv.osClass')} min={isW ? 100 : 1} max={isW ? 900 : 9} step={isW ? 100 : 1} ticks={isW ? WEIGHT_TICKS : WIDTH_TICKS}
           value={((isW ? filters.weightClass : filters.widthClass) ?? null) as [number, number] | null} format={isW ? weightName : widthName} count={h?.count}
-          onChange={r => patch(isW ? { weightClass: r ?? undefined } : { widthClass: r ?? undefined })}
-          extra={<button type="button" className="fa-varbtn" data-testid={`varmatch-${which}`} aria-pressed={varMatch[which]} title={t('adv.varMatch', { axis: which })} onClick={() => setVar(!varMatch[which])}>{which}</button>}>
+          onChange={r => { if (!removed(axis)) patch(isW ? { weightClass: r ?? undefined } : { widthClass: r ?? undefined }); }}
+          extra={<button type="button" className="fa-varbtn" data-testid={`varmatch-${which}`} aria-pressed={varMatch[which]} aria-disabled={!hasRange} title={t('adv.varMatch', { axis: which })} onClick={() => { if (hasRange) setVar(!varMatch[which]); }}>{which}</button>}>
           {h && <Histogram hist={h} />}
         </AxisRow>
       );
@@ -171,7 +178,7 @@ function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Elemen
       <AxisRow axis={axis} source={t('adv.measured')} min={domain.current?.lo ?? 0} max={domain.current?.hi ?? 1} step={stepFor(unit)} digits={unit === 'deg' ? 1 : 3}
         fullMin={ext?.min != null ? roundedValue(ext.min, unit, 'down') : undefined} fullMax={ext?.max != null ? roundedValue(ext.max, unit, 'up') : undefined}
         value={sel as [number, number] | null} empty={!!h && h.empty && !sel} count={h?.count}
-        onChange={r => { const others = (useUiStore.getState().filters.rawAxisRanges ?? []).filter(a => a.axis !== axis); patch({ rawAxisRanges: r ? [...others, { axis, range: r }] : others }); }}>
+        onChange={r => { if (removed(axis)) return; const others = (useUiStore.getState().filters.rawAxisRanges ?? []).filter(a => a.axis !== axis); patch({ rawAxisRanges: r ? [...others, { axis, range: r }] : others }); }}>
         {h && <Histogram hist={h} />}
       </AxisRow>
     );

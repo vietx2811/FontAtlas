@@ -75,5 +75,11 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'term.sub.inline_outline.gloss': 'Inline / outline: strokes with an outline or a light channel running through the inside.',
   'term.sub.pixel_bitmap.gloss': 'Pixel / bitmap: built from square pixels.',
   'term.sub.shaded_3d.gloss': 'Shaded 3D: strokes with shading or a raised 3D look.',
+  'term.class.gloss': 'Class: the style family of the letters (serif, sans, slab, script…), inferred from measurements. Filter to see only the groups you pick.',
+  'term.style.gloss': 'Style: variable fonts (one file holding a whole range of styles) or italics.',
+  'term.lang.gloss': 'Language: the font must have the letters and marks of the chosen language (fully, or nearly).',
+  'term.library.gloss': 'Library: only fonts from the chosen sources, or your favorites.',
+  'term.license.gloss': 'License: the license type read from the font file itself (OFL, Apache, other, unknown). Check the terms yourself before using.',
+  'term.tags.gloss': 'Tags: labels you add to fonts to group them.',
   'term.hybrid.gloss': 'Hybrid: a font that carries traits of two classes (e.g. a Display with stencil structure but sans strokes). Turn on “Include hybrid fonts” to also match fonts whose secondary class is the one you selected; counts include hybrids too, so the total can exceed the number of fonts. Each font still belongs to exactly one main class.',
 };

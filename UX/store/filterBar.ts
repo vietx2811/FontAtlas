@@ -10,6 +10,8 @@ export type ChipEntry = { id: string; pinned: boolean };
 
 type State = {
   chips: ChipEntry[]; open: string | null; menuOpen: boolean;
+  /** Loại vừa bị gỡ ('*' = xoá tất cả): thanh trượt đang đóng không được ghi lại giá trị của nó. */
+  dropped: string | null;
   add(id: string): void; setOpen(id: string | null): void; setMenuOpen(o: boolean): void;
   /** Đồng bộ với bộ lọc: thêm chip cho giá trị mới (cuối hàng), bỏ chip tự sinh đã hết giá trị. Thứ tự chip cũ không đổi. */
   sync(active: string[]): void;
@@ -17,17 +19,17 @@ type State = {
 };
 
 export const useFilterBar = create<State>()(set => ({
-  chips: [], open: null, menuOpen: false,
-  add: id => set(s => ({ chips: s.chips.some(c => c.id === id) ? s.chips.map(c => c.id === id ? { id, pinned: true } : c) : [...s.chips, { id, pinned: true }], open: id, menuOpen: false })),
-  setOpen: open => set(s => ({ open, chips: open ? s.chips.map(c => c.id === open ? { id: open, pinned: true } : c) : s.chips })),
+  chips: [], open: null, menuOpen: false, dropped: null,
+  add: id => set(s => ({ chips: s.chips.some(c => c.id === id) ? s.chips.map(c => c.id === id ? { id, pinned: true } : c) : [...s.chips, { id, pinned: true }], open: id, menuOpen: false, dropped: null })),
+  setOpen: open => set(s => ({ open, ...(open ? { dropped: null } : {}), chips: open ? s.chips.map(c => c.id === open ? { id: open, pinned: true } : c) : s.chips })),
   setMenuOpen: menuOpen => set({ menuOpen }),
   sync: active => set(s => {
     const kept = s.chips.filter(c => c.pinned || active.includes(c.id));
     const fresh = active.filter(id => !kept.some(c => c.id === id)).map(id => ({ id, pinned: false }));
     return kept.length === s.chips.length && !fresh.length ? s : { chips: [...kept, ...fresh] };
   }),
-  drop: id => set(s => ({ chips: s.chips.filter(c => c.id !== id), open: s.open === id ? null : s.open })),
-  clear: () => set({ chips: [], open: null }),
+  drop: id => set(s => ({ dropped: id, chips: s.chips.filter(c => c.id !== id), open: s.open === id ? null : s.open })),
+  clear: () => set({ chips: [], open: null, dropped: '*' }),
 }));
 
 /** Đổi bộ lọc kèm toast có Hoàn tác: chỉ khôi phục đúng những khoá thao tác đó đã gỡ, trên bộ lọc hiện tại. */

@@ -5,6 +5,7 @@ export const TERM_NAMES: Record<string, string> = {
   darkness: 'ink density', x_height_cap: 'x / cap ratio', mean_advance: 'mean advance', width_cv: 'advance variation', terminal: 'terminal c', a_storeys: 'a storeys',
   scope_session: 'session scope', scope_persistent: 'persistent scope',
   dataless: 'Dataless file', always_keep: 'Always keep on this device',
+  class: 'Class', style: 'Style', lang: 'Language', library: 'Library', license: 'License', tags: 'Tags',
   g_storeys: 'g storeys', weight_class: 'Weight', width_class: 'Width', overlay: 'Overlay', activate: 'Active', vi_marks: 'Stacked diacritics', baseline: 'baseline', classification: 'Classification',
   'class.serif': 'Serif', 'class.sans': 'Sans', 'class.mono': 'Mono', 'class.script': 'Script', 'class.blackletter': 'Blackletter', 'class.symbol': 'Symbol', 'class.uncertain': 'Uncertain',
   'sub.old_style': 'Old style', 'sub.transitional': 'Transitional', 'sub.didone': 'Didone', 'sub.slab': 'Slab', 'sub.geometric': 'Geometric', 'sub.humanist': 'Humanist', 'sub.grotesque': 'Grotesque', 'sub.neo_grotesque': 'Neo-grotesque',

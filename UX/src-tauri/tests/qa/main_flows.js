@@ -719,7 +719,7 @@
     // Tổng ban đầu: đợi tới khi > 0 và đứng yên qua hai lần đọc (thư viện còn đang tải thì số chưa ổn định).
     let total0 = 0; for (let i = 0, prev = -1; i < 40; i++) { total0 = countNow(); if (total0 > 0 && total0 === prev) break; prev = total0; await sleep(300); }
     await addFilter('class');
-    const grp = await wait(() => pop()?.querySelector('[aria-label="Phân loại"]'), 10000);
+    const grp = await wait(() => (pop()?.dataset.type === 'class' ? pop() : null), 10000); // theo data-type, không theo chữ (QA chạy cả tiếng Anh)
     await wait(() => grp?.querySelectorAll('[data-testid^="class-facet-"]').length > 0, 30000); // facet tải sau debounce; máy chậm có thể lâu hơn 15 giây
     const boxes = [...(grp?.querySelectorAll('[data-testid^="class-facet-"]') ?? [])]; // chỉ hàng class (bỏ công tắc hybrid/confident và subclass)
     const label0 = boxes[0]?.closest('label')?.textContent ?? '';
