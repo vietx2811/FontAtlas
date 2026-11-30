@@ -115,7 +115,18 @@ pub(crate) fn scope_of(state: &AppState, q: &FaceQueryDto) -> Result<Option<Vec<
 }
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
-    let scope = scope_of(state, q)?;
+    query_faces_within(state, q, None)
+}
+
+/// Như `query_faces`, chỉ trong tập `within` (face_id) nếu có: tổng số và phân trang tính trong tập đó (MCP).
+pub(crate) fn query_faces_within(state: &AppState, q: &FaceQueryDto, within: Option<&std::collections::HashSet<i64>>) -> Result<FacePageDto, CmdError> {
+    let mut scope = scope_of(state, q)?;
+    if let Some(w) = within {
+        match &mut scope {
+            Some(s) => s.retain(|x| w.contains(&x.0)),
+            None => scope = Some(w.iter().map(|id| (*id, 1.0)).collect()),
+        }
+    }
     let sq = to_store_query(q);
     let badge = sq.badge_lang.clone().unwrap_or_default();
     let page = state.with_store(|s| Ok(s.query_faces_scoped(&sq, scope.as_deref())?))?;

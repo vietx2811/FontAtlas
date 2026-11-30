@@ -5,6 +5,7 @@ pub mod dto;
 pub mod error;
 pub mod hub;
 pub mod index_bundle;
+pub mod mcp;
 pub mod services;
 pub mod signals;
 pub mod state;
