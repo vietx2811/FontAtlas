@@ -172,6 +172,8 @@ function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Elemen
       );
     }
     const sel = filters.rawAxisRanges?.find(r => r.axis === axis)?.range ?? null;
+    // Miền của trục đo lấy từ thư viện: chưa về thì không vẽ thanh "0–1" giả (người dùng và QA sẽ tưởng đó là số thật).
+    if (!h) return <p className="fa-fb-wait" role="status" aria-label={t('fbar.loading')}>…</p>;
     const unit = h?.unit ?? '';
     const ext = extent.get(axis);
     return (

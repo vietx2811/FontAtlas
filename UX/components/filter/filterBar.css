@@ -24,6 +24,7 @@
 .fa-fb-opt { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
 .fa-fb-n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--text-xs); }
 .fa-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fa-fb-wait { margin: 0; padding: 6px 0; color: var(--muted); text-align: center; }
 .fa-fb-link { font-size: var(--text-xs); color: var(--accent-ink); text-decoration: underline; padding: 4px 2px; }
 .fa-fb-err { margin: 0 0 6px; color: var(--danger, #c0392b); font-size: var(--text-xs); }
 .fa-varbtn { font-size: var(--text-2xs); font-family: ui-monospace, monospace; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); }

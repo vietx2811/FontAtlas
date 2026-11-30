@@ -184,6 +184,27 @@ describe('FilterBar review follow-ups', () => {
     expect(filters().varAxisMatch).toBeUndefined();
   });
 
+  it('only the newest undo toast stays, so Undo restores the last removal (even with the same wording)', () => {
+    mount();
+    set({ italic: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tất cả' }));
+    set({ license: ['ofl'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tất cả' }));
+    const notices = useNoticeStore.getState().notices;
+    expect(notices).toHaveLength(1);
+    act(() => { notices[0].action!.run(); });
+    expect(filters()).toEqual({ license: ['ofl'] });
+  });
+
+  it('a measured axis shows no placeholder range before the library range arrives', async () => {
+    const api = createMockApi();
+    render(<FilterEditor api={api} type="stem" />);
+    expect(document.querySelector('input')).toBeNull();
+    expect(screen.getByRole('status').getAttribute('aria-label')).toMatch(/khoảng của thư viện/);
+    await settle();
+    expect(document.querySelectorAll('input').length).toBeGreaterThan(0);
+  });
+
   it('the match count is announced only after it stops changing', async () => {
     const api = createMockApi();
     set({ italic: true });

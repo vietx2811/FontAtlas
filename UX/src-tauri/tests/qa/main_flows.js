@@ -226,7 +226,7 @@
     // BỘ LỌC trên toàn thư viện: khoảng slider lấy p1–p99 của chính thư viện, không phải 0–1
     document.querySelector('.fa-family-chip')?.click(); await wait(() => !document.querySelector('.fa-family-chip'), 8000);
     const rangesAll = [];
-    for (const [axis, group] of [['x_height_em', 'proportions'], ['contrast', 'contrast'], ['stem', 'contrast']]) { await addFilter(axis, group); await wait(() => popPair().length > 1, 20000); rangesAll.push(popPair()); }
+    for (const [axis, group] of [['x_height_em', 'proportions'], ['contrast', 'contrast'], ['stem', 'contrast']]) { await addFilter(axis, group); await wait(() => popPair().length > 1, 20000); rangesAll.push(popPair()); } // popover chỉ có ô số khi khoảng của thư viện đã về
     await fontsReady(); await settle(300); await snap('filter-full-library');
     await log('filter-full-library', rangesAll.filter(r => r.length > 1).length >= 3 && rangesAll.some(r => r !== '0–1') && !document.querySelector('.fa-family-chip'), { cells: cells().length, rangesAll });
     await clearChips();
@@ -239,8 +239,11 @@
       key(document, { key: 'f', code: 'KeyF', metaKey: true, altKey: true });
       const menu = await wait(() => document.querySelector('[role=menu]'), 8000);
       await log('shortcut-opens-add-filter-menu', !!menu && !!menu.querySelector('.fa-mi[data-id="class"]') && !!menu.querySelector('.fa-mi[data-id="g-weightwidth"]'), { items: menu?.querySelectorAll('.fa-mi').length });
-      key(document.activeElement ?? document, { key: 'Escape' }); await wait(() => !document.querySelector('[role=menu]'), 5000);
+      // Mục đang focus hiện thẻ thuật ngữ: Esc đầu đóng thẻ, Esc sau đóng menu.
+      for (let i = 0; i < 3 && document.querySelector('[role=menu]'); i++) { key(document.activeElement ?? document, { key: 'Escape' }); await sleep(300); }
+      await wait(() => !document.querySelector('[role=menu]'), 5000);
       await addFilter('x_height_em', 'proportions');
+      await wait(() => pop()?.querySelector('.fa-axis-name[data-term]'), 20000); // tên trục chỉ vẽ khi khoảng của thư viện đã về
       const tt = await termCheck('[data-testid=chip-popover] .fa-axis-name[data-term]');
       await log('filter-term-tooltips', tt.n >= 1 && tt.bad.length === 0 && tt.art > 0, tt);
       await clearChips();
@@ -293,7 +296,8 @@
       const focused = !!(await wait(() => document.activeElement === chipOf('style')?.querySelector('.fa-fb-main'), 5000));
       key(document.activeElement, { key: 'Backspace' });
       await wait(() => !chipOf('style'), 5000);
-      const undoBtn = await wait(() => [...document.querySelectorAll('.fa-toast button')].find(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim())), 5000);
+      // Đúng toast của lần gỡ này (nêu tên "Style"): toast "xoá tất cả" của các bước trước có thể còn trên màn hình.
+      const undoBtn = await wait(() => [...document.querySelectorAll('.fa-toast')].find(x => x.textContent.includes('Style'))?.querySelector('button:not([aria-label])'), 5000);
       await log('backspace-removes-last-chip', focused && !chipOf('style') && !!undoBtn, { focused, undo: !!undoBtn });
       undoBtn?.click(); await wait(() => !!chipOf('style') && total() === withFilter, 10000);
       await log('toast-undo-restores', !!chipOf('style') && total() === withFilter, { total: total(), withFilter });

@@ -33,11 +33,15 @@ export const useFilterBar = create<State>()(set => ({
 }));
 
 /** Đổi bộ lọc kèm toast có Hoàn tác: chỉ khôi phục đúng những khoá thao tác đó đã gỡ, trên bộ lọc hiện tại. */
+const UNDO_KEY = 'filter-undo';
+
 export function applyWithUndo(after: LibraryFilters, text: string): void {
   const before = useUiStore.getState().filters;
   if (JSON.stringify(before) === JSON.stringify(after)) return;
   useUiStore.getState().setFilters(after);
-  useNoticeStore.getState().push({ kind: 'info', text, action: { label: t('fhist.undo'), run: () => { const s = useUiStore.getState(); s.setFilters(restoreChanged(before, after, s.filters)); } } });
+  // Chỉ toast Hoàn tác MỚI NHẤT tồn tại: store bỏ qua thông báo trùng chữ, nên toast cũ sẽ giữ hành động cũ nếu không gỡ trước.
+  useNoticeStore.getState().dismissKey(UNDO_KEY);
+  useNoticeStore.getState().push({ kind: 'info', key: UNDO_KEY, text, action: { label: t('fhist.undo'), run: () => { const s = useUiStore.getState(); s.setFilters(restoreChanged(before, after, s.filters)); } } });
 }
 
 export function clearAllFilters(): void {
