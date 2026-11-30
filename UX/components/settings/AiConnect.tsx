@@ -175,7 +175,7 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
           </li>
         </ul>
       )}
-      <fieldset className="fa-set-group fa-ai-share" data-testid="ai-share">
+      <fieldset className="fa-ai-share" data-testid="ai-share">
         <legend>{t('ai.share')}</legend>
         {([
           ['read', 'aiMcpRead'], ['cases', 'aiMcpCases'], ['open', 'aiMcpOpenOnly'],
