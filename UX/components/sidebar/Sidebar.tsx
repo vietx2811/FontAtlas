@@ -74,6 +74,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const access = useScanStore(s => s.access);
   const cloud = useScanStore(s => s.cloud);
   const dlRuns = useCloudDownloadStore(s => s.runs);
+  // Nguồn đã chạy "Tải về máy" trong phiên này: tải xong vẫn giữ dòng phụ (✓M) để các nguồn bên dưới không giật. Không áp cho nguồn đã tải hết từ trước.
+  const hadRun = useRef(new Set<number>());
+  for (const id in dlRuns) hadRun.current.add(Number(id));
+  const keepsLine = (s: SourceDto) => hadRun.current.has(s.id) && s.available && s.faceCount > 0;
   const cloudNow = Object.values(cloud).reduce((a, b) => a + b, 0);
   const addRequest = useUiStore(s => s.addFolderRequest);
   const cmpSession = useUiStore(s => s.compareSession);
@@ -376,11 +380,12 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
                 ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} /></span></Tooltip>
                 : undefined}
               // Khối phụ là đúng MỘT dòng, cao cố định ở mọi trạng thái (chưa tải / đang tải / huỷ / xong) để các nguồn bên dưới không giật.
-              sub={(cur(`src:${s.id}`) || s.id in dlRuns) && (notDownloadedOf(s, cloud) > 0 || cloudHint(s) || s.id in dlRuns || !!s.cloudProvider)
+              sub={(cur(`src:${s.id}`) || s.id in dlRuns) && (notDownloadedOf(s, cloud) > 0 || cloudHint(s) || s.id in dlRuns || keepsLine(s))
                 ? <div className="fa-cloud fa-cloud-stats" data-testid="src-cloud-line">
                     {notDownloadedOf(s, cloud) > 0 && <Tooltip label={cloudTip()}><span className="fa-cloud-n" data-testid="not-downloaded" tabIndex={0} role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} />{notDownloadedOf(s, cloud)}</span></Tooltip>}
-                    {/* Đang tải thì bỏ ✓M: tiến độ done/total đã đủ, và dòng chỉ có chỗ cho một thứ. */}
-                    {!(s.id in dlRuns) && s.faceCount > 0 && <Tooltip label={tn('side.readyTip', { n: s.faceCount })}><span className="fa-cloud-n" data-testid="cloud-ready" tabIndex={0} role="img" aria-label={tn('side.readyTip', { n: s.faceCount })}><Icon name="check" size={12} />{s.faceCount}</span></Tooltip>}
+                    {/* ✓M chỉ khi còn mục chưa tải, hoặc vừa tải xong trong phiên này (nguồn đã tải hết từ trước không cần, trùng số đếm).
+                        Đang tải thì bỏ ✓M: tiến độ done/total đã đủ, và dòng chỉ có chỗ cho một thứ. */}
+                    {!(s.id in dlRuns) && s.faceCount > 0 && (notDownloadedOf(s, cloud) > 0 || keepsLine(s)) && <Tooltip label={tn('side.readyTip', { n: s.faceCount })}><span className="fa-cloud-n" data-testid="cloud-ready" tabIndex={0} role="img" aria-label={tn('side.readyTip', { n: s.faceCount })}><Icon name="check" size={12} />{s.faceCount}</span></Tooltip>}
                     <CloudDownloadControl api={api} source={s} notDownloaded={notDownloadedOf(s, cloud)} compact />
                     {cloudHint(s) && <NoteMark kind="info" inline className="fa-cloud-hint" testId="cloud-hint" text={cloudHint(s)!} />}
                   </div>

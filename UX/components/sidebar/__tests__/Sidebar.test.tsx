@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useNoticeStore } from '../../../store/notices';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { useCloudDownloadStore } from '../../../store/cloudDownload';
 import { useScanStore } from '../../../store/scan';
 import { useUiStore } from '../../../store/ui';
@@ -261,8 +262,58 @@ describe('Sidebar', () => {
       expect(screen.getByTestId('cloud-ready')).toBeTruthy();
     });
 
+    const withSources = async (list: object[]) => {
+      const api = createMockApi();
+      const base = (await api.listSources())[0];
+      const stats = { status: 'ok' as const, seen: 3, unchanged: 3, notDownloaded: 0, relinked: 0, analyzed: 0, failed: 0, missing: 0, purged: 0, unreadable: [] };
+      api.listSources = (async () => list.map((o, i) => ({ ...base, id: 9 + i, name: `Cloud ${i}`, cloudProvider: 'icloud', cloudOnlyCount: 0, faceCount: 3, lastScan: stats, ...o }))) as never;
+      render(<Sidebar api={api} pickFolder={async () => null} />);
+      await settle();
+    };
+
+    it('nguồn không được chọn đang tải: có đúng một dòng; huỷ dở (cancelling) vẫn một dòng, nút ✕ bị khoá', async () => {
+      await withSources([{ cloudOnlyCount: 5 }]);
+      act(() => useCloudDownloadStore.getState().set(9, { done: 1, total: 5, failed: 0, cancelling: false }));
+      expect(screen.getAllByTestId('src-cloud-line')).toHaveLength(1);
+      act(() => useCloudDownloadStore.getState().set(9, { done: 1, total: 5, failed: 0, cancelling: true }));
+      expect(screen.getAllByTestId('src-cloud-line')).toHaveLength(1);
+      expect((screen.getByTestId('cloud-dl-cancel') as HTMLButtonElement).disabled).toBe(true);
+      act(() => useCloudDownloadStore.getState().set(9, null));
+      expect(screen.queryByTestId('src-cloud-line')).toBeNull(); // không được chọn: xong thì dòng đi (chờ owner quyết)
+    });
+
+    it('tải xong ở nguồn đang chọn: giữ dòng ✓ trong phiên này dù đã hết mục chưa tải', async () => {
+      await withSources([{}]);
+      act(() => useUiStore.getState().setView('src:9'));
+      expect(screen.queryByTestId('src-cloud-line')).toBeNull();
+      act(() => useCloudDownloadStore.getState().set(9, { done: 3, total: 3, failed: 0, cancelling: false }));
+      act(() => useCloudDownloadStore.getState().set(9, null));
+      expect(screen.getByTestId('src-cloud-line')).toBeTruthy();
+      expect(screen.getByTestId('cloud-ready').textContent).toBe('3');
+    });
+
+    it('chỉ có gợi ý (số đếm trực tiếp 0): một dòng chứa cloud-hint, không ✓', async () => {
+      await withSources([{ cloudOnlyCount: 2 }]);
+      act(() => useUiStore.getState().setView('src:9'));
+      act(() => useScanStore.setState({ cloud: { 9: 0 } }));
+      const line = screen.getByTestId('src-cloud-line');
+      expect(line.contains(screen.getByTestId('cloud-hint'))).toBe(true);
+      expect(screen.queryByTestId('not-downloaded')).toBeNull();
+      expect(screen.queryByTestId('cloud-ready')).toBeNull();
+      act(() => useScanStore.setState({ cloud: {} }));
+    });
+
+    it('nguồn không cắm: đã tải hết thì không có dòng trống; còn mục chưa tải thì có ☁ nhưng không có nút tải', async () => {
+      await withSources([{ available: false }, { available: false, cloudOnlyCount: 4 }]);
+      act(() => useUiStore.getState().setView('src:9'));
+      expect(screen.queryByTestId('src-cloud-line')).toBeNull();
+      act(() => useUiStore.getState().setView('src:10'));
+      expect(screen.getByTestId('not-downloaded')).toBeTruthy();
+      expect(screen.queryByTestId('cloud-dl-start')).toBeNull();
+    });
+
     it('CSS: dòng phụ không wrap, cao cố định, số tabular-nums', () => {
-      const css = readFileSync('components/sidebar/sidebar.css', 'utf8');
+      const css = readFileSync(resolve(__dirname, '../sidebar.css'), 'utf8');
       const rule = css.match(/^\.fa-cloud-stats \{[^}]*\}/m)![0];
       expect(rule).toMatch(/flex-wrap: nowrap/);
       expect(rule).toMatch(/height: 26px/);
@@ -280,6 +331,8 @@ describe('Sidebar', () => {
       expect(screen.queryByTestId('src-cloud-status')).toBeNull();
       expect(screen.queryByTestId('not-downloaded')).toBeNull();
       expect(screen.queryByTestId('cloud-dl-start')).toBeNull();
+      expect(screen.queryByTestId('cloud-ready')).toBeNull(); // đã tải hết từ trước: không ✓ trùng số đếm
+      expect(screen.queryByTestId('src-cloud-line')).toBeNull();
     });
     it('nguồn toàn file chưa tải (faceCount 0, cloudOnlyCount > 0) vẫn hiện, có ☁N trung tính và nút Tải về máy', async () => {
       const api = createMockApi();

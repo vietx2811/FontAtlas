@@ -83,14 +83,16 @@
 .fa-cloud { padding: 0 9px 4px 40px; margin-top: -2px; }
 .fa-scan-cloud { margin-left: 4px; }
 .fa-cloud-dl { cursor: default; gap: 8px; margin-top: 0; }
-.fa-cloud-stats { gap: 6px; cursor: default; flex-wrap: nowrap; white-space: nowrap; min-width: 0; overflow: hidden; height: 26px; box-sizing: border-box; padding: 0 9px 4px 40px; font-variant-numeric: tabular-nums; }
+.fa-cloud-stats { gap: 6px; cursor: default; flex-wrap: nowrap; white-space: nowrap; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 9px 4px 40px; font-variant-numeric: tabular-nums; }
 .fa-cloud-stats > * { flex: none; }
 /* Chỉ ô tiến độ được co (ellipsis) khi số quá dài; ✕ luôn đi liền sau số. */
 .fa-cloud-stats > .fa-cloud-runbox { display: inline-flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; }
-.fa-cloud-runlbl { min-width: 0; overflow: hidden; }
+.fa-cloud-runlbl { min-width: 0; }
+/* ✕, nút tải và icon không co: chỉ số tiến độ bị ellipsis. (Không overflow:hidden trên cả dòng để không cắt focus ring.) */
+.fa-cloud-stats .fa-cloud-x, .fa-cloud-stats .fa-cloud-btn, .fa-cloud-stats .fa-ico { flex: none; }
 .fa-cloud-runlbl .fa-cloud-run { display: flex; min-width: 0; }
 .fa-cloud-num { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fa-cloud-stats > .fa-cloud-hint { margin: 0 0 0 auto; }
+.fa-cloud-stats > .fa-note.fa-cloud-hint { margin: 0 0 0 auto; }
 .fa-status { display: inline-grid; place-items: center; margin-left: 4px; color: var(--muted); cursor: help; }
 .fa-side[data-collapsed="true"] .fa-status { display: none; }
 .fa-cloud-n, .fa-cloud-run { display: inline-flex; align-items: center; gap: 3px; cursor: help; font-variant-numeric: tabular-nums; }
