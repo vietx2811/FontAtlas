@@ -1,6 +1,8 @@
 /** Chuỗi Settings → Kết nối AI. Tên app và thuật ngữ giữ nguyên tiếng Anh. */
 export const AI_I18N = {
   'ai.group': 'Kết nối AI',
+  'ai.beta': 'Beta',
+  'ai.beta.tip': 'Tính năng đang thử nghiệm: có thể thay đổi hoặc còn lỗi. AI chỉ đọc thư viện.',
   'ai.intro': 'App AI trên máy hỏi được thư viện font của bạn: chỉ đọc. Gửi đi thông tin ghi trong font (tên, nhà làm, giấy phép) và số đo, không gửi file font.',
   'ai.scan': 'Kiểm tra AI trên máy', 'ai.rescan': 'Kiểm tra lại', 'ai.scanning': 'Đang kiểm tra…',
   'ai.apps': 'App AI',

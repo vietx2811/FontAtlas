@@ -24,7 +24,7 @@ import { useNoticeStore } from '../../store/notices';
 import './settings.css';
 import { ModelDetails, ModelSpinner } from '../model/ModelFeedback';
 import { AutoActivation } from './AutoActivation';
-import { AiConnect } from './AiConnect';
+import { AiConnect, BetaChip } from './AiConnect';
 import { takeSettingsGroup } from './groupRequest';
 import { Icon, type IconName } from '../sidebar/icons';
 
@@ -85,11 +85,11 @@ export function Settings({ api, onClose, onRerunOnboarding, modelStore = useMode
     <div className="fa-settings" data-testid="settings">
       <nav className="fa-set-nav" aria-label={t('set.nav')}>
         {SETTINGS_GROUPS.map(g => (
-          <button key={g.id} type="button" aria-current={group === g.id ? 'true' : undefined} onClick={() => setGroup(g.id)}><Icon name={GROUP_ICON[g.id]} size={16} /><span>{g.label}</span></button>
+          <button key={g.id} type="button" aria-current={group === g.id ? 'true' : undefined} onClick={() => setGroup(g.id)}><Icon name={GROUP_ICON[g.id]} size={16} /><span>{g.label}</span>{g.id === 'ai' && <BetaChip focusable={false} />}</button>
         ))}
       </nav>
       <section className="fa-set-body">
-        <header><h2><Icon name={GROUP_ICON[group]} size={20} /><span>{label}</span></h2><button type="button" className="fa-set-done" onClick={onClose}>{t('set.done')}</button></header>
+        <header><h2><Icon name={GROUP_ICON[group]} size={20} /><span>{label}</span>{group === 'ai' && <BetaChip />}</h2><button type="button" className="fa-set-done" onClick={onClose}>{t('set.done')}</button></header>
         {s && group === 'general' && <General api={api} s={s} patch={patch} />}
         {s && group === 'library' && <Library api={api} s={s} patch={patch} />}
         {s && group === 'vision' && <Vision api={api} s={s} patch={patch} store={modelStore} />}

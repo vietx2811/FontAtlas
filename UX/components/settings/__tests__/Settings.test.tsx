@@ -381,6 +381,18 @@ describe('Settings', () => {
     expect(screen.getByText('⌘,')).toBeTruthy();
   });
 
+  it('Kết nối AI mang chip Beta ở nav và ở tiêu đề, có tooltip; mục khác thì không', async () => {
+    await mount();
+    expect(screen.getAllByTestId('ai-beta')).toHaveLength(1); // chỉ nav
+    await go('Kết nối AI');
+    const chips = screen.getAllByTestId('ai-beta');
+    expect(chips).toHaveLength(2);
+    expect(chips.every(c => c.textContent === 'Beta')).toBe(true);
+    expect(await tipOf(chips[1]!)).toBe(t('ai.beta.tip'));
+    await go('Chung');
+    expect(screen.getAllByTestId('ai-beta')).toHaveLength(1); // nav vẫn còn chip
+  });
+
   it('Trợ giúp: re-run the guide (restarts at step 1) and shows the model version', async () => {
     const { api, onRerun } = await mount({}, createMockApi({ initial: { model: { state: 'ready' }, embed: { enabled: true, modelVersion: 'siglip2' } } }));
     await go('Trợ giúp');

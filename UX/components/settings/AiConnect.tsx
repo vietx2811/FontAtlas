@@ -26,6 +26,16 @@ const backupOf = (e: unknown): string | null => {
 type RowNote = { kind: 'done'; action: AiActionDto; backup: string | null } | { kind: 'error'; code: string; backup: string | null };
 type Pending = { app: AiAppStatusDto; preview: AiPreviewDto; relink: boolean; changed: boolean; firstTime: boolean };
 
+/** Chip «Beta» của tính năng Kết nối AI — dùng cạnh tiêu đề mục và trong nav Settings. */
+export function BetaChip({ focusable = true }: { focusable?: boolean }): React.JSX.Element {
+  const tip = t('ai.beta.tip');
+  return (
+    <Tooltip label={tip}>
+      <span className="fa-badge fa-ai-beta" data-testid="ai-beta" tabIndex={focusable ? 0 : undefined} aria-label={focusable ? `${t('ai.beta')}. ${tip}` : undefined} aria-hidden={focusable ? undefined : true}>{t('ai.beta')}</span>
+    </Tooltip>
+  );
+}
+
 function StatusBadge({ status, app }: { status: Status; app: string }): React.JSX.Element {
   const label = t(`ai.status.${status}` as I18nKey);
   const tip = t(`ai.tip.${status}` as I18nKey, { app });

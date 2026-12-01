@@ -2,6 +2,8 @@ import type { AI_I18N } from '../ai';
 
 export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.group': 'AI connections',
+  'ai.beta': 'Beta',
+  'ai.beta.tip': 'Experimental: may change or have rough edges. AI can only read your library.',
   'ai.intro': 'AI apps on this computer can ask about your font library: read-only. What is sent: information written in the font (names, maker, license) and measurements, never font files.',
   'ai.scan': 'Check for AI apps', 'ai.rescan': 'Check again', 'ai.scanning': 'Checking…',
   'ai.apps': 'AI apps',
