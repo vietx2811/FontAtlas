@@ -1,5 +1,5 @@
 //! Điều tra lỗi beta.3 (library trống thoáng qua, sidebar không hiện số ngay, library tự nạp lại): mô phỏng một nguồn cloud
-//! đang tải font bằng thư mục tạm (đặt bằng `FA_SIM_DIR`, nên trỏ vào VXData). KHÔNG chạm thư mục cloud/Library thật.
+//! đang tải font bằng thư mục tạm (đặt bằng `FA_SIM_DIR`, nên trỏ vào ổ dữ liệu). KHÔNG chạm thư mục cloud/Library thật.
 //! Các test in số liệu ra stderr (`--nocapture`); khẳng định chỉ ghi lại hành vi hiện có để làm bằng chứng.
 
 use std::path::{Path, PathBuf};
@@ -451,7 +451,9 @@ fn taskhub_a_scan_shows_up_runs_and_disappears_and_a_queued_one_can_be_cancelled
 
     st.scans.pause(&st);
     st.scans.enqueue_as(&st, &[2], ScanTrigger::User);
-    wait_until("nguồn 2 đang quét", 10, || st.scans.is_current(2));
+    // `is_current` chưa đủ: worker lấy nguồn ra trước, việc trong khay mới chuyển sang "đang chạy" sau đó. Chờ đúng trạng thái này.
+    let state_of = |group: &str| st.tasks.list().tasks.into_iter().find(|t| t.group_key.as_deref() == Some(group)).map(|t| t.state);
+    wait_until("việc của nguồn 2 đang chạy", 60, || state_of("scan:2") == Some(TaskState::Running));
     assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
     let l = st.tasks.list();
     let states: Vec<(TaskState, ScanTrigger)> = l.tasks.iter().map(|t| (t.state, t.trigger)).collect();
@@ -463,7 +465,9 @@ fn taskhub_a_scan_shows_up_runs_and_disappears_and_a_queued_one_can_be_cancelled
         assert!(!a.contains('/') && !a.contains("tmp"), "{a}");
     }
     // huỷ việc đang chờ (nguồn 1): gỡ ngay, không quét nguồn 1
-    let queued = l.tasks.iter().find(|t| t.state == TaskState::Queued).unwrap().id.clone();
+    let queued = l.tasks.iter().find(|t| t.group_key.as_deref() == Some("scan:1")).unwrap();
+    assert_eq!(queued.state, TaskState::Queued);
+    let queued = queued.id.clone();
     assert!(st.tasks.cancel(&queued));
     assert!(!st.tasks.list().tasks.iter().any(|t| t.id == queued), "việc chờ bị huỷ phải biến mất ngay");
     assert!(!st.scans.is_queued(1));

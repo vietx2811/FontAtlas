@@ -69,15 +69,16 @@ function svgPreview(text: string, px: PxBucket, family: string, weight: number, 
 
 import { createMockCases } from './mockCases';
 import { createMockSuggest } from './mockSuggest';
-import { createMockFigma } from './mockFigma';
 import { createMockAuto, type MockAutoOptions } from './mockAuto';
+import { createMockAi, type MockAiOptions } from './mockAi';
 import { badgeOf, coverageFor, listFor, matchesLangs } from './mockLang';
 import { createMockResolve } from './mockResolve';
 import type { DuplicateGroupDto, DuplicateMemberDto, BootStatusDto, EmbedStatusDto, LegacyStateDto, ModelStatusDto, OnboardingDto, ScanEvent, AxisHistogramDto, NameClashDto } from './types';
-export type MockOptions = { auto?: MockAutoOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
+export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
 
 export function createMockApi(o: MockOptions = {}): Api {
   const auto = createMockAuto(o.auto);
+  const ai = createMockAi(o.ai);
   const rows = mockRows();
   const byKey = new Map(rows.map(r => [keyOf(r), r]));
   const familyOf = new Map(rows.map(r => [r.hashHex, r.family]));
@@ -136,7 +137,7 @@ export function createMockApi(o: MockOptions = {}): Api {
   let legacy: LegacyStateDto = { found: !!o.legacy, preview: o.legacy ? { fonts: 1240, sources: 2, collections: 3, favorites: 17, tags: 9 } : null, imported: null, resolved: null, error: null };
   const legacyState = () => legacy;
   const boot = (): BootStatusDto => ({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, legacy });
-  const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true };
+  const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true, aiMcpRead: true, aiMcpCases: false, aiMcpOpenOnly: false };
 
   const simulateScan = (id: number) => {
     const t = o.tickMs ?? 400; const emit = (e: ScanEvent) => scanListeners.forEach(l => l(e));
@@ -171,7 +172,6 @@ export function createMockApi(o: MockOptions = {}): Api {
     ...lib,
     ...caseApi,
     ...suggestApi,
-    ...createMockFigma(() => rows),
     async briefStarter(brief) {
       // cùng bảng ánh xạ với backend (services/brief.rs): tone → term (vùng chết 0.25, ràng buộc cứng từ 0.6), mục đích → term
       const TONE: Record<string, [string, string]> = { classic_modern: ['classic', 'modern'], warm_cool: ['warm', 'cool'], quiet_bold: ['delicate', 'strong'] };
@@ -590,6 +590,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     async taskSubscribe() { return () => {}; },
     ...act,
     ...auto,
+    ...ai,
   };
 }
 

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Tooltip } from './Tooltip';
+import { TermTip } from './terms';
 import './menu.css';
 
 export type MenuItem = {
   type?: 'item'; id: string; label: string; icon?: ReactNode; hint?: string;
-  disabled?: boolean; /** Lý do hiện trong tooltip khi mục bị vô hiệu. */ reason?: string; danger?: boolean; checked?: boolean;
+  disabled?: boolean; /** Thuật ngữ: hover/focus hiện thẻ giải thích (TermTip). */ term?: string; /** Lý do hiện trong tooltip khi mục bị vô hiệu. */ reason?: string; danger?: boolean; checked?: boolean;
   items?: MenuEntry[]; onSelect?(): void;
 };
 export type MenuEntry = MenuItem | { type: 'sep'; id?: string } | { type: 'label'; id?: string; text: string };
@@ -95,7 +96,7 @@ function List({ entries, onClose, closeAll, depth, focusFirst, label }: {
         );
         return (
           <div key={e.id} className="fa-mi-wrap">
-            {e.disabled && e.reason ? <Tooltip label={e.reason}>{btn}</Tooltip> : btn}
+            {e.disabled && e.reason ? <Tooltip label={e.reason}>{btn}</Tooltip> : e.term ? <TermTip term={e.term}>{btn}</TermTip> : btn}
             {open && <SubMenu parent={e} focusFirst={sub?.kb} onClose={() => { setSub(null); [...(ref.current?.querySelectorAll<HTMLElement>('.fa-mi') ?? [])].find(b => b.dataset.id === e.id)?.focus(); }} closeAll={closeAll} depth={depth + 1} />}
           </div>
         );

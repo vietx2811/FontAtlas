@@ -100,3 +100,36 @@ button.danger { color: var(--warn); }
 .fa-credits-lic { color: var(--accent-ink); font-size: var(--text-xs); }
 .fa-credits-by, .fa-credits-what { font-size: var(--text-xs); color: var(--muted); line-height: 1.5; }
 .fa-credits-what { color: var(--fg); }
+
+/* Kết nối AI */
+.fa-ai { display: flex; flex-direction: column; gap: 14px; }
+.fa-ai-apps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
+.fa-ai-apps li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 128px 148px; gap: 4px 12px; align-items: center; min-height: 52px; padding: 8px 12px; }
+.fa-ai-apps li + li { border-top: 1px solid var(--border); }
+.fa-ai-mark { width: 30px; height: 30px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--surface-2); font-size: 11px; font-weight: 600; color: var(--muted); }
+.fa-ai-name { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+.fa-ai-name b { font-weight: 500; }
+.fa-ai-name small { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-ai-apps li[data-missing] :is(.fa-ai-mark, .fa-ai-name b) { opacity: .55; }
+.fa-ai-beta { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; cursor: help; flex: none; }
+.fa-ai-beta:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.fa-set-body h2 .fa-ai-beta { font-size: 11px; }
+.fa-ai-status { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; cursor: help; border-radius: 6px; }
+.fa-ai-status[data-tone="ok"] { color: var(--accent-ink); font-weight: 600; }
+.fa-ai-status[data-tone="warn"] { color: var(--warn); font-weight: 600; }
+.fa-ai-status:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.fa-ai-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.fa-ai-actions button { height: 28px; padding: 0 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.fa-ai-actions button:hover { background: var(--chrome-active); }
+.fa-ai-actions button[aria-disabled="true"] { opacity: .45; cursor: default; }
+.fa-ai-share { border: 0; margin: 0; padding: 0; }
+.fa-ai-share legend { padding: 0; margin-bottom: 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.fa-ai-share .fa-switch { flex: none; }
+.fa-ai-note { grid-column: 2 / -1; margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.fa-ai-note[role="alert"] { color: var(--warn); }
+.fa-ai-modal { width: min(560px, 92vw); max-height: 86vh; overflow-y: auto; }
+.fa-ai-h { margin: 10px 0 4px; font-size: 13px; }
+.fa-ai-code { margin: 0 0 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); font: 12px/1.5 "JetBrains Mono", ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow-y: auto; user-select: text; }
+.fa-ai-warn { margin: 0; font-size: 13px; color: var(--warn); }
+.fa-ai-notice { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 13px; }
+.fa-ai-notice p { margin: 4px 0 0; line-height: 1.5; }

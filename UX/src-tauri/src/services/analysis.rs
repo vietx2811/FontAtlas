@@ -117,6 +117,16 @@ pub fn similar(
     face: &FaceKeyDto,
     opts: &SimilarOptsDto,
 ) -> Result<Vec<SimilarHitDto>, CmdError> {
+    similar_where(state, face, opts, &|_| true)
+}
+
+/// Như `similar`, thêm điều kiện giữ ứng viên (MCP: bỏ cùng family, chỉ font giấy phép mở).
+pub(crate) fn similar_where(
+    state: &AppState,
+    face: &FaceKeyDto,
+    opts: &SimilarOptsDto,
+    keep: &dyn Fn(&IxKey) -> bool,
+) -> Result<Vec<SimilarHitDto>, CmdError> {
     let b = bundle(state)?;
     let q = ix_of(&b, face)?;
     let k = (opts.k as usize).clamp(1, 100);
@@ -128,6 +138,7 @@ pub fn similar(
             return false;
         };
         !m.missing
+            && keep(&p.key)
             && (!vi_only || m.vi_supported)
             && (source_ids.is_empty() || m.source_ids.iter().any(|s| source_ids.contains(s)))
             && range.is_none_or(|[lo, hi]| p.weight_class.is_some_and(|w| w >= lo && w <= hi))

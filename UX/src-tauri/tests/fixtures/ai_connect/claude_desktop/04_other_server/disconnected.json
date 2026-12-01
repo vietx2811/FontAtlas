@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "other": {
+      "command": "npx",
+      "args": ["-y", "x"],
+      "env": { "TOKEN": "secret-giu-nguyen" }
+    }
+  },
+  "unicode": "Tiếng Việt ✓"
+}

@@ -16,7 +16,7 @@ export const ONBOARDING_I18N = {
   'tips.sub': 'Vài phím giúp làm nhanh hơn. Bấm ? bất kỳ lúc nào để xem lại bảng này.',
   'tips.start': 'Bắt đầu', 'tips.close': 'Đóng',
   'tips.search': 'Tìm font', 'tips.search.d': 'Tìm theo tên, family hay kiểu chữ ngay trên thanh tìm kiếm.',
-  'tips.advanced': 'Lọc nâng cao', 'tips.advanced.d': 'Lọc theo các trục (weight, width, x-height…) và ngôn ngữ hỗ trợ.',
+  'tips.advanced': 'Thêm filter', 'tips.advanced.d': 'Chọn loại filter (class, weight, x-height, ngôn ngữ…); mỗi filter là một chip dưới Top Bar, bấm để chỉnh.',
   'tips.view': 'Hiển thị', 'tips.view.d': 'Đổi cỡ chữ mẫu, cách sắp xếp và những gì hiện trên thẻ.',
   'tips.selectAll': 'Chọn tất cả', 'tips.selectAll.d': 'Chọn mọi font đang hiện trong thư viện.',
   'tips.activate': 'Bật / tắt font', 'tips.activate.d': 'Kích hoạt hoặc tắt các font đang chọn để dùng trong app thiết kế.',

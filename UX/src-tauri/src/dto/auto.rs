@@ -100,7 +100,7 @@ pub struct AutoStatusDto {
     /// Khoá ký panel Illustrator của máy này đang được giữ ở thư mục dữ liệu (`<data>/cep/signing.pem`, quyền 0600).
     /// Settings nên nói rõ điều này và cho nút **Xoá khoá** (`auto_forget_key`, chỉ khi panel đã gỡ).
     pub signing_key_present: bool,
-    /// Bản chạy cô lập (QA/test/`FONTATLAS_DATA_DIR`): `auto_install`, `auto_remove`, `auto_forget_key` bị từ chối (`isolated_build`).
+    /// Bản chạy cô lập (mọi bản debug, QA/test/`FONTATLAS_DATA_DIR`): `auto_install`, `auto_remove`, `auto_forget_key` bị từ chối (`isolated_build`).
     /// UI vô hiệu nút Cài/Gỡ/Xoá khoá dựa vào cờ này, KHÔNG suy từ `state` của từng app.
     pub isolated_build: bool,
     pub apps: Vec<AutoAppDto>,

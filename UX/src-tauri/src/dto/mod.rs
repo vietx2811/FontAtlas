@@ -1,4 +1,5 @@
 //! DTO của IPC: bản sao trong app crate của mọi kiểu lõi đi qua IPC (crate lõi không phụ thuộc `ts-rs`).
+pub mod ai;
 pub mod activation;
 pub mod analysis;
 pub mod auto;
@@ -11,6 +12,5 @@ pub mod model;
 pub mod organized;
 pub mod preview;
 pub mod settings;
-pub mod figma;
 pub mod suggest;
 pub mod tasks;

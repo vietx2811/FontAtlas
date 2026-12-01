@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { t } from '../../i18n';
+import { beginRangeGesture, endRangeGesture } from './useFilterHistory';
 import './rangeSlider.css';
 
 export type Range = [number, number];
@@ -21,9 +22,11 @@ type Props = {
 };
 
 export const KEY_COMMIT_MS = 300;
+/** Nhịp ghi giá trị trong lúc đang kéo: lưới đổi theo tay mà không bắn truy vấn mỗi khung hình. */
+export const DRAG_EMIT_MS = 100;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** Slider hai đầu: kéo chuột/cảm ứng, bàn phím (←→ một bước, PgUp/PgDn 10 bước, Home/End), snap theo vạch, nháy đúp = bỏ lọc. Chỉ gọi onChange khi thả/nhấn phím. */
+/** Slider hai đầu: kéo chuột/cảm ứng, bàn phím (←→ một bước, PgUp/PgDn 10 bước, Home/End), snap theo vạch, nháy đúp = bỏ lọc. Đang kéo thì gọi onChange theo nhịp DRAG_EMIT_MS (và lần cuối khi thả); phím thì gộp lại rồi gọi. */
 export function RangeSlider({ min, max, step, ticks, value, label, format = String, onChange, onReset, children }: Props): React.JSX.Element {
   const track = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Range | null>(null);
@@ -53,16 +56,28 @@ export function RangeSlider({ min, max, step, ticks, value, label, format = Stri
     return snap(cur[i] + dir * step * (big ? 10 : 1));
   };
 
+  const abortDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => abortDrag.current?.(), []);
   const onThumbDown = (i: 0 | 1) => (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     e.currentTarget.focus();
     setDrag(cur);
+    beginRangeGesture();
     const base = cur;
     let latest: Range = base;
-    const moveTo = (ev: PointerEvent) => { latest = next(i, fromX(ev.clientX), base); setDrag(latest); };
-    const stop = () => { window.removeEventListener('pointermove', moveTo); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); setDrag(null); };
-    const up = () => { const done = latest; stop(); if (done[0] !== base[0] || done[1] !== base[1]) onChange(done); };
+    let sent: Range = base;
+    let last = 0;
+    let trailing: ReturnType<typeof setTimeout> | undefined;
+    const emit = () => { clearTimeout(trailing); trailing = undefined; if (latest[0] === sent[0] && latest[1] === sent[1]) return; sent = latest; last = Date.now(); onChangeRef.current(latest); };
+    const moveTo = (ev: PointerEvent) => {
+      latest = next(i, fromX(ev.clientX), base); setDrag(latest);
+      const wait = DRAG_EMIT_MS - (Date.now() - last);
+      if (wait <= 0) emit(); else if (!trailing) trailing = setTimeout(emit, wait);
+    };
+    const stop = () => { clearTimeout(trailing); window.removeEventListener('pointermove', moveTo); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); abortDrag.current = null; endRangeGesture(); setDrag(null); };
+    const up = () => { emit(); stop(); };
+    abortDrag.current = stop; // popover đóng / chip bị gỡ giữa lúc kéo: gỡ listener và timer, KHÔNG ghi thêm
     window.addEventListener('pointermove', moveTo); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', stop);
   };
   // Phím: giữ giá trị tạm, chỉ ghi vào bộ lọc sau KEY_COMMIT_MS không có phím mới (hoặc khi rời thanh): một bước hoàn tác, một truy vấn.

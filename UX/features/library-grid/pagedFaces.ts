@@ -10,6 +10,8 @@ export const SEARCH_DEBOUNCE_MS = 150;
 export type PagedSnapshot = { total: number | null; version: number; error: string | null; query: GridQuery | null; queryKey: string };
 
 const restKey = (q: GridQuery) => { const { text: _, ...rest } = q; return JSON.stringify(rest); };
+/** Phần truy vấn không do thanh trượt đổi: giống nhau nghĩa là đang chỉnh khoảng (kéo slider). */
+const nonRangeKey = (q: GridQuery) => { const { rawAxisRanges: _a, weightClass: _w, widthClass: _d, ...rest } = q; return JSON.stringify(rest); };
 
 export class PagedFaces {
   private epoch = 0;
@@ -26,6 +28,10 @@ export class PagedFaces {
   private refreshSeq = 0;
   /** Lần làm tươi trước đã nhận total=0 khi đang quét (và ta chưa tin): cần lần thứ hai xác nhận mới bỏ dữ liệu cũ. */
   private zeroPending = false;
+  private swapping = false;
+  private swapSeq = 0;
+  private swapApplied = 0;
+  private swapFloor = 0;
 
   constructor(private api: Pick<LibraryApi, 'queryFaces'>, query: GridQuery) {
     this.query = query;
@@ -40,6 +46,10 @@ export class PagedFaces {
     if (this.disposed) return;
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (JSON.stringify(q) === JSON.stringify(this.query)) return;
+    if (nonRangeKey(q) === nonRangeKey(this.query) && (this.snap.total ?? 0) > 0) {
+      this.applyKeepingPages(q); // đang kéo thanh trượt: giữ lưới cũ tới khi kết quả mới về, không nháy trống
+      return;
+    }
     if (restKey(q) === restKey(this.query)) {
       // chỉ đổi chữ tìm → debounce
       this.timer = setTimeout(() => { this.timer = null; this.apply(q); }, SEARCH_DEBOUNCE_MS);
@@ -48,7 +58,35 @@ export class PagedFaces {
     }
   }
 
+  /**
+   * Đổi truy vấn nhưng giữ trang và total đang hiện; khi trang 0 của truy vấn mới về thì thay một lần. Kết quả của một nhịp kéo trước đó
+   * vẫn được hiện nếu chưa có gì mới hơn: backend chậm hơn nhịp kéo thì lưới vẫn đổi dần theo tay, không đứng chờ tới lúc thả.
+   */
+  private applyKeepingPages(q: GridQuery) {
+    this.query = q;
+    const e = ++this.epoch; // trang lẻ đang bay của truy vấn cũ bị bỏ
+    const mine = ++this.swapSeq;
+    this.zeroPending = false;
+    this.inflight.clear();
+    this.failed.clear();
+    this.swapping = true;
+    this.api.queryFaces({ ...q, offset: 0, limit: PAGE_SIZE }).then(
+      page => {
+        if (this.disposed || mine < this.swapFloor || mine <= this.swapApplied) return;
+        this.swapApplied = mine;
+        this.swapping = mine !== this.swapSeq;
+        this.pages = new Map([[0, page.items]]);
+        this.snap = { ...this.snap, query: q, queryKey: JSON.stringify(q) };
+        this.emit({ total: page.total, error: null });
+        this.ensureRange(...this.lastRange);
+      },
+      () => { if (!this.disposed && e === this.epoch) this.apply(q); },
+    );
+  }
+
   private apply(q: GridQuery) {
+    this.swapping = false;
+    this.swapFloor = this.swapSeq + 1; // mọi kết quả "giữ lưới" đang bay đều thành cũ
     this.query = q;
     this.snap = { ...this.snap, query: q, queryKey: JSON.stringify(q) };
     this.epoch++;
@@ -63,6 +101,7 @@ export class PagedFaces {
   ensureRange(start: number, stop: number) {
     if (this.disposed) return;
     this.lastRange = [start, stop];
+    if (this.swapping) return; // đang chờ kết quả mới: không trộn trang của truy vấn mới vào trang cũ
     const first = Math.floor(Math.max(0, start - PAGE_SIZE / 2) / PAGE_SIZE);
     let last = Math.floor((stop + PAGE_SIZE / 2) / PAGE_SIZE);
     const total = this.snap.total;
@@ -80,6 +119,7 @@ export class PagedFaces {
    */
   refresh(scanning = false) {
     if (this.disposed) return;
+    if (this.swapping) { this.apply(this.query); return; }
     const mySeq = ++this.refreshSeq;
     this.inflight.clear(); // fetch bắt đầu trước lần làm tươi sẽ bị bỏ (fetchPage kiểm refreshSeq); trang thiếu được tải lại qua ensureRange
     const e = this.epoch;

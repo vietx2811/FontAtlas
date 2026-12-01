@@ -167,3 +167,42 @@ describe('PagedFaces', () => {
     });
   });
 });
+
+describe('PagedFaces while a slider is dragged (only ranges change)', () => {
+  const w = (lo: number): { weightClass: [number, number] } => ({ weightClass: [lo, 900] });
+  it('keeps the current rows and total until the new page 0 arrives (no blank grid)', async () => {
+    const api = deferredApi();
+    const p = new PagedFaces(api, {});
+    api.resolvers[0]({ total: 5, offset: 0, items: [makeRow(1)] }); await flush();
+    p.setQuery(w(200));
+    expect(p.getSnapshot().total).toBe(5);
+    expect(p.rowAt(0)?.faceId).toBe(2);
+    p.ensureRange(0, 50);
+    expect(api.calls).toHaveLength(2); // không trộn trang của truy vấn mới vào trang cũ
+    api.resolvers[1]({ total: 2, offset: 0, items: [makeRow(7)] }); await flush();
+    expect(p.getSnapshot()).toMatchObject({ total: 2, query: w(200) });
+    expect(p.rowAt(0)?.faceId).toBe(8);
+  });
+  it('shows an intermediate drag step if it arrives first, never an older one over a newer one', async () => {
+    const api = deferredApi();
+    const p = new PagedFaces(api, {});
+    api.resolvers[0]({ total: 5, offset: 0, items: [makeRow(1)] }); await flush();
+    p.setQuery(w(200)); p.setQuery(w(300)); p.setQuery(w(400));
+    api.resolvers[2]({ total: 3, offset: 0, items: [makeRow(3)] }); await flush();
+    expect(p.getSnapshot().total).toBe(3);
+    api.resolvers[1]({ total: 4, offset: 0, items: [makeRow(4)] }); await flush();
+    expect(p.getSnapshot().total).toBe(3);
+    api.resolvers[3]({ total: 1, offset: 0, items: [makeRow(9)] }); await flush();
+    expect(p.getSnapshot().total).toBe(1);
+  });
+  it('a non-range change still resets, and a late drag answer cannot overwrite it', async () => {
+    const api = deferredApi();
+    const p = new PagedFaces(api, {});
+    api.resolvers[0]({ total: 5, offset: 0, items: [makeRow(1)] }); await flush();
+    p.setQuery(w(200)); p.setQuery({ ...w(200), italic: true });
+    expect(p.getSnapshot().total).toBeNull();
+    api.resolvers[2]({ total: 2, offset: 0, items: [makeRow(2)] }); await flush();
+    api.resolvers[1]({ total: 4, offset: 0, items: [makeRow(4)] }); await flush();
+    expect(p.getSnapshot().total).toBe(2);
+  });
+});

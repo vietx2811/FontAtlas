@@ -1,4 +1,5 @@
 //! Trạng thái dùng chung của app: thư mục dữ liệu, hai kết nối Store, từ điển mô tả, kích hoạt, hàng đợi.
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
@@ -44,6 +45,42 @@ impl AppDirs {
     pub fn under(root: &Path) -> Self {
         AppDirs { data: root.to_path_buf(), cache: root.join("cache"), models: root.join("models") }
     }
+}
+
+/// Hậu tố thư mục dữ liệu/cache của bản debug khi không có `FONTATLAS_DATA_DIR`.
+pub const DEV_DIR_SUFFIX: &str = "-dev";
+
+fn dev_sibling(p: &Path) -> PathBuf {
+    let mut name = p.file_name().unwrap_or_default().to_os_string();
+    name.push(DEV_DIR_SUFFIX);
+    p.with_file_name(name)
+}
+
+/// Chọn thư mục. `data`/`cache` là thư mục chuẩn của hệ điều hành theo identifier (bản phát hành dùng nguyên).
+/// Bản debug KHÔNG bao giờ dùng chung với bản phát hành: có `override_root` (không rỗng) thì mọi thứ nằm dưới đó, không thì thư mục hậu tố `-dev`
+/// (mở thẳng một bản debug cũ từ Finder thì không có biến môi trường). Bản release bỏ qua `override_root`.
+pub fn choose_dirs(debug: bool, override_root: Option<&OsStr>, data: PathBuf, cache: PathBuf) -> AppDirs {
+    if debug {
+        if let Some(root) = override_root.filter(|r| !r.is_empty()) {
+            return AppDirs::under(Path::new(root));
+        }
+        let (data, cache) = (dev_sibling(&data), dev_sibling(&cache));
+        let models = data.join("models");
+        return AppDirs { data, cache, models };
+    }
+    let models = data.join("models");
+    AppDirs { data, cache, models }
+}
+
+/// Bản chạy riêng, không được đụng trạng thái chung của máy (nguồn font request của phiên đăng nhập, thư mục Adobe thật):
+/// mọi bản debug (dữ liệu riêng, xem `choose_dirs`) hoặc bất kỳ bản nào có `FONTATLAS_DATA_DIR`.
+pub fn private_data_run(debug: bool, data_dir_env: bool) -> bool {
+    debug || data_dir_env
+}
+
+/// `private_data_run` cho tiến trình hiện tại.
+pub fn is_private_run() -> bool {
+    private_data_run(cfg!(debug_assertions), std::env::var_os("FONTATLAS_DATA_DIR").is_some())
 }
 
 /// Tạo encoder + tên thiết bị ("metal" | "cpu") từ file model. Bản thật dùng Candle, test dùng encoder giả.
@@ -98,6 +135,7 @@ pub struct AppState {
     /// Theo dõi thay đổi thư mục nguồn (FSEvents) để xếp quét lại.
     pub cloud_watch: crate::services::cloud_watch::CloudWatch,
     pub app_sets: crate::services::app_sets::AppSets,
+    pub ai: crate::services::ai_connect::AiConnect,
     pub index: IndexSlot,
     pub rebuild: RebuildState,
     pub deps: Deps,
@@ -114,8 +152,6 @@ pub struct AppState {
     pub fontreq_error: Mutex<Option<String>>,
     /// Tên probe tự kiểm sức khoẻ mà nguồn font request đã nhận (xem services/fontreq::probe). Tối đa vài mục gần nhất.
     pub fontreq_seen: Mutex<Vec<String>>,
-    /// Link `fontatlas://` đã nhận, chờ giao diện lấy (`services::figma::take_pending_imports`).
-    pub pending_imports: Mutex<Vec<crate::dto::figma::PendingImportDto>>,
     /// Báo luồng thử lại dừng (thoát app).
     pub fontreq_stop: std::sync::atomic::AtomicBool,
     /// Chỉ app thật (lib.rs `run`) bật: cho phép đăng ký thứ có phạm vi CẢ phiên đăng nhập (nguồn font request). Test và
@@ -146,6 +182,7 @@ impl AppState {
             reconcile_makeup: Default::default(),
             cloud_watch: Default::default(),
             app_sets: Default::default(),
+            ai: Default::default(),
             index: RwLock::new(None),
             rebuild: RebuildState::default(),
             deps,
@@ -157,7 +194,6 @@ impl AppState {
             fontreq: Mutex::new(None),
             fontreq_error: Mutex::new(None),
             fontreq_seen: Mutex::new(Vec::new()),
-            pending_imports: Mutex::new(Vec::new()),
             fontreq_stop: std::sync::atomic::AtomicBool::new(false),
             system_hooks: std::sync::atomic::AtomicBool::new(false),
         })

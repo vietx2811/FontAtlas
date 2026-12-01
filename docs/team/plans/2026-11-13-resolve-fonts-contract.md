@@ -1,5 +1,7 @@
 # Hợp đồng `resolve_fonts` và nhập từ Figma (bản nháp trên giấy, 08)
 
+> **ĐÃ HUỶ theo owner 2026-12-01:** không làm tính năng nhập từ Figma / "Dán từ Figma". Mã đã gỡ khỏi app (nhánh `chore/remove-figma-import`), gồm cả scheme `fontatlas://` và `fontatlas-dev://`. Giữ tài liệu để tham khảo; mọi mô tả "đã làm" bên dưới không còn đúng. `spikes/figma-plugin/` là mã thử, không dùng.
+
 > Liên quan: `docs/team/spikes/08_figma_deeplink.md` §3. Chưa có mã. Lối vào MVP: **clipboard / "Dán từ Figma"**; link `fontatlas://` thêm sau khi chủ app duyệt.
 
 ## 1. Tải trọng nhập (payload)

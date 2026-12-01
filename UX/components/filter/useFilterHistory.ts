@@ -4,6 +4,12 @@ import { useUiStore, type LibraryFilters } from '../../store/ui';
 export const FILTER_HISTORY_LIMIT = 20;
 export const COALESCE_MS = 400;
 const RANGE_KEYS = new Set(['rawAxisRanges', 'weightClass', 'widthClass']);
+
+// Một lần giữ chuột kéo thanh trượt là MỘT bước hoàn tác, dù giữa chừng dừng tay lâu hơn COALESCE_MS.
+let gesture = 0;
+let gestureSeq = 0;
+export const beginRangeGesture = (): void => { gesture = ++gestureSeq; };
+export const endRangeGesture = (): void => { const mine = gesture; setTimeout(() => { if (gesture === mine) gesture = 0; }, 0); };
 /** Chỉ các khoá thanh trượt đổi (các khoá khác giữ nguyên): các lần đổi liên tiếp được gộp một bước hoàn tác. */
 export function rangeOnly(a: LibraryFilters, b: LibraryFilters): boolean {
   const x = a as Record<string, unknown>; const y = b as Record<string, unknown>;
@@ -31,6 +37,7 @@ export function useFilterHistory(): { canUndo: boolean; undo(): boolean; clear()
   const familyKey = useUiStore(s => s.familyScope?.name ?? '');
   const lastAt = useRef(0);
   const lastRange = useRef(false);
+  const lastGesture = useRef(0);
   const stack = useRef<LibraryFilters[]>([]);
   const prev = useRef(filters);
   const skip = useRef(false);
@@ -40,8 +47,9 @@ export function useFilterHistory(): { canUndo: boolean; undo(): boolean; clear()
     if (filters === prev.current) return;
     const now = Date.now();
     if (skip.current) skip.current = false;
-    else if (rangeOnly(prev.current, filters) && lastRange.current && now - lastAt.current <= COALESCE_MS && stack.current.length) { /* cùng một lần chỉnh trục: giữ bước đầu */ }
+    else if (rangeOnly(prev.current, filters) && lastRange.current && stack.current.length && (now - lastAt.current <= COALESCE_MS || (gesture !== 0 && gesture === lastGesture.current))) { /* cùng một lần chỉnh trục: giữ bước đầu */ }
     else { stack.current.push(prev.current); if (stack.current.length > FILTER_HISTORY_LIMIT) stack.current.shift(); }
+    lastGesture.current = gesture;
     lastAt.current = now; lastRange.current = rangeOnly(prev.current, filters);
     prev.current = filters;
     setSize(stack.current.length);

@@ -6,7 +6,7 @@ import type { I18nKey } from '../../i18n';
 export type ShortcutItem = { id: string; keys: readonly string[]; title: I18nKey; desc: I18nKey; where: string; /** Thẻ không có phím: bấm để mở Cài đặt ở nhóm này. */ openSettings?: string };
 export const SHORTCUTS: readonly ShortcutItem[] = [
   { id: 'search', keys: ['⌘', 'K'], title: 'tips.search', desc: 'tips.search.d', where: 'main/SearchField.tsx' },
-  { id: 'advanced', keys: ['⌥', '⌘', 'F'], title: 'tips.advanced', desc: 'tips.advanced.d', where: 'filter/AdvancedFilters.tsx' },
+  { id: 'advanced', keys: ['⌥', '⌘', 'F'], title: 'tips.advanced', desc: 'tips.advanced.d', where: 'filter/FilterBar.tsx' },
   { id: 'view', keys: ['⌘', 'J'], title: 'tips.view', desc: 'tips.view.d', where: 'main/ViewOptions.tsx' },
   { id: 'selectAll', keys: ['⌘', 'A'], title: 'tips.selectAll', desc: 'tips.selectAll.d', where: 'main/useLibrarySelection.ts' },
   { id: 'activate', keys: ['⇧', '⌘', 'A'], title: 'tips.activate', desc: 'tips.activate.d', where: 'main/TopBarActions.tsx (ActivationShortcut)' },

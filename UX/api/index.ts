@@ -7,10 +7,10 @@ import { t } from '../i18n';
 import type {
   ActivationEvent, ActivationReportDto, ActivationStateDto, AvailabilityDto, RestoreOutcomeDto, ConfirmedConflictDto, ReplacedEntryDto, BootEvent, BootStatusDto, CollectionDto, EmbedEvent, EmbedStatusDto, FaceDetailDto,
   AxisStatsDto, AxisHistogramDto, LangListDto, LangCoverageDto, BriefDto, BriefStarterDto, CaseCompareDto, PeekOpenDto, PeekOpenResultDto, CaseSettingsDto, CaseDto, CaseSummaryDto, CasePatchDto, CaseOriginDto, AddToCaseDto, ComboDto, ComboPatchDto, ComboRoleDto, NewComboDto, DuplicateGroupDto, DuplicateSummaryDto, DuplicateKindDto, IgnoredGroupDto, ResolutionDto, ResolvePlanDto, ResolveRequestDto, ResolveResultDto, ResolveScopeDto, PairComboDto, PairTheseOpts, ClassFacetDto, ClassificationOverrideDto, SimilarFamilyPageDto, FaceQuery, FaceKeyDto, FamilyStyleDto, LegacyStateDto, PreviewCacheInfoDto, ProblemDto, NameClashDto, ModelEvent, ModelStatusDto, OnboardingDto, PairCandidateDto, PairOptsDto, ProgressDto, ScanEvent, FamilyGroupDto, RemoveSourceReportDto, RebuildLibraryReportDto, CloudDownloadProgressDto, CloudDownloadReportDto, ImportProgressDto, ImportResultDto, ImportTargetDto, CaseAppDto, InstalledAppDto, AppSetEventDto, OrganizedLocationCheckDto, OrganizedStatusDto, OrganizePlanDto, OrganizeResultDto, OrganizeProgressDto, OrganizeScopeDto, ResortPlanDto, ResortResultDto, PackInfoDto, PathRemapDto, RelocateTargetDto, DerivedCopyDto, DerivedCopyInfoDto, RemoveDerivedResultDto, RestoreDerivedResultDto, CaseActivationDto,
-  ScanStatusDto, ScopeDto, SettingsDto, SimilarHitDto, SimilarQuery, SourceDto, SystemTagGroupDto, TagDto, UiStateDto, Unsubscribe, AutoLogDto, AutoStatusDto, AutoTargetDto, VfPolicyDto,
+  ScanStatusDto, ScopeDto, SettingsDto, SimilarHitDto, SimilarQuery, SourceDto, SystemTagGroupDto, TagDto, UiStateDto, Unsubscribe, AutoLogDto, AutoStatusDto, AutoTargetDto, VfPolicyDto, AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto,
 } from './types';
 
-import type { DeskSuggestReqDto, DeskPageDto, SuggestPartnersReqDto, PartnerPageDto, SuggestCombosReqDto, ComboSuggestionDto, RoleRefDto, RoleFitDto, RecentViewDto, FigmaImportDto, FontNameDto, FontMatchDto, PendingImportDto } from '../bindings';
+import type { DeskSuggestReqDto, DeskPageDto, SuggestPartnersReqDto, PartnerPageDto, SuggestCombosReqDto, ComboSuggestionDto, RoleRefDto, RoleFitDto, RecentViewDto } from '../bindings';
 
 export * from './types';
 
@@ -190,14 +190,6 @@ export interface Api extends LibraryApi {
   clearRecentViews(): Promise<number>;
   /** Mở THIRD-PARTY-NOTICES.txt (toàn văn giấy phép các thành phần) bằng ứng dụng mặc định. */
   openThirdPartyNotices(): Promise<void>;
-  /** Nhập từ Figma (B6). Phân tích văn bản dán (JSON hoặc link fontatlas://); chỉ đọc. Lỗi: `import_empty|format|version|too_large|too_many_fonts`. */
-  parseFigmaImport(text: string): Promise<FigmaImportDto>;
-  /** Khớp tên font Figma với thư viện (≤200). Kết quả cùng thứ tự đầu vào; không điểm số. */
-  resolveFonts(items: FontNameDto[]): Promise<FontMatchDto[]>;
-  /** Link fontatlas:// đã nhận (kể cả mở lạnh) chờ giao diện lấy; lấy xong là rỗng. */
-  takePendingImports(): Promise<PendingImportDto[]>;
-  /** Báo khi có link mới tới lúc app đang chạy. */
-  figmaImportSubscribe(onPending: () => void): Promise<Unsubscribe>;
   /** Compare Combo: cột = Combo, kèm quan hệ giữa giọng ① và các vai khác. `comboIds` rỗng = mọi Combo (≤ 8). */
   caseCompare(caseId: number, comboIds: number[], lang?: 'vi' | 'en'): Promise<CaseCompareDto>;
   /** Brief starter: chip → bộ lọc + ≤3 neo + ≤3 Combo khởi đầu. Thuần đọc; `notes` là mã để dịch (vd `langs_incomplete`). */
@@ -264,6 +256,10 @@ export interface Api extends LibraryApi {
   autoForgetKey(): Promise<AutoStatusDto>;
   autoProbe(): Promise<AutoStatusDto>;
   autoLog(limit?: number): Promise<AutoLogDto[]>;
+  // Kết nối AI: giao diện chỉ gửi id app, hành động và token; mọi đường dẫn/lệnh do Rust quyết.
+  aiAppsStatus(): Promise<AiAppStatusDto[]>;
+  aiConnectPreview(appId: AiAppIdDto, action: AiActionDto): Promise<AiPreviewDto>;
+  aiConnectApply(token: string): Promise<AiApplyDto>;
   modelStatus(): Promise<ModelStatusDto>;
   /** Trả ngay khi bắt đầu; tiến độ, Ready, Paused, Failed qua `onEvent`. */
   modelDownload(onEvent: (e: ModelEvent) => void): Promise<void>;

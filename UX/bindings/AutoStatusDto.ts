@@ -17,7 +17,7 @@ fontRequestError: string | null,
  */
 signingKeyPresent: boolean, 
 /**
- * Bản chạy cô lập (QA/test/`FONTATLAS_DATA_DIR`): `auto_install`, `auto_remove`, `auto_forget_key` bị từ chối (`isolated_build`).
+ * Bản chạy cô lập (mọi bản debug, QA/test/`FONTATLAS_DATA_DIR`): `auto_install`, `auto_remove`, `auto_forget_key` bị từ chối (`isolated_build`).
  * UI vô hiệu nút Cài/Gỡ/Xoá khoá dựa vào cờ này, KHÔNG suy từ `state` của từng app.
  */
 isolatedBuild: boolean, apps: Array<AutoAppDto>, 

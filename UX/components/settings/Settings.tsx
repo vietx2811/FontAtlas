@@ -24,14 +24,15 @@ import { useNoticeStore } from '../../store/notices';
 import './settings.css';
 import { ModelDetails, ModelSpinner } from '../model/ModelFeedback';
 import { AutoActivation } from './AutoActivation';
+import { AiConnect, BetaChip } from './AiConnect';
 import { takeSettingsGroup } from './groupRequest';
 import { Icon, type IconName } from '../sidebar/icons';
 
-const GROUP_ICON: Record<string, IconName> = { general: 'cog', library: 'book', vision: 'eye', activation: 'power', auto: 'bolt', license: 'doc', data: 'db', shortcuts: 'keyboard', help: 'help', credits: 'heart' };
+const GROUP_ICON: Record<string, IconName> = { general: 'cog', library: 'book', vision: 'eye', activation: 'power', auto: 'bolt', ai: 'link', license: 'doc', data: 'db', shortcuts: 'keyboard', help: 'help', credits: 'heart' };
 
 export const SETTINGS_GROUPS = [
   { id: 'general', get label() { return t('set.g.general'); } }, { id: 'library', get label() { return t('set.g.library'); } }, { id: 'vision', get label() { return t('set.g.vision'); } },
-  { id: 'activation', get label() { return t('set.g.activation'); } }, { id: 'auto', get label() { return t('auto.group'); } }, { id: 'license', get label() { return t('set.g.license'); } }, { id: 'data', get label() { return t('set.g.data'); } },
+  { id: 'activation', get label() { return t('set.g.activation'); } }, { id: 'auto', get label() { return t('auto.group'); } }, { id: 'ai', get label() { return t('ai.group'); } }, { id: 'license', get label() { return t('set.g.license'); } }, { id: 'data', get label() { return t('set.g.data'); } },
   { id: 'shortcuts', get label() { return t('set.g.shortcuts'); } }, { id: 'help', get label() { return t('set.g.help'); } }, { id: 'credits', get label() { return t('set.g.credits'); } },
 ] as const;
 type GroupId = typeof SETTINGS_GROUPS[number]['id'];
@@ -68,8 +69,15 @@ export function Settings({ api, onClose, onRerunOnboarding, modelStore = useMode
     return () => document.removeEventListener('keydown', on);
   }, [onClose]);
   const patch = useCallback(async (p: Partial<SettingsDto>) => {
-    setS(prev => (prev ? { ...prev, ...p } : prev));
-    await api.setSettings(p);
+    let before: SettingsDto | null = null;
+    setS(prev => { before = prev; return prev ? { ...prev, ...p } : prev; });
+    try { await api.setSettings(p); }
+    catch (e) {
+      // Không lưu được: không để giao diện hiện giá trị mới (vd "Cho AI đọc thư viện" tắt mà thật ra vẫn bật).
+      const real = await api.getSettings().catch(() => before);
+      if (real) setS(real);
+      throw e;
+    }
   }, [api]);
 
   const label = SETTINGS_GROUPS.find(g => g.id === group)!.label;
@@ -77,16 +85,17 @@ export function Settings({ api, onClose, onRerunOnboarding, modelStore = useMode
     <div className="fa-settings" data-testid="settings">
       <nav className="fa-set-nav" aria-label={t('set.nav')}>
         {SETTINGS_GROUPS.map(g => (
-          <button key={g.id} type="button" aria-current={group === g.id ? 'true' : undefined} onClick={() => setGroup(g.id)}><Icon name={GROUP_ICON[g.id]} size={16} /><span>{g.label}</span></button>
+          <button key={g.id} type="button" aria-current={group === g.id ? 'true' : undefined} onClick={() => setGroup(g.id)}><Icon name={GROUP_ICON[g.id]} size={16} /><span>{g.label}</span>{g.id === 'ai' && <BetaChip focusable={false} />}</button>
         ))}
       </nav>
       <section className="fa-set-body">
-        <header><h2><Icon name={GROUP_ICON[group]} size={20} /><span>{label}</span></h2><button type="button" className="fa-set-done" onClick={onClose}>{t('set.done')}</button></header>
+        <header><h2><Icon name={GROUP_ICON[group]} size={20} /><span>{label}</span>{group === 'ai' && <BetaChip />}</h2><button type="button" className="fa-set-done" onClick={onClose}>{t('set.done')}</button></header>
         {s && group === 'general' && <General api={api} s={s} patch={patch} />}
         {s && group === 'library' && <Library api={api} s={s} patch={patch} />}
         {s && group === 'vision' && <Vision api={api} s={s} patch={patch} store={modelStore} />}
         {s && group === 'activation' && <Activation api={api} s={s} patch={patch} />}
         {group === 'auto' && <AutoActivation api={api} />}
+        {s && group === 'ai' && <AiConnect api={api} s={s} patch={patch} />}
         {group === 'license' && (
           <div className="fa-set-text">
             <p>{t('set.lic1')}</p>

@@ -1,4 +1,3 @@
-import { useFigmaImport } from '../../store/figmaImport';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CmdError, type Api, type CollectionDto, type SourceDto, type TagDto } from '../../api';
 import type { CaseSummaryDto } from '../../bindings';
@@ -69,10 +68,15 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const tagOver = (id: number) => (dragOver?.kind === 'tag' && dragOver.id === id ? (dragOver.valid ? 'ok' : 'no') : undefined);
   const collapsed = useUiStore(s => s.sidebarCollapsed);
   const scanVersion = useScanStore(s => s.version);
+  const sourcesRev = useScanStore(s => s.sourcesRev);
   const scanning = useScanStore(s => s.scanning);
   const access = useScanStore(s => s.access);
   const cloud = useScanStore(s => s.cloud);
   const dlRuns = useCloudDownloadStore(s => s.runs);
+  // Nguồn đã chạy "Tải về máy" trong phiên này: tải xong vẫn giữ dòng phụ (✓M) để các nguồn bên dưới không giật. Không áp cho nguồn đã tải hết từ trước.
+  const hadRun = useRef(new Set<number>());
+  for (const id in dlRuns) hadRun.current.add(Number(id));
+  const keepsLine = (s: SourceDto) => hadRun.current.has(s.id) && s.available && s.faceCount > 0;
   const cloudNow = Object.values(cloud).reduce((a, b) => a + b, 0);
   const addRequest = useUiStore(s => s.addFolderRequest);
   const cmpSession = useUiStore(s => s.compareSession);
@@ -133,6 +137,13 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   }, [loadOnce]);
   // Lần nạp đầu chưa xong thì bump/libraryRev đến sớm không kích thêm lần nạp: lần đang chạy sẽ lấy số mới nhất.
   useEffect(() => { if (running.current && !loaded.current) return; refresh().catch(e => setNotice({ text: t('side.loadFail', { msg: e?.message ?? e }) })); }, [refresh, scanVersion, libraryRev]);
+  // sourcesRev (quét changed=false còn file chưa tải, tải cloud xong/huỷ) chỉ đổi số liệu nguồn: nạp lại mỗi danh sách nguồn, không chạy cả loadOnce (thẻ, tag, queryFaces, trùng, case).
+  const lastSourcesRev = useRef(sourcesRev);
+  useEffect(() => {
+    if (lastSourcesRev.current === sourcesRev) return;
+    lastSourcesRev.current = sourcesRev;
+    api.listSources().then(x => { if (alive.current) setSources(x); }, () => {});
+  }, [api, sourcesRev]);
   // Dự án/Case có thể được tạo ngoài luồng thanh bên (Desk, lệnh ngoài, cửa sổ khác): nạp lại khi cửa sổ lấy lại focus.
   useEffect(() => {
     const onFocus = () => { if (!useScanStore.getState().scanning) refresh().catch(() => undefined); }; // đang quét: đã có nhịp bump, không chồng thêm truy vấn
@@ -322,7 +333,6 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     <nav className="fa-side" data-testid="sidebar" data-collapsed={collapsed} aria-label={t('side.nav')}>
       <div className="fa-side-scroll">
         <NavItem icon="plus" label={t('side.addFont')} onClick={onAddFont} />
-        <NavItem icon="plus" label={t('figma.paste')} title={t('figma.paste.tip')} onClick={() => useFigmaImport.getState().openPaste()} />
         <NavItem icon="all" label={t('side.all')} count={counts.all} current={cur('all')} onClick={() => setView('all')} />
         <NavItem icon="star" label={t('side.favorites')} count={counts.star} current={cur('star')} onClick={() => setView('star')} />
         <NavItem icon="clock" label={t('side.recent')} current={cur('recent')} onClick={() => setView('recent')} onContextMenu={openCtx('recent', null, t('side.recent'))} context={ctx?.kind === 'recent'} />
@@ -367,16 +377,16 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
               status={notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)
                 ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} /></span></Tooltip>
                 : undefined}
-              sub={(cur(`src:${s.id}`) || s.id in dlRuns) && (notDownloadedOf(s, cloud) > 0 || cloudHint(s) || s.id in dlRuns)
-                ? <>
-                    {(notDownloadedOf(s, cloud) > 0 || s.id in dlRuns) && (
-                      <div className="fa-cloud fa-cloud-stats">
-                        {notDownloadedOf(s, cloud) > 0 && <Tooltip label={cloudTip()}><span className="fa-cloud-n" data-testid="not-downloaded" tabIndex={0} role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} />{notDownloadedOf(s, cloud)}</span></Tooltip>}
-                        {notDownloadedOf(s, cloud) > 0 && s.faceCount > 0 && <Tooltip label={tn('side.readyTip', { n: s.faceCount })}><span className="fa-cloud-n" data-testid="cloud-ready" tabIndex={0} role="img" aria-label={tn('side.readyTip', { n: s.faceCount })}><Icon name="check" size={12} />{s.faceCount}</span></Tooltip>}
-                        <CloudDownloadControl api={api} source={s} notDownloaded={notDownloadedOf(s, cloud)} compact />
-                      </div>)}
-                    {cloudHint(s) && <div className="fa-cloud"><NoteMark kind="info" inline testId="cloud-hint" text={cloudHint(s)!} /></div>}
-                  </>
+              // Khối phụ là đúng MỘT dòng, cao cố định ở mọi trạng thái (chưa tải / đang tải / huỷ / xong) để các nguồn bên dưới không giật.
+              sub={(cur(`src:${s.id}`) || s.id in dlRuns) && (notDownloadedOf(s, cloud) > 0 || cloudHint(s) || s.id in dlRuns || keepsLine(s))
+                ? <div className="fa-cloud fa-cloud-stats" data-testid="src-cloud-line">
+                    {notDownloadedOf(s, cloud) > 0 && <Tooltip label={cloudTip()}><span className="fa-cloud-n" data-testid="not-downloaded" tabIndex={0} role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} />{notDownloadedOf(s, cloud)}</span></Tooltip>}
+                    {/* ✓M chỉ khi còn mục chưa tải, hoặc vừa tải xong trong phiên này (nguồn đã tải hết từ trước không cần, trùng số đếm).
+                        Đang tải thì bỏ ✓M: tiến độ done/total đã đủ, và dòng chỉ có chỗ cho một thứ. */}
+                    {!(s.id in dlRuns) && s.faceCount > 0 && (notDownloadedOf(s, cloud) > 0 || keepsLine(s)) && <Tooltip label={tn('side.readyTip', { n: s.faceCount })}><span className="fa-cloud-n" data-testid="cloud-ready" tabIndex={0} role="img" aria-label={tn('side.readyTip', { n: s.faceCount })}><Icon name="check" size={12} />{s.faceCount}</span></Tooltip>}
+                    <CloudDownloadControl api={api} source={s} notDownloaded={notDownloadedOf(s, cloud)} compact />
+                    {cloudHint(s) && <NoteMark kind="info" inline className="fa-cloud-hint" testId="cloud-hint" text={cloudHint(s)!} />}
+                  </div>
                 : undefined} />
           ))}
         </NavSection>

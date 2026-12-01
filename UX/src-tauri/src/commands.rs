@@ -14,7 +14,6 @@ use crate::dto::auto::*;
 use crate::dto::analysis::*;
 use crate::dto::cases::*;
 use crate::dto::dup_resolve::*;
-use crate::dto::figma::*;
 use crate::dto::events::{ActivationEvent, BootEvent, EmbedEvent, ModelEvent, ScanEvent};
 use crate::dto::tasks::{TaskEvent, TaskListDto};
 use crate::dto::langs::*;
@@ -26,9 +25,11 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
+use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
+    ai_connect,
     app_sets,
-    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, figma, langs, library, model, onboarding, pairs,
+    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
 };
@@ -144,9 +145,6 @@ macro_rules! command_list {
             async record_view(face: FaceKeyDto) -> Result<(), CmdError>;
             async recent_views(limit: u32) -> Result<Vec<RecentViewDto>, CmdError>;
             async clear_recent_views() -> Result<u32, CmdError>;
-            async parse_figma_import(text: String) -> Result<FigmaImportDto, CmdError>;
-            async take_pending_imports() -> Result<Vec<PendingImportDto>, CmdError>;
-            async resolve_fonts(items: Vec<FontNameDto>) -> Result<Vec<FontMatchDto>, CmdError>;
             async open_third_party_notices() -> Result<(), CmdError>;
             async save_png(suggested_name: String, png_base64: String) -> Result<Option<String>, CmdError>;
             async duplicate_groups(q: FaceQueryDto) -> Result<Vec<DuplicateGroupDto>, CmdError>;
@@ -249,6 +247,9 @@ macro_rules! command_list {
             async auto_log(limit: Option<u32>) -> Result<Vec<AutoLogDto>, CmdError>;
             async auto_forget_key() -> Result<AutoStatusDto, CmdError>;
             async auto_probe() -> Result<AutoStatusDto, CmdError>;
+            async ai_apps_status() -> Result<Vec<AiAppStatusDto>, CmdError>;
+            async ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> Result<AiPreviewDto, CmdError>;
+            async ai_connect_apply(token: String) -> Result<AiApplyDto, CmdError>;
         }
     };
 }
@@ -419,6 +420,9 @@ cmd!(auto_remove(target: AutoTargetDto) -> AutoStatusDto => |s| auto::remove(s, 
 cmd!(auto_log(limit: Option<u32>) -> Vec<AutoLogDto> => |s| auto::log(s, limit));
 cmd!(auto_forget_key() -> AutoStatusDto => |s| auto::forget_key(s));
 cmd!(auto_probe() -> AutoStatusDto => |s| auto::probe(s));
+cmd!(ai_apps_status() -> Vec<AiAppStatusDto> => |s| ai_connect::ai_apps_status(s));
+cmd!(ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> AiPreviewDto => |s| ai_connect::ai_connect_preview(s, app_id, action));
+cmd!(ai_connect_apply(token: String) -> AiApplyDto => |s| ai_connect::ai_connect_apply(s, &token));
 cmd!(disk_free(target: String) -> u64 => |s| system::disk_free(s, &target));
 cmd!(get_ui_state() -> UiStateDto => |s| system::get_ui_state(s));
 cmd!(set_ui_state(state: UiStateDto) -> () => |s| system::set_ui_state(s, &state));
@@ -439,9 +443,6 @@ cmd!(suggest_combos(req: SuggestCombosReqDto) -> Vec<ComboSuggestionDto> => |s| 
 cmd!(record_view(face: FaceKeyDto) -> () => |s| suggest::record_view(s, &face));
 cmd!(recent_views(limit: u32) -> Vec<RecentViewDto> => |s| suggest::recent_views(s, limit));
 cmd!(clear_recent_views() -> u32 => |s| suggest::clear_recent_views(s));
-cmd!(parse_figma_import(text: String) -> FigmaImportDto => |_s| figma::parse_figma_import(&text));
-cmd!(take_pending_imports() -> Vec<PendingImportDto> => |s| Ok(figma::take_pending_imports(s)));
-cmd!(resolve_fonts(items: Vec<FontNameDto>) -> Vec<FontMatchDto> => |s| figma::resolve_fonts(s, &items));
 cmd!(assess_pair(a: FaceKeyDto, b: FaceKeyDto, opts: PairOptsDto) -> PairCandidateDto => |s| analysis::assess_pair(s, &a, &b, &opts));
 cmd!(reveal_location(path: String) -> () => |s| system::reveal_location(s, &path, &|p| {
     tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| e.to_string())

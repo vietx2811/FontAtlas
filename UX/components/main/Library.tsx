@@ -13,6 +13,7 @@ import { useLibrarySelection } from './useLibrarySelection';
 import { ZeroState } from '../zero/ZeroState';
 import { downloadTargets, libraryEmpty, type Empty } from '../zero/zeroStates';
 import { downloadSourceToMac } from '../../store/cloudDownload';
+import { useFilterBar } from '../../store/filterBar';
 import { COMPOSER_INSET } from './SampleComposer';
 import { useGroupShortcut } from './useGroupShortcut';
 import { faceKey, singleTagId, toGridQuery, useUiStore } from '../../store/ui';
@@ -46,11 +47,12 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const layout = useUiStore(s => s.layout);
   const active = useUiStore(s => s.active);
   const scanVersion = useScanStore(s => s.version);
+  const sourcesRev = useScanStore(s => s.sourcesRev);
   const scanning = useScanStore(s => s.scanning);
   const access = useScanStore(s => s.access);
   const cloud = useScanStore(s => s.cloud);
   const [sources, setSources] = useState<SourceDto[]>([]);
-  useEffect(() => { let alive = true; api.listSources().then(x => { if (alive) setSources(x); }, () => {}); return () => { alive = false; }; }, [api, scanVersion]);
+  useEffect(() => { let alive = true; api.listSources().then(x => { if (alive) setSources(x); }, () => {}); return () => { alive = false; }; }, [api, scanVersion, sourcesRev]);
   const gridRev = useUiStore(s => s.gridRev); // bỏ sao trong view Yêu thích, gỡ khỏi dự án → nạp lại để thẻ biến mất ngay
   const favs = useFavoriteStore(s => s.overrides);
   const actions = useFaceActions();
@@ -135,7 +137,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
     const ui = useUiStore.getState();
     if (id === 'add-folder') ui.requestAddFolder();
     else if (id === 'go-all') ui.setView('all');
-    else if (id === 'clear-filters') { ui.setQuery(''); ui.setViOnly(false); ui.setTag(null); ui.setFilters({}); }
+    else if (id === 'clear-filters') { ui.setQuery(''); ui.setViOnly(false); ui.setTag(null); ui.setFilters({}); useFilterBar.getState().clear(); }
     else if (id === 'grant') void openPrivacySettings();
     else if (id === 'download') {
       // Tuần tự (mỗi nguồn tự giới hạn số file tải cùng lúc), không bật mọi nguồn cùng một lúc.

@@ -12,4 +12,16 @@ cloudPreviewDownload: boolean,
 /**
  * Tự phát hiện font thêm/xoá/đổi trong MỌI thư mục nguồn (cloud, ổ ngoài, cục bộ): theo dõi rồi quét lại nguồn đó. Tên khoá `cloudWatch` giữ từ 0.4.0 cho tương thích. Tắt: dừng mọi watcher ngay.
  */
-cloudWatch: boolean, };
+cloudWatch: boolean, 
+/**
+ * AI app trên máy được đọc thư viện qua `app --mcp` (mặc định bật).
+ */
+aiMcpRead: boolean, 
+/**
+ * Cho đọc thêm collection, tag và Case (mặc định tắt).
+ */
+aiMcpCases: boolean, 
+/**
+ * Chỉ cho thấy font giấy phép mở (OFL/Apache) (mặc định tắt).
+ */
+aiMcpOpenOnly: boolean, };

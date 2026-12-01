@@ -11,9 +11,9 @@ import { DESK_I18N } from './desk';
 import { VIEW_I18N } from './view';
 import { DUP_I18N } from './dup';
 import { AUTO_I18N } from './auto';
+import { AI_I18N } from './ai';
 import { LIBRARY_I18N } from './library';
 import { ERR_I18N } from './err';
-import { FIGMA_I18N } from './figma';
 import { SETTINGS_I18N } from './settings';
 import { DETAIL_I18N } from './detail';
 import { UI_I18N } from './ui';
@@ -102,7 +102,6 @@ export const vi = {
   ...DESK_I18N,
   ...VIEW_I18N,
   ...ERR_I18N,
-  ...FIGMA_I18N,
   ...SETTINGS_I18N,
   ...DETAIL_I18N,
   ...UI_I18N,
@@ -113,6 +112,7 @@ export const vi = {
   ...REPLACE_I18N,
   ...VFPAIR_I18N,
   ...AUTO_I18N,
+  ...AI_I18N,
   ...LIBRARY_I18N,
   ...MAIN_I18N,
 } as const;

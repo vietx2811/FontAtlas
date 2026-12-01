@@ -40,9 +40,9 @@ describe('Settings', () => {
 
   it('has the groups of spec 5 in a left column and shows one group at a time', async () => {
     await mount();
-    expect(SETTINGS_GROUPS.map(g => g.label)).toEqual(['Chung', 'Thư viện và nguồn', 'Phân tích hình ảnh', 'Kích hoạt font', 'Bật font tự động', 'Giấy phép', 'Dữ liệu', 'Phím tắt', 'Trợ giúp', 'Giới thiệu và ghi công']);
+    expect(SETTINGS_GROUPS.map(g => g.label)).toEqual(['Chung', 'Thư viện và nguồn', 'Phân tích hình ảnh', 'Kích hoạt font', 'Bật font tự động', 'Kết nối AI', 'Giấy phép', 'Dữ liệu', 'Phím tắt', 'Trợ giúp', 'Giới thiệu và ghi công']);
     const nav = screen.getByRole('navigation', { name: 'Nhóm cài đặt' });
-    expect(within(nav).getAllByRole('button')).toHaveLength(10);
+    expect(within(nav).getAllByRole('button')).toHaveLength(11);
     expect(within(nav).getByRole('button', { name: 'Chung' }).getAttribute('aria-current')).toBe('true');
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Chung');
     await go('Giấy phép');
@@ -379,6 +379,18 @@ describe('Settings', () => {
     await go('Phím tắt');
     expect(screen.getByText('⌘K')).toBeTruthy();
     expect(screen.getByText('⌘,')).toBeTruthy();
+  });
+
+  it('Kết nối AI mang chip Beta ở nav và ở tiêu đề, có tooltip; mục khác thì không', async () => {
+    await mount();
+    expect(screen.getAllByTestId('ai-beta')).toHaveLength(1); // chỉ nav
+    await go('Kết nối AI');
+    const chips = screen.getAllByTestId('ai-beta');
+    expect(chips).toHaveLength(2);
+    expect(chips.every(c => c.textContent === 'Beta')).toBe(true);
+    expect(await tipOf(chips[1]!)).toBe(t('ai.beta.tip'));
+    await go('Chung');
+    expect(screen.getAllByTestId('ai-beta')).toHaveLength(1); // nav vẫn còn chip
   });
 
   it('Trợ giúp: re-run the guide (restarts at step 1) and shows the model version', async () => {

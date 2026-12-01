@@ -6,7 +6,7 @@ import { LangBadge } from '../../../features/library-grid/LangBadge';
 import { LangPicker, langRank } from '../LangPicker';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { groupFilters } from '../groupFilters';
+import { filterValues, removeType } from '../filterTypes';
 
 const initial = useUiStore.getState();
 const settle = async () => { await act(async () => { await new Promise(r => setTimeout(r, 260)); }); };
@@ -55,14 +55,13 @@ describe('LangPicker', () => {
   });
 });
 
-describe('language chips and groups', () => {
-  it('langs form their own group with removable chips', () => {
+describe('language chips', () => {
+  it('langs form their own filter type, removed together', () => {
     const f = { langs: [{ code: 'vie', level: 'full' as const }, { code: 'fra', level: 'near' as const }], langMode: 'any' as const };
-    const g = groupFilters(f);
-    expect(g.map(x => x.id)).toEqual(['lang']);
-    expect(g[0].chips).toHaveLength(2);
-    expect(g[0].chips[0].remove(f)).toEqual({ langs: [{ code: 'fra', level: 'near' }], langMode: 'any' });
-    expect(g[0].remove(f)).toEqual({});
+    const v = filterValues(f, [], 'all', []);
+    expect([...v.keys()]).toEqual(['lang']);
+    expect(v.get('lang')).toHaveLength(2);
+    expect(removeType(f, 'lang', [], 'all')).toEqual({});
   });
 });
 

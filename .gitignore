@@ -79,7 +79,7 @@ UX/features/library-grid/perf/wk
 *.dmg
 /release/
 
-# Ảnh chụp màn hình / ảnh thiết kế không đưa lên repo công khai (giữ ở /Volumes/VXData/Users/VietX/fontatlas-shots)
+# Ảnh chụp màn hình / ảnh thiết kế không đưa lên repo công khai (giữ ngoài repo)
 docs/**/*.png
 docs/**/*.jpg
 docs/**/*.jpeg

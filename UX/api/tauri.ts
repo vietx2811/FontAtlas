@@ -2,7 +2,6 @@
 import { COMPARE_MAX, COMPARE_MIN } from './compare';
 import { fromWire } from './compareWire';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
 import type { CommandName, FaceQueryDto, SettingsPatchDto, TauriCommandMap } from '../bindings';
 import { makeFontUrl, makePreviewUrl } from '../features/library-grid/api';
 import { parseFacePage, type FaceQuery } from '../features/library-grid/types';
@@ -84,6 +83,7 @@ const settingsPatch = (p: Partial<Record<keyof SettingsPatchDto, unknown>>): Set
   embedEnabled: (p.embedEnabled as boolean) ?? null, licenseNoticeAck: (p.licenseNoticeAck as boolean) ?? null, uiLang: (p.uiLang as string) ?? null,
   sampleText: (p.sampleText as string) ?? null, projectViDefault: (p.projectViDefault as boolean) ?? null, keepActiveOnExit: (p.keepActiveOnExit as boolean) ?? null,
   rescanOnLaunch: (p.rescanOnLaunch as boolean) ?? null, cloudPreviewDownload: (p.cloudPreviewDownload as boolean) ?? null, cloudWatch: (p.cloudWatch as boolean) ?? null,
+  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null,
 });
 
 export function createTauriApi(): Api {
@@ -203,10 +203,6 @@ export function createTauriApi(): Api {
     recordView: face => none(call('record_view', { face })),
     clearRecentViews: () => call('clear_recent_views'),
     openThirdPartyNotices: () => none(call('open_third_party_notices')),
-    parseFigmaImport: text => call('parse_figma_import', { text }),
-    resolveFonts: items => call('resolve_fonts', { items }),
-    takePendingImports: () => call('take_pending_imports'),
-    figmaImportSubscribe: async onPending => { const off = await listen('figma-import-pending', () => onPending()); return off; },
     caseCompare: (caseId, comboIds, lang = getLocale()) => call('case_compare', { caseId, comboIds, lang }),
     briefStarter: (brief, caseId) => call('brief_starter', { brief, caseId: caseId ?? null }),
     openCaseFromPeek: peek => call('open_case_from_peek', { peek: { replace: false, ...peek } }),
@@ -255,6 +251,9 @@ export function createTauriApi(): Api {
     getSettings: () => call('get_settings'),
     setSettings: patch => call('set_settings', { patch: settingsPatch(patch) }),
     // Model, embed
+    aiAppsStatus: () => call('ai_apps_status'),
+    aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
+    aiConnectApply: token => call('ai_connect_apply', { token }),
     autoStatus: () => call('auto_status'),
     autoSetEnabled: on => call('auto_set_enabled', { on }),
     autoInstall: target => call('auto_install', { target }),
