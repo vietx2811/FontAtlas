@@ -1,4 +1,4 @@
-//! `gf-catalog --repo <google/fonts checkout> --out gf-catalog.json.gz [--commit <sha>] [--strict] [--previous old.json.gz [--max-shrink-pct 2]]`
+//! `gf-catalog --repo <google/fonts checkout> --out gf-catalog.json.gz [--commit <sha>] [--strict | --max-skipped N] [--previous old.json.gz [--max-shrink-pct 2]]`
 //! Đọc bản checkout (đầy đủ, sparse hoặc blobless) của google/fonts, ghi danh mục. Không gọi mạng.
 //! Có `--previous`: file có cùng git blob id (từ `git ls-tree`) được chép lại từ danh mục cũ, không đọc/băm lại; rồi kiểm an toàn
 //! (số họ không giảm quá `--max-shrink-pct` %, mọi file có sha256 + kích thước). Không đạt → thoát mã 2 và KHÔNG ghi `--out`.
@@ -10,7 +10,7 @@ use std::process::Command;
 use fontatlas_gfonts::Catalog;
 use fontatlas_gfonts::build::{BuildOptions, build, check_publishable};
 
-const USAGE: &str = "usage: gf-catalog --repo DIR --out FILE.json.gz [--commit SHA] [--strict] [--previous OLD.json.gz [--max-shrink-pct N]]\n  --previous: incremental build; files whose git blob id is unchanged are copied from OLD (no re-read/re-hash); refuses to write when the safety check fails (exit 2); exit 3 = repoCommit unchanged, nothing written";
+const USAGE: &str = "usage: gf-catalog --repo DIR --out FILE.json.gz [--commit SHA] [--strict | --max-skipped N] [--previous OLD.json.gz [--max-shrink-pct N]]\n  --previous: incremental build; files whose git blob id is unchanged are copied from OLD (no re-read/re-hash); refuses to write when the safety check fails (exit 2); exit 3 = repoCommit unchanged, nothing written";
 
 fn main() {
     if std::env::args().any(|a| a == "--help" || a == "-h") {
@@ -55,6 +55,7 @@ fn blob_ids(repo: &PathBuf, commit: &str) -> Result<HashMap<String, String>, Str
 fn run() -> Result<(), (i32, String)> {
     let e1 = |s: String| (1, s);
     let (mut repo, mut out, mut commit, mut strict, mut previous, mut shrink) = (None, None, None, false, None, 2u32);
+    let mut max_skipped: Option<usize> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -62,6 +63,8 @@ fn run() -> Result<(), (i32, String)> {
             "--out" => out = args.next().map(PathBuf::from),
             "--commit" => commit = args.next(),
             "--strict" => strict = true,
+            // Chịu tối đa N họ lỗi (vd METADATA.pb của upstream trỏ tới file không có trong kho): bỏ qua họ đó, ghi `skipped`, quá N thì lỗi. Thay cho --strict.
+            "--max-skipped" => max_skipped = Some(args.next().and_then(|v| v.parse().ok()).ok_or_else(|| e1("--max-skipped cần số".into()))?),
             "--previous" => previous = args.next().map(PathBuf::from),
             "--max-shrink-pct" => shrink = args.next().and_then(|v| v.parse().ok()).ok_or_else(|| e1("--max-shrink-pct cần số".into()))?,
             _ => return Err(e1(format!("unknown argument {a}\n{USAGE}"))),
@@ -87,7 +90,18 @@ fn run() -> Result<(), (i32, String)> {
         Err(e) if prev.is_some() => return Err(e1(e)),
         Err(_) => None,
     };
+    if max_skipped.is_some() {
+        strict = false;
+    }
     let report = build(&BuildOptions { repo, commit, strict, previous: prev.clone(), blob_ids: blobs }).map_err(|e| e1(e.to_string()))?;
+    if let Some(max) = max_skipped
+        && report.skipped.len() > max
+    {
+        for (dir, why) in &report.skipped {
+            eprintln!("skipped {dir}: {why}");
+        }
+        return Err(e1(format!("{} họ bị bỏ qua, quá --max-skipped {max}", report.skipped.len())));
+    }
     if let Err(why) = check_publishable(&report.catalog, prev.as_ref(), shrink) {
         return Err((2, format!("không đạt kiểm an toàn, không ghi đè: {why}")));
     }
