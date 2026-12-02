@@ -65,7 +65,7 @@ fn status_check_location_and_source_fields_follow_the_contract() {
     assert_eq!((s.font_count, s.writable, s.cloud_warning.clone()), (0, true, None));
     assert!(s.free_bytes > 0 && s.path.ends_with("data/Library"));
     let w = list.iter().find(|x| x.id == sid).unwrap();
-    assert_eq!(X);
+    assert_eq!((w.not_in_library, w.auto_sync), (Some(1), Some(false)));
     assert_eq!(list[0].not_in_library, None);
 
     let ok = library_ops::check_location(&st, d.path().join("newplace/Library").to_str().unwrap()).unwrap();
