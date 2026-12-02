@@ -7,7 +7,7 @@
 #
 # - ref mặc định là dev/mvp. Kiểm đúng commit đã commit (checkout sạch trong ~/.fontatlas-ci/worktree-shared),
 #   không bao giờ kiểm cây đang sửa dở.
-# - Chế độ light (MẶC ĐỊNH): npm ci + vite build, tsc, vitest, notices, qa-prep-test, tauri debug build, QA trên app native thật
+# - Chế độ light (MẶC ĐỊNH): npm ci + vite build, tsc, vitest, notices, qa-prep-test, install-test, tauri debug build, QA trên app native thật
 #   (bản debug, dữ liệu tạm). KHÔNG chạy cargo test, bindings-drift, clippy: ci.yml trên GitHub đã chạy (ubuntu, macOS, Windows).
 # - --full: hành vi cũ, thêm cargo test --workspace (sinh lại bindings và bắt lệch) và clippy -D warnings. Dùng khi phát hành hoặc không có GitHub.
 # - Rust build vào cache dùng chung CARGO_TARGET_DIR=$FONTATLAS_CARGO_TARGET (mặc định ~/.fontatlas-ci/cargo-target-shared).
@@ -292,6 +292,8 @@ NOTICES=0
 if [ $FRONT = 1 ]; then step notices . bash tools/release/third_party_notices.sh --check && NOTICES=1; else skip notices "npm ci đỏ"; fi
 # Phần chuẩn bị của run.sh dưới set -euo pipefail (vài giây, không mở app): bắt lỗi chết im lặng trước khi QA native tốn hàng giờ. Không chặn các bước khác.
 step qa-prep-test . bash tools/ci/test_qa_prep.sh
+# Script cài trong DMG: thay bản cũ an toàn, không lẫn phiên bản (vài giây, app giả trong thư mục tạm).
+step install-test . bash tools/release/test_install.sh
 
 # Doc-tests: cargo test --workspace chạy rustdoc cho TỪNG crate dù có 0 ví dụ (~9 phút/crate khi máy tải, ~2 giờ cho 13 crate).
 # Chỉ chạy lib/bin/tests; riêng crate nào CÓ khối ``` trong doc comment thì vẫn chạy `cargo test --doc` cho crate đó.
