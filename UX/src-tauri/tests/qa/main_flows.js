@@ -851,7 +851,8 @@
       const srcs2 = await inv('list_sources', {});
       const target = srcs2.find(x => x.available) ?? srcs2[0];
       // đúng mục nguồn: theo title (đường dẫn) hoặc tên đứng đầu rồi tới số đếm — KHÔNG dùng includes (tên nguồn có thể chỉ một chữ cái)
-      const srcBtns = [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
+      // Chỉ các hàng Thư mục theo dõi: bỏ Google Fonts / Adobe Fonts (nhóm Nguồn trực tuyến, data-nav-id) — tên nguồn một chữ cái như "A" khớp nhầm "Adobe Fonts".
+      const srcBtns = [...document.querySelectorAll('[aria-label="Thanh bên"] button')].filter(b => !['gf', 'adobe'].includes(b.dataset.navId ?? ''));
       const item = target && (srcBtns.find(b => target.path && b.getAttribute('title') === target.path) ?? srcBtns.find(b => b.textContent.startsWith(target.name) && /^\d*$/.test(b.textContent.slice(target.name.length).replace(/\D.*$/, ''))));
       if (item) {
         const prev = await inv('remove_source_preview', { sourceId: target.id });
@@ -1164,6 +1165,8 @@
         let navTag = await wait(() => document.querySelector(`[data-drop-tag="${tag.id}"]`), 6000);
         if (!navTag) { side().find(b => /^(Thẻ|Tags)$/.test(b.textContent.trim()))?.click(); navTag = await wait(() => document.querySelector(`[data-drop-tag="${tag.id}"]`), 8000); }
         const tagN = async () => (await inv('list_tags', {})).find(x => x.id === tag.id)?.faceCount ?? -1;
+        // Nhóm Nguồn trực tuyến làm thanh bên dài hơn: kéo thẻ vào Tag phải cuộn tới Tag trước (toạ độ ngoài khung nhìn thì không có vùng thả).
+        navTag?.scrollIntoView({ block: 'center' }); await sleep(150);
         const infoT = navTag ? await drag(cells()[0], navTag) : null;
         const t1 = await until(tagN, 1, 15000);
         const uT = await wait(() => toastUndo('QA kéo thẻ'), 8000);
