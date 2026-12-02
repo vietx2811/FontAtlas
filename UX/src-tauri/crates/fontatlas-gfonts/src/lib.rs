@@ -7,6 +7,7 @@ pub mod config;
 pub mod catalog;
 pub mod http;
 pub mod install;
+pub mod preview;
 pub mod index;
 pub mod textproto;
 

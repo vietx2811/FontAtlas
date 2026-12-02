@@ -104,6 +104,10 @@ pub fn serve_preview(state: &AppState, uri: &str, origin: Option<&str>) -> Previ
 }
 
 pub fn serve_font(state: &AppState, uri: &str, origin: Option<&str>) -> PreviewHttp {
+    // file xem trước của font Google chưa tải: tên là sha256 của file, nằm ngoài thư viện
+    if let Some(r) = crate::services::gf::serve_preview_font(state, uri, origin) {
+        return r;
+    }
     match service(state) {
         Ok(svc) => handle_font_uri(svc.locator(), uri, origin, &cors()),
         Err(_) => unavailable(),

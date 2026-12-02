@@ -15,6 +15,8 @@ use fontatlas_gfonts::install::{self, InstallError, Installer, Provenance};
 use fontatlas_gfonts::{Family, FileEntry};
 use fontatlas_store::{FaceKey, SourceKind};
 
+use fontatlas_gfonts::preview as gfpreview;
+
 use crate::dto::gf::*;
 use crate::dto::library::FaceKeyDto;
 use crate::dto::tasks::{TaskKind, TaskOutcome, TaskState, TaskUnit};
@@ -45,6 +47,13 @@ pub enum GfError {
     IoFailed(String),
     #[error("cancelled")]
     Cancelled,
+    /// Họ đang được bật: tắt trước rồi mới gỡ bản tải.
+    #[error("active")]
+    Active,
+    #[error("not_downloaded")]
+    NotDownloaded,
+    #[error("bad_token")]
+    BadToken,
 }
 
 impl GfError {
@@ -56,6 +65,9 @@ impl GfError {
             GfError::NotInCatalog => "not_in_catalog",
             GfError::NotWritable(_) => "not_writable",
             GfError::IoFailed(_) | GfError::Cancelled => "io_failed",
+            GfError::Active => "active",
+            GfError::NotDownloaded => "not_downloaded",
+            GfError::BadToken => "bad_token",
         }
     }
 }
@@ -89,11 +101,35 @@ struct Job {
     waiters: Vec<OnDone>,
 }
 
+struct UndoRec {
+    family: String,
+    dir: PathBuf,
+    /// (đường dẫn gốc, đường dẫn trong Thùng rác)
+    moved: Vec<(PathBuf, PathBuf)>,
+}
+
+/// Một font Adobe mà Creative Cloud đã bật (chỉ siêu dữ liệu).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdobeFont {
+    pub postscript_name: String,
+    pub family: String,
+    pub style: String,
+}
+
+pub type AdobeProvider = Box<dyn Fn() -> Vec<AdobeFont> + Send + Sync>;
+
 #[derive(Default)]
 pub struct GfState {
     index: RwLock<Option<Arc<Index>>>,
     jobs: Mutex<HashMap<String, Job>>,
     net: OnceLock<NetConfig>,
+    offline: AtomicBool,
+    undo: Mutex<HashMap<String, UndoRec>>,
+    undo_seq: std::sync::atomic::AtomicU64,
+    /// Một lần xem trước một lúc: tổng đồng thời ≤ 4 dù UI gọi dồn.
+    preview_gate: Mutex<()>,
+    adobe: RwLock<Vec<AdobeFont>>,
+    adobe_provider: OnceLock<AdobeProvider>,
 }
 
 impl GfState {
@@ -104,6 +140,10 @@ impl GfState {
     #[doc(hidden)]
     pub fn use_net(&self, cfg: NetConfig) {
         let _ = self.net.set(cfg);
+    }
+    /// Nối bộ liệt kê Adobe Fonts (CoreText, của 06). Chỉ đặt một lần.
+    pub fn set_adobe_provider(&self, p: AdobeProvider) {
+        let _ = self.adobe_provider.set(p);
     }
 }
 
@@ -173,13 +213,15 @@ pub fn catalog_status(state: &AppState) -> GfCatalogStatusDto {
     GfCatalogStatusDto {
         available: loaded.is_some(),
         repo_commit: loaded.as_ref().map(|(c, _)| c.repo_commit.clone()),
-        fetched_at: loaded.as_ref().map(|(_, m)| m.fetched_at).filter(|t| *t > 0),
+        fetched_at: loaded.as_ref().map(|(_, m)| m.fetched_at.saturating_mul(1000)).filter(|t| *t > 0),
         family_count: loaded.as_ref().map(|(c, _)| c.families.len() as u32).unwrap_or(0),
+        offline: state.gf.offline.load(Ordering::SeqCst),
         enabled: enabled(state),
     }
 }
 
 /// Làm mới danh mục (tối đa một lần/ngày trừ khi `force`). Tắt nguồn trực tuyến → `disabled`, không gọi mạng.
+/// Không kết nối được → vẫn `Ok` với `offline: true` (đang dùng bản cache); lỗi dữ liệu → Err.
 pub fn catalog_refresh(state: &AppState, force: bool) -> Result<GfCatalogStatusDto, GfError> {
     if !enabled(state) {
         return Err(GfError::Disabled);
@@ -189,9 +231,16 @@ pub fn catalog_refresh(state: &AppState, force: bool) -> Result<GfCatalogStatusD
     let r = run_async(async {
         let client = fontatlas_gfonts::http::client(net.local_only).map_err(http_err)?;
         c.refresh(&client, &net.catalog_url, net.local_only, now_secs(), force).await.map_err(refresh_err)
-    })??;
-    if r == Refresh::Updated {
-        *state.gf.index.write().unwrap_or_else(|e| e.into_inner()) = None;
+    })?;
+    match r {
+        Ok(r) => {
+            state.gf.offline.store(false, Ordering::SeqCst);
+            if r == Refresh::Updated {
+                *state.gf.index.write().unwrap_or_else(|e| e.into_inner()) = None;
+            }
+        }
+        Err(GfError::Offline(_)) => state.gf.offline.store(true, Ordering::SeqCst),
+        Err(e) => return Err(e),
     }
     Ok(catalog_status(state))
 }
@@ -214,8 +263,10 @@ fn refresh_err(e: RefreshError) -> GfError {
 
 // ---------- trạng thái từng họ ----------
 
+type Installed = HashMap<String, (PathBuf, Provenance)>;
+
 /// Họ đã tải (đọc `provenance.json` từng thư mục con của thư mục quản lý), khoá theo tên đã chuẩn hoá.
-fn installed(state: &AppState) -> HashMap<String, (PathBuf, Provenance)> {
+fn installed(state: &AppState) -> Installed {
     let mut out = HashMap::new();
     if let Ok(rd) = std::fs::read_dir(managed_dir(state)) {
         for e in rd.flatten() {
@@ -229,8 +280,7 @@ fn installed(state: &AppState) -> HashMap<String, (PathBuf, Provenance)> {
 
 /// Bản đã tải cũ hơn danh mục: file nào của họ đổi sha256 (hoặc mất) so với danh mục hiện tại.
 fn outdated(fam: &Family, p: &Provenance) -> bool {
-    let all = fam.files.iter().chain(fam.license_file.iter());
-    all.into_iter().any(|e| {
+    fam.files.iter().chain(fam.license_file.iter()).any(|e| {
         let name = e.path.rsplit('/').next().unwrap_or_default();
         p.files.iter().find(|f| f.name == name).is_none_or(|f| !f.sha256.eq_ignore_ascii_case(&e.sha256))
     })
@@ -238,6 +288,17 @@ fn outdated(fam: &Family, p: &Provenance) -> bool {
 
 fn files_of(fam: &Family, dir: &Path) -> Vec<String> {
     fam.files.iter().filter_map(|f| f.path.rsplit('/').next().map(|n| dir.join(n).to_string_lossy().into_owned())).collect()
+}
+
+fn faces_of(state: &AppState, fam: &Family, dir: &Path) -> Vec<FaceKey> {
+    let found = state.with_store(|s| Ok(s.faces_at(&files_of(fam, dir), &[])?)).unwrap_or_default();
+    let mut keys: Vec<FaceKey> = Vec::new();
+    for (_, k) in found {
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    keys
 }
 
 fn active_hashes(state: &AppState, keys: &[FaceKey]) -> bool {
@@ -295,15 +356,27 @@ fn local_faces_for(state: &AppState, fam: &Family) -> Vec<GfLocalFaceDto> {
     out
 }
 
-fn family_dto(state: &AppState, fam: &Family, inst: &HashMap<String, (PathBuf, Provenance)>, with_local: bool) -> GfFamilyDto {
+fn category_name(raw: &str) -> String {
+    raw.to_lowercase().replace('_', "-")
+}
+
+fn license_name(raw: &str) -> String {
+    match raw {
+        "APACHE2" => "Apache".into(),
+        other => other.to_string(),
+    }
+}
+
+fn family_dto(state: &AppState, fam: &Family, inst: &Installed, with_local: bool) -> GfFamilyDto {
     let st = match inst.get(&norm(&fam.family)) {
         None => GfStateDto::NotDownloaded,
         Some((dir, p)) => {
             if outdated(fam, p) {
                 GfStateDto::UpdateAvailable
+            } else if active_hashes(state, &faces_of(state, fam, dir)) {
+                GfStateDto::Active
             } else {
-                let keys = state.with_store(|s| Ok(s.faces_at(&files_of(fam, dir), &[])?)).map(|v| v.into_iter().map(|(_, k)| k).collect::<Vec<_>>()).unwrap_or_default();
-                if active_hashes(state, &keys) { GfStateDto::Active } else { GfStateDto::Downloaded }
+                GfStateDto::Downloaded
             }
         }
     };
@@ -311,12 +384,11 @@ fn family_dto(state: &AppState, fam: &Family, inst: &HashMap<String, (PathBuf, P
     let local_copy = with_local && !fam.styles.is_empty() && fam.styles.iter().all(|s| local_faces.iter().any(|l| l.postscript_name == s.post_script_name));
     GfFamilyDto {
         family: fam.family.clone(),
-        category: fam.category.clone(),
+        category: category_name(&fam.category),
         designers: fam.designers.clone(),
-        license: fam.license.clone(),
-        axes: fam.axes.iter().map(|a| GfAxisDto { tag: a.tag.clone(), min: a.min, max: a.max }).collect(),
+        license: license_name(&fam.license),
+        axes: fam.axes.iter().map(|a| a.tag.clone()).collect(),
         subsets: fam.subsets.clone(),
-        vietnamese: fam.vietnamese,
         style_count: fam.styles.len() as u32,
         state: st,
         local_copy,
@@ -324,52 +396,81 @@ fn family_dto(state: &AppState, fam: &Family, inst: &HashMap<String, (PathBuf, P
     }
 }
 
-pub fn catalog_search(state: &AppState, q: &GfQueryDto) -> Result<GfPageDto, GfError> {
+pub fn catalog_search(state: &AppState, q: &GfSearchDto) -> Result<GfSearchPageDto, GfError> {
     let ix = index(state).ok_or(GfError::NotInCatalog)?;
+    let wanted: Vec<String> = q.category.iter().map(|c| c.to_lowercase().replace('_', "-")).collect();
     let query = Query {
-        text: q.text.clone(),
-        category: q.category.clone(),
-        license: q.license.clone(),
+        text: q.query.clone(),
+        category: None,
+        license: q.license.as_ref().map(|l| if l.eq_ignore_ascii_case("apache") { "APACHE2".to_string() } else { l.clone() }),
         subsets: q.subsets.clone(),
         vietnamese: q.vietnamese,
         axes: q.axes.clone(),
     };
-    let hits = ix.search(&query);
+    let mut hits: Vec<usize> = ix.search(&query).into_iter().filter(|&i| wanted.is_empty() || wanted.contains(&category_name(&ix.catalog.families[i].category))).collect();
+    if q.sort.as_deref() == Some("dateAdded") {
+        // mới nhất trước; không có ngày xuống cuối; hoà thì theo tên (hits đã theo tên, sort ổn định)
+        hits.sort_by(|&a, &b| ix.catalog.families[b].date_added.cmp(&ix.catalog.families[a].date_added));
+    }
     let inst = installed(state);
     let limit = q.limit.unwrap_or(100).clamp(1, MAX_PAGE) as usize;
-    // lọc theo trạng thái cần biết trạng thái từng họ; không lọc thì chỉ tính cho trang được trả
-    let items: Vec<GfFamilyDto>;
-    let total: usize;
-    if let Some(want) = q.state {
-        let all: Vec<GfFamilyDto> = hits.iter().map(|&i| family_dto(state, &ix.catalog.families[i], &inst, false)).filter(|d| d.state == want).collect();
-        total = all.len();
-        items = all.into_iter().skip(q.offset as usize).take(limit).collect();
+    let (items, total): (Vec<GfFamilyDto>, usize) = if q.state.is_empty() {
+        (hits.iter().skip(q.offset as usize).take(limit).map(|&i| family_dto(state, &ix.catalog.families[i], &inst, true)).collect(), hits.len())
     } else {
-        total = hits.len();
-        items = hits.iter().skip(q.offset as usize).take(limit).map(|&i| family_dto(state, &ix.catalog.families[i], &inst, true)).collect();
-    }
-    Ok(GfPageDto { total: total as u32, items })
+        // lọc theo trạng thái cần trạng thái từng họ (không tính local cho cả danh mục)
+        let all: Vec<usize> = hits.iter().copied().filter(|&i| q.state.contains(&family_dto(state, &ix.catalog.families[i], &inst, false).state)).collect();
+        let total = all.len();
+        (all.iter().skip(q.offset as usize).take(limit).map(|&i| family_dto(state, &ix.catalog.families[i], &inst, true)).collect(), total)
+    };
+    Ok(GfSearchPageDto { total: total as u32, items })
 }
 
-pub fn family_detail(state: &AppState, name: &str) -> Result<GfFamilyDetailDto, GfError> {
+pub fn family_detail(state: &AppState, name: &str) -> Result<GfDetailDto, GfError> {
     let ix = index(state).ok_or(GfError::NotInCatalog)?;
     let fam = ix.family(name).ok_or(GfError::NotInCatalog)?;
     let inst = installed(state);
     let ver = |file: &str| fam.files.iter().find(|f| f.path == file).and_then(|f| f.version.clone());
-    Ok(GfFamilyDetailDto {
-        family: family_dto(state, fam, &inst, true),
+    let provenance = inst.get(&norm(&fam.family)).and_then(|(_, p)| {
+        let f = p.files.first()?;
+        Some(GfProvenanceDto { repo_commit: p.repo_commit.clone(), url: f.url.clone(), sha256: f.sha256.clone(), date: p.downloaded_at.saturating_mul(1000) })
+    });
+    Ok(GfDetailDto {
+        family: fam.family.clone(),
         styles: fam
             .styles
             .iter()
-            .map(|s| GfStyleDto { style: s.style.clone(), weight: s.weight, post_script_name: s.post_script_name.clone(), full_name: s.full_name.clone(), version: ver(&s.file) })
+            .map(|s| GfStyleDto { name: s.full_name.clone(), weight: s.weight, italic: s.style == "italic", post_script_name: s.post_script_name.clone(), version: ver(&s.file) })
             .collect(),
+        provenance,
         download_bytes: fam.files.iter().chain(fam.license_file.iter()).map(|f: &FileEntry| f.size).sum(),
-        downloaded_commit: inst.get(&norm(&fam.family)).map(|(_, p)| p.repo_commit.clone()),
         catalog_commit: ix.catalog.repo_commit.clone(),
     })
 }
 
-// ---------- tải ----------
+/// Tra họ trong danh mục cache cho một font thiếu (không mạng): PostScript name trước, rồi tên họ. Tắt nguồn → `disabled`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LookupFamily {
+    pub family: String,
+    /// (PostScript name, chuỗi phiên bản của file nếu biết)
+    pub faces: Vec<(String, String)>,
+}
+
+pub fn lookup(state: &AppState, ps: Option<&str>, family: Option<&str>) -> Result<Option<LookupFamily>, GfError> {
+    if !enabled(state) {
+        return Err(GfError::Disabled);
+    }
+    let Some(ix) = index(state) else { return Ok(None) };
+    Ok(ix.lookup_missing(ps, family).map(|f| LookupFamily {
+        family: f.family.clone(),
+        faces: f
+            .styles
+            .iter()
+            .map(|s| (s.post_script_name.clone(), f.files.iter().find(|x| x.path == s.file).and_then(|x| x.version.clone()).unwrap_or_default()))
+            .collect(),
+    }))
+}
+
+// ---------- tải / cập nhật ----------
 
 /// Nguồn `GoogleFonts` của thư mục quản lý hiện tại (tạo khi chưa có).
 fn source_id(state: &AppState, dir: &Path) -> Result<i64, GfError> {
@@ -378,30 +479,37 @@ fn source_id(state: &AppState, dir: &Path) -> Result<i64, GfError> {
         .map_err(|e| GfError::IoFailed(e.code))
 }
 
-/// Lập chỉ mục các file font của họ (không có giấy phép/provenance) và trả face.
-fn index_family(state: &Arc<AppState>, fam: &Family, dir: &Path) -> Result<Vec<FaceKey>, GfError> {
-    let id = source_id(state, dir)?;
-    let exact = files_of(fam, dir);
-    let paths: Vec<PathBuf> = exact.iter().map(PathBuf::from).collect();
-    state.with_store(|s| Ok(s.import_files(id, &paths)?)).map_err(|e| GfError::IoFailed(e.code))?;
+fn bump(state: &Arc<AppState>) {
     let _ = crate::services::preview::bump_generation(state);
     crate::index_bundle::request_rebuild(state, crate::index_bundle::RebuildWhy::ScanIdle);
-    let found = state.with_store(|s| Ok(s.faces_at(&exact, &[])?)).map_err(|e| GfError::IoFailed(e.code))?;
-    let mut keys: Vec<FaceKey> = Vec::new();
-    for (_, k) in found {
-        if !keys.contains(&k) {
-            keys.push(k);
-        }
-    }
+}
+
+/// Lập chỉ mục các file font của họ (không có giấy phép/provenance) và trả face.
+fn index_family(state: &Arc<AppState>, fam: &Family, dir: &Path) -> Result<Vec<FaceKey>, GfError> {
+    let id = source_id(state, dir.parent().unwrap_or(dir))?;
+    let paths: Vec<PathBuf> = files_of(fam, dir).iter().map(PathBuf::from).collect();
+    state.with_store(|s| Ok(s.import_files(id, &paths)?)).map_err(|e| GfError::IoFailed(e.code))?;
+    bump(state);
+    let keys = faces_of(state, fam, dir);
     if keys.is_empty() {
         return Err(GfError::IoFailed("not_indexed".into()));
     }
     Ok(keys)
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct EnsureOpts {
+    /// Bật font ngay sau khi tải (đường kích hoạt hiện có).
+    pub activate: bool,
+    /// Tải tự động do file thiết kế cần (khay ghi chú "auto").
+    pub auto: bool,
+    /// Cập nhật lên bản mới của danh mục (đổi chỗ sau khi kiểm xong, bản cũ vào Thùng rác).
+    pub update: bool,
+}
+
 /// Tải họ `family` (nếu chưa có) rồi lập chỉ mục; gọi `on_done` ở luồng việc khi xong. Trả id việc trong khay.
 /// Đang tải chính họ này thì `on_done` được nối vào lần tải đó (cùng id việc).
-pub fn ensure_family(state: &Arc<AppState>, family: &str, on_done: Option<OnDone>) -> Result<String, GfError> {
+pub fn ensure_family(state: &Arc<AppState>, family: &str, opts: EnsureOpts, on_done: Option<OnDone>) -> Result<String, GfError> {
     if !enabled(state) {
         return Err(GfError::Disabled);
     }
@@ -418,11 +526,15 @@ pub fn ensure_family(state: &Arc<AppState>, family: &str, on_done: Option<OnDone
         }
         let c = cancel.clone();
         let total: u64 = fam.files.iter().chain(fam.license_file.iter()).map(|f| f.size).sum();
-        let spec = TaskSpec::new(TaskKind::OnlineDownload, "task.gfDownload")
+        let mut spec = TaskSpec::new(TaskKind::OnlineDownload, "task.gfDownload")
             .arg("family", fam.family.clone())
+            .group(&format!("gf:{}", fam.family))
             .unit(TaskUnit::Bytes)
             .total(Some(total))
             .cancellable(Arc::new(move || c.store(true, Ordering::SeqCst)));
+        if opts.auto {
+            spec = spec.arg("auto", "1");
+        }
         let id = state.tasks.begin(Some(&format!("gf:{key}")), spec, TaskState::Running);
         jobs.insert(key.clone(), Job { task_id: id.clone(), cancel: cancel.clone(), waiters: on_done.into_iter().collect() });
         id
@@ -430,7 +542,7 @@ pub fn ensure_family(state: &Arc<AppState>, family: &str, on_done: Option<OnDone
     let st = Arc::clone(state);
     let tid = task_id.clone();
     let spawned = std::thread::Builder::new().name("gf-download".into()).spawn(move || {
-        let result = run_download(&st, &fam, &commit, &tid, &cancel);
+        let result = run_download(&st, &fam, &commit, &tid, &cancel, opts);
         let waiters = st.gf.jobs.lock().unwrap_or_else(|e| e.into_inner()).remove(&key).map(|j| j.waiters).unwrap_or_default();
         for w in waiters {
             w(result.clone());
@@ -438,7 +550,7 @@ pub fn ensure_family(state: &Arc<AppState>, family: &str, on_done: Option<OnDone
     });
     if spawned.is_err() {
         let waiters = state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner()).remove(&norm(family)).map(|j| j.waiters).unwrap_or_default();
-        state.tasks.finish(&task_id, TaskOutcome::Failed, Some("task.error.gfDownload"));
+        state.tasks.finish(&task_id, TaskOutcome::Failed, Some(ERR_KEY));
         for w in waiters {
             w(Err(GfError::IoFailed("thread".into())));
         }
@@ -447,9 +559,12 @@ pub fn ensure_family(state: &Arc<AppState>, family: &str, on_done: Option<OnDone
     Ok(task_id)
 }
 
-fn run_download(state: &Arc<AppState>, fam: &Family, commit: &str, task_id: &str, cancel: &AtomicBool) -> Result<Vec<FaceKey>, GfError> {
-    let task = TaskGuard::new(&state.tasks, task_id.to_string(), "task.error.gfDownload");
-    let r = download_and_index(state, fam, commit, &task, cancel);
+/// Khoá lỗi của việc tải trong khay (chuỗi do 05 cung cấp).
+const ERR_KEY: &str = "on.err.download";
+
+fn run_download(state: &Arc<AppState>, fam: &Family, commit: &str, task_id: &str, cancel: &AtomicBool, opts: EnsureOpts) -> Result<Vec<FaceKey>, GfError> {
+    let task = TaskGuard::new(&state.tasks, task_id.to_string(), ERR_KEY);
+    let r = download_and_index(state, fam, commit, &task, cancel, opts);
     task.end(match &r {
         Ok(_) => TaskOutcome::Done,
         Err(GfError::Cancelled) => TaskOutcome::Cancelled,
@@ -458,22 +573,109 @@ fn run_download(state: &Arc<AppState>, fam: &Family, commit: &str, task_id: &str
     r
 }
 
-fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &TaskGuard, cancel: &AtomicBool) -> Result<Vec<FaceKey>, GfError> {
+fn dtos(keys: &[FaceKey]) -> Vec<FaceKeyDto> {
+    keys.iter().map(FaceKeyDto::from).collect()
+}
+
+fn activate_keys(state: &Arc<AppState>, keys: &[FaceKey]) {
+    // lỗi/xung đột kích hoạt không làm hỏng việc tải: font đã nằm trong thư viện, người dùng bật lại được
+    if let Err(e) = crate::services::activation::activate(state, &dtos(keys), None, false, &mut |_| {}) {
+        log::warn!("kích hoạt font vừa tải lỗi: {}", e.code);
+    }
+}
+
+fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &TaskGuard, cancel: &AtomicBool, opts: EnsureOpts) -> Result<Vec<FaceKey>, GfError> {
     let managed = managed_dir(state);
     let target = managed.join(install::dir_name(&fam.family)?);
+    let existing = install::read_provenance(&target);
     // đã có đủ file khớp danh mục: không tải lại, chỉ bảo đảm đã vào chỉ mục
-    if let Some(p) = install::read_provenance(&target)
-        && !outdated(fam, &p)
+    if let Some(p) = &existing
+        && !outdated(fam, p)
         && files_of(fam, &target).iter().all(|f| Path::new(f).is_file())
     {
-        return index_family(state, fam, &target);
+        let keys = index_family(state, fam, &target)?;
+        if opts.activate {
+            activate_keys(state, &keys);
+        }
+        return Ok(keys);
     }
     let net = state.gf.net().clone();
     let installer = Installer { client: fontatlas_gfonts::http::client(net.local_only).map_err(http_err)?, raw_base: net.raw_base.clone(), local_only: net.local_only };
     let tid = task.id.clone();
     let staged = run_async(installer.download(fam, commit, &managed, now_secs(), &|d, t| state.tasks.progress(&tid, d, Some(t)), cancel))??;
-    let dir = install::commit(staged, &managed)?;
-    index_family(state, fam, &dir)
+    let (keys, was_active) = if target.exists() {
+        // cập nhật: tắt bản cũ (nếu đang bật), đổi chỗ, bản cũ vào Thùng rác
+        let old_keys = existing.as_ref().map(|_| old_faces(state, &target)).unwrap_or_default();
+        let was_active = active_hashes(state, &old_keys);
+        if was_active && let Err(e) = crate::services::activation::deactivate_quiet(state, &dtos(&old_keys), false) {
+            let _ = std::fs::remove_dir_all(&staged.dir);
+            return Err(GfError::IoFailed(e.code));
+        }
+        swap_in(state, &managed, &target, staged)?;
+        let id = source_id(state, &managed)?;
+        state.with_store(|s| Ok(s.rescan_source(id)?)).map_err(|e| GfError::IoFailed(e.code))?;
+        bump(state);
+        let keys = faces_of(state, fam, &target);
+        if keys.is_empty() {
+            return Err(GfError::IoFailed("not_indexed".into()));
+        }
+        (keys, was_active)
+    } else {
+        install::commit(staged, &managed)?;
+        (index_family(state, fam, &target)?, false)
+    };
+    if opts.activate || was_active {
+        activate_keys(state, &keys);
+    }
+    Ok(keys)
+}
+
+/// Face của bản đã tải (đọc theo mọi file font trong thư mục, không cần danh mục cũ).
+fn old_faces(state: &AppState, dir: &Path) -> Vec<FaceKey> {
+    let files: Vec<String> = std::fs::read_dir(dir)
+        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("ttf") || x.eq_ignore_ascii_case("otf"))).map(|p| p.to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    let mut keys: Vec<FaceKey> = Vec::new();
+    for (_, k) in state.with_store(|s| Ok(s.faces_at(&files, &[])?)).unwrap_or_default() {
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    keys
+}
+
+/// Đổi thư mục họ cũ bằng bản mới đã kiểm; bản cũ vào Thùng rác từng file (không xoá vĩnh viễn).
+fn swap_in(state: &AppState, managed: &Path, target: &Path, staged: install::Staged) -> Result<(), GfError> {
+    let n = state.gf.undo_seq.fetch_add(1, Ordering::SeqCst);
+    let bak = managed.join(format!(".old-{}-{n}", std::process::id()));
+    std::fs::rename(target, &bak).map_err(|e| GfError::IoFailed(e.to_string()))?;
+    if let Err(e) = std::fs::rename(&staged.dir, target) {
+        let _ = std::fs::rename(&bak, target);
+        let _ = std::fs::remove_dir_all(&staged.dir);
+        return Err(GfError::IoFailed(e.to_string()));
+    }
+    trash_dir_files(&bak);
+    Ok(())
+}
+
+/// Từng file vào Thùng rác rồi bỏ thư mục rỗng. Hệ điều hành chưa hỗ trợ Thùng rác: giữ nguyên thư mục ẩn (không xoá).
+fn trash_dir_files(dir: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let mut moved = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            if e.path().is_file()
+                && let Ok(t) = crate::trash::trash_item(&e.path())
+            {
+                moved.push((e.path(), t));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir(dir);
+    moved
+}
+
+pub fn gf_download(state: &Arc<AppState>, family: &str, activate: bool, auto: bool) -> Result<String, GfError> {
+    ensure_family(state, family, EnsureOpts { activate, auto, update: false }, None)
 }
 
 /// Hủy việc tải đang chạy của họ (nếu có).
@@ -487,13 +689,366 @@ pub fn cancel_family(state: &AppState, family: &str) -> bool {
     }
 }
 
-/// Dọn thư mục tạm bỏ lại lần chạy trước (gọi một lần lúc khởi động, trước mọi lần tải).
-pub fn sweep(state: &AppState) {
+pub fn updates_list(state: &AppState) -> Result<Vec<GfUpdateDto>, GfError> {
+    let ix = index(state).ok_or(GfError::NotInCatalog)?;
+    let inst = installed(state);
+    let mut out: Vec<GfUpdateDto> = ix
+        .catalog
+        .families
+        .iter()
+        .filter_map(|f| inst.get(&norm(&f.family)).filter(|(_, p)| outdated(f, p)).map(|(_, p)| GfUpdateDto { family: f.family.clone(), from_commit: p.repo_commit.clone(), to_commit: ix.catalog.repo_commit.clone() }))
+        .collect();
+    out.sort_by(|a, b| a.family.cmp(&b.family));
+    Ok(out)
+}
+
+pub fn update_family(state: &Arc<AppState>, family: &str) -> Result<String, GfError> {
+    let ix = index(state).ok_or(GfError::NotInCatalog)?;
+    let fam = ix.family(family).ok_or(GfError::NotInCatalog)?;
+    let inst = installed(state);
+    match inst.get(&norm(&fam.family)) {
+        None => Err(GfError::NotDownloaded),
+        Some((_, p)) if !outdated(fam, p) => Err(GfError::NotDownloaded),
+        Some(_) => ensure_family(state, family, EnsureOpts { update: true, ..Default::default() }, None),
+    }
+}
+
+// ---------- tắt, gỡ bản tải, hoàn tác ----------
+
+pub fn deactivate_family(state: &AppState, family: &str) -> Result<(), GfError> {
+    let ix = index(state).ok_or(GfError::NotInCatalog)?;
+    let fam = ix.family(family).ok_or(GfError::NotInCatalog)?;
+    let inst = installed(state);
+    let (dir, _) = inst.get(&norm(&fam.family)).ok_or(GfError::NotDownloaded)?;
+    let keys = old_faces(state, dir);
+    if keys.is_empty() {
+        return Ok(());
+    }
+    crate::services::activation::deactivate_quiet(state, &dtos(&keys), false).map(|_| ()).map_err(|e| GfError::IoFailed(e.code))
+}
+
+/// Chuyển file của họ vào Thùng rác (cần đã tắt). Trả số file và token hoàn tác.
+pub fn remove_download(state: &Arc<AppState>, family: &str) -> Result<GfRemoveDto, GfError> {
+    let inst = installed(state);
+    let (dir, p) = inst.get(&norm(family)).ok_or(GfError::NotDownloaded)?.clone();
+    if state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&norm(family)) {
+        return Err(GfError::IoFailed("busy".into()));
+    }
+    if active_hashes(state, &old_faces(state, &dir)) {
+        return Err(GfError::Active);
+    }
+    let moved = trash_dir_files(&dir);
+    if moved.is_empty() {
+        return Err(GfError::IoFailed("trash_failed".into()));
+    }
+    sync_managed_sources(state);
+    bump(state);
+    let n = state.gf.undo_seq.fetch_add(1, Ordering::SeqCst);
+    let token = blake3::hash(format!("{}-{n}-{}", std::process::id(), now_secs()).as_bytes()).to_hex().to_string();
+    let count = moved.len() as u32;
+    state.gf.undo.lock().unwrap_or_else(|e| e.into_inner()).insert(token.clone(), UndoRec { family: p.family, dir, moved });
+    Ok(GfRemoveDto { trashed: count, undo_token: token })
+}
+
+pub fn undo_remove(state: &Arc<AppState>, token: &str) -> Result<(), GfError> {
+    let rec = state.gf.undo.lock().unwrap_or_else(|e| e.into_inner()).remove(token).ok_or(GfError::BadToken)?;
+    std::fs::create_dir_all(&rec.dir).map_err(|e| GfError::NotWritable(e.to_string()))?;
+    let mut failed = false;
+    for (orig, trashed) in &rec.moved {
+        if orig.exists() || std::fs::rename(trashed, orig).is_err() {
+            failed = true;
+        }
+    }
+    sync_managed_sources(state);
+    bump(state);
+    if failed {
+        return Err(GfError::IoFailed(format!("restore_incomplete: {}", rec.family)));
+    }
+    Ok(())
+}
+
+/// Đồng bộ cờ missing của mọi nguồn GoogleFonts với đĩa (stat, không đọc nội dung).
+pub fn sync_managed_sources(state: &AppState) {
+    let ids: Vec<i64> = state.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::GoogleFonts).map(|s| s.id).collect())).unwrap_or_default();
+    for id in ids {
+        if let Err(e) = state.with_store(|s| Ok(s.refresh_file_source(id)?)) {
+            log::warn!("đồng bộ thư mục tải về lỗi: {}", e.message);
+        }
+    }
+}
+
+// ---------- xem trước ----------
+
+fn preview_dir(state: &AppState) -> PathBuf {
+    state.dirs.cache.join("gf-preview")
+}
+
+/// Tải file Regular của các họ vào cache xem trước (tối đa 4 một lúc). Họ không có trong danh mục → `url` rỗng.
+pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPreviewDto>, GfError> {
+    if !enabled(state) {
+        return Err(GfError::Disabled);
+    }
+    let ix = index(state).ok_or(GfError::NotInCatalog)?;
+    let net = state.gf.net().clone();
+    let dir = preview_dir(state);
+    let picks: Vec<(String, Option<FileEntry>)> = families.iter().take(64).map(|n| (n.clone(), ix.family(n).and_then(gfpreview::pick_regular).cloned())).collect();
+    let items: Vec<FileEntry> = picks.iter().filter_map(|(_, e)| e.clone()).collect();
+    let commit = ix.catalog.repo_commit.clone();
+    let _gate = state.gf.preview_gate.lock().unwrap_or_else(|e| e.into_inner());
+    let results = run_async(async {
+        let client = fontatlas_gfonts::http::client(net.local_only).map_err(http_err)?;
+        Ok::<_, GfError>(gfpreview::fetch_many(&client, &net.raw_base, net.local_only, &commit, items, &dir).await)
+    })??;
+    gfpreview::prune(&dir, gfpreview::MAX_CACHE_BYTES);
+    let mut it = results.into_iter();
+    Ok(picks
+        .into_iter()
+        .map(|(family, e)| {
+            let url = match e {
+                Some(e) => match it.next() {
+                    Some(Ok(_)) => format!("{}_0.font", e.sha256.to_lowercase()),
+                    _ => String::new(),
+                },
+                None => String::new(),
+            };
+            GfPreviewDto { family, url }
+        })
+        .collect())
+}
+
+/// `fontatlas-font://…/<sha256>_0.font` của file xem trước (không phải font trong thư viện). `None` = không phải file xem trước.
+pub fn serve_preview_font(state: &AppState, uri: &str, origin: Option<&str>) -> Option<fontatlas_preview::PreviewHttp> {
+    let (hash, _) = fontatlas_preview::parse_font_uri(uri).ok()?;
+    let path = preview_dir(state).join(format!("{hash}.ttf"));
+    let bytes = std::fs::read(path).ok()?;
+    Some(fontatlas_preview::PreviewHttp {
+        status: 200,
+        content_type: "font/ttf",
+        cache_control: "private, max-age=86400",
+        allow_origin: crate::services::preview::cors().allow(origin),
+        vary: "Origin",
+        body: bytes,
+    })
+}
+
+pub fn preview_cache_clear(state: &AppState) {
+    gfpreview::clear(&preview_dir(state));
+}
+
+/// Dọn thư mục tạm bỏ lại lần chạy trước và đồng bộ cờ missing của thư mục tải về (gọi lúc khởi động, không mạng).
+pub fn on_boot(state: &AppState) {
     install::sweep_staging(&managed_dir(state));
+    if let Ok(rd) = std::fs::read_dir(managed_dir(state)) {
+        for e in rd.flatten() {
+            if e.file_name().to_string_lossy().starts_with(".old-") && e.path().is_dir() {
+                // lần cập nhật dở: bản cũ chưa kịp vào Thùng rác → thử lại
+                trash_dir_files(&e.path());
+            }
+        }
+    }
+    sync_managed_sources(state);
 }
 
-pub fn gf_download(state: &Arc<AppState>, family: &str) -> Result<GfDownloadDto, CmdError> {
-    Ok(GfDownloadDto { task_id: ensure_family(state, family, None)? })
+// ---------- Adobe Fonts (chỉ đọc) ----------
+
+/// Thay danh sách Adobe Fonts bằng kết quả liệt kê mới (nguồn sự thật: Creative Cloud bật/gỡ bất cứ lúc nào).
+pub fn adobe_set(state: &AppState, fonts: Vec<AdobeFont>) {
+    *state.gf.adobe.write().unwrap_or_else(|e| e.into_inner()) = fonts;
 }
 
-// lệnh khay hủy dùng `TaskHub::cancel` (đã nối vào cờ hủy ở `ensure_family`)
+/// Liệt kê lại qua bộ liệt kê đã nối (không có thì giữ nguyên). Không đọc/băm/chép file nào.
+pub fn adobe_refresh(state: &AppState) {
+    if let Some(p) = state.gf.adobe_provider.get() {
+        adobe_set(state, p());
+    }
+}
+
+pub fn adobe_list(state: &AppState) -> Vec<AdobeFamilyDto> {
+    let mut map: std::collections::BTreeMap<String, Vec<AdobeStyleDto>> = std::collections::BTreeMap::new();
+    for f in state.gf.adobe.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        map.entry(f.family.clone()).or_default().push(AdobeStyleDto { post_script_name: f.postscript_name.clone(), style: f.style.clone() });
+    }
+    map.into_iter().map(|(family, mut styles)| {
+        styles.sort_by(|a, b| a.post_script_name.cmp(&b.post_script_name));
+        AdobeFamilyDto { family, styles }
+    }).collect()
+}
+
+// ---------- thư mục quản lý ----------
+
+pub fn managed_folder(state: &AppState) -> GfFolderDto {
+    let dir = managed_dir(state);
+    GfFolderDto { writable: dir_writable(&dir), size_bytes: dir_size(&dir), path: dir.to_string_lossy().into_owned() }
+}
+
+fn dir_size(p: &Path) -> u64 {
+    let mut n = 0;
+    if let Ok(rd) = std::fs::read_dir(p) {
+        for e in rd.flatten() {
+            match e.metadata() {
+                Ok(m) if m.is_dir() => n += dir_size(&e.path()),
+                Ok(m) => n += m.len(),
+                Err(_) => {}
+            }
+        }
+    }
+    n
+}
+
+/// Ghi thử một file tạm (tạo thư mục nếu chưa có). Không đụng gì khác.
+fn dir_writable(p: &Path) -> bool {
+    if std::fs::create_dir_all(p).is_err() {
+        return false;
+    }
+    let probe = p.join(format!(".fa-write-test-{}", std::process::id()));
+    let ok = std::fs::write(&probe, b"x").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
+}
+
+// ---------- đổi thư mục quản lý ----------
+
+fn same_volume(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        matches!((std::fs::metadata(a), std::fs::metadata(b)), (Ok(x), Ok(y)) if x.dev() == y.dev())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (a, b);
+        false
+    }
+}
+
+/// Đổi thư mục tải về. `move_existing`: chuyển các họ đã tải sang thư mục mới (cùng ổ: rename; khác ổ: chép + kiểm sha256 rồi
+/// mới xoá bản gốc), rồi đăng ký lại. Không chuyển: các bản đã tải ở lại chỗ cũ và rời khỏi thư viện (file không bị đụng).
+/// Font đang bật được tắt trước và bật lại sau. Trả id việc trong khay.
+pub fn managed_folder_change(state: &Arc<AppState>, new_path: &str, move_existing: bool) -> Result<String, GfError> {
+    let new = PathBuf::from(new_path.trim());
+    let old = managed_dir(state);
+    if !new.is_absolute() {
+        return Err(GfError::NotWritable("not_absolute".into()));
+    }
+    if new == old {
+        return Ok(String::new());
+    }
+    if new.starts_with(&old) || old.starts_with(&new) {
+        return Err(GfError::NotWritable("nested".into()));
+    }
+    if !dir_writable(&new) {
+        return Err(GfError::NotWritable("not_writable".into()));
+    }
+    if !state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
+        return Err(GfError::IoFailed("busy".into()));
+    }
+    // một lần đổi một lúc, chiếm khoá việc bằng một "job" giả
+    let key = "\u{0}folder".to_string();
+    let total: u64 = installed(state).values().map(|(_, p)| p.files.iter().map(|f| f.size).sum::<u64>()).sum();
+    let spec = TaskSpec::new(TaskKind::OnlineDownload, "task.gfMove").group("gf:folder").unit(TaskUnit::Bytes).total(Some(total));
+    let id = {
+        let mut jobs = state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner());
+        if jobs.contains_key(&key) {
+            return Err(GfError::IoFailed("busy".into()));
+        }
+        let id = state.tasks.begin(Some("gf:folder"), spec, TaskState::Running);
+        jobs.insert(key.clone(), Job { task_id: id.clone(), cancel: Arc::new(AtomicBool::new(false)), waiters: Vec::new() });
+        id
+    };
+    let st = Arc::clone(state);
+    let tid = id.clone();
+    let spawned = std::thread::Builder::new().name("gf-move".into()).spawn(move || {
+        let task = TaskGuard::new(&st.tasks, tid, ERR_KEY);
+        let r = do_folder_change(&st, &old, &new, move_existing, &task);
+        task.end(if r.is_ok() { TaskOutcome::Done } else { TaskOutcome::Failed });
+        st.gf.jobs.lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
+        if let Err(e) = r {
+            log::warn!("đổi thư mục tải về lỗi: {}", e.code());
+        }
+    });
+    if spawned.is_err() {
+        state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner()).remove("\u{0}folder");
+        state.tasks.finish(&id, TaskOutcome::Failed, Some(ERR_KEY));
+        return Err(GfError::IoFailed("thread".into()));
+    }
+    Ok(id)
+}
+
+fn do_folder_change(state: &Arc<AppState>, old: &Path, new: &Path, move_existing: bool, task: &TaskGuard) -> Result<(), GfError> {
+    let inst = installed(state);
+    // tắt các họ đang bật (nhớ để bật lại)
+    let mut reactivate: Vec<(String, Vec<FaceKey>)> = Vec::new();
+    if move_existing {
+        for (_, (dir, p)) in inst.iter() {
+            let keys = old_faces(state, dir);
+            if active_hashes(state, &keys) {
+                crate::services::activation::deactivate_quiet(state, &dtos(&keys), false).map_err(|e| GfError::IoFailed(e.code))?;
+                reactivate.push((p.family.clone(), keys));
+            }
+        }
+    }
+    // pha A: đưa các họ sang chỗ mới (chưa đụng bản gốc nếu phải chép)
+    let mut done: Vec<(PathBuf, PathBuf, bool)> = Vec::new(); // (cũ, mới, đã chép)
+    let mut moved_bytes = 0u64;
+    let phase_a = (|| -> Result<(), GfError> {
+        if !move_existing {
+            return Ok(());
+        }
+        for (dir, p) in inst.values() {
+            let dst = new.join(dir.file_name().unwrap_or_default());
+            if dst.exists() {
+                return Err(GfError::IoFailed("exists".into()));
+            }
+            if same_volume(dir, new) {
+                std::fs::rename(dir, &dst).map_err(|e| GfError::IoFailed(e.to_string()))?;
+                done.push((dir.clone(), dst, false));
+            } else {
+                install::copy_verified(dir, &dst, p)?;
+                done.push((dir.clone(), dst, true));
+            }
+            moved_bytes += p.files.iter().map(|f| f.size).sum::<u64>();
+            task.progress(moved_bytes, None);
+        }
+        Ok(())
+    })();
+    if let Err(e) = phase_a {
+        for (from, to, copied) in done.iter().rev() {
+            if *copied {
+                let _ = std::fs::remove_dir_all(to);
+            } else {
+                let _ = std::fs::rename(to, from);
+            }
+        }
+        for (_, keys) in &reactivate {
+            activate_keys(state, keys);
+        }
+        return Err(e);
+    }
+    // pha B: đổi cài đặt, đăng ký lại, bỏ bản gốc đã chép
+    let old_id = state.with_user(|u| Ok(u.sources()?.into_iter().find(|s| s.kind == SourceKind::GoogleFonts && s.path.as_deref().map(Path::new) == Some(old)).map(|s| s.id))).ok().flatten();
+    state.with_user(|u| Ok(u.set_setting(SETTING_MANAGED_DIR, &new.to_string_lossy())?)).map_err(|e| GfError::IoFailed(e.code))?;
+    let new_id = source_id(state, new)?;
+    if let Some(ix) = index(state) {
+        let moved = installed(state);
+        for fam in &ix.catalog.families {
+            if let Some((dir, _)) = moved.get(&norm(&fam.family)) {
+                let paths: Vec<PathBuf> = files_of(fam, dir).iter().map(PathBuf::from).collect();
+                let _ = state.with_store(|s| Ok(s.import_files(new_id, &paths)?));
+            }
+        }
+    }
+    if let Some(id) = old_id {
+        crate::services::sources::remove_source(state, id).map_err(|e| GfError::IoFailed(e.code))?;
+    }
+    for (from, _, copied) in &done {
+        if *copied {
+            let _ = std::fs::remove_dir_all(from);
+        }
+    }
+    bump(state);
+    // bật lại: face theo đường mới (hash không đổi nên khoá cũ vẫn đúng)
+    for (_, keys) in &reactivate {
+        activate_keys(state, keys);
+    }
+    Ok(())
+}

@@ -77,6 +77,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'task.resolveDuplicates.cancelConfirm': 'Cancel resolving duplicates? What’s done stays, and can be undone.',
   'task.error.resolveDuplicates': 'Resolving duplicates was interrupted; what was already done is kept.',
   'task.cloudDownload': 'Downloading from cloud “{source}”',
+  'task.gfMove': 'Moving Google Fonts downloads to the new folder',
   'task.gfDownload': 'Downloading “{family}” from Google Fonts',
   'task.error.gfDownload': 'The Google Fonts download didn’t finish; nothing partial was kept.',
   'task.error.cloudDownload': 'The cloud download didn’t finish; fonts already downloaded are kept.',

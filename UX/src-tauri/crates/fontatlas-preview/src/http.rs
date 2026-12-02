@@ -24,7 +24,7 @@ impl CorsPolicy {
         self.allowed.push(origin.to_string());
         self
     }
-    fn allow(&self, origin: Option<&str>) -> Option<String> {
+    pub fn allow(&self, origin: Option<&str>) -> Option<String> {
         origin.filter(|o| self.allowed.iter().any(|a| a == o)).map(String::from)
     }
 }

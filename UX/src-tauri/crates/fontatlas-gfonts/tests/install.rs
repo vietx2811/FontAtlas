@@ -60,7 +60,7 @@ fn family(files: &Files) -> Family {
     m.insert("ofl/inter/Inter[opsz,wght].ttf".into(), reg.clone());
     m.insert("ofl/inter/Inter-Italic[opsz,wght].ttf".into(), ita.clone());
     m.insert("ofl/inter/OFL.txt".into(), lic.clone());
-    let fe = |p: &str, b: &[u8]| FileEntry { path: p.into(), sha256: sha(b), size: b.len() as u64, version: Some("Version 4.001".into()) };
+    let fe = |p: &str, b: &[u8]| FileEntry { path: p.into(), sha256: sha(b), size: b.len() as u64, version: Some("Version 4.001".into()), blob_id: None };
     Family {
         family: "Inter".into(),
         dir: "ofl/inter".into(),
@@ -190,4 +190,59 @@ fn unsafe_family_and_file_names_are_refused_and_staging_is_swept() {
     std::fs::create_dir(managed.path().join("Keep")).unwrap();
     install::sweep_staging(managed.path());
     assert_eq!(entries(managed.path()), ["Keep"]);
+}
+
+#[test]
+fn preview_fetches_regular_into_a_sha_named_cache_with_lru_prune() {
+    use fontatlas_gfonts::preview;
+    let files: Files = Arc::default();
+    let mut fam = family(&files);
+    // thêm style đậm: Regular phải được chọn
+    fam.styles.push(Style { style: "normal".into(), weight: 700, post_script_name: "Inter-Bold".into(), full_name: "Inter Bold".into(), file: "ofl/inter/Inter-Italic[opsz,wght].ttf".into() });
+    let e = preview::pick_regular(&fam).unwrap().clone();
+    assert_eq!(e.path, "ofl/inter/Inter[opsz,wght].ttf");
+    let (base, seen) = serve(files);
+    let dir = tempfile::tempdir().unwrap();
+    let ins = installer(&base);
+    let r = rt().block_on(preview::fetch_many(&ins.client, &base, true, COMMIT, vec![e.clone(), fam.files[1].clone()], dir.path()));
+    let p = r[0].as_ref().unwrap();
+    assert_eq!(p.file_name().unwrap().to_string_lossy(), preview::cache_name(&e));
+    assert_eq!(std::fs::read(p).unwrap(), b"regular-bytes");
+    assert!(r[1].is_ok());
+    // lần hai dùng cache, không gọi lại server
+    let n = seen.lock().unwrap().len();
+    rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &e, dir.path())).unwrap();
+    assert_eq!(seen.lock().unwrap().len(), n);
+    // sai sha: không ghi file
+    let mut bad = e.clone();
+    bad.sha256 = "0".repeat(64);
+    assert!(rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &bad, dir.path())).is_err());
+    assert!(!preview::cached_path(dir.path(), &bad).exists());
+    // prune: giữ ≤ 13 byte → chỉ còn file mới dùng nhất
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &e, dir.path())).unwrap();
+    preview::prune(dir.path(), 13);
+    assert_eq!(entries(dir.path()), [preview::cache_name(&e)]);
+    preview::clear(dir.path());
+    assert!(entries(dir.path()).is_empty());
+}
+
+#[test]
+fn copy_verified_checks_provenance_and_cleans_up_on_mismatch() {
+    let files: Files = Arc::default();
+    let fam = family(&files);
+    let (base, _) = serve(files);
+    let managed = tempfile::tempdir().unwrap();
+    let staged = rt().block_on(installer(&base).download(&fam, COMMIT, managed.path(), 1, &|_, _| {}, &AtomicBool::new(false))).unwrap();
+    let dir = install::commit(staged, managed.path()).unwrap();
+    let prov = install::read_provenance(&dir).unwrap();
+    assert!(install::verify_dir(&dir, &prov));
+    let other = tempfile::tempdir().unwrap();
+    install::copy_verified(&dir, &other.path().join("Inter"), &prov).unwrap();
+    assert!(install::verify_dir(&other.path().join("Inter"), &prov));
+    // bản gốc hỏng 1 byte → chép xong kiểm lại sai → không để bản chép dở
+    std::fs::write(dir.join("Inter[opsz,wght].ttf"), b"tampered-byte").unwrap();
+    let e = install::copy_verified(&dir, &other.path().join("Inter2"), &prov).unwrap_err();
+    assert_eq!(e.code(), "sha_mismatch");
+    assert!(!other.path().join("Inter2").exists());
 }

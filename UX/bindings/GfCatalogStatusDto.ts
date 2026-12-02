@@ -6,9 +6,13 @@ export type GfCatalogStatusDto = {
  */
 available: boolean, repoCommit: string | null, 
 /**
- * Unix giây của lần hỏi máy chủ thành công gần nhất.
+ * Epoch ms lần hỏi máy chủ thành công gần nhất.
  */
 fetchedAt: number | null, familyCount: number, 
+/**
+ * Lần làm mới gần nhất không kết nối được (đang dùng bản cache).
+ */
+offline: boolean, 
 /**
  * Cài đặt "Dùng nguồn trực tuyến".
  */

@@ -60,7 +60,7 @@ fn catalog(n: usize) -> Catalog {
         subsets: if vi { vec!["latin".into(), "vietnamese".into()] } else { vec!["latin".into()] },
         vietnamese: vi,
         styles: vec![Style { style: "normal".into(), weight: 400, post_script_name: ps.into(), full_name: name.into(), file: "f.ttf".into() }],
-        files: vec![FileEntry { path: "f.ttf".into(), sha256: "0".repeat(64), size: 1, version: Some("Version 1.000".into()) }],
+        files: vec![FileEntry { path: "f.ttf".into(), sha256: "0".repeat(64), size: 1, version: Some("Version 1.000".into()), blob_id: None }],
         license_file: None,
     };
     let mut families = vec![fam("Inter", "Inter-Regular", "SANS_SERIF", true, &["wght"]), fam("Open Sans", "OpenSans-Regular", "SANS_SERIF", true, &[]), fam("Lobster", "Lobster-Regular", "DISPLAY", false, &[])];
