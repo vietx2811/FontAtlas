@@ -109,3 +109,33 @@ Giả lập thật, không cần cờ giả: tạo ảnh đĩa nhỏ trong thư 
 3. 05 xong UI Sidebar/Settings/khay → các ca G.
 4. Harness: mở rộng `tools/online-sources-qa/` thành `tools/library-qa/` (tạo thư mục fixture, `check_library.py`, GUI driver theo mẫu `gui/run12.py`).
 **Xin 02**: (a) điểm tiêm đọc dung lượng trống cho test R (7e); (b) tên khoá `ui.qa` hoặc lệnh Tauri để kiểm hàng đợi `LibraryCopy` (đếm, trạng thái); (c) cờ debug chỉ định `FONTATLAS_LIBRARY_DIR` để QA đặt Library khi cài mới.
+
+## Bổ sung cho lượt chính thức (Lead 2026-12-02)
+## LB-10 Sao lưu dữ liệu
+| # | Bước | Đạt khi | Mức |
+|---|---|---|---|
+| 10a | Tạo bản sao lưu vào thư mục tạm | file/thư mục sao lưu đủ DB người dùng + cài đặt; **không** chứa font (Library nằm ngoài) hoặc ghi rõ cái gì có/không; không đụng dữ liệu đang chạy | R,G |
+| 10b | Khôi phục vào `FONTATLAS_DATA_DIR` mới | yêu thích/bộ sưu tập/Case/cài đặt trở lại; nguồn Library vẫn một; font Library còn nguyên (hash) | R,G |
+| 10c | Khôi phục khi Library đã mất / đổi chỗ | báo rõ, không crash; font không còn thì hiện trạng thái thiếu, không tạo Library rỗng đè | G |
+| 10d | Sao lưu rồi khôi phục không đổi số liệu (số font, yêu thích) | trước = sau | R |
+
+## LB-11 Nhận (adopt) Organized Library + Onboarding mới
+| # | Bước | Đạt khi | Mức |
+|---|---|---|---|
+| 11a | Dữ liệu cũ có Organized root: mở bản mới | được đề nghị làm vị trí Library; chấp nhận → dùng tại chỗ, không chép lại, file giữ nguyên inode; từ chối → Library mặc định, Organized giữ nguyên | R,G |
+| 11b | Onboarding lần đầu: bước Library | giải thích ngắn (vi+en), mặc định `<data>/Library`, đổi được trước khi tạo; cảnh báo cloud nếu chọn chỗ trong iCloud/Dropbox | G |
+| 11c | Onboarding: thả thư mục/ font mẫu vào | hỏi Theo dõi / Chép; xong Sidebar có Library đầu tiên | G |
+
+## LB-12 Kéo thả Finder thật + UI
+| # | Bước | Đạt khi | Mức |
+|---|---|---|---|
+| 12a | Kéo file font từ Finder (thư mục tạm) vào cửa sổ app (computer-use, nếu được cấp) | như 3a–3c qua UI thật; thẻ hiện "đang chép" rồi "trong Library" | G |
+| 12b | UI: Sidebar thứ tự Library → Online Sources → Watched; dòng watched "n chưa vào Library" + nút Đồng bộ; Settings → Library (vị trí, Move…, tự đồng bộ từng thư mục); dấu "!" khi chưa vào Library; khay (tạm dừng/huỷ, đếm + byte) | đúng như spec, vi+en, tooltip thuật ngữ, ảnh cửa sổ thật (`screencapture -l`) | G |
+| 12c | Duplicates: bản trong watched = bản Library hiện "đã đồng bộ", không đề nghị xoá bản Library cuối | như 4i qua UI | G |
+
+## LB-13 Chuyển Library khác ổ khi có font đang bật
+| # | Bước | Đạt khi | Mức |
+|---|---|---|---|
+| 13a | Bật 3 font (từ Library), Move sang ảnh đĩa khác ổ (hdiutil, thư mục tạm hệ thống) | chép-kiểm-xác minh, bản cũ vào Thùng rác giả; font đang bật vẫn bật với đường dẫn mới (CoreText), không bật lại thừa | G,C |
+| 13b | Ổ đích đầy giữa chừng | dừng sạch, Library cũ nguyên vẹn và vẫn là nguồn, không file dở ở đích | G |
+| 13c | Kill giữa lúc Move khác ổ | mở lại nhất quán, mọi font ở đúng một nơi, font bật còn dùng được | G |
