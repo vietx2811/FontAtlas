@@ -10,7 +10,7 @@ use std::process::Command;
 use fontatlas_gfonts::Catalog;
 use fontatlas_gfonts::build::{BuildOptions, build, check_publishable};
 
-const USAGE: &str = "usage: gf-catalog --repo DIR --out FILE.json.gz [--commit SHA] [--strict] [--previous OLD.json.gz [--max-shrink-pct N]]\n  --previous: incremental build; files whose git blob id is unchanged are copied from OLD (no re-read/re-hash); refuses to write when the safety check fails (exit 2)";
+const USAGE: &str = "usage: gf-catalog --repo DIR --out FILE.json.gz [--commit SHA] [--strict] [--previous OLD.json.gz [--max-shrink-pct N]]\n  --previous: incremental build; files whose git blob id is unchanged are copied from OLD (no re-read/re-hash); refuses to write when the safety check fails (exit 2); exit 3 = repoCommit unchanged, nothing written";
 
 fn main() {
     if std::env::args().any(|a| a == "--help" || a == "-h") {
@@ -20,7 +20,9 @@ fn main() {
     match run() {
         Ok(()) => {}
         Err((code, e)) => {
-            eprintln!("gf-catalog: {e}");
+            if code != 3 {
+                eprintln!("gf-catalog: {e}");
+            }
             std::process::exit(code);
         }
     }
@@ -75,6 +77,10 @@ fn run() -> Result<(), (i32, String)> {
         Some(p) => Some(Catalog::from_gz(&std::fs::read(p).map_err(|e| e1(format!("--previous: {e}")))?).map_err(|e| e1(format!("--previous: {e}")))?),
         None => None,
     };
+    if prev.as_ref().is_some_and(|p| p.repo_commit.eq_ignore_ascii_case(&commit)) {
+        eprintln!("gf-catalog: repoCommit không đổi ({commit}); không dựng, không ghi {}", out.display());
+        return Err((3, "unchanged".into()));
+    }
     let blobs = if prev.is_some() { Some(blob_ids(&repo, &commit).map_err(e1)?) } else { None };
     let report = build(&BuildOptions { repo, commit, strict, previous: prev.clone(), blob_ids: blobs }).map_err(|e| e1(e.to_string()))?;
     if let Err(why) = check_publishable(&report.catalog, prev.as_ref(), shrink) {
