@@ -81,7 +81,12 @@ fn run() -> Result<(), (i32, String)> {
         eprintln!("gf-catalog: repoCommit không đổi ({commit}); không dựng, không ghi {}", out.display());
         return Err((3, "unchanged".into()));
     }
-    let blobs = if prev.is_some() { Some(blob_ids(&repo, &commit).map_err(e1)?) } else { None };
+    // blob id luôn được tính khi có git (kể cả dựng đủ) để lần tăng dần sau tái dùng được; tăng dần thì bắt buộc
+    let blobs = match blob_ids(&repo, &commit) {
+        Ok(b) => Some(b),
+        Err(e) if prev.is_some() => return Err(e1(e)),
+        Err(_) => None,
+    };
     let report = build(&BuildOptions { repo, commit, strict, previous: prev.clone(), blob_ids: blobs }).map_err(|e| e1(e.to_string()))?;
     if let Err(why) = check_publishable(&report.catalog, prev.as_ref(), shrink) {
         return Err((2, format!("không đạt kiểm an toàn, không ghi đè: {why}")));

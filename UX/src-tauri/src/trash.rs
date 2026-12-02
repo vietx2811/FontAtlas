@@ -2,6 +2,8 @@
 //! macOS: `NSFileManager.trashItemAtURL:resultingItemURL:error:` trả về URL mới trong Thùng rác.
 use std::path::{Path, PathBuf};
 
+use crate::state::AppState;
+
 /// Trả đường dẫn mới của tệp trong Thùng rác.
 #[cfg(target_os = "macos")]
 pub fn trash_item(path: &Path) -> Result<PathBuf, String> {
@@ -22,6 +24,30 @@ pub fn trash_item(path: &Path) -> Result<PathBuf, String> {
 #[cfg(not(target_os = "macos"))]
 pub fn trash_item(_path: &Path) -> Result<PathBuf, String> {
     Err("chuyển vào Thùng rác chưa hỗ trợ trên hệ điều hành này".into())
+}
+
+/// Thư mục thay Thùng rác: do test tiêm, hoặc mọi lần chạy riêng tư (bản debug / FONTATLAS_DATA_DIR) → `<data>/trash-sim`.
+/// `None` = bản chạy thật: dùng Thùng rác hệ điều hành.
+pub fn sim_dir(state: &AppState) -> Option<PathBuf> {
+    state.gf.trash_override().or_else(|| crate::state::is_private_run().then(|| state.dirs.data.join("trash-sim")))
+}
+
+/// Chuyển một file vào Thùng rác của app: thật hoặc giả (xem `sim_dir`). Trả đường dẫn mới để Hoàn tác đưa về.
+pub fn trash_for(state: &AppState, path: &Path) -> Result<PathBuf, String> {
+    let Some(dir) = sim_dir(state) else { return trash_item(path) };
+    if !path.is_file() {
+        return Err(format!("không có tệp: {}", path.display()));
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let dest = dir.join(format!("{}-{n}-{}", std::process::id(), path.file_name().unwrap_or_default().to_string_lossy()));
+    if std::fs::rename(path, &dest).is_err() {
+        // khác ổ đĩa: chép rồi xoá bản gốc (chỉ ở thư mục giả của test/QA)
+        std::fs::copy(path, &dest).map_err(|e| e.to_string())?;
+        std::fs::remove_file(path).map_err(|e| e.to_string())?;
+    }
+    Ok(dest)
 }
 
 #[cfg(all(test, target_os = "macos"))]

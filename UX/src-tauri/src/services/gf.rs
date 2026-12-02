@@ -143,6 +143,9 @@ impl GfState {
     pub fn use_net(&self, cfg: NetConfig) {
         let _ = self.net.set(cfg);
     }
+    pub(crate) fn trash_override(&self) -> Option<PathBuf> {
+        self.trash_dir.get().cloned()
+    }
     /// Test: chuyển "Thùng rác" vào thư mục này (không đụng Thùng rác thật).
     #[doc(hidden)]
     pub fn use_trash_dir(&self, dir: PathBuf) {
@@ -669,20 +672,9 @@ fn swap_in(state: &AppState, managed: &Path, target: &Path, staged: install::Sta
     Ok(())
 }
 
-/// Một file vào "Thùng rác". Thùng rác THẬT của máy chỉ dùng ở bản chạy thật: test (đã tiêm thư mục) và mọi lần chạy riêng tư
-/// (bản debug / FONTATLAS_DATA_DIR) chuyển vào một thư mục giả để không bao giờ đụng Thùng rác của người dùng.
+/// Một file vào "Thùng rác" của app (thật hoặc giả theo `crate::trash::sim_dir`).
 fn trash_one(state: &AppState, path: &Path) -> Result<PathBuf, String> {
-    let fake = state.gf.trash_dir.get().cloned().or_else(|| crate::state::is_private_run().then(|| state.dirs.data.join("trash-sim")));
-    match fake {
-        None => crate::trash::trash_item(path),
-        Some(dir) => {
-            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-            let n = state.gf.undo_seq.fetch_add(1, Ordering::SeqCst);
-            let dest = dir.join(format!("{n}-{}", path.file_name().unwrap_or_default().to_string_lossy()));
-            std::fs::rename(path, &dest).map_err(|e| e.to_string())?;
-            Ok(dest)
-        }
-    }
+    crate::trash::trash_for(state, path)
 }
 
 /// Từng file vào Thùng rác rồi bỏ thư mục rỗng. Hệ điều hành chưa hỗ trợ Thùng rác: giữ nguyên thư mục ẩn (không xoá).

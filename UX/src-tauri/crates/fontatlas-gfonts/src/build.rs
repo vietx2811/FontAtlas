@@ -172,9 +172,13 @@ fn family(repo: &Path, rel: &str, ctx: &mut Ctx) -> Result<Family, String> {
         return Err("no fonts".into());
     }
     let subsets: Vec<String> = m.strs("subsets").map(str::to_string).collect();
+    // có bản đồ blob (git ls-tree) thì tin nó (file giấy phép của họ không đổi không cần có trên đĩa); không thì xem đĩa
     let license_file = LICENSE_FILES
         .iter()
-        .find(|n| dir.join(n).is_file())
+        .find(|n| match &ctx.blobs {
+            Some(b) => b.contains_key(&format!("{rel}/{n}")),
+            None => dir.join(n).is_file(),
+        })
         .map(|n| ctx.entry(&dir.join(n), format!("{rel}/{n}")))
         .transpose()?;
     Ok(Family {

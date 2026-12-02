@@ -172,3 +172,33 @@ fn publish_check_refuses_shrinking_or_incomplete_catalogues() {
     dangling.families[0].styles[0].file = "nope.ttf".into();
     assert!(check_publishable(&dangling, None, 2).is_err());
 }
+
+#[test]
+fn incremental_catalogue_equals_a_full_build_even_when_unchanged_files_are_absent_from_disk() {
+    let t = repo();
+    let all = [("ofl/inter/Inter[wght].ttf", "b1"), ("ofl/inter/Inter-Italic[wght].ttf", "b2"), ("ofl/inter/OFL.txt", "b3"), ("apache/roboto/Roboto-Regular.ttf", "b4"), ("apache/roboto/LICENSE.txt", "b5")];
+    let full = build(&BuildOptions { previous: None, blob_ids: Some(blobs(&all)), ..opts(t.path(), true) }).unwrap().catalog;
+    assert!(full.families.iter().all(|f| f.files.iter().chain(f.license_file.iter()).all(|e| e.blob_id.is_some())), "dựng đủ cũng ghi blob_id");
+    assert!(full.families[0].license_file.is_some() && full.families[1].license_file.is_some());
+
+    // clone blobless: họ không đổi chỉ còn METADATA trên đĩa (font + giấy phép chưa tải), danh sách blob vẫn đủ
+    for p in ["ofl/inter/Inter[wght].ttf", "ofl/inter/Inter-Italic[wght].ttf", "ofl/inter/OFL.txt", "apache/roboto/LICENSE.txt"] {
+        fs::remove_file(t.path().join(p)).unwrap();
+    }
+    let inc = build(&BuildOptions { previous: Some(full.clone()), blob_ids: Some(blobs(&all)), ..opts(t.path(), true) }).unwrap();
+    assert_eq!((inc.reused, inc.hashed), (5, 0));
+    assert_eq!(inc.catalog, full);
+    // so theo họ, bỏ blob_id, với bản dựng đủ không dùng blob
+    let strip = |c: &fontatlas_gfonts::Catalog| {
+        let mut c = c.clone();
+        for f in &mut c.families {
+            for e in f.files.iter_mut().chain(f.license_file.iter_mut()) {
+                e.blob_id = None;
+            }
+        }
+        c.families
+    };
+    let fresh = repo();
+    let nobl = build(&opts(fresh.path(), true)).unwrap().catalog;
+    assert_eq!(strip(&inc.catalog), strip(&nobl));
+}

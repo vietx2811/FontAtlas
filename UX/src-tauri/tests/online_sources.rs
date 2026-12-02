@@ -513,3 +513,27 @@ mod fallback {
         assert!(gf::remove_download(st, "Miltonian").is_ok());
     }
 }
+
+#[test]
+fn app_wide_trash_goes_to_the_simulated_folder_in_private_runs() {
+    let trash_before = real_trash_names();
+    let f = fx();
+    let st = &f.st;
+    let file = f._dir.path().join("victim.ttf");
+    fs::write(&file, b"font-bytes").unwrap();
+    let dest = app_lib::trash::trash_for(st, &file).unwrap();
+    assert!(!file.exists() && dest.starts_with(f._dir.path().join("fake-trash")), "{dest:?}");
+    assert_eq!(fs::read(&dest).unwrap(), b"font-bytes", "đường dẫn trả về dùng để Hoàn tác");
+    assert!(app_lib::trash::trash_for(st, &file).is_err(), "file không còn: lỗi, không tạo gì");
+    // không tiêm thư mục: chạy riêng tư (test/debug) vẫn đi vào <data>/trash-sim, không phải Thùng rác thật
+    let g = {
+        let dir = tempfile::tempdir().unwrap();
+        let st = AppState::new(AppDirs::under(&dir.path().join("data")), Box::new(NoActivation));
+        (dir, st)
+    };
+    let f2 = g.0.path().join("v2.ttf");
+    fs::write(&f2, b"x").unwrap();
+    let d2 = app_lib::trash::trash_for(&g.1, &f2).unwrap();
+    assert!(d2.starts_with(g.0.path().join("data/trash-sim")), "{d2:?}");
+    assert_eq!(real_trash_names(), trash_before);
+}

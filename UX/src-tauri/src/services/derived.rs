@@ -215,7 +215,7 @@ pub fn remove_derived_copy_with(
 }
 
 pub fn remove_derived_copy(state: &Arc<AppState>, face: &FaceKeyDto) -> Result<RemoveDerivedResultDto, CmdError> {
-    remove_derived_copy_with(state, face, &crate::trash::trash_item)
+    remove_derived_copy_with(state, face, &|p| crate::trash::trash_for(state, p))
 }
 
 /// Hoàn tác một lần gỡ: đưa file từ Thùng rác về chỗ cũ (nếu còn và chỗ cũ trống), không thì TẠO LẠI từ font gốc.
