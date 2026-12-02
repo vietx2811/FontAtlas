@@ -14,6 +14,7 @@ def main(argv):
     if "--expect" in argv: expect = {s for s in argv[argv.index("--expect") + 1].split(",") if s}
     cat = json.loads(gzip.decompress(open(catp, "rb").read()))
     by_family = {f["family"]: f for f in cat["families"]}
+    if cat.get("schemaVersion") != 1: sys.exit("catalogue schemaVersion lạ")
     problems = []
     fams = sorted(d for d in os.listdir(managed) if os.path.isdir(os.path.join(managed, d))) if os.path.isdir(managed) else []
     if not fams and "--empty-ok" not in argv and not expect == set(): problems.append("thư mục tải trống")
@@ -34,7 +35,7 @@ def main(argv):
             if not prov.get(k): problems.append("%s: provenance thiếu %s" % (fam, k))
         listed = {os.path.basename(x.get("path", "")): x for x in prov.get("files", [])}
         if not listed: problems.append("%s: provenance không liệt kê file" % fam)
-        want = {os.path.basename(x["path"]): x["sha256"] for x in entry["files"]}
+        want = {os.path.basename(x["path"]): x["sha256"] for x in entry["files"]}   # catalogue: files[{path, sha256, size}]
         for name, sha in want.items():
             fp = os.path.join(d, name)
             if not os.path.isfile(fp): problems.append("%s: thiếu file %s" % (fam, name)); continue

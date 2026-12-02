@@ -6,10 +6,12 @@ Chỉ stdlib Python 3, chỉ nghe `127.0.0.1`, chỉ phục vụ fixture OFL có
 | File | Việc |
 |---|---|
 | `gf_mock.py build <thư mục>` | dựng catalogue v1/v2 (gzip) + file: 10 họ ở v1; v2 đổi byte của **Fira Sans FAGF** (sha mới) và thêm **Miltonian FAGF** |
-| `gf_mock.py serve <thư mục> [--port 0] [--portfile F]` | chạy server; in `READY {"port":…,"catalogue_url":…,"raw_base":…,"control":…}` |
+| `gf_mock.py serve <thư mục> [--port 0] [--portfile F]` | chạy server; in `READY {"port":…,"gf_catalog_url":…,"gf_raw_base":…,"control":…}` |
 | `check_managed.py <managed> <catalogue.gz> [--expect "A,B"]` | bất biến thư mục tải: sha256 khớp catalogue + provenance, giấy phép, không file dở |
 | `check_no_remote.sh <pid>` | tiến trình (PID của mình) không có kết nối ngoài loopback |
-| `tools/ci/test_online_sources_mock.sh` | test của chính các công cụ trên (35 ca) |
+| `trim_real_catalog.py <gf-catalog.json.gz thật>` | thu nhỏ catalogue thật (của `tools/gf-catalog`, 02) về các họ có font fixture nguyên bản trong repo (khớp sha256) → `fixtures/gf-catalog.real-subset.json.gz` (10 họ, metadata thật, không có font) |
+| `rust/mock_compat.rs` | test Rust chép vào `crates/fontatlas-gfonts/tests/`: mock và bản thu nhỏ phải đọc được bằng `Catalog::from_gz` (đã chạy xanh trên `feat/online-sources-store@dae0dbac`) |
+| `tools/ci/test_online_sources_mock.sh` | test của chính các công cụ trên (36 ca) |
 
 ## Server
 
@@ -18,20 +20,20 @@ Chỉ stdlib Python 3, chỉ nghe `127.0.0.1`, chỉ phục vụ fixture OFL có
   `catalogue: "v1"|"v2"`, `offline: true` (đóng kết nối, không trả lời), `corrupt: ["chuỗi con path"]` (sai 1 byte cuối, cùng độ dài ⇒ sha256 sai),
   `truncate: [...]` (gửi nửa file rồi ngắt), `status: {"chuỗi con": 503}`, `delay_ms`, `bytes_per_sec` (tải chậm để huỷ giữa chừng).
   `POST /__reset` về mặc định + xoá log; `GET /__state` (có `max_inflight_raw`: số yêu cầu `/raw` đồng thời tối đa); `GET /__log[?clear=1]` log từng yêu cầu.
-- Catalogue theo đúng các trường của đặc tả (family, category, designers, license, axes, subsets có `vietnamese`, styles, files[path, sha256, bytes], commit).
-  **Nếu schema thật của `tools/gf-catalog` (02) khác, sửa `build()` trong `gf_mock.py`** — các test sẽ báo ngay.
+- Catalogue theo đúng schema `fontatlas-gfonts` (camelCase): `schemaVersion`, `repoCommit`, `families[{family, dir, category (SANS_SERIF…), designers, license, dateAdded, axes, subsets, vietnamese, styles[{style, weight, postScriptName, fullName, file}], files[{path, sha256, size}], licenseFile}]`.
+  Tên file theo kiểu google/fonts, có `[wght]`, `,` → URL phải mã hoá `%5B…%5D` (server giải mã). v1 và v2 phân biệt bằng `repoCommit` (`1111…` / `2222…`).
 - Giấy phép trong mock là một file OFL có sẵn của repo (chỉ để kiểm "có giấy phép", không phải của đúng họ).
 
 ## Cách app trỏ vào mock (đề xuất cho 02; chỉ bản debug, release bỏ qua)
 
 | Biến môi trường | Ý nghĩa |
 |---|---|
-| `FONTATLAS_GF_CATALOG_URL` | URL catalogue (thay URL asset release), vd `http://127.0.0.1:<port>/release/gf-catalog.json.gz` |
-| `FONTATLAS_GF_RAW_BASE` | gốc thay cho `https://raw.githubusercontent.com/google/fonts`, vd `http://127.0.0.1:<port>/raw` |
+| `FONTATLAS_GF_CATALOG_URL` (= `gf_catalog_url`) | URL catalogue (thay URL asset release), vd `http://127.0.0.1:<port>/release/gf-catalog.json.gz` |
+| `FONTATLAS_GF_RAW_BASE` (= `gf_raw_base`) | gốc thay (font ở `<gf_raw_base>/<repoCommit>/<path>`) cho `https://raw.githubusercontent.com/google/fonts`, vd `http://127.0.0.1:<port>/raw` |
 | `FONTATLAS_GF_CATALOG_TTL_SECS` | thay "tối đa 1 lần/ngày" để thử cập nhật mà không đợi |
 | `FONTATLAS_NET_LOCALONLY=1` | từ chối mọi kết nối không phải loopback (chốt an toàn: lỡ quên đặt hai biến trên thì KHÔNG ra mạng thật) |
 
-Đặt hai biến URL mà không có host loopback ⇒ chỉ http loopback được phép (https bắt buộc với mọi host khác). Chưa có trong code: cần 02 xác nhận tên.
+Đặt hai biến URL mà không có host loopback ⇒ chỉ http loopback được phép (https bắt buộc với mọi host khác). `gf_catalog_url` / `gf_raw_base` là tên Lead nêu cho cấu hình; nếu là khoá settings thay vì biến môi trường thì harness đặt bằng `set_setting` (cùng giá trị).
 
 ## Cách dùng nhanh
 

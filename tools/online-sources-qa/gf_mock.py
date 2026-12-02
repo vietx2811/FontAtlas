@@ -14,7 +14,7 @@
 """
 import argparse, socketserver, gzip, hashlib, json, os, shutil, struct, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -24,19 +24,20 @@ LIC_DIR = os.path.join(FIX, "accuracy-licenses")
 COMMIT1 = "1" * 40
 COMMIT2 = "2" * 40
 # slug → (fixture file(s), thể loại, nhà thiết kế, trục, có tiếng Việt)
+# slug → (cặp (fixture, tên file trong repo google/fonts)…, thể loại METADATA.pb, nhà thiết kế, trục, có tiếng Việt)
 FAMILIES = [
-    ("roboto", ["roboto.ttf", "roboto_italic_vf.ttf"], "sans-serif", ["Christian Robertson"], [("wght", 100, 900), ("wdth", 75, 100)], True),
-    ("opensans", ["open_sans.ttf"], "sans-serif", ["Steve Matteson"], [], True),
-    ("playfairdisplay", ["playfair_display.ttf"], "serif", ["Claus Eggers Sørensen"], [], True),
-    ("librebaskerville", ["libre_baskerville.ttf", "libre_baskerville_italic_vf.ttf"], "serif", ["Impallari Type"], [("wght", 400, 700)], False),
-    ("sourcecodepro", ["source_code_pro.ttf"], "monospace", ["Paul D. Hunt"], [], True),
-    ("publicsans", ["public_sans_vf.ttf"], "sans-serif", ["Pablo Impallari"], [("wght", 100, 900)], True),
-    ("firasans", ["fira_sans_regular.ttf"], "sans-serif", ["Carrois Apostrophe"], [], True),
-    ("bebasneue", ["bebas_neue.ttf"], "display", ["Ryoichi Tsunekawa"], [], False),
-    ("oswald", ["oswald_vf.ttf"], "sans-serif", ["Vernon Adams"], [("wght", 200, 700)], True),
-    ("dancingscript", ["dancing_script_vf.ttf"], "handwriting", ["Impallari Type"], [("wght", 400, 700)], True),
+    ("roboto", [("roboto.ttf", "Roboto-Regular.ttf"), ("roboto_italic_vf.ttf", "Roboto-Italic[wdth,wght].ttf")], "SANS_SERIF", ["Christian Robertson"], [("wdth", 75, 100), ("wght", 100, 900)], True),
+    ("opensans", [("open_sans.ttf", "OpenSans-Regular.ttf")], "SANS_SERIF", ["Steve Matteson"], [], True),
+    ("playfairdisplay", [("playfair_display.ttf", "PlayfairDisplay-Regular.ttf")], "SERIF", ["Claus Eggers Sørensen"], [], True),
+    ("librebaskerville", [("libre_baskerville.ttf", "LibreBaskerville-Regular.ttf"), ("libre_baskerville_italic_vf.ttf", "LibreBaskerville-Italic[wght].ttf")], "SERIF", ["Impallari Type"], [("wght", 400, 700)], False),
+    ("sourcecodepro", [("source_code_pro.ttf", "SourceCodePro-Regular.ttf")], "MONOSPACE", ["Paul D. Hunt"], [], True),
+    ("publicsans", [("public_sans_vf.ttf", "PublicSans[wght].ttf")], "SANS_SERIF", ["Pablo Impallari"], [("wght", 100, 900)], True),
+    ("firasans", [("fira_sans_regular.ttf", "FiraSans-Regular.ttf")], "SANS_SERIF", ["Carrois Apostrophe"], [], True),
+    ("bebasneue", [("bebas_neue.ttf", "BebasNeue-Regular.ttf")], "DISPLAY", ["Ryoichi Tsunekawa"], [], False),
+    ("oswald", [("oswald_vf.ttf", "Oswald[wght].ttf")], "SANS_SERIF", ["Vernon Adams"], [("wght", 200, 700)], True),
+    ("dancingscript", [("dancing_script_vf.ttf", "DancingScript[wght].ttf")], "HANDWRITING", ["Impallari Type"], [("wght", 400, 700)], True),
 ]
-V2_NEW = ("miltonian", ["miltonian.ttf"], "display", ["Astigmatic"], [], False)   # họ chỉ có ở catalogue v2
+V2_NEW = ("miltonian", [("miltonian.ttf", "Miltonian-Regular.ttf")], "DISPLAY", ["Astigmatic"], [], False)   # họ chỉ có ở catalogue v2
 V2_CHANGED = "firasans"                                                          # file đổi byte ở v2 → sha mới → "có bản cập nhật"
 
 
@@ -67,29 +68,29 @@ def build(out, suffix="FAGF"):
     stage = tempfile.mkdtemp(prefix="gfmock-", dir=out)
     fams = FAMILIES + [V2_NEW]
     for _, files, *_r in fams:
-        for f in files: shutil.copy(os.path.join(FIX, f), os.path.join(stage, f))
+        for f, _n in files: shutil.copy(os.path.join(FIX, f), os.path.join(stage, f))
     subprocess.run([sys.executable, PATCH, "--suffix", suffix, stage], check=True, stdout=subprocess.DEVNULL)
     lic = next(iter(sorted(os.listdir(LIC_DIR))), None)
     lic_text = open(os.path.join(LIC_DIR, lic), "rb").read() if lic else b"SIL Open Font License 1.1 (mock)\n"
-    def entry(spec, version, commit):
+    def put(commit, path, data):
+        dst = os.path.join(out, "raw", commit, path); os.makedirs(os.path.dirname(dst), exist_ok=True); open(dst, "wb").write(data)
+        return {"path": path, "sha256": sha256(data), "size": len(data)}
+    def entry(spec, version, commit):   # đúng schema của crate fontatlas-gfonts (camelCase)
         slug, files, cat, designers, axes, viet = spec
-        items, fam_name = [], None
-        for f in files:
+        items, styles, fam_name = [], [], None
+        for f, real in files:
             data = open(os.path.join(stage, f), "rb").read()
             fam_name = fam_name or _name(data, 16) or _name(data, 1)
+            ps, full = _name(data, 6) or "", _name(data, 4) or ""
             if version == 2 and slug == V2_CHANGED: data = data + b"\0\0\0\0"      # vẫn là font hợp lệ, sha khác
-            path = "ofl/%s/%s" % (slug, f)
-            dst = os.path.join(out, "raw", commit, path); os.makedirs(os.path.dirname(dst), exist_ok=True); open(dst, "wb").write(data)
-            items.append({"path": path, "sha256": sha256(data), "bytes": len(data)})
-        lp = "ofl/%s/OFL.txt" % slug
-        dst = os.path.join(out, "raw", commit, lp); os.makedirs(os.path.dirname(dst), exist_ok=True); open(dst, "wb").write(lic_text)
-        return {"family": fam_name, "slug": slug, "category": cat, "designers": designers, "license": "OFL",
-                "axes": [{"tag": t, "min": a, "max": b} for t, a, b in axes],
-                "subsets": ["latin"] + (["vietnamese"] if viet else []), "styles": ["regular"] + (["italic"] if len(files) > 1 else []),
-                "files": items, "license_file": lp}
+            fe = put(commit, "ofl/%s/%s" % (slug, real), data); items.append(fe)
+            styles.append({"style": "italic" if "Italic" in real else "normal", "weight": 400, "postScriptName": ps, "fullName": full, "file": fe["path"]})
+        lic = put(commit, "ofl/%s/OFL.txt" % slug, lic_text)
+        return {"family": fam_name, "dir": "ofl/" + slug, "category": cat, "designers": designers, "license": "OFL", "dateAdded": "2026-01-01",
+                "axes": [{"tag": t, "min": float(a), "max": float(b)} for t, a, b in axes],
+                "subsets": ["latin"] + (["vietnamese"] if viet else []), "vietnamese": viet, "styles": styles, "files": items, "licenseFile": lic}
     for v, commit, specs in ((1, COMMIT1, FAMILIES), (2, COMMIT2, FAMILIES + [V2_NEW])):
-        cat = {"schema": 1, "catalogue_version": "mock-v%d" % v, "repo": "google/fonts", "commit": commit,
-               "families": [entry(s, v, commit) for s in specs]}
+        cat = {"schemaVersion": 1, "repoCommit": commit, "families": [entry(s, v, commit) for s in specs]}
         with open(os.path.join(out, "catalogue.v%d.json.gz" % v), "wb") as fh:
             fh.write(gzip.compress(json.dumps(cat, sort_keys=True, ensure_ascii=False).encode(), mtime=0))
     shutil.rmtree(stage)
@@ -138,7 +139,7 @@ def make_handler(root, st):
             self._json(404, {"error": "không có"})
 
         def do_GET(self):
-            u = urlparse(self.path); p = u.path
+            u = urlparse(self.path); p = unquote(u.path)
             if p == "/__state": return self._json(200, st.snapshot())
             if p == "/__log":
                 with st.lock: out = list(st.log)
@@ -193,7 +194,8 @@ def serve(root, port, portfile):
     st = State()
     srv = Srv(("127.0.0.1", port), make_handler(root, st))
     info = {"port": srv.server_address[1], "pid": os.getpid(), "catalogue_url": "http://127.0.0.1:%d/release/gf-catalog.json.gz" % srv.server_address[1],
-            "raw_base": "http://127.0.0.1:%d/raw" % srv.server_address[1], "control": "http://127.0.0.1:%d" % srv.server_address[1]}
+            "raw_base": "http://127.0.0.1:%d/raw" % srv.server_address[1],
+            "gf_catalog_url": "http://127.0.0.1:%d/release/gf-catalog.json.gz" % srv.server_address[1], "gf_raw_base": "http://127.0.0.1:%d/raw" % srv.server_address[1], "control": "http://127.0.0.1:%d" % srv.server_address[1]}
     if portfile: open(portfile, "w").write(json.dumps(info))
     print("READY " + json.dumps(info), flush=True)
     try: srv.serve_forever()
