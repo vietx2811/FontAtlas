@@ -319,8 +319,7 @@ function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatu
     gfManagedFolderChange: (newPath, moveExisting) => call('gf_managed_folder_change', { newPath, moveExisting }),
     gfDeactivate: family => none(call('gf_deactivate', { family })),
     adobeFamilies: () => call('adobe_fonts_list'),
-    // TODO(06): nối call('gf_auto_recent') / call('gf_auto_undo') khi bindings của feat/online-sources-activate vào nhánh tích hợp.
-    gfAutoRecent: () => Promise.reject(new CmdError('unsupported', 'gf_auto_recent')),
-    gfAutoUndo: () => Promise.reject(new CmdError('unsupported', 'gf_auto_undo')),
+    gfAutoRecent: () => call('gf_auto_recent'),
+    gfAutoUndo: family => call('gf_auto_undo', { family }),
   };
 }

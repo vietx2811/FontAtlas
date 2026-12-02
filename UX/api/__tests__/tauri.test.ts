@@ -471,6 +471,10 @@ describe('Online Sources (gf_* / adobe_*)', () => {
     expect((await api.gfRemoveDownload('Lato')).undoToken).toBe('u');
     await api.gfUndoRemove('u'); expect(last()).toEqual({ cmd: 'gf_undo_remove', args: { undoToken: 'u' } });
     await api.gfDeactivate('Lato'); expect(last()).toEqual({ cmd: 'gf_deactivate', args: { family: 'Lato' } });
+    reply = () => [{ family: 'Lato', faceCount: 2 }];
+    expect(await api.gfAutoRecent()).toEqual([{ family: 'Lato', faceCount: 2 }]); expect(last().cmd).toBe('gf_auto_recent');
+    reply = () => ({ undone: 2 });
+    expect(await api.gfAutoUndo('Lato')).toEqual({ undone: 2 }); expect(last()).toEqual({ cmd: 'gf_auto_undo', args: { family: 'Lato' } });
     reply = () => [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }] }];
     expect((await api.adobeFamilies())[0]!.styles).toHaveLength(1); expect(last().cmd).toBe('adobe_fonts_list');
   });
