@@ -42,20 +42,30 @@ Mọi ca G kết thúc bằng: `check_no_remote.sh <pid app>` (không kết nố
 | 4e | Ngắt giữa lúc chuyển (kill app theo PID của mình) | mở lại: trạng thái nhất quán (mọi font ở đúng một nơi, không nhân đôi, không mồ côi) | G |
 
 ## OS-5 Tự lấy từ kiểm file thiết kế
+Không cần file thiết kế thật: gửi thẳng broker như plugin CEP/InDesign (bản debug ghi `$D/broker.json` = `{port, token}`):
+```bash
+P=$(jq -r .port $D/broker.json); T=$(jq -r .token $D/broker.json)
+curl -s -X POST -H "Authorization: Bearer $T" -H 'Content-Type: application/json' http://127.0.0.1:$P/v1/ensure \
+  -d '{"v":1,"app":"Adobe InDesign 2027","doc":"poster.indd","fonts":[{"ps":"","family":"Roboto FAGF","style":"Regular","miss":true}]}'
+```
+Phản hồi `results[i].status`: `fetching` (có trên Google, đang tải ngầm, CHƯA dùng được: hỏi lại sau vài giây), `activated`/`already_active`, `missing` (không có ở đâu), `failed` (vd Adobe). `miss:false` = app tự thấy font rồi, broker không tải. `ps` để rỗng khi chỉ biết family, hoặc điền theo tên đã đổi (`RobotoFAGF-Regular`).
+**Phụ thuộc:** `fetching` chỉ có khi 02 xong M3 và app nối hook (AppBackend chưa nối: tới lúc đó broker trả `missing`); chưa chạy được 5a–5d trước M3. Code 06: `feat/online-sources-activate`.
 | # | Bước | Đạt khi | Mức |
 |---|---|---|---|
-| 5a | File thiết kế cần "Roboto FAGF" (chưa có máy, có trên mock) | tải + bật ngay, **không hộp thoại**; khay "Đã tải từ Google Fonts" kèm Hoàn tác | G,C |
-| 5b | Hoàn tác | font tắt; file vẫn trong thư mục tải (Deactivate không xoá) | G,C |
-| 5c | Nguồn trực tuyến tắt | không yêu cầu nào tới mock; font vẫn báo thiếu | G,C |
-| 5d | Cùng họ đã có trong Local Folder (cùng PostScript + version) | không tải; dùng bản local để bật | G,C |
-| 5e | Font thiếu không có trên Google Fonts và không ở thư mục nào | không tải; chỉ có "Tìm trên Adobe Fonts" mở `https://fonts.adobe.com/search?query=<họ>` | G |
-Cần 06 chỉ fixture file thiết kế dùng được cho "kiểm file" (xem QA cũ của check_document / Figma paste).
+| 5a | `ensure` họ có trên mock ("Roboto FAGF"), rồi gửi lại sau vài giây | `fetching` rồi `activated`; **không hộp thoại**; font có trong thư mục tải (`check_managed`); khay "Đã tải từ Google Fonts" kèm Hoàn tác | G,C |
+| 5b | Hoàn tác (lệnh UI/Tauri của 05, không qua broker) | font tắt; file vẫn trong thư mục tải (Deactivate không xoá) | G,C |
+| 5c | Tắt "Dùng nguồn trực tuyến", `ensure` | `missing` (không phải `fetching`); mock không nhận yêu cầu nào | G,C |
+| 5d | Nạp trước Local Folder có cùng PostScript + version, `ensure` | `activated`, mock không có yêu cầu `/raw` | G,C |
+| 5e | `ensure` họ không có trên mock | `missing`; "Tìm trên Adobe Fonts" (UI của 05, URL từ `fontatlas_activate::find_on_adobe_url`) mở `https://fonts.adobe.com/search?query=<họ>`, không nằm trong phản hồi broker | G |
+| 5f | `miss:false` | không tải, không yêu cầu nào tới mock | C |
 
 ## OS-6 Adobe Fonts chỉ đọc
-Dựng thư mục giả `<tmp>/Adobe/CoreSync/plugins/livetype/.r/.123.otf` (bản sao fixture; `paths.rs` nhận diện theo các thành phần đường dẫn nên không cần đụng thư mục Creative Cloud thật), thêm làm Local Folder.
+Dựng thư mục giả `<tmp>/Adobe/CoreSync/plugins/livetype/...` (bản sao fixture; `paths.rs` nhận Owner::AdobeFonts theo 4 thành phần liên tiếp `Adobe/CoreSync/plugins/livetype`, phân biệt hoa/thường, ở đâu cũng được kể cả qua symlink, trừ trong `~/Library/Fonts`, `/Library/Fonts`), thêm làm Local Folder.
+**Cạm bẫy:** scanner bỏ qua mọi mục có tên bắt đầu bằng `.` (rescan.rs:169), nên `…/livetype/.r/.123.otf` thật sự KHÔNG được quét. Dùng `…/livetype/r/123.otf`, hoặc thêm chính `…/livetype/.r` làm gốc nguồn với file `123.otf`.
+Khi kích hoạt font Adobe đó (UI, tự bật hoặc `ensure`): không đăng ký gì, outcome Failed code `managed_by_adobe` (broker: `status:"failed"`), không có dòng activation_state cho hash đó, không file nào bị chép/di chuyển. Test tương đương: `crates/fontatlas-activate/tests/adobe_readonly.rs` (06).
 | # | Bước | Đạt khi | Mức |
 |---|---|---|---|
-| 6a | Xem card | nhãn "Quản lý bởi Adobe Creative Cloud / Managed by Adobe Creative Cloud"; nút Bật/Tắt bị vô hiệu + tooltip | G |
+| 6a | Xem card (và thử Bật: `managed_by_adobe`) | nhãn "Quản lý bởi Adobe Creative Cloud / Managed by Adobe Creative Cloud"; nút Bật/Tắt bị vô hiệu + tooltip | G |
 | 6b | Chạy một phiên đủ: quét, bật/tắt font thường, tìm, Pairing, Delivery pack | sha256 + mtime của mọi file Adobe giả **không đổi**; không có bản sao nào (tìm theo sha256 trong dữ liệu app, thư mục tải, gói giao) | G,C |
 | 6c | Delivery pack có font Adobe | chỉ liệt kê **tên**, không có file trong gói | G,C |
 | 6d | Font thiếu, không có trên GF/Local | nút "Tìm trên Adobe Fonts" chỉ mở URL; app không gọi mạng tới Adobe (`check_no_remote`) | G,C |
