@@ -43,3 +43,9 @@ Bản debug, dữ liệu tạm, mock + `FONTATLAS_NET_LOCALONLY=1`, 5 pha. **84 
 - `ensure` khi chưa có danh mục: sau làm mới KHÔNG tự tải; plugin hỏi lại (`ensure` lần 2) mới tải + bật. Nếu thiết kế là tự tiếp tục thì là lỗi.
 - Lỗi "đang bận" tới giao diện là `io_failed`, detail null (chữ `busy` mất ở bước chuyển lỗi): FE không phân biệt được.
 - Không cache + offline: biểu ngữ `gf-offline` có nội dung rõ.
+
+---
+# Lượt CHÍNH THỨC (lần 2): `final/online-sources` = `feat/online-sources` @3a88026f + `feat/online-sources-qa`
+Bản debug, dữ liệu tạm, mock + `FONTATLAS_NET_LOCALONLY=1`, 5 pha: **87 PASS, 0 FAIL.** Chốt: `~/.Trash` thật không có mục mới (cộng dồn 5 pha), app không có kết nối ngoài loopback (5/5), không còn font QA đăng ký CoreText. 12 bộ `tools/ci/test_*.sh` xanh; `test_gf_workflow_e2e.sh` với bin gf-catalog của nhánh này 20/20.
+
+So với lượt trước: cờ `updateAvailable` + lọc `updatesOnly` (M8; ca 6c, 6c2, 6e2, 6f đạt), `ensure` khi chưa có danh mục TỰ tải tiếp sau lần làm mới lười (L2), đổi thư mục khi đang tải trả mã `busy` (B1). Cập nhật thật và gỡ bản tải + Hoàn tác (Thùng rác giả `<data>/trash-sim`) đạt; redirect sang host lạ bị chặn.
