@@ -41,6 +41,23 @@ export FONTATLAS_QA_TMP="${FONTATLAS_QA_TMP:-/duong/dan/o-du-lieu/qa-tmp}"
 - Bundle debug chép riêng cho CI: `FONTATLAS_CI_BUNDLE_HOME` (mặc định `~/.fontatlas-ci/bundle-home`), vì phiên khác có thể ghi đè bundle trong cache chung.
 - Log từng bước: `~/.fontatlas-ci/runs/<sha>/`.
 
+## Dọn build cũ hằng tuần (`disk_gc.sh`)
+
+Thư mục build dùng chung của máy dev là `CARGO_TARGET_DIR=<ổ dữ liệu>/cargo-target-dev` (tên phải bắt đầu bằng `cargo-target-`).
+`disk_gc.sh` chỉ dọn `<target>/debug/incremental/*`: mục cũ hơn N ngày, rồi nếu target vẫn vượt trần thì xoá mục cũ nhất trước.
+Mặc định là DRY-RUN; `--apply` mới xoá. Bỏ qua target đang có cargo/rustc dùng, target hoặc `debug/incremental` là symlink. Không có đường dẫn mặc định: luôn truyền target.
+
+```sh
+# 1. xem trước (không xoá gì)
+bash tools/ci/disk_gc.sh "$CARGO_TARGET_DIR"
+# 2. dọn thật, mặc định 7 ngày, trần 20 GB mỗi target
+bash tools/ci/disk_gc.sh --apply "$CARGO_TARGET_DIR"
+# tuỳ chỉnh: --days N, --cap-gb G (hoặc env FONTATLAS_GC_DAYS, FONTATLAS_GC_CAP_GB)
+```
+
+Chạy mỗi tuần (ví dụ sáng thứ Hai) khi không có build nào đang chạy; xem kết quả dry-run trước khi `--apply`.
+Test: `bash tools/ci/disk_gc_test.sh` (chỉ dùng thư mục tạm giả).
+
 ## Test của chính công cụ
 
-`bash tools/ci/test_<tên>.sh`: `pre_push`, `light`, `ref_resolve`, `online_sources_mock`, `gf_catalog_check`, `gf_prepare`, `gf_publish`, `trash_guard`, `gf_workflow_e2e` (cần bin: `GF_CATALOG_BIN=<gf-catalog> bash tools/ci/test_gf_workflow_e2e.sh`; chạy các bước của gf-catalog.yml với bin thật), `cache`, `queue`, `qa_guard`, `qa_prep`, `qa_preflight`, `patch_names`, `check_images`.
+`bash tools/ci/test_<tên>.sh`: `pre_push`, `light`, `ref_resolve`, `online_sources_mock`, `gf_catalog_check`, `gf_prepare`, `gf_publish`, `trash_guard`, `gf_workflow_e2e` (cần bin: `GF_CATALOG_BIN=<gf-catalog> bash tools/ci/test_gf_workflow_e2e.sh`; chạy các bước của gf-catalog.yml với bin thật), `disk_gc`, `cache`, `queue`, `qa_guard`, `qa_prep`, `qa_preflight`, `patch_names`, `check_images`.
