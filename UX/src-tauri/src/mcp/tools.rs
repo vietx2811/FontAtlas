@@ -121,14 +121,14 @@ fn returns(keys: &[(&str, &str)]) -> Value {
 /// Như `returns` nhưng không khai khoá bắt buộc: đầu ra đổi dạng theo tham số.
 fn open_returns(keys: &[(&str, &str)]) -> Value {
     let props: Map<String, Value> = keys.iter().map(|(k, t)| (k.to_string(), json!({ "type": t }))).collect();
-    json!({ "type": "object", "properties": props, "required": [] })
+    json!({ "type": "object", "properties": props, "required": [], "additionalProperties": false })
 }
 
 fn measures_schema() -> Value {
     let axes: Vec<&str> = fontatlas_index::AxisId::ALL.iter().map(|a| a.key()).collect();
     json!({
         "type": "array", "maxItems": MAX_MEASURES,
-        "description": "Filters on measured traits. unit raw (default) uses the measured value; percentile uses the 0-1 rank within the library. All must match.",
+        "description": "Filters on measured traits; all must match. unit raw (default) uses the measured value; percentile uses the 0-1 rank within the library (values outside 0-1 are rejected). Aliases: x_height = x_height_em, stem_weight = stem, ascender = ascender_em.",
         "items": object(json!({
             "axis": { "type": "string", "enum": axes },
             "min": { "type": "number" }, "max": { "type": "number" },
@@ -200,7 +200,7 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "get_fonts",
-            description: "Details of up to 50 fonts in one call, same fields as get_font. Optional fields[] keeps only the listed extra columns. Unknown refs are listed in notFound; refs that did not fit the response size budget are listed in deferred (call again with them).",
+            description: "Details of up to 50 fonts in one call, same fields as get_font. Optional fields[] keeps only the listed extra columns. A malformed ref fails the whole call (unknown_ref); well-formed refs that are not in the library are listed in notFound; refs that did not fit the response size budget are listed in deferred (call again with them).",
             schema: object(json!({ "refs": { "type": "array", "items": font, "minItems": 1, "maxItems": 50 }, "fields": fields_schema() }), &["refs"]),
             output: returns(&[("items", "array"), ("notFound", "array"), ("deferred", "array")]),
         },
@@ -539,7 +539,11 @@ fn apply_measures(a: &Args, q: &mut FaceQueryDto) -> Result<(), ToolError> {
         if min.is_none() && max.is_none() || !range.iter().all(|x| x.is_finite()) || range[0] > range[1] {
             return Err(ToolError::invalid());
         }
-        match m.parsed::<String>("unit")?.as_deref().unwrap_or("raw") {
+        let unit = m.parsed::<String>("unit")?.unwrap_or_else(|| "raw".into());
+        if unit == "percentile" && !range.iter().enumerate().all(|(i, x)| (0.0..=1.0).contains(x) || (min.is_none() && i == 0) || (max.is_none() && i == 1)) {
+            return Err(ToolError::invalid());
+        }
+        match unit.as_str() {
             "raw" => q.raw_axis_ranges.push(crate::dto::library::RawAxisRangeDto { axis: key.into(), range }),
             "percentile" => q.axis_filters.push(crate::dto::library::AxisFilterDto { axis: key.into(), range: Some(range), equals: None, strength: crate::dto::library::StrengthDto::Required, weight: 1.0 }),
             _ => return Err(ToolError::invalid()),
@@ -795,7 +799,7 @@ fn get_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     let (mut items, mut not_found, mut deferred) = (Vec::new(), Vec::new(), Vec::<String>::new());
     let mut used = 0usize;
     for r in refs {
-        let key = parse_ref(&r).ok_or_else(ToolError::invalid)?;
+        let key = parse_ref(&r).ok_or_else(ToolError::unknown_ref)?;
         if !seen.insert(r.clone()) {
             continue;
         }
@@ -841,7 +845,8 @@ fn resolve_term(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         .iter()
         .map(|f| json!({ "axis": f.axis, "range": f.range, "equals": f.equals, "strength": match f.strength { crate::dto::library::StrengthDto::Required => "required", crate::dto::library::StrengthDto::Preferred => "preferred" } }))
         .collect();
-    let mut out = json!({ "matched": matched, "filters": filters, "hard": d.hard, "unknownWords": d.unknown_words });
+    let unknown: Vec<String> = d.unknown_words.iter().take(20).map(|w| super::out::clean(w).chars().take(40).collect()).collect();
+    let mut out = json!({ "matched": matched, "filters": filters, "hard": d.hard, "unknownWords": unknown });
     drop_nulls(&mut out);
     Ok(out)
 }
