@@ -394,3 +394,58 @@ describe('Chép vào Library từ menu thẻ / thanh chọn', () => {
     expect(notices().every(n => n.kind !== 'error')).toBe(true);
   });
 });
+
+describe('Thanh chọn: nút "Chép vào Library" (selbar-library)', () => {
+  async function bar(api: ReturnType<typeof createMockApi>, pick: (items: Awaited<ReturnType<typeof api.queryFaces>>['items']) => Array<{ libraryState?: 'in' | 'copying' | 'none'; missing: boolean }>) {
+    const { FaceActionsProvider } = await import('../../faces/FaceActions');
+    const { SelectionBar } = await import('../../main/SelectionBar');
+    const items = (await api.queryFaces({ limit: 1000, offset: 0 } as never)).items;
+    const rows = pick(items) as typeof items;
+    render(<FaceActionsProvider api={api}><SelectionBar rows={rows} /></FaceActionsProvider>);
+    return rows;
+  }
+
+  it('hiện khi trong các font chọn có font chưa vào Library; ẩn khi tất cả đã vào / đang chép / mất file / backend chưa có Library', async () => {
+    const api = createMockApi();
+    await bar(api, it => [it.find(r => r.libraryState === 'none')!, it.find(r => r.libraryState === 'in')!]);
+    const btn = screen.getByTestId('selbar-library');
+    expect(btn.textContent).toContain('Chép vào Library');
+    expect(await tipOf(btn)).toContain('Thư viện của Font Atlas');
+    cleanup();
+    await bar(api, it => it.filter(r => r.libraryState === 'in').slice(0, 2));
+    expect(screen.queryByTestId('selbar-library')).toBeNull();
+    cleanup();
+    await bar(api, it => it.filter(r => r.libraryState === 'none').slice(0, 2).map(r => ({ ...r, missing: true })));
+    expect(screen.queryByTestId('selbar-library')).toBeNull();
+    cleanup();
+    await bar(api, it => it.slice(0, 2).map(r => ({ ...r, libraryState: undefined })));
+    expect(screen.queryByTestId('selbar-library')).toBeNull();
+  });
+
+  it('chỉ gửi font "none" còn file (font đã vào Library không bị gửi); toast báo số đã xếp', async () => {
+    const api = createMockApi();
+    const add = vi.spyOn(api, 'libraryQueueAdd');
+    const rows = await bar(api, it => [...it.filter(r => r.libraryState === 'none').slice(0, 3), ...it.filter(r => r.libraryState === 'in').slice(0, 2)]);
+    const noneHashes = rows.filter(r => r.libraryState === 'none').map(r => r.hashHex);
+    const { useNoticeStore } = await import('../../../store/notices');
+    useNoticeStore.setState({ notices: [] });
+    fireEvent.click(screen.getByTestId('selbar-library'));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    expect((add.mock.calls[0]![0] as Array<{ hashHex: string }>).map(f => f.hashHex)).toEqual(noneHashes);
+    expect(add.mock.calls[0]![1]).toBe(false);
+    await waitFor(() => expect(useNoticeStore.getState().notices.some(n => n.text.startsWith('Đã xếp 3 font chép vào Library'))).toBe(true));
+  });
+
+  it('lô > 2 GB: bấm nút mở hộp xác nhận, chỉ xếp sau khi đồng ý (confirmed=true)', async () => {
+    const api = createMockApi({ library: { confirmAboveBytes: 1000 } });
+    const add = vi.spyOn(api, 'libraryQueueAdd');
+    await bar(api, it => it.filter(r => r.libraryState === 'none').slice(0, 2));
+    fireEvent.click(screen.getByTestId('selbar-library'));
+    expect(await screen.findByTestId('copy-confirm-body')).toBeTruthy();
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add.mock.calls[0]![1]).toBe(false);
+    fireEvent.click(screen.getByTestId('copy-confirm-ok'));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+    expect(add.mock.calls[1]![1]).toBe(true);
+  });
+});
