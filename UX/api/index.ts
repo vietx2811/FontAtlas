@@ -285,8 +285,6 @@ export interface Api extends LibraryApi {
   /** Cập nhật họ đã tải (đặt cạnh bản cũ, đổi sau khi kiểm, bản cũ vào Thùng rác). Trả taskId. */
   gfUpdate(family: string): Promise<string>;
   gfManagedFolder(): Promise<GfFolderDto>;
-  /** Đổi thư mục tải về: đích phải ghi được; `move` = chuyển (không chép rồi xoá) rồi đăng ký lại. Trả taskId. */
-  gfManagedFolderChange(newPath: string, move: boolean): Promise<string>;
   /** `gf_deactivate`: tắt họ đã bật (không xoá file). */
   gfDeactivate(family: string): Promise<void>;
   /** `gf_auto_recent` / `gf_auto_undo` (06): dòng "Đã tải từ Google Fonts" + Hoàn tác ở khay Tác vụ. */

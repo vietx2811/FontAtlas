@@ -314,7 +314,7 @@ export function createTauriApi(): Api {
 }
 
 /** Online Sources (hợp đồng 02, bindings gf_ và adobe_). Giao diện dùng kiểu có trường tuỳ chọn; ở đây điền mặc định cho DTO truy vấn. */
-function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfManagedFolderChange' | 'gfDeactivate' | 'adobeFamilies' | 'gfAutoRecent' | 'gfAutoUndo'> {
+function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfDeactivate' | 'adobeFamilies' | 'gfAutoRecent' | 'gfAutoUndo'> {
   const none = (p: Promise<unknown>): Promise<void> => p.then(() => undefined);
   return {
     gfCatalogStatus: () => call('gf_catalog_status'),
@@ -337,7 +337,6 @@ function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatu
     gfUpdatesList: () => call('gf_updates_list'),
     gfUpdate: family => call('gf_update', { family }),
     gfManagedFolder: () => call('gf_managed_folder'),
-    gfManagedFolderChange: (newPath, moveExisting) => call('gf_managed_folder_change', { newPath, moveExisting }),
     gfDeactivate: family => none(call('gf_deactivate', { family })),
     adobeFamilies: () => call('adobe_fonts_list'),
     gfAutoRecent: () => call('gf_auto_recent'),

@@ -279,7 +279,7 @@ describe('Cài đặt → Library', () => {
     expect((await api.libraryStatus()).path).toBe('/Volumes/Disk/Library');
   });
 
-  it('thư mục tải Google nằm trong Library: chỉ đọc, không có nút Đổi…; bản chưa có Library thì vẫn đổi được', async () => {
+  it('thư mục tải Google nằm trong Library: chỉ đọc, không có nút Đổi…', async () => {
     const { OnlineSettings } = await import('../../settings/OnlineSettings');
     const api = createMockApi();
     await useOnlineStore.getState().load(api);
@@ -291,8 +291,9 @@ describe('Cài đặt → Library', () => {
     const old = createMockApi({ library: { unsupported: true } });
     await useOnlineStore.getState().load(old);
     render(<OnlineSettings api={old} />);
-    await screen.findByTestId('online-dir-change');
+    await screen.findByTestId('online-dir');
     expect(screen.queryByTestId('online-dir-inlib')).toBeNull();
+    expect(screen.queryByTestId('online-dir-change')).toBeNull(); // không còn nút đổi thư mục ở đâu cả
   });
 
   it('bản chạy chưa có Library: không hiện mục; English đủ chuỗi', async () => {
@@ -524,5 +525,49 @@ describe('Nhận Organized Library làm Library', () => {
     await screen.findByTestId('library-settings');
     await wait(30);
     expect(screen.queryByTestId('lib-adopt')).toBeNull();
+  });
+});
+
+describe('Hộp một lần: dùng Organized Library cũ làm Library', () => {
+  async function host(api: ReturnType<typeof createMockApi>) {
+    const { AdoptHost } = await import('../AdoptHost');
+    render(<AdoptHost api={api} />);
+  }
+  it('hiện đúng một lần khi BE báo available (xem trước số file / số lần chuyển); Để sau ghi nhớ, mở lại không hỏi', async () => {
+    const api = createMockApi({ library: { adopt: { files: 80, moves: 12 } } });
+    await host(api);
+    expect((await screen.findByTestId('adopt-counts')).textContent).toBe('80 font · 12 sẽ được sắp lại vào Library/<Họ>/');
+    expect(screen.getByRole('dialog').textContent).toContain('Hoàn tác được');
+    fireEvent.click(screen.getByTestId('adopt-later'));
+    await waitFor(() => expect(screen.queryByTestId('adopt-counts')).toBeNull());
+    expect(await api.getSetting('ui.library_adopt_ack')).toBe('1');
+    cleanup();
+    await host(api);
+    await wait(60);
+    expect(screen.queryByTestId('adopt-counts')).toBeNull();
+  });
+
+  it('Chuyển: gọi library_adopt_organized, toast có Hoàn tác (organized_resort_undo), rồi ghi nhớ đã hỏi', async () => {
+    const { useNoticeStore } = await import('../../../store/notices');
+    useNoticeStore.setState({ notices: [] });
+    const api = createMockApi({ library: { adopt: { files: 5, moves: 5 } } });
+    const undo = vi.spyOn(api, 'organizedResortUndo').mockResolvedValue({ moved: 5, failed: [] } as never);
+    await host(api);
+    fireEvent.click(await screen.findByTestId('adopt-ok'));
+    await waitFor(() => expect(screen.queryByTestId('adopt-counts')).toBeNull());
+    const n = useNoticeStore.getState().notices.find(x => x.text.startsWith('Đã chuyển 5 font vào Library'))!;
+    expect(n.action?.label).toBe('Hoàn tác');
+    await act(async () => { n.action!.run(); });
+    await waitFor(() => expect(undo).toHaveBeenCalledWith(7));
+    expect(await api.getSetting('ui.library_adopt_ack')).toBe('1');
+  });
+
+  it('không hỏi khi không có Organized Library để nhận, khi BE báo vướng (library_not_empty) hoặc chưa có Library', async () => {
+    for (const o of [{}, { adopt: { files: 3, moves: 3, problem: 'library_not_empty' } }, { unsupported: true }]) {
+      cleanup();
+      await host(createMockApi({ library: o }));
+      await wait(40);
+      expect(screen.queryByTestId('adopt-counts')).toBeNull();
+    }
   });
 });

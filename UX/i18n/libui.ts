@@ -42,6 +42,7 @@ export const LIBUI_I18N = {
   'lib.set.moveDlg.note': 'Chép và kiểm xong mới đưa bản cũ vào Thùng rác. Chạy nền ở khay Tác vụ; font vẫn dùng được trong lúc chuyển.',
   'lib.set.moveDlg.ok': 'Chuyển', 'lib.set.moveDlg.free': 'Còn trống {free}',
   'lib.set.inLibrary': 'Nằm trong Library', 'lib.set.inLibrary.tip': 'Font Google tải về nằm trong Library. Đổi vị trí ở Cài đặt → Thư viện → Library.',
+  'lib.adopt.dlg.title': 'Dùng Organized Library cũ làm Library?', 'lib.adopt.later': 'Để sau',
   'lib.adopt.title': 'Dùng Organized Library hiện có làm Library', 'lib.adopt.counts': '{files} font · {moves} sẽ được sắp lại vào Library/<Họ>/',
   'lib.adopt.note': 'Chuyển (không chép) font về cấu trúc Library/<Họ>/ ở thư mục Organized hiện có. Hoàn tác được.', 'lib.adopt.ok': 'Chuyển vào Library', 'lib.adopt.done': 'Đã chuyển {n} font vào Library', 'lib.adopt.failed': ' ({n} lỗi)', 'lib.adopt.undone': 'Đã hoàn tác', 'lib.adopt.undo': 'Hoàn tác',
   // Chép vào Library (menu thẻ / thanh chọn)

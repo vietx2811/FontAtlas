@@ -469,7 +469,6 @@ describe('Online Sources (gf_* / adobe_*)', () => {
     await api.gfDownload('Lato', true, true);
     expect(last().args).toEqual({ family: 'Lato', activate: true, auto: true });
     await api.gfUpdate('Lato'); expect(last()).toEqual({ cmd: 'gf_update', args: { family: 'Lato' } });
-    await api.gfManagedFolderChange('/Volumes/X', true); expect(last()).toEqual({ cmd: 'gf_managed_folder_change', args: { newPath: '/Volumes/X', moveExisting: true } });
     reply = () => ({ trashed: 2, undoToken: 'u' });
     expect((await api.gfRemoveDownload('Lato')).undoToken).toBe('u');
     await api.gfUndoRemove('u'); expect(last()).toEqual({ cmd: 'gf_undo_remove', args: { undoToken: 'u' } });

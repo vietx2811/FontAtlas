@@ -123,12 +123,6 @@ export function createMockOnline(o: MockOnlineOptions = {}, tasks: MockTasks = c
     },
     async gfUpdatesList(): Promise<GfUpdateDto[]> { return catalog.filter(f => f.state === 'updateAvailable' || f.updateAvailable).map(f => ({ family: f.family, fromCommit: '9f8e7d6', toCommit: 'a1b2c3d' })); },
     async gfManagedFolder() { if (o.folderError) throw new CmdError('io_failed', 'folder'); return { ...folder, sizeBytes: Math.max(folder.sizeBytes, downloaded().length * 180_000) }; },
-    async gfManagedFolderChange(newPath: string, move: boolean) {
-      need();
-      if (o.dirReadOnly) throw new CmdError('not_writable', 'not writable');
-      if (newPath === folder.path) return '';
-      return task('gfdir', 'task.gfMove', {}, Math.max(1, move ? downloaded().length : 1), 'gf:folder', () => { folder = { ...folder, path: newPath }; }, o.moveFail ? 'on.err.moveDir' : undefined);
-    },
     async gfAutoRecent() { return [...autoRecent].map(([family, faceCount]) => ({ family, faceCount })); },
     async gfAutoUndo(family: string) {
       const n = autoRecent.get(family) ?? 0; autoRecent.delete(family);

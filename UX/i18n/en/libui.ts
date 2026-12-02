@@ -43,6 +43,7 @@ export const LIBUI_EN: Record<keyof typeof LIBUI_I18N, string> = {
   'lib.err.diskLow': 'Under 1 GB free: copying stopped. Fonts keep working from their original location; free some space, then press Resume.',
   'task.libMove': 'Move the Library to a new location',
   'task.kind.libraryMove': 'Move Library',
+  'lib.adopt.dlg.title': 'Use your old Organized Library as the Library?', 'lib.adopt.later': 'Not now',
   'lib.adopt.title': 'Use your existing Organized Library as the Library', 'lib.adopt.counts': '{files} fonts · {moves} will be rearranged into Library/<Family>/',
   'lib.adopt.note': 'Moves (does not copy) the fonts into the Library/<Family>/ layout inside your existing Organized folder. Can be undone.', 'lib.adopt.ok': 'Move into Library', 'lib.adopt.done': 'Moved {n} fonts into the Library', 'lib.adopt.failed': ' ({n} failed)', 'lib.adopt.undone': 'Undone', 'lib.adopt.undo': 'Undo',
   'lib.copy.menu': 'Copy to Library', 'lib.copy.menu.tip': 'Copies the font into the Library (Font Atlas’s own store) in the background. It keeps working from its original location meanwhile.',

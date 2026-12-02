@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CmdError, type Api, type SourceDto } from '../../api';
 import type { LibraryAdoptPreviewDto, LibraryLocationCheckDto, LibraryStatusDto } from '../../api/libraryTypes';
-import { useNoticeStore } from '../../store/notices';
 import { formatNumber, hasKey, t, type I18nKey } from '../../i18n';
 import { fmtBytes, libErr } from '../library/SyncDialog';
+import { runAdopt } from '../library/adopt';
 import { Modal } from '../Modal';
 import { Icon } from '../sidebar/icons';
 import { pickFolderWithDialog } from '../sidebar/useDropPaths';
@@ -27,16 +27,7 @@ export function LibrarySettings({ api, sources: all, onChanged, pickFolder = pic
   const [adopt, setAdopt] = useState<LibraryAdoptPreviewDto | null>(null);
   const [adopting, setAdopting] = useState(false);
   useEffect(() => { let on = true; api.libraryAdoptPreview().then(p => { if (on && p.available) setAdopt(p); }, () => undefined); return () => { on = false; }; }, [api]);
-  const doAdopt = async () => {
-    setAdopting(true);
-    try {
-      const r = await api.libraryAdoptOrganized();
-      setAdopt(null);
-      useNoticeStore.getState().push({ kind: 'info', text: t('lib.adopt.done', { n: formatNumber(r.moved) }) + (r.failed > 0 ? t('lib.adopt.failed', { n: formatNumber(r.failed) }) : ''), action: { label: t('lib.adopt.undo'), run: () => { void api.organizedResortUndo(r.batchId).then(() => { useNoticeStore.getState().push({ kind: 'info', text: t('lib.adopt.undone') }); onChanged?.(); }, e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) })); } } });
-      onChanged?.();
-    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }); }
-    finally { setAdopting(false); }
-  };
+  const doAdopt = async () => { setAdopting(true); if (await runAdopt(api, onChanged)) setAdopt(null); setAdopting(false); };
   const load = useCallback(() => { let on = true; api.libraryStatus().then(s => { if (on) setSt(s); }, () => undefined); return () => { on = false; }; }, [api]);
   useEffect(() => load(), [load]);
   useEffect(() => setAuto(Object.fromEntries(sources.map(s => [s.id, !!s.autoSync]))), [sources]);
