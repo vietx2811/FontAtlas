@@ -81,10 +81,6 @@ export interface Api extends LibraryApi {
   packRestoreCancel(): Promise<boolean>;
   /** B5: "Tắt lần này": gỡ CHỈ lý do caseapp của Case (font còn lý do khác vẫn bật), không gỡ app khỏi Case; bật lại khi mọi app đã thoát rồi mở lại. */
   caseAppSuppress(caseId: number): Promise<void>;
-  /** B7: chuyển font ĐANG BẬT sang bản chép trong Organized Library (`preferUnder` = gốc thư viện); chỉ khi người dùng bấm. */
-  activationRelocate(faces: FaceKeyDto[], preferUnder: string | null, opts?: Pick<DeactivateOptions, 'onProgress'>): Promise<ActivationReportDto>;
-  /** B7 Hoàn tác: chuyển font đang bật tới ĐƯỜNG CỤ THỂ cho từng font (đường cũ đã ghi), kiểm hash; kết quả theo file như `activationRelocate`. */
-  activationRelocateTo(targets: RelocateTargetDto[], opts?: Pick<DeactivateOptions, 'onProgress'>): Promise<ActivationReportDto>;
   /** G7b: bản sao đổi tên (họ `X VF`, PostScript chèn VF) của một font Variable trùng tên với static; idempotent, file gốc không đụng. Lỗi: not_variable | no_clash | unsupported_container | not_downloaded | disk_full | not_in_library. */
   deriveRenamedCopy(face: FaceKeyDto): Promise<DerivedCopyDto>;
   /** G7b "Giữ cả hai": nếu font bật là VF trùng PS với static → tạo bản sao đổi tên và bật BẢN SAO cùng static (warning renamed_copy[_restricted] | rename_failed:<mã>); còn lại như bật trùng tên. */

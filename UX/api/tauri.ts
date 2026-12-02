@@ -131,8 +131,6 @@ export function createTauriApi(): Api {
     packRestorePending: () => call('pack_restore_pending'),
     packRestoreCancel: () => call('pack_restore_cancel'),
     caseAppSuppress: caseId => none(call('case_app_suppress', { caseId })),
-    activationRelocate: (faces, preferUnder, o = {}) => call('activation_relocate', { faces, preferUnder, onProgress: channel(o.onProgress).ch }),
-    activationRelocateTo: (targets, o = {}) => call('activation_relocate_to', { targets, onProgress: channel(o.onProgress).ch }),
     deriveRenamedCopy: face => call('derive_renamed_copy', { face }),
     activationKeepBoth: (faces, scope, o = {}) => call('activation_keep_both', { faces, scope: scope ?? null, onProgress: channel(o.onProgress).ch }),
     removeDerivedCopy: face => call('remove_derived_copy', { face }),
