@@ -37,7 +37,7 @@ export const AUTO_EN = {
   'auto.managers.short': '{name} is running: you may see two dialogs.',
   'auto.log': 'Recent activity', 'auto.log.empty': 'No app has asked for a font yet.', 'auto.log.when': 'When', 'auto.log.app': 'App', 'auto.log.font': 'Font', 'auto.log.result': 'Result',
   'auto.outcome.activated': 'Activated', 'auto.outcome.missing': 'Not in your library', 'auto.outcome.conflict': 'Name clash with another font', 'auto.outcome.unavailable': 'Unavailable',
-  'auto.outcome.not_downloaded': 'Font is still in the cloud', 'auto.outcome.failed': 'Failed', 'auto.outcome.busy': 'Busy',
+  'auto.outcome.not_downloaded': 'Font is still in the cloud', 'auto.outcome.failed': 'Failed', 'auto.outcome.busy': 'Busy', 'auto.outcome.fetching': 'Downloading from Google Fonts', 'auto.outcome.downloaded': 'Downloaded from Google Fonts',
   'auto.outcome.ambiguous': 'Several fonts with that name', 'auto.outcome.ambiguous.tip': 'Several fonts share that name; Font Atlas picked one by priority. If the app used the wrong one, deactivate the one you do not want.',
   'auto.locale': 'en-US', 'auto.busy': 'Working…',
   'auto.live.on': 'Auto-activation turned on', 'auto.live.off': 'Auto-activation turned off', 'auto.live.installed': 'Installed for {app}', 'auto.live.removed': 'Removed from {app}',

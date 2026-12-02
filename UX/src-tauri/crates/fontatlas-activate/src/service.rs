@@ -556,6 +556,11 @@ impl<E: ActivationEngine> ActivationService<E> {
         };
         let pstr = path_str(&path);
         res.path = Some(pstr.clone());
+        // Adobe Fonts chỉ đọc: Creative Cloud giữ quyền kích hoạt; Font Atlas không đăng ký file này, kể cả khi preflight.
+        if crate::adobe::is_adobe_managed(&path) {
+            res.outcome = FileOutcome::Failed { code: crate::adobe::MANAGED_BY_ADOBE.into(), message: crate::adobe::MANAGED_BY_ADOBE_MESSAGE.into() };
+            return Ok(res);
+        }
         let names = self.names_of(&target, &path);
 
         // 3. Đã bật đúng chỗ → chỉ thêm lý do. Scope hiệu lực = cao nhất trong các lý do: một lần bật KHÔNG tường minh

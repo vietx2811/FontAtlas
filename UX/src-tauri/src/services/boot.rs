@@ -112,6 +112,7 @@ fn after_ready(state: &Arc<AppState>) {
     let _ = std::thread::Builder::new().name("fontatlas-orphans".into()).spawn(move || crate::services::activation::sweep_orphans(&st));
     refresh_loose_fonts(state);
     crate::services::gf::on_boot(state);
+    crate::services::gf::adobe_refresh_in_background(state);
     state.cloud_watch.sync_in_background(state);
     let _ = crate::services::embed::ensure_started(state);
     crate::services::langs::ensure_started(state);

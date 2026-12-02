@@ -317,43 +317,47 @@ fn active_hashes(state: &AppState, keys: &[FaceKey]) -> bool {
         .unwrap_or(false)
 }
 
-/// Face của các họ đã có ở nguồn KHÁC GoogleFonts, khớp PostScript name (chỉ mục không lưu chuỗi phiên bản).
+/// Face có PostScript name này ở một nguồn KHÔNG phải thư mục tải về của Google (chỉ mục không lưu chuỗi phiên bản).
+pub fn local_face_by_ps(state: &AppState, ps: &str) -> Option<FaceKey> {
+    let managed: Vec<i64> = state.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::GoogleFonts).map(|s| s.id).collect())).unwrap_or_default();
+    local_face_in(state, ps, &managed)
+}
+
+fn local_face_in(state: &AppState, ps: &str, managed: &[i64]) -> Option<FaceKey> {
+    state
+        .with_store(|st| {
+            let mut q = st
+                .conn()
+                .prepare(
+                    "SELECT fi.hash, f.face_index, l.source_id FROM faces f JOIN files fi ON fi.file_id = f.file_id JOIN file_locations l ON l.file_id = fi.file_id
+                      WHERE lower(f.postscript_name) = lower(?1) AND l.missing = 0",
+                )
+                .map_err(fontatlas_store::StoreError::from)?;
+            let rows = q
+                .query_map([ps], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?, r.get::<_, i64>(2)?)))
+                .map_err(fontatlas_store::StoreError::from)?;
+            for row in rows.flatten() {
+                if managed.contains(&row.2) {
+                    continue;
+                }
+                if let Ok(hash) = <[u8; 32]>::try_from(row.0) {
+                    return Ok(Some(FaceKey { hash, face_index: row.1 }));
+                }
+            }
+            Ok(None)
+        })
+        .ok()
+        .flatten()
+}
+
+/// Face của họ đã có ở nguồn KHÁC GoogleFonts, khớp PostScript name từng style.
 fn local_faces_for(state: &AppState, fam: &Family) -> Vec<GfLocalFaceDto> {
     let managed: Vec<i64> = state.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::GoogleFonts).map(|s| s.id).collect())).unwrap_or_default();
-    let mut out = Vec::new();
-    for s in &fam.styles {
-        if s.post_script_name.is_empty() {
-            continue;
-        }
-        let found: Option<FaceKey> = state
-            .with_store(|st| {
-                let mut q = st
-                    .conn()
-                    .prepare(
-                        "SELECT fi.hash, f.face_index, l.source_id FROM faces f JOIN files fi ON fi.file_id = f.file_id JOIN file_locations l ON l.file_id = fi.file_id
-                          WHERE lower(f.postscript_name) = lower(?1) AND l.missing = 0",
-                    )
-                    .map_err(fontatlas_store::StoreError::from)?;
-                let rows = q
-                    .query_map([&s.post_script_name], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?, r.get::<_, i64>(2)?)))
-                    .map_err(fontatlas_store::StoreError::from)?;
-                for row in rows.flatten() {
-                    if managed.contains(&row.2) {
-                        continue;
-                    }
-                    if let Ok(hash) = <[u8; 32]>::try_from(row.0) {
-                        return Ok(Some(FaceKey { hash, face_index: row.1 }));
-                    }
-                }
-                Ok(None)
-            })
-            .ok()
-            .flatten();
-        if let Some(k) = found {
-            out.push(GfLocalFaceDto { postscript_name: s.post_script_name.clone(), face: FaceKeyDto::from(&k) });
-        }
-    }
-    out
+    fam.styles
+        .iter()
+        .filter(|s| !s.post_script_name.is_empty())
+        .filter_map(|s| local_face_in(state, &s.post_script_name, &managed).map(|k| GfLocalFaceDto { postscript_name: s.post_script_name.clone(), face: FaceKeyDto::from(&k) }))
+        .collect()
 }
 
 fn category_name(raw: &str) -> String {
@@ -533,7 +537,7 @@ pub fn ensure_family(state: &Arc<AppState>, family: &str, opts: EnsureOpts, on_d
             .total(Some(total))
             .cancellable(Arc::new(move || c.store(true, Ordering::SeqCst)));
         if opts.auto {
-            spec = spec.arg("auto", "1");
+            spec = spec.arg("auto", 1i64);
         }
         let id = state.tasks.begin(Some(&format!("gf:{key}")), spec, TaskState::Running);
         jobs.insert(key.clone(), Job { task_id: id.clone(), cancel: cancel.clone(), waiters: on_done.into_iter().collect() });
@@ -672,6 +676,11 @@ fn trash_dir_files(dir: &Path) -> Vec<(PathBuf, PathBuf)> {
     }
     let _ = std::fs::remove_dir(dir);
     moved
+}
+
+/// Như `ensure_family` cho việc tải TỰ ĐỘNG (broker / design-file check): việc trong khay có `titleArgs.auto = 1`.
+pub fn ensure_family_auto(state: &Arc<AppState>, family: &str, on_done: Option<OnDone>) -> Result<String, GfError> {
+    ensure_family(state, family, EnsureOpts { auto: true, ..Default::default() }, on_done)
 }
 
 pub fn gf_download(state: &Arc<AppState>, family: &str, activate: bool, auto: bool) -> Result<String, GfError> {
@@ -849,6 +858,12 @@ pub fn on_boot(state: &AppState) {
     sync_managed_sources(state);
 }
 
+/// Liệt kê Adobe Fonts nền (CoreText, không mạng) mỗi lần mở app: gọi sau khi app đã lên.
+pub fn adobe_refresh_in_background(state: &Arc<AppState>) {
+    let st = Arc::clone(state);
+    let _ = std::thread::Builder::new().name("gf-adobe".into()).spawn(move || adobe_refresh(&st));
+}
+
 // ---------- Adobe Fonts (chỉ đọc) ----------
 
 /// Thay danh sách Adobe Fonts bằng kết quả liệt kê mới (nguồn sự thật: Creative Cloud bật/gỡ bất cứ lúc nào).
@@ -858,9 +873,12 @@ pub fn adobe_set(state: &AppState, fonts: Vec<AdobeFont>) {
 
 /// Liệt kê lại qua bộ liệt kê đã nối (không có thì giữ nguyên). Không đọc/băm/chép file nào.
 pub fn adobe_refresh(state: &AppState) {
-    if let Some(p) = state.gf.adobe_provider.get() {
-        adobe_set(state, p());
-    }
+    // bộ liệt kê tiêm (test) nếu có, không thì CoreText qua engine kích hoạt
+    let fonts = match state.gf.adobe_provider.get() {
+        Some(p) => p(),
+        None => state.activation.adobe_fonts(),
+    };
+    adobe_set(state, fonts);
 }
 
 pub fn adobe_list(state: &AppState) -> Vec<AdobeFamilyDto> {

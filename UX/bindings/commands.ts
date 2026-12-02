@@ -59,6 +59,7 @@ import type { FaceQueryDto } from './FaceQueryDto';
 import type { FamilyGroupDto } from './FamilyGroupDto';
 import type { FamilyStyleDto } from './FamilyStyleDto';
 import type { FontManagerDto } from './FontManagerDto';
+import type { GfAutoFetchedDto } from './GfAutoFetchedDto';
 import type { GfCatalogStatusDto } from './GfCatalogStatusDto';
 import type { GfDetailDto } from './GfDetailDto';
 import type { GfFolderDto } from './GfFolderDto';
@@ -66,6 +67,7 @@ import type { GfPreviewDto } from './GfPreviewDto';
 import type { GfRemoveDto } from './GfRemoveDto';
 import type { GfSearchDto } from './GfSearchDto';
 import type { GfSearchPageDto } from './GfSearchPageDto';
+import type { GfUndoDto } from './GfUndoDto';
 import type { GfUpdateDto } from './GfUpdateDto';
 import type { GlassProbeDto } from './GlassProbeDto';
 import type { IgnoredGroupDto } from './IgnoredGroupDto';
@@ -351,6 +353,8 @@ export interface TauriCommandMap {
   gf_managed_folder_change: { args: { newPath: string; moveExisting: boolean }; result: string };
   adobe_fonts_list: { args: Record<string, never>; result: AdobeFamilyDto[] };
   adobe_fonts_refresh: { args: Record<string, never>; result: AdobeFamilyDto[] };
+  gf_auto_recent: { args: Record<string, never>; result: GfAutoFetchedDto[] };
+  gf_auto_undo: { args: { family: string }; result: GfUndoDto };
 }
 
 export type CommandName = keyof TauriCommandMap;

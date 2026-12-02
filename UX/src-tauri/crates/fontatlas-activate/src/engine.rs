@@ -6,6 +6,16 @@ use crate::types::EngineError;
 
 pub use fontatlas_store::ActivationScope as Scope;
 
+/// Một font hệ điều hành đang cung cấp: chỉ siêu dữ liệu CoreText đã có sẵn, KHÔNG đọc nội dung file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegisteredFont {
+    pub postscript_name: String,
+    pub family: String,
+    pub style: String,
+    /// Chỉ để nhận diện nguồn (Adobe, …); không được mở/hash/copy file này.
+    pub path: PathBuf,
+}
+
 pub trait ActivationEngine: Send + Sync {
     /// "coretext" | "gdi" | "fake" — ghi vào `activation_state.method`.
     fn method(&self) -> &'static str;
@@ -23,6 +33,10 @@ pub trait ActivationEngine: Send + Sync {
     /// Mặc định rỗng (engine không liệt kê được → không dọn gì).
     fn available_font_paths(&self) -> Result<HashSet<PathBuf>, EngineError> {
         Ok(HashSet::new())
+    }
+    /// Font hệ điều hành đang cung cấp mà đường dẫn thoả `want` (lọc TRƯỚC khi đọc tên). Mặc định rỗng.
+    fn registered_fonts_where(&self, _want: &dyn Fn(&Path) -> bool) -> Result<Vec<RegisteredFont>, EngineError> {
+        Ok(vec![])
     }
 }
 
@@ -48,5 +62,8 @@ impl<E: ActivationEngine + ?Sized> ActivationEngine for Box<E> {
     }
     fn available_font_paths(&self) -> Result<HashSet<PathBuf>, EngineError> {
         (**self).available_font_paths()
+    }
+    fn registered_fonts_where(&self, want: &dyn Fn(&Path) -> bool) -> Result<Vec<RegisteredFont>, EngineError> {
+        (**self).registered_fonts_where(want)
     }
 }

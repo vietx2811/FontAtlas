@@ -177,3 +177,21 @@ pub struct AdobeFamilyDto {
     pub family: String,
     pub styles: Vec<AdobeStyleDto>,
 }
+
+/// Một lần tự tải + bật font từ Google Fonts (do broker khi plugin báo thiếu) còn Hoàn tác được.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct GfAutoFetchedDto {
+    pub family: String,
+    /// Số face vừa được bật lần này (Hoàn tác chỉ tắt đúng các face này, không xoá file).
+    pub face_count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct GfUndoDto {
+    /// Số face đã xử lý; 0 = không có gì để hoàn tác (đã hoàn tác hoặc không có lần tự tải nào).
+    pub undone: u32,
+}
