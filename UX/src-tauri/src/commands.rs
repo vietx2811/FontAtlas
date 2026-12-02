@@ -25,9 +25,10 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
+use crate::dto::gf::{GfCatalogStatusDto, GfDownloadDto, GfFamilyDetailDto, GfPageDto, GfQueryDto};
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
-    ai_connect,
+    ai_connect, gf,
     app_sets,
     activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, model, onboarding, pairs,
     preview,
@@ -250,6 +251,12 @@ macro_rules! command_list {
             async ai_apps_status() -> Result<Vec<AiAppStatusDto>, CmdError>;
             async ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> Result<AiPreviewDto, CmdError>;
             async ai_connect_apply(token: String) -> Result<AiApplyDto, CmdError>;
+            async gf_catalog_status() -> Result<GfCatalogStatusDto, CmdError>;
+            async gf_catalog_refresh(force: bool) -> Result<GfCatalogStatusDto, CmdError>;
+            async gf_catalog_search(query: GfQueryDto) -> Result<GfPageDto, CmdError>;
+            async gf_family_detail(family: String) -> Result<GfFamilyDetailDto, CmdError>;
+            async gf_download(family: String) -> Result<GfDownloadDto, CmdError>;
+            async gf_cancel_download(family: String) -> Result<bool, CmdError>;
         }
     };
 }
@@ -420,6 +427,12 @@ cmd!(auto_remove(target: AutoTargetDto) -> AutoStatusDto => |s| auto::remove(s, 
 cmd!(auto_log(limit: Option<u32>) -> Vec<AutoLogDto> => |s| auto::log(s, limit));
 cmd!(auto_forget_key() -> AutoStatusDto => |s| auto::forget_key(s));
 cmd!(auto_probe() -> AutoStatusDto => |s| auto::probe(s));
+cmd!(gf_catalog_status() -> GfCatalogStatusDto => |s| Ok(gf::catalog_status(s)));
+cmd!(gf_catalog_refresh(force: bool) -> GfCatalogStatusDto => |s| gf::catalog_refresh(s, force).map_err(CmdError::from));
+cmd!(gf_catalog_search(query: GfQueryDto) -> GfPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
+cmd!(gf_family_detail(family: String) -> GfFamilyDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
+cmd!(gf_download(family: String) -> GfDownloadDto => |s| gf::gf_download(s, &family));
+cmd!(gf_cancel_download(family: String) -> bool => |s| Ok(gf::cancel_family(s, &family)));
 cmd!(ai_apps_status() -> Vec<AiAppStatusDto> => |s| ai_connect::ai_apps_status(s));
 cmd!(ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> AiPreviewDto => |s| ai_connect::ai_connect_preview(s, app_id, action));
 cmd!(ai_connect_apply(token: String) -> AiApplyDto => |s| ai_connect::ai_connect_apply(s, &token));

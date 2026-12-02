@@ -129,7 +129,7 @@ fn hex(bytes: &[u8]) -> String {
 
 impl Installer {
     /// Tải mọi file của họ + giấy phép vào `<managed>/.staging-*`. `progress(đã xong, tổng)` tính theo byte khai báo.
-    pub async fn download(&self, fam: &Family, commit: &str, managed: &Path, now: u64, progress: &dyn Fn(u64, u64), cancel: &AtomicBool) -> Result<Staged, InstallError> {
+    pub async fn download(&self, fam: &Family, commit: &str, managed: &Path, now: u64, progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Result<Staged, InstallError> {
         dir_name(&fam.family)?;
         std::fs::create_dir_all(managed).map_err(|e| InstallError::NotWritable(e.to_string()))?;
         let stage = managed.join(format!("{STAGING_PREFIX}{}-{}", std::process::id(), unique()));
@@ -143,7 +143,7 @@ impl Installer {
         }
     }
 
-    async fn fill(&self, fam: &Family, commit: &str, stage: &Path, now: u64, progress: &dyn Fn(u64, u64), cancel: &AtomicBool) -> Result<Provenance, InstallError> {
+    async fn fill(&self, fam: &Family, commit: &str, stage: &Path, now: u64, progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Result<Provenance, InstallError> {
         let entries: Vec<&FileEntry> = fam.files.iter().chain(fam.license_file.iter()).collect();
         let total: u64 = entries.iter().map(|e| e.size).sum();
         let mut done = 0u64;

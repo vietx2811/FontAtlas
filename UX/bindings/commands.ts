@@ -58,6 +58,11 @@ import type { FaceQueryDto } from './FaceQueryDto';
 import type { FamilyGroupDto } from './FamilyGroupDto';
 import type { FamilyStyleDto } from './FamilyStyleDto';
 import type { FontManagerDto } from './FontManagerDto';
+import type { GfCatalogStatusDto } from './GfCatalogStatusDto';
+import type { GfDownloadDto } from './GfDownloadDto';
+import type { GfFamilyDetailDto } from './GfFamilyDetailDto';
+import type { GfPageDto } from './GfPageDto';
+import type { GfQueryDto } from './GfQueryDto';
 import type { GlassProbeDto } from './GlassProbeDto';
 import type { IgnoredGroupDto } from './IgnoredGroupDto';
 import type { ImportProgressDto } from './ImportProgressDto';
@@ -326,6 +331,12 @@ export interface TauriCommandMap {
   ai_apps_status: { args: Record<string, never>; result: AiAppStatusDto[] };
   ai_connect_preview: { args: { appId: AiAppIdDto; action: AiActionDto }; result: AiPreviewDto };
   ai_connect_apply: { args: { token: string }; result: AiApplyDto };
+  gf_catalog_status: { args: Record<string, never>; result: GfCatalogStatusDto };
+  gf_catalog_refresh: { args: { force: boolean }; result: GfCatalogStatusDto };
+  gf_catalog_search: { args: { query: GfQueryDto }; result: GfPageDto };
+  gf_family_detail: { args: { family: string }; result: GfFamilyDetailDto };
+  gf_download: { args: { family: string }; result: GfDownloadDto };
+  gf_cancel_download: { args: { family: string }; result: boolean };
 }
 
 export type CommandName = keyof TauriCommandMap;

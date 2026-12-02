@@ -116,6 +116,7 @@ dependencies = [
  "fontatlas-describe",
  "fontatlas-embed",
  "fontatlas-fontreq",
+ "fontatlas-gfonts",
  "fontatlas-indesign",
  "fontatlas-index",
  "fontatlas-preview",
