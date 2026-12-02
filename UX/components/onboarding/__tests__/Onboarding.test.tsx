@@ -486,4 +486,20 @@ describe('Outro keys', () => {
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  it('bước thư mục: một dòng giải thích Library + thư mục theo dõi (có tooltip), không còn lựa chọn kiểu quản lý Organized Library', async () => {
+    const { tipOf } = await import('../../../test/tip');
+    await mount();
+    await click(/Tiếp tục|Bắt đầu|Continue/);
+    await settle();
+    if (heading() !== 'Thư mục font') await click(/Tiếp tục|Continue/);
+    await settle();
+    const note = await screen.findByTestId('onb-library-note');
+    expect(note.textContent).toContain('Font kéo vào được chép vào Library · thư mục bạn thêm sẽ được theo dõi');
+    expect(await tipOf(within(note).getByRole('img'))).toContain('Thư mục theo dõi (Watched folder)');
+    expect(screen.queryByTestId('onb-mode')).toBeNull();
+    expect(screen.queryByText('Organized Library')).toBeNull();
+    expect(screen.getByRole('button', { name: /Thêm thư mục|Thêm/ })).toBeTruthy();
+    void tipOf;
+  });
 });

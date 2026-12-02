@@ -5,7 +5,6 @@ import { createMockApi } from '../../../api/mock';
 import { setLocale } from '../../../i18n';
 import { useNoticeStore } from '../../../store/notices';
 import { useUiStore } from '../../../store/ui';
-import { RelocateDialog } from '../../library/RelocateDialog';
 import { busyFaces, busyN, busyPart, pushBusyOnly } from '../busyNotice';
 import { useActivationFlow } from '../useActivationFlow';
 
@@ -56,34 +55,4 @@ describe('font đang bận (sau Tắt hết / đổi scope / chuyển font)', ()
     expect(useNoticeStore.getState().notices.at(-1)!.text).toBe('Đã xong: không còn font nào bận.');
   });
 
-  it('chuyển font: MỘT thông báo (xong + đang bận) với Hoàn tác và Thử lại; Thử lại chạy relocate cho đúng font bận và báo lỗi nếu hỏng', async () => {
-    const api = createMockApi();
-    useUiStore.setState({ active: new Map([['h0', [0]], ['h1', [0]], ['h2', [0]]]) });
-    vi.spyOn(api, 'activationState').mockResolvedValue([{ hashHex: 'h0', faces: [0], state: 'active', scope: 'session', status: 'active', reasons: [], activePath: '/old/a.ttf', conflictPath: null, conflictPs: null, lastError: null }] as never);
-    const reloc = vi.spyOn(api, 'activationRelocate').mockResolvedValueOnce(rep(['activated', 'busy', 'busy'])).mockRejectedValueOnce(new Error('boom'));
-    render(<RelocateDialog api={api} preferUnder="/lib/Library" onClose={() => undefined} />);
-    fireEvent.click(screen.getByTestId('org-reloc-run')); await settle();
-    const ns = useNoticeStore.getState().notices; expect(ns).toHaveLength(1);
-    expect(ns[0].text).toMatch(/Đã chuyển 1 font.*2 font đang bận, sẽ thử lại/);
-    expect(ns[0].action?.label).toBe('Hoàn tác'); expect(ns[0].action2?.label).toBe('Thử lại');
-    await act(async () => { ns[0].action2!.run(); await new Promise(r => setTimeout(r, 0)); });
-    expect(reloc).toHaveBeenLastCalledWith([{ hashHex: 'h1', faceIndex: 0 }, { hashHex: 'h2', faceIndex: 0 }], '/lib/Library');
-    expect(useNoticeStore.getState().notices.at(-1)).toMatchObject({ kind: 'error' }); // lỗi của lần thử lại không bị nuốt
-    void within;
-  });
-
-  it('lỗi ném từ báo cáo của lần thử lại (refreshActive hỏng) vẫn thành thông báo lỗi, không phải unhandled rejection', async () => {
-    const api = createMockApi();
-    useUiStore.setState({ active: new Map([['h0', [0]]]) });
-    vi.spyOn(api, 'activationRelocate').mockResolvedValueOnce(rep(['busy'])).mockResolvedValueOnce(rep(['activated']));
-    vi.spyOn(api, 'activationState').mockResolvedValueOnce([] as never).mockResolvedValueOnce([] as never).mockRejectedValue(new Error('state down'));
-    const unhandled = vi.fn(); process.on('unhandledRejection', unhandled);
-    render(<RelocateDialog api={api} preferUnder="/lib" onClose={() => undefined} />);
-    fireEvent.click(screen.getByTestId('org-reloc-run')); await settle();
-    const n = useNoticeStore.getState().notices.at(-1)!;
-    await act(async () => { n.action!.run(); await new Promise(r => setTimeout(r, 20)); });
-    expect(useNoticeStore.getState().notices.at(-1)).toMatchObject({ kind: 'error' });
-    expect(useNoticeStore.getState().notices.at(-1)!.text).toMatch(/state down/);
-    process.off('unhandledRejection', unhandled); expect(unhandled).not.toHaveBeenCalled();
-  });
 });
