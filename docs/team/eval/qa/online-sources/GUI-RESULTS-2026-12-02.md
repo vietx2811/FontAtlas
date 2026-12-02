@@ -30,3 +30,16 @@ Mã: `integ/online-sources-ui` @3acc0283 + công cụ QA, bản **debug**, dữ 
 - 6f–6h cập nhật thật: việc xong, hết "có cập nhật", thư mục tải khớp catalogue v2, bản cũ vào `trash-sim`.
 - R1–R6 gỡ bản tải + Hoàn tác: file vào `trash-sim`, họ hết tải, họ khác nguyên; token sai bị từ chối; Hoàn tác trả về đúng chỗ, nội dung y nguyên (chữ ký thư mục trùng), `trash-sim` bớt đúng số file; họ đang bật không gỡ được.
 - Chốt cuối mỗi pha: `~/.Trash` thật KHÔNG có mục mới (4/4), không kết nối ngoài loopback (4/4), không còn font QA đăng ký CoreText.
+
+---
+# Lượt CHÍNH THỨC: `final/online-sources` = `feat/online-sources` @49da293a + `feat/online-sources-qa`
+Bản debug, dữ liệu tạm, mock + `FONTATLAS_NET_LOCALONLY=1`, 5 pha. **84 PASS, 2 FAIL.** Chốt cuối: `~/.Trash` thật không có mục mới (cộng dồn cả 5 pha), PID app không có kết nối ngoài loopback (5/5), không còn font QA đăng ký CoreText. Công cụ: 12 bộ `tools/ci/test_*.sh` xanh; `test_gf_workflow_e2e.sh` với bin gf-catalog của nhánh này 20/20; mock sinh trùng catalogue do bin gf-catalog sinh (kể cả `blob_id`, `version`).
+
+## FAIL (cho 02)
+**L2 (hồi quy cập nhật, ca 6c, 6e2):** Fira đã tải v1, catalogue v2: `gf_updates_list` đúng (chỉ Fira) nhưng `gf_catalog_search` trả Fira = `downloaded` thay vì `updateAvailable` ⇒ thẻ không hiện huy hiệu "có cập nhật", bộ lọc cập nhật không thấy. Ở f4d76395 ca này đạt. Cập nhật thật (6f–6h) vẫn đạt.
+
+## Ghi nhận (không FAIL)
+- Pha 5 (3 ca mới): redirect 302 sang host lạ bị chặn (việc lỗi nhanh, không kết nối tới host đó, không file dở); đổi thư mục khi đang tải bị từ chối, thư mục không đổi, huỷ xong đổi được; `ensure` có `doc` khi chưa có danh mục → `fetching`, danh mục lấy đúng 1 lần.
+- `ensure` khi chưa có danh mục: sau làm mới KHÔNG tự tải; plugin hỏi lại (`ensure` lần 2) mới tải + bật. Nếu thiết kế là tự tiếp tục thì là lỗi.
+- Lỗi "đang bận" tới giao diện là `io_failed`, detail null (chữ `busy` mất ở bước chuyển lỗi): FE không phân biệt được.
+- Không cache + offline: biểu ngữ `gf-offline` có nội dung rõ.

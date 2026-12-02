@@ -95,7 +95,7 @@ def build(out, suffix="FAGF", gf_bin=None):
             fam_name = fam_name or _name(data, 16) or _name(data, 1)
             ps, full = _name(data, 6) or "", _name(data, 4) or ""
             if version == 2 and slug == V2_CHANGED: data = data + b"\0\0\0\0"      # vẫn là font hợp lệ, sha khác
-            fe = put(commit, "ofl/%s/%s" % (slug, real), data); items.append(fe)
+            fe = put(commit, "ofl/%s/%s" % (slug, real), data); fe["version"] = _name(data, 5); items.append(fe)   # crate fontatlas-gfonts ghi version (nameID 5) cho file font
             styles.append({"style": "italic" if "Italic" in real else "normal", "weight": 400, "postScriptName": ps, "fullName": full, "file": fe["path"]})
         lic = put(commit, "ofl/%s/OFL.txt" % slug, lic_text)
         return {"family": fam_name, "dir": "ofl/" + slug, "category": cat, "designers": designers, "license": "OFL", "dateAdded": "2026-01-01",

@@ -82,7 +82,11 @@ ok = True
 for v in (1, 2):
     L = lambda p: json.loads(gzip.decompress(open(p, "rb").read()))
     a, b = L("%s/catalogue.v%d.json.gz" % (sys.argv[1], v)), L("%s/catalogue.v%d.json.gz.py" % (sys.argv[1], v))
-    ok &= a["repoCommit"] == b["repoCommit"] and {f["family"]: f for f in a["families"]} == {f["family"]: f for f in b["families"]}
+    def clean(c):   # bin ghi thêm blob_id cho mọi file (từ f4d76395); mock tự sinh không có
+        for f in c["families"]:
+            for x in f["files"] + ([f["licenseFile"]] if f.get("licenseFile") else []): x.pop("blob_id", None); x.pop("blobId", None)
+        return {f["family"]: f for f in c["families"]}
+    ok &= a["repoCommit"] == b["repoCommit"] and clean(a) == clean(b)
 print(ok)
 PY
 )" True
