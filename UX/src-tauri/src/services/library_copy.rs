@@ -42,10 +42,14 @@ pub struct LibCopyState {
     /// Người dùng bấm Tạm dừng trong khay.
     user_paused: AtomicBool,
     disk_low: AtomicBool,
+    /// Đang chuyển gốc Thư viện: bộ chép đứng yên.
+    pub(crate) moving: AtomicBool,
     origins: Mutex<HashMap<String, OriginTask>>,
     /// Số bên đang nạp dần việc vào nhóm (vd chép cả thư mục): nhóm chưa được coi là xong khi còn bên nạp.
     producers: Mutex<HashMap<String, usize>>,
     last_activity: Mutex<Option<Instant>>,
+    /// Đích đang được một luồng chép giữ chỗ: hai file cùng họ/cùng tên chép song song không chọn trùng đích.
+    reserved: Mutex<std::collections::HashSet<PathBuf>>,
 }
 
 impl LibCopyState {
@@ -294,7 +298,7 @@ fn run(state: &Arc<AppState>) {
     let mut idle_rounds = 0;
     loop {
         // nhường: người dùng tạm dừng, đang tải/đổi thư mục Google, hoặc vừa có kích hoạt
-        let must_yield = || cs.user_paused.load(Ordering::SeqCst) || state.gf.busy() || !cs.quiet();
+        let must_yield = || cs.moving.load(Ordering::SeqCst) || cs.user_paused.load(Ordering::SeqCst) || state.gf.busy() || !cs.quiet();
         if must_yield() {
             cs.paused.store(true, Ordering::SeqCst);
             apply_paused_state(state);
@@ -382,11 +386,30 @@ fn copy_one(state: &Arc<AppState>, root: &Path, it: &QueueItem) -> CopyResult {
     let name = it.src_path.file_name().and_then(|n| n.to_str()).unwrap_or("font.ttf").to_string();
     // đích đã có đúng nội dung (lần trước chép xong nhưng chưa kịp ghi sổ) → chỉ ghi sổ
     let first = dir.join(&name);
-    let dest: PathBuf = if first.exists() && hash_matches(&first, &it.hash) {
+    let reuse = first.exists() && hash_matches(&first, &it.hash);
+    // chọn đích + giữ chỗ trong CÙNG một lần khoá: hai mục song song không bao giờ chọn chung một đường dẫn
+    let dest: PathBuf = if reuse {
         first
     } else {
-        organized::free_dest(&dir, &name, &it.hash, &|p| p.exists())
+        let mut res = state.library_copy.reserved.lock().unwrap_or_else(|e| e.into_inner());
+        let d = organized::free_dest(&dir, &name, &it.hash, &|p| p.exists() || res.contains(p));
+        res.insert(d.clone());
+        d
     };
+    let release = |d: &Path| {
+        state.library_copy.reserved.lock().unwrap_or_else(|e| e.into_inner()).remove(d);
+    };
+    let r = copy_to(state, it, &dest);
+    release(&dest);
+    r
+}
+
+fn copy_to(state: &Arc<AppState>, it: &QueueItem, dest: &Path) -> CopyResult {
+    let fail = |code: &'static str, retry: bool| {
+        let _ = state.with_store(|s| Ok(s.library_queue_fail(&it.hash, code, retry)?));
+        CopyResult::Failed
+    };
+    let dest = dest.to_path_buf();
     if !dest.exists() {
         match organized::copy_verified(&it.src_path, &dest, &it.hash) {
             Ok(()) => {}

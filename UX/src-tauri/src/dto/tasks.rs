@@ -17,6 +17,8 @@ pub enum TaskKind {
     OnlineDownload,
     /// Sao chép font vào Thư viện (nền, hàng đợi lưu qua lần mở app).
     LibraryCopy,
+    /// Chuyển cả Library sang vị trí khác.
+    LibraryMove,
     Activation,
     ResolveDuplicates,
     Export,

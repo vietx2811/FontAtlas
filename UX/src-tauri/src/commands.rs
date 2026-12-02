@@ -31,7 +31,7 @@ use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPrev
 use crate::services::{
     ai_connect, gf, online,
     app_sets,
-    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_copy, library_ops, model, onboarding, pairs,
+    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
 };
@@ -265,6 +265,7 @@ macro_rules! command_list {
             async gf_updates_list() -> Result<Vec<GfUpdateDto>, CmdError>;
             async gf_update(family: String) -> Result<String, CmdError>;
             async library_status() -> Result<LibraryStatusDto, CmdError>;
+            async library_move(new_path: String) -> Result<String, CmdError>;
             async library_check_location(path: String) -> Result<LibraryLocationCheckDto, CmdError>;
             async library_sync_preview(source_id: i64) -> Result<LibrarySyncPreviewDto, CmdError>;
             async library_sync(source_id: i64) -> Result<String, CmdError>;
@@ -464,6 +465,7 @@ cmd!(gf_undo_remove(undo_token: String) -> () => |s| gf::undo_remove(s, &undo_to
 cmd!(gf_updates_list() -> Vec<GfUpdateDto> => |s| gf::updates_list(s).map_err(CmdError::from));
 cmd!(gf_update(family: String) -> String => |s| gf::update_family(s, &family).map_err(CmdError::from));
 cmd!(library_status() -> LibraryStatusDto => |s| library_ops::status(s));
+cmd!(library_move(new_path: String) -> String => |s| library_move::start(s, &new_path));
 cmd!(library_check_location(path: String) -> LibraryLocationCheckDto => |s| library_ops::check_location(s, &path));
 cmd!(library_sync_preview(source_id: i64) -> LibrarySyncPreviewDto => |s| library_ops::sync_preview(s, source_id));
 cmd!(library_sync(source_id: i64) -> String => |s| library_ops::sync(s, source_id));

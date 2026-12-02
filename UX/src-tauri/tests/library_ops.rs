@@ -207,6 +207,8 @@ fn face_detail_lists_locations_with_the_library_copy_first_and_duplicates_flag_i
     wait("chép", || idle(&st) && library_home::library_location(&st, &h).is_some());
     let page = library::query_faces(&st, &FaceQueryDto::default()).unwrap();
     let key = app_lib::dto::library::FaceKeyDto { hash_hex: hex(&h), face_index: 0 };
+    // phân tích chạy nền sau khi quét: chờ tới khi đọc được chi tiết
+    wait("chi tiết font", || app_lib::services::analysis::get_face(&st, &key, LangDto::Vi).is_ok());
     let det = app_lib::services::analysis::get_face(&st, &key, LangDto::Vi).unwrap();
     let locs = det.locations.expect("có danh sách vị trí");
     assert_eq!(locs.len(), 2);
@@ -218,4 +220,60 @@ fn face_detail_lists_locations_with_the_library_copy_first_and_duplicates_flag_i
     assert_eq!(same.len(), 1);
     let flags: Vec<Option<bool>> = same[0].faces.iter().map(|m| m.in_library).collect();
     assert!(flags.contains(&Some(true)) && flags.contains(&Some(false)), "{flags:?}");
+}
+
+fn move_and_wait(st: &Arc<AppState>, to: &Path) {
+    let id = app_lib::services::library_move::start(st, to.to_str().unwrap()).unwrap();
+    assert!(!id.is_empty());
+    wait("chuyển xong", || st.tasks.list().tasks.iter().all(|t| t.id != id));
+}
+
+#[test]
+fn moving_the_library_keeps_every_file_registered_at_the_new_place_and_the_queue_follows() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    library_ops::sync(&st, sid).unwrap();
+    wait("chép", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    let old = library_home::root(&st);
+    // một file lạ trong Library (không phải font đã đăng ký) cũng phải đi theo
+    std::fs::write(old.join("ghi-chu.txt"), b"x").unwrap();
+
+    let dest = d.path().join("elsewhere/MyLibrary");
+    move_and_wait(&st, &dest);
+    assert_eq!(library_home::root(&st), dest);
+    assert_eq!(library_home::library_location(&st, &h).as_deref(), Some(dest.join("Roboto/roboto.ttf").as_path()));
+    assert!(dest.join("Roboto/roboto.ttf").is_file() && dest.join("ghi-chu.txt").is_file());
+    assert!(!old.exists(), "thư mục cũ đã gỡ");
+    assert_eq!(library_ops::status(&st).unwrap().path, dest.to_string_lossy());
+    assert_eq!(sources::list_sources(&st).unwrap()[0].path.as_deref(), dest.to_str());
+    assert_eq!(library_ops::status(&st).unwrap().font_count, 1);
+
+    // lỗi: đích có sẵn thứ khác / lồng nhau / đường dẫn tương đối / cùng chỗ
+    let busy_dest = d.path().join("busy");
+    std::fs::create_dir_all(&busy_dest).unwrap();
+    std::fs::write(busy_dest.join("x"), b"1").unwrap();
+    for bad in [busy_dest.to_str().unwrap(), "relative", dest.join("sub").to_str().unwrap()] {
+        assert_eq!(app_lib::services::library_move::start(&st, bad).unwrap_err().code, "not_writable", "{bad}");
+    }
+    assert_eq!(app_lib::services::library_move::start(&st, dest.to_str().unwrap()).unwrap(), "");
+
+    // font mới sau khi chuyển: chép vào chỗ mới
+    let mut b = std::fs::read(roboto()).unwrap();
+    b.extend_from_slice(&[2u8; 8]);
+    std::fs::write(d.path().join("Fonts/two.ttf"), &b).unwrap();
+    st.scans.enqueue(&st, &[sid]);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    library_ops::sync(&st, sid).unwrap();
+    wait("chép vào chỗ mới", || idle(&st) && st.with_store(|s| Ok(s.library_totals()?)).unwrap().0 == 2);
+    assert!(std::fs::read_dir(&dest).unwrap().flatten().any(|e| e.file_name() != "ghi-chu.txt"));
+}
+
+#[test]
+fn moving_is_refused_while_a_google_download_is_busy() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    st.gf.test_hold_folder_lock(true);
+    assert_eq!(app_lib::services::library_move::start(&st, d.path().join("x").to_str().unwrap()).unwrap_err().code, "busy");
+    st.gf.test_hold_folder_lock(false);
+    assert!(st.tasks.list().tasks.is_empty(), "không để lại dòng khay mồ côi");
 }

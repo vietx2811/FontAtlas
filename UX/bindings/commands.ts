@@ -356,6 +356,7 @@ export interface TauriCommandMap {
   gf_updates_list: { args: Record<string, never>; result: GfUpdateDto[] };
   gf_update: { args: { family: string }; result: string };
   library_status: { args: Record<string, never>; result: LibraryStatusDto };
+  library_move: { args: { newPath: string }; result: string };
   library_check_location: { args: { path: string }; result: LibraryLocationCheckDto };
   library_sync_preview: { args: { sourceId: number }; result: LibrarySyncPreviewDto };
   library_sync: { args: { sourceId: number }; result: string };

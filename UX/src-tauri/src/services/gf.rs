@@ -218,6 +218,18 @@ impl GfState {
             j.remove(FOLDER_JOB);
         }
     }
+    /// Chiếm khoá "đang đổi thư mục" nếu không có việc tải nào chạy; `false` = đang bận. Gọi `release_folder` khi xong.
+    pub(crate) fn claim_folder(&self, task_id: &str) -> bool {
+        let mut j = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
+        if !j.is_empty() {
+            return false;
+        }
+        j.insert(FOLDER_JOB.to_string(), Job { task_id: task_id.to_string(), cancel: Arc::new(AtomicBool::new(false)), activate: Arc::new(AtomicBool::new(false)), waiters: Vec::new() });
+        true
+    }
+    pub(crate) fn release_folder(&self) {
+        self.jobs.lock().unwrap_or_else(|e| e.into_inner()).remove(FOLDER_JOB);
+    }
     /// Có việc tải/đổi thư mục Google đang chạy (sao chép vào Thư viện nhường chỗ).
     pub(crate) fn busy(&self) -> bool {
         !self.jobs.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
@@ -1116,7 +1128,7 @@ pub(crate) fn dir_writable(p: &Path) -> bool {
 
 // ---------- đổi thư mục quản lý ----------
 
-fn same_volume(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_volume(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -1134,6 +1146,14 @@ fn same_volume(a: &Path, b: &Path) -> bool {
 /// rời khỏi thư viện (file không bị đụng). Font đang bật được tắt trước và bật lại sau (lỗi giữa chừng cũng bật lại).
 /// Trong lúc chuyển mọi tải/gỡ/hoàn tác bị chặn (`busy`). Trả id việc trong khay.
 pub fn managed_folder_change(state: &Arc<AppState>, new_path: &str, move_existing: bool) -> Result<String, GfError> {
+    if move_existing {
+        // bí danh cũ của "Chuyển Library…": chuyển CẢ Library (không chỉ các họ Google)
+        return crate::services::library_move::start(state, new_path).map_err(|e| match e.code.as_str() {
+            "busy" => GfError::Busy,
+            "not_writable" => GfError::NotWritable(e.message),
+            other => GfError::IoFailed(other.to_string()),
+        });
+    }
     folder_change(state, &managed_dir(state), new_path, move_existing)
 }
 

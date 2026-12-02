@@ -101,6 +101,7 @@ export type { FamilyStructureDto } from './FamilyStructureDto';
 export type { FamilyStyleDto } from './FamilyStyleDto';
 export type { FeaturesDto } from './FeaturesDto';
 export type { FileInfoDto } from './FileInfoDto';
+export type { FileLocationDto } from './FileLocationDto';
 export type { FileOutcomeDto } from './FileOutcomeDto';
 export type { FileResultDto } from './FileResultDto';
 export type { FitDto } from './FitDto';
