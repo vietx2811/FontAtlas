@@ -164,12 +164,12 @@ describe('Adobe Fonts (chỉ đọc)', () => {
   });
 });
 
-describe('Thanh bên: Nguồn trực tuyến / Thư mục máy', () => {
+describe('Thanh bên: Library / Nguồn trực tuyến / Thư mục theo dõi', () => {
   it('hai nhóm; Google Fonts hiện số họ, mở được; tắt nguồn trực tuyến thì mờ với tooltip', async () => {
     const api = createMockApi({ online: { update: ['Alba Condensed 3'] } });
     render(<Sidebar api={api} />);
     expect(await screen.findByRole('button', { name: /^Nguồn trực tuyến/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Thư mục máy/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Thư mục theo dõi/ })).toBeTruthy();
     const gf = await screen.findByRole('button', { name: /^Google Fonts/ });
     expect(gf.getAttribute('aria-label')).toContain(N());
     expect(screen.getByTestId('gf-updates').textContent).toBe('1');

@@ -1,7 +1,7 @@
 import type { ONLINE_I18N } from '../online';
 
 export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
-  'on.group': 'Online Sources', 'on.local': 'Local Folders',
+  'on.group': 'Online Sources', 'on.local': 'Watched Folders',
   'on.gf': 'Google Fonts', 'on.adobe': 'Adobe Fonts',
   'on.gf.tip': 'The whole Google Fonts catalogue ({n} families). Activating a font downloads it first, then turns it on.',
   'on.adobe.tip': 'Fonts Creative Cloud has already activated on this Mac. View only: Font Atlas never activates or deactivates Adobe fonts.',

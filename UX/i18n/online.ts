@@ -1,7 +1,7 @@
 /** Online Sources (Google Fonts + Adobe Fonts chỉ đọc). Tên dịch vụ và thuật ngữ font giữ nguyên tiếng Anh. */
 export const ONLINE_I18N = {
   // Thanh bên
-  'on.group': 'Nguồn trực tuyến', 'on.local': 'Thư mục máy',
+  'on.group': 'Nguồn trực tuyến', 'on.local': 'Thư mục theo dõi',
   'on.gf': 'Google Fonts', 'on.adobe': 'Adobe Fonts',
   'on.gf.tip': 'Cả kho Google Fonts ({n} họ). Bật một font thì Font Atlas tự tải về rồi bật.',
   'on.adobe.tip': 'Font Creative Cloud đã bật trên máy. Chỉ xem: Font Atlas không bật hay tắt font Adobe.',

@@ -29,6 +29,7 @@ import { Menu, type MenuAnchor } from '../ui/Menu';
 import { Modal } from '../Modal';
 import { CONFIRM_ACTIVATE_FROM, CONFIRM_DEACTIVATE_FROM, buildSidebarMenu, type SidebarMenuKind } from './sidebarMenu';
 import { NoteMark } from '../ui/noteMark';
+import { SyncDialog } from '../library/SyncDialog';
 import { useOnlineStore } from '../../store/online';
 import { formatNumber } from '../../i18n';
 import { RemoveSourceDialog } from '../sources/RemoveSourceDialog';
@@ -109,6 +110,9 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const activation = useActivationFlow(api);
   const [removingSrc, setRemovingSrc] = useState<SourceDto | null>(null);
+  const [syncing, setSyncing] = useState<SourceDto | null>(null);
+  const library = sources.find(s => s.kind === 'library');
+  const watched = sources.filter(s => s.kind !== 'library');
   const recentCount = useUiStore(s => s.recentViews.length);
   const scanningNow = useScanStore(s => s.scanning);
 
@@ -335,6 +339,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   };
 
   const cur = (v: string) => view === v;
+  /** Icon + số "n chưa vào Library" (chỉ khi n > 0; chi tiết ở tooltip). */
+  const libMark = (s: SourceDto) => ((s.notInLibrary ?? 0) > 0
+    ? <Tooltip label={t('lib.notIn.tip', { n: formatNumber(s.notInLibrary!) })}><span className="fa-status" data-testid="src-notin" role="img" tabIndex={0} aria-label={t('lib.notIn', { n: formatNumber(s.notInLibrary!) })}><Icon name="book" size={12} />{s.notInLibrary}</span></Tooltip>
+    : null);
   return (
     <>
     {nested && <NestedSourceDialog {...nested} onCancel={() => setNested(null)} onReplace={() => void replaceSource(nested)}
@@ -378,6 +386,10 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
           </NavSection>
         )}
 
+        {library && (
+          <NavItem icon="book" label={t('lib.name')} count={library.faceCount} title={t('lib.tip', { n: formatNumber(library.faceCount) })} navId="library" current={cur(`src:${library.id}`)} onClick={() => setView(`src:${library.id}`)} />
+        )}
+
         {onlineSupported && online && (
           <NavSection title={t('on.group')} open={open.online} onToggle={() => toggleSection('online')}>
             <NavItem icon="cloud" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
@@ -391,14 +403,15 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
           </NavSection>
         )}
 
-        <NavSection title={onlineSupported && online ? t('on.local') : t('side.sources')} open={open.src} onToggle={() => toggleSection('src')}>
-          {sources.map(s => (
+        <NavSection title={library || (onlineSupported && online) ? t('on.local') : t('side.sources')} tip={library ? t('lib.watched.tip') : undefined} open={open.src} onToggle={() => toggleSection('src')}>
+          {watched.map(s => (
             <NavItem key={s.id} icon={s.id in access ? 'lock' : s.available ? 'folder' : 'eject'} label={s.kind === 'loose' ? t('side.loose') : s.name} count={s.faceCount} unavailable={!s.available}
               title={s.id in access ? t('side.needsAccess', { name: s.name }) : s.available ? s.path ?? s.name : t('side.notConnected', { name: s.name })} current={cur(`src:${s.id}`)} onClick={() => setView(`src:${s.id}`)} onContextMenu={openCtx('source', s.id, s.name)} context={ctx?.kind === 'source' && ctx.id === s.id}
               // Mặc định hàng Folder chỉ có tên + số + (nếu cần) 1 icon trạng thái. ☁N/✓M/tải về/gợi ý chỉ hiện khi CHỌN nguồn hoặc đang tải.
-              status={notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)
+              status={<>{notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)
                 ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} /></span></Tooltip>
-                : undefined}
+                : null}{libMark(s)}</>}
+              more={library && (s.notInLibrary ?? 0) > 0 && s.available ? <Tooltip label={t('lib.sync.tip')}><button type="button" className="fa-more" data-testid="src-sync" aria-label={t('lib.sync.aria', { name: s.name })} onClick={() => setSyncing(s)}><Icon name="download" size={14} /></button></Tooltip> : undefined}
               // Khối phụ là đúng MỘT dòng, cao cố định ở mọi trạng thái (chưa tải / đang tải / huỷ / xong) để các nguồn bên dưới không giật.
               sub={(cur(`src:${s.id}`) || s.id in dlRuns) && (notDownloadedOf(s, cloud) > 0 || cloudHint(s) || s.id in dlRuns || keepsLine(s))
                 ? <div className="fa-cloud fa-cloud-stats" data-testid="src-cloud-line">
@@ -438,6 +451,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
         </div>
       </div>
     </nav>
+    {syncing && <SyncDialog api={api} source={syncing} onClose={() => setSyncing(null)} />}
     {removingSrc && <RemoveSourceDialog api={api} source={removingSrc} onClose={() => { setRemovingSrc(null); focusLibraryGrid(); }}
       onRemoved={rep => {
         const s = removingSrc; setRemovingSrc(null); focusLibraryGrid();
