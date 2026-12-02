@@ -218,6 +218,10 @@ impl GfState {
             j.remove(FOLDER_JOB);
         }
     }
+    /// Có việc tải/đổi thư mục Google đang chạy (sao chép vào Thư viện nhường chỗ).
+    pub(crate) fn busy(&self) -> bool {
+        !self.jobs.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
     pub(crate) fn trash_override(&self) -> Option<PathBuf> {
         self.trash_dir.get().cloned()
     }
@@ -1085,7 +1089,7 @@ pub fn managed_folder(state: &AppState) -> GfFolderDto {
     GfFolderDto { writable: dir_writable(&dir), size_bytes: dir_size(&dir), path: dir.to_string_lossy().into_owned() }
 }
 
-fn dir_size(p: &Path) -> u64 {
+pub(crate) fn dir_size(p: &Path) -> u64 {
     let mut n = 0;
     if let Ok(rd) = std::fs::read_dir(p) {
         for e in rd.flatten() {
@@ -1100,7 +1104,7 @@ fn dir_size(p: &Path) -> u64 {
 }
 
 /// Ghi thử một file tạm (tạo thư mục nếu chưa có). Không đụng gì khác.
-fn dir_writable(p: &Path) -> bool {
+pub(crate) fn dir_writable(p: &Path) -> bool {
     if std::fs::create_dir_all(p).is_err() {
         return false;
     }

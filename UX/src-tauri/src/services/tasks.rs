@@ -180,6 +180,17 @@ impl TaskHub {
         });
     }
 
+    /// Tạm nhường (`Running` ↔ `Paused`); không đụng việc đang `Cancelling`/`Queued`.
+    pub fn set_paused(&self, id: &str, paused: bool) {
+        self.update(id, true, |d| {
+            d.state = match (d.state, paused) {
+                (TaskState::Running, true) => TaskState::Paused,
+                (TaskState::Paused, false) => TaskState::Running,
+                (s, _) => s,
+            }
+        });
+    }
+
     pub fn progress(&self, id: &str, done: u64, total: Option<u64>) {
         self.update(id, false, |d| {
             // trong một việc `done` không bao giờ lùi khi thang (total) giữ nguyên; đổi thang (null → có số) thì được đặt lại

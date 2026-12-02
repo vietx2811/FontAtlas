@@ -30,6 +30,7 @@ pub mod keys;
 pub mod langs;
 pub mod lifecycle;
 pub mod library;
+pub mod library_copy;
 pub mod library_home;
 pub mod model;
 pub mod onboarding;

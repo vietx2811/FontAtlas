@@ -386,9 +386,14 @@ pub(crate) fn matching_keys(
     Ok(out)
 }
 
-pub fn set_favorite(state: &AppState, face: &FaceKeyDto, on: bool) -> Result<(), CmdError> {
+pub fn set_favorite(state: &Arc<AppState>, face: &FaceKeyDto, on: bool) -> Result<(), CmdError> {
     let k = FaceKey::try_from(face)?;
-    state.with_user(|u| Ok(u.set_favorite(&k, on)?))
+    state.with_user(|u| Ok(u.set_favorite(&k, on)?))?;
+    if on {
+        // quy tắc ghim: yêu thích → bản chép vào Thư viện ở nền (không chờ, lỗi không làm hỏng việc yêu thích)
+        let _ = crate::services::library_copy::queue(state, &[k.hash], true);
+    }
+    Ok(())
 }
 
 use fontatlas_store::FaceKey;

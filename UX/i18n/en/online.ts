@@ -42,6 +42,8 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.job.updates': 'Google Fonts has newer versions for {n} downloaded fonts',
   'on.err.download': 'Could not download the font', 'on.err.download.tip': 'The network dropped, or the file did not match its checksum (sha256) and was discarded. Try again later.',
   'on.err.busy': 'Busy (moving the folder or another task). Try again in a moment.', 'on.err.active': 'The font is active: turn it off before removing the download', 'on.err.bad_token': 'Cannot undo any more (the session has ended). The files are still in the Trash.', 'on.err.not_downloaded': 'This family has not been downloaded',
+  'lib.err.diskLow': 'The disk is nearly full (under 1 GB free), so copying into the Library stopped. Free some space and resume; your fonts still work from where they are.',
+  'lib.err.copy': 'Some fonts could not be copied into the Library; they still work from where they are.',
   'on.err.moveDir': 'Could not move the download folder; the fonts stay in the old folder',
   'on.set.folderError': 'Could not read the download folder, so it cannot be changed now. Try again later.', 'on.act.update.also': 'Update available: update',
   'on.err.offline': 'You are offline', 'on.err.disabled': 'Online sources are off', 'on.err.sha_mismatch': 'The downloaded file did not match its checksum and was discarded', 'on.err.not_in_catalog': 'That family is not in the catalogue', 'on.err.not_writable': 'That folder is not writable', 'on.err.io_failed': 'Could not write to the download folder', 'on.err.other': 'Online source error ({code})',

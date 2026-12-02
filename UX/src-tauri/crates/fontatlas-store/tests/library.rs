@@ -100,3 +100,53 @@ fn font_revision_round_trips() {
     s.set_font_revision(&h, 2.137).unwrap();
     assert_eq!(s.font_revision(&h).unwrap(), Some(2.137));
 }
+
+#[test]
+fn queue_enqueues_once_skips_library_copies_and_confirms_big_batches() {
+    let d = tmp();
+    let mut s = open_store(&d.path().join("db"));
+    let root = d.path().join("Library");
+    std::fs::create_dir_all(root.join("Roboto")).unwrap();
+    s.ensure_library_source("Library", &root).unwrap();
+    let loose = s.add_source(SourceKind::Loose, "Font lẻ", None).unwrap();
+    let a = d.path().join("a.ttf");
+    std::fs::copy(core_fixture("roboto.ttf"), &a).unwrap();
+    s.import_files(loose, std::slice::from_ref(&a)).unwrap();
+    let h = hash_at(&s, &a);
+
+    // vượt trần → chưa xếp gì
+    let r = s.library_enqueue(&[h], Some(10)).unwrap();
+    assert!(r.needs_confirm_bytes.is_some() && r.queued == 0);
+    assert_eq!(s.library_queue_stats().unwrap().pending, 0);
+
+    let r = s.library_enqueue(&[h, [3; 32]], Some(u64::MAX)).unwrap();
+    assert_eq!((r.queued, r.already, r.unavailable), (1, 0, 1), "hash lạ → unavailable");
+    let r = s.library_enqueue(&[h], None).unwrap();
+    assert_eq!((r.queued, r.already), (0, 1), "idempotent");
+    let st = s.library_queue_stats().unwrap();
+    assert_eq!((st.pending, st.copying, st.failed), (1, 0, 0));
+    assert!(st.bytes_pending > 0);
+
+    let items = s.library_queue_take(5).unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].family, "Roboto");
+    assert_eq!(s.library_queue_state(&h).unwrap().as_deref(), Some("copying"));
+    assert_eq!(s.library_queue_reset_copying().unwrap(), 1, "tắt đột ngột: trả về pending");
+    s.library_queue_take(1).unwrap();
+    for _ in 0..3 {
+        s.library_queue_fail(&h, "io", true).unwrap();
+        s.library_queue_take(1).unwrap();
+    }
+    assert_eq!(s.library_queue_state(&h).unwrap().as_deref(), Some("failed"), "hết lượt thử");
+    let r = s.library_enqueue(&[h], None).unwrap();
+    assert_eq!(r.queued, 1, "thử lại có chủ ý đặt failed về pending");
+
+    // có bản Thư viện → already, và xoá khỏi hàng đợi khi xong
+    let copy = root.join("Roboto/roboto.ttf");
+    std::fs::copy(&a, &copy).unwrap();
+    s.register_library_copy(&h, &copy).unwrap();
+    s.library_queue_done(&h).unwrap();
+    assert_eq!(s.library_queue_stats().unwrap(), Default::default());
+    let r = s.library_enqueue(&[h], None).unwrap();
+    assert_eq!((r.queued, r.already), (0, 1));
+}

@@ -9,6 +9,7 @@ pub mod dup_resolve;
 pub mod events;
 pub mod langs;
 pub mod library;
+pub mod library_home;
 pub mod model;
 pub mod organized;
 pub mod preview;

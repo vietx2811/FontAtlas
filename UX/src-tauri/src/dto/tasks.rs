@@ -15,6 +15,8 @@ pub enum TaskKind {
     CloudDownload,
     /// Tải font từ Google Fonts (Online Sources).
     OnlineDownload,
+    /// Sao chép font vào Thư viện (nền, hàng đợi lưu qua lần mở app).
+    LibraryCopy,
     Activation,
     ResolveDuplicates,
     Export,
@@ -37,6 +39,8 @@ pub enum TaskUnit {
 pub enum TaskState {
     Queued,
     Running,
+    /// Đang nhường việc khác (vd. sao chép vào Thư viện chờ tải Google xong); tự chạy lại.
+    Paused,
     /// Đã yêu cầu huỷ, chờ việc dừng ở ranh giới an toàn; vẫn gửi done/total cuối.
     Cancelling,
 }
