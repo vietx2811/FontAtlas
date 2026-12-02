@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Driver GUI QA Library (07). Bản DEBUG, dữ liệu tạm, FONTATLAS_DATA_DIR + FONTATLAS_LIBRARY_DIR trong thư mục chạy, giữ khoá QA native.
+  python3 run_lb.py --app "<…/Font Atlas.app/Contents/MacOS/app>" --q <thư mục chạy> --shots <thư mục ảnh> [--phases 1,2,3,4,5]
+Pha 1: Adobe không chép, sync/auto-sync, thả file, ghim khi yêu thích/bật, cùng PostScript giữ cả hai (LB-1a/g/h, 2, 3, 4, 8).
+Pha 2→3: chép 40 file, driver GIẾT app (PID của mình) giữa chừng, pha 3 mở lại cùng dữ liệu: hàng đợi khôi phục, tạm dừng/tiếp tục (LB-1b/c/d).
+Pha 4 (dùng dữ liệu pha 1): Move Library (LB-6). Pha 5: Library trên ảnh đĩa 64 MB gắn trong thư mục chạy (LB-7).
+Chỉ dừng tiến trình của CHÍNH MÌNH (PID). Không đụng ~/Library/Fonts, thư mục cloud, Thùng rác thật (I5: so ~/.Trash đầu/cuối)."""
+import argparse, tempfile, glob, hashlib, json, os, shutil, sqlite3, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", "..", ".."))
+LQ = os.path.join(REPO, "tools/library-qa"); CT = os.path.join(REPO, "docs/team/eval/qa/beta5-selftest/ctlist.swift")
+sys.path.insert(0, LQ)
+LOCK = "/tmp/fontatlas-native-qa.lock"
+
+
+def sh(cmd, **kw): return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+def files_under(d):
+    return sorted(os.path.join(r, f) for r, _, fs in os.walk(d) for f in fs) if os.path.isdir(d) else []
+
+
+class Run:
+    def __init__(self, a):
+        self.a = a; self.q = os.path.abspath(a.q); os.makedirs(self.q, exist_ok=True); os.makedirs(a.shots, exist_ok=True)
+        self.fx = os.path.join(self.q, "fx"); self.px = "a"; self.data = None; self.lib = None; self.app = None; self.results = []
+        self.mnt = None; self.d5 = None; self.killed = False; self.extra = 0; self.dir_for = {1: "data1", 2: "data2", 3: "data2", 4: "data1", 5: "data5"}
+
+    def lock(self):
+        for _ in range(900):
+            try: os.mkdir(LOCK); open(LOCK + "/pid", "w").write(str(os.getpid())); return
+            except FileExistsError:
+                try: os.kill(int(open(LOCK + "/pid").read().strip()), 0)
+                except (ValueError, FileNotFoundError, ProcessLookupError, PermissionError): shutil.rmtree(LOCK, ignore_errors=True)
+                time.sleep(3)
+        sys.exit("không lấy được khoá QA")
+
+    def unlock(self):
+        try:
+            if open(LOCK + "/pid").read().strip() == str(os.getpid()): shutil.rmtree(LOCK, ignore_errors=True)
+        except OSError: pass
+
+    def db(self, ro=True, name="user.db"):
+        return sqlite3.connect("file:%s?mode=%s" % (os.path.join(self.data, name), "ro" if ro else "rw"), uri=True, timeout=5)
+
+    def rows(self):
+        try:
+            c = self.db(); r = c.execute("select key,value from settings where key like ? order by key", ("ui.qa.%s%%" % self.px,)).fetchall(); c.close(); return r
+        except sqlite3.Error: return []
+
+    def ack(self, key, val):
+        for _ in range(20):
+            try:
+                c = self.db(False); c.execute("insert or replace into settings(key,value) values(?,?)", ("ui.qa.ack." + key, json.dumps(val))); c.commit(); c.close(); return
+            except sqlite3.Error: time.sleep(0.3)
+
+    def lib_path(self, which="cur"):
+        if which == "new": return os.path.join(self.q, "Thư viện mới có dấu cách")
+        return self.lib
+
+    def invariants(self, d):
+        import fixtures
+        lib = self.lib_path(d.get("lib", "cur")); db = os.path.join(self.data, "library.db")
+        a = [sys.executable, os.path.join(LQ, "check_library.py"), "--library", lib, "--db", db, "--real-trash-snap", os.path.join(self.q, "trash.json"), "--adobe-marker", os.path.join(self.fx, "adobe")]
+        if os.path.exists(os.path.join(self.q, "snap-watched-a.json")): a += ["--watched", os.path.join(self.fx, "watched-a"), "--snap", os.path.join(self.q, "snap-watched-a.json")]
+        if d.get("allow_empty"): a += ["--allow-missing-db-rows"]
+        p = sh(a); return {"rc": p.returncode, "out": p.stdout.strip()[:600]}
+
+    def resnap(self):
+        import fixtures
+        fixtures.main(["snap", os.path.join(self.fx, "watched-a"), os.path.join(self.q, "snap-watched-a.json")])
+
+    def op(self, d):
+        import fixtures
+        o = d["op"]
+        if o == "boot":
+            man = json.load(open(os.path.join(self.fx, "manifest.json")))
+            first = sorted(os.listdir(os.path.join(self.fx, "adobe/Adobe/CoreSync/plugins/livetype/.r")))[0]
+            return {"lib": os.path.realpath(self.lib) if os.path.exists(self.lib) else self.lib, "fx": self.fx, "q": self.q, "mnt": self.mnt, "adobeFirst": first}
+        if o == "invariants": return self.invariants(d)
+        if o == "add_fonts":
+            self.extra += 1; n = d["count"]; made = []
+            for i in range(n):
+                base = fixtures.BASE[(self.extra * 7 + i) % len(fixtures.BASE)]
+                made.append(fixtures.make_font(os.path.join(self.fx, d["dir"]), base, "FALBX%02d%d" % (self.extra, i)))
+            return {"made": [os.path.basename(m) for m in made]}   # watched-a đổi có chủ ý: ảnh chụp I3 chụp lại sau mỗi lần thêm
+        if o == "has_family": return {"has": os.path.isdir(os.path.join(self.lib_path(), d["name"]))}
+        if o == "prep_ro":
+            ro = os.path.join(self.q, "ro"); os.makedirs(ro, exist_ok=True); os.chmod(ro, 0o555); return {"ok": True}
+        if o == "listdir": return {"files": files_under(os.path.join(self.fx, d["dir"]))}
+        if o == "listdir_abs": fl = files_under(d["path"]); return {"n": len(fl), "files": [os.path.relpath(f, d["path"]) for f in fl][:8]}
+        if o == "count_lib": return {"files": len([f for f in files_under(self.lib_path()) if not f.endswith(("provenance.json",)) and not os.path.basename(f).startswith(".")])}
+        if o == "lib_sig":
+            fl = [f for f in files_under(self.lib_path(d.get("lib", "cur"))) if not os.path.basename(f).startswith(".")]
+            return {"n": len(fl), "sig": hashlib.sha1("".join(sorted(hashlib.sha256(open(f, "rb").read()).hexdigest() for f in fl)).encode()).hexdigest()}
+        if o == "twin_check":
+            man = json.load(open(os.path.join(self.fx, "manifest.json"))); s = man["sha256"]
+            twin = [x for x in man["watched-b"] if x.startswith("watched-b/twin-")][0]; a0 = man["watched-a"][0]
+            have = {hashlib.sha256(open(f, "rb").read()).hexdigest() for f in files_under(self.lib_path())}
+            return {"both": s[a0] in have and s[twin] in have, "a0": s[a0] in have, "twin": s[twin] in have}
+        if o == "coretext":
+            p = sh(["swift", CT, self.lib_path()]); lines = [l for l in p.stdout.splitlines() if l.strip()]; return {"count": len(lines)}
+        if o == "kill_when":
+            t0 = time.time()
+            while time.time() - t0 < 120:
+                n = len([f for f in files_under(self.lib_path()) if not os.path.basename(f).startswith(".")])
+                if n >= d["minFiles"]: break
+                time.sleep(0.05)
+            self.killed = True; self.app.kill(); self.app.wait(timeout=10); return {"killedAt": n}
+        return {"error": "op lạ " + o}
+
+    def phase(self, ph):
+        import fixtures
+        self.px = "abcde"[ph - 1]; self.data = os.path.join(self.q, self.dir_for[ph]); os.makedirs(self.data, exist_ok=True); self.killed = False
+        self.lib = os.path.join(self.q, "lib1" if ph in (1, 4) else "lib2" if ph in (2, 3) else "lib5")
+        if ph == 4: self.lib = os.path.join(self.q, "lib1")
+        if ph == 5:
+            work = self.d5 = tempfile.mkdtemp(prefix="falb-d5-")   # hdiutil không gắn được ảnh có mount point trên ổ ngoài (Permission denied): dùng thư mục tạm hệ thống
+            self.mnt = sh(["bash", os.path.join(LQ, "disk_image.sh"), "attach", work, "64"]).stdout.strip()
+            if not self.mnt: sys.exit("không gắn được ảnh đĩa")
+            self.lib = os.path.join(self.mnt, "lib")
+        js = open(os.path.join(HERE, "qa_lb.js")).read().replace("__PX__", self.px).replace("__PH__", str(ph))
+        script = os.path.join(self.q, "qa_lb-p%d.js" % ph); open(script, "w").write(js)
+        if sh(["node", "--check", script]).returncode: sys.exit("lỗi cú pháp qa_lb.js")
+        if not os.path.exists(os.path.join(self.q, "snap-watched-a.json")) or ph == 1: self.resnap()
+        env = dict(os.environ, FONTATLAS_DATA_DIR=self.data, FONTATLAS_LIBRARY_DIR=self.lib, FONTATLAS_QA_SCRIPT=script, FONTATLAS_NET_LOCALONLY="1")
+        log = open(os.path.join(self.q, "app-p%d.log" % ph), "w")
+        self.app = subprocess.Popen([self.a.app], env=env, stdout=log, stderr=subprocess.STDOUT)
+        done, t0, status = set(), time.time(), "timeout"
+        while time.time() - t0 < 1200:
+            time.sleep(0.5)
+            if self.killed: status = "đã giết theo kế hoạch"; break
+            if self.app.poll() is not None: status = "app thoát (mã %s)" % self.app.returncode; break
+            recs = []
+            for k, v in self.rows():
+                try: recs.append((k, json.loads(v)))
+                except ValueError: pass
+            for k, r in recs:
+                st = r.get("step", "")
+                if k.startswith("ui.qa.ack.") or st == "" : continue
+                if st.startswith("q9-wait-") and k not in done:
+                    done.add(k); key = st.split("-")[2]; dd = r.get("detail") or {}
+                    if "op" not in dd: continue
+                    try: res = self.op(dd)
+                    except Exception as e: res = {"error": "%s: %s" % (type(e).__name__, e)}
+                    if self.killed: break
+                    if dd["op"] == "add_fonts": self.resnap()
+                    self.ack(key, res)
+            if any(r.get("step") in ("q9-done", "q9-error") for _, r in recs): status = "xong"; break
+        recs = [(k, json.loads(v)) for k, v in self.rows() if not k.startswith("ui.qa.ack.")]
+        nr = sh(["bash", os.path.join(REPO, "tools/online-sources-qa/check_no_remote.sh"), str(self.app.pid)]) if self.app.poll() is None else None
+        self.results.append({"phase": ph, "status": status, "no_remote": (nr.returncode, nr.stdout.strip()) if nr else None, "recs": recs})
+        if self.app.poll() is None:
+            self.app.terminate()
+            try: self.app.wait(timeout=20)
+            except subprocess.TimeoutExpired: self.app.kill()
+        if ph == 5: sh(["bash", os.path.join(LQ, "disk_image.sh"), "detach", self.d5])
+
+    def report(self):
+        ok = bad = 0; lines = []
+        for r in self.results:
+            exp_kill = r["phase"] == 2
+            lines.append("== pha %d: %s%s" % (r["phase"], r["status"], "" if not r["no_remote"] else " · không-ra-ngoài-loopback: %s" % ("PASS" if r["no_remote"][0] == 0 else "FAIL " + r["no_remote"][1])))
+            if r["no_remote"] and r["no_remote"][0] != 0: bad += 1
+            for _, rec in r["recs"]:
+                st = rec.get("step", "")
+                if st.startswith("q9-chk-"):
+                    p = rec.get("ok"); ok += bool(p); bad += (not p)
+                    lines.append("  %s %s  %s" % ("PASS" if p else "FAIL", st[7:], "" if p else json.dumps(rec.get("detail"), ensure_ascii=False)[:420]))
+                elif st.startswith(("q9-note", "q9-error")):
+                    lines.append("  %s %s %s" % ("NOTE" if st != "q9-error" else "ERROR", st, json.dumps(rec.get("detail"), ensure_ascii=False)[:500]))
+                    if st == "q9-error": bad += 1
+            if r["status"] != "xong" and not (exp_kill and r["status"].startswith("đã giết")): bad += 1
+        # I5 cuối lượt
+        p = sh([sys.executable, os.path.join(LQ, "check_library.py"), "--library", self.q, "--real-trash-snap", os.path.join(self.q, "trash.json"), "--allow-missing-db-rows"])
+        t = [l for l in p.stdout.splitlines() if l.startswith("I5")]; lines.append("== I5 Thùng rác thật không đổi: %s" % ("PASS" if not t else "FAIL " + "; ".join(t))); bad += bool(t)
+        lines.append("== tổng: %d PASS, %d FAIL/lỗi" % (ok, bad))
+        out = "\n".join(lines); open(os.path.join(self.q, "report.txt"), "w").write(out); print(out); return bad
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("--app", required=True); ap.add_argument("--q", required=True); ap.add_argument("--shots", required=True)
+    ap.add_argument("--phases", default="1,2,3,4,5"); a = ap.parse_args(); r = Run(a); r.lock()
+    try:
+        import fixtures
+        if not os.path.exists(os.path.join(r.fx, "manifest.json")): fixtures.make_all(r.fx, 40)
+        sh([sys.executable, os.path.join(LQ, "check_library.py"), "--snap-real-trash", os.path.join(r.q, "trash.json")])
+        for ph in [int(x) for x in a.phases.split(",")]: r.phase(ph)
+        return 1 if r.report() else 0
+    finally:
+        if r.app and r.app.poll() is None: r.app.terminate()
+        getattr(r, "d5", None) and sh(["bash", os.path.join(LQ, "disk_image.sh"), "detach", r.d5])
+        r.unlock()
+
+
+if __name__ == "__main__": sys.exit(main())

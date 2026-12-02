@@ -74,6 +74,8 @@ jobs:
           bash tools/ci/test_gf_catalog_check.sh
           bash tools/ci/test_gf_prepare.sh
           bash tools/ci/test_gf_publish.sh
+      - name: Library QA tools (fixture, bất biến I1–I6, không chạy app)
+        run: bash tools/ci/test_library_qa.sh
       - name: cargo test --workspace (sinh lại bindings)
         working-directory: UX/src-tauri
         env: { UPDATE_BINDINGS: '1' }
