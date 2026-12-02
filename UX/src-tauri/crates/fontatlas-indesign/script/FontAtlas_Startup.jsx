@@ -59,21 +59,48 @@
     return reply;
   }
 
+  // Font Atlas trả busy / not_downloaded / fetching (đang tải từ Google Fonts) / failed, hoặc chưa trả lời (đang khởi động): hỏi lại sau 5 s,
+  // tối đa 6 lần (giống panel CEP). Không chặn InDesign: mỗi lần hỏi lại là một app.scheduleTask riêng.
+  var MAX_RETRY = 6, RETRY_MS = 5000;
+  var AGAIN = /"status"\s*:\s*"(?:busy|not_downloaded|fetching|failed)"/;
+  function needsRetry(reply) {
+    if (!reply || !/^HTTP\/1\.[01] 200/.test(reply)) return true;
+    return AGAIN.test(reply);
+  }
+
+  var g = $.global;
+  if (!g.__fontatlasJobs) { g.__fontatlasJobs = {}; g.__fontatlasJobSeq = 0; }
+
+  function send(body, n) {
+    var cfg = readCfg(); if (!cfg) return;
+    var reply = post(cfg, body);
+    if (!needsRetry(reply) || n >= MAX_RETRY) return;
+    var id = ++g.__fontatlasJobSeq;
+    g.__fontatlasJobs[id] = { body: body, n: n + 1 };
+    try { app.scheduleTask("$.global.__fontatlasRetry(" + id + ")", RETRY_MS, false); } catch (e) { delete g.__fontatlasJobs[id]; }
+  }
+  g.__fontatlasSend = send;
+  g.__fontatlasRetry = function (id) {
+    try {
+      var job = g.__fontatlasJobs[id]; if (!job) return;
+      delete g.__fontatlasJobs[id];
+      g.__fontatlasSend(job.body, job.n);
+    } catch (e) {}
+  };
+
   function onAfterOpen(ev) {
     try {
       var doc = (ev.parent && ev.parent.constructor.name == "Document") ? ev.parent : app.activeDocument;
       var miss = docFonts(doc);
       if (!miss.length) return;
-      var cfg = readCfg(); if (!cfg) return;
       var items = [];
       for (var j = 0; j < miss.length; j++)
         items.push('{"ps":"' + esc(miss[j].ps) + '","family":"' + esc(miss[j].family) + '","style":"' + esc(miss[j].style) + '","miss":' + (miss[j].miss ? "true" : "false") + '}');
-      post(cfg, '{"v":1,"app":"' + esc(app.name) + '","doc":"' + esc(doc.name) + '","fonts":[' + items.join(",") + ']}');
+      send('{"v":1,"app":"' + esc(app.name) + '","doc":"' + esc(doc.name) + '","fonts":[' + items.join(",") + ']}', 0);
     } catch (e) {}
   }
 
   // targetengine bền: chạy lại script thì gỡ listener cũ trước.
-  var g = $.global;
   if (g.__fontatlasListeners) { for (var k = 0; k < g.__fontatlasListeners.length; k++) { try { g.__fontatlasListeners[k].remove(); } catch (e) {} } }
   g.__fontatlasListeners = [app.addEventListener("afterOpen", onAfterOpen, false)];
 })();
