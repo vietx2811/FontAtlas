@@ -123,7 +123,11 @@ fi
 REPO="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 2
 WT="$CI/worktree-shared"   # khác $CI/worktree của bản cũ: nhánh chưa có chế độ light chạy song song không đụng symlink target của nhau
 
-SHA="$(git --git-dir="$REPO" rev-parse --verify "$REF^{commit}")" || { echo "không tìm thấy ref: $REF"; exit 2; }
+# Ref được giải trong worktree của NGƯỜI GỌI (HEAD là HEAD của worktree này, không phải của checkout chính); ref rỗng là lỗi.
+[ -n "$REF" ] || { echo "ref rỗng: truyền tên nhánh hoặc SHA (vd: bash tools/ci/local_ci.sh <sha>)"; exit 2; }
+git -C "$PWD" rev-parse --git-dir >/dev/null 2>&1 || { echo "chạy local_ci.sh từ trong một worktree của repo (cwd: $PWD)"; exit 2; }
+SHA="$(git -C "$PWD" rev-parse --verify "$REF^{commit}")" || { echo "không tìm thấy ref: $REF"; exit 2; }
+echo "local CI: ref '$REF' → $SHA · worktree $(git -C "$PWD" rev-parse --show-toplevel) · nhánh $(git -C "$PWD" symbolic-ref --short -q HEAD || echo '(detached)')" >&2
 TREE="$(git --git-dir="$REPO" rev-parse "$SHA^{tree}")"
 SHORT="${SHA:0:9}"
 
