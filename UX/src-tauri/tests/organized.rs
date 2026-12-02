@@ -75,7 +75,7 @@ fn location_check_reports_free_space_nesting_and_create_registers_the_library_as
 
     let root = make_library(&st, d.path());
     assert!(root.join("Library/.fontatlas-library").exists() && root.join("Snapshots").is_dir());
-    assert_eq!(sources::list_sources(&st).unwrap().len(), 2, "Library/ là một nguồn thư mục");
+    assert_eq!(sources::list_sources(&st).unwrap().iter().filter(|s| s.kind != "library").count(), 2, "Library/ là một nguồn thư mục (chưa tính nguồn Library mới)");
     assert_eq!(organized::create(&st, root.to_str().unwrap()).unwrap_err().code, "already_configured");
 }
 
@@ -195,15 +195,16 @@ fn restore_is_staged_then_applied_before_the_database_opens_and_the_old_one_is_k
     // "máy mới": app mở lần đầu tạo DB rỗng, người dùng chọn gói, app xếp khôi phục
     let d2 = tempfile::tempdir().unwrap();
     let st2 = booted(d2.path());
-    assert!(sources::list_sources(&st2).unwrap().is_empty());
+    assert!(sources::list_sources(&st2).unwrap().iter().all(|s| s.kind == "library"), "chỉ có nguồn Library luôn có");
     let info = organized::pack_restore_stage(&st2, &pack, &[]).unwrap();
-    assert_eq!(info.sources, 2);
+    assert_eq!(info.sources, 3, "hai thư mục + nguồn Library");
     assert!(organized::pack_restore_pending(&st2).is_some());
     drop(st2);
 
     let st3 = booted(d2.path());
     let list = sources::list_sources(&st3).unwrap();
-    assert_eq!(list.len(), 2, "nguồn Fonts + Organized Library đã trở lại");
+    assert_eq!(list.iter().filter(|s| s.kind == "library").count(), 1, "chỉ một nguồn Library");
+    assert_eq!(list.len(), 3, "nguồn Fonts + Organized Library + Library đã trở lại");
     assert!(list.iter().any(|s| s.path.as_deref() == Some(&*fonts.to_string_lossy())));
     assert!(organized::pack_restore_pending(&st3).is_none());
     assert!(std::fs::read_dir(d2.path().join("data")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("pre-restore-")), "DB cũ được dời, không xoá");

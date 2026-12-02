@@ -141,11 +141,11 @@ describe('Khay Tác vụ: chép nền vào Library', () => {
     stop();
   });
 
-  it('đĩa sắp đầy: việc dừng, toast nói rõ ổ đĩa gần đầy (còn dưới 1 GB); font chưa chép trở lại "chưa vào Library"', async () => {
+  it('đĩa sắp đầy: việc dừng, toast nói rõ còn dưới 1 GB trống; font chưa chép trở lại "chưa vào Library"', async () => {
     const api = createMockApi({ library: { stepMs: 5, diskLowAfter: 2 } });
     const { stop, notices } = await tray(api);
     await api.librarySync(2);
-    await waitFor(() => expect(notices.getState().notices.some(n => n.text.startsWith('Ổ đĩa gần đầy (còn dưới 1 GB)'))).toBe(true), { timeout: 2000 });
+    await waitFor(() => expect(notices.getState().notices.some(n => n.text.startsWith('Còn dưới 1 GB trống: đã dừng chép'))).toBe(true), { timeout: 2000 });
     const rows = await api.queryFaces({ sourceIds: [2], limit: 1000, offset: 0 } as never);
     expect(rows.items.some(r => r.libraryState === 'none')).toBe(true);
     expect(rows.items.some(r => r.libraryState === 'copying')).toBe(false);
@@ -312,7 +312,7 @@ describe('Library: hàng đợi chép (hợp đồng M2 của 02)', () => {
     await wait(200);
     expect((await api.libraryStatus()).queue.diskLow).toBe(true);
     render(<LibrarySettings api={api} sources={await api.listSources()} />);
-    expect((await screen.findByTestId('lib-queue-warn')).textContent).toContain('Ổ đĩa gần đầy');
+    expect((await screen.findByTestId('lib-queue-warn')).textContent).toContain('Còn dưới 1 GB trống');
     fireEvent.click(screen.getByTestId('lib-queue-resume'));
     await waitFor(() => expect(screen.queryByTestId('lib-queue-warn')).toBeNull());
     expect((await api.libraryStatus()).queue.diskLow).toBe(false);
@@ -447,5 +447,27 @@ describe('Thanh chọn: nút "Chép vào Library" (selbar-library)', () => {
     fireEvent.click(screen.getByTestId('copy-confirm-ok'));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
     expect(add.mock.calls[1]![1]).toBe(true);
+  });
+});
+
+describe('Panel chi tiết: vị trí Library', () => {
+  it('dòng Library gọn (Đã có / Chưa có bản chép); mở rộng liệt kê Library · đường dẫn và Gốc', async () => {
+    const { FontInfoCard } = await import('../../detail/FontInfoCard');
+    const api = createMockApi();
+    const items = (await api.queryFaces({ sourceIds: [1], limit: 1000, offset: 0 } as never)).items;
+    const inLib = await api.getFace(items.find(r => r.libraryState === 'in')!, 'vi' as never);
+    const none = await api.getFace(items.find(r => r.libraryState === 'none')!, 'vi' as never);
+    const { rerender } = render(<FontInfoCard detail={inLib} expanded={false} onToggle={() => {}} onReveal={() => {}} />);
+    expect(screen.getByText('Đã có bản chép')).toBeTruthy();
+    expect(screen.queryByText('Gốc')).toBeNull();
+    rerender(<FontInfoCard detail={inLib} expanded onToggle={() => {}} onReveal={() => {}} />);
+    expect(screen.queryByText('Gốc')).toBeNull(); // đường dẫn gốc đã ở dòng Tệp
+    expect(screen.getAllByText(/\/Library\//).length).toBeGreaterThan(0);
+    rerender(<FontInfoCard detail={none} expanded={false} onToggle={() => {}} onReveal={() => {}} />);
+    expect(screen.getByText('Chưa có bản chép')).toBeTruthy();
+    const old = await createMockApi({ library: { unsupported: true } }).getFace(items[0]!, 'vi' as never);
+    rerender(<FontInfoCard detail={old} expanded onToggle={() => {}} onReveal={() => {}} />);
+    expect(screen.queryByText('Đã có bản chép')).toBeNull();
+    expect(screen.queryByText('Chưa có bản chép')).toBeNull();
   });
 });

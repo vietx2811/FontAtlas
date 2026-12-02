@@ -39,6 +39,8 @@ fn dto(state: &AppState, s: Source) -> Result<SourceDto, CmdError> {
         face_count: face_count.max(0) as u32,
         last_scan: state.scans.last_scan(s.id),
         scanning: state.scans.is_scanning(s.id),
+        not_in_library: (s.kind == SourceKind::Directory).then(|| state.with_store(|st| Ok(st.library_not_in_library(s.id)?)).unwrap_or(0)),
+        auto_sync: (s.kind == SourceKind::Directory).then(|| crate::services::library_ops::auto_sync_on(state, s.id)),
     })
 }
 

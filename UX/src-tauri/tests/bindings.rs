@@ -114,6 +114,7 @@ fn row(id: i64, h: u8, family: &str, sub: &str, w: u16, italic: bool) -> FaceRow
         supports_vi: true,
         vi_missing: 0,
         lang_badge: Some(LangBadgeDto { code: "vie".into(), bcp47: "vie".into(), state: LangBadgeStateDto::Full, have: 186, total: 186 }),
+        library_state: None,
         license_class: "ofl".into(),
         path: Some(format!(
             "/Users/u/Fonts/{}-{sub}.ttf",
@@ -146,6 +147,7 @@ fn reading(k: &str, v: Option<Value>, q: &str, p: Option<f32>) -> AxisReadingDto
 
 fn detail() -> FaceDetailDto {
     FaceDetailDto {
+        locations: None,
         derived_from: None,
         row: row(3, 3, "Playfair Display", "Regular", 400, false),
         summary: "Serif, tương phản cao, x-height thấp. Đủ 134 ký tự Việt.".into(),
@@ -250,6 +252,7 @@ fn duplicate_groups_fixture() -> Vec<DuplicateGroupDto> {
         revision: Some(rev),
         modified: Some(modified),
         is_newest: newest,
+        in_library: None,
     };
     vec![
         DuplicateGroupDto {
@@ -540,6 +543,8 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                 face_count: 1200,
                 last_scan: None,
                 scanning: false,
+                not_in_library: None,
+                auto_sync: None,
             }]),
         ),
         (

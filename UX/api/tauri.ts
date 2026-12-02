@@ -260,8 +260,17 @@ export function createTauriApi(): Api {
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
-    ...libraryPending(),
+    // Library (02 M1–M3): lệnh thật.
     libraryStatus: () => call('library_status'),
+    libraryCheckLocation: path => call('library_check_location', { path }),
+    libraryMove: newPath => call('library_move', { newPath }),
+    librarySyncPreview: sourceId => call('library_sync_preview', { sourceId }),
+    librarySync: sourceId => call('library_sync', { sourceId }),
+    sourceSetAutoSync: (sourceId, on) => none(call('source_set_auto_sync', { sourceId, on })),
+    libraryCopyFolder: path => call('library_copy_folder', { path }),
+    libraryImportFiles: paths => call('library_import_files', { paths }),
+    taskPause: id => none(call('task_pause', { id })),
+    taskResume: id => none(call('task_resume', { id })),
     libraryQueueAdd: (faces, confirmed) => call('library_queue_add', { faces, confirmed }),
     libraryQueueResume: () => call('library_queue_resume'),
     autoStatus: () => call('auto_status'),
@@ -332,10 +341,4 @@ function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatu
     gfAutoRecent: () => call('gf_auto_recent'),
     gfAutoUndo: family => call('gf_auto_undo', { family }),
   };
-}
-
-/** Library: CHỜ lệnh của 02 (library_*, task_pause/task_resume). Tới lúc đó ném 'unsupported' → giao diện giữ bố cục cũ (không có hàng Library). */
-function libraryPending(): Pick<Api, 'libraryCheckLocation' | 'libraryMove' | 'librarySyncPreview' | 'librarySync' | 'sourceSetAutoSync' | 'libraryCopyFolder' | 'libraryImportFiles' | 'taskPause' | 'taskResume'> {
-  const no = (): Promise<never> => Promise.reject(new CmdError('unsupported', 'library unsupported'));
-  return { libraryCheckLocation: no, libraryMove: no, librarySyncPreview: no, librarySync: no, sourceSetAutoSync: no, libraryCopyFolder: no, libraryImportFiles: no, taskPause: no, taskResume: no };
 }

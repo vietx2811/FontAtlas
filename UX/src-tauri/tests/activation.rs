@@ -173,7 +173,7 @@ fn unplugged_active_font_stays_desired() {
     activation::activate(&st, &faces[..1], Some(ScopeDto::Persistent), false, &mut noop).unwrap();
     let away = d.path().join("Fonts-rut");
     std::fs::rename(&dir, &away).unwrap();
-    let src = sources::list_sources(&st).unwrap()[0].id;
+    let src = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     sources::rescan_sources(&st, Some(vec![src])).unwrap();
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let row = activation::state_list(&st).unwrap().into_iter().find(|r| r.hash_hex == faces[0].hash_hex).unwrap();

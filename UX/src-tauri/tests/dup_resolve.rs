@@ -319,14 +319,17 @@ fn source_priority_decides_which_copy_is_kept() {
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert!(wait_rebuilt(&st, Duration::from_secs(60)));
 
-    let order = dup_resolve::source_priority(&st).unwrap();
-    assert_eq!(order.len(), 2);
+    let all_order = dup_resolve::source_priority(&st).unwrap();
+    assert_eq!(all_order.len(), 3, "Library (luôn có) + hai thư mục");
+    let lib = st.with_store(|s| Ok(s.library_source()?.unwrap().id)).unwrap();
+    // font chưa có bản Library: chỉ hai thư mục tranh nhau
+    let order: Vec<i64> = all_order.into_iter().filter(|id| *id != lib).collect();
     let plan = dup_resolve::resolve_preview(&st, &ResolveScopeDto::AllSafe, &all()).unwrap();
     assert_eq!(plan.items[0].reason.code, "preferred_source");
     assert_eq!(plan.items[0].keeper.source_id, order[0], "mặc định: nguồn thêm trước");
 
     let flipped = dup_resolve::set_source_priority(&st, &[order[1]]).unwrap();
-    assert_eq!(flipped, vec![order[1], order[0]]);
+    assert_eq!(flipped[0], order[1]);
     let plan = dup_resolve::resolve_preview(&st, &ResolveScopeDto::AllSafe, &all()).unwrap();
     assert_eq!(plan.items[0].keeper.source_id, order[1], "đổi thứ tự → đổi bản giữ");
     assert!(dup_resolve::set_source_priority(&st, &[9999]).is_err());

@@ -15,6 +15,7 @@ export const LIBUI_I18N = {
   'lib.syncDlg.ok': 'Đồng bộ', 'lib.syncDlg.cancel': 'Huỷ', 'lib.syncDlg.loading': 'Đang tính…',
   'lib.syncDlg.error': 'Không tính được việc đồng bộ',
   'lib.watched.tip': 'Watched Folders (thư mục theo dõi): thư mục của bạn, Font Atlas chỉ đọc và không bao giờ đổi hay xoá gì trong đó. Dùng nút Đồng bộ để chép font vào Library.',
+  'lib.det.label': 'Library', 'lib.det.in': 'Đã có bản chép', 'lib.det.none': 'Chưa có bản chép', 'lib.det.libraryLoc': 'Library', 'lib.det.origLoc': 'Gốc', 'lib.det.missing': 'mất file',
   // Dấu trên thẻ
   'lib.mark.none': 'Chưa vào Library', 'lib.mark.none.tip': 'Font này mới có ở thư mục gốc. Bật hoặc yêu thích sẽ chép nó vào Library.',
   'lib.mark.copying': 'Đang chép vào Library', 'lib.mark.copying.tip': 'Đang chép nền vào Library. Font vẫn dùng được ngay từ thư mục gốc.',
@@ -45,6 +46,8 @@ export const LIBUI_I18N = {
   'lib.copy.nothing': 'Các font này đã có trong Library',
   'lib.copy.confirm.title': 'Chép {n} font vào Library?', 'lib.copy.confirm.body': 'Lô lớn ({size}). Chạy nền ở khay Tác vụ; tạm dừng hoặc huỷ được. Font vẫn dùng từ vị trí gốc trong lúc chờ.', 'lib.copy.confirm.ok': 'Chép',
   // Khay Tác vụ
+  'task.libCopy': 'Chép vào Library: {name}', 'task.kind.libraryCopy': 'Chép vào Library',
+  'lib.err.diskLow': 'Còn dưới 1 GB trống: đã dừng chép. Font vẫn dùng từ vị trí gốc; giải phóng chỗ rồi bấm Tiếp tục.',
   'task.libMove': 'Chuyển Library sang vị trí mới',
   'task.kind.libraryMove': 'Chuyển Library',
   'task.kindTip.libraryCopy': 'Chép font vào Library ở nền. Font vẫn dùng được từ vị trí gốc trong lúc chờ.',

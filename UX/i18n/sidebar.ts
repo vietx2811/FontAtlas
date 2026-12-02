@@ -54,8 +54,6 @@ export const SIDEBAR_I18N = {
   'task.kind.embed': 'Embed',
   'task.kind.cloudDownload': 'Tải cloud',
   'task.kind.onlineDownload': 'Tải Google Fonts',
-  'task.kind.libraryCopy': 'Sao chép vào Thư viện',
-  'task.libraryCopy': 'Sao chép font vào Thư viện',
   'task.kind.activation': 'Bật/tắt font',
   'task.kind.resolveDuplicates': 'Xử lý trùng',
   'task.kind.export': 'Xuất',

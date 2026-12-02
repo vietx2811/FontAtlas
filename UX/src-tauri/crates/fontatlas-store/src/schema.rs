@@ -802,7 +802,12 @@ CREATE TABLE library_queue (
   state      TEXT NOT NULL CHECK (state IN ('pending','copying','failed')),
   tries      INTEGER NOT NULL DEFAULT 0,
   error      TEXT,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  -- nhóm việc trong khay: `pin` | `sync:<id nguồn>` | `import` | `copy`; `label` là tên ngắn hiện ở tiêu đề (tên nguồn/thư mục)
+  origin     TEXT NOT NULL DEFAULT 'pin',
+  label      TEXT NOT NULL DEFAULT '',
+  -- đường dẫn đăng ký tạm (nguồn `loose`) của file vừa thả: xoá bản ghi vị trí này khi bản chép xong (file gốc trên đĩa không đụng)
+  forget_path TEXT
 ) WITHOUT ROWID;
 CREATE INDEX library_queue_state ON library_queue(state, created_at);
 "#;

@@ -29,4 +29,8 @@ modified: number | null,
 /**
  * Chỉ `versions`: bản mới nhất khi phân biệt được rõ (fontRevision, rồi head.modified); ngược lại false.
  */
-isNewest: boolean, };
+isNewest: boolean, 
+/**
+ * Thành viên này là bản trong Library (same_file: theo đường dẫn; nhóm khác: file của thành viên có bản Library).
+ */
+inLibrary?: boolean, };

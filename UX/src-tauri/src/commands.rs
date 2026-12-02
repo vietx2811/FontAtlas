@@ -18,7 +18,7 @@ use crate::dto::events::{ActivationEvent, BootEvent, EmbedEvent, ModelEvent, Sca
 use crate::dto::tasks::{TaskEvent, TaskListDto};
 use crate::dto::langs::*;
 use crate::dto::library::*;
-use crate::dto::library_home::{LibraryEnqueueDto, LibraryQueueDto, LibraryStatusDto};
+use crate::dto::library_home::{LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto};
 use crate::dto::model::*;
 use crate::dto::organized::*;
 use crate::dto::preview::*;
@@ -31,7 +31,7 @@ use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPrev
 use crate::services::{
     ai_connect, gf, online,
     app_sets,
-    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_copy, model, onboarding, pairs,
+    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
 };
@@ -265,6 +265,15 @@ macro_rules! command_list {
             async gf_updates_list() -> Result<Vec<GfUpdateDto>, CmdError>;
             async gf_update(family: String) -> Result<String, CmdError>;
             async library_status() -> Result<LibraryStatusDto, CmdError>;
+            async library_move(new_path: String) -> Result<String, CmdError>;
+            async library_check_location(path: String) -> Result<LibraryLocationCheckDto, CmdError>;
+            async library_sync_preview(source_id: i64) -> Result<LibrarySyncPreviewDto, CmdError>;
+            async library_sync(source_id: i64) -> Result<String, CmdError>;
+            async source_set_auto_sync(source_id: i64, on: bool) -> Result<(), CmdError>;
+            async library_copy_folder(path: String) -> Result<String, CmdError>;
+            async library_import_files(paths: Vec<String>) -> Result<LibraryImportDto, CmdError>;
+            async task_pause(id: String) -> Result<bool, CmdError>;
+            async task_resume(id: String) -> Result<bool, CmdError>;
             async library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> Result<LibraryEnqueueDto, CmdError>;
             async library_queue_resume() -> Result<LibraryQueueDto, CmdError>;
             async gf_managed_folder() -> Result<GfFolderDto, CmdError>;
@@ -455,7 +464,16 @@ cmd!(gf_remove_download(family: String) -> GfRemoveDto => |s| gf::remove_downloa
 cmd!(gf_undo_remove(undo_token: String) -> () => |s| gf::undo_remove(s, &undo_token).map_err(CmdError::from));
 cmd!(gf_updates_list() -> Vec<GfUpdateDto> => |s| gf::updates_list(s).map_err(CmdError::from));
 cmd!(gf_update(family: String) -> String => |s| gf::update_family(s, &family).map_err(CmdError::from));
-cmd!(library_status() -> LibraryStatusDto => |s| library_copy::status(s));
+cmd!(library_status() -> LibraryStatusDto => |s| library_ops::status(s));
+cmd!(library_move(new_path: String) -> String => |s| library_move::start(s, &new_path));
+cmd!(library_check_location(path: String) -> LibraryLocationCheckDto => |s| library_ops::check_location(s, &path));
+cmd!(library_sync_preview(source_id: i64) -> LibrarySyncPreviewDto => |s| library_ops::sync_preview(s, source_id));
+cmd!(library_sync(source_id: i64) -> String => |s| library_ops::sync(s, source_id));
+cmd!(source_set_auto_sync(source_id: i64, on: bool) -> () => |s| library_ops::set_auto_sync(s, source_id, on));
+cmd!(library_copy_folder(path: String) -> String => |s| library_ops::copy_folder(s, &path));
+cmd!(library_import_files(paths: Vec<String>) -> LibraryImportDto => |s| library_ops::import_files(s, &paths));
+cmd!(task_pause(id: String) -> bool => |s| Ok(s.tasks.pause(&id)));
+cmd!(task_resume(id: String) -> bool => |s| Ok(s.tasks.resume(&id)));
 cmd!(library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> LibraryEnqueueDto => |s| library_copy::queue_faces(s, &faces, confirmed));
 cmd!(library_queue_resume() -> LibraryQueueDto => |s| library_copy::resume(s));
 cmd!(gf_managed_folder() -> GfFolderDto => |s| Ok(gf::managed_folder(s)));

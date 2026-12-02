@@ -398,6 +398,7 @@ fn group_dtos(state: &AppState, mut groups: Vec<RawGroup>) -> Result<Vec<Duplica
     }
     let ids: Vec<i64> = groups.iter().flat_map(|g| g.members.iter().map(|m| m.face_id)).collect::<HashSet<_>>().into_iter().collect();
     let rows = rows_by_id(state, &ids)?;
+    let lib_root = crate::services::library_home::root(state);
     Ok(groups
         .into_iter()
         .filter_map(|g| {
@@ -405,7 +406,12 @@ fn group_dtos(state: &AppState, mut groups: Vec<RawGroup>) -> Result<Vec<Duplica
                 .members
                 .into_iter()
                 .filter_map(|m| {
-                    Some(DuplicateMemberDto { row: rows.get(&m.face_id)?.clone(), path: m.path, format: m.format, version: m.version, revision: m.revision, modified: m.modified, is_newest: m.is_newest })
+                    // bản trong Library: theo đường dẫn (same_file) hoặc, khi không có đường dẫn riêng, file của thành viên có bản Library
+                    let in_library = Some(match m.path.as_deref() {
+                        Some(p) => std::path::Path::new(p).starts_with(&lib_root),
+                        None => state.with_store(|s| Ok(s.library_location(&m.key.hash)?)).ok().flatten().is_some(),
+                    });
+                    Some(DuplicateMemberDto { row: rows.get(&m.face_id)?.clone(), path: m.path, format: m.format, version: m.version, revision: m.revision, modified: m.modified, is_newest: m.is_newest, in_library }) 
                 })
                 .collect();
             (faces.len() >= 2).then_some(DuplicateGroupDto { kind: g.kind, key: g.key, faces, newest_known: g.newest_known })

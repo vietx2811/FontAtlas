@@ -6,6 +6,10 @@ export type LibraryStateDto = 'in' | 'copying' | 'none';
 /** `library_status`: hàng đợi chép nền của Library (BE tự nhường khi có tải Google / kích hoạt). */
 export type LibraryQueueDto = { pending: number; copying: number; failed: number; bytesPending: number; paused: boolean; diskLow: boolean };
 export type LibraryStatusDto = {
+  /** Id nguồn kind 'library'. */
+  sourceId: number;
+  fontCount: number;
+  freeBytes: number;
   path: string;
   writable: boolean;
   /** Vị trí nằm trong thư mục đồng bộ đám mây: 'icloud' | 'google_drive' | 'dropbox' | 'one_drive' | … (chuỗi lạ vẫn cảnh báo). */

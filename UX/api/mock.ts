@@ -536,6 +536,8 @@ export function createMockApi(o: MockOptions = {}): Api {
         row, derivedFrom: null, summary: `${row.family} ${row.subfamily ?? ''}`.trim(), classification: /Serif|Didone|Fraunces|Cormorant|Abril|Playfair/.test(row.family) ? 'Serif' : /Mono/.test(row.family) ? 'Mono' : 'Sans', source: 'axes', hasImage: false,
         classificationInfo: mockClassification(row.family, classOver.get(keyOf(row))),
         file: { format: 'ttf', container: null, outline: 'glyf', numGlyphs: 1200 + row.faceId * 7, sizeBytes: row.fileSize, path: row.path },
+        // Library: vị trí gốc + (nếu đã vào Library) bản chép `isLibrary`.
+        ...(o.library?.unsupported ? {} : { locations: [{ path: row.path ?? '', isLibrary: false, missing: false }, ...(row.libraryState === 'in' ? [{ path: `~/Library/Application Support/Font Atlas/Library/${row.family}/${(row.path ?? '').split('/').pop()}`, isLibrary: true, missing: false }] : [])] }),
         metadata: {
           license: 'SIL Open Font License 1.1', licenseUrl: 'https://openfontlicense.org', designer: 'Studio Mock', manufacturer: 'Mock Foundry',
           version: 'Version 2.001', copyright: `© 2024 The ${row.family} Project Authors`, vendorUrl: null,

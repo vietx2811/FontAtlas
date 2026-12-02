@@ -64,7 +64,7 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
       async libraryStatus(): Promise<LibraryStatusDto> {
         unsupported();
         const mine = d.rows.filter(r => get(r) !== 'none');
-        return { path, writable: true, sizeBytes: bytes(mine), cloudWarning: cloudOf(path), queue: queue() };
+        return { sourceId: id, fontCount: mine.length, freeBytes: 500e9, path, writable: true, sizeBytes: bytes(mine), cloudWarning: cloudOf(path), queue: queue() };
       },
       async libraryQueueAdd(faces: Array<{ hashHex: string; faceIndex: number }>, confirmed: boolean): Promise<LibraryEnqueueDto> {
         unsupported();
@@ -104,7 +104,7 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
         const sizes = todo.map(r => r.fileSize);
         const settle = (from: number) => todo.slice(from).forEach(r => { if (state.get(r.faceId) === 'copying') state.set(r.faceId, 'none'); });
         return d.tasks.run({
-          key: 'libsync', kind: 'libraryCopy', titleKey: 'task.libraryCopy', total: sizes.reduce((a, b) => a + b, 0), unit: 'bytes',
+          key: 'libsync', kind: 'libraryCopy', titleKey: 'task.libCopy', titleArgs: { name: 'Library', n: 1 }, total: sizes.reduce((a, b) => a + b, 0), unit: 'bytes',
           steps: todo.length, groupKey: `lib:sync:${sourceId}`, pausable: true, stepMs: o.stepMs,
           progress: step => sizes.slice(0, step).reduce((a, b) => a + b, 0),
           onStep: step => {
@@ -116,14 +116,14 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
       async sourceSetAutoSync(sourceId: number, on: boolean) { unsupported(); if (on) autoSync.add(sourceId); else autoSync.delete(sourceId); },
       async libraryCopyFolder(p: string): Promise<string> {
         unsupported();
-        return d.tasks.run({ key: 'libcopy', kind: 'libraryCopy', titleKey: 'task.libraryCopy', total: 5, groupKey: 'lib:copy', pausable: true, stepMs: o.stepMs });
+        return d.tasks.run({ key: 'libcopy', kind: 'libraryCopy', titleKey: 'task.libCopy', titleArgs: { name: 'Library', n: 1 }, total: 5, groupKey: 'lib:copy', pausable: true, stepMs: o.stepMs });
       },
       async libraryImportFiles(paths: string[]) {
         unsupported();
         // Giả: tên chứa "dup" coi như trùng hash đã có trong Library.
         const dup = paths.filter(p => /dup/i.test(p)).length;
         const queued = paths.length - dup;
-        const taskId = queued > 0 ? d.tasks.run({ key: 'libimp', kind: 'libraryCopy', titleKey: 'task.libraryCopy', total: queued, groupKey: 'lib:import', pausable: true, stepMs: o.stepMs }) : '';
+        const taskId = queued > 0 ? d.tasks.run({ key: 'libimp', kind: 'libraryCopy', titleKey: 'task.libCopy', titleArgs: { name: 'Library', n: 1 }, total: queued, groupKey: 'lib:import', pausable: true, stepMs: o.stepMs }) : '';
         return { taskId, queued, alreadyInLibrary: dup };
       },
     },

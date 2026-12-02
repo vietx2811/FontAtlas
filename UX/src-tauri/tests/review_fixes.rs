@@ -118,7 +118,7 @@ fn remove_source_while_scanning_leaves_no_orphans() {
     assert!(st.scans.wait_idle(Duration::from_secs(30)));
     let total = library::query_faces(&st, &FaceQueryDto { include_missing: true, ..Default::default() }).unwrap().total;
     assert_eq!(total, 0, "font của nguồn đã xoá không được hiện lại");
-    assert!(sources::list_sources(&st).unwrap().is_empty());
+    assert!(sources::list_sources(&st).unwrap().iter().all(|s| s.kind == "library"));
 }
 
 #[test]
