@@ -1,0 +1,45 @@
+# QA Online Sources: mock catalogue + mock file server
+
+Công cụ để thử Online Sources (đặc tả: `docs/superpowers/specs/2026-12-02-online-sources-design.md`) mà **không gọi mạng thật**.
+Chỉ stdlib Python 3, chỉ nghe `127.0.0.1`, chỉ phục vụ fixture OFL có sẵn trong repo (tên đã đổi bằng `patch_font_names.py`, hậu tố `FAGF`, nên không đụng font thật đã cài).
+
+| File | Việc |
+|---|---|
+| `gf_mock.py build <thư mục>` | dựng catalogue v1/v2 (gzip) + file: 10 họ ở v1; v2 đổi byte của **Fira Sans FAGF** (sha mới) và thêm **Miltonian FAGF** |
+| `gf_mock.py serve <thư mục> [--port 0] [--portfile F]` | chạy server; in `READY {"port":…,"catalogue_url":…,"raw_base":…,"control":…}` |
+| `check_managed.py <managed> <catalogue.gz> [--expect "A,B"]` | bất biến thư mục tải: sha256 khớp catalogue + provenance, giấy phép, không file dở |
+| `check_no_remote.sh <pid>` | tiến trình (PID của mình) không có kết nối ngoài loopback |
+| `tools/ci/test_online_sources_mock.sh` | test của chính các công cụ trên (35 ca) |
+
+## Server
+
+- `GET /release/gf-catalog.json.gz` giả asset catalogue của release; `GET /raw/<commit>/<path>` giả `raw.githubusercontent.com/google/fonts/<commit>/<path>` (file font và `OFL.txt`).
+- Điều khiển (chỉ để test): `POST /__ctl` với JSON gộp vào trạng thái:
+  `catalogue: "v1"|"v2"`, `offline: true` (đóng kết nối, không trả lời), `corrupt: ["chuỗi con path"]` (sai 1 byte cuối, cùng độ dài ⇒ sha256 sai),
+  `truncate: [...]` (gửi nửa file rồi ngắt), `status: {"chuỗi con": 503}`, `delay_ms`, `bytes_per_sec` (tải chậm để huỷ giữa chừng).
+  `POST /__reset` về mặc định + xoá log; `GET /__state` (có `max_inflight_raw`: số yêu cầu `/raw` đồng thời tối đa); `GET /__log[?clear=1]` log từng yêu cầu.
+- Catalogue theo đúng các trường của đặc tả (family, category, designers, license, axes, subsets có `vietnamese`, styles, files[path, sha256, bytes], commit).
+  **Nếu schema thật của `tools/gf-catalog` (02) khác, sửa `build()` trong `gf_mock.py`** — các test sẽ báo ngay.
+- Giấy phép trong mock là một file OFL có sẵn của repo (chỉ để kiểm "có giấy phép", không phải của đúng họ).
+
+## Cách app trỏ vào mock (đề xuất cho 02; chỉ bản debug, release bỏ qua)
+
+| Biến môi trường | Ý nghĩa |
+|---|---|
+| `FONTATLAS_GF_CATALOG_URL` | URL catalogue (thay URL asset release), vd `http://127.0.0.1:<port>/release/gf-catalog.json.gz` |
+| `FONTATLAS_GF_RAW_BASE` | gốc thay cho `https://raw.githubusercontent.com/google/fonts`, vd `http://127.0.0.1:<port>/raw` |
+| `FONTATLAS_GF_CATALOG_TTL_SECS` | thay "tối đa 1 lần/ngày" để thử cập nhật mà không đợi |
+| `FONTATLAS_NET_LOCALONLY=1` | từ chối mọi kết nối không phải loopback (chốt an toàn: lỡ quên đặt hai biến trên thì KHÔNG ra mạng thật) |
+
+Đặt hai biến URL mà không có host loopback ⇒ chỉ http loopback được phép (https bắt buộc với mọi host khác). Chưa có trong code: cần 02 xác nhận tên.
+
+## Cách dùng nhanh
+
+```bash
+python3 tools/online-sources-qa/gf_mock.py build "$Q/mock"
+python3 tools/online-sources-qa/gf_mock.py serve "$Q/mock" --portfile "$Q/mock.json" &   # SPID=$!  (dừng bằng chính PID này)
+curl -s -X POST -d '{"corrupt":["roboto.ttf"]}' "$(jq -r .control "$Q/mock.json")/__ctl"
+python3 tools/online-sources-qa/check_managed.py "$FONTATLAS_DATA_DIR/<managed>" "$Q/mock/catalogue.v1.json.gz" --expect "Roboto FAGF"
+```
+
+Kịch bản và tiêu chí đạt: `docs/team/eval/qa/online-sources/SCENARIOS.md`.

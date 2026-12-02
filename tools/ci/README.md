@@ -43,4 +43,4 @@ export FONTATLAS_QA_TMP="${FONTATLAS_QA_TMP:-/duong/dan/o-du-lieu/qa-tmp}"
 
 ## Test của chính công cụ
 
-`bash tools/ci/test_<tên>.sh`: `pre_push`, `light`, `cache`, `queue`, `qa_guard`, `qa_prep`, `qa_preflight`, `patch_names`, `check_images`.
+`bash tools/ci/test_<tên>.sh`: `pre_push`, `light`, `online_sources_mock`, `cache`, `queue`, `qa_guard`, `qa_prep`, `qa_preflight`, `patch_names`, `check_images`.

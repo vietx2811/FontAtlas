@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Mock catalogue + mock file server cho QA Online Sources (Google Fonts). Chỉ stdlib, chỉ nghe 127.0.0.1, chỉ phục vụ fixture OFL của repo.
+
+  python3 gf_mock.py build <thư mục ra> [--suffix FAGF]       dựng catalogue v1/v2 + file (đổi tên bản sao fixture, không đụng repo)
+  python3 gf_mock.py serve <thư mục đã build> [--port 0] [--portfile F]   chạy server; in một dòng `READY {"port":N,...}`
+
+Đường dẫn phục vụ (giả google/fonts + release asset):
+  GET /release/gf-catalog.json.gz        catalogue hiện hành (v1 hoặc v2 tuỳ điều khiển), gzip
+  GET /raw/<commit>/<path>               file font / giấy phép (giả raw.githubusercontent.com/google/fonts/<commit>/<path>)
+Điều khiển (JSON, chỉ để test):
+  POST /__ctl     gộp vào trạng thái: {"catalogue":"v1|v2","offline":bool,"corrupt":[chuỗi con của path],"status":{chuỗi con:mã},
+                  "truncate":[chuỗi con],"delay_ms":N,"bytes_per_sec":N}
+  POST /__reset   về mặc định + xoá log     GET /__state     trạng thái + thống kê     GET /__log[?clear=1]   log yêu cầu
+"""
+import argparse, socketserver, gzip, hashlib, json, os, shutil, struct, subprocess, sys, tempfile, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
+FIX = os.path.join(REPO, "UX/src-tauri/crates/fontatlas-core/tests/fixtures")
+PATCH = os.path.join(REPO, "UX/src-tauri/tests/qa/patch_font_names.py")
+LIC_DIR = os.path.join(FIX, "accuracy-licenses")
+COMMIT1 = "1" * 40
+COMMIT2 = "2" * 40
+# slug → (fixture file(s), thể loại, nhà thiết kế, trục, có tiếng Việt)
+FAMILIES = [
+    ("roboto", ["roboto.ttf", "roboto_italic_vf.ttf"], "sans-serif", ["Christian Robertson"], [("wght", 100, 900), ("wdth", 75, 100)], True),
+    ("opensans", ["open_sans.ttf"], "sans-serif", ["Steve Matteson"], [], True),
+    ("playfairdisplay", ["playfair_display.ttf"], "serif", ["Claus Eggers Sørensen"], [], True),
+    ("librebaskerville", ["libre_baskerville.ttf", "libre_baskerville_italic_vf.ttf"], "serif", ["Impallari Type"], [("wght", 400, 700)], False),
+    ("sourcecodepro", ["source_code_pro.ttf"], "monospace", ["Paul D. Hunt"], [], True),
+    ("publicsans", ["public_sans_vf.ttf"], "sans-serif", ["Pablo Impallari"], [("wght", 100, 900)], True),
+    ("firasans", ["fira_sans_regular.ttf"], "sans-serif", ["Carrois Apostrophe"], [], True),
+    ("bebasneue", ["bebas_neue.ttf"], "display", ["Ryoichi Tsunekawa"], [], False),
+    ("oswald", ["oswald_vf.ttf"], "sans-serif", ["Vernon Adams"], [("wght", 200, 700)], True),
+    ("dancingscript", ["dancing_script_vf.ttf"], "handwriting", ["Impallari Type"], [("wght", 400, 700)], True),
+]
+V2_NEW = ("miltonian", ["miltonian.ttf"], "display", ["Astigmatic"], [], False)   # họ chỉ có ở catalogue v2
+V2_CHANGED = "firasans"                                                          # file đổi byte ở v2 → sha mới → "có bản cập nhật"
+
+
+def sha256(b): return hashlib.sha256(b).hexdigest()
+
+
+def _name(data, nid):
+    """nameID `nid` (ưu tiên Windows/Unicode) của font sfnt, hoặc None."""
+    n = struct.unpack(">H", data[4:6])[0]
+    for i in range(n):
+        tag, _, off, ln = struct.unpack(">4sIII", data[12 + 16 * i: 28 + 16 * i])
+        if tag != b"name": continue
+        t = data[off: off + ln]; fmt, cnt, sto = struct.unpack(">HHH", t[:6]); best = None
+        for j in range(cnt):
+            pid, eid, lid, id_, l, o = struct.unpack(">6H", t[6 + 12 * j: 18 + 12 * j])
+            if id_ == nid:
+                raw = t[sto + o: sto + o + l]
+                s = raw.decode("utf-16-be" if pid in (0, 3) else "mac_roman", "replace")
+                if pid == 3: return s
+                best = best or s
+        return best
+    return None
+
+
+def build(out, suffix="FAGF"):
+    if os.path.isdir(out) and os.listdir(out): sys.exit("thư mục ra phải trống hoặc chưa có: %s" % out)
+    os.makedirs(out, exist_ok=True)
+    stage = tempfile.mkdtemp(prefix="gfmock-", dir=out)
+    fams = FAMILIES + [V2_NEW]
+    for _, files, *_r in fams:
+        for f in files: shutil.copy(os.path.join(FIX, f), os.path.join(stage, f))
+    subprocess.run([sys.executable, PATCH, "--suffix", suffix, stage], check=True, stdout=subprocess.DEVNULL)
+    lic = next(iter(sorted(os.listdir(LIC_DIR))), None)
+    lic_text = open(os.path.join(LIC_DIR, lic), "rb").read() if lic else b"SIL Open Font License 1.1 (mock)\n"
+    def entry(spec, version, commit):
+        slug, files, cat, designers, axes, viet = spec
+        items, fam_name = [], None
+        for f in files:
+            data = open(os.path.join(stage, f), "rb").read()
+            fam_name = fam_name or _name(data, 16) or _name(data, 1)
+            if version == 2 and slug == V2_CHANGED: data = data + b"\0\0\0\0"      # vẫn là font hợp lệ, sha khác
+            path = "ofl/%s/%s" % (slug, f)
+            dst = os.path.join(out, "raw", commit, path); os.makedirs(os.path.dirname(dst), exist_ok=True); open(dst, "wb").write(data)
+            items.append({"path": path, "sha256": sha256(data), "bytes": len(data)})
+        lp = "ofl/%s/OFL.txt" % slug
+        dst = os.path.join(out, "raw", commit, lp); os.makedirs(os.path.dirname(dst), exist_ok=True); open(dst, "wb").write(lic_text)
+        return {"family": fam_name, "slug": slug, "category": cat, "designers": designers, "license": "OFL",
+                "axes": [{"tag": t, "min": a, "max": b} for t, a, b in axes],
+                "subsets": ["latin"] + (["vietnamese"] if viet else []), "styles": ["regular"] + (["italic"] if len(files) > 1 else []),
+                "files": items, "license_file": lp}
+    for v, commit, specs in ((1, COMMIT1, FAMILIES), (2, COMMIT2, FAMILIES + [V2_NEW])):
+        cat = {"schema": 1, "catalogue_version": "mock-v%d" % v, "repo": "google/fonts", "commit": commit,
+               "families": [entry(s, v, commit) for s in specs]}
+        with open(os.path.join(out, "catalogue.v%d.json.gz" % v), "wb") as fh:
+            fh.write(gzip.compress(json.dumps(cat, sort_keys=True, ensure_ascii=False).encode(), mtime=0))
+    shutil.rmtree(stage)
+    print("đã dựng: %d họ ở v1, %d họ ở v2 (đổi byte: %s; thêm: %s) → %s" % (len(FAMILIES), len(FAMILIES) + 1, V2_CHANGED, V2_NEW[0], out))
+
+
+class State:
+    DEFAULT = {"catalogue": "v1", "offline": False, "corrupt": [], "status": {}, "truncate": [], "delay_ms": 0, "bytes_per_sec": 0}
+
+    def __init__(self):
+        self.lock = threading.Lock(); self.reset()
+
+    def reset(self):
+        with self.lock:
+            self.s = json.loads(json.dumps(self.DEFAULT)); self.log = []; self.inflight = 0; self.max_inflight = 0; self.max_inflight_raw = 0; self.inflight_raw = 0
+
+    def snapshot(self):
+        with self.lock:
+            return {**self.s, "requests": len(self.log), "max_inflight": self.max_inflight, "max_inflight_raw": self.max_inflight_raw}
+
+
+def make_handler(root, st):
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        server_version = "gf-mock"
+        def log_message(self, *a): pass
+
+        def _json(self, code, obj):
+            b = json.dumps(obj, ensure_ascii=False).encode()
+            self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+        def _body(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            return json.loads(self.rfile.read(n) or b"{}") if n else {}
+
+        def do_POST(self):
+            p = urlparse(self.path).path
+            if p == "/__reset": st.reset(); return self._json(200, st.snapshot())
+            if p == "/__ctl":
+                body = self._body()
+                with st.lock:
+                    for k, v in body.items():
+                        if k not in State.DEFAULT: return self._json(400, {"error": "khoá lạ: " + k})
+                        st.s[k] = v
+                return self._json(200, st.snapshot())
+            self._json(404, {"error": "không có"})
+
+        def do_GET(self):
+            u = urlparse(self.path); p = u.path
+            if p == "/__state": return self._json(200, st.snapshot())
+            if p == "/__log":
+                with st.lock: out = list(st.log)
+                if parse_qs(u.query).get("clear"):
+                    with st.lock: st.log.clear()
+                return self._json(200, out)
+            with st.lock:
+                cfg = json.loads(json.dumps(st.s)); st.inflight += 1; st.max_inflight = max(st.max_inflight, st.inflight)
+                raw = p.startswith("/raw/")
+                if raw: st.inflight_raw += 1; st.max_inflight_raw = max(st.max_inflight_raw, st.inflight_raw)
+            code, sent = 200, 0
+            try:
+                if cfg["offline"]:
+                    code = 0; self.close_connection = True; self.connection.close(); return    # như mất mạng: đóng kết nối, không trả lời
+                if cfg["delay_ms"]: time.sleep(cfg["delay_ms"] / 1000)
+                forced = next((c for sub, c in cfg["status"].items() if sub in p), None)
+                if forced: code = forced; self.send_response(code); self.send_header("Content-Length", "0"); self.end_headers(); return
+                if p == "/release/gf-catalog.json.gz": fp = os.path.join(root, "catalogue.%s.json.gz" % cfg["catalogue"]); ctype = "application/gzip"
+                elif raw:
+                    rel = p[len("/raw/"):]
+                    if ".." in rel.split("/"): code = 400; self.send_response(400); self.send_header("Content-Length", "0"); self.end_headers(); return
+                    fp = os.path.join(root, "raw", rel); ctype = "application/octet-stream"
+                else: fp = ""; ctype = ""
+                if not fp or not os.path.isfile(fp): code = 404; self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers(); return
+                data = open(fp, "rb").read()
+                if any(sub in p for sub in cfg["corrupt"]): data = data[:-1] + bytes([data[-1] ^ 0xFF])       # sha256 sai, cùng độ dài
+                cut = any(sub in p for sub in cfg["truncate"])
+                self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data))); self.end_headers()
+                body = data[: len(data) // 2] if cut else data
+                bps = cfg["bytes_per_sec"]
+                if bps:
+                    step = max(1, bps // 10)
+                    for i in range(0, len(body), step): self.wfile.write(body[i:i + step]); self.wfile.flush(); sent += len(body[i:i + step]); time.sleep(0.1)
+                else: self.wfile.write(body); sent = len(body)
+                if cut: self.close_connection = True; self.connection.close()
+            except (BrokenPipeError, ConnectionResetError): code = code or 499
+            finally:
+                with st.lock:
+                    st.inflight -= 1
+                    if raw: st.inflight_raw -= 1
+                    st.log.append({"t": round(time.time(), 3), "method": "GET", "path": p, "status": code, "bytes": sent or 0})
+    return H
+
+
+class Srv(ThreadingHTTPServer):
+    daemon_threads = True
+    def server_bind(self):   # HTTPServer.server_bind gọi getfqdn() = tra DNS ngược: chậm/treo khi không có mạng. Mock không được đụng DNS.
+        socketserver.TCPServer.server_bind(self); self.server_name = "127.0.0.1"; self.server_port = self.server_address[1]
+
+
+def serve(root, port, portfile):
+    st = State()
+    srv = Srv(("127.0.0.1", port), make_handler(root, st))
+    info = {"port": srv.server_address[1], "pid": os.getpid(), "catalogue_url": "http://127.0.0.1:%d/release/gf-catalog.json.gz" % srv.server_address[1],
+            "raw_base": "http://127.0.0.1:%d/raw" % srv.server_address[1], "control": "http://127.0.0.1:%d" % srv.server_address[1]}
+    if portfile: open(portfile, "w").write(json.dumps(info))
+    print("READY " + json.dumps(info), flush=True)
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("build"); b.add_argument("out"); b.add_argument("--suffix", default="FAGF")
+    s = sub.add_parser("serve"); s.add_argument("root"); s.add_argument("--port", type=int, default=0); s.add_argument("--portfile")
+    a = ap.parse_args()
+    if a.cmd == "build": build(a.out, a.suffix)
+    else: serve(a.root, a.port, a.portfile)
