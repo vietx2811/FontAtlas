@@ -11,7 +11,7 @@ use crate::dto::library::{FaceKeyDto, FaceQueryDto, FaceRowDto};
 use crate::dto::suggest::{LockedSlotDto, RoleRefDto, SuggestCombosReqDto, SuggestPartnersReqDto};
 use crate::error::CmdError;
 use crate::services::library::EffMap;
-use crate::services::{analysis, cases, compare, duplicates, langs, library, suggest, suggest_pair};
+use crate::services::{analysis, cases, compare, describe, duplicates, langs, library, sources, suggest, suggest_pair};
 
 use super::out::{parse_ref, ref_of};
 use super::session::Ready;
@@ -28,6 +28,21 @@ const MAX_ROLES: usize = 6;
 const MAX_CASE_FACES: usize = 200;
 /// `list_facets.tags`: phần còn lại lấy bằng `list_tags`.
 const MAX_FACET_TAGS: usize = 50;
+/// `get_fonts.refs`, `search_fonts.fields`, số ô tối đa của `list_facets` chéo, số phép lọc đo.
+const MAX_BATCH_REFS: usize = 50;
+const MAX_MEASURES: usize = 16;
+const MAX_FACET_CELLS: usize = 200;
+/// Với `fields[]`, mỗi mục lớn hơn nhiều: trang nhỏ hơn để phản hồi ≤ 256 KB.
+const MAX_LIMIT_WITH_FIELDS: u32 = 20;
+/// Ngân sách byte của một lần `get_fonts` (trần phản hồi là 256 KB): ref chưa vừa được trả ở `deferred` để gọi lại.
+const BATCH_BYTE_BUDGET: usize = 200_000;
+/// Cột thêm có thể chọn bằng `fields[]` (ngoài `FaceSummary` luôn có).
+const DETAIL_FIELDS: [&str; 13] =
+    ["designer", "foundry", "version", "licenseText", "licenseUrl", "glyphCount", "languages", "axes", "variationAxes", "openType", "vietnamese", "otherCopies", "embedding"];
+/// Khoá trục đo hợp lệ cho `measures` (khớp `AxisId::key`) và các tên gọi ngắn.
+const MEASURE_ALIASES: [(&str, &str); 3] = [("x_height", "x_height_em"), ("stem_weight", "stem"), ("ascender", "ascender_em")];
+/// Chiều nhóm của `list_facets`.
+const FACET_DIMS: [&str; 4] = ["class", "language", "license", "viStatus"];
 
 /// Lỗi của một lần gọi: chỉ có MÃ. `protocol` → lỗi JSON-RPC `-32602`.
 #[derive(Debug)]
@@ -103,6 +118,29 @@ fn returns(keys: &[(&str, &str)]) -> Value {
     json!({ "type": "object", "properties": props, "required": required })
 }
 
+/// Như `returns` nhưng không khai khoá bắt buộc: đầu ra đổi dạng theo tham số.
+fn open_returns(keys: &[(&str, &str)]) -> Value {
+    let props: Map<String, Value> = keys.iter().map(|(k, t)| (k.to_string(), json!({ "type": t }))).collect();
+    json!({ "type": "object", "properties": props, "required": [] })
+}
+
+fn measures_schema() -> Value {
+    let axes: Vec<&str> = fontatlas_index::AxisId::ALL.iter().map(|a| a.key()).collect();
+    json!({
+        "type": "array", "maxItems": MAX_MEASURES,
+        "description": "Filters on measured traits. unit raw (default) uses the measured value; percentile uses the 0-1 rank within the library. All must match.",
+        "items": object(json!({
+            "axis": { "type": "string", "enum": axes },
+            "min": { "type": "number" }, "max": { "type": "number" },
+            "unit": { "type": "string", "enum": ["raw", "percentile"] }
+        }), &["axis"])
+    })
+}
+
+fn fields_schema() -> Value {
+    json!({ "type": "array", "maxItems": 20, "items": { "type": "string", "enum": DETAIL_FIELDS }, "description": "Extra columns beyond the summary." })
+}
+
 fn page_schema() -> Value {
     returns(&[("total", "integer"), ("offset", "integer"), ("limit", "integer"), ("items", "array")])
 }
@@ -128,7 +166,9 @@ pub fn specs() -> Vec<Spec> {
                     "license": { "type": "array", "items": { "type": "string" }, "description": "ofl, apache, other, unknown." },
                     "italic": boolean, "variable": boolean, "favorite": boolean, "active": boolean, "cloudOnly": boolean,
                     "tagId": integer, "collectionId": integer,
-                    "sort": { "type": "string", "enum": ["auto", "family", "weight", "added", "released", "file_created"] }
+                    "sort": { "type": "string", "enum": ["auto", "family", "weight", "added", "released", "file_created"] },
+                    "measures": measures_schema(),
+                    "fields": fields_schema()
                 })),
                 &[],
             ),
@@ -136,15 +176,45 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "list_facets",
-            description: "Counts of classes, languages and licenses in the library (and tags when sharing is on).",
-            schema: object(json!({}), &[]),
-            output: returns(&[("classes", "array"), ("languages", "array"), ("licenses", "array")]),
+            description: "Counts of classes, languages and licenses in the library (and tags when sharing is on). With groupBy (up to 3 of class, language, license, viStatus) and the same optional filters as search_fonts, returns cross-counts instead: cells of {keys, count}.",
+            schema: object(
+                json!({
+                    "groupBy": { "type": "array", "maxItems": 3, "items": { "type": "string", "enum": FACET_DIMS } },
+                    "class": { "type": "array", "items": { "type": "string" } },
+                    "weightMin": integer, "weightMax": integer,
+                    "language": { "type": "array", "items": { "type": "string" }, "description": "ISO 639-3 codes; all must be fully covered." },
+                    "vietnamese": { "type": "string", "enum": ["full", "supported"] },
+                    "license": { "type": "array", "items": { "type": "string" } },
+                    "italic": boolean, "variable": boolean,
+                    "measures": measures_schema()
+                }),
+                &[],
+            ),
+            output: open_returns(&[("classes", "array"), ("languages", "array"), ("licenses", "array"), ("groupBy", "array"), ("total", "integer"), ("cells", "array"), ("truncated", "boolean")]),
         },
         Spec {
             name: "get_font",
             description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies and activation state.",
             schema: object(json!({ "ref": font }), &["ref"]),
             output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "object"), ("openType", "array"), ("vietnamese", "object")]),
+        },
+        Spec {
+            name: "get_fonts",
+            description: "Details of up to 50 fonts in one call, same fields as get_font. Optional fields[] keeps only the listed extra columns. Unknown refs are listed in notFound; refs that did not fit the response size budget are listed in deferred (call again with them).",
+            schema: object(json!({ "refs": { "type": "array", "items": font, "minItems": 1, "maxItems": 50 }, "fields": fields_schema() }), &["refs"]),
+            output: returns(&[("items", "array"), ("notFound", "array"), ("deferred", "array")]),
+        },
+        Spec {
+            name: "list_sources",
+            description: "Where fonts come from: the Library, watched folders and online sources, with face counts and status. No file paths (only when sharing is turned on in FontAtlas).",
+            schema: object(json!({}), &[]),
+            output: returns(&[("items", "array")]),
+        },
+        Spec {
+            name: "resolve_term",
+            description: "Translates a design word or phrase (Vietnamese or English, e.g. warm, trustworthy) into measured-trait filters and hard constraints using the built-in dictionary. Use the filters with search_fonts.",
+            schema: object(json!({ "term": { "type": "string", "description": "A short phrase." } }), &["term"]),
+            output: returns(&[("matched", "array"), ("filters", "array"), ("hard", "array"), ("unknownWords", "array")]),
         },
         Spec {
             name: "find_similar",
@@ -208,23 +278,28 @@ pub fn specs() -> Vec<Spec> {
 /// Kiểm đầu vào trước khi đọc bất cứ gì: đối số lạ bị từ chối (schema khai `additionalProperties: false`), chuỗi và mảng có trần.
 pub fn check_args(name: &str, args: &Map<String, Value>) -> Result<(), ToolError> {
     let spec = specs().into_iter().find(|s| s.name == name).ok_or_else(ToolError::invalid)?;
-    check_object(&spec.schema, args)
+    check_object(name, &spec.schema, args)
 }
 
-fn check_object(schema: &Value, args: &Map<String, Value>) -> Result<(), ToolError> {
+fn check_object(tool: &str, schema: &Value, args: &Map<String, Value>) -> Result<(), ToolError> {
     for (key, value) in args {
         let prop = schema["properties"].get(key).ok_or_else(ToolError::invalid)?;
         match value {
             Value::String(s) if s.chars().count() > MAX_INPUT_STRING => return Err(ToolError::invalid()),
             Value::Array(items) => {
-                let max = if matches!(key.as_str(), "roles" | "locked" | "refs") { MAX_ROLES } else { MAX_INPUT_ARRAY };
+                let max = match (tool, key.as_str()) {
+                    ("get_fonts", "refs") => MAX_BATCH_REFS,
+                    (_, "measures") => MAX_MEASURES,
+                    (_, "roles" | "locked" | "refs") => MAX_ROLES,
+                    _ => MAX_INPUT_ARRAY,
+                };
                 if items.len() > max {
                     return Err(ToolError::invalid());
                 }
                 for item in items {
                     match item {
                         Value::String(s) if s.chars().count() > MAX_INPUT_STRING => return Err(ToolError::invalid()),
-                        Value::Object(o) => check_object(&prop["items"], o)?,
+                        Value::Object(o) => check_object(tool, &prop["items"], o)?,
                         Value::Array(_) => return Err(ToolError::invalid()),
                         _ => {}
                     }
@@ -396,8 +471,8 @@ fn slice<T>(all: Vec<T>, limit: u32, offset: u32) -> Vec<T> {
 
 // ---- tool ----
 
-fn search_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
-    let (limit, offset) = a.page()?;
+/// Bộ lọc dùng chung của `search_fonts` và `list_facets` (không gồm phân trang/sắp xếp theo trang): trả truy vấn + tập face được giao (nếu có).
+fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>), ToolError> {
     let (tag, collection) = (a.parsed::<i64>("tagId")?, a.parsed::<i64>("collectionId")?);
     if tag.is_some() || collection.is_some() {
         c.require_sharing()?;
@@ -418,8 +493,7 @@ fn search_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     q.favorites_only = a.flag("favorite")?;
     q.tag_ids = tag.into_iter().collect();
     q.collection_id = collection;
-    q.limit = limit;
-    q.offset = offset;
+    apply_measures(a, &mut q)?;
 
     // giấy phép mở (công tắc), đang bật, chưa tải về: giao các tập face_id
     let mut within: Option<HashSet<i64>> = c.r.open_only.then(|| c.ids.values().copied().collect());
@@ -444,15 +518,96 @@ fn search_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         })?;
         keep(ids, wanted);
     }
+    Ok((q, within))
+}
+
+/// `measures[{axis, min?, max?, unit?}]` → khoảng đo thô (`raw`) hoặc bộ lọc phân vị (`percentile`). Trục lạ/khoảng ngược → `invalid_arg`.
+fn apply_measures(a: &Args, q: &mut FaceQueryDto) -> Result<(), ToolError> {
+    let list = a.parsed::<Vec<Map<String, Value>>>("measures")?.unwrap_or_default();
+    if list.len() > MAX_MEASURES {
+        return Err(ToolError::invalid());
+    }
+    for m in list {
+        let m = Args(&m);
+        let name: String = m.need("axis")?;
+        let key = MEASURE_ALIASES.iter().find(|(alias, _)| *alias == name).map_or(name.as_str(), |(_, k)| *k);
+        if !fontatlas_index::AxisId::ALL.iter().any(|x| x.key() == key) {
+            return Err(ToolError::invalid());
+        }
+        let (min, max) = (m.parsed::<f32>("min")?, m.parsed::<f32>("max")?);
+        let range = [min.unwrap_or(-1.0e9), max.unwrap_or(1.0e9)];
+        if min.is_none() && max.is_none() || !range.iter().all(|x| x.is_finite()) || range[0] > range[1] {
+            return Err(ToolError::invalid());
+        }
+        match m.parsed::<String>("unit")?.as_deref().unwrap_or("raw") {
+            "raw" => q.raw_axis_ranges.push(crate::dto::library::RawAxisRangeDto { axis: key.into(), range }),
+            "percentile" => q.axis_filters.push(crate::dto::library::AxisFilterDto { axis: key.into(), range: Some(range), equals: None, strength: crate::dto::library::StrengthDto::Required, weight: 1.0 }),
+            _ => return Err(ToolError::invalid()),
+        }
+    }
+    Ok(())
+}
+
+/// `fields[]` hợp lệ (đã khử trùng, giữ thứ tự) hoặc `None` nếu không chọn.
+fn wanted_fields(a: &Args) -> Result<Option<Vec<String>>, ToolError> {
+    let Some(f) = a.parsed::<Vec<String>>("fields")? else { return Ok(None) };
+    let mut out: Vec<String> = Vec::new();
+    for x in f {
+        if !DETAIL_FIELDS.contains(&x.as_str()) {
+            return Err(ToolError::invalid());
+        }
+        if !out.contains(&x) {
+            out.push(x);
+        }
+    }
+    Ok((!out.is_empty()).then_some(out))
+}
+
+fn search_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let (mut limit, offset) = a.page()?;
+    let fields = wanted_fields(a)?;
+    if fields.is_some() {
+        limit = limit.min(MAX_LIMIT_WITH_FIELDS);
+    }
+    let (mut q, within) = build_filter(c, a)?;
+    q.limit = limit;
+    q.offset = offset;
     let result = library::query_faces_within(&c.r.state, &q, within.as_ref())?;
-    Ok(page(result.total, limit, offset, result.items.iter().map(|f| c.summary(f)).collect()))
+    let mut items = Vec::with_capacity(result.items.len());
+    for f in &result.items {
+        let mut v = c.summary(f);
+        if let Some(fields) = &fields {
+            let key = FaceKeyDto { hash_hex: f.hash_hex.clone(), face_index: f.face_index };
+            if let (Some(o), Value::Object(extra)) = (v.as_object_mut(), detail_extras(c, &key, Some(fields))?) {
+                o.extend(extra);
+            }
+        }
+        items.push(v);
+    }
+    Ok(page(result.total, limit, offset, items))
 }
 
 fn counts<'a>(items: impl Iterator<Item = (&'a str, u64)>) -> Vec<Value> {
     items.map(|(id, count)| json!({ "id": id, "count": count })).collect()
 }
 
-fn list_facets(c: &Ctx) -> Result<Value, ToolError> {
+fn list_facets(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let group: Vec<String> = a.parsed("groupBy")?.unwrap_or_default();
+    let mut dims: Vec<&str> = Vec::new();
+    for g in &group {
+        let d = FACET_DIMS.iter().find(|x| **x == g.as_str()).ok_or_else(ToolError::invalid)?;
+        if dims.contains(d) {
+            return Err(ToolError::invalid());
+        }
+        dims.push(d);
+    }
+    if dims.len() > 3 {
+        return Err(ToolError::invalid());
+    }
+    let filtered = ["class", "weightMin", "weightMax", "language", "vietnamese", "license", "italic", "variable", "measures"].iter().any(|k| a.get(k).is_some());
+    if !dims.is_empty() || filtered {
+        return facet_cells(c, a, &dims);
+    }
     let q = c.base_query();
     let classes = analysis::class_facets(&c.r.state, &q)?;
     let languages = langs::language_list(&c.r.state, &q)?;
@@ -484,31 +639,114 @@ fn list_facets(c: &Ctx) -> Result<Value, ToolError> {
     Ok(out)
 }
 
-fn get_font(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
-    let key = c.font(a.parsed("ref")?)?;
-    let d = analysis::get_face(&c.r.state, &key, LangDto::En)?;
+/// Đếm chéo trên tập face khớp bộ lọc: một ô cho mỗi tổ hợp giá trị của các chiều `dims` (face có nhiều ngôn ngữ đủ thì tính vào từng ngôn ngữ).
+fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
+    let (mut q, within) = build_filter(c, a)?;
+    // các chiều dùng cách đọc riêng: `class` là phân loại hiệu lực của từng face; giữ bộ lọc class của người gọi như đã xây
+    q.limit = 1000;
+    let mut rows: Vec<FaceRowDto> = Vec::new();
+    let mut page = library::query_faces_within(&c.r.state, &q, within.as_ref())?;
+    let total = page.total;
+    loop {
+        let n = page.items.len();
+        rows.extend(page.items);
+        if n == 0 || rows.len() as u64 >= total {
+            break;
+        }
+        q.offset = q.offset.saturating_add(n as u32);
+        page = library::query_faces_within(&c.r.state, &q, within.as_ref())?;
+    }
+    let langs_by_face: HashMap<(String, u32), Vec<String>> = if dims.contains(&"language") {
+        let all: Vec<(Vec<u8>, u32, String)> = c.r.state.with_store(|s| {
+            let read = || -> rusqlite::Result<Vec<(Vec<u8>, u32, String)>> {
+                let mut st = s.conn().prepare("SELECT hash, face_index, lang FROM face_langs WHERE level = 'full' ORDER BY lang")?;
+                let rows = st.query_map([], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?)))?;
+                rows.collect()
+            };
+            Ok(read().map_err(StoreError::from)?)
+        })?;
+        let mut m: HashMap<(String, u32), Vec<String>> = HashMap::new();
+        for (h, i, l) in all {
+            if let Ok(hash) = <[u8; 32]>::try_from(h) {
+                m.entry((blake3::Hash::from(hash).to_hex().to_string(), i)).or_default().push(l);
+            }
+        }
+        m
+    } else {
+        HashMap::new()
+    };
+    // đã lọc theo ngôn ngữ thì chiều ngôn ngữ chỉ liệt kê các ngôn ngữ được lọc (không dội cả trăm ngôn ngữ phụ)
+    let only_langs: Vec<String> = a.parsed("language")?.unwrap_or_default();
+    let mut cells: std::collections::BTreeMap<Vec<String>, u64> = std::collections::BTreeMap::new();
+    for r in &rows {
+        // mỗi chiều cho danh sách giá trị của face này; tích Descartes
+        let mut combos: Vec<Vec<String>> = vec![vec![]];
+        for d in dims {
+            let vals: Vec<String> = match *d {
+                "class" => vec![c.classes.get(&r.face_id).map_or_else(|| "unclassified".to_string(), |x| x.class.clone())],
+                "license" => vec![r.license_class.clone()],
+                "viStatus" => vec![r.vi_status.clone()],
+                _ => {
+                    let mut v = langs_by_face.get(&(r.hash_hex.clone(), r.face_index)).cloned().unwrap_or_default();
+                    if !only_langs.is_empty() {
+                        v.retain(|l| only_langs.contains(l));
+                    }
+                    if v.is_empty() { vec!["none".to_string()] } else { v }
+                }
+            };
+            combos = combos.into_iter().flat_map(|base| vals.iter().map(move |v| base.iter().cloned().chain(std::iter::once(v.clone())).collect())).collect();
+        }
+        for k in combos {
+            *cells.entry(k).or_insert(0) += 1;
+        }
+    }
+    let mut list: Vec<(Vec<String>, u64)> = cells.into_iter().collect();
+    list.sort_by(|x, y| y.1.cmp(&x.1).then_with(|| x.0.cmp(&y.0)));
+    let truncated = list.len() > MAX_FACET_CELLS;
+    list.truncate(MAX_FACET_CELLS);
+    let cells: Vec<Value> = list
+        .into_iter()
+        .map(|(k, n)| {
+            let keys: Map<String, Value> = dims.iter().zip(k).map(|(d, v)| (d.to_string(), Value::String(v))).collect();
+            json!({ "keys": keys, "count": n })
+        })
+        .collect();
+    Ok(json!({ "groupBy": dims, "total": total, "cells": cells, "truncated": truncated }))
+}
+
+/// Các cột chi tiết ngoài `FaceSummary`; `only` = chỉ giữ các khoá này (tên trong `DETAIL_FIELDS`).
+fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>) -> Result<Value, ToolError> {
+    let d = analysis::get_face(&c.r.state, key, LangDto::En)?;
     let m = &d.metadata;
-    let languages: Vec<(String, String)> = c.r.state.with_store(|s| {
-        let read = || -> rusqlite::Result<Vec<(String, String)>> {
-            let hash = blake3::Hash::from_hex(&key.hash_hex).map(|h| h.as_bytes().to_vec()).unwrap_or_default();
-            let mut st = s.conn().prepare("SELECT lang, level FROM face_langs WHERE hash = ?1 AND face_index = ?2 ORDER BY lang")?;
-            let rows = st.query_map(rusqlite::params![hash, key.face_index], |x| Ok((x.get(0)?, x.get(1)?)))?;
-            rows.collect()
-        };
-        Ok(read().map_err(StoreError::from)?)
-    })?;
+    let want = |f: &str| only.is_none_or(|o| o.iter().any(|x| x == f));
+    let languages: Vec<(String, String)> = if want("languages") {
+        c.r.state.with_store(|s| {
+            let read = || -> rusqlite::Result<Vec<(String, String)>> {
+                let hash = blake3::Hash::from_hex(&key.hash_hex).map(|h| h.as_bytes().to_vec()).unwrap_or_default();
+                let mut st = s.conn().prepare("SELECT lang, level FROM face_langs WHERE hash = ?1 AND face_index = ?2 ORDER BY lang")?;
+                let rows = st.query_map(rusqlite::params![hash, key.face_index], |x| Ok((x.get(0)?, x.get(1)?)))?;
+                rows.collect()
+            };
+            Ok(read().map_err(StoreError::from)?)
+        })?
+    } else {
+        Vec::new()
+    };
     // gọn: hai mảng mã thay vì một object cho mỗi ngôn ngữ
     let codes = |level: &str| languages.iter().filter(|x| x.1 == level).map(|x| x.0.as_str()).collect::<Vec<_>>();
-    let copies: Vec<String> = duplicates::duplicate_groups(&c.r.state, &c.base_query())?
-        .into_iter()
-        .filter(|g| g.faces.iter().any(|f| f.row.hash_hex == key.hash_hex && f.row.face_index == key.face_index))
-        .flat_map(|g| g.faces)
-        .map(|f| FaceKeyDto { hash_hex: f.row.hash_hex, face_index: f.row.face_index })
-        .filter(|k| *k != key && c.visible(k))
-        .map(|k| ref_of(&k))
-        .collect();
-    let mut out = c.summary(&d.row);
-    let extra = json!({
+    let copies: Vec<String> = if want("otherCopies") {
+        duplicates::duplicate_groups(&c.r.state, &c.base_query())?
+            .into_iter()
+            .filter(|g| g.faces.iter().any(|f| f.row.hash_hex == key.hash_hex && f.row.face_index == key.face_index))
+            .flat_map(|g| g.faces)
+            .map(|f| FaceKeyDto { hash_hex: f.row.hash_hex, face_index: f.row.face_index })
+            .filter(|k| k != key && c.visible(k))
+            .map(|k| ref_of(&k))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut extra = json!({
         "designer": m.designer,
         "foundry": m.manufacturer,
         "version": m.version,
@@ -523,10 +761,87 @@ fn get_font(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         "vietnamese": { "status": d.vietnamese.status, "missingCount": d.vietnamese.missing.len(), "missing": d.vietnamese.missing.iter().take(MAX_VI_MISSING).collect::<Vec<_>>() },
         "otherCopies": copies,
     });
-    if let (Some(o), Value::Object(e)) = (out.as_object_mut(), extra) {
+    if let (Some(only), Value::Object(o)) = (only, &mut extra) {
+        o.retain(|k, _| only.iter().any(|f| f == k));
+    }
+    drop_nulls(&mut extra);
+    Ok(extra)
+}
+
+fn font_detail(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>) -> Result<Value, ToolError> {
+    let d = analysis::get_face(&c.r.state, key, LangDto::En)?;
+    let mut out = c.summary(&d.row);
+    if let (Some(o), Value::Object(e)) = (out.as_object_mut(), detail_extras(c, key, only)?) {
         o.extend(e);
     }
     // trường tuỳ chọn không có giá trị thì bỏ hẳn (get_font là phản hồi lớn nhất)
+    drop_nulls(&mut out);
+    Ok(out)
+}
+
+fn get_font(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let key = c.font(a.parsed("ref")?)?;
+    font_detail(c, &key, None)
+}
+
+/// Lô ≤ 50 ref: ref đúng dạng nhưng không thấy → `notFound`; sai dạng → `invalid_arg`.
+fn get_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let refs: Vec<String> = a.need("refs")?;
+    if refs.is_empty() || refs.len() > MAX_BATCH_REFS {
+        return Err(ToolError::invalid());
+    }
+    let fields = wanted_fields(a)?;
+    let mut seen: HashSet<String> = HashSet::new();
+    let (mut items, mut not_found, mut deferred) = (Vec::new(), Vec::new(), Vec::<String>::new());
+    let mut used = 0usize;
+    for r in refs {
+        let key = parse_ref(&r).ok_or_else(ToolError::invalid)?;
+        if !seen.insert(r.clone()) {
+            continue;
+        }
+        if !c.visible(&key) {
+            not_found.push(r);
+            continue;
+        }
+        if used >= BATCH_BYTE_BUDGET {
+            deferred.push(r);
+            continue;
+        }
+        let v = font_detail(c, &key, fields.as_deref())?;
+        used += v.to_string().len();
+        items.push(v);
+    }
+    Ok(json!({ "items": items, "notFound": not_found, "deferred": deferred }))
+}
+
+fn list_sources(c: &Ctx) -> Result<Value, ToolError> {
+    c.require_sharing()?;
+    let items: Vec<Value> = sources::list_sources(&c.r.state)?
+        .into_iter()
+        .filter_map(|s| {
+            let kind = match s.kind.as_str() {
+                "library" => "library",
+                "directory" | "loose" => "local",
+                "google_fonts" | "adobe_fonts" => "online",
+                _ => return None,
+            };
+            let status = if s.scanning { "scanning" } else if s.available { "ready" } else { "unavailable" };
+            Some(json!({ "id": s.id, "kind": kind, "name": s.name, "faceCount": s.face_count, "status": status }))
+        })
+        .collect();
+    Ok(json!({ "items": items }))
+}
+
+fn resolve_term(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let term: String = a.need("term")?;
+    let d = describe::describe(&c.r.state, &term);
+    let matched: Vec<Value> = d.matched.iter().map(|m| json!({ "id": m.id, "text": m.text, "group": m.group })).collect();
+    let filters: Vec<Value> = d
+        .filters
+        .iter()
+        .map(|f| json!({ "axis": f.axis, "range": f.range, "equals": f.equals, "strength": match f.strength { crate::dto::library::StrengthDto::Required => "required", crate::dto::library::StrengthDto::Preferred => "preferred" } }))
+        .collect();
+    let mut out = json!({ "matched": matched, "filters": filters, "hard": d.hard, "unknownWords": d.unknown_words });
     drop_nulls(&mut out);
     Ok(out)
 }
@@ -751,14 +1066,17 @@ fn get_case(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
 
 pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, ToolError> {
     // công tắc chia sẻ kiểm trước khi dựng ngữ cảnh: tool bị tắt không đọc gì thêm
-    if matches!(name, "list_collections" | "list_tags" | "list_cases" | "get_case") && !r.share_cases {
+    if matches!(name, "list_collections" | "list_tags" | "list_cases" | "get_case" | "list_sources") && !r.share_cases {
         return Err(ToolError::new("ai_cases_disabled"));
     }
     let c = Ctx::new(r)?;
     let a = Args(args);
     match name {
         "search_fonts" => search_fonts(&c, &a),
-        "list_facets" => list_facets(&c),
+        "list_facets" => list_facets(&c, &a),
+        "get_fonts" => get_fonts(&c, &a),
+        "list_sources" => list_sources(&c),
+        "resolve_term" => resolve_term(&c, &a),
         "get_font" => get_font(&c, &a),
         "find_similar" => find_similar(&c, &a),
         "suggest_partners" => suggest_partners(&c, &a),

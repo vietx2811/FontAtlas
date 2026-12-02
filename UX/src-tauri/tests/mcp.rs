@@ -188,8 +188,8 @@ impl Drop for Mcp {
     }
 }
 
-const TOOLS: [&str; 14] = [
-    "search_fonts", "list_facets", "get_font", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
+const TOOLS: [&str; 17] = [
+    "search_fonts", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
     "list_active_fonts", "get_library_health", "list_collections", "list_tags", "list_cases", "get_case",
 ];
 
@@ -249,6 +249,9 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
         ("search_fonts", json!({})),
         ("list_facets", json!({})),
         ("get_font", json!({ "ref": a })),
+        ("get_fonts", json!({ "refs": [a, b] })),
+        ("list_sources", json!({})),
+        ("resolve_term", json!({ "term": "warm" })),
         ("find_similar", json!({ "ref": a, "limit": 3 })),
         ("suggest_partners", json!({ "ref": a, "role": "body", "limit": 3 })),
         ("role_fit", json!({ "ref": a, "role": "body" })),
@@ -266,7 +269,8 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
             assert!(out.get(k.as_str().unwrap()).is_some(), "{tool} thiếu {k}: {out}");
         }
         assert_no_paths(&out, &lib.root);
-        assert!(!out.to_string().contains("SecretFolderName"), "{tool}: {out}");
+        // tên nguồn là dữ liệu hợp lệ của list_sources (sau công tắc chia sẻ); các tool khác không được lộ tên thư mục
+        assert!(tool == "list_sources" || !out.to_string().contains("SecretFolderName"), "{tool}: {out}");
     }
     let font = m.ok("get_font", json!({ "ref": a }));
     assert!(!font["axes"].as_array().unwrap().is_empty() && !font["languages"]["full"].as_array().unwrap().is_empty(), "{font}");
@@ -519,4 +523,136 @@ fn bench_calls_on_a_5000_face_library() {
         ms.sort_unstable();
         println!("[bench] {tool}: trung vị {} ms, max {} ms", ms[2], ms[4]);
     }
+}
+
+#[test]
+fn m1_strong_reads_measure_filters_fields_batches_and_cross_facets() {
+    let lib = library_fixture();
+    setting(&lib, SETTING_CASES, "1");
+    let before = db_bytes(&lib.data);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let all = m.ok("search_fonts", json!({ "limit": 50 }));
+    let items = all["items"].as_array().unwrap().clone();
+    let refs: Vec<String> = items.iter().map(|i| i["ref"].as_str().unwrap().to_string()).collect();
+
+    // --- measures: khoảng đo thô lọc đúng tập; khoảng ngược/trục lạ/thiếu cận bị từ chối
+    let mono = m.ok("search_fonts", json!({ "class": ["mono"] }));
+    assert!(mono["total"].as_u64().unwrap() >= 1, "{mono}");
+    let wide = m.ok("search_fonts", json!({ "measures": [{ "axis": "x_height_em", "min": 0.0, "max": 5.0 }] }));
+    assert_eq!(wide["total"], all["total"], "khoảng rộng giữ mọi font đo được (hoặc loại font chưa đo): {wide}");
+    let none = m.ok("search_fonts", json!({ "measures": [{ "axis": "x_height_em", "min": 4.0, "max": 5.0 }] }));
+    assert_eq!(none["total"], 0, "{none}");
+    let alias = m.ok("search_fonts", json!({ "measures": [{ "axis": "x_height", "min": 0.0, "max": 5.0 }] }));
+    assert_eq!(alias["total"], wide["total"], "tên gọi ngắn x_height = x_height_em");
+    let pct = m.ok("search_fonts", json!({ "measures": [{ "axis": "contrast", "min": 0.0, "max": 1.0, "unit": "percentile" }] }));
+    assert!(pct["total"].as_u64().unwrap() <= all["total"].as_u64().unwrap());
+    for bad in [
+        json!({ "measures": [{ "axis": "khong_co", "min": 0 }] }),
+        json!({ "measures": [{ "axis": "contrast", "min": 2.0, "max": 1.0 }] }),
+        json!({ "measures": [{ "axis": "contrast" }] }),
+        json!({ "measures": [{ "axis": "contrast", "min": 0, "unit": "feet" }] }),
+        json!({ "measures": [{ "axis": "contrast", "min": 0, "path": "/x" }] }),
+        json!({ "fields": ["path"] }),
+    ] {
+        let v = m.call("search_fonts", bad.clone());
+        assert_eq!(v["error"]["data"]["code"], "invalid_arg", "{bad}: {v}");
+    }
+    let too_many = vec![json!({ "axis": "contrast", "min": 0 }); 17];
+    assert_eq!(m.call("search_fonts", json!({ "measures": too_many }))["error"]["data"]["code"], "invalid_arg");
+
+    // --- fields: chỉ các cột chọn thêm vào tóm tắt; không đường dẫn
+    let slim = m.ok("search_fonts", json!({ "fields": ["glyphCount", "vietnamese"], "limit": 3 }));
+    let it = &slim["items"][0];
+    assert!(it["glyphCount"].is_number() && it["vietnamese"]["status"].is_string(), "{it}");
+    assert!(it.get("axes").is_none() && it.get("openType").is_none() && it.get("languages").is_none(), "{it}");
+    assert_no_paths(&slim, &lib.root);
+    assert_eq!(m.ok("search_fonts", json!({ "fields": ["axes"], "limit": 50 }))["limit"], 20, "có fields thì trang tối đa 20");
+
+    // --- get_fonts: theo lô, ref lạ vào notFound, trùng ref chỉ trả một lần, không fields = như get_font
+    let missing = format!("f_{}_0", "0".repeat(64));
+    let batch = m.ok("get_fonts", json!({ "refs": [refs[0], refs[1], refs[0], missing] }));
+    assert_eq!(batch["items"].as_array().unwrap().len(), 2, "{batch}");
+    assert_eq!(batch["notFound"], json!([missing]));
+    let single = m.ok("get_font", json!({ "ref": refs[0] }));
+    assert_eq!(batch["items"][0], single, "get_fonts[0] = get_font");
+    let part = m.ok("get_fonts", json!({ "refs": [refs[0]], "fields": ["designer", "glyphCount"] }));
+    assert!(part["items"][0]["glyphCount"].is_number() && part["items"][0].get("axes").is_none(), "{part}");
+    assert_eq!(m.call("get_fonts", json!({ "refs": ["../../x"] }))["error"]["data"]["code"], "invalid_arg", "sai dạng ≠ không thấy");
+    assert_eq!(m.call("get_fonts", json!({ "refs": [] }))["error"]["data"]["code"], "invalid_arg");
+    let fifty_one: Vec<String> = (0..51).map(|_| refs[0].clone()).collect();
+    assert_eq!(m.call("get_fonts", json!({ "refs": fifty_one }))["error"]["data"]["code"], "invalid_arg", "tối đa 50");
+    let fifty: Vec<String> = (0..50).map(|_| refs[0].clone()).collect();
+    assert_eq!(m.ok("get_fonts", json!({ "refs": fifty }))["items"].as_array().unwrap().len(), 1, "50 ref trùng khử còn một");
+    assert_no_paths(&batch, &lib.root);
+    assert_eq!(batch["deferred"], json!([]));
+    // cả 6 font, đầy đủ trường: vừa ngân sách hoặc phần dư nằm ở deferred; phản hồi luôn dưới trần 256 KB
+    let all6 = m.call("get_fonts", json!({ "refs": refs }));
+    assert!(all6["error"].is_null() && all6["result"]["isError"] != json!(true), "{all6}");
+    let sc = &all6["result"]["structuredContent"];
+    assert_eq!(sc["items"].as_array().unwrap().len() + sc["deferred"].as_array().unwrap().len(), refs.len(), "không mất ref nào");
+    assert!(all6.to_string().len() < 256 * 1024);
+
+    // --- list_facets chéo
+    let legacy = m.ok("list_facets", json!({}));
+    assert!(legacy["classes"].is_array() && legacy.get("cells").is_none(), "không tham số: đầu ra cũ");
+    let by_class = m.ok("list_facets", json!({ "groupBy": ["class"] }));
+    let sum: u64 = by_class["cells"].as_array().unwrap().iter().map(|c| c["count"].as_u64().unwrap()).sum();
+    assert_eq!((by_class["total"].as_u64(), sum), (all["total"].as_u64(), all["total"].as_u64().unwrap()), "{by_class}");
+    assert_eq!(by_class["groupBy"], json!(["class"]));
+    let cross = m.ok("list_facets", json!({ "groupBy": ["class", "license", "viStatus"] }));
+    let cell = &cross["cells"][0];
+    assert!(cell["keys"]["class"].is_string() && cell["keys"]["license"].is_string() && cell["keys"]["viStatus"].is_string(), "{cell}");
+    assert_eq!(cross["truncated"], false);
+    let filtered = m.ok("list_facets", json!({ "groupBy": ["class"], "class": ["mono"] }));
+    assert!(filtered["cells"].as_array().unwrap().iter().all(|c| c["keys"]["class"] == "mono"), "{filtered}");
+    let only_filter = m.ok("list_facets", json!({ "license": ["ofl"] }));
+    assert!(only_filter["total"].is_number() && only_filter["cells"] == json!([{ "keys": {}, "count": only_filter["total"] }]), "{only_filter}");
+    let langs = m.ok("list_facets", json!({ "groupBy": ["language"] }));
+    assert_eq!(langs["cells"].as_array().unwrap().len(), 200, "tối đa 200 ô");
+    assert_eq!(langs["truncated"], true);
+    let vie = m.ok("list_facets", json!({ "groupBy": ["language", "class"], "language": ["vie"] }));
+    assert!(vie["cells"].as_array().unwrap().iter().any(|c| c["keys"]["language"] == "vie"), "{vie}");
+    for bad in [json!({ "groupBy": ["class", "class"] }), json!({ "groupBy": ["a", "b", "c", "d"] }), json!({ "groupBy": ["path"] })] {
+        assert_eq!(m.call("list_facets", bad.clone())["error"]["data"]["code"], "invalid_arg", "{bad}");
+    }
+
+    // --- list_sources: không đường dẫn; kind/status đúng
+    let src = m.ok("list_sources", json!({}));
+    let list = src["items"].as_array().unwrap();
+    // (nguồn "library" chỉ có từ nhánh Library; ở đây chỉ kiểm nguồn thư mục)
+    assert!(list.iter().any(|s| s["kind"] == "local" && s["faceCount"].as_u64().unwrap() >= 6), "{src}");
+    assert!(list.iter().all(|s| ["local", "library", "online"].contains(&s["kind"].as_str().unwrap())), "{src}");
+    assert!(list.iter().all(|s| s["status"] == "ready"), "{src}");
+    assert_no_paths(&src, &lib.root);
+    assert!(!src.to_string().contains("SecretFolderName") || list.iter().any(|s| s["name"] == "SecretFolderName"), "tên nguồn là dữ liệu hợp lệ nhưng không phải đường dẫn");
+
+    // --- resolve_term: từ điển có sẵn
+    let r = m.ok("resolve_term", json!({ "term": "warm" }));
+    assert!(r["matched"].is_array() && r["filters"].is_array() && r["unknownWords"].is_array(), "{r}");
+    let unk = m.ok("resolve_term", json!({ "term": "zzzxqv" }));
+    assert_eq!(unk["matched"], json!([]));
+    assert!(!unk["unknownWords"].as_array().unwrap().is_empty());
+    assert_eq!(m.call("resolve_term", json!({ "term": "x".repeat(201) }))["error"]["data"]["code"], "invalid_arg");
+    assert_eq!(m.call("resolve_term", json!({}))["error"]["data"]["code"], "invalid_arg");
+
+    drop(m);
+    assert!(db_bytes(&lib.data) == before, "DB đã bị đổi");
+}
+
+#[test]
+fn m1_sources_are_hidden_without_the_sharing_switch_and_open_only_limits_every_new_tool() {
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    assert_eq!(m.error_code("list_sources", json!({})), "ai_cases_disabled");
+    drop(m);
+    setting(&lib, SETTING_OPEN_ONLY, "1");
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let all = m.ok("search_fonts", json!({ "limit": 50 }));
+    let refs: Vec<String> = all["items"].as_array().unwrap().iter().map(|i| i["ref"].as_str().unwrap().to_string()).collect();
+    assert!(all["items"].as_array().unwrap().iter().all(|i| ["ofl", "apache"].contains(&i["licenseClass"].as_str().unwrap())), "{all}");
+    let facets = m.ok("list_facets", json!({ "groupBy": ["license"] }));
+    assert!(facets["cells"].as_array().unwrap().iter().all(|c| ["ofl", "apache"].contains(&c["keys"]["license"].as_str().unwrap())), "{facets}");
+    assert_eq!(facets["total"], all["total"]);
+    let batch = m.ok("get_fonts", json!({ "refs": refs }));
+    assert_eq!(batch["items"].as_array().unwrap().len(), refs.len());
 }
