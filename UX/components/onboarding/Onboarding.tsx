@@ -201,7 +201,7 @@ function O3({ api, reload, next, pickFolders, setWorking }: Ctx) {
   const [scanning, setScanning] = useState<number[]>([]);
   const refresh = useCallback(async () => {
     const list = await api.listSources();
-    if (alive.current) { setSources(list); setLoadError(null); }
+    if (alive.current) { setSources(list.filter(x => x.kind !== 'library')); setLoadError(null); } // Library không phải thư mục: có dòng giải thích riêng ở trên
     await reload();
   }, [api, reload]);
   const load = useCallback(async () => {
