@@ -53,6 +53,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   let folder: GfFolderDto = { path: '~/Library/Application Support/Font Atlas/Google Fonts', writable: true, sizeBytes: 0 };
   const catalog = build(o.families ?? 1900);
   const byName = new Map(catalog.map(f => [f.family, f]));
+  const added = new Map(catalog.map((f, i) => [f.family, i]));
   const set = (names: string[] | undefined, st: GfStateDto) => names?.forEach(n => { const f = byName.get(n); if (f) f.state = st; });
   set(o.downloaded, 'downloaded'); set(o.active, 'active'); set(o.update, 'updateAvailable');
   const trash = new Map<string, GfStateDto>();
@@ -97,16 +98,17 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
 
   return {
     async gfCatalogStatus() { return status(); },
-    async onlineSetEnabled(on: boolean) { enabled = on; return status(); },
+    /** Mock của việc đổi `online_sources_enabled` qua setSettings (mock.ts gọi). */
+    setEnabled(on: boolean) { enabled = on; },
     async gfCatalogRefresh() { need(); if (o.offline) throw new CmdError('offline', 'offline'); return status(); },
     async gfCatalogSearch(q: GfSearchDto): Promise<GfSearchPageDto> {
       need();
       const s = (q.query ?? '').trim().toLowerCase();
       const rows = catalog.filter(f =>
-        (!s || f.family.toLowerCase().includes(s)) && (!q.category || q.category === f.category) && (!q.license || q.license === f.license)
+        (!s || f.family.toLowerCase().includes(s)) && (!q.category?.length || q.category.includes(f.category)) && (!q.license || q.license === f.license)
         && (!q.axes?.length || q.axes.every(a => f.axes.includes(a))) && (!q.vietnamese || f.subsets.includes('vietnamese'))
-        && (!q.subsets?.length || q.subsets.every(x => f.subsets.includes(x))) && (!q.state || q.state === f.state))
-        .sort((a, b) => a.family.localeCompare(b.family));
+        && (!q.subsets?.length || q.subsets.every(x => f.subsets.includes(x))) && (!q.state?.length || q.state.includes(f.state)))
+        .sort((a, b) => (q.sort === 'dateAdded' ? ((added.get(b.family) ?? 0) - (added.get(a.family) ?? 0)) || a.family.localeCompare(b.family) : a.family.localeCompare(b.family)));
       return { total: rows.length, items: rows.slice(q.offset, q.offset + q.limit).map(f => ({ ...f })) };
     },
     async gfFamilyDetail(family: string): Promise<GfDetailDto> {
@@ -134,8 +136,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
       if (o.dirReadOnly) throw new CmdError('not_writable', 'not writable');
       return task('gfdir', 'on.job.moveDir', { n: move ? downloaded().length : 0 }, Math.max(1, move ? downloaded().length : 1), undefined, () => { folder = { ...folder, path: newPath }; });
     },
-    async adobeFamilies() { return o.adobe ?? [{ family: 'Acumin Pro', styles: 6 }, { family: 'Proxima Nova', styles: 4 }]; },
-    async openAdobeSearch() {},
+    async adobeFamilies() { return o.adobe ?? [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }, { postScriptName: 'AcuminPro-Bold', style: 'Bold' }] }, { family: 'Proxima Nova', styles: [{ postScriptName: 'ProximaNova-Regular', style: 'Regular' }] }]; },
     async taskList() { return { rev, tasks: [...live.values()] }; },
     async taskSubscribe(onEvent: (e: TaskEvent) => void): Promise<Unsubscribe> { subs.add(onEvent); return () => { subs.delete(onEvent); }; },
     async taskCancel(id: string) { if (live.has(id)) finish(id, 'failed'); },

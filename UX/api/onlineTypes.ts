@@ -23,13 +23,14 @@ export type GfFamilyDto = {
 
 export type GfSearchDto = {
   query?: string;
-  category?: GfCategoryDto;
+  category?: GfCategoryDto[];
   subsets?: string[];
   vietnamese?: boolean;
   /** Trục bắt buộc có (AND). */
   axes?: string[];
   license?: string;
-  state?: GfStateDto;
+  state?: GfStateDto[];
+  sort?: 'name' | 'dateAdded';
   offset: number;
   limit: number;
 };
@@ -56,5 +57,5 @@ export type GfRemoveDto = { trashed: number; undoToken: string };
 export type GfUpdateDto = { family: string; fromCommit: string; toCommit: string };
 export type GfFolderDto = { path: string; writable: boolean; sizeBytes: number };
 
-/** Một họ Adobe Fonts mà Creative Cloud đã bật (chỉ siêu dữ liệu). */
-export type AdobeFamilyDto = { family: string; styles: number };
+/** Một họ Adobe Fonts mà Creative Cloud đã bật (đọc qua CoreText; chỉ siêu dữ liệu). */
+export type AdobeFamilyDto = { family: string; styles: Array<{ postScriptName: string; style: string }> };

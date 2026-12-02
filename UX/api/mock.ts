@@ -549,6 +549,8 @@ export function createMockApi(o: MockOptions = {}): Api {
     async setSettings(patch) {
       const was = settings.embedEnabled;
       Object.assign(settings, patch);
+      const on = (patch as { onlineSourcesEnabled?: boolean }).onlineSourcesEnabled;
+      if (on !== undefined) online.setEnabled(on);
       if (patch.embedEnabled !== undefined && patch.embedEnabled !== was) sim.embedEnabledChanged(settings.embedEnabled);
       return ok(settings);
     },

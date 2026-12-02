@@ -1,6 +1,6 @@
 // Online Sources: trạng thái chung (công tắc, danh mục, thư mục tải, số bản mới). BE là nguồn sự thật; FE chỉ hiển thị.
 import { create } from 'zustand';
-import { CmdError, type Api } from '../api';
+import { CmdError, type Api, type SettingsDto } from '../api';
 import type { GfCatalogStatusDto, GfFolderDto } from '../api/onlineTypes';
 
 type S = {
@@ -28,6 +28,10 @@ export const useOnlineStore = create<S>((set, get) => ({
       set(s => ({ updates: u ? u.length : s.updates, folder: folder ?? s.folder }));
     } catch (e) { set({ supported: e instanceof CmdError && e.code === 'unsupported' ? false : get().supported ?? false }); }
   },
-  setEnabled: async (api, on) => { set({ status: await api.onlineSetEnabled(on) }); get().bump(); },
+  // `online_sources_enabled` là field SettingsDto: đổi qua cơ chế cài đặt chung, rồi đọc lại trạng thái. (Ép kiểu tới khi bindings có field.)
+  setEnabled: async (api, on) => {
+    await api.setSettings({ onlineSourcesEnabled: on } as unknown as Partial<SettingsDto>);
+    set({ status: await api.gfCatalogStatus() }); get().bump();
+  },
   bump: () => set(s => ({ rev: s.rev + 1 })),
 }));

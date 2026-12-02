@@ -264,8 +264,6 @@ export interface Api extends LibraryApi {
   // Online Sources (Google Fonts + Adobe Fonts chỉ đọc). Lệnh chưa có ở bản chạy thật thì ném CmdError('unsupported'): giao diện ẩn nhóm.
   // Lỗi: offline, disabled, sha_mismatch, not_in_catalog, not_writable, io_failed (mỗi mã có chuỗi `on.err.<mã>`).
   gfCatalogStatus(): Promise<GfCatalogStatusDto>;
-  /** Công tắc "Dùng nguồn trực tuyến" (cài đặt `online_sources_enabled`). */
-  onlineSetEnabled(on: boolean): Promise<GfCatalogStatusDto>;
   gfCatalogRefresh(force: boolean): Promise<GfCatalogStatusDto>;
   gfCatalogSearch(q: GfSearchDto): Promise<GfSearchPageDto>;
   gfFamilyDetail(family: string): Promise<GfDetailDto>;
@@ -282,11 +280,9 @@ export interface Api extends LibraryApi {
   gfManagedFolder(): Promise<GfFolderDto>;
   /** Đổi thư mục tải về: đích phải ghi được; `move` = chuyển (không chép rồi xoá) rồi đăng ký lại. Trả taskId. */
   gfManagedFolderChange(newPath: string, move: boolean): Promise<string>;
-  /** CHỜ 06: tắt họ đã bật (đi qua đường kích hoạt hiện có); chưa có lệnh riêng. */
+  /** `gf_deactivate`: tắt họ đã bật (không xoá file). */
   gfDeactivate(family: string): Promise<void>;
-  adobeFamilies(): Promise<AdobeFamilyDto[]>;
-  /** Mở https://fonts.adobe.com/search?query=<họ> bằng trình duyệt. */
-  openAdobeSearch(family: string): Promise<void>;
+  adobeFamilies(): Promise<AdobeFamilyDto[]>; // `adobe_fonts_list`
   modelStatus(): Promise<ModelStatusDto>;
   /** Trả ngay khi bắt đầu; tiến độ, Ready, Paused, Failed qua `onEvent`. */
   modelDownload(onEvent: (e: ModelEvent) => void): Promise<void>;

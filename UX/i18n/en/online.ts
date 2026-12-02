@@ -17,6 +17,7 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.axis.wght': 'Weight', 'on.axis.wdth': 'Width', 'on.axis.opsz': 'Optical size: adjusts to the text size', 'on.axis.ital': 'Italic', 'on.axis.slnt': 'Slant',
   'on.vi': 'Vietnamese', 'on.vi.badge': 'vi', 'on.vi.tip': 'Only families with full Vietnamese character coverage (the vietnamese subset).',
   'on.state': 'State',
+  'on.sort': 'Sort', 'on.sort.name': 'Name', 'on.sort.dateAdded': 'Recently added',
   'on.state.notDownloaded': 'Not downloaded', 'on.state.downloaded': 'Downloaded', 'on.state.active': 'Active', 'on.state.updateAvailable': 'Update available',
   'on.state.notDownloaded.tip': 'Not on this Mac yet. Activating it downloads it first.',
   'on.state.downloaded.tip': 'Downloaded but turned off.', 'on.state.active.tip': 'Active: available in every app.',

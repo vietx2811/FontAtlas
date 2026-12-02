@@ -11,14 +11,14 @@ describe('mock Online Sources (hợp đồng 02: gf_*)', () => {
     const api = createMockApi({ online: { active: ['Roboto'], downloaded: ['Lato'] } });
     expect(await api.gfCatalogStatus()).toMatchObject({ available: true, familyCount: 1900, offline: false, enabled: true });
     expect((await api.gfCatalogSearch({ offset: 0, limit: 5 })).total).toBe(1900);
-    const serif = await api.gfCatalogSearch({ offset: 0, limit: 2000, category: 'serif' });
+    const serif = await api.gfCatalogSearch({ offset: 0, limit: 2000, category: ['serif'] });
     expect(serif.items.every(r => r.category === 'serif')).toBe(true);
     const both = await api.gfCatalogSearch({ offset: 0, limit: 2000, axes: ['wght', 'wdth'] });
     expect(both.items.length).toBeGreaterThan(0);
     expect(both.items.every(r => r.axes.includes('wght') && r.axes.includes('wdth'))).toBe(true);
     const vi = await api.gfCatalogSearch({ offset: 0, limit: 2000, vietnamese: true });
     expect(vi.items.every(r => r.subsets.includes('vietnamese'))).toBe(true);
-    expect((await api.gfCatalogSearch({ offset: 0, limit: 10, state: 'active' })).items.map(r => r.family)).toEqual(['Roboto']);
+    expect((await api.gfCatalogSearch({ offset: 0, limit: 10, state: ['active'] })).items.map(r => r.family)).toEqual(['Roboto']);
     expect((await api.gfCatalogSearch({ offset: 0, limit: 10, query: 'zzzz' })).total).toBe(0);
     expect((await find(api, 'be vietnam'))?.family).toBe('Be Vietnam Pro');
   });
@@ -43,7 +43,7 @@ describe('mock Online Sources (hợp đồng 02: gf_*)', () => {
     await wait(100);
     expect(ev.at(-1)).toMatchObject({ type: 'removed', outcome: 'failed', errorKey: 'on.err.download' });
     await expect(api.gfDownload('Không có', true)).rejects.toMatchObject({ code: 'not_in_catalog' });
-    await api.onlineSetEnabled(false);
+    await api.setSettings({ onlineSourcesEnabled: false } as never);
     expect((await api.gfCatalogStatus()).enabled).toBe(false);
     await expect(api.gfCatalogSearch({ offset: 0, limit: 1 })).rejects.toMatchObject({ code: 'disabled' });
     await expect(api.gfDownload('Lato', true)).rejects.toBeInstanceOf(CmdError);

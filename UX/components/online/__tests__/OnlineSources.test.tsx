@@ -2,12 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { formatNumber, setLocale } from '../../../i18n';
+import { setUrlOpener } from '../../../privacy';
 import { gfPreview } from '../../../store/gfPreview';
 import { useNoticeStore } from '../../../store/notices';
 import { useOnlineStore } from '../../../store/online';
 import { createTaskHubStore, startTaskHub, useTaskHubStore } from '../../../store/taskHub';
 import { tipOf } from '../../../test/tip';
-import { AdobePage } from '../AdobePage';
+import { AdobePage, adobeSearchUrl } from '../AdobePage';
 import { GoogleFontsPage } from '../GoogleFontsPage';
 import { Sidebar } from '../../sidebar/Sidebar';
 import { TaskTray } from '../../sidebar/TaskTray';
@@ -51,6 +52,18 @@ describe('Google Fonts (Nguồn trực tuyến)', () => {
     await screen.findByTestId('gf-empty');
     fireEvent.click(screen.getByText('Xoá bộ lọc'));
     await waitFor(() => expect(screen.getByTestId('gf-count').textContent).toBe(`${N()} họ`));
+  });
+
+  it('lọc nhiều Class cùng lúc và sắp xếp Tên / Mới thêm', async () => {
+    const api = await mountGf();
+    const spy = vi.spyOn(api, 'gfCatalogSearch');
+    fireEvent.click(screen.getByTestId('gf-cat-serif'));
+    fireEvent.click(screen.getByTestId('gf-cat-monospace'));
+    fireEvent.change(screen.getByTestId('gf-sort'), { target: { value: 'dateAdded' } });
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ category: ['serif', 'monospace'], sort: 'dateAdded' })));
+    const first = await api.gfCatalogSearch({ offset: 0, limit: 1, sort: 'dateAdded' });
+    const byName = await api.gfCatalogSearch({ offset: 0, limit: 1, sort: 'name' });
+    expect(first.items[0]!.family).not.toBe(byName.items[0]!.family);
   });
 
   it('mỗi thẻ có icon trạng thái + tooltip; nút chính đổi theo trạng thái', async () => {
@@ -119,7 +132,8 @@ describe('Google Fonts (Nguồn trực tuyến)', () => {
 describe('Adobe Fonts (chỉ đọc)', () => {
   it('liệt kê họ Creative Cloud đã bật; nút Bật bị khoá với tooltip; có link mở fonts.adobe.com', async () => {
     const api = createMockApi();
-    const open = vi.spyOn(api, 'openAdobeSearch');
+    const open = vi.fn(async (_u: string) => true);
+    setUrlOpener(open);
     render(<AdobePage api={api} />);
     const rows = await screen.findAllByTestId('adobe-row');
     expect(rows.map(r => r.dataset.family)).toEqual(['Acumin Pro', 'Proxima Nova']);
@@ -128,7 +142,8 @@ describe('Adobe Fonts (chỉ đọc)', () => {
     expect(await tipOf(btn)).toContain('Creative Cloud');
     expect(await tipOf(screen.getByTestId('adobe-managed'))).toContain('không sao chép');
     fireEvent.click(screen.getByTestId('adobe-find'));
-    expect(open).toHaveBeenCalledWith('');
+    expect(open).toHaveBeenCalledWith('https://fonts.adobe.com/search?query=');
+    expect(adobeSearchUrl('Proxima Nova')).toBe('https://fonts.adobe.com/search?query=Proxima%20Nova');
   });
 });
 
@@ -201,7 +216,7 @@ describe('Settings → Nguồn trực tuyến', () => {
     fireEvent.click(sw);
     await waitFor(() => expect(screen.getByTestId('online-switch').getAttribute('aria-checked')).toBe('false'));
     expect((await api.gfCatalogStatus()).enabled).toBe(false);
-    vi.spyOn(api, 'onlineSetEnabled').mockRejectedValueOnce(new Error('x'));
+    vi.spyOn(api, 'setSettings').mockRejectedValueOnce(new Error('x'));
     fireEvent.click(screen.getByTestId('online-switch'));
     await screen.findByTestId('online-save-error');
     expect(screen.getByTestId('online-switch').getAttribute('aria-checked')).toBe('false');

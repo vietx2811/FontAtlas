@@ -295,7 +295,7 @@ export function createTauriApi(): Api {
 }
 
 /** Tạm thời: bản chạy thật chưa có lệnh Online Sources (02 đã đề xuất gf_*; nối call('gf_...') khi lệnh vào bindings). */
-function onlinePending(): Pick<Api, 'gfCatalogStatus' | 'onlineSetEnabled' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfManagedFolderChange' | 'gfDeactivate' | 'adobeFamilies' | 'openAdobeSearch'> {
+function onlinePending(): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfManagedFolderChange' | 'gfDeactivate' | 'adobeFamilies'> {
   const no = (): Promise<never> => Promise.reject(new CmdError('unsupported', 'online sources unsupported'));
-  return { gfCatalogStatus: no, onlineSetEnabled: no, gfCatalogRefresh: no, gfCatalogSearch: no, gfFamilyDetail: no, gfPreviewFetch: no, gfDownload: no, gfRemoveDownload: no, gfUndoRemove: no, gfUpdatesList: no, gfUpdate: no, gfManagedFolder: no, gfManagedFolderChange: no, gfDeactivate: no, adobeFamilies: no, openAdobeSearch: no };
+  return { gfCatalogStatus: no, gfCatalogRefresh: no, gfCatalogSearch: no, gfFamilyDetail: no, gfPreviewFetch: no, gfDownload: no, gfRemoveDownload: no, gfUndoRemove: no, gfUpdatesList: no, gfUpdate: no, gfManagedFolder: no, gfManagedFolderChange: no, gfDeactivate: no, adobeFamilies: no };
 }
