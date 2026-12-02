@@ -745,3 +745,55 @@ pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
         family_italic: None,
     })
 }
+
+
+// ---------------------------------------------------------------- luật số họ trong một bộ ghép (mềm)
+
+/// Mức phạt vì nhiều họ: không / nhẹ / mạnh. Không bao giờ loại hẳn một bộ vì số họ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FamilyLevel {
+    None,
+    Light,
+    Strong,
+}
+
+/// Ngưỡng "không phạt" theo template: Editorial/Poster/Packaging ≤ 3; Brand, UI, Book, Signage và mọi id khác ≤ 2.
+/// Quá ngưỡng tới `+1` họ → nhẹ; hơn nữa → mạnh. (Nguồn: hướng dẫn nghề + mẫu nhỏ 10 dự án đọc tay; giả thuyết, chưa blind test.)
+pub fn family_free_limit(template: Option<&str>) -> f32 {
+    match template.map(|t| t.trim().to_lowercase()).as_deref() {
+        Some("editorial" | "poster" | "packaging") => 3.0,
+        _ => 2.0,
+    }
+}
+
+pub fn family_level(count: f32, free: f32) -> FamilyLevel {
+    if count <= free {
+        FamilyLevel::None
+    } else if count <= free + 1.0 {
+        FamilyLevel::Light
+    } else {
+        FamilyLevel::Strong
+    }
+}
+
+/// Số họ đếm được của một bộ. Mỗi phần tử = (vai, nhóm siêu họ do người gọi gom: các face cùng siêu họ chung một nhóm).
+/// Một nhóm tính 1; nhóm chỉ gồm vai Mono/Ui tính 0; nhóm chỉ gồm vai Accent tính 0,5. Không đếm weight/width.
+pub fn family_count(picks: &[(Role, usize)]) -> f32 {
+    let mut groups: Vec<usize> = picks.iter().map(|p| p.1).collect();
+    groups.sort_unstable();
+    groups.dedup();
+    groups
+        .into_iter()
+        .map(|g| {
+            let roles: Vec<Role> = picks.iter().filter(|p| p.1 == g).map(|p| p.0).collect();
+            if roles.iter().all(|r| matches!(r, Role::Mono | Role::Ui)) {
+                0.0
+            } else if roles.iter().all(|r| *r == Role::Accent) {
+                0.5
+            } else {
+                1.0
+            }
+        })
+        .sum()
+}

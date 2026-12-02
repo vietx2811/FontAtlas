@@ -643,3 +643,27 @@ fn logo_and_accent_reward_distinctiveness_and_do_not_need_a_reading_face() {
     assert_eq!(role_fit(&plain, Role::Accent).fit, Fit::Weak, "font đọc trung tính không phải chữ nhấn");
     assert_eq!(role_fit(&plain, Role::Logo).fit, Fit::Weak);
 }
+
+#[test]
+fn family_count_follows_the_agreed_rules() {
+    use fontatlas_core::pairing::{FamilyLevel, family_count, family_free_limit, family_level};
+    // 3 họ khác nhau: Display + Body + Caption
+    assert_eq!(family_count(&[(Role::Display, 0), (Role::Body, 1), (Role::Caption, 2)]), 3.0);
+    // cùng siêu họ (nhóm 0) tính một
+    assert_eq!(family_count(&[(Role::Heading, 0), (Role::Body, 0), (Role::Caption, 0)]), 1.0);
+    // Mono và UI không tính; Accent một mình tính 0,5
+    assert_eq!(family_count(&[(Role::Heading, 0), (Role::Body, 1), (Role::Mono, 2), (Role::Ui, 3)]), 2.0);
+    assert_eq!(family_count(&[(Role::Heading, 0), (Role::Body, 1), (Role::Accent, 2)]), 2.5);
+    // Accent chung nhóm với font thường vẫn là một họ (không cộng thêm)
+    assert_eq!(family_count(&[(Role::Heading, 0), (Role::Accent, 0)]), 1.0);
+    // ngưỡng theo template
+    assert_eq!(family_free_limit(Some("Editorial")), 3.0);
+    assert_eq!(family_free_limit(Some("poster")), 3.0);
+    assert_eq!(family_free_limit(Some("brand")), 2.0);
+    assert_eq!(family_free_limit(None), 2.0);
+    assert_eq!(family_free_limit(Some("tuỳ biến")), 2.0);
+    let lv = |n: f32, t: &str| family_level(n, family_free_limit(Some(t)));
+    assert_eq!((lv(2.0, "brand"), lv(3.0, "brand"), lv(4.0, "brand")), (FamilyLevel::None, FamilyLevel::Light, FamilyLevel::Strong));
+    assert_eq!((lv(3.0, "editorial"), lv(4.0, "editorial"), lv(5.0, "editorial")), (FamilyLevel::None, FamilyLevel::Light, FamilyLevel::Strong));
+    assert_eq!(lv(2.5, "brand"), FamilyLevel::Light, "2,5 > 2 nhưng ≤ 3");
+}

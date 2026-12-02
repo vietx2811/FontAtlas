@@ -277,7 +277,7 @@ fn mix(seed: u64, k: &IxKey) -> u64 {
     h ^ (h >> 31)
 }
 
-const MAX_ANCHORS: usize = 12;
+const MAX_ANCHORS: usize = 16;
 
 fn fit_value(f: Fit) -> f32 {
     match f {
@@ -364,7 +364,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         pool.into_iter().filter(|(_, _, p)| seen.insert(p.family.clone())).map(|x| x.2).take(MAX_ANCHORS).collect()
     };
 
-    let mut out: Vec<(Fit, Fit, u64, ComboSuggestionDto)> = Vec::new();
+    let mut out: Vec<Cand2> = Vec::new();
     for a in anchors {
         let mut used: HashSet<IxKey> = locked_keys.clone();
         used.insert(a.key.clone());
@@ -399,7 +399,6 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         if !ok {
             continue;
         }
-        let min_fit = picks.iter().map(|p| p.2).min().unwrap_or(Fit::Unknown);
         let keys: Vec<IxKey> = picks.iter().map(|p| p.1.key.clone()).collect();
         let rows = rows_of(state, &b, &keys)?;
         let slots: Vec<ComboSlotSuggestionDto> = picks
@@ -411,11 +410,99 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         if slots.len() != picks.len() {
             continue;
         }
+        // Luật cấp bộ (mềm): số họ theo template, hai Display, giấy phép lẫn, va chạm giữa các vai KHÔNG phải neo.
+        let mut rules: Vec<WhyDto> = Vec::new();
+        let mut penalty: u32 = 0;
+        let mut group: Vec<usize> = Vec::new();
+        for (n, pk) in picks.iter().enumerate() {
+            let g = (0..n).find(|m| b.index.same_superfamily(&picks[*m].1.key, &pk.1.key)).map(|m| group[m]).unwrap_or(n);
+            group.push(g);
+        }
+        let counted: Vec<(Role, usize)> = picks.iter().zip(&group).map(|(pk, g)| (roles[pk.0], *g)).collect();
+        let count = pairing::family_count(&counted);
+        let level = pairing::family_level(count, pairing::family_free_limit(req.template.as_deref()));
+        if level != pairing::FamilyLevel::None {
+            penalty += if level == pairing::FamilyLevel::Strong { 25 } else { 10 };
+            rules.push(WhyDto {
+                code: "family_count".into(),
+                params: vec![WhyParamDto { key: "count".into(), value: count }, WhyParamDto { key: "level".into(), value: if level == pairing::FamilyLevel::Strong { 2.0 } else { 1.0 } }],
+            });
+        }
+        if counted.iter().filter(|(r, _)| matches!(r, Role::Display | Role::Logo)).count() > 1 {
+            penalty += 15;
+            rules.push(WhyDto { code: "two_display".into(), params: vec![] });
+        }
+        if picks.iter().any(|pk| pk.1.open_license) && picks.iter().any(|pk| !pk.1.open_license) {
+            penalty += 5;
+            rules.push(WhyDto { code: "license_mixed".into(), params: vec![] });
+        }
+        let mut blocked_pairs = 0.0f32;
+        for x in 1..picks.len() {
+            for y in (x + 1)..picks.len() {
+                if let Ok(asmt) = b.index.assess_pair(&picks[x].1.key, ix_role(roles[picks[x].0]), &picks[y].1.key, ix_role(roles[picks[y].0]), req.project_vi)
+                    && asmt.gate == Gate::Blocked
+                {
+                    blocked_pairs += 1.0;
+                }
+            }
+        }
+        if blocked_pairs > 0.0 {
+            penalty += 20;
+            rules.push(WhyDto { code: "pair_clash".into(), params: vec![WhyParamDto { key: "pairs".into(), value: blocked_pairs }] });
+        }
+        let pair_warnings = warnings.len();
+        rules.extend(warnings);
+        let mut warnings = rules;
         warnings.truncate(4);
         let vi_missing: u32 = picks.iter().map(|p| p.1.vi_missing as u32).sum();
-        let score = combo_score(picks.iter().map(|p| p.2), style_fit, picks.len() > 1, warnings.len());
-        out.push((min_fit, style_fit, mix(req.seed, &a.key), ComboSuggestionDto { slots, style, reasons, warnings, vi_missing, score, seed: req.seed }));
+        let score = combo_score(picks.iter().map(|p| p.2), style_fit, picks.len() > 1, pair_warnings).saturating_sub(penalty);
+        let fams: Vec<String> = picks.iter().map(|pk| pairing::family_root(&pk.1.family)).collect();
+        out.push(Cand2 { score, tie: mix(req.seed, &a.key), fams, dto: ComboSuggestionDto { slots, style, reasons, warnings, vi_missing, score, seed: req.seed } });
     }
-    out.sort_by(|x, y| y.0.cmp(&x.0).then(y.1.cmp(&x.1)).then(x.2.cmp(&y.2)));
-    Ok(out.into_iter().take(k_out).map(|x| x.3).collect())
+    out.sort_by(|x, y| y.score.cmp(&x.score).then(x.tie.cmp(&y.tie)));
+    let pick = mmr_select(&out.iter().map(|c| (c.score, c.fams.clone())).collect::<Vec<_>>(), k_out, 0.7);
+    Ok(pick.into_iter().map(|i| out[i].dto.clone()).collect())
+}
+
+struct Cand2 {
+    score: u32,
+    tie: u64,
+    fams: Vec<String>,
+    dto: ComboSuggestionDto,
+}
+
+/// Giống nhau giữa hai bộ: tỉ lệ vị trí vai dùng cùng họ (0..1).
+fn combo_sim(a: &[String], b: &[String]) -> f32 {
+    let n = a.len().max(b.len());
+    if n == 0 {
+        return 0.0;
+    }
+    a.iter().zip(b).filter(|(x, y)| x == y).count() as f32 / n as f32
+}
+
+/// Chọn `k` bộ đa dạng (MMR): điểm cao nhưng không giống các bộ đã chọn. `items` đã sắp điểm giảm dần.
+/// Không bao giờ chọn hai bộ giống hệt nhau (sim = 1) khi còn bộ khác; hết bộ khác thì dừng sớm.
+pub fn mmr_select(items: &[(u32, Vec<String>)], k: usize, lambda: f32) -> Vec<usize> {
+    let mut chosen: Vec<usize> = Vec::new();
+    while chosen.len() < k {
+        let mut best: Option<(f32, usize)> = None;
+        for (i, (sc, fams)) in items.iter().enumerate() {
+            if chosen.contains(&i) {
+                continue;
+            }
+            let sim = chosen.iter().map(|c| combo_sim(fams, &items[*c].1)).fold(0.0f32, f32::max);
+            if sim >= 1.0 {
+                continue;
+            }
+            let v = lambda * (*sc as f32 / 100.0) - (1.0 - lambda) * sim;
+            if best.is_none_or(|(bv, _)| v > bv + 1e-6) {
+                best = Some((v, i));
+            }
+        }
+        match best {
+            Some((_, i)) => chosen.push(i),
+            None => break,
+        }
+    }
+    chosen
 }

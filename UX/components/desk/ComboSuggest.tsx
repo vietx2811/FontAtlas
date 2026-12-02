@@ -89,7 +89,7 @@ export function ComboNameSuggest({ api, data, combo, ops, nameRef, open, onOpenC
     // Một font ở hai vai thì chỉ khoá lần đầu (backend báo locked_duplicate nếu khoá hai lần).
     const seenKey = new Set<string>(); const locked = locked0.filter(l => { const k = kOf(l.face); if (seenKey.has(k)) return false; seenKey.add(k); return true; });
     if (allPinned) { setSugs([]); setLoading(false); return; } // mọi vai đã ghim: không còn gì để gợi ý
-    api.suggestCombos({ styles: style ? [style] : intent?.styles ? [...intent.styles] : [], roles: refs, locked, scope: caseOnly ? 'case' : 'library', caseId: caseOnly ? data.id : null, projectVi: !!data.settings.vi, k: 6, seed })
+    api.suggestCombos({ styles: style ? [style] : intent?.styles ? [...intent.styles] : [], roles: refs, locked, scope: caseOnly ? 'case' : 'library', caseId: caseOnly ? data.id : null, projectVi: !!data.settings.vi, k: 6, seed, template: null })
       .then(r => { if (alive) { setSugs(r.filter(x => !isCurrent(x))); setActive(0); setLoading(false); } }, e => { if (alive) { setSugs(null); setLoading(false); setErr(errMsg(e)); } });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

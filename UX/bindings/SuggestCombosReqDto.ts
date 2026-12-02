@@ -7,6 +7,10 @@ import type { RoleRefDto } from "./RoleRefDto";
  */
 export type SuggestCombosReqDto = { styles: Array<string>, roles: Array<RoleRefDto>, locked: Array<LockedSlotDto>, scope: string, caseId: number | null, projectVi: boolean, 
 /**
+ * Id template của Combo ("editorial", "ui", "brand", "poster"…): quyết định ngưỡng số họ. `None` = ngưỡng mặc định (≤ 2).
+ */
+template: string | null, 
+/**
  * 3–5 (mặc định 4); ngoài khoảng thì kẹp.
  */
 k: number, 

@@ -241,6 +241,8 @@ pub struct SuggestCombosReqDto {
     #[ts(type = "number | null")]
     pub case_id: Option<i64>,
     pub project_vi: bool,
+    /// Id template của Combo ("editorial", "ui", "brand", "poster"…): quyết định ngưỡng số họ. `None` = ngưỡng mặc định (≤ 2).
+    pub template: Option<String>,
     /// 3–5 (mặc định 4); ngoài khoảng thì kẹp.
     pub k: u32,
     /// Cùng seed + cùng thư viện → cùng kết quả.
@@ -258,6 +260,7 @@ impl Default for SuggestCombosReqDto {
             scope: "library".into(),
             case_id: None,
             project_vi: false,
+            template: None,
             k: 4,
             seed: 0,
         }

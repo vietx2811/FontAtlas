@@ -166,6 +166,14 @@ impl Index {
         &self.reference
     }
 
+    /// Hai face cùng siêu họ (bảng siêu họ + gốc tên họ): coi là MỘT họ khi đếm số họ của một bộ ghép.
+    pub fn same_superfamily(&self, a: &FaceKey, b: &FaceKey) -> bool {
+        match (self.by_key.get(a), self.by_key.get(b)) {
+            (Some(&i), Some(&j)) => i == j || self.superfamilies.related(&self.profiles[i], &self.profiles[j]),
+            _ => false,
+        }
+    }
+
     pub fn family_facts(&self, family: &str) -> FamilyFacts {
         self.families.get(family).copied().unwrap_or(FamilyFacts {
             has_regular: false,

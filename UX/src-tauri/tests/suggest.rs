@@ -448,3 +448,36 @@ fn v2_roles_ui_mono_logo_accent_are_understood_by_services() {
     let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body"), r("ui")], seed: 1, ..Default::default() };
     assert!(app_lib::services::suggest_pair::suggest_combos(&st, &req).is_ok());
 }
+
+#[test]
+fn mmr_select_prefers_diverse_sets_and_never_repeats_an_identical_one() {
+    use app_lib::services::suggest_pair::mmr_select;
+    let f = |a: &str, b: &str| vec![a.to_string(), b.to_string()];
+    // 0 và 1 giống hệt nhau; 2 cùng họ tiêu đề với 0; 3 hoàn toàn khác nhưng điểm thấp hơn
+    let items = vec![(90, f("a", "x")), (89, f("a", "x")), (88, f("a", "y")), (70, f("b", "z"))];
+    let pick = mmr_select(&items, 3, 0.7);
+    assert_eq!(pick[0], 0);
+    assert!(!pick.contains(&1), "không chọn bộ trùng hệt: {pick:?}");
+    assert!(pick.contains(&3), "bộ khác hẳn được ưu tiên hơn bộ cùng họ tiêu đề: {pick:?}");
+    // hết bộ khác nhau thì dừng sớm, không đệm bằng bộ trùng
+    assert_eq!(mmr_select(&[(90, f("a", "x")), (80, f("a", "x"))], 4, 0.7), vec![0]);
+}
+
+#[test]
+fn combos_report_soft_family_rules_without_dropping_the_set() {
+    let (_d, st) = setup();
+    let r = |n: &str| RoleRefDto { name: n.into(), profile: None, size: None };
+    let roles = vec![r("display"), r("heading"), r("body"), r("caption")];
+    let f = app_lib::services::suggest_pair::suggest_combos;
+    let tight = f(&st, &SuggestCombosReqDto { roles: roles.clone(), seed: 5, template: Some("brand".into()), ..Default::default() }).unwrap();
+    let loose = f(&st, &SuggestCombosReqDto { roles, seed: 5, template: Some("editorial".into()), ..Default::default() }).unwrap();
+    assert!(!tight.is_empty(), "luật mềm không loại hẳn bộ nào");
+    let lvl = |c: &app_lib::dto::suggest::ComboSuggestionDto| c.warnings.iter().find(|w| w.code == "family_count").map(|w| w.params.iter().find(|p| p.key == "level").unwrap().value);
+    for c in &tight {
+        assert_eq!(lvl(c), Some(2.0), "4 họ ở template brand (≤2) là phạt mạnh: {:?}", c.warnings);
+        assert!(c.score <= 75);
+    }
+    for c in &loose {
+        assert_eq!(lvl(c), Some(1.0), "4 họ ở template editorial (≤3) là phạt nhẹ: {:?}", c.warnings);
+    }
+}
