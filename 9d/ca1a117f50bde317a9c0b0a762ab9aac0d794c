@@ -1,0 +1,4 @@
+fail tree=31dce7c3458b92100fb2cd576f10e122f7b3531e qa=1 mode=full
+2026-12-02T17:27:42Z vxmacmini 806s
+npm-ci:ok:0 vite-build:ok:2 tsc:ok:4 vitest:ok:29 notices:ok:1 qa-prep-test:ok:2 local-paths:ok:1 online-mock-test:ok:7 install-test:ok:2 cargo-test:fail:354 bindings-drift:ok:0 clippy:ok:47 tauri-debug-build:ok:74 native-qa:fail:283
+cache: none
