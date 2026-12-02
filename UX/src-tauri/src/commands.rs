@@ -11,6 +11,8 @@ use tauri::ipc::Channel;
 
 use crate::dto::activation::*;
 use crate::dto::auto::*;
+use crate::dto::backup::{BackupItemDto, BackupRestoreDto, BackupStatusDto};
+use crate::services::library_adopt::{AdoptPreviewDto, AdoptResultDto};
 use crate::dto::analysis::*;
 use crate::dto::cases::*;
 use crate::dto::dup_resolve::*;
@@ -31,7 +33,7 @@ use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPrev
 use crate::services::{
     ai_connect, gf, online,
     app_sets,
-    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_copy, library_move, library_ops, model, onboarding, pairs,
+    activation, analysis, auto, backup, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_adopt, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
 };
@@ -264,6 +266,11 @@ macro_rules! command_list {
             async gf_undo_remove(undo_token: String) -> Result<(), CmdError>;
             async gf_updates_list() -> Result<Vec<GfUpdateDto>, CmdError>;
             async gf_update(family: String) -> Result<String, CmdError>;
+            async backup_status() -> Result<BackupStatusDto, CmdError>;
+            async backup_now() -> Result<BackupItemDto, CmdError>;
+            async backup_restore(id: String, remap: Option<Vec<PathRemapDto>>) -> Result<BackupRestoreDto, CmdError>;
+            async library_adopt_preview() -> Result<AdoptPreviewDto, CmdError>;
+            async library_adopt_organized() -> Result<AdoptResultDto, CmdError>;
             async library_status() -> Result<LibraryStatusDto, CmdError>;
             async library_move(new_path: String) -> Result<String, CmdError>;
             async library_check_location(path: String) -> Result<LibraryLocationCheckDto, CmdError>;
@@ -464,6 +471,11 @@ cmd!(gf_remove_download(family: String) -> GfRemoveDto => |s| gf::remove_downloa
 cmd!(gf_undo_remove(undo_token: String) -> () => |s| gf::undo_remove(s, &undo_token).map_err(CmdError::from));
 cmd!(gf_updates_list() -> Vec<GfUpdateDto> => |s| gf::updates_list(s).map_err(CmdError::from));
 cmd!(gf_update(family: String) -> String => |s| gf::update_family(s, &family).map_err(CmdError::from));
+cmd!(backup_status() -> BackupStatusDto => |s| backup::status(s));
+cmd!(backup_now() -> BackupItemDto => |s| backup::now(s));
+cmd!(backup_restore(id: String, remap: Option<Vec<PathRemapDto>>) -> BackupRestoreDto => |s| backup::restore(s, &id, remap.as_deref().unwrap_or(&[])));
+cmd!(library_adopt_preview() -> AdoptPreviewDto => |s| library_adopt::preview(s));
+cmd!(library_adopt_organized() -> AdoptResultDto => |s| library_adopt::apply(s));
 cmd!(library_status() -> LibraryStatusDto => |s| library_ops::status(s));
 cmd!(library_move(new_path: String) -> String => |s| library_move::start(s, &new_path));
 cmd!(library_check_location(path: String) -> LibraryLocationCheckDto => |s| library_ops::check_location(s, &path));
