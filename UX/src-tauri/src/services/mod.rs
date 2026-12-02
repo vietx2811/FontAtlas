@@ -15,6 +15,7 @@ pub mod auto;
 pub mod broker;
 pub mod cep;
 pub mod fontreq;
+pub mod gf;
 pub mod indesign;
 pub mod brief;
 pub mod cloud;

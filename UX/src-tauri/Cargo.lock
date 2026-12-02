@@ -116,6 +116,7 @@ dependencies = [
  "fontatlas-describe",
  "fontatlas-embed",
  "fontatlas-fontreq",
+ "fontatlas-gfonts",
  "fontatlas-indesign",
  "fontatlas-index",
  "fontatlas-preview",
@@ -1904,6 +1905,23 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-core-text",
  "tempfile",
+]
+
+[[package]]
+name = "fontatlas-gfonts"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "read-fonts",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "skrifa",
+ "tempfile",
+ "thiserror 2.0.17",
+ "tiny_http",
+ "tokio",
 ]
 
 [[package]]

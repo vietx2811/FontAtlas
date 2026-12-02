@@ -57,7 +57,8 @@ pub fn list_sources(state: &AppState) -> Result<Vec<SourceDto>, CmdError> {
     sources
         .into_iter()
         .filter(|s| match s.kind {
-            SourceKind::Derived => false,
+            // thư mục tải về của Online Sources là thư viện nội bộ, không phải Local Folder
+            SourceKind::Derived | SourceKind::GoogleFonts => false,
             SourceKind::Loose => loose_in_use,
             _ => true,
         })
