@@ -10,7 +10,13 @@ use std::process::Command;
 use fontatlas_gfonts::Catalog;
 use fontatlas_gfonts::build::{BuildOptions, build, check_publishable};
 
+const USAGE: &str = "usage: gf-catalog --repo DIR --out FILE.json.gz [--commit SHA] [--strict] [--previous OLD.json.gz [--max-shrink-pct N]]\n  --previous: incremental build; files whose git blob id is unchanged are copied from OLD (no re-read/re-hash); refuses to write when the safety check fails (exit 2)";
+
 fn main() {
+    if std::env::args().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return;
+    }
     match run() {
         Ok(()) => {}
         Err((code, e)) => {
@@ -56,7 +62,7 @@ fn run() -> Result<(), (i32, String)> {
             "--strict" => strict = true,
             "--previous" => previous = args.next().map(PathBuf::from),
             "--max-shrink-pct" => shrink = args.next().and_then(|v| v.parse().ok()).ok_or_else(|| e1("--max-shrink-pct cần số".into()))?,
-            _ => return Err(e1(format!("unknown argument {a}\nusage: gf-catalog --repo DIR --out FILE.json.gz [--commit SHA] [--strict] [--previous OLD.json.gz] [--max-shrink-pct N]"))),
+            _ => return Err(e1(format!("unknown argument {a}\n{USAGE}"))),
         }
     }
     let repo = repo.ok_or_else(|| e1("--repo is required".into()))?;
