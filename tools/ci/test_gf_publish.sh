@@ -4,6 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 P=tools/gf-catalog/publish.sh; fail=0
+source "$(dirname "$0")/lib_trash_guard.sh"; trash_guard_begin   # không file nào được vào Thùng rác thật
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: muốn '$3', được '$2'"; fail=1; fi; }
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 cat > "$T/gh" <<'SH'
@@ -31,4 +32,5 @@ touch "$GHSTATE/lie"; bash $P "$T/ok/gf-catalog.json.gz" >"$T/out" 2>&1; check "
 mkdir "$T/bad"; printf x > "$T/bad/other.gz"; bash $P "$T/bad/other.gz" >/dev/null 2>&1; check "tên asset sai → thoát 2" "$?" 2
 : > "$T/empty.gz"; bash $P "$T/empty.gz" >/dev/null 2>&1; check "file rỗng → thoát 2" "$?" 2
 bash $P >/dev/null 2>&1; check "thiếu đối số → lỗi" "$([ $? -ne 0 ] && echo err)" err
+trash_guard_end
 exit $fail

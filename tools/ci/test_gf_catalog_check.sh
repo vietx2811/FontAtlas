@@ -4,6 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 Q=tools/online-sources-qa; C=tools/gf-catalog/check_catalog.py; fail=0
+source "$(dirname "$0")/lib_trash_guard.sh"; trash_guard_begin   # không file nào được vào Thùng rác thật
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: muốn '$3', được '$2'"; fail=1; fi; }
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 python3 $Q/gf_mock.py build "$T/m" >/dev/null || exit 1
@@ -59,4 +60,5 @@ check "workflow: lần đầu (chưa có bản cũ) → đăng" "$(wf $V1 -)" "0
 check "workflow: có thay đổi → đăng" "$(wf $V2 $V1)" "0 publish=true"
 check "workflow: không đổi → không đăng, job vẫn xanh" "$(wf $V1 $V1)" "0 publish=false"
 check "workflow: giảm họ quá 2% → job đỏ, không đăng" "$(wf $V1 $V2)" "1 "
+trash_guard_end
 exit $fail

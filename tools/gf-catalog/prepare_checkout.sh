@@ -2,7 +2,7 @@
 # Chuẩn bị checkout THƯA của google/fonts (đã `git clone --filter=blob:none --no-checkout`) để chạy gf-catalog.
 #   bash prepare_checkout.sh <thư mục clone> [<gf-catalog.json.gz hiện tại>]
 # - Không có catalogue cũ (hoặc commit cũ không còn trong clone): chế độ `full`: METADATA.pb + font + giấy phép của mọi họ.
-# - Có catalogue cũ: chế độ `incremental`: METADATA.pb của mọi họ (để biết họ nào còn/mất) và font + giấy phép CHỈ của các họ đổi giữa
+# - Có catalogue cũ CÓ blob id cho mọi file (bin gf-catalog ghi khi chạy với --previous): chế độ `incremental`: METADATA.pb + giấy phép của mọi họ (để biết họ nào còn/mất, và bin tìm thấy licenseFile) và font + giấy phép CHỈ của các họ đổi giữa
 #   repoCommit cũ và HEAD (git diff, chỉ cần tree, không tải blob). Họ không đổi không bị tải font về.
 # FORCE_FULL=1: luôn làm đủ (vd gf-catalog chưa hỗ trợ --previous, hoặc workflow_dispatch force_full).
 # In `mode=<full|incremental>` và `changed=<số họ đổi còn tồn tại>` (và ghi vào $GITHUB_OUTPUT nếu có). Chỉ đọc từ remote (fetch blob), không ghi gì ra ngoài thư mục clone.
@@ -20,7 +20,11 @@ if [ -n "$PREV" ] && [ -f "$PREV" ]; then
   prev_commit="$(python3 - "$PREV" <<'PY' 2>/dev/null || true
 import gzip, json, re, sys
 c = json.loads(gzip.decompress(open(sys.argv[1], "rb").read()))
-v = str(c.get("repoCommit", "")); print(v if re.match(r"^[0-9a-f]{40}$", v) else "")
+v = str(c.get("repoCommit", ""))
+# Tăng dần cần blob id của MỌI file trong catalogue cũ (bin dùng chúng để tái dùng mục cũ); thiếu thì làm đủ.
+entries = [e for f in c.get("families", []) for e in f.get("files", []) + ([f["licenseFile"]] if f.get("licenseFile") else [])]
+ok = bool(entries) and all(e.get("blob_id") or e.get("blobId") for e in entries)
+print(v if re.match(r"^[0-9a-f]{40}$", v) and ok else "")
 PY
 )"
 fi
@@ -30,7 +34,8 @@ if [ "${FORCE_FULL:-}" != 1 ] && [ -n "$prev_commit" ] && git cat-file -e "$prev
   if [ -n "$dirs" ] && grep -q -v -E '^(ofl|apache|ufl)/[A-Za-z0-9._-]+$' <<<"$dirs"; then mode=full     # tên thư mục lạ: không đoán, làm đủ
   else
     mode=incremental
-    for l in $LICS; do echo "/$l/*/METADATA.pb"; done > "$patterns"
+    # METADATA.pb + giấy phép (vài KB/họ) của MỌI họ: bin tìm licenseFile bằng cách xem file có trên đĩa không; thiếu thì họ không đổi mất licenseFile.
+    for l in $LICS; do echo "/$l/*/METADATA.pb"; for e in OFL.txt LICENSE.txt UFL.txt; do echo "/$l/*/$e"; done; done > "$patterns"
     while IFS= read -r d; do [ -n "$d" ] || continue; git cat-file -e "$head_commit:$d" 2>/dev/null || continue; changed=$((changed+1));   # họ đã bị xoá khỏi repo: không cần tải gì
       echo "/$d/METADATA.pb"; files_for "$d"; done <<<"$dirs" >> "$patterns"
   fi

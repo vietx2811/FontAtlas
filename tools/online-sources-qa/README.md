@@ -45,3 +45,9 @@ python3 tools/online-sources-qa/check_managed.py "$FONTATLAS_DATA_DIR/<managed>"
 ```
 
 Kịch bản và tiêu chí đạt: `docs/team/eval/qa/online-sources/SCENARIOS.md`.
+
+## Thùng rác thật
+
+Mọi test dùng `tools/ci/lib_trash_guard.sh` (`trash_guard_begin` / `trash_guard_end`): nếu `~/.Trash` có thêm mục trong lúc test chạy thì test đỏ (chỉ đọc, không xoá gì).
+Các luồng của app chuyển file vào Thùng rác (Cập nhật font, Gỡ bản tải, giải quyết trùng) dùng `crate::trash::trash_item` = Thùng rác hệ điều hành, nên **GUI QA của các luồng đó cần
+một biến chỉ-debug `FONTATLAS_TRASH_DIR`** (đề xuất: khi đặt, `trash_item` chuyển (rename) tệp vào thư mục đó thay vì NSFileManager.trashItem); chưa có thì các ca OS-3b/OS-1 "Gỡ bản tải" không chạy được mà không chạm Thùng rác thật.

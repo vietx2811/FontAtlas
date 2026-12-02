@@ -5,6 +5,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 Q=tools/online-sources-qa; fail=0
+source "$(dirname "$0")/lib_trash_guard.sh"; trash_guard_begin   # không file nào được vào Thùng rác thật
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: muốn '$3', được '$2'"; fail=1; fi; }
 T="$(mktemp -d)"; SPID=""
 trap '[ -n "$SPID" ] && kill "$SPID" 2>/dev/null; rm -rf "${T:?}"' EXIT
@@ -116,4 +117,5 @@ printf 'COMMAND PID USER FD TYPE NAME\napp 1 u 5u IPv4 TCP 127.0.0.1:51000->127.
 check "chỉ loopback → 0" "$(bash $Q/check_no_remote.sh --lsof-file "$T/l1" >/dev/null; echo $?)" 0
 printf 'app 1 u 6u IPv4 TCP 10.0.0.5:51001->140.82.112.3:443 (ESTABLISHED)\n' >> "$T/l1"
 check "kết nối ra ngoài → 1" "$(bash $Q/check_no_remote.sh --lsof-file "$T/l1" >/dev/null; echo $?)" 1
+trash_guard_end
 exit $fail

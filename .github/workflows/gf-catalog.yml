@@ -62,21 +62,32 @@ jobs:
         id: prep
         run: |
           # Chế độ tăng dần cần bin gf-catalog hỗ trợ --previous; chưa có thì làm đủ.
-          if ! ./UX/src-tauri/target/release/gf-catalog --help 2>&1 | grep -q -- '--previous'; then echo "::notice::gf-catalog chưa có --previous: dựng đủ"; export FORCE_FULL=1; fi
+          if ./UX/src-tauri/target/release/gf-catalog --help 2>&1 | grep -q -- '--previous'; then echo "can_previous=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::gf-catalog chưa có --previous: dựng đủ"; echo "can_previous=false" >> "$GITHUB_OUTPUT"; export FORCE_FULL=1; fi
           prev=""; [ -f work/prev/gf-catalog.json.gz ] && prev=work/prev/gf-catalog.json.gz
           bash tools/gf-catalog/prepare_checkout.sh work/fonts $prev
 
       - name: Dựng catalogue
+        id: build
         env:
-          MODE: ${{ steps.prep.outputs.mode }}
           HEAD_SHA: ${{ steps.prep.outputs.head }}
+          CAN_PREVIOUS: ${{ steps.prep.outputs.can_previous }}
         run: |
+          # --previous luôn được truyền khi có catalogue cũ (kể cả khi checkout đủ): bin ghi blob id để lần sau tăng dần được, và thoát 3 khi repoCommit không đổi.
+          # Mã thoát của gf-catalog: 0 = đã ghi; 3 = repoCommit không đổi (không ghi gì); 2 = không đạt kiểm an toàn của chính bin (không ghi gì); khác = lỗi.
           args=(--repo work/fonts --out work/gf-catalog.json.gz --commit "$HEAD_SHA" --strict)
-          [ "$MODE" = incremental ] && args+=(--previous work/prev/gf-catalog.json.gz)
-          ./UX/src-tauri/target/release/gf-catalog "${args[@]}"
+          [ "$CAN_PREVIOUS" = true ] && [ -f work/prev/gf-catalog.json.gz ] && args+=(--previous work/prev/gf-catalog.json.gz)
+          rc=0; ./UX/src-tauri/target/release/gf-catalog "${args[@]}" || rc=$?
+          case "$rc" in
+            0) echo "built=true" >> "$GITHUB_OUTPUT" ;;
+            3) echo "built=false" >> "$GITHUB_OUTPUT"; echo "không đổi: không đăng"; echo '### gf-catalog: không đổi (cùng repoCommit), không đăng' >> "$GITHUB_STEP_SUMMARY" ;;
+            2) echo "::error::gf-catalog không đạt kiểm an toàn (số họ giảm quá ngưỡng hoặc thiếu sha256/size): KHÔNG đăng"; exit 1 ;;
+            *) echo "::error::gf-catalog lỗi (mã $rc)"; exit 1 ;;
+          esac
 
       - name: Kiểm an toàn
         id: check
+        if: steps.build.outputs.built == 'true'
         run: |
           prev=(); [ -f work/prev/gf-catalog.json.gz ] && prev=(--previous work/prev/gf-catalog.json.gz)
           rc=0; python3 tools/gf-catalog/check_catalog.py work/gf-catalog.json.gz ${prev[@]+"${prev[@]}"} --max-drop 0.02 | tee work/check.txt || rc=${PIPESTATUS[0]}
@@ -88,7 +99,7 @@ jobs:
           esac
 
       - name: Đăng lên release gf-catalog
-        if: steps.check.outputs.publish == 'true'
+        if: steps.build.outputs.built == 'true' && steps.check.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tools/gf-catalog/publish.sh work/gf-catalog.json.gz
