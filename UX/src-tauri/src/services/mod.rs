@@ -30,6 +30,8 @@ pub mod keys;
 pub mod langs;
 pub mod lifecycle;
 pub mod library;
+pub mod backup;
+pub mod library_adopt;
 pub mod library_copy;
 pub mod library_home;
 pub mod library_move;

@@ -885,7 +885,7 @@ pub fn resort_undo(state: &Arc<AppState>, batch_id: i64) -> Result<ResortResultD
 
 /// Sau khi file trong thư viện đổi chỗ: font đang bật trỏ đường cũ phải được đăng ký lại ở đường mới (06: `relocate`, đăng ký mới
 /// trước, gỡ cũ sau; hash không đang bật thì bỏ qua). Làm một lần theo lô; lỗi chỉ ghi log — `reconcile` lần sau sửa nốt.
-fn relocate_active(state: &Arc<AppState>, hashes: &[[u8; 32]], lib: &Path) {
+pub(crate) fn relocate_active(state: &Arc<AppState>, hashes: &[[u8; 32]], lib: &Path) {
     if hashes.is_empty() {
         return;
     }

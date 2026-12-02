@@ -319,6 +319,23 @@ impl Store {
         )?)
     }
 
+    /// Biến một nguồn thư mục thành nguồn Library tại chỗ (vị trí file giữ nguyên, nên các font ở đó lập tức là "trong Library").
+    /// Lỗi `Conflict` nếu đã có nguồn Library khác.
+    pub fn convert_source_to_library(&mut self, source_id: i64, name: &str) -> Result<(), StoreError> {
+        if let Some(l) = self.library_source()?
+            && l.id != source_id
+        {
+            return Err(StoreError::Conflict("đã có nguồn Library".into()));
+        }
+        self.conn.execute("UPDATE u.sources SET kind='library', name=?2 WHERE source_id=?1", params![source_id, name])?;
+        Ok(())
+    }
+
+    /// Số vị trí (kể cả missing) của một nguồn.
+    pub fn source_location_count(&self, source_id: i64) -> Result<u64, StoreError> {
+        Ok(self.conn.query_row("SELECT count(*) FROM main.file_locations WHERE source_id=?1", [source_id], |r| r.get::<_, i64>(0))?.max(0) as u64)
+    }
+
     /// Trạng thái Thư viện từng hash: `In` (có bản chưa missing) > `Copying` (đang trong hàng đợi) > `None`.
     pub fn library_states(&self, hashes: &[[u8; 32]]) -> Result<Vec<LibState>, StoreError> {
         let mut inl = self.conn.prepare_cached(

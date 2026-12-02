@@ -113,6 +113,7 @@ fn after_ready(state: &Arc<AppState>) {
     refresh_loose_fonts(state);
     crate::services::library_home::on_boot(state);
     crate::services::gf::on_boot(state);
+    crate::services::backup::on_boot(state);
     crate::services::library_ops::install_auto_sync(state);
     crate::services::library_copy::on_boot(state);
     crate::services::gf::adobe_refresh_in_background(state);

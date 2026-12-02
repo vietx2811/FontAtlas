@@ -277,3 +277,60 @@ fn moving_is_refused_while_a_google_download_is_busy() {
     st.gf.test_hold_folder_lock(false);
     assert!(st.tasks.list().tasks.is_empty(), "không để lại dòng khay mồ côi");
 }
+
+#[test]
+fn loose_fonts_are_copied_into_the_library_once_on_boot_and_originals_stay() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let f = d.path().join("loose.ttf");
+    std::fs::copy(roboto(), &f).unwrap();
+    // font lẻ kiểu cũ: nhập vào nguồn loose, không qua hàng đợi
+    let loose = st.with_user(|u| Ok(u.add_source(fontatlas_store::SourceKind::Loose, "Font lẻ", None)?)).unwrap();
+    st.with_store(|s| Ok(s.import_files(loose, std::slice::from_ref(&f))?)).unwrap();
+    let h: Vec<u8> = st.with_store(|s| Ok(s.conn().query_row("SELECT hash FROM files", [], |r| r.get(0)).unwrap())).unwrap();
+    let h: [u8; 32] = h.try_into().unwrap();
+    // lần mở đầu đã đánh dấu (lúc đó chưa có font lẻ): bỏ dấu để giả lập nâng cấp từ bản cũ
+    st.with_user(|u| {
+        u.conn().execute("DELETE FROM u.settings WHERE key='library_loose_migrated'", []).map_err(fontatlas_store::StoreError::from)?;
+        Ok(())
+    })
+    .unwrap();
+    library_home::on_boot(&st);
+    wait("chép font lẻ", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    assert!(f.is_file(), "bản gốc không đụng");
+    let n = st.with_store(|s| Ok(s.library_totals()?)).unwrap().0;
+    assert_eq!(n, 1);
+    // lần mở sau không xếp lại
+    library_home::on_boot(&st);
+    assert_eq!(st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap(), Default::default());
+}
+
+#[test]
+fn a_library_copy_is_always_the_keeper_and_can_never_be_hidden_or_trashed_as_a_loser() {
+    use app_lib::dto::dup_resolve::{ResolveActionDto, ResolveItemDto, ResolveModeDto, ResolveRequestDto, ResolveScopeDto};
+    use app_lib::services::dup_resolve;
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    library_ops::sync(&st, sid).unwrap();
+    wait("chép", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    assert!(app_lib::index_bundle::wait_rebuilt(&st, Duration::from_secs(60)));
+    let q = FaceQueryDto::default();
+    let plan = dup_resolve::resolve_preview(&st, &ResolveScopeDto::All, &q).unwrap();
+    assert_eq!(plan.items.len(), 1, "cùng nội dung ở thư mục theo dõi + Library = một nhóm same_file");
+    let it = &plan.items[0];
+    assert_eq!((it.keeper.in_library, it.losers[0].in_library), (Some(true), Some(false)), "Library luôn là bản giữ");
+    // ép Library làm bản thua (cả ẩn lẫn gỡ vào Thùng rác): bị chặn
+    for action in [ResolveActionDto::Hide, ResolveActionDto::Trash] {
+        let req = ResolveRequestDto {
+            items: vec![ResolveItemDto { kind: it.kind, key: it.key.clone(), keeper_path: it.losers[0].path.clone(), loser_paths: vec![it.keeper.path.clone()], member_paths: it.member_paths.clone() }],
+            action,
+            explicit_trash_paths: vec![],
+            mode: ResolveModeDto::Chosen,
+            join_batch: None,
+        };
+        let r = dup_resolve::resolve_apply(&st, &req, &|_| Err("không được gọi".into()), 1).unwrap();
+        assert_eq!(r.failed.len(), 1, "{r:?}");
+        assert_eq!(r.failed[0].code, "not_allowed");
+    }
+    assert!(library_home::library_location(&st, &h).is_some_and(|p| p.is_file()), "bản Library còn nguyên");
+}

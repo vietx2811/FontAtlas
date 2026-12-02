@@ -125,7 +125,8 @@ fn ctx_for(state: &AppState, groups: &[RawGroup]) -> Result<Ctx, CmdError> {
     let rows = duplicates::rows_by_id(state, &ids)?;
     // thứ tự ưu tiên người dùng đặt (mặc định: nguồn thêm trước); `rank` = vị trí trong danh sách này
     let (mut sources, order) = state.with_store(|s| Ok((s.sources()?, s.source_priority()?)))?;
-    sources.sort_by_key(|s| order.iter().position(|i| *i == s.id).unwrap_or(usize::MAX));
+    // bản trong Library luôn là ứng viên giữ hàng đầu (không thể bị ẩn/gỡ), rồi mới tới thứ tự ưu tiên người dùng đặt
+    sources.sort_by_key(|s| (s.kind != fontatlas_store::SourceKind::Library, order.iter().position(|i| *i == s.id).unwrap_or(usize::MAX)));
     Ok(Ctx { rows, sources, home: std::env::var_os("HOME").map(PathBuf::from) })
 }
 
@@ -186,6 +187,7 @@ fn member_dto(b: &Built, ctx: &Ctx) -> PlanMemberDto {
         source_kind: kind.into(),
         active: b.active,
         trash: check_trash(&b.cand.path, b.source.as_ref(), b.cand.num_faces, ctx.home.as_deref()),
+        in_library: Some(kind == "library"),
     }
 }
 
@@ -579,6 +581,11 @@ pub fn resolve_apply(
             };
             if loser.cand.num_faces > 1 {
                 failed.push(fail(lp, "collection_file", ""));
+                continue;
+            }
+            // bản trong Library là bản đảm bảo của font: không bao giờ ẩn/gỡ qua "giải quyết trùng lặp"
+            if loser.source.as_ref().is_some_and(|s| s.kind == fontatlas_store::SourceKind::Library) {
+                failed.push(fail(lp, "not_allowed", "library_copy"));
                 continue;
             }
             let same_hash = loser.member.key == keeper.member.key;

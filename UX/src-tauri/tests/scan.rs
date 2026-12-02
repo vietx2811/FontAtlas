@@ -59,7 +59,7 @@ fn add_and_scan_reports_progress_then_finished() {
     assert!(matches!(ev.last(), Some(ScanEvent::Idle)));
     let ScanEvent::Finished { stats, .. } = &finished(&log)[0] else { unreachable!() };
     assert_eq!((stats.status, stats.analyzed), (RescanStatusDto::Ok, 5));
-    let list = sources::list_sources(&st).unwrap();
+    let list: Vec<_> = sources::list_sources(&st).unwrap().into_iter().filter(|s| s.kind != "library").collect();
     assert_eq!((list[0].face_count, list[0].scanning, list[0].available), (5, false, true));
     assert!(list[0].last_scan.is_some());
 }
@@ -124,7 +124,7 @@ fn unavailable_source_reported() {
     assert!(st.scans.wait_idle(Duration::from_secs(30)));
     let ScanEvent::Finished { stats, .. } = &finished(&log)[0] else { unreachable!() };
     assert_eq!(stats.status, RescanStatusDto::SourceUnavailable);
-    let list = sources::list_sources(&st).unwrap();
+    let list: Vec<_> = sources::list_sources(&st).unwrap().into_iter().filter(|s| s.kind != "library").collect();
     assert!(!list[0].available);
     assert_eq!(list[0].face_count, 2, "không đánh missing khi ổ rút");
 }

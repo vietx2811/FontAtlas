@@ -83,6 +83,26 @@ pub fn on_boot(state: &Arc<AppState>) {
         return;
     }
     migrate_google_dir(state);
+    migrate_loose(state);
+}
+
+/// Cờ đã chép font lẻ (Loose) vào Library một lần.
+const LOOSE_MIGRATED: &str = "library_loose_migrated";
+
+/// Một lần: font lẻ (thả từng file ngoài mọi nguồn) được chép vào Library ở nền; bản gốc không đụng. Đánh dấu ngay sau khi đã xếp hàng
+/// (hàng đợi bền nên chép dở vẫn tiếp tục ở lần mở sau). Font lẻ thêm sau đó đi theo quy tắc thả file.
+fn migrate_loose(state: &Arc<AppState>) {
+    if state.with_user(|u| Ok(u.setting(LOOSE_MIGRATED)?)).ok().flatten().is_some() {
+        return;
+    }
+    let loose: Vec<i64> = state.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::Loose).map(|s| s.id).collect())).unwrap_or_default();
+    for id in loose {
+        let Ok(plan) = state.with_store(|s| Ok(s.library_sync_plan(id)?)) else { return };
+        if !plan.hashes.is_empty() {
+            let _ = crate::services::library_copy::queue_origin(state, &plan.hashes, "migrate", "Font lẻ", true);
+        }
+    }
+    let _ = state.with_user(|u| Ok(u.set_setting(LOOSE_MIGRATED, "1")?));
 }
 
 /// Thư mục tải Google trước Thư viện:
