@@ -22,6 +22,8 @@ pub enum SourceKind {
     Loose,
     /// G7b: bản sao đổi tên do Font Atlas tạo; nguồn hệ thống ẩn.
     Derived,
+    /// Library M1: thư viện do Font Atlas quản lý (bản chép đảm bảo của font); luôn đúng một.
+    Library,
 }
 
 impl SourceKind {
@@ -34,6 +36,7 @@ impl SourceKind {
             SourceKind::Community => "community",
             SourceKind::Loose => "loose",
             SourceKind::Derived => "derived",
+            SourceKind::Library => "library",
         }
     }
     pub fn parse(s: &str) -> Option<SourceKind> {
@@ -45,6 +48,7 @@ impl SourceKind {
             "community" => SourceKind::Community,
             "loose" => SourceKind::Loose,
             "derived" => SourceKind::Derived,
+            "library" => SourceKind::Library,
             _ => return None,
         })
     }

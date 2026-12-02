@@ -12,6 +12,7 @@ mod error;
 mod fold;
 mod ingest;
 mod langs;
+mod library;
 mod name_clash;
 mod legacy;
 mod open;
