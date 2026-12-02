@@ -9,8 +9,16 @@ export type MockOnlineOptions = {
   families?: number;
   enabled?: boolean;
   offline?: boolean;
+  /** Ngoại tuyến và chưa có danh mục lưu: gfCatalogSearch ném `offline`. */
+  noCache?: boolean;
   /** Họ đã tải sẵn / đang bật / có bản mới. */
   downloaded?: string[]; active?: string[]; update?: string[];
+  /** Đang bật VÀ có bản mới (cờ `updateAvailable` riêng). */
+  activeUpdate?: string[];
+  /** Việc đổi thư mục kết thúc lỗi (errorKey on.err.moveDir). */
+  moveFail?: boolean;
+  /** gfManagedFolder ném lỗi io_failed. */
+  folderError?: boolean;
   /** Mỗi bước tải mất bấy nhiêu ms (mặc định 120). */
   stepMs?: number;
   /** Ném lỗi ở lần tải kế tiếp của họ này. */
@@ -55,7 +63,8 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   const byName = new Map(catalog.map(f => [f.family, f]));
   const added = new Map(catalog.map((f, i) => [f.family, i]));
   const set = (names: string[] | undefined, st: GfStateDto) => names?.forEach(n => { const f = byName.get(n); if (f) f.state = st; });
-  set(o.downloaded, 'downloaded'); set(o.active, 'active'); set(o.update, 'updateAvailable');
+  set(o.downloaded, 'downloaded'); set(o.active, 'active'); set(o.update, 'updateAvailable'); set(o.activeUpdate, 'active');
+  o.activeUpdate?.forEach(n => { const f = byName.get(n); if (f) f.updateAvailable = true; });
   const trash = new Map<string, GfStateDto>();
   const autoRecent = new Map<string, number>();
   let failOnce = o.failFamily;
@@ -67,7 +76,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   const fire = (e: TaskEvent) => subs.forEach(f => f(e));
   const upsert = (t: TaskDto) => { live.set(t.id, t); fire({ type: 'upsert', task: t }); };
   const finish = (id: string, outcome: 'done' | 'failed', errorKey?: string) => { live.delete(id); fire({ type: 'removed', id, rev: ++rev, outcome, ...(errorKey ? { errorKey } : {}) }); };
-  const status = (): GfCatalogStatusDto => ({ available: !(o.offline && o.families === 0), repoCommit: 'a1b2c3d', fetchedAt: o.offline ? null : 1764662400000, familyCount: catalog.length, offline: !!o.offline, enabled });
+  const status = (): GfCatalogStatusDto => ({ available: !(o.offline && o.noCache), repoCommit: 'a1b2c3d', fetchedAt: o.offline ? null : 1764662400000, familyCount: catalog.length, offline: !!o.offline, enabled });
   const need = () => { if (!enabled) throw new CmdError('disabled', 'online sources are off'); };
   const downloaded = () => catalog.filter(f => f.state !== 'notDownloaded');
 
@@ -95,7 +104,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
     if (!f) throw new CmdError('not_in_catalog', family);
     const fail = failOnce === family || o.shaMismatch === family; if (failOnce === family) failOnce = undefined;
     return task('gf', kind === 'update' ? 'on.job.update' : 'task.gfDownload', auto ? { family, auto: 1 } : { family }, f.styleCount, `gf:${family}`,
-      () => { autoSet(); f.state = activate ? 'active' : 'downloaded'; folder = { ...folder, sizeBytes: folder.sizeBytes + f.styleCount * 180_000 }; }, fail ? 'on.err.download' : undefined);
+      () => { autoSet(); f.updateAvailable = false; f.state = activate ? 'active' : 'downloaded'; folder = { ...folder, sizeBytes: folder.sizeBytes + f.styleCount * 180_000 }; }, fail ? 'on.err.download' : undefined);
   }
 
   return {
@@ -105,6 +114,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
     async gfCatalogRefresh() { need(); if (o.offline) throw new CmdError('offline', 'offline'); return status(); },
     async gfCatalogSearch(q: GfSearchDto): Promise<GfSearchPageDto> {
       need();
+      if (o.offline && o.noCache) throw new CmdError('offline', 'offline');
       const s = (q.query ?? '').trim().toLowerCase();
       const rows = catalog.filter(f =>
         (!s || f.family.toLowerCase().includes(s)) && (!q.category?.length || q.category.includes(f.category)) && (!q.license || q.license === f.license)
@@ -129,16 +139,16 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
       return { trashed: f.styleCount, undoToken: token };
     },
     async gfUndoRemove(token: string) {
-      const st = trash.get(token); if (!st) throw new CmdError('io_failed', token);
+      const st = trash.get(token); if (!st) throw new CmdError('bad_token', token);
       const f = byName.get(token.slice(5)); if (f) f.state = st === 'active' ? 'downloaded' : st; trash.delete(token);
     },
-    async gfUpdatesList(): Promise<GfUpdateDto[]> { return catalog.filter(f => f.state === 'updateAvailable').map(f => ({ family: f.family, fromCommit: '9f8e7d6', toCommit: 'a1b2c3d' })); },
-    async gfManagedFolder() { return { ...folder, sizeBytes: Math.max(folder.sizeBytes, downloaded().length * 180_000) }; },
+    async gfUpdatesList(): Promise<GfUpdateDto[]> { return catalog.filter(f => f.state === 'updateAvailable' || f.updateAvailable).map(f => ({ family: f.family, fromCommit: '9f8e7d6', toCommit: 'a1b2c3d' })); },
+    async gfManagedFolder() { if (o.folderError) throw new CmdError('io_failed', 'folder'); return { ...folder, sizeBytes: Math.max(folder.sizeBytes, downloaded().length * 180_000) }; },
     async gfManagedFolderChange(newPath: string, move: boolean) {
       need();
       if (o.dirReadOnly) throw new CmdError('not_writable', 'not writable');
       if (newPath === folder.path) return '';
-      return task('gfdir', 'task.gfMove', {}, Math.max(1, move ? downloaded().length : 1), 'gf:folder', () => { folder = { ...folder, path: newPath }; });
+      return task('gfdir', 'task.gfMove', {}, Math.max(1, move ? downloaded().length : 1), 'gf:folder', () => { folder = { ...folder, path: newPath }; }, o.moveFail ? 'on.err.moveDir' : undefined);
     },
     async gfAutoRecent() { return [...autoRecent].map(([family, faceCount]) => ({ family, faceCount })); },
     async gfAutoUndo(family: string) {

@@ -22,6 +22,8 @@ export function GfCard({ api, f, job, sample, actions, previewState }: { api: Ap
 
   const busy = !!job;
   const stateLabel = t(`on.state.${f.state}` as I18nKey);
+  // Cờ `updateAvailable` riêng: họ ĐANG BẬT vẫn có nút tắt, kèm nút cập nhật. State cũ 'updateAvailable' (đã tải, chưa bật) vẫn hiểu như trước.
+  const hasUpdate = f.updateAvailable === true || f.state === 'updateAvailable';
   const primary = f.state === 'active' ? { k: 'deactivate' as const, icon: 'power' as IconName, run: () => actions.onDeactivate(f) }
     : f.state === 'updateAvailable' ? { k: 'update' as const, icon: 'download' as IconName, run: () => actions.onUpdate(f) }
       : { k: 'activate' as const, icon: 'power' as IconName, run: () => actions.onActivate(f) };
@@ -51,6 +53,11 @@ export function GfCard({ api, f, job, sample, actions, previewState }: { api: Ap
               <Tooltip label={t(`on.act.${primary.k}.tip` as I18nKey)}>
                 <button type="button" className="fa-gf-btn icon" data-testid={`gf-${primary.k}`} aria-label={`${t(`on.act.${primary.k}` as I18nKey)}: ${f.family}`} onClick={primary.run}><Icon name={primary.icon} size={14} /></button>
               </Tooltip>
+              {hasUpdate && f.state === 'active' && (
+                <Tooltip label={t('on.act.update.also')}>
+                  <button type="button" className="fa-gf-btn icon" data-testid="gf-update" aria-label={`${t('on.act.update')}: ${f.family}`} onClick={() => actions.onUpdate(f)}><Icon name="download" size={14} /></button>
+                </Tooltip>
+              )}
               <Tooltip label={t('on.act.more', { family: f.family })}>
                 <button type="button" className="fa-gf-more" data-testid="gf-more" aria-haspopup="menu" aria-label={t('on.act.more', { family: f.family })} onClick={e => actions.onMenu(f, e.currentTarget)}><Icon name="more" size={14} /></button>
               </Tooltip>

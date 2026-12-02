@@ -17,6 +17,8 @@ export type GfFamilyDto = {
   subsets: string[];
   styleCount: number;
   state: GfStateDto;
+  /** Có bản mới (cờ riêng: họ ĐANG BẬT vẫn có thể có bản mới). Thiếu = suy từ state 'updateAvailable'. */
+  updateAvailable?: boolean;
   /** Có bản cùng họ trong Thư mục máy (PostScript + version): kích hoạt dùng bản local. */
   localCopy: boolean;
 };

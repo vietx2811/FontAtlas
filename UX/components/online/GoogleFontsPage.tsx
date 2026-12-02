@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Api } from '../../api';
 import { CmdError } from '../../api';
 import type { GfCategoryDto, GfFamilyDto, GfSearchDto, GfStateDto } from '../../api/onlineTypes';
-import { formatNumber, hasKey, t, type I18nKey } from '../../i18n';
+import { formatDate, formatNumber, hasKey, t, type I18nKey } from '../../i18n';
 import { gfPreview } from '../../store/gfPreview';
 import { useNoticeStore } from '../../store/notices';
 import { useOnlineStore } from '../../store/online';
@@ -108,6 +108,14 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const clear = () => { setSearch(''); setCats([]); setAxes([]); setVi(false); setStates([]); };
 
   if (pages.error && pages.total === null) {
+    // Không có cache + ngoại tuyến: biểu ngữ riêng (không phải lỗi chung).
+    if (pages.error === 'offline' || (status?.offline && !status.available)) {
+      return (
+        <div className="fa-gf-page" data-testid="gf-page">
+          <div className="fa-gf-center" role="status" data-testid="gf-offline"><Icon name="eject" size={18} /><p>{t('on.nocat.offline')}</p><p className="fa-gf-dim">{t('on.nocat.tip')}</p><button type="button" className="fa-gf-btn" onClick={pages.retry}>{t('on.retry')}</button></div>
+        </div>
+      );
+    }
     return (
       <div className="fa-gf-page" data-testid="gf-page">
         <div className="fa-gf-center" role="alert"><p>{t('on.error')}</p><p className="fa-gf-dim">{errText(pages.error)}</p><button type="button" className="fa-gf-btn" onClick={pages.retry}>{t('on.retry')}</button></div>
@@ -120,7 +128,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
       <header className="fa-gf-head">
         <h2><Icon name="cloud" size={18} /><span>{t('on.gf')}</span></h2>
         <Tooltip label={t('on.gf.tip', { n: formatNumber(status?.familyCount ?? 0) })}><span className="fa-gf-count" data-testid="gf-count" tabIndex={0}>{pages.total === null ? '…' : filtered ? t('on.count.of', { n: formatNumber(total), total: formatNumber(status?.familyCount ?? total) }) : t('on.count', { n: formatNumber(total) })}</span></Tooltip>
-        {status?.offline && <Tooltip label={t('on.offline.tip', { date: status.fetchedAt ? new Date(status.fetchedAt).toLocaleDateString() : '—' })}><span className="fa-gf-offline" data-testid="gf-offline" tabIndex={0}><Icon name="eject" size={12} />{t('on.offline')}</span></Tooltip>}
+        {status?.offline && <Tooltip label={t('on.offline.tip', { date: status.fetchedAt ? formatDate(status.fetchedAt) : '—' })}><span className="fa-gf-offline" data-testid="gf-offline" tabIndex={0}><Icon name="eject" size={12} />{t('on.offline')}</span></Tooltip>}
         <label className="fa-gf-search"><Icon name="search" size={14} /><input type="search" value={search} placeholder={t('on.search')} aria-label={t('on.search.aria')} data-testid="gf-search" onChange={e => setSearch(e.target.value)} /></label>
       </header>
 

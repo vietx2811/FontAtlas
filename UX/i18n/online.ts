@@ -10,6 +10,7 @@ export const ONLINE_I18N = {
   'on.search': 'Tìm trong Google Fonts', 'on.search.aria': 'Tìm họ font trong Google Fonts',
   'on.count': '{n} họ', 'on.count.of': '{n} / {total} họ',
   'on.empty': 'Không có họ nào khớp bộ lọc.', 'on.empty.clear': 'Xoá bộ lọc',
+  'on.nocat.offline': 'Chưa có danh mục, cần kết nối mạng một lần.',
   'on.nocat': 'Chưa có danh mục Google Fonts. Kết nối mạng một lần để lấy.', 'on.nocat.tip': 'Danh mục (~1 MB) lấy từ GitHub, tối đa mỗi ngày một lần, rồi lưu lại để dùng khi ngoại tuyến.',
   'on.offline': 'Ngoại tuyến', 'on.offline.tip': 'Không lấy được danh mục mới. Đang dùng bản đã lưu ({date}); font đã tải vẫn dùng bình thường.',
   'on.loading': 'Đang tải danh mục…', 'on.error': 'Không mở được Google Fonts', 'on.retry': 'Thử lại',
@@ -42,6 +43,9 @@ export const ONLINE_I18N = {
   'on.job.fromGf': 'Đã tải từ Google Fonts: {family}', 'on.job.fromGf.tip': 'Font Atlas tải và bật {family} vì file thiết kế cần. Hoàn tác để tắt (file đã tải vẫn giữ).',
   'on.job.updates': 'Google Fonts có bản mới cho {n} font đã tải',
   'on.err.download': 'Không tải được font về', 'on.err.download.tip': 'Mạng đứt hoặc file tải về không khớp mã kiểm (sha256) nên bị bỏ. Thử lại sau.',
+  'on.err.active': 'Font đang bật: tắt font trước khi gỡ bản tải', 'on.err.bad_token': 'Không hoàn tác được nữa (phiên làm việc đã kết thúc). File vẫn nằm trong Thùng rác.', 'on.err.not_downloaded': 'Họ này chưa được tải về',
+  'on.err.moveDir': 'Không chuyển được thư mục tải về; font vẫn ở thư mục cũ',
+  'on.set.folderError': 'Không đọc được thư mục tải về, nên chưa đổi được. Thử lại sau.', 'on.act.update.also': 'Có bản mới: cập nhật',
   'on.err.offline': 'Đang ngoại tuyến', 'on.err.disabled': 'Nguồn trực tuyến đang tắt', 'on.err.sha_mismatch': 'File tải về không khớp mã kiểm nên bị bỏ', 'on.err.not_in_catalog': 'Họ này không có trong danh mục', 'on.err.not_writable': 'Thư mục này không ghi được', 'on.err.io_failed': 'Không ghi được vào thư mục tải về', 'on.err.other': 'Lỗi nguồn trực tuyến ({code})',
   // Adobe Fonts
   'on.adobe.title': 'Adobe Fonts', 'on.adobe.managed': 'Quản lý bởi Adobe Creative Cloud',
