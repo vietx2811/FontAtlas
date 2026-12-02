@@ -11,7 +11,7 @@ pub fn onboarding_state(state: &AppState) -> Result<OnboardingDto, CmdError> {
     let (step, has_sources, ack, embed, onboarded, keep) = state.with_user(|u| {
         Ok((
             u.setting(keys::ONBOARDING_STEP)?.filter(|s| !s.is_empty()),
-            !u.sources()?.is_empty(),
+            u.sources()?.iter().any(|s| s.kind != fontatlas_store::SourceKind::Library), // Thư viện có sẵn từ lần mở đầu, không phải nguồn người dùng thêm
             u.setting(SETTING_LICENSE_NOTICE_ACK)?.as_deref() == Some("1"),
             u.embed_enabled()?,
             u.setting(SETTING_ACTIVATION_ONBOARDED)?.as_deref() == Some("1"),

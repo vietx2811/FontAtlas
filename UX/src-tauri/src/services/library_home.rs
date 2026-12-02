@@ -1,0 +1,123 @@
+//! Library M1: thư viện do Font Atlas quản lý (`SourceKind::Library`) — gốc, nguồn, khởi động, chuyển thư mục tải Google cũ vào.
+//! Bản chép vào Thư viện (hàng đợi nền, kéo thả, đồng bộ) làm ở các mốc sau; mốc này chỉ đặt nền: gốc + nguồn + `in_library`.
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use fontatlas_store::{FaceKey, SourceKind, StoreError};
+
+use crate::services::gf;
+use crate::state::AppState;
+
+/// Khoá cài đặt gốc Thư viện (đường dẫn tuyệt đối; trống = mặc định).
+pub const SETTING_ROOT: &str = "library_root";
+pub const SOURCE_NAME: &str = "Library";
+
+/// Biến môi trường đặt gốc Thư viện khi cài mới (CHỈ bản debug, như `FONTATLAS_DATA_DIR`; bản release bỏ qua).
+pub const ENV_LIBRARY_DIR: &str = "FONTATLAS_LIBRARY_DIR";
+
+pub fn default_root(state: &AppState) -> PathBuf {
+    if cfg!(debug_assertions)
+        && let Some(p) = std::env::var_os(ENV_LIBRARY_DIR).map(PathBuf::from).filter(|p| p.is_absolute())
+    {
+        return p;
+    }
+    state.dirs.data.join("Library")
+}
+
+/// Gốc Thư viện hiện tại.
+pub fn root(state: &AppState) -> PathBuf {
+    state
+        .with_user(|u| Ok(u.setting(SETTING_ROOT)?))
+        .ok()
+        .flatten()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| default_root(state))
+}
+
+/// Tạo thư mục gốc và nguồn Thư viện nếu chưa có; trả id nguồn.
+pub fn ensure(state: &AppState) -> Result<i64, StoreError> {
+    let root = root(state);
+    let _ = std::fs::create_dir_all(&root);
+    let src = state.with_user(|u| Ok(u.add_source(SourceKind::Library, SOURCE_NAME, Some(&root))?)).map_err(|e| StoreError::Invalid(e.code))?;
+    Ok(src)
+}
+
+/// Bản chép trong Thư viện của file `hash` (chưa missing), nếu có.
+pub fn library_location(state: &AppState, hash: &[u8; 32]) -> Option<PathBuf> {
+    state.with_store(|s| Ok(s.library_location(hash)?)).ok().flatten()
+}
+
+/// Ghi nhận bản chép đã kiểm hash (không quét lại, không băm).
+pub fn register_library_copy(state: &AppState, hash: &[u8; 32], path: &Path) -> Result<(), StoreError> {
+    state.with_store(|s| Ok(s.register_library_copy(hash, path)?)).map_err(|e| StoreError::Invalid(e.code))
+}
+
+/// `head.fontRevision` của file (đọc lười từ đĩa rồi nhớ lại trong `files.font_revision`).
+pub fn font_revision(state: &AppState, key: &FaceKey) -> Option<f64> {
+    if let Ok(Some(r)) = state.with_store(|s| Ok(s.font_revision(&key.hash)?)) {
+        return Some(r);
+    }
+    let t = state.with_store(|s| Ok(s.file_target(&key.hash)?)).ok().flatten()?;
+    let loc = t.locations.iter().find(|l| !l.missing)?;
+    let r = f64::from(fontatlas_core::extras::head_info(&loc.path, key.face_index)?.revision?);
+    let _ = state.with_store(|s| Ok(s.set_font_revision(&key.hash, r)?));
+    Some(r)
+}
+
+/// Lúc mở app: tạo gốc + nguồn, đưa thư mục tải Google cũ vào Thư viện (một lần, tự bỏ qua khi không còn gì để chuyển).
+pub fn on_boot(state: &Arc<AppState>) {
+    if let Err(e) = ensure(state) {
+        log::warn!("tạo Thư viện lỗi: {e}");
+        return;
+    }
+    migrate_google_dir(state);
+}
+
+/// Thư mục tải Google trước Thư viện:
+/// - người dùng đã chọn thư mục riêng (khoá cũ) và chưa có gốc Thư viện → thư mục đó trở thành Thư viện (không chép gì);
+/// - còn họ đã tải ở thư mục mặc định cũ → chuyển các họ vào Thư viện (việc nền trong khay, có kiểm hash khi khác ổ).
+///
+/// Idempotent: không còn gì ở thư mục cũ thì không làm gì.
+fn migrate_google_dir(state: &Arc<AppState>) {
+    let legacy = gf::legacy_dir(state);
+    let root = root(state);
+    let has_root_setting = state.with_user(|u| Ok(u.setting(SETTING_ROOT)?)).ok().flatten().is_some_and(|s| !s.trim().is_empty());
+    let custom = state.with_user(|u| Ok(u.setting(gf::LEGACY_SETTING_MANAGED_DIR)?)).ok().flatten().is_some_and(|s| !s.trim().is_empty());
+    if !has_root_setting && custom && legacy != root && legacy.is_dir() {
+        adopt_as_root(state, &legacy);
+        return;
+    }
+    if legacy == root || gf::installed_in(&legacy).is_empty() {
+        return;
+    }
+    if let Err(e) = gf::folder_change(state, &legacy, &root.to_string_lossy(), true) {
+        log::warn!("chuyển thư mục tải Google vào Thư viện lỗi: {}", e.code());
+    }
+}
+
+/// Thư mục tải riêng của người dùng thành gốc Thư viện: bỏ nguồn Google cũ, tạo nguồn Thư viện, lập chỉ mục lại theo provenance.
+fn adopt_as_root(state: &Arc<AppState>, dir: &Path) {
+    let old: Vec<i64> = state
+        .with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::GoogleFonts && s.path.as_deref().map(Path::new) == Some(dir)).map(|s| s.id).collect()))
+        .unwrap_or_default();
+    // nguồn Thư viện mặc định đã tạo nhầm (rỗng) ở lần chạy này phải bỏ trước, nếu không nó chắn và là nguồn Thư viện thứ hai
+    let stray: Vec<i64> = state
+        .with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::Library && s.path.as_deref().map(Path::new) != Some(dir)).map(|s| s.id).collect()))
+        .unwrap_or_default();
+    for id in old.into_iter().chain(stray) {
+        if let Err(e) = crate::services::sources::remove_source_unchecked(state, id) {
+            log::warn!("bỏ nguồn cũ lỗi: {}", e.code);
+            return;
+        }
+    }
+    if state.with_user(|u| Ok(u.set_setting(SETTING_ROOT, &dir.to_string_lossy())?)).is_err() {
+        return;
+    }
+    let Ok(id) = ensure(state) else { return };
+    for (d, p) in gf::installed_in(dir).values() {
+        let paths = gf::prov_font_paths(d, p);
+        let _ = state.with_store(|s| Ok(s.import_files(id, &paths)?));
+    }
+}
