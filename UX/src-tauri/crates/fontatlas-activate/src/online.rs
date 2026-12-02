@@ -37,24 +37,35 @@ pub struct OnlineFamily {
     pub faces: Vec<OnlineFace>,
 }
 
+/// Mã lỗi khớp store của 02 (`gf_download`): offline, disabled, sha_mismatch, not_in_catalog, not_writable, io_failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum OnlineError {
     /// Không có mạng / GitHub không trả lời.
     #[error("không kết nối được nguồn trực tuyến: {0}")]
     Offline(String),
+    /// Cài đặt "Dùng nguồn trực tuyến" đang tắt.
+    #[error("nguồn trực tuyến đang tắt")]
+    Disabled,
     /// sha256 không khớp danh mục: file bị bỏ.
     #[error("file tải về không khớp sha256: {0}")]
-    Verify(String),
+    ShaMismatch(String),
+    #[error("không có trong danh mục Google Fonts")]
+    NotInCatalog,
+    #[error("thư mục tải về không ghi được: {0}")]
+    NotWritable(String),
     #[error("{0}")]
-    Other(String),
+    IoFailed(String),
 }
 
 impl OnlineError {
     pub fn code(&self) -> &'static str {
         match self {
-            OnlineError::Offline(_) => "online_offline",
-            OnlineError::Verify(_) => "online_verify",
-            OnlineError::Other(_) => "online_failed",
+            OnlineError::Offline(_) => "offline",
+            OnlineError::Disabled => "disabled",
+            OnlineError::ShaMismatch(_) => "sha_mismatch",
+            OnlineError::NotInCatalog => "not_in_catalog",
+            OnlineError::NotWritable(_) => "not_writable",
+            OnlineError::IoFailed(_) => "io_failed",
         }
     }
 }
@@ -134,6 +145,8 @@ pub fn resolve_missing(
             let fam = match source.lookup(m) {
                 Ok(Some(f)) => f,
                 Ok(None) => return OnlineResolution::NotFound { adobe_url },
+                Err(OnlineError::Disabled) => return OnlineResolution::Disabled { adobe_url },
+                Err(OnlineError::NotInCatalog) => return OnlineResolution::NotFound { adobe_url },
                 Err(e) => return OnlineResolution::Failed { family: m.family_label(), code: e.code().into(), message: e.to_string(), adobe_url },
             };
             if let Some(r) = done.get(&fam.family) {
@@ -147,8 +160,10 @@ pub fn resolve_missing(
                     Err((c, m)) => fail(c, m),
                 },
                 None => match source.fetch(&fam) {
+                    Err(OnlineError::NotInCatalog) => OnlineResolution::NotFound { adobe_url: adobe_url.clone() },
+                    Err(OnlineError::Disabled) => OnlineResolution::Disabled { adobe_url: adobe_url.clone() },
                     Err(e) => fail(e.code().into(), e.to_string()),
-                    Ok(keys) if keys.is_empty() => fail("online_failed".into(), "không có face nào sau khi tải".into()),
+                    Ok(keys) if keys.is_empty() => fail("io_failed".into(), "không có face nào sau khi tải".into()),
                     Ok(keys) => match activate_all(activate, &keys) {
                         Ok(undo) => OnlineResolution::Downloaded { family: fam.family.clone(), faces: keys, undo },
                         Err((c, m)) => fail(c, m),
@@ -271,7 +286,7 @@ mod tests {
 
     #[test]
     fn disabled_means_no_lookup_no_fetch() {
-        let src = Fake { lookup_err: Some(OnlineError::Other("must not be called".into())), ..Default::default() };
+        let src = Fake { lookup_err: Some(OnlineError::IoFailed("must not be called".into())), ..Default::default() };
         let act = |_: &[FaceKey]| -> Result<ActivationReport, ActivationError> { panic!("must not activate") };
         let r = resolve_missing(ResolveOptions { online_enabled: false }, &src, &Local::default(), &act, &[mf("Inter")]);
         assert!(matches!(r[0], OnlineResolution::Disabled { .. }));
@@ -279,12 +294,23 @@ mod tests {
 
     #[test]
     fn offline_and_bad_hash_fail_without_activating() {
-        for (e, code) in [(OnlineError::Offline("x".into()), "online_offline"), (OnlineError::Verify("x".into()), "online_verify")] {
+        for (e, code) in [(OnlineError::Offline("x".into()), "offline"), (OnlineError::ShaMismatch("x".into()), "sha_mismatch"), (OnlineError::NotWritable("x".into()), "not_writable"), (OnlineError::IoFailed("x".into()), "io_failed")] {
             let src = Fake { catalog: vec![(fam("Inter", &["Inter-Regular"]), vec![key(1)])], fetch_err: Some(e), ..Default::default() };
             let act = |_: &[FaceKey]| -> Result<ActivationReport, ActivationError> { panic!("must not activate") };
             let OnlineResolution::Failed { code: c, adobe_url, .. } = resolve_missing(ON, &src, &Local::default(), &act, &[mf("Inter")]).remove(0) else { panic!() };
             assert_eq!(c, code);
             assert!(adobe_url.contains("fonts.adobe.com"));
+        }
+    }
+
+    #[test]
+    fn store_side_disabled_and_not_in_catalog_map_to_their_own_outcomes() {
+        let act = |_: &[FaceKey]| -> Result<ActivationReport, ActivationError> { panic!("must not activate") };
+        for (e, want_disabled) in [(OnlineError::Disabled, true), (OnlineError::NotInCatalog, false)] {
+            let src = Fake { catalog: vec![(fam("Inter", &["Inter-Regular"]), vec![key(1)])], fetch_err: Some(e), ..Default::default() };
+            let r = resolve_missing(ON, &src, &Local::default(), &act, &[mf("Inter")]).remove(0);
+            assert_eq!(matches!(r, OnlineResolution::Disabled { .. }), want_disabled);
+            assert!(matches!(r, OnlineResolution::Disabled { .. } | OnlineResolution::NotFound { .. }));
         }
     }
 
