@@ -19,7 +19,8 @@ export function OnlineSettings({ api, pickFolder = pickFolderWithDialog }: { api
   const [saveFailed, setSaveFailed] = useState(false);
   // Có Library: thư mục tải Google nằm trong Library → chỉ đọc (đổi ở Cài đặt → Thư viện → Library).
   const [inLibrary, setInLibrary] = useState(false);
-  useEffect(() => { let on = true; api.listSources().then(l => { if (on) setInLibrary(l.some(x => x.kind === 'library')); }, () => undefined); // BE đã có nguồn Library (M1) → thư mục tải Google = gốc Library return () => { on = false; }; }, [api]);
+  // BE đã có nguồn Library (M1) → thư mục tải Google = gốc Library.
+  useEffect(() => { let on = true; api.listSources().then(l => { if (on) setInLibrary(l.some(x => x.kind === 'library')); }, () => undefined); return () => { on = false; }; }, [api]);
   const [dlg, setDlg] = useState(false);
   if (!status) return null;
   const date = status.fetchedAt ? formatDate(status.fetchedAt) : '—';
