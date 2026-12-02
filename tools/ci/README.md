@@ -43,4 +43,4 @@ export FONTATLAS_QA_TMP="${FONTATLAS_QA_TMP:-/duong/dan/o-du-lieu/qa-tmp}"
 
 ## Test của chính công cụ
 
-`bash tools/ci/test_<tên>.sh`: `pre_push`, `light`, `cache`, `queue`, `qa_guard`, `qa_prep`, `qa_preflight`, `patch_names`, `check_images`.
+`bash tools/ci/test_<tên>.sh`: `pre_push`, `light`, `online_sources_mock`, `gf_catalog_check`, `gf_prepare`, `gf_publish`, `trash_guard`, `gf_workflow_e2e` (cần bin: `GF_CATALOG_BIN=<gf-catalog> bash tools/ci/test_gf_workflow_e2e.sh`; chạy các bước của gf-catalog.yml với bin thật), `cache`, `queue`, `qa_guard`, `qa_prep`, `qa_preflight`, `patch_names`, `check_images`.

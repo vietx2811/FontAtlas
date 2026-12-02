@@ -68,6 +68,12 @@ jobs:
         run: bash tools/ci/test_qa_prep.sh
       - name: Script cài trong DMG (app giả, thư mục tạm)
         run: bash tools/release/test_install.sh
+      - name: Online Sources mock server + bộ kiểm (chỉ loopback, không mạng thật)
+        run: |
+          bash tools/ci/test_online_sources_mock.sh
+          bash tools/ci/test_gf_catalog_check.sh
+          bash tools/ci/test_gf_prepare.sh
+          bash tools/ci/test_gf_publish.sh
       - name: cargo test --workspace (sinh lại bindings)
         working-directory: UX/src-tauri
         env: { UPDATE_BINDINGS: '1' }
