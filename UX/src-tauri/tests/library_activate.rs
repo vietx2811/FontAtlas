@@ -118,3 +118,22 @@ fn same_postscript_name_with_different_content_keeps_both_copies_and_asks_once()
     assert_eq!((asks, done), (1, 1), "{:?}", r.results.iter().map(|x| &x.outcome).collect::<Vec<_>>());
     assert!(l0.is_file() && l1.is_file());
 }
+
+#[test]
+fn moving_the_library_reactivates_active_fonts_from_the_new_location() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, h, key, _orig) = setup(d.path());
+    let r = activation::activate(&st, std::slice::from_ref(&key), None, false, &mut |_| {}).unwrap();
+    activation::queue_library_copies(&st, &r);
+    wait("bản chép", || library_home::library_location(&st, &h).is_some() && st.tasks.list().tasks.is_empty());
+    let dest = d.path().join("elsewhere/Lib");
+    let id = app_lib::services::library_move::start(&st, dest.to_str().unwrap()).unwrap();
+    wait("chuyển xong", || st.tasks.list().tasks.iter().all(|t| t.id != id));
+    assert!(dest.join("Roboto/roboto.ttf").is_file());
+    // font vẫn BẬT, và nay bật từ bản ở chỗ mới (không trỏ vào thư mục Library cũ)
+    wait("bật lại", || {
+        st.with_store(|s| Ok(s.activation_row(&h)?)).unwrap().is_some_and(|a| {
+            format!("{:?}", a.state) == "Active" && a.active_path.as_deref().is_some_and(|p| std::fs::canonicalize(p).ok() == std::fs::canonicalize(dest.join("Roboto/roboto.ttf")).ok())
+        })
+    });
+}
