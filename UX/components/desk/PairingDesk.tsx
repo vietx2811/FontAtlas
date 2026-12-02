@@ -17,6 +17,8 @@ import { useDeskDrop } from './useDeskDrop';
 import { beginFaceDrag } from '../../store/faceDrag';
 import type { FaceRow } from '../../features/library-grid/types';
 import { PickerBar } from './PickerBar';
+import { FontCard } from './FontCard';
+import { VerticalTabs, type TrayTab } from './VerticalTabs';
 import { ComboNameSuggest } from './ComboSuggest';
 import { SOURCES, guessProfile, keepClasses, loadSource, type PickItem, type PickSource, type Profile } from './pickerSources';
 import { ComboCompare } from './ComboCompare';
@@ -146,7 +148,12 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
 
   const current = slotOf(role);
   const pinnedKeys = useMemo(() => new Set((data?.faces ?? []).map(f => keyStr(f.key))), [data]);
-  const chooseSource = (src: PickSource) => { userPicked.current = true; setSource(src); };
+  const chooseSource = (src: PickSource) => { userPicked.current = true; if (src !== 'pin') lastSmart.current = src; setSource(src); };
+  // Khay: tab dọc Added (= nguồn Đã ghim) / Smart (nguồn gợi ý gần nhất, mặc định Hợp vai hoặc Ghép).
+  const lastSmart = useRef<PickSource>('role');
+  useEffect(() => { if (source !== 'pin') lastSmart.current = source; }, [source]);
+  const trayTab: TrayTab = source === 'pin' ? 'added' : 'smart';
+  const onTray = (tb: TrayTab) => { if (tb === 'added') chooseSource('pin'); else chooseSource(disabledSources[lastSmart.current] ? (anchor ? 'pair' : 'role') : lastSmart.current); };
   const disabledSources: Partial<Record<PickSource, string>> = {
     ...(!anchor ? { pair: t('pick.needAnchor', { role: roleName(anchorRoles(role)[0]) }) } : {}),
     ...(!current || current.missing ? { sim: t('pick.needAnchor', { role: roleName(role) }) } : {}),
@@ -304,7 +311,9 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         {/* Luôn dựng khung chứa gợi ý combo (ẩn khi không chọn Combo) để khung vẽ đúng chỗ ngay khung hình đầu. */}
         <section className="fa-desk-picker fa-desk-combohost" aria-label={t('desk.combobar')} ref={setHost} data-testid="desk-combohost" hidden={!comboOn} />
         {comboOn ? null : (
-        <section className="fa-desk-picker" aria-label={t('desk.picker')}>
+        <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')} data-tab={trayTab}>
+          <VerticalTabs tab={trayTab} onTab={onTray} counts={{ added: pinnedKeys.size, smart: trayTab === 'smart' && !loading ? cands.length : undefined }} />
+          <div className="fa-tray-main" role="tabpanel" aria-labelledby={`tray-tab-${trayTab}`}>
           <h2>{t('pick.title', { role: roleName(role) })}</h2>
           <PickerBar source={source} onSource={chooseSource} pairStyle={pairStyle} onPairStyle={setPairStyle} disabled={disabledSources} counts={{ pin: pinnedKeys.size }} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
             shown={cands.length} hidden={hiddenN} profile={profile} profileGuess={profileGuess} showProfile={source === 'role' && !presetKey(role)}
@@ -315,39 +324,14 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           {!loading && !candError && all.length === 0 && (source !== 'pair' || anchor) && <p className="fa-desk-hint" data-testid="pick-empty">{t(`pick.empty.${source}` as 'pick.empty.pair')}</p>}
           {!loading && !candError && all.length > 0 && cands.length === 0 && <p className="fa-desk-hint" data-testid="pick-filtered">{t('pick.filtered', { n: hiddenN })}</p>}
           <ul className="fa-desk-cands" role="listbox" aria-label={t('desk.picker')} data-stale={loading && all.length > 0 ? 'true' : undefined}>
-            {cands.map((c, i) => {
-              const inUse = same(current?.key, c.face); const pinned = pinnedKeys.has(keyStr(c.face)); const unavailable = c.row.missing;
-              const weakVi = !!c.viMissing && viOnly && c.fit === 'weak' && source === 'pair'; // nhãn Yếu có tooltip lý do thay cho dấu "!"
-              return (
-              <li key={`${c.face.hashHex}:${c.face.faceIndex}`} role="option" aria-selected={i === idx} data-testid="desk-cand" data-trial={c.fromPeek ? 'peek' : undefined}
-                onPointerEnter={() => setIdx(i)} onPointerDown={e => beginFaceDrag(e, c.row as unknown as FaceRow, { solo: true })} onClick={() => { setIdx(i); }} onDoubleClick={() => { setIdx(i); void place(); }}>
-                <FaceTitle api={api} face={c.row} className="fa-desk-cand-name">{nameOf(c.row)}</FaceTitle><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
-                {inUse && <span className="fa-desk-cand-sum" data-testid="cand-inuse">{t('pick.inUse')}</span>}
-                {unavailable && <NoteMark inline text={t('pick.unavailable')} />}
-                {(c.viMissing || (c.row.supportsVi === false && c.row.viMissing > 0)) && !weakVi && <NoteMark inline kind="warn" testId="cand-vi-note" text={t('pick.viMissing.note')} />}
-                {(c.styles?.length || c.fit || c.gate) && source === 'pair' && (
-                  <span className="fa-desk-cand-tags" data-testid="cand-tags">
-                    {c.styles?.[0] && <span data-testid="cand-style">{t(`style.${c.styles[0]}` as 'style.contrast')}</span>}
-                    {c.fit && c.fit !== 'unknown' && (weakVi
-                      ? <Tooltip label={t('pick.fit.weakVi')}><span data-testid="cand-fit" data-fit={c.fit} data-why="vi" tabIndex={0}>{t('pick.fit.weak')}</span></Tooltip>
-                      : <span data-testid="cand-fit" data-fit={c.fit}>{t(`pick.fit.${c.fit}` as 'pick.fit.good')}</span>)}
-                    {c.gate && c.gate !== 'safe' && <span data-testid="cand-gate">{t(`pick.gate.${c.gate}` as 'pick.gate.controlled')}</span>}
-                  </span>)}
-                {c.summary && <Tooltip label={c.summary}><span className="fa-desk-cand-why" data-testid="cand-why">{c.summary}</span></Tooltip>}
-                <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
-                  <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}
-                    onClick={e => { e.stopPropagation(); setIdx(i); void togglePin(c); }} onDoubleClick={e => e.stopPropagation()}>{pinned ? '★' : '☆'}</button>
-                </Tooltip>
-                {!inUse && !unavailable && (
-                  <Tooltip label={t('desk.candAdd', { role: roleName(role) })} shortcut="+">
-                    <button type="button" className="fa-desk-cand-add" data-testid="desk-cand-add" aria-label={t('desk.candAdd', { role: roleName(role) })}
-                      onClick={e => { e.stopPropagation(); setIdx(i); void placeFace(c.face, c.row); }} onDoubleClick={e => e.stopPropagation()}>+</button>
-                  </Tooltip>
-                )}
-              </li>);
-            })}
+            {cands.map((c, i) => (
+              <FontCard key={`${c.face.hashHex}:${c.face.faceIndex}`} api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face)}
+                pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} onHover={() => setIdx(i)} onPick={() => setIdx(i)} onPlace={() => { setIdx(i); void place(); }}
+                onPin={() => { setIdx(i); void togglePin(c); }} onAdd={() => { setIdx(i); void placeFace(c.face, c.row); }} />
+            ))}
           </ul>
           <p className="fa-desk-keys">{t('pick.keys')}</p>
+          </div>
         </section>)}
         <section className="fa-desk-page" aria-label={t('desk.sampleLabel')}>
           <div className="fa-desk-sheet">

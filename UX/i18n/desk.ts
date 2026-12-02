@@ -82,6 +82,8 @@ export const DESK_I18N = {
   'pick.profile.label.name': 'Label',
   'pick.profile.numerals': 'Numerals',
   'pick.profile.none': 'Chưa chọn',
+  'tray.tabs': 'Khay font', 'tray.tab.added': 'Đã có', 'tray.tab.smart': 'Gợi ý',
+  'tray.tab.added.tip': 'Font bạn đã ghim vào Pairing này', 'tray.tab.smart.tip': 'Font gợi ý cho vai đang chọn (Ghép, Hợp vai, Giống, Vừa xem)',
   'pick.keys': '↑↓ thử · ↵ đặt · 1–5 nguồn · / lọc · V tiếng Việt · P ghim',
   'pick.loading': 'Đang tải gợi ý…',
   'pick.retry': 'Thử lại',

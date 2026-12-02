@@ -186,6 +186,8 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'pick.profile.label.name': 'Label',
   'pick.profile.numerals': 'Numerals',
   'pick.profile.none': 'Not chosen',
+  'tray.tabs': 'Font tray', 'tray.tab.added': 'Added', 'tray.tab.smart': 'Smart',
+  'tray.tab.added.tip': 'Fonts you added to this Pairing', 'tray.tab.smart.tip': 'Suggested fonts for the selected role (Pairs, Role fit, Similar, Recent)',
   'pick.keys': '↑↓ try · ↵ place · 1–5 source · / filter · V Vietnamese · P pin',
   'pick.loading': 'Loading suggestions…',
   'pick.retry': 'Retry',

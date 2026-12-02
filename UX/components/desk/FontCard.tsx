@@ -1,0 +1,47 @@
+import type { Api } from '../../api';
+import type { FaceRow } from '../../features/library-grid/types';
+import { t } from '../../i18n';
+import { beginFaceDrag } from '../../store/faceDrag';
+import { faceLabel } from '../../store/nameClash';
+import { ClashNote } from '../ui/ClashNote';
+import { FaceTitle } from '../ui/FaceTitle';
+import { NoteMark } from '../ui/noteMark';
+import { Tooltip } from '../ui/Tooltip';
+import type { PickItem, PickSource } from './pickerSources';
+
+/** Thẻ font trong khay: chọn = thử, kéo = thả lên vai, ghim, đặt vào vai. Giữ nguyên test-id và hành vi của hàng ứng viên cũ. */
+export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, onHover, onPick, onPlace, onPin, onAdd }: {
+  api: Api; item: PickItem; selected: boolean; source: PickSource; viOnly: boolean; inUse: boolean; pinned: boolean; roleName: string;
+  onHover(): void; onPick(): void; onPlace(): void; onPin(): void; onAdd(): void;
+}): React.JSX.Element {
+  const c = item; const unavailable = c.row.missing;
+  const weakVi = !!c.viMissing && viOnly && c.fit === 'weak' && source === 'pair'; // nhãn Yếu có tooltip lý do thay cho dấu "!"
+  return (
+    <li role="option" aria-selected={selected} data-testid="desk-cand" data-trial={c.fromPeek ? 'peek' : undefined} data-card="font"
+      onPointerEnter={onHover} onPointerDown={e => beginFaceDrag(e, c.row as unknown as FaceRow, { solo: true })} onClick={onPick} onDoubleClick={onPlace}>
+      <FaceTitle api={api} face={c.row} className="fa-desk-cand-name">{faceLabel(c.row)}</FaceTitle><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
+      {inUse && <span className="fa-desk-cand-sum" data-testid="cand-inuse">{t('pick.inUse')}</span>}
+      {unavailable && <NoteMark inline text={t('pick.unavailable')} />}
+      {(c.viMissing || (c.row.supportsVi === false && c.row.viMissing > 0)) && !weakVi && <NoteMark inline kind="warn" testId="cand-vi-note" text={t('pick.viMissing.note')} />}
+      {(c.styles?.length || c.fit || c.gate) && source === 'pair' && (
+        <span className="fa-desk-cand-tags" data-testid="cand-tags">
+          {c.styles?.[0] && <span data-testid="cand-style">{t(`style.${c.styles[0]}` as 'style.contrast')}</span>}
+          {c.fit && c.fit !== 'unknown' && (weakVi
+            ? <Tooltip label={t('pick.fit.weakVi')}><span data-testid="cand-fit" data-fit={c.fit} data-why="vi" tabIndex={0}>{t('pick.fit.weak')}</span></Tooltip>
+            : <span data-testid="cand-fit" data-fit={c.fit}>{t(`pick.fit.${c.fit}` as 'pick.fit.good')}</span>)}
+          {c.gate && c.gate !== 'safe' && <span data-testid="cand-gate">{t(`pick.gate.${c.gate}` as 'pick.gate.controlled')}</span>}
+        </span>)}
+      {c.summary && <Tooltip label={c.summary}><span className="fa-desk-cand-why" data-testid="cand-why">{c.summary}</span></Tooltip>}
+      <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
+        <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}
+          onClick={e => { e.stopPropagation(); onPin(); }} onDoubleClick={e => e.stopPropagation()}>{pinned ? '★' : '☆'}</button>
+      </Tooltip>
+      {!inUse && !unavailable && (
+        <Tooltip label={t('desk.candAdd', { role: roleName })} shortcut="+">
+          <button type="button" className="fa-desk-cand-add" data-testid="desk-cand-add" aria-label={t('desk.candAdd', { role: roleName })}
+            onClick={e => { e.stopPropagation(); onAdd(); }} onDoubleClick={e => e.stopPropagation()}>+</button>
+        </Tooltip>
+      )}
+    </li>
+  );
+}
