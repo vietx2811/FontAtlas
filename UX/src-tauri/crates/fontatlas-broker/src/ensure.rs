@@ -101,6 +101,8 @@ pub enum FontStatus {
     Busy,
     /// Yêu cầu không có tên.
     Invalid,
+    /// Thư viện không có nhưng có trên Google Fonts: Font Atlas đang tải + kích hoạt ngầm. Chưa dùng được; hỏi lại sau.
+    Fetching,
 }
 
 impl FontStatus {
@@ -120,6 +122,7 @@ impl FontStatus {
             FontStatus::Failed => "failed",
             FontStatus::Busy => "busy",
             FontStatus::Invalid => "invalid",
+            FontStatus::Fetching => "fetching",
         }
     }
 }
@@ -166,6 +169,13 @@ fn hex(h: &[u8; 32]) -> String {
     h.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Nguồn trực tuyến (Google Fonts) cho font thư viện không có. Chạy NGẦM: không được chặn phản hồi của broker.
+pub trait OnlineFallback {
+    /// Nhận các font thư viện không có (app BÁO thiếu, đã bỏ tên nội bộ). Trả, theo đúng thứ tự, `true` cho font đã bắt đầu tải
+    /// ngầm (có trên Google Fonts, nguồn trực tuyến bật, chưa có việc đang chạy cho family đó là không bắt buộc: job đang chạy cũng là `true`).
+    fn fetch_in_background(&self, app: AutoApp, doc: Option<&str>, missing: &[FontReq]) -> Vec<bool>;
+}
+
 /// Việc broker cần từ lớp kích hoạt. `ActivationService<E>` có sẵn; app dùng bản bọc object-safe của nó.
 pub trait AutoActivator {
     fn activate_auto(&self, store: &Mutex<Store>, keys: &[FaceKey], app: AutoApp) -> Result<ActivationReport, ActivationError>;
@@ -194,6 +204,10 @@ impl EnsureError {
 /// Cài đặt "tự bật font": thiếu = bật.
 pub fn auto_enabled(store: &Mutex<Store>) -> bool {
     lock(store).setting(SETTING_AUTO_ACTIVATION).ok().flatten().as_deref() != Some("0")
+}
+
+fn is_internal_font(f: &FontReq) -> bool {
+    [&f.ps, &f.family].iter().filter_map(|x| nonempty(x)).all(is_internal_name)
 }
 
 fn lock(m: &Mutex<Store>) -> MutexGuard<'_, Store> {
@@ -230,6 +244,16 @@ pub fn ensure_in_library(
     service: &dyn AutoActivator,
     store: &Mutex<Store>,
     req: &EnsureRequest,
+) -> Result<EnsureResponse, EnsureError> {
+    ensure_in_library_with(service, store, req, None)
+}
+
+/// Như `ensure_in_library`, có thêm nguồn trực tuyến: font thiếu mà `online` nhận tải ngầm → `FontStatus::Fetching`.
+pub fn ensure_in_library_with(
+    service: &dyn AutoActivator,
+    store: &Mutex<Store>,
+    req: &EnsureRequest,
+    online: Option<&dyn OnlineFallback>,
 ) -> Result<EnsureResponse, EnsureError> {
     req.validate().map_err(EnsureError::BadRequest)?;
     let app = AutoApp::parse_lenient(&req.app);
@@ -292,15 +316,33 @@ pub fn ensure_in_library(
         }
     }
 
+    // 2b. Font thư viện không có mà app báo thiếu → nguồn trực tuyến tải ngầm (không chặn phản hồi).
+    let mut fetching: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    if let Some(online) = online {
+        let idx: Vec<usize> = req
+            .fonts
+            .iter()
+            .enumerate()
+            .filter(|(i, f)| resolved[*i].is_none() && f.miss != Some(false) && !f.label().is_empty() && !is_internal_font(f))
+            .map(|(i, _)| i)
+            .collect();
+        if !idx.is_empty() {
+            let asked: Vec<FontReq> = idx.iter().map(|&i| req.fonts[i].clone()).collect();
+            let started = online.fetch_in_background(app, req.doc.as_deref(), &asked);
+            fetching.extend(idx.iter().zip(started).filter(|(_, ok)| *ok).map(|(i, _)| *i));
+        }
+    }
+
     // 3. Gom kết quả theo thứ tự yêu cầu; ghi nhật ký (tên nội bộ không vào nhật ký).
     let mut results = Vec::with_capacity(req.fonts.len());
     let mut logs: Vec<AutoLogEntry> = vec![];
-    for (f, hit) in req.fonts.iter().zip(&resolved) {
+    for (idx, (f, hit)) in req.fonts.iter().zip(&resolved).enumerate() {
         let name = f.label();
         let (status, path) = if name.is_empty() {
             (FontStatus::Invalid, None)
         } else {
             match hit {
+                None if fetching.contains(&idx) => (FontStatus::Fetching, None),
                 None => (FontStatus::Missing, None),
                 Some(k) => by_hash.get(&hex(&k.hash)).cloned().unwrap_or((FontStatus::Failed, None)),
             }

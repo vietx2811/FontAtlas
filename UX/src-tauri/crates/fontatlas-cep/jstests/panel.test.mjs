@@ -248,6 +248,13 @@ test("ensure trả busy/not_downloaded: hỏi lại sau 5 s, tối đa 6 lần",
   assert.equal(p.posts.length, 7, "1 lần đầu + 6 lần hỏi lại");
 });
 
+test("ensure trả fetching (đang tải từ Google Fonts): hỏi lại sau, tối đa 6 lần", async () => {
+  const host = makeHost({ docs: [doc([frameOf(run("a", "DMSerifDisplay-Regular"))])] });
+  const p = makePanel(host, { respond: (b) => ({ status: 200, json: { ok: true, results: b.fonts.map((f) => ({ name: f.ps, status: "fetching" })), found: [], missing: b.fonts.map((f) => f.ps) } }) });
+  await p.advance(60000);
+  assert.equal(p.posts.length, 7, "1 lần đầu + 6 lần hỏi lại");
+});
+
 test("ensure thành công có font bật thì panel gọi faRedraw()", async () => {
   const host = makeHost({ docs: [doc([frameOf(run("a", "DMSerifDisplay-Regular"))])] });
   const p = makePanel(host); await p.advance(1000);

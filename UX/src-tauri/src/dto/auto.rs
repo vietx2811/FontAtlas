@@ -127,7 +127,8 @@ pub struct AutoLogDto {
     pub app: String,
     pub doc: Option<String>,
     pub requested: String,
-    /// activated | missing | conflict | unavailable | not_downloaded | failed | busy | ambiguous
+    /// activated | missing | conflict | unavailable | not_downloaded | failed | busy | ambiguous | fetching | downloaded
+    /// (`fetching`: có trên Google Fonts, đang tải + kích hoạt ngầm; `downloaded`: đã tải từ Google Fonts + kích hoạt, có thể Undo)
     /// (`ambiguous`: nhiều bản cùng tên, đã chọn theo ưu tiên; `requested` có dạng "<tên> ×N")
     pub outcome: String,
     pub hash_hex: Option<String>,

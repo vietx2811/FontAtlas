@@ -307,7 +307,7 @@ fn classify(r: Result<EnsureResponse, EnsureError>, cache: &Mutex<HashMap<String
         // thư viện thật sự không có: nhớ lâu
         FontStatus::Missing => put(cache, key.to_string(), Cached::Nothing(Instant::now() + ttl), true),
         // tạm thời (đang tải đám mây, bận): nhớ ngắn để không dồn request, rồi hỏi lại
-        FontStatus::NotDownloaded | FontStatus::Busy => put(cache, key.to_string(), Cached::Nothing(Instant::now() + slow_ttl), true),
+        FontStatus::NotDownloaded | FontStatus::Busy | FontStatus::Fetching => put(cache, key.to_string(), Cached::Nothing(Instant::now() + slow_ttl), true),
         _ => {}
     }
     Answer::Nothing
