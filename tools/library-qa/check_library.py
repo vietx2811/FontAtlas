@@ -2,7 +2,7 @@
 """Bất biến Library (I1–I6, docs/team/eval/qa/library/SCENARIOS.md) cho một lượt QA. Chỉ đọc; không sửa gì.
   python3 check_library.py --library <thư mục Library> --db <index.db> [--watched <dir> --snap <snap.json>] [--trash-sim <dir>] [--real-trash-snap <file>]
                            [--adobe-marker] [--expect-families "A,B"] [--allow-missing-db-rows]
-I1  mỗi file trong Library/<Họ>/ có đúng 1 dòng file_locations (missing=0) cùng đường dẫn, hash trong `files` = sha256 nội dung (provenance.json/giấy phép/README miễn);
+I1  mỗi file trong Library/<Họ>/ có đúng 1 dòng file_locations (missing=0) cùng đường dẫn, hash trong `files` = BLAKE3 nội dung (b3.py) (provenance.json/giấy phép/README miễn);
     ngược lại không có dòng file_locations (missing=0) nằm dưới Library mà file không tồn tại.
 I2  không file dở (.part .tmp .download .partial, hoặc tên bắt đầu bằng ".falib-").
 I3  thư mục watched y hệt ảnh chụp (fixtures.py snap): không thêm/mất/đổi nội dung/mtime.
@@ -12,6 +12,8 @@ I5  Thùng rác thật không đổi: so danh sách ~/.Trash với --real-trash-
 I6  đúng cấu trúc Library/<Họ>/<file> (đúng 2 cấp; file thẳng trong Library hoặc lồng sâu hơn là lỗi, trừ README/dotfile).
 In mỗi vấn đề một dòng "I<n> …"; thoát 1 nếu có, 0 nếu sạch."""
 import argparse, hashlib, json, os, re, sqlite3, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import b3   # files.hash của app là BLAKE3, không phải sha256
 
 META = {"provenance.json"}
 LICENSE = re.compile(r"^(OFL|LICENSE|LICENCE|UFL|COPYING)([._-].*)?(\.txt|\.md)?$", re.I)
@@ -64,7 +66,7 @@ def check(a):
         for rp, p in sorted(on_disk.items()):
             hs = rows.get(rp, [])
             if len(hs) != 1: P.append("I1 %s dòng file_locations cho %s (cần đúng 1)" % (len(hs), os.path.relpath(p, lib))); continue
-            if sha(p) != hs[0]: P.append("I1 hash trong DB khác nội dung: %s" % os.path.relpath(p, lib))
+            if b3.blake3(open(p, "rb").read()) != hs[0]: P.append("I1 hash trong DB khác nội dung: %s" % os.path.relpath(p, lib))
         for rp in sorted(rows):
             if rp not in on_disk and not os.path.exists(rp): P.append("I1 dòng file_locations (missing=0) mà file không tồn tại: %s" % os.path.relpath(rp, lib))
     if a.expect_families is not None:

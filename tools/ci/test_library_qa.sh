@@ -22,17 +22,20 @@ python3 $Q/fixtures.py diff "$F/watched-a" "$T/snap.json" >/dev/null; check "dif
 echo x >> "$F/watched-a/$(ls "$F/watched-a" | head -1)"; python3 $Q/fixtures.py diff "$F/watched-a" "$T/snap.json" >/dev/null; check "diff: sửa file → 1" "$?" 1
 python3 $Q/fixtures.py make "$T/g" --bulk 1 >/dev/null; python3 $Q/fixtures.py snap "$T/g/watched-a" "$T/snap2.json"
 rm "$T/g/watched-a/$(ls "$T/g/watched-a" | head -1)"; check "diff: mất file → 1" "$(python3 $Q/fixtures.py diff "$T/g/watched-a" "$T/snap2.json" >/dev/null; echo $?)" 1
+check "blake3: vectơ rỗng" "$(python3 -c "import sys;sys.path.insert(0,'$Q');import b3;print(b3.blake3(b'').hex())")" af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262
+check "blake3: vectơ 'abc'" "$(python3 -c "import sys;sys.path.insert(0,'$Q');import b3;print(b3.blake3(b'abc').hex())")" 6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85
 # DB + Library giả: schema rút gọn đúng cột file_locations/files của index DB
 L="$T/Library"; DB="$T/index.db"
 python3 - "$F" "$L" "$DB" <<'PY'
-import hashlib, os, shutil, sqlite3, sys
+import os, shutil, sqlite3, sys
+sys.path.insert(0, 'tools/library-qa'); import b3
 F, L, DB = sys.argv[1:4]; os.makedirs(L)
 c = sqlite3.connect(DB)
 c.executescript("CREATE TABLE files(file_id INTEGER PRIMARY KEY, hash BLOB NOT NULL UNIQUE, size INTEGER NOT NULL);"
                 "CREATE TABLE file_locations(location_id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL, source_id INTEGER NOT NULL, path TEXT NOT NULL UNIQUE, size INTEGER, missing INTEGER NOT NULL DEFAULT 0);")
 for i, n in enumerate(sorted(os.listdir(F + "/loose"))):
     fam = "Fam%d" % i; os.makedirs("%s/%s" % (L, fam)); d = "%s/%s/%s" % (L, fam, n); shutil.copy("%s/loose/%s" % (F, n), d)
-    h = hashlib.sha256(open(d, "rb").read()).digest()
+    h = b3.blake3(open(d, "rb").read())
     c.execute("INSERT INTO files VALUES(?,?,?)", (i + 1, h, os.path.getsize(d))); c.execute("INSERT INTO file_locations VALUES(?,?,?,?,?,0)", (i + 1, i + 1, 9, d, os.path.getsize(d)))
 c.commit()
 PY
