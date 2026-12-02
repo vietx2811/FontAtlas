@@ -52,6 +52,8 @@ for (const s of ["fetching", "busy", "not_downloaded", "failed"]) {
     const rounds = t.runTasks();
     assert.equal(rounds, 6);
     assert.equal(t.posts.length, 7, "1 lần đầu + 6 lần hỏi lại");
+    assert.ok(!/"retry"/.test(t.posts[0]), "lần đầu không có retry");
+    t.posts.slice(1).forEach((b, i) => assert.match(b, new RegExp(`^POST[^{]*\\{"retry":${i + 1},"v":1`)));
   });
 }
 

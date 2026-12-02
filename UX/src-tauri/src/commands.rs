@@ -25,10 +25,10 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
-use crate::dto::gf::{GfCatalogStatusDto, GfDownloadDto, GfFamilyDetailDto, GfPageDto, GfQueryDto};
+use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDownloadDto, GfFamilyDetailDto, GfPageDto, GfQueryDto};
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
-    ai_connect, gf,
+    ai_connect, gf, online,
     app_sets,
     activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, model, onboarding, pairs,
     preview,
@@ -257,6 +257,8 @@ macro_rules! command_list {
             async gf_family_detail(family: String) -> Result<GfFamilyDetailDto, CmdError>;
             async gf_download(family: String) -> Result<GfDownloadDto, CmdError>;
             async gf_cancel_download(family: String) -> Result<bool, CmdError>;
+            async gf_auto_recent() -> Result<Vec<GfAutoFetchedDto>, CmdError>;
+            async gf_auto_undo(family: String) -> Result<GfUndoDto, CmdError>;
         }
     };
 }
@@ -433,6 +435,8 @@ cmd!(gf_catalog_search(query: GfQueryDto) -> GfPageDto => |s| gf::catalog_search
 cmd!(gf_family_detail(family: String) -> GfFamilyDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
 cmd!(gf_download(family: String) -> GfDownloadDto => |s| gf::gf_download(s, &family));
 cmd!(gf_cancel_download(family: String) -> bool => |s| Ok(gf::cancel_family(s, &family)));
+cmd!(gf_auto_recent() -> Vec<GfAutoFetchedDto> => |s| Ok(online::recent_dtos(s)));
+cmd!(gf_auto_undo(family: String) -> GfUndoDto => |s| online::undo(s, &family).map(|n| GfUndoDto { undone: n as u32 }));
 cmd!(ai_apps_status() -> Vec<AiAppStatusDto> => |s| ai_connect::ai_apps_status(s));
 cmd!(ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> AiPreviewDto => |s| ai_connect::ai_connect_preview(s, app_id, action));
 cmd!(ai_connect_apply(token: String) -> AiApplyDto => |s| ai_connect::ai_connect_apply(s, &token));

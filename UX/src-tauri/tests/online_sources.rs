@@ -53,7 +53,7 @@ fn mock(repo: &Path) -> Mock {
         put(repo, &format!("ofl/{dir}/{name}[wght].ttf"), &bytes);
         put(repo, &format!("ofl/{dir}/OFL.txt"), b"SIL Open Font License");
     }
-    let cat = build(&BuildOptions { repo: repo.to_path_buf(), commit: COMMIT.into(), strict: true }).unwrap().catalog.to_gz();
+    let cat = build(&BuildOptions { repo: repo.to_path_buf(), commit: COMMIT.into(), strict: true, previous: None, blob_ids: None }).unwrap().catalog.to_gz();
     let mut files = HashMap::new();
     for e in walk(repo) {
         let rel = e.strip_prefix(repo).unwrap().to_string_lossy().replace('\\', "/");
@@ -102,10 +102,14 @@ struct Fx {
 }
 
 fn fx() -> Fx {
+    fx_with(Box::new(NoActivation))
+}
+
+fn fx_with(activation: Box<dyn app_lib::services::activation::ActivationApi>) -> Fx {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path().join("gf-repo");
     let m = mock(&repo);
-    let st = AppState::new(AppDirs::under(&dir.path().join("data")), Box::new(NoActivation));
+    let st = AppState::new(AppDirs::under(&dir.path().join("data")), activation);
     boot::run_boot(&st);
     st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), ttl_secs: None, local_only: true });
     Fx { _dir: dir, st, mock: m }
@@ -211,4 +215,80 @@ fn cancel_stops_the_download_and_cleans_up() {
     let e = wait(&rx).unwrap_err();
     assert_eq!(e, gf::GfError::Cancelled);
     assert!(fs::read_dir(st.dirs.data.join("google-fonts")).map(|d| d.count()).unwrap_or(0) == 0);
+}
+
+// ---------- 06: font thiếu từ broker → tải ngầm → bật → Hoàn tác ----------
+
+mod fallback {
+    use super::*;
+    use fontatlas_activate::{ActivationError, ActivationReport, ActivationService, FakeEngine};
+    use fontatlas_broker::{AutoActivator, EnsureRequest, FontReq, FontStatus, ensure_in_library_with};
+    use fontatlas_store::{AutoApp, FaceKey, Store};
+
+    struct ViaState(Arc<AppState>);
+    impl AutoActivator for ViaState {
+        fn activate_auto(&self, store: &Mutex<Store>, keys: &[FaceKey], app: AutoApp) -> Result<ActivationReport, ActivationError> {
+            self.0.activation.activate_auto(store, keys, app)
+        }
+    }
+
+    fn req(family: &str, miss: Option<bool>) -> EnsureRequest {
+        EnsureRequest { v: 1, app: "illustrator".into(), doc: Some("poster.ai".into()), retry: None, fonts: vec![FontReq { family: Some(family.into()), style: Some("Regular".into()), miss, ..Default::default() }] }
+    }
+
+    fn ensure(st: &Arc<AppState>, r: &EnsureRequest) -> FontStatus {
+        let online = app_lib::services::online::AppOnline(st);
+        ensure_in_library_with(&ViaState(st.clone()), st.store().unwrap(), r, Some(&online)).unwrap().results[0].status
+    }
+
+    fn log_has(st: &AppState, outcome: &str) -> bool {
+        st.with_store(|s| Ok(s.recent_auto_log(20).unwrap())).unwrap().iter().any(|l| l.outcome == outcome)
+    }
+
+    fn wait_until(what: &str, f: impl Fn() -> bool) {
+        for _ in 0..600 {
+            if f() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("quá hạn: {what}");
+    }
+
+    #[test]
+    fn missing_font_on_google_is_fetched_activated_logged_and_undoable() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        gf::catalog_refresh(st, false).unwrap();
+        f.mock.delay_ms.store(300, Ordering::SeqCst);
+
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Fetching, "có trên Google, thư viện chưa có");
+        let t = st.tasks.list().tasks.into_iter().find(|t| t.title_key == "task.gfDownload").expect("việc tải trong khay");
+        assert_eq!(t.title_args.get("auto"), Some(&app_lib::dto::tasks::TaskArg::Num(1)), "việc tự động mang auto=1");
+        assert_eq!(ensure(st, &req("Chonburi", Some(false))), FontStatus::Missing, "app thấy font rồi (miss=false): không tải");
+        assert_eq!(ensure(st, &req("Nope Sans", None)), FontStatus::Missing, "không có trên Google: vẫn thiếu");
+
+        wait_until("log downloaded", || log_has(st, "downloaded"));
+        assert!(log_has(st, "fetching"));
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::AlreadyActive, "đã bật ngay sau khi tải");
+        assert_eq!(st.online.recent().len(), 1);
+
+        // Hoàn tác = tắt đúng các face vừa bật (không xoá file)
+        assert_eq!(app_lib::services::online::undo(st, "miltonian").unwrap(), 1);
+        assert_eq!(app_lib::services::online::undo(st, "miltonian").unwrap(), 0, "hoàn tác một lần");
+        assert!(st.dirs.data.join("google-fonts/Miltonian/Miltonian[wght].ttf").is_file());
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Activated, "đã tắt: lần hỏi sau bật lại như font thư viện thường");
+    }
+
+    #[test]
+    fn online_sources_off_means_no_fetch_and_no_network() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        gf::catalog_refresh(st, false).unwrap();
+        settings::set_settings(st, SettingsPatchDto { online_sources_enabled: Some(false), ..Default::default() }).unwrap();
+        let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Missing);
+        assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits);
+        assert!(st.tasks.list().tasks.is_empty());
+    }
 }

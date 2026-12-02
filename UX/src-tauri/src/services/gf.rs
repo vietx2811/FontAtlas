@@ -402,6 +402,15 @@ fn index_family(state: &Arc<AppState>, fam: &Family, dir: &Path) -> Result<Vec<F
 /// Tải họ `family` (nếu chưa có) rồi lập chỉ mục; gọi `on_done` ở luồng việc khi xong. Trả id việc trong khay.
 /// Đang tải chính họ này thì `on_done` được nối vào lần tải đó (cùng id việc).
 pub fn ensure_family(state: &Arc<AppState>, family: &str, on_done: Option<OnDone>) -> Result<String, GfError> {
+    ensure_family_opts(state, family, on_done, false)
+}
+
+/// Như `ensure_family` cho việc tải TỰ ĐỘNG (từ broker/design-file check): việc trong khay có `titleArgs.auto = 1`.
+pub fn ensure_family_auto(state: &Arc<AppState>, family: &str, on_done: Option<OnDone>) -> Result<String, GfError> {
+    ensure_family_opts(state, family, on_done, true)
+}
+
+fn ensure_family_opts(state: &Arc<AppState>, family: &str, on_done: Option<OnDone>, auto: bool) -> Result<String, GfError> {
     if !enabled(state) {
         return Err(GfError::Disabled);
     }
@@ -418,8 +427,11 @@ pub fn ensure_family(state: &Arc<AppState>, family: &str, on_done: Option<OnDone
         }
         let c = cancel.clone();
         let total: u64 = fam.files.iter().chain(fam.license_file.iter()).map(|f| f.size).sum();
-        let spec = TaskSpec::new(TaskKind::OnlineDownload, "task.gfDownload")
-            .arg("family", fam.family.clone())
+        let mut spec = TaskSpec::new(TaskKind::OnlineDownload, "task.gfDownload").arg("family", fam.family.clone());
+        if auto {
+            spec = spec.arg("auto", 1i64);
+        }
+        let spec = spec
             .unit(TaskUnit::Bytes)
             .total(Some(total))
             .cancellable(Arc::new(move || c.store(true, Ordering::SeqCst)));

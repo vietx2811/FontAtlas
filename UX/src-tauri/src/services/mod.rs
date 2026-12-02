@@ -32,6 +32,7 @@ pub mod lifecycle;
 pub mod library;
 pub mod model;
 pub mod onboarding;
+pub mod online;
 pub mod organized;
 pub mod preview;
 pub mod pairs;

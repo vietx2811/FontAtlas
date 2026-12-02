@@ -13,7 +13,7 @@ fn fs(f: &str, s: &str) -> FontReq {
 }
 
 fn req(app: &str, fonts: Vec<FontReq>) -> EnsureRequest {
-    EnsureRequest { v: 1, app: app.into(), doc: Some("poster.psd".into()), fonts }
+    EnsureRequest { v: 1, app: app.into(), doc: Some("poster.psd".into()), retry: None, fonts }
 }
 
 fn status(r: &fontatlas_broker::EnsureResponse, i: usize) -> FontStatus {

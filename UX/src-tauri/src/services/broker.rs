@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, Weak};
 
 use fontatlas_activate::{ActivationError, ActivationReport};
-use fontatlas_broker::{AutoActivator, Backend, EnsureError, EnsureRequest, EnsureResponse, Server, ServerConfig, auto_enabled, ensure_in_library};
+use fontatlas_broker::{AutoActivator, Backend, EnsureError, EnsureRequest, EnsureResponse, Server, ServerConfig, auto_enabled, ensure_in_library_with};
 use fontatlas_store::{AutoApp, FaceKey, Store};
 
 use crate::state::AppState;
@@ -33,7 +33,8 @@ impl Backend for AppBackend {
     fn ensure(&self, req: &EnsureRequest) -> Result<EnsureResponse, EnsureError> {
         let state = self.0.upgrade().ok_or_else(|| EnsureError::Internal("app đang thoát".into()))?;
         let store = state.store().map_err(|e| EnsureError::Internal(e.message))?;
-        ensure_in_library(&ViaApi(&state), store, req)
+        let online = crate::services::online::AppOnline(&state);
+        ensure_in_library_with(&ViaApi(&state), store, req, Some(&online))
     }
 }
 

@@ -58,11 +58,13 @@ import type { FaceQueryDto } from './FaceQueryDto';
 import type { FamilyGroupDto } from './FamilyGroupDto';
 import type { FamilyStyleDto } from './FamilyStyleDto';
 import type { FontManagerDto } from './FontManagerDto';
+import type { GfAutoFetchedDto } from './GfAutoFetchedDto';
 import type { GfCatalogStatusDto } from './GfCatalogStatusDto';
 import type { GfDownloadDto } from './GfDownloadDto';
 import type { GfFamilyDetailDto } from './GfFamilyDetailDto';
 import type { GfPageDto } from './GfPageDto';
 import type { GfQueryDto } from './GfQueryDto';
+import type { GfUndoDto } from './GfUndoDto';
 import type { GlassProbeDto } from './GlassProbeDto';
 import type { IgnoredGroupDto } from './IgnoredGroupDto';
 import type { ImportProgressDto } from './ImportProgressDto';
@@ -337,6 +339,8 @@ export interface TauriCommandMap {
   gf_family_detail: { args: { family: string }; result: GfFamilyDetailDto };
   gf_download: { args: { family: string }; result: GfDownloadDto };
   gf_cancel_download: { args: { family: string }; result: boolean };
+  gf_auto_recent: { args: Record<string, never>; result: GfAutoFetchedDto[] };
+  gf_auto_undo: { args: { family: string }; result: GfUndoDto };
 }
 
 export type CommandName = keyof TauriCommandMap;

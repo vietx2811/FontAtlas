@@ -19,7 +19,7 @@ fn fam(f: &str, miss: Option<bool>) -> FontReq {
     FontReq { family: Some(f.into()), style: Some("Regular".into()), miss, ..Default::default() }
 }
 fn req(fonts: Vec<FontReq>) -> EnsureRequest {
-    EnsureRequest { v: 1, app: "illustrator".into(), doc: Some("a.ai".into()), fonts }
+    EnsureRequest { v: 1, app: "illustrator".into(), doc: Some("a.ai".into()), retry: None, fonts }
 }
 
 #[test]
@@ -60,4 +60,28 @@ fn without_online_nothing_changes() {
     let (_e, b) = backend(&[LIBRE]);
     let r = ensure_in_library_with(&b.service, &b.store, &req(vec![fam("Inter", None)]), None).unwrap();
     assert_eq!(r.results[0].status, FontStatus::Missing);
+}
+
+#[test]
+fn requests_without_a_document_never_trigger_downloads() {
+    let (_e, b) = backend(&[LIBRE]);
+    let on = Fake { accept: vec!["Inter"], seen: Mutex::default() };
+    let mut r = req(vec![fam("Inter", None)]);
+    r.doc = None;
+    let res = ensure_in_library_with(&b.service, &b.store, &r, Some(&on)).unwrap();
+    assert_eq!(res.results[0].status, FontStatus::Missing, "font request hệ thống không kèm tài liệu: không tải");
+    assert!(on.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn retry_number_is_visible_in_the_auto_log() {
+    let (_e, b) = backend(&[LIBRE]);
+    let mut r = req(vec![fam("Inter", None)]);
+    r.retry = Some(3);
+    ensure_in_library_with(&b.service, &b.store, &r, None).unwrap();
+    let log = b.store.lock().unwrap().recent_auto_log(10).unwrap();
+    assert!(log.iter().any(|l| l.requested.contains("↻3")), "{log:?}");
+    let mut bad = req(vec![]);
+    bad.retry = Some(1000);
+    assert!(ensure_in_library_with(&b.service, &b.store, &bad, None).is_err());
 }

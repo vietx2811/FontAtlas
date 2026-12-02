@@ -73,7 +73,8 @@
 
   function send(body, n) {
     var cfg = readCfg(); if (!cfg) return;
-    var reply = post(cfg, body);
+    // lần hỏi lại thứ n: thêm "retry":n để dòng nhật ký auto-activation của Font Atlas cho thấy việc hỏi lại có chạy thật
+    var reply = post(cfg, n > 0 ? body.replace(/^\{/, '{"retry":' + n + ',') : body);
     if (!needsRetry(reply) || n >= MAX_RETRY) return;
     var id = ++g.__fontatlasJobSeq;
     g.__fontatlasJobs[id] = { body: body, n: n + 1 };

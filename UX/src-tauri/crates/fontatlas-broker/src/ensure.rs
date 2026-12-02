@@ -52,6 +52,9 @@ pub struct EnsureRequest {
     pub app: String,
     #[serde(default)]
     pub doc: Option<String>,
+    /// Lần hỏi lại thứ n của cùng tài liệu (plugin hỏi lại khi busy/fetching…); vắng = lần đầu. Chỉ để nhật ký phân biệt.
+    #[serde(default)]
+    pub retry: Option<u32>,
     pub fonts: Vec<FontReq>,
 }
 
@@ -62,6 +65,9 @@ impl EnsureRequest {
         }
         if self.fonts.len() > MAX_FONTS {
             return Err(format!("quá {MAX_FONTS} font trong một yêu cầu"));
+        }
+        if self.retry.is_some_and(|n| n > 100) {
+            return Err("retry quá lớn".into());
         }
         let bad = |s: &str| s.chars().count() > MAX_TEXT || s.chars().any(char::is_control);
         if bad(&self.app) || self.doc.as_deref().is_some_and(bad) {
@@ -318,7 +324,9 @@ pub fn ensure_in_library_with(
 
     // 2b. Font thư viện không có mà app báo thiếu → nguồn trực tuyến tải ngầm (không chặn phản hồi).
     let mut fetching: std::collections::HashSet<usize> = std::collections::HashSet::new();
-    if let Some(online) = online {
+    // Chỉ khi có tài liệu thiết kế (plugin): yêu cầu font hệ thống không kèm tài liệu (font request) không bao giờ kích hoạt tải về.
+    let has_doc = req.doc.as_deref().is_some_and(|d| !d.trim().is_empty());
+    if let Some(online) = online.filter(|_| has_doc) {
         let idx: Vec<usize> = req
             .fonts
             .iter()
@@ -356,7 +364,10 @@ pub fn ensure_in_library_with(
             logs.push(AutoLogEntry {
                 app,
                 doc: req.doc.clone(),
-                requested: name.clone(),
+                requested: match req.retry {
+                    Some(n) if n > 0 => format!("{name} ↻{n}"),
+                    _ => name.clone(),
+                },
                 outcome: status.as_str().into(),
                 hash: hit.as_ref().map(|k| k.hash),
             });
