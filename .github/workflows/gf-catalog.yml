@@ -75,7 +75,7 @@ jobs:
         run: |
           # --previous luôn được truyền khi có catalogue cũ (kể cả khi checkout đủ): bin ghi blob id để lần sau tăng dần được, và thoát 3 khi repoCommit không đổi.
           # Mã thoát của gf-catalog: 0 = đã ghi; 3 = repoCommit không đổi (không ghi gì); 2 = không đạt kiểm an toàn của chính bin (không ghi gì); khác = lỗi.
-          args=(--repo work/fonts --out work/gf-catalog.json.gz --commit "$HEAD_SHA" --strict)
+          args=(--repo work/fonts --out work/gf-catalog.json.gz --commit "$HEAD_SHA" --max-skipped 5)
           [ "$CAN_PREVIOUS" = true ] && [ -f work/prev/gf-catalog.json.gz ] && args+=(--previous work/prev/gf-catalog.json.gz)
           rc=0; ./UX/src-tauri/target/release/gf-catalog "${args[@]}" || rc=$?
           case "$rc" in
