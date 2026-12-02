@@ -104,6 +104,22 @@ describe('Google Fonts (Nguồn trực tuyến)', () => {
     expect((await api.gfManagedFolder()).sizeBytes).toBeGreaterThan(0);
   });
 
+  it('gỡ bản tải họ ĐANG BẬT: hộp nói rõ tắt rồi vào Thùng rác; Hoàn tác trả lại file và bật lại', async () => {
+    const mockApi = createMockApi({ online: { active: ['Alba Condensed 2'], stepMs: 5 } });
+    const stop = await startTaskHub(mockApi, createTaskHubStore());
+    const api = await mountGf(mockApi);
+    const card = () => screen.getAllByTestId('gf-card').find(c => c.dataset.family === 'Alba Condensed 2')!;
+    fireEvent.click(within(card()).getByTestId('gf-more'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Gỡ bản tải/ }));
+    expect(screen.getByTestId('gf-rm-body').textContent).toContain('sẽ bị tắt rồi file chuyển vào Thùng rác');
+    fireEvent.click(screen.getByTestId('gf-rm-confirm'));
+    await waitFor(() => expect(card().dataset.state).toBe('notDownloaded'));
+    const n = useNoticeStore.getState().notices.find(x => x.key === 'gf-rm:Alba Condensed 2')!;
+    await act(async () => { n.action!.run(); });
+    await waitFor(() => expect(card().dataset.state).toBe('active'), { timeout: 2000 });
+    void api; stop();
+  });
+
   it('ngoại tuyến: dấu "Ngoại tuyến" có tooltip, vẫn liệt kê danh mục đã lưu', async () => {
     await mountGf(createMockApi({ online: { offline: true } }));
     expect(await tipOf(screen.getByTestId('gf-offline'))).toContain('Không lấy được danh mục mới');

@@ -92,9 +92,13 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     const f = removing; if (!f) return;
     setRemoving(null);
     // BE từ chối gỡ họ đang bật (lỗi `active`): tắt trước, đúng như hộp xác nhận đã nói.
-    void (f.state === 'active' ? api.gfDeactivate(f.family) : Promise.resolve()).then(() => api.gfRemoveDownload(f.family)).then(r => {
+    const wasActive = f.state === 'active';
+    void (wasActive ? api.gfDeactivate(f.family) : Promise.resolve()).then(() => api.gfRemoveDownload(f.family)).then(r => {
       useOnlineStore.getState().bump();
-      push({ kind: 'info', key: `gf-rm:${f.family}`, text: t('on.rm.done', { family: f.family }), action: { label: t('on.undo'), run: () => { void api.gfUndoRemove(r.undoToken).then(() => useOnlineStore.getState().bump(), fail); } } });
+      push({ kind: 'info', key: `gf-rm:${f.family}`, text: t('on.rm.done', { family: f.family }), action: { label: t('on.undo'), run: () => {
+        // Hoàn tác trả lại file, và nếu họ đang bật trước khi gỡ thì bật lại các face đã tắt (họ đã tải nên chỉ kích hoạt, không tải lại).
+        void api.gfUndoRemove(r.undoToken).then(() => (wasActive ? api.gfDownload(f.family, true) : undefined)).then(() => useOnlineStore.getState().bump(), fail);
+      } } });
     }, fail);
   };
   const menuEntries = (f: GfFamilyDto): MenuEntry[] => [
@@ -165,7 +169,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
       {menu && <Menu entries={menuEntries(menu.f)} anchor={menu.anchor} label={t('on.act.more', { family: menu.f.family })} focusFirst returnFocus={menu.el} onClose={() => setMenu(null)} />}
       {removing && (
         <Modal title={t('on.rm.title', { family: removing.family })} onClose={() => setRemoving(null)}>
-          <p>{t('on.rm.body')}</p>
+          <p data-testid="gf-rm-body">{t(removing.state === 'active' ? 'on.rm.bodyActive' : 'on.rm.body')}</p>
           <div className="fa-modal-actions"><button type="button" autoFocus onClick={() => setRemoving(null)}>{t('on.rm.cancel')}</button><button type="button" className="danger" data-testid="gf-rm-confirm" onClick={confirmRemove}>{t('on.rm.ok')}</button></div>
         </Modal>
       )}

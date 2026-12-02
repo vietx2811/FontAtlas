@@ -4,7 +4,7 @@ import type { TaskEvent, TaskListDto } from './taskTypes';
 import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
 import { t } from '../i18n';
-import type { AdobeFamilyDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
+import type { AdobeFamilyDto, GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
 import type {
   ActivationEvent, ActivationReportDto, ActivationStateDto, AvailabilityDto, RestoreOutcomeDto, ConfirmedConflictDto, ReplacedEntryDto, BootEvent, BootStatusDto, CollectionDto, EmbedEvent, EmbedStatusDto, FaceDetailDto,
   AxisStatsDto, AxisHistogramDto, LangListDto, LangCoverageDto, BriefDto, BriefStarterDto, CaseCompareDto, PeekOpenDto, PeekOpenResultDto, CaseSettingsDto, CaseDto, CaseSummaryDto, CasePatchDto, CaseOriginDto, AddToCaseDto, ComboDto, ComboPatchDto, ComboRoleDto, NewComboDto, DuplicateGroupDto, DuplicateSummaryDto, DuplicateKindDto, IgnoredGroupDto, ResolutionDto, ResolvePlanDto, ResolveRequestDto, ResolveResultDto, ResolveScopeDto, PairComboDto, PairTheseOpts, ClassFacetDto, ClassificationOverrideDto, SimilarFamilyPageDto, FaceQuery, FaceKeyDto, FamilyStyleDto, LegacyStateDto, PreviewCacheInfoDto, ProblemDto, NameClashDto, ModelEvent, ModelStatusDto, OnboardingDto, PairCandidateDto, PairOptsDto, ProgressDto, ScanEvent, FamilyGroupDto, RemoveSourceReportDto, RebuildLibraryReportDto, CloudDownloadProgressDto, CloudDownloadReportDto, ImportProgressDto, ImportResultDto, ImportTargetDto, CaseAppDto, InstalledAppDto, AppSetEventDto, OrganizedLocationCheckDto, OrganizedStatusDto, OrganizePlanDto, OrganizeResultDto, OrganizeProgressDto, OrganizeScopeDto, ResortPlanDto, ResortResultDto, PackInfoDto, PathRemapDto, RelocateTargetDto, DerivedCopyDto, DerivedCopyInfoDto, RemoveDerivedResultDto, RestoreDerivedResultDto, CaseActivationDto,
@@ -282,6 +282,9 @@ export interface Api extends LibraryApi {
   gfManagedFolderChange(newPath: string, move: boolean): Promise<string>;
   /** `gf_deactivate`: tắt họ đã bật (không xoá file). */
   gfDeactivate(family: string): Promise<void>;
+  /** `gf_auto_recent` / `gf_auto_undo` (06): dòng "Đã tải từ Google Fonts" + Hoàn tác ở khay Tác vụ. */
+  gfAutoRecent(): Promise<GfAutoFetchedDto[]>;
+  gfAutoUndo(family: string): Promise<GfUndoDto>;
   adobeFamilies(): Promise<AdobeFamilyDto[]>; // `adobe_fonts_list`
   modelStatus(): Promise<ModelStatusDto>;
   /** Trả ngay khi bắt đầu; tiến độ, Ready, Paused, Failed qua `onEvent`. */

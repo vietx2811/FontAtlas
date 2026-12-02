@@ -32,6 +32,7 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.act.update': 'Update', 'on.act.update.tip': 'Download the new version, verify it, then swap. The old files go to the Trash.',
   'on.act.download': 'Download only', 'on.act.remove': 'Remove download…', 'on.act.more': 'More for {family}',
   'on.act.busy': 'Downloading…',
+  'on.rm.bodyActive': 'This font is active: it will be turned off, then its files move to the Trash. Undo brings the files back and turns the font on again. The family stays in the catalogue to download again.',
   'on.rm.title': 'Remove the download of {family}?', 'on.rm.body': 'Files go to the Trash and can be undone. An active font is turned off. The family stays in the catalogue to download again.',
   'on.rm.ok': 'Remove download', 'on.rm.cancel': 'Keep',
   'on.rm.done': 'Removed the download of {family}', 'on.undo': 'Undo', 'on.undo.tip': 'Undo: {family}',

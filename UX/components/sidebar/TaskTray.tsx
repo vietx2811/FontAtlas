@@ -34,11 +34,13 @@ export function progressText(x: { done: number; total: number | null; unit: Task
 /** Việc tự tải font Google Fonts (file thiết kế cần): xong thì dòng đổi thành "Đã tải từ Google Fonts" kèm Hoàn tác (tắt font; file giữ nguyên). */
 const autoFamily = (x: TaskDto): string | null => (x.groupKey?.startsWith('gf:') && x.titleArgs.auto && typeof x.titleArgs.family === 'string' ? x.titleArgs.family : null);
 
-function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo }: { row: TaskRow; confirming: boolean; onAsk(): void; onCancel(): void; onKeep(): void; onUndo(family: string): void }): React.JSX.Element {
+function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, undoable }: { row: TaskRow; confirming: boolean; onAsk(): void; onCancel(): void; onKeep(): void; onUndo(family: string): void; undoable: ReadonlySet<string> }): React.JSX.Element {
   const first = row.tasks[0];
   const grouped = row.tasks.length > 1;
-  const undoFamily = row.finished && !grouped ? autoFamily(first) : null;
-  const title = grouped ? t('task.group', { n: row.tasks.length }) : undoFamily ? t('on.job.fromGf', { family: undoFamily }) : taskTitle(first);
+  const autoFam = row.finished && !grouped ? autoFamily(first) : null;
+  const undoFamily = autoFam && undoable.has(autoFam) ? autoFam : null;
+  const doneAuto = autoFam !== null;
+  const title = grouped ? t('task.group', { n: row.tasks.length }) : doneAuto ? t('on.job.fromGf', { family: autoFam }) : taskTitle(first);
   const frac = row.total && row.total > 0 ? Math.min(1, row.done / row.total) : null;
   const text = row.finished ? t('task.done') : row.state === 'queued' && row.done === 0 ? t('task.queued') : row.total === null && row.done === 0 ? t('task.unknownTotal') : progressText({ done: row.done, total: row.total, unit: first.unit });
   const kindTip = first.trigger === 'watcher' ? t('task.watcherHint') : hasKey(`task.kindTip.${row.kind}`) ? t(`task.kindTip.${row.kind}` as I18nKey) : kindLabel(row.kind);
@@ -74,6 +76,10 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   const rows = useMemo(() => buildRows(running, finished), [running, finished]);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Họ vừa tự tải + bật mà còn hoàn tác được (gf_auto_recent, hỏi lại khi có việc tự tải vừa xong).
+  const [undoable, setUndoable] = useState<ReadonlySet<string>>(new Set());
+  const autoDone = useMemo(() => finished.map(autoFamily).filter((x): x is string => x !== null).join('|'), [finished]);
+  useEffect(() => { if (autoDone) void api.gfAutoRecent().then(r => setUndoable(new Set(r.filter(x => x.faceCount > 0).map(x => x.family))), () => undefined); }, [api, autoDone]);
   // Sidebar thu gọn có overflow:hidden → popover vẽ ra ngoài bằng portal + position:fixed cạnh nút.
   const [fixedAt, setFixedAt] = useState<{ left: number; bottom: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -106,7 +112,7 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   const popover = (
         <div ref={pop} id={id} className={`fa-taskpop${fixedAt ? ' fixed' : ''}`} style={fixedAt ?? undefined} role="dialog" aria-label={t('task.title')} data-testid="task-popover">
           <ul className="fa-task-list">
-            {rows.map(r => <Row key={r.key} row={r} onUndo={f => { void api.gfDeactivate(f).then(() => useOnlineStore.getState().bump(), () => undefined); }} confirming={confirming === r.key} onAsk={() => setConfirming(r.key)} onKeep={() => setConfirming(null)} onCancel={() => cancel(r)} />)}
+            {rows.map(r => <Row key={r.key} row={r} onUndo={f => { void api.gfAutoUndo(f).then(() => { setUndoable(s => { const n = new Set(s); n.delete(f); return n; }); useOnlineStore.getState().bump(); }, () => undefined); }} undoable={undoable} confirming={confirming === r.key} onAsk={() => setConfirming(r.key)} onKeep={() => setConfirming(null)} onCancel={() => cancel(r)} />)}
           </ul>
         </div>
   );

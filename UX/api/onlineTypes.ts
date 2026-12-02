@@ -57,5 +57,10 @@ export type GfRemoveDto = { trashed: number; undoToken: string };
 export type GfUpdateDto = { family: string; fromCommit: string; toCommit: string };
 export type GfFolderDto = { path: string; writable: boolean; sizeBytes: number };
 
+/** `gf_auto_recent`: họ vừa được tải + bật tự động (file thiết kế cần) và chưa hoàn tác. */
+export type GfAutoFetchedDto = { family: string; faceCount: number };
+/** `gf_auto_undo`: số face đã tắt (gọi lần hai trả 0). File tải về được giữ. */
+export type GfUndoDto = { undone: number };
+
 /** Một họ Adobe Fonts mà Creative Cloud đã bật (đọc qua CoreText; chỉ siêu dữ liệu). */
 export type AdobeFamilyDto = { family: string; styles: Array<{ postScriptName: string; style: string }> };

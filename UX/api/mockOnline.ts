@@ -57,6 +57,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   const set = (names: string[] | undefined, st: GfStateDto) => names?.forEach(n => { const f = byName.get(n); if (f) f.state = st; });
   set(o.downloaded, 'downloaded'); set(o.active, 'active'); set(o.update, 'updateAvailable');
   const trash = new Map<string, GfStateDto>();
+  const autoRecent = new Map<string, number>();
   let failOnce = o.failFamily;
 
   // TaskHub giả: mock.ts có taskList/taskSubscribe rỗng; ở đây thay bằng bộ phát riêng để khay Tác vụ chạy được trong dev và test.
@@ -88,12 +89,13 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
     return id;
   }
   function famJob(family: string, kind: 'download' | 'update', activate: boolean, auto = false): string {
+    const autoSet = () => { const f = byName.get(family); if (auto && activate && f) autoRecent.set(family, f.styleCount); };
     need();
     const f = byName.get(family);
     if (!f) throw new CmdError('not_in_catalog', family);
     const fail = failOnce === family || o.shaMismatch === family; if (failOnce === family) failOnce = undefined;
     return task('gf', kind === 'update' ? 'on.job.update' : 'task.gfDownload', auto ? { family, auto: 1 } : { family }, f.styleCount, `gf:${family}`,
-      () => { f.state = activate ? 'active' : 'downloaded'; folder = { ...folder, sizeBytes: folder.sizeBytes + f.styleCount * 180_000 }; }, fail ? 'on.err.download' : undefined);
+      () => { autoSet(); f.state = activate ? 'active' : 'downloaded'; folder = { ...folder, sizeBytes: folder.sizeBytes + f.styleCount * 180_000 }; }, fail ? 'on.err.download' : undefined);
   }
 
   return {
@@ -137,6 +139,12 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
       if (o.dirReadOnly) throw new CmdError('not_writable', 'not writable');
       if (newPath === folder.path) return '';
       return task('gfdir', 'task.gfMove', {}, Math.max(1, move ? downloaded().length : 1), 'gf:folder', () => { folder = { ...folder, path: newPath }; });
+    },
+    async gfAutoRecent() { return [...autoRecent].map(([family, faceCount]) => ({ family, faceCount })); },
+    async gfAutoUndo(family: string) {
+      const n = autoRecent.get(family) ?? 0; autoRecent.delete(family);
+      const f = byName.get(family); if (n > 0 && f?.state === 'active') f.state = 'downloaded';
+      return { undone: n };
     },
     async adobeFamilies() { return o.adobe ?? [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }, { postScriptName: 'AcuminPro-Bold', style: 'Bold' }] }, { family: 'Proxima Nova', styles: [{ postScriptName: 'ProximaNova-Regular', style: 'Regular' }] }]; },
     async taskList() { return { rev, tasks: [...live.values()] }; },

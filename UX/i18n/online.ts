@@ -34,6 +34,7 @@ export const ONLINE_I18N = {
   'on.act.update': 'Cập nhật', 'on.act.update.tip': 'Tải bản mới, kiểm tra, rồi đổi. Bản cũ vào Thùng rác.',
   'on.act.download': 'Chỉ tải về', 'on.act.remove': 'Gỡ bản tải…', 'on.act.more': 'Thêm cho {family}',
   'on.act.busy': 'Đang tải…',
+  'on.rm.bodyActive': 'Font đang bật: sẽ bị tắt rồi file chuyển vào Thùng rác. Hoàn tác trả lại file và bật lại font. Họ vẫn còn trong danh mục để tải lại.',
   'on.rm.title': 'Gỡ bản tải của {family}?', 'on.rm.body': 'File chuyển vào Thùng rác, hoàn tác được. Font đang bật sẽ tắt. Họ vẫn còn trong danh mục để tải lại.',
   'on.rm.ok': 'Gỡ bản tải', 'on.rm.cancel': 'Giữ lại',
   'on.rm.done': 'Đã gỡ bản tải của {family}', 'on.undo': 'Hoàn tác', 'on.undo.tip': 'Hoàn tác: {family}',
