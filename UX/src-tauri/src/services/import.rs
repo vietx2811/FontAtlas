@@ -167,6 +167,7 @@ pub fn import_paths_into(
                 FileImportOutcome::NotDownloaded => skip(&mut skipped, &p, "cloud_not_downloaded"),
                 FileImportOutcome::Missing => skip(&mut skipped, &p, "missing"),
                 FileImportOutcome::Unreadable => skip(&mut skipped, &p, "unreadable"),
+                FileImportOutcome::AdobeManaged => skip(&mut skipped, &p, "adobe_managed"),
             }
         }
         let _ = crate::services::preview::bump_generation(state);

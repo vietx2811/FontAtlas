@@ -84,6 +84,8 @@ pub(crate) enum Located {
     Changed(PathBuf),
     /// Đường dẫn canonical không biểu diễn được bằng UTF-8 (cột `active_path` là TEXT): từ chối rõ ràng.
     BadPath(PathBuf),
+    /// Mọi vị trí dùng được đều nằm trong thư mục font của Adobe Creative Cloud: không mở, không đọc, không hash.
+    Adobe(PathBuf),
 }
 
 /// Vị trí đầu tiên dùng được (đã canonical, UTF-8, đúng hash); không có thì phân biệt
@@ -95,7 +97,9 @@ pub(crate) fn locate(t: &FileTarget) -> Located {
 /// Như `locate` nhưng chỉ xét các vị trí thoả `want` (B7: tìm bản chép trong Organized Library).
 pub(crate) fn locate_where(t: &FileTarget, want: impl Fn(&fontatlas_store::FileLocation) -> bool) -> Located {
     let (mut changed, mut bad, mut not_downloaded) = (None, None, None);
-    for loc in t.locations.iter().filter(|l| want(l)) {
+    // Adobe Fonts chỉ đọc: vị trí trong thư mục Creative Cloud bị bỏ TRƯỚC mọi probe/đọc/hash; chỉ còn lại Adobe thì báo `Adobe`.
+    let adobe = t.locations.iter().filter(|l| want(l)).find(|l| crate::adobe::is_adobe_managed(&l.path)).map(|l| l.path.clone());
+    for loc in t.locations.iter().filter(|l| want(l) && !crate::adobe::is_adobe_managed(&l.path)) {
         match probe_file(&loc.path) {
             FileProbe::Ready => {
                 let Ok(c) = canonical_path(&loc.path) else { continue };
@@ -123,6 +127,8 @@ pub(crate) fn locate_where(t: &FileTarget, want: impl Fn(&fontatlas_store::FileL
         Located::BadPath(p)
     } else if let Some(p) = not_downloaded {
         Located::NotDownloaded(p)
+    } else if let Some(p) = adobe {
+        Located::Adobe(p)
     } else {
         Located::Missing(t.locations.first().map(|l| l.path.clone()))
     }
@@ -439,11 +445,14 @@ impl<E: ActivationEngine> ActivationService<E> {
         let mut push = |ps: &str, p: &Path, owner: Owner| {
             let existing = path_str(p);
             if !out.iter().any(|c| c.postscript_name == ps && c.existing_path == existing) {
-                let same_file = *batch
-                    .same
-                    .borrow_mut()
-                    .entry((path.to_path_buf(), p.to_path_buf()))
-                    .or_insert_with(|| same_content(path, p));
+                // Bản đang được Adobe CC cung cấp: KHÔNG mở/so sánh/đọc file đó (same_file = false, existing_variable = None).
+                let adobe = owner == Owner::AdobeFonts || crate::adobe::is_adobe_managed(p);
+                let same_file = !adobe
+                    && *batch
+                        .same
+                        .borrow_mut()
+                        .entry((path.to_path_buf(), p.to_path_buf()))
+                        .or_insert_with(|| same_content(path, p));
                 out.push(Conflict {
                     postscript_name: ps.to_string(),
                     existing_path: existing,
@@ -451,7 +460,7 @@ impl<E: ActivationEngine> ActivationService<E> {
                     same_file,
                     replace_tier: tier_of(owner, p, &batch.home),
                     variable,
-                    existing_variable: if same_file { None } else { is_variable_font(p) },
+                    existing_variable: if same_file || adobe { None } else { is_variable_font(p) },
                 });
             }
         };
@@ -543,6 +552,11 @@ impl<E: ActivationEngine> ActivationService<E> {
                     code: "file_changed".into(),
                     message: "nội dung file đã đổi so với thư viện; hãy quét lại nguồn".into(),
                 };
+                return Ok(res);
+            }
+            Located::Adobe(p) => {
+                res.path = Some(path_str(&p));
+                res.outcome = FileOutcome::Failed { code: crate::adobe::MANAGED_BY_ADOBE.into(), message: crate::adobe::MANAGED_BY_ADOBE_MESSAGE.into() };
                 return Ok(res);
             }
             Located::BadPath(p) => {

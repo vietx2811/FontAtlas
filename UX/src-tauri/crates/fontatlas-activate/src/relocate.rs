@@ -50,6 +50,9 @@ enum Pick<'a> {
 
 /// Kiểm một đường cụ thể như `locate`: có file, đã tải, canonical UTF-8, nội dung khớp hash.
 fn locate_exact(hash: &[u8; 32], p: &Path) -> Located {
+    if crate::adobe::is_adobe_managed(p) {
+        return Located::Adobe(p.to_path_buf());
+    }
     match probe_file(p) {
         FileProbe::Missing => Located::Missing(Some(p.to_path_buf())),
         FileProbe::NotDownloaded => Located::NotDownloaded(p.to_path_buf()),
@@ -138,6 +141,10 @@ impl<E: ActivationEngine> ActivationService<E> {
             }
             Located::Changed(_) => {
                 res.outcome = FileOutcome::Failed { code: "content_changed".into(), message: "nội dung file mới không khớp hash".into() };
+                return Ok(res);
+            }
+            Located::Adobe(_) => {
+                res.outcome = FileOutcome::Failed { code: crate::adobe::MANAGED_BY_ADOBE.into(), message: crate::adobe::MANAGED_BY_ADOBE_MESSAGE.into() };
                 return Ok(res);
             }
             Located::BadPath(_) => {
