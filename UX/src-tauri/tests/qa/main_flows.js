@@ -790,21 +790,24 @@
     }
     // Thứ tự ưu tiên nguồn (Cài đặt → Thư viện): hàng khớp source_priority; nút ↓ đổi thứ tự thật rồi ↑ trả lại
     try {
-      const srcsNow = await inv('list_sources', {});
+      const srcsAll = await inv('list_sources', {});
+      const srcsNow = srcsAll.filter(s => s.kind !== 'library'); // Library không tham gia xếp ưu tiên
+      const libIds = new Set(srcsAll.filter(s => s.kind === 'library').map(s => s.id));
+      const prioNow = async () => (await inv('source_priority', {})).filter(i => !libIds.has(i));
       if (srcsNow.length >= 2) {
         document.querySelector('button[aria-label="Cài đặt"]')?.click();
         await wait(() => document.querySelector('[data-testid=settings]'));
         [...document.querySelectorAll('.fa-set-nav button')].find(b => /Thư viện/.test(b.textContent))?.click();
         const box = await wait(() => document.querySelector('[data-testid=source-priority]'), 8000);
-        const order0 = await inv('source_priority', {});
+        const order0 = await prioNow();
         const rowsN = () => [...document.querySelectorAll('[data-testid=prio-row] strong')].map(x => x.textContent);
         const nameOf = id => srcsNow.find(s => s.id === id)?.name;
         const match0 = JSON.stringify(rowsN()) === JSON.stringify(order0.map(nameOf));
         await settle(200); await snap('source-priority');
         document.querySelector('[data-testid=prio-row] .mv button:nth-child(2)')?.click();
-        const moved = await waitA(async () => { const o = await inv('source_priority', {}); return o[0] === order0[1] && o[1] === order0[0]; }, 8000);
+        const moved = await waitA(async () => { const o = await prioNow(); return o[0] === order0[1] && o[1] === order0[0]; }, 8000);
         document.querySelector('[data-testid=prio-row]:nth-child(2) .mv button:nth-child(1)')?.click();
-        const restored = await waitA(async () => JSON.stringify(await inv('source_priority', {})) === JSON.stringify(order0), 8000);
+        const restored = await waitA(async () => JSON.stringify(await prioNow()) === JSON.stringify(order0), 8000);
         await log('source-priority', !!box && match0 && !!moved && !!restored, { rows: rowsN(), order0, match0, moved: !!moved, restored: !!restored });
         [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => b.textContent.includes('Tất cả'))?.click();
         await wait(() => !document.querySelector('[data-testid=settings]') && cells().length > 0, 10000);
@@ -849,7 +852,7 @@
     // Gỡ nguồn: menu chuột phải → hộp xem trước có số liệu khớp remove_source_preview; Huỷ không gỡ gì
     try {
       const srcs2 = await inv('list_sources', {});
-      const target = srcs2.find(x => x.available) ?? srcs2[0];
+      const target = srcs2.find(x => x.available && x.kind !== 'library') ?? srcs2.find(x => x.kind !== 'library'); // hàng Library không gỡ được
       // đúng mục nguồn: theo title (đường dẫn) hoặc tên đứng đầu rồi tới số đếm — KHÔNG dùng includes (tên nguồn có thể chỉ một chữ cái)
       // Chỉ các hàng Thư mục theo dõi: bỏ Google Fonts / Adobe Fonts (nhóm Nguồn trực tuyến, data-nav-id) — tên nguồn một chữ cái như "A" khớp nhầm "Adobe Fonts".
       const srcBtns = [...document.querySelectorAll('[aria-label="Thanh bên"] button')].filter(b => !['gf', 'adobe'].includes(b.dataset.navId ?? ''));
@@ -1451,21 +1454,18 @@
       } else await log('sidebar-context-menu', false, 'no Gần đây item');
     } catch (e) { await log('khối-lỗi: Menu chuột phải Sidebar C6 mở trên G', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
-    // 0.5.0 — B7 Organized Library (trong thư mục QA tạm, KHÔNG chép font: chỉ kiểm tra vị trí, tạo, xem trước và bảng Cài đặt ▸ Thư viện).
+    // Library (thay B7 Organized Library): Cài đặt ▸ Library hiện đường dẫn + số font khớp library_status; sao chép/di chuyển không chạy ở đây.
     try {
-      const root = '__QA_DIR__/OrgRoot';
-      const chk = await inv('organized_check_location', { path: root });
-      const st0 = await inv('organized_status', {});
-      let created = null;
-      if (!st0.configured && !chk.problem) created = await inv('organized_create', { path: root });
-      const plan = await inv('organized_plan', { scope: { sourceIds: null } });
-      const st1 = await inv('organized_status', {});
+      const st = await inv('library_status', {});
       document.querySelector('button[aria-label="Cài đặt"]')?.click();
       await wait(() => document.querySelector('.fa-set-nav button'), 8000);
       [...document.querySelectorAll('.fa-set-nav button')].find(b => /(Thư viện|Library)/.test(b.textContent))?.click();
-      const panel = await wait(() => document.querySelector('[data-testid=organized-panel]'), 10000);
-      const shown = !!(await wait(() => document.querySelector('[data-testid=org-status]'), 10000));
-      await log('organized-library', !!chk && !chk.problem && chk.writable && (st0.configured || !!created) && st1.configured && plan.toCopy >= 1 && plan.enoughSpace && !!panel && shown, { problem: chk.problem, configured: st1.configured, toCopy: plan.toCopy, enoughSpace: plan.enoughSpace, panel: !!panel, status: shown });
+      const panel = await wait(() => document.querySelector('[data-testid=library-settings]'), 10000);
+      const pathEl = await wait(() => document.querySelector('[data-testid=lib-path]'), 10000);
+      const pathOk = !!pathEl && !!st.path && pathEl.textContent.trim() === st.path;
+      const noB7 = !document.querySelector('[data-testid=organized-panel]');
+      await settle(200); await snap('library-settings');
+      await log('organized-library', !!st && !!st.path && st.writable !== false && !!panel && pathOk && noB7 && !!document.querySelector('[data-testid=lib-move]'), { path: st.path, writable: st.writable, fontCount: st.fontCount, panel: !!panel, pathOk, noB7 });
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     } catch (e) { await log('organized-library', false, String(e && e.stack || e).slice(0, 400)); }
 
