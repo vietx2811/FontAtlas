@@ -23,6 +23,10 @@ describe('Sidebar: Library / Nguồn trực tuyến / Thư mục theo dõi', () 
     const online = await screen.findByRole('button', { name: /^Nguồn trực tuyến/ });
     const watched = screen.getByRole('button', { name: /^Thư mục theo dõi/ });
     expect(lib.compareDocumentPosition(online) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Library nằm TRÊN Dự án, trong khối riêng (có đường kẻ mảnh ngăn)
+    const projects = screen.getByRole('button', { name: /^Dự án$/ });
+    expect(screen.getByTestId('library-top').contains(lib)).toBe(true);
+    expect(lib.compareDocumentPosition(projects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(online.compareDocumentPosition(watched) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await tipOf(watched)).toContain('không bao giờ đổi hay xoá');
     const libCount = Number(lib.getAttribute('aria-label')!.replace(/\D/g, ''));
