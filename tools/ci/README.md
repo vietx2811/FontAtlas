@@ -4,7 +4,7 @@ Hai cổng, `dev/mvp` và `main` cần **cả hai**:
 
 | Cổng | Chạy ở đâu | Kiểm gì |
 |---|---|---|
-| (a) CI máy, chế độ light (mặc định) | máy Mac của dự án: `bash tools/ci/local_ci.sh <ref>` | npm ci, tsc, vitest, vite build, THIRD-PARTY-NOTICES, qa-prep-test, tauri debug build, **native QA**. Ghi git note `refs/notes/ci`: `<pass\|fail> tree=… qa=… mode=…` |
+| (a) CI máy, chế độ light (mặc định) | máy Mac của dự án: `bash tools/ci/local_ci.sh <ref>` | npm ci, tsc, vitest, vite build, THIRD-PARTY-NOTICES, qa-prep-test, install-test, tauri debug build, **native QA**. Ghi git note `refs/notes/ci`: `<pass\|fail> tree=… qa=… mode=…` |
 | (b) GitHub Actions `ci` | `.github/workflows/ci.yml` (ubuntu, macOS, Windows) | frontend, `cargo test`, bindings không lệch, `clippy -D warnings`, tauri debug build. Job Windows chỉ cảnh báo, không chặn |
 
 `bash tools/ci/local_ci.sh <ref> --full` chạy thêm cargo test, bindings-drift và clippy trên máy (dùng khi phát hành, hoặc khi GitHub không dùng được).
