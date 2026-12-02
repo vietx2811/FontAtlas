@@ -10,7 +10,7 @@
   GET /raw/<commit>/<path>               file font / giấy phép (giả raw.githubusercontent.com/google/fonts/<commit>/<path>)
 Điều khiển (JSON, chỉ để test):
   POST /__ctl     gộp vào trạng thái: {"catalogue":"v1|v2","offline":bool,"corrupt":[chuỗi con của path],"status":{chuỗi con:mã},
-                  "truncate":[chuỗi con],"delay_ms":N,"bytes_per_sec":N}
+                  "truncate":[chuỗi con],"redirect":{chuỗi con: URL đích},"delay_ms":N,"bytes_per_sec":N}
   POST /__reset   về mặc định + xoá log     GET /__state     trạng thái + thống kê     GET /__log[?clear=1]   log yêu cầu
 """
 import argparse, socketserver, gzip, hashlib, json, os, shutil, struct, subprocess, sys, tempfile, threading, time
@@ -120,7 +120,7 @@ def build(out, suffix="FAGF", gf_bin=None):
 
 
 class State:
-    DEFAULT = {"catalogue": "v1", "offline": False, "corrupt": [], "status": {}, "truncate": [], "delay_ms": 0, "bytes_per_sec": 0}
+    DEFAULT = {"catalogue": "v1", "offline": False, "corrupt": [], "status": {}, "truncate": [], "redirect": {}, "delay_ms": 0, "bytes_per_sec": 0}
 
     def __init__(self):
         self.lock = threading.Lock(); self.reset()
@@ -179,6 +179,8 @@ def make_handler(root, st):
                 if cfg["delay_ms"]: time.sleep(cfg["delay_ms"] / 1000)
                 forced = next((c for sub, c in cfg["status"].items() if sub in p), None)
                 if forced: code = forced; self.send_response(code); self.send_header("Content-Length", "0"); self.end_headers(); return
+                red = next((u for sub, u in cfg["redirect"].items() if sub in p), None)
+                if red: code = 302; self.send_response(302); self.send_header("Location", red); self.send_header("Content-Length", "0"); self.end_headers(); return
                 if p == "/release/gf-catalog.json.gz": fp = os.path.join(root, "catalogue.%s.json.gz" % cfg["catalogue"]); ctype = "application/gzip"
                 elif raw:
                     rel = p[len("/raw/"):]

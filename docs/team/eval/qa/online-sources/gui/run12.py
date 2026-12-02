@@ -2,7 +2,7 @@
 """Driver GUI QA Online Sources (07). Bản DEBUG, dữ liệu tạm, mock catalogue/file server loopback, FONTATLAS_NET_LOCALONLY=1, giữ khoá QA native.
   python3 run12.py --app "<…/Font Atlas.app/Contents/MacOS/app>" --q <thư mục chạy> --shots <thư mục ảnh> [--phases 1,2,3,4] [--trash-dir]
 Pha 1: danh mục, tải+bật thật (scope Session), sha sai, huỷ, đường tự động (broker ensure), tắt nguồn, cập nhật v1→v2, tương phản giao diện.
-Pha 2: đổi thư mục tải (không ghi được / move / không move). Pha 3: offline có cache, tắt/bật nguồn. Pha 4: không cache + offline (dữ liệu mới).
+Pha 2: đổi thư mục tải (không ghi được / move / không move). Pha 3: offline có cache, tắt/bật nguồn. Pha 4: không cache + offline (dữ liệu mới). Pha 5 (dữ liệu mới): ensure khi chưa có danh mục (làm mới lười), redirect sang host lạ bị chặn, đổi thư mục khi đang tải → busy.
 Chỉ dừng tiến trình của CHÍNH MÌNH (PID), không bao giờ kill theo tên. Không đụng ~/Library/Fonts, thư mục cloud hay Thùng rác thật (chốt: so ~/.Trash trước/sau)."""
 import argparse, glob, hashlib, json, os, shutil, sqlite3, subprocess, sys, time, urllib.request
 
@@ -111,6 +111,12 @@ class Run:
             files.sort(key=lambda x: x["rel"])
             return {"managed": base, "qdir": self.q, "files": [{"rel": x["rel"], "size": x["size"]} for x in files], "sig": hashlib.sha1("".join(x["rel"] + x["sha"] for x in files).encode()).hexdigest(),
                     "inodes": hashlib.sha1("".join(x["rel"] + str(x["ino"]) for x in files).encode()).hexdigest()}
+        if o == "conns":
+            p = sh(["lsof", "-nP", "-a", "-p", str(self.app.pid), "-i"]); rem = []
+            for l in p.stdout.splitlines():
+                for tok in l.split():
+                    if "->" in tok: rem.append(tok.split("->")[1])
+            return {"remotes": sorted(set(rem))}
         if o == "prep_dirs":
             ro, af = os.path.join(self.q, "ro"), os.path.join(self.q, "afile")
             if d.get("cleanup"):
@@ -137,8 +143,8 @@ class Run:
 
     # ---- chạy một pha ----
     def phase(self, ph):
-        self.px = "abcd"[ph - 1]; self.data = os.path.join(self.q, "data4" if ph == 4 else "data1"); os.makedirs(self.data, exist_ok=True)
-        if ph in (3, 4): self.mock_req("/__reset", {}); self.mock_req("/__ctl", {"offline": True})
+        self.px = "abcde"[ph - 1]; self.data = os.path.join(self.q, "data%d" % ph if ph in (4, 5) else "data1"); os.makedirs(self.data, exist_ok=True)
+        if ph in (3, 4, 5): self.mock_req("/__reset", {}); self.mock_req("/__ctl", {"offline": True})   # pha 5: khởi động offline, không cache; script đưa mock online trước khi gọi ensure
         if ph in (1, 2): self.mock_req("/__reset", {})
         js = open(os.path.join(HERE, "qa12.js")).read().replace("__PX__", self.px).replace("__PH__", str(ph))
         script = os.path.join(self.q, "qa12-p%d.js" % ph); open(script, "w").write(js)
@@ -199,7 +205,7 @@ class Run:
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--app", required=True); ap.add_argument("--q", required=True); ap.add_argument("--shots", required=True)
-    ap.add_argument("--phases", default="1,2,3,4"); ap.add_argument("--trash-dir", action="store_true", help="app hỗ trợ FONTATLAS_TRASH_DIR: chạy cả ca cập nhật/gỡ")
+    ap.add_argument("--phases", default="1,2,3,4,5"); ap.add_argument("--trash-dir", action="store_true", help="app hỗ trợ FONTATLAS_TRASH_DIR: chạy cả ca cập nhật/gỡ")
     a = ap.parse_args(); r = Run(a); r.lock()
     try:
         r.start_mock(); sweep = os.path.join(REPO, "UX/src-tauri/tests/qa/unregister_qa_fonts.swift")

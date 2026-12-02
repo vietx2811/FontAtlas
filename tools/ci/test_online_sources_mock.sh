@@ -53,6 +53,10 @@ got="$(curl -s "$B/raw/$c1/ofl/roboto/Roboto-Regular.ttf" | shasum -a 256 | cut 
 check "corrupt: sha256 khác" "$([ "$got" != "$good" ] && echo diff)" diff
 check "corrupt: họ khác không bị ảnh hưởng" "$(curl -s --globoff "$B/raw/$c1/ofl/oswald/Oswald%5Bwght%5D.ttf" | shasum -a 256 | cut -d' ' -f1)" "$(jq_ "[x['sha256'] for f in d['families'] if f['dir']=='ofl/oswald' for x in f['files']][0]" < "$T/v1.json")"
 reset; ctl '{"status":{"Roboto-Regular":503}}'; check "status 503 theo đường dẫn" "$(curl -s -o /dev/null -w '%{http_code}' "$B/raw/$c1/ofl/roboto/Roboto-Regular.ttf")" 503
+reset; ctl '{"redirect":{"Roboto-Regular.ttf":"http://192.0.2.1:9/evil.ttf"}}'
+check "redirect: 302 kèm Location do test đặt" "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$B/raw/$c1/ofl/roboto/Roboto-Regular.ttf")" "302 http://192.0.2.1:9/evil.ttf"
+check "redirect: họ khác không bị ảnh hưởng" "$(curl -s -o /dev/null -w '%{http_code}' --globoff "$B/raw/$c1/ofl/oswald/Oswald%5Bwght%5D.ttf")" 200
+check "redirect: log ghi 302" "$(curl -s "$B/__log" | jq_ "[x['status'] for x in d if 'Roboto-Regular' in x['path']][0]")" 302
 reset; ctl '{"truncate":["Roboto-Regular.ttf"]}'; curl -s -o /dev/null "$B/raw/$c1/ofl/roboto/Roboto-Regular.ttf"; check "truncate: curl báo thiếu dữ liệu (mã 18)" "$?" 18
 reset; ctl '{"offline":true}'; curl -s -o /dev/null --max-time 5 "$B/release/gf-catalog.json.gz"; rc=$?
 check "offline: không có phản hồi (kết nối đóng)" "$([ $rc -ne 0 ] && echo fail)" fail

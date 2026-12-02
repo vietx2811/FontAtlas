@@ -304,6 +304,37 @@
       await snap('p4-recovered');
     }
 
+    if (PH === 5) {
+      // ── (a) broker ensure có doc khi CHƯA có danh mục (không cache, lúc khởi động offline) → lazy refresh → fetching → downloaded
+      const st0 = await inv('gf_catalog_status', {});
+      A('L0-chưa-có-danh-mục-lúc-bắt-đầu', st0.available === false, st0);
+      await sh('mock', { reset: true, ctl: { catalogue: 'v1' } }); await sh('mocklog', { clear: true });
+      const e1 = await sh('ensure', { family: 'Playfair Display FAGF', doc: 'poster.indd', miss: true });
+      A('L1-ensure-khi-chưa-có-danh-mục-→-fetching-(làm-mới-lười)', ['fetching', 'activated'].includes(e1.status), e1);
+      await wait(async () => (await inv('gf_auto_recent', {})).some(x => x.family === 'Playfair Display FAGF'), 90000, 400);
+      const rec = await inv('gf_auto_recent', {}); const lg = await sh('mocklog', {}); const st1 = await inv('gf_catalog_status', {});
+      A('L2-tải-xong-và-bật', rec.some(x => x.family === 'Playfair Display FAGF') && st1.available, { rec, st1 });
+      A('L3-danh-mục-lấy-đúng-1-lần,-chỉ-loopback', lg.paths.filter(p => p === '/release/gf-catalog.json.gz').length === 1 && lg.paths.every(p => /^\/(release|raw)\//.test(p)), lg.paths);
+      A('L4-thư-mục-tải-sạch', (await sh('managed', { expect: ['Playfair Display FAGF'], cat: 'v1' })).rc === 0, null);
+      await inv('gf_auto_undo', { family: 'Playfair Display FAGF' }); await sleep(800);
+      // ── (b) redirect sang host lạ bị chặn
+      await sh('mock', { reset: true, ctl: { redirect: { 'Roboto-Regular.ttf': 'http://192.0.2.1:9/evil.ttf' } } }); await sh('mocklog', { clear: true });
+      const t2 = Date.now(); const pj = job(() => inv('gf_download', { family: 'Roboto FAGF', activate: false, auto: false }), 60000);
+      await sleep(600); const cn = await sh('conns', {}); const jr = await pj; const dt = Date.now() - t2; const lr = await sh('mocklog', {});
+      A('X1-redirect-sang-host-lạ:-việc-lỗi-nhanh', failedJob(jr, 'Roboto') && dt < 20000, { ms: dt, rows: jr.rows, toasts: jr.toasts });
+      A('X2-không-có-kết nối-tới-host-lạ', !cn.remotes.some(r => /192\.0\.2\.1/.test(r)), cn);
+      A('X3-không-file-dở,-họ-không-vào-thư-mục-tải', (await stateOf('Roboto FAGF')) === 'notDownloaded' && (await sh('managed', { expect: ['Playfair Display FAGF'], cat: 'v1' })).rc === 0, { n302: lr.status.filter(x => x === 302).length });
+      // ── (c) đổi thư mục khi đang tải → busy
+      await sh('mock', { reset: true, ctl: { bytes_per_sec: 20000 } });
+      const pj2 = job(() => inv('gf_download', { family: 'Open Sans FAGF', activate: false, auto: false }), 60000);
+      await sleep(1500); const f0 = await inv('gf_managed_folder', {}); let eb = null;
+      try { await inv('gf_managed_folder_change', { newPath: (await sh('fsinfo', { dir: 'managed' })).qdir + '/busy-target', moveExisting: true }); } catch (e) { eb = E(e); }
+      A('B1-đổi-thư-mục-khi-đang-tải-→-busy', !!eb && /busy/i.test(eb), eb);
+      A('B2-thư-mục-không-đổi', (await inv('gf_managed_folder', {})).path === f0.path, f0.path);
+      await inv('gf_cancel_download', { family: 'Open Sans FAGF' }); await pj2; await sh('mock', { reset: true });
+      A('B3-sau-khi-huỷ-đổi-thư-mục-được', (await (async () => { try { await inv('gf_managed_folder_change', { newPath: f0.path, moveExisting: false }); return true; } catch (e) { return E(e); } })()) === true, null);
+    }
+
     const tr = await sh('trash', { mark: 'end' });
     A('Z-không-file-nào-vào-Thùng-rác-thật', tr.new === 0, tr);
     for (const f of (await inv('gf_catalog_search', { query: { limit: 50, state: ['active'] } })).items) { try { await inv('gf_deactivate', { family: f.family }); } catch (e) {} }
