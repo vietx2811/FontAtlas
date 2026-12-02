@@ -102,7 +102,7 @@ fn is_library_location(l: &fontatlas_store::FileLocation) -> bool {
 /// Ưu tiên bản trong Library: thử các vị trí `is_library` trước; không dùng được (thiếu/đổi/lỗi) thì rơi về các vị trí còn lại.
 /// Bản Library hỏng không che mất bản gốc còn tốt.
 pub(crate) fn locate_preferring(t: &FileTarget, is_library: impl Fn(&fontatlas_store::FileLocation) -> bool) -> Located {
-    if t.locations.iter().any(|l| is_library(l)) {
+    if t.locations.iter().any(&is_library) {
         if let r @ Located::Ready(_) = locate_where(t, |l| is_library(l)) {
             return r;
         }
