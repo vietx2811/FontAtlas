@@ -1,0 +1,94 @@
+name: gf-catalog
+# Giữ danh mục Google Fonts (gf-catalog.json.gz) luôn mới: mỗi ngày dựng lại từ google/fonts và đăng vào release cố định `gf-catalog`
+# (không phải Latest, không phải bản phát hành app). App tải asset này (một lần/ngày, có cache offline).
+# - Chỉ chạy trên nhánh mặc định: chạy tay từ nhánh khác (vd int/**) không đăng gì.
+# - Chỉ GITHUB_TOKEN; quyền `contents: write` chỉ ở job publish. Token chỉ đưa vào các bước dùng `gh`, không nằm trên đĩa khi chạy cargo/gf-catalog.
+# - Clone một phần (--filter=blob:none) + checkout thưa: chỉ METADATA.pb, font và giấy phép. Có bản hiện tại thì chỉ tải font của họ đổi (tăng dần).
+# - Kiểm an toàn (tools/gf-catalog/check_catalog.py): JSON hợp lệ, schema, đường dẫn an toàn, số họ không giảm quá 2%; không đổi thì không đăng.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force_full:
+        description: 'Dựng lại toàn bộ, bỏ qua catalogue hiện tại'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: gf-catalog
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  publish:
+    name: build + publish gf-catalog
+    # schedule luôn chạy trên nhánh mặc định; chạy tay thì chỉ khi đang ở nhánh mặc định (nhánh khác: không đăng gì).
+    if: github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write   # chỉ để tạo release `gf-catalog` và ghi asset của nó
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.96.0
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: 'UX/src-tauri -> target', prefix-key: gfcat }
+      - name: Build gf-catalog
+        working-directory: UX/src-tauri
+        run: cargo build --release --locked -p fontatlas-gfonts --bin gf-catalog
+
+      - name: Catalogue hiện tại (asset của release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_FULL: ${{ inputs.force_full }}
+        run: |
+          mkdir -p work/prev
+          if [ "$FORCE_FULL" = true ]; then echo "force_full: bỏ qua catalogue hiện tại"
+          elif gh release download gf-catalog --repo "$GITHUB_REPOSITORY" --pattern gf-catalog.json.gz --dir work/prev; then echo "đã có catalogue hiện tại"
+          else echo "chưa có catalogue hiện tại: dựng đủ"; fi
+
+      - name: Clone google/fonts (một phần, không blob)
+        run: git clone --filter=blob:none --no-checkout --quiet https://github.com/google/fonts.git work/fonts
+
+      - name: Checkout thưa
+        id: prep
+        run: |
+          # Chế độ tăng dần cần bin gf-catalog hỗ trợ --previous; chưa có thì làm đủ.
+          if ! ./UX/src-tauri/target/release/gf-catalog --help 2>&1 | grep -q -- '--previous'; then echo "::notice::gf-catalog chưa có --previous: dựng đủ"; export FORCE_FULL=1; fi
+          prev=""; [ -f work/prev/gf-catalog.json.gz ] && prev=work/prev/gf-catalog.json.gz
+          bash tools/gf-catalog/prepare_checkout.sh work/fonts $prev
+
+      - name: Dựng catalogue
+        env:
+          MODE: ${{ steps.prep.outputs.mode }}
+          HEAD_SHA: ${{ steps.prep.outputs.head }}
+        run: |
+          args=(--repo work/fonts --out work/gf-catalog.json.gz --commit "$HEAD_SHA" --strict)
+          [ "$MODE" = incremental ] && args+=(--previous work/prev/gf-catalog.json.gz)
+          ./UX/src-tauri/target/release/gf-catalog "${args[@]}"
+
+      - name: Kiểm an toàn
+        id: check
+        run: |
+          prev=(); [ -f work/prev/gf-catalog.json.gz ] && prev=(--previous work/prev/gf-catalog.json.gz)
+          rc=0; python3 tools/gf-catalog/check_catalog.py work/gf-catalog.json.gz ${prev[@]+"${prev[@]}"} --max-drop 0.02 | tee work/check.txt || rc=${PIPESTATUS[0]}
+          { echo '### gf-catalog'; echo; echo '```'; cat work/check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          case "$rc" in
+            0) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            3) echo "publish=false" >> "$GITHUB_OUTPUT"; echo "không đổi: không đăng" ;;
+            *) echo "::error::catalogue mới không đạt kiểm an toàn (xem tóm tắt): KHÔNG đăng"; exit 1 ;;
+          esac
+
+      - name: Đăng lên release gf-catalog
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/gf-catalog/publish.sh work/gf-catalog.json.gz
