@@ -94,9 +94,9 @@ pub(crate) fn locate(t: &FileTarget) -> Located {
     locate_preferring(t, is_library_location)
 }
 
-/// Vị trí này là bản chép trong Library? TODO: đổi thành `l.in_library` khi 02 giao `FileLocation.in_library` (M1).
-fn is_library_location(_l: &fontatlas_store::FileLocation) -> bool {
-    false
+/// Vị trí này là bản chép trong Library (cột `in_library` của 02).
+fn is_library_location(l: &fontatlas_store::FileLocation) -> bool {
+    l.in_library
 }
 
 /// Ưu tiên bản trong Library: thử các vị trí `is_library` trước; không dùng được (thiếu/đổi/lỗi) thì rơi về các vị trí còn lại.
@@ -118,7 +118,7 @@ mod prefer_library_tests {
     fn target(bytes: &[u8], locs: Vec<PathBuf>) -> FileTarget {
         FileTarget {
             hash: *blake3::hash(bytes).as_bytes(),
-            locations: locs.into_iter().map(|path| FileLocation { path, missing: false }).collect(),
+            locations: locs.into_iter().map(|path| FileLocation { path, missing: false, in_library: false }).collect(),
             faces: vec![],
         }
     }
