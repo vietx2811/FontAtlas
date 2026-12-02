@@ -41,7 +41,7 @@ describe('Pair from peek (2d)', () => {
     expect(c.settings).toMatchObject({ vi: true, mode: 'safe' });
   });
 
-  it('is idempotent: opening twice neither duplicates the Case nor the font', async () => {
+  it('is idempotent: opening twice neither duplicates the Pairing nor the font', async () => {
     const api = createMockApi();
     const detail = await detailOf(api, 'Playfair Display');
     render(<PairTab api={api} detail={detail} css={{}} />); await settle();
@@ -123,7 +123,7 @@ describe('PairingDesk', () => {
     expect((await api.getCase(res.case.id)).combos[0].roles).toContain('label');
   });
 
-  it('G3: remove a role (font stays in the Case) and Undo brings back the role, its font and its position; reorder and rename work', async () => {
+  it('G3: remove a role (font stays in the Pairing) and Undo brings back the role, its font and its position; reorder and rename work', async () => {
     const { api, res } = await seeded();
     await api.addComboRole(res.comboId, 'caption'); await api.addComboRole(res.comboId, 'Tagline');
     await mount(api, res);
@@ -250,7 +250,7 @@ describe('PairingDesk', () => {
     expect(screen.getByTestId('pick-empty').textContent).toMatch(/Chưa có font nào được xem/);
   });
 
-  it('G5: Similar needs a font in the role (disabled otherwise); Pinned lists Case fonts; pin and unpin toggle with the in-use guard', async () => {
+  it('G5: Similar needs a font in the role (disabled otherwise); Pinned lists Pairing fonts; pin and unpin toggle with the in-use guard', async () => {
     const { api, res, desk } = await pickMount('body');
     expect(screen.getByTestId('pick-src-sim').getAttribute('aria-disabled')).toBe('true');
     fireEvent.keyDown(desk, { key: '3' }); await settle(); expect(checked()).toEqual(['role']); // phím của nguồn mờ bị bỏ qua
@@ -292,7 +292,7 @@ describe('PairingDesk', () => {
     expect(screen.queryByTestId('pick-clear')).toBeNull(); expect((screen.getByTestId('pick-vi') as HTMLInputElement).checked).toBe(false);
   });
 
-  it('thiếu tiếng Việt: Case bật "Đủ tiếng Việt" → nhãn Yếu có tooltip nêu lý do; tắt → chỉ dấu "!" + tooltip', async () => {
+  it('thiếu tiếng Việt: Pairing bật "Đủ tiếng Việt" → nhãn Yếu có tooltip nêu lý do; tắt → chỉ dấu "!" + tooltip', async () => {
     const { api, desk } = await pickMount('body');
     const real = api.suggestPartners.bind(api);
     vi.spyOn(api, 'suggestPartners').mockImplementation(async (...a) => {
@@ -391,17 +391,17 @@ describe('PairingDesk', () => {
     expect(useUiStore.getState().desk).toBeNull();
   });
 
-  it('Bật tất cả: activates the Case fonts through the normal flow, and says missing fonts were skipped (not as failures)', async () => {
+  it('Bật tất cả: activates the Pairing fonts through the normal flow, and says missing fonts were skipped (not as failures)', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     const missing = { hashHex: 'ff'.repeat(16), faceIndex: 0 };
     const real = api.activationActivateCase;
     const spyCase = vi.spyOn(api, 'activationActivateCase').mockImplementation(async (id, o) => { const r = await real.call(api, id, o); return { ...r, skippedMissing: [missing, missing] }; });
     fireEvent.click(screen.getByTestId('desk-activate-all')); await settle();
     expect(spyCase).toHaveBeenCalledWith(res.case.id);
-    expect(useNoticeStore.getState().notices.map(n => n.text).join(' ')).toMatch(/2 font của Case này đang thiếu/);
+    expect(useNoticeStore.getState().notices.map(n => n.text).join(' ')).toMatch(/2 font của Pairing này đang thiếu/);
     expect(useNoticeStore.getState().notices.some(n => n.kind === 'error')).toBe(false);
   });
-  it('Bật tất cả: a conflict in the Case goes to the shared conflict queue (not a private dialog); an API error is reported', async () => {
+  it('Bật tất cả: a conflict in the Pairing goes to the shared conflict queue (not a private dialog); an API error is reported', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     const row = (await rows(api))[0];
     vi.spyOn(api, 'activationActivateCase').mockResolvedValueOnce({ skippedMissing: [], report: { changed: 0, failed: 0, needsConfirmation: 1, results: [{ hashHex: row.hashHex, requestedFaces: [0], outcome: { kind: 'needs_confirmation', conflicts: [{ kind: 'name_clash', family: row.family, otherPath: '/x/y.otf', otherHashHex: 'ab'.repeat(16), otherVersion: '1', otherOwner: 'right_font' } as never] } } as never] } as never });
@@ -412,7 +412,7 @@ describe('PairingDesk', () => {
     fireEvent.click(screen.getByTestId('desk-activate-all')); await settle();
     expect(useNoticeStore.getState().notices.some(n => n.kind === 'error' && /engine down/.test(n.text))).toBe(true);
   });
-  it('Tắt cả Case: chỉ gỡ lý do của Case; font còn lý do khác vẫn bật và được báo bằng NoteMark', async () => {
+  it('Tắt cả Pairing: chỉ gỡ lý do của Pairing; font còn lý do khác vẫn bật và được báo bằng NoteMark', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     const spy = vi.spyOn(api, 'activationDeactivateCase');
     const first = (await api.getCase(res.case.id)).faces[0].key;
@@ -427,7 +427,7 @@ describe('PairingDesk', () => {
     expect(still?.reasons.some(r => r.kind === 'case')).toBe(false);
     expect(still?.reasons.some(r => r.kind === 'manual')).toBe(true);
   });
-  it('Tắt cả Case: không còn lý do nào khác thì không có ghi chú; lỗi API được báo', async () => {
+  it('Tắt cả Pairing: không còn lý do nào khác thì không có ghi chú; lỗi API được báo', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     await api.activationActivateCase(res.case.id); await settle();
     fireEvent.click(screen.getByTestId('desk-deactivate-all')); await settle();

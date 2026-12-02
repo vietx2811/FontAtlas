@@ -24,7 +24,7 @@ describe('startActivationSync', () => {
     expect(useUiStore.getState().active.size).toBe(1); // đã huỷ đăng ký
   });
 
-  it('tells the user when a project change switched fonts off, and when the OS refused', async () => {
+  it('tells the user when a Font List change switched fonts off, and when the OS refused', async () => {
     const api = createMockApi();
     const [a, b] = (await api.queryFaces({ limit: 2 })).items;
     const col = await api.createCollection('Menu', null);
@@ -33,7 +33,7 @@ describe('startActivationSync', () => {
     await startActivationSync(api);
     await api.removeFromCollection(col.id, [key(a)]);
     await settle();
-    expect(useNoticeStore.getState().notices.map(n => n.text)).toEqual(['Đã tự tắt 1 font vì đã rời khỏi dự án.']);
+    expect(useNoticeStore.getState().notices.map(n => n.text)).toEqual(['Đã tự tắt 1 font vì đã rời khỏi Font List.']);
     (api as unknown as { failNextAutoDeactivate: Set<string> }).failNextAutoDeactivate.add(b.hashHex);
     await api.deleteCollection(col.id);
     await settle();

@@ -48,7 +48,7 @@ export function projectEntries(rows: readonly FaceRow[], ctx: Pick<FaceMenuCtx, 
     : collections.map(c => ({ id: `col-${c.id}`, label: c.name, hint: String(c.itemCount), disabled: c.id === here, reason: t('faces.hereReason'), onSelect: () => actions.addToProject(rows, c.id, c.name) }));
   const addCase = actions.addToCase;
   const caseList: MenuEntry[] = addCase && ctx.cases && ctx.cases.length
-    ? [{ type: 'sep' as const, id: 'sep-case' }, { type: 'label' as const, id: 'lbl-case', text: 'Case' }, ...ctx.cases.map(c => ({ id: `case-${c.id}`, label: c.name, hint: String(c.faceCount), onSelect: () => addCase(rows, c.id, c.name) }))]
+    ? [{ type: 'sep' as const, id: 'sep-case' }, { type: 'label' as const, id: 'lbl-case', text: 'Pairing' }, ...ctx.cases.map(c => ({ id: `case-${c.id}`, label: c.name, hint: String(c.faceCount), onSelect: () => addCase(rows, c.id, c.name) }))]
     : [];
   return [...list, ...(list.length ? [{ type: 'sep' as const, id: 'sep-new' }] : []), { id: 'new-project', label: t('faces.newProject'), onSelect: () => actions.newProject(rows) }, ...caseList];
 }

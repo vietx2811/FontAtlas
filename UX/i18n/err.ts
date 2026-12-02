@@ -23,7 +23,7 @@ export const ERR_I18N = {
   'err.role_unknown': 'Vai này chưa nhận ra; hãy chọn hồ sơ vai gần nhất.',
   'err.source_unknown': 'Nguồn gợi ý không hợp lệ.',
   'err.anchor_required': 'Nguồn này cần một font đang chọn.',
-  'err.case_required': 'Cần chọn một Case.',
+  'err.case_required': 'Cần chọn một Pairing.',
   'err.roles_invalid': 'Combo cần từ 1 đến 6 vai.',
   'err.locked_role_unknown': 'Font khoá thuộc một vai không có trong combo.',
   'err.locked_duplicate': 'Một font không thể giữ hai vai trong cùng combo.',

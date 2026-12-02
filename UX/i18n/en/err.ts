@@ -24,7 +24,7 @@ export const EN_ERR: Record<keyof typeof ERR_I18N, string> = {
   'err.role_unknown': 'That role isn’t recognised; pick the closest role profile.',
   'err.source_unknown': 'That suggestion source isn’t valid.',
   'err.anchor_required': 'This source needs a selected font.',
-  'err.case_required': 'Pick a Case first.',
+  'err.case_required': 'Pick a Pairing first.',
   'err.roles_invalid': 'A combo needs 1 to 6 roles.',
   'err.locked_role_unknown': 'A locked font belongs to a role that isn’t in the combo.',
   'err.locked_duplicate': 'One font can’t hold two roles in the same combo.',

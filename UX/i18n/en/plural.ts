@@ -5,7 +5,7 @@ export const EN_ONE: Record<string, string> = {
   'lib.drop.files': 'Copying {n} font into the Library',
   'lib.drop.alreadyIn': '{n} font is already in the Library',
   'lib.copy.queued': 'Queued {n} font to copy into the Library (see the Tasks tray)',
-  'desk.deactivateAll.kept': '{n} font stays active for another reason (manual, from a Project, or per app).',
+  'desk.deactivateAll.kept': '{n} font stays active for another reason (manual, from a Font List, or per app).',
   'app.count': '{n} app selected',
   'act.busy': '{n} font busy, will retry',
   'faces.nFonts': '{n} font',
@@ -30,7 +30,7 @@ export const EN_ONE: Record<string, string> = {
   'strip.viMissing': 'Missing {n} Vietnamese character',
   'compare.viMissing': 'Missing {n} character',
 
-  'act.held.title': 'This font is held by {n} project',
+  'act.held.title': 'This font is held by {n} Font List',
   'sim.styles': '{n} style',
   'dd.count': '{n} style',
   'set.src.meta': '{n} font · {state}',

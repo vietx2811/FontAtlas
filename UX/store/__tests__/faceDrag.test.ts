@@ -102,7 +102,7 @@ describe('G1 dropFacesIntoCollection', () => {
   });
 });
 
-describe('G1 thả vào Case', () => {
+describe('G1 thả vào Pairing', () => {
   beforeEach(() => useNoticeStore.setState({ notices: [] }));
   it('targetAt nhận data-drop-case', () => {
     document.body.innerHTML = '<div data-drop-case="4" data-drop-name="Poster"></div>';
@@ -116,14 +116,14 @@ describe('G1 thả vào Case', () => {
     expect(at('a')).toEqual({ kind: 'active', id: 0, name: 'Đang bật', valid: true });
     expect(at('t')).toEqual({ kind: 'tag', id: 9, name: 'Logo', valid: true });
   });
-  it('thêm vào Case chỉ phần chưa có; Hoàn tác chỉ gỡ phần vừa thêm', async () => {
+  it('thêm vào Pairing chỉ phần chưa có; Hoàn tác chỉ gỡ phần vừa thêm', async () => {
     const api = createMockApi(); const [a, b] = await rowsOf(api);
     const res = await api.openCaseFromPeek({ face: { hashHex: a.hashHex, faceIndex: a.faceIndex }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
     await dropFacesInto(api, [a, b], { kind: 'case', id: res.case.id, name: res.case.name });
     const inCase = async () => (await api.getCase(res.case.id)).faces.map(f => `${f.key.hashHex}:${f.key.faceIndex}`).sort();
     expect(await inCase()).toEqual([`${a.hashHex}:${a.faceIndex}`, `${b.hashHex}:${b.faceIndex}`].sort());
     const n = useNoticeStore.getState().notices.at(-1)!;
-    expect(n.text).toMatch(/vào «?Case /);
+    expect(n.text).toMatch(/vào «?Pairing /);
     n.action!.run(); await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
     expect(await inCase()).toEqual([`${a.hashHex}:${a.faceIndex}`]);
   });

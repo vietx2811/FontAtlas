@@ -41,7 +41,7 @@ describe('B5 — Mở cùng app', () => {
     expect(await api.caseApps(caseId)).toEqual([]);
   });
 
-  it('app đích đã đóng (sự kiện tắt của chính Case đó): toast "đã bật" biến mất, kể cả khi lần tắt không đổi gì; Case khác thì giữ', async () => {
+  it('app đích đã đóng (sự kiện tắt của chính Pairing đó): toast "đã bật" biến mất, kể cả khi lần tắt không đổi gì; Pairing khác thì giữ', async () => {
     const api = createMockApi();
     await appSetNotice(api, { caseId: 77, kind: 'on', changed: 3, conflicts: 0, failed: 0 });
     await appSetNotice(api, { caseId: 88, kind: 'on', changed: 2, conflicts: 0, failed: 0 });
@@ -49,7 +49,7 @@ describe('B5 — Mở cùng app', () => {
     await appSetNotice(api, { caseId: 77, kind: 'off', changed: 0, conflicts: 0, failed: 0 });
     expect(useNoticeStore.getState().notices.map(n => n.key)).toEqual(['app:88']);
     await appSetNotice(api, { caseId: 88, kind: 'off', changed: 2, conflicts: 0, failed: 0 });
-    expect(useNoticeStore.getState().notices.map(n => n.text)).toEqual(['Đã tắt 2 font của Case «#88»']); // toast "bật" được thay bằng "tắt"
+    expect(useNoticeStore.getState().notices.map(n => n.text)).toEqual(['Đã tắt 2 font của Pairing «#88»']); // toast "bật" được thay bằng "tắt"
   });
 
   it('toast appSet: nói số font, xung đột/lỗi thành thông báo lỗi, không có gì đổi thì im lặng', async () => {
@@ -57,12 +57,12 @@ describe('B5 — Mở cùng app', () => {
     await appSetNotice(api, { caseId: 77, kind: 'on', changed: 0, conflicts: 0, failed: 0 });
     expect(useNoticeStore.getState().notices).toHaveLength(0);
     await appSetNotice(api, { caseId: 77, kind: 'on', changed: 12, conflicts: 0, failed: 0 });
-    expect(useNoticeStore.getState().notices.at(-1)).toMatchObject({ kind: 'info' }); expect(useNoticeStore.getState().notices.at(-1)!.text).toBe('Đã bật 12 font cho Case «#77»'); expect(useNoticeStore.getState().notices.at(-1)!.detail).toMatch(/App gắn với Case vừa mở.*khởi động lại/); // câu chính ngắn, chi tiết ở NoteMark
+    expect(useNoticeStore.getState().notices.at(-1)).toMatchObject({ kind: 'info' }); expect(useNoticeStore.getState().notices.at(-1)!.text).toBe('Đã bật 12 font cho Pairing «#77»'); expect(useNoticeStore.getState().notices.at(-1)!.detail).toMatch(/App gắn với Pairing vừa mở.*khởi động lại/); // câu chính ngắn, chi tiết ở NoteMark
     await appSetNotice(api, { caseId: 77, kind: 'off', changed: 3, conflicts: 2, failed: 1 });
     const n = useNoticeStore.getState().notices.at(-1)!; expect(n.kind).toBe('error'); expect(n.text).toMatch(/Đã tắt 3 font/); expect(n.text).toMatch(/2 font trùng tên/); expect(n.text).toMatch(/1 font không bật được/);
   });
 
-  it('toast bật: có nút Cài đặt… mở hộp thoại của đúng Case; toast tắt: nút Bật lại bật cả Case', async () => {
+  it('toast bật: có nút Cài đặt… mở hộp thoại của đúng Pairing; toast tắt: nút Bật lại bật cả Pairing', async () => {
     const api = createMockApi(); const id = (await api.createCase('Khách Y')).id;
     await appSetNotice(api, { caseId: id, kind: 'on', changed: 5, conflicts: 0, failed: 0 });
     const on = useNoticeStore.getState().notices.at(-1)!; expect(on.action?.label).toBe('Tắt lần này'); expect(on.action2?.label).toBe('Cài đặt…');
