@@ -197,3 +197,25 @@ fn auto_sync_copies_new_fonts_after_a_scan_and_turning_it_on_copies_what_is_miss
     library_ops::set_auto_sync(&st, sid, false).unwrap();
     assert!(!sources::list_sources(&st).unwrap().iter().any(|s| s.id == sid && s.auto_sync == Some(true)));
 }
+
+#[test]
+fn face_detail_lists_locations_with_the_library_copy_first_and_duplicates_flag_it() {
+    use app_lib::dto::analysis::LangDto;
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    library_ops::sync(&st, sid).unwrap();
+    wait("chép", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    let page = library::query_faces(&st, &FaceQueryDto::default()).unwrap();
+    let key = app_lib::dto::library::FaceKeyDto { hash_hex: hex(&h), face_index: 0 };
+    let det = app_lib::services::analysis::get_face(&st, &key, LangDto::Vi).unwrap();
+    let locs = det.locations.expect("có danh sách vị trí");
+    assert_eq!(locs.len(), 2);
+    assert!(locs[0].is_library && locs[0].path.contains("data/Library/") && !locs[1].is_library && !locs[1].missing);
+    assert_eq!(page.items.len(), 1);
+    // cùng nội dung ở hai nơi = nhóm same_file; thành viên Library được đánh dấu
+    let g = app_lib::services::duplicates::duplicate_groups(&st, &FaceQueryDto::default()).unwrap();
+    let same: Vec<_> = g.iter().filter(|x| format!("{:?}", x.kind) == "SameFile").collect();
+    assert_eq!(same.len(), 1);
+    let flags: Vec<Option<bool>> = same[0].faces.iter().map(|m| m.in_library).collect();
+    assert!(flags.contains(&Some(true)) && flags.contains(&Some(false)), "{flags:?}");
+}
