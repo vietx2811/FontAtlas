@@ -17,12 +17,12 @@ mod service;
 mod types;
 mod windows;
 
-pub use engine::{ActivationEngine, Scope};
+pub use engine::{ActivationEngine, RegisteredFont, Scope};
 pub use fake::FakeEngine;
 #[cfg(target_os = "macos")]
 pub use mac::MacCoreTextEngine;
 pub use paths::{in_protected_font_dir, is_variable_font, replace_tier, CLOUD_DOWNLOAD_TIMEOUT, EnsureLocalError, FileProbe, canonical_path, classify_owner, ensure_local, ensure_local_holding, ensure_local_holding_cancellable, probe_file};
-pub use adobe::{find_on_adobe_url, is_adobe_managed, MANAGED_BY_ADOBE};
+pub use adobe::{find_on_adobe_url, list_adobe_fonts, is_adobe_managed, MANAGED_BY_ADOBE};
 pub use online::{
     activate_fetched, resolve_missing, LocalIndex, MissingFont, OnlineError, OnlineFace, OnlineFamily, OnlineResolution, OnlineSource, ResolveOptions,
 };

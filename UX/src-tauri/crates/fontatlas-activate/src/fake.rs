@@ -214,6 +214,30 @@ impl ActivationEngine for FakeEngine {
         Ok(st.regs.iter().map(|(p, _)| p.clone()).chain(st.system.iter().map(|(_, p)| p.clone())).collect())
     }
 
+    fn registered_fonts_where(&self, want: &dyn Fn(&Path) -> bool) -> Result<Vec<crate::engine::RegisteredFont>, EngineError> {
+        let st = self.st();
+        let split = |ps: &str| match ps.split_once('-') {
+            Some((f, s)) => (f.to_string(), s.to_string()),
+            None => (ps.to_string(), "Regular".to_string()),
+        };
+        let mut out: Vec<crate::engine::RegisteredFont> = vec![];
+        for (ps, path) in &st.system {
+            if want(path) {
+                let (family, style) = split(ps);
+                out.push(crate::engine::RegisteredFont { postscript_name: ps.clone(), family, style, path: path.clone() });
+            }
+        }
+        for (path, _) in &st.regs {
+            if want(path) {
+                for ps in st.names.get(path).into_iter().flatten() {
+                    let (family, style) = split(ps);
+                    out.push(crate::engine::RegisteredFont { postscript_name: ps.clone(), family, style, path: path.clone() });
+                }
+            }
+        }
+        Ok(out)
+    }
+
     fn providers(&self, postscript_name: &str) -> Result<Vec<PathBuf>, EngineError> {
         let st = self.st();
         let mut out: Vec<PathBuf> =

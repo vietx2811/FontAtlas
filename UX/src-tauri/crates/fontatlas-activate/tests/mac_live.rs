@@ -225,3 +225,46 @@ fn live_duplicate_ps_name_is_flagged() {
         o => panic!("{o:?}"),
     }
 }
+
+#[test]
+fn mac_adobe_listing_ignores_non_adobe_system_fonts() {
+    // Chỉ đọc: máy không có Adobe CC thì rỗng; có thì mọi mục phải nằm dưới .../Adobe/CoreSync/plugins/livetype. Không đọc file nào.
+    for f in fontatlas_activate::list_adobe_fonts(&MacCoreTextEngine).unwrap() {
+        assert!(fontatlas_activate::is_adobe_managed(&f.path), "{}", f.path.display());
+        assert!(!f.postscript_name.is_empty());
+    }
+}
+
+#[test]
+#[ignore = "live CoreText: chạy khi người dùng đồng ý"]
+fn live_adobe_listing_finds_registered_font_under_fake_livetype() {
+    // Cần FONTATLAS_LIVE_ACTIVATION=1. Mặc định dùng fixture Libre Baskerville; nếu máy đã có font đó thì đặt FONTATLAS_LIVE_FONT_FILE
+    // + FONTATLAS_LIVE_FONT_PS trỏ tới một font thử có PostScript name chưa có trên máy (vd FAProbe*).
+    if std::env::var("FONTATLAS_LIVE_ACTIVATION").as_deref() != Ok("1") {
+        eprintln!("bỏ qua: cần FONTATLAS_LIVE_ACTIVATION=1");
+        return;
+    }
+    let (src, ps) = match (std::env::var("FONTATLAS_LIVE_FONT_FILE"), std::env::var("FONTATLAS_LIVE_FONT_PS")) {
+        (Ok(f), Ok(p)) => (PathBuf::from(f), p),
+        _ => (fixture(), FIXTURE_PS.to_string()),
+    };
+    let e = MacCoreTextEngine;
+    if e.available_postscript_names().unwrap().contains(&ps) {
+        eprintln!("bỏ qua: {ps} đã có trên máy — không đụng font thật của người dùng");
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("Adobe/CoreSync/plugins/livetype/r");
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("123.ttf");
+    std::fs::copy(&src, &p).unwrap();
+    let p = std::fs::canonicalize(&p).unwrap();
+    e.register(&p, Scope::Session).unwrap();
+    let _g = LiveGuard { engine: &e, path: p.clone(), scope: Scope::Session };
+    let got = fontatlas_activate::list_adobe_fonts(&e).unwrap();
+    let f = got.iter().find(|f| f.postscript_name == ps).expect("font đăng ký dưới livetype giả phải được liệt kê");
+    assert!(!f.family.is_empty() && !f.style.is_empty(), "{f:?}");
+    assert_eq!(std::fs::canonicalize(&f.path).unwrap(), p, "đường dẫn chỉ để nhận diện (có thể là /var thay vì /private/var)");
+    e.unregister(&p, Scope::Session).unwrap();
+    assert!(!fontatlas_activate::list_adobe_fonts(&e).unwrap().iter().any(|f| f.postscript_name == ps));
+}
