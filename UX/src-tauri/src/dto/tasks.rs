@@ -13,6 +13,8 @@ pub enum TaskKind {
     Analyze,
     Embed,
     CloudDownload,
+    /// Tải font từ Google Fonts (Online Sources).
+    OnlineDownload,
     Activation,
     ResolveDuplicates,
     Export,

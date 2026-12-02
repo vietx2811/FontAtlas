@@ -136,6 +136,8 @@ pub struct AppState {
     pub cloud_watch: crate::services::cloud_watch::CloudWatch,
     pub app_sets: crate::services::app_sets::AppSets,
     pub ai: crate::services::ai_connect::AiConnect,
+    /// Online Sources (Google Fonts): danh mục trong bộ nhớ, các lần tải đang chạy.
+    pub gf: crate::services::gf::GfState,
     pub index: IndexSlot,
     pub rebuild: RebuildState,
     pub deps: Deps,
@@ -183,6 +185,7 @@ impl AppState {
             cloud_watch: Default::default(),
             app_sets: Default::default(),
             ai: Default::default(),
+            gf: Default::default(),
             index: RwLock::new(None),
             rebuild: RebuildState::default(),
             deps,

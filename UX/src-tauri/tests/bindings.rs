@@ -521,6 +521,8 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                 ai_mcp_read: true,
                 ai_mcp_cases: false,
                 ai_mcp_open_only: false,
+                online_sources_enabled: true,
+                gf_managed_dir: String::new(),
             }),
         ),
         ("ui_state", v(&UiStateDto::default())),

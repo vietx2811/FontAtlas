@@ -9,7 +9,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { Icon, type IconName } from './icons';
 import './taskTray.css';
 
-const KIND_ICON: Record<TaskDto['kind'], IconName> = { scan: 'folder', analyze: 'sliders', embed: 'similar', cloudDownload: 'cloud', activation: 'power', resolveDuplicates: 'copy', export: 'download', other: 'more' };
+const KIND_ICON: Record<TaskDto['kind'], IconName> = { scan: 'folder', analyze: 'sliders', embed: 'similar', cloudDownload: 'cloud', onlineDownload: 'cloud', activation: 'power', resolveDuplicates: 'copy', export: 'download', other: 'more' };
 const kindLabel = (k: TaskDto['kind']): string => t(`task.kind.${k}` as I18nKey);
 
 function Ring({ value }: { value: number | null }): React.JSX.Element {
