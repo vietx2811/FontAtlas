@@ -39,7 +39,7 @@ describe('gfPreview (xem trước lười)', () => {
   it('không xin lại họ đã xong; lỗi tải thì đánh dấu failed, không ném', async () => {
     const q = createPreviewStore({ load: async f => { if (f === 'Lato') throw new Error('x'); } });
     const api = createMockApi();
-    const spy = vi.spyOn(api, 'gfPreview');
+    const spy = vi.spyOn(api, 'gfPreviewFetch');
     q.request(api, 'Roboto'); q.request(api, 'Lato');
     await new Promise(r => setTimeout(r, 30));
     q.request(api, 'Roboto');

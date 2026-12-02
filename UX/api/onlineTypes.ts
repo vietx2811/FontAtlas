@@ -1,55 +1,60 @@
-// Online Sources (Google Fonts + Adobe Fonts, chỉ đọc). Kiểu TẠM do 05 viết theo spec 2026-12-02-online-sources-design.md;
-// khi 02 chốt command thì thay bằng kiểu ts-rs trong UX/bindings (giữ nguyên tên trường nếu được).
+// Online Sources (Google Fonts + Adobe Fonts, chỉ đọc). Hợp đồng do 02 đề xuất (2026-12-02), camelCase; khi 02 xuất bindings ts-rs
+// thì thay file này bằng kiểu sinh ra (giữ nguyên tên trường).
 
 export type GfCategoryDto = 'sans-serif' | 'serif' | 'display' | 'handwriting' | 'monospace';
-/** Trạng thái một họ Google Fonts: chưa tải / đã tải (chưa bật) / đang bật / có bản mới (đã tải). */
-export type GfStateDto = 'remote' | 'downloaded' | 'active' | 'update';
-export type GfLicenseDto = 'OFL' | 'Apache' | 'UFL';
+/** Trạng thái một họ Google Fonts. */
+export type GfStateDto = 'notDownloaded' | 'downloaded' | 'active' | 'updateAvailable';
 
 export type GfFamilyDto = {
   family: string;
   category: GfCategoryDto;
-  license: GfLicenseDto;
   designers: string[];
+  /** 'OFL' | 'Apache' | 'UFL' (chuỗi từ kho). */
+  license: string;
   /** Mã trục, vd 'wght', 'wdth'. Rỗng = font tĩnh. */
   axes: string[];
-  vietnamese: boolean;
-  styles: number;
+  /** Có 'vietnamese' nếu đủ ký tự tiếng Việt. */
+  subsets: string[];
+  styleCount: number;
   state: GfStateDto;
-  /** Có bản cùng họ trong Thư mục máy (khớp PostScript + version): kích hoạt dùng bản local. */
-  local: boolean;
+  /** Có bản cùng họ trong Thư mục máy (PostScript + version): kích hoạt dùng bản local. */
+  localCopy: boolean;
 };
 
-export type GfQueryDto = {
-  search?: string;
-  categories?: GfCategoryDto[];
+export type GfSearchDto = {
+  query?: string;
+  category?: GfCategoryDto;
+  subsets?: string[];
+  vietnamese?: boolean;
   /** Trục bắt buộc có (AND). */
   axes?: string[];
-  vietnamese?: boolean;
-  states?: GfStateDto[];
-  sort?: 'name' | 'popular' | 'recent';
+  license?: string;
+  state?: GfStateDto;
   offset: number;
   limit: number;
 };
-export type GfPageDto = { total: number; offset: number; rows: GfFamilyDto[] };
+export type GfSearchPageDto = { total: number; items: GfFamilyDto[] };
 
-export type OnlineStatusDto = {
-  /** Công tắc "Dùng nguồn trực tuyến". Tắt = không gọi mạng. */
-  enabled: boolean;
-  /** Thư mục tải về (kho nội bộ). */
-  managedDir: string;
-  catalogFamilies: number;
-  /** Epoch ms lần lấy danh mục gần nhất; null = chưa có (offline lần đầu). */
-  catalogAt: number | null;
+export type GfCatalogStatusDto = {
+  /** Có danh mục dùng được (đã lấy hoặc còn bản lưu). */
+  available: boolean;
+  repoCommit: string | null;
+  /** Epoch ms lần lấy gần nhất; null = chưa từng. */
+  fetchedAt: number | null;
+  familyCount: number;
   offline: boolean;
-  /** Số họ đã tải có bản mới. */
-  updates: number;
-  downloaded: number;
+  /** Công tắc `online_sources_enabled`. Tắt = không gọi mạng. */
+  enabled: boolean;
 };
+
+export type GfStyleDto = { name: string; weight: number; italic: boolean };
+export type GfProvenanceDto = { repoCommit: string; url: string; sha256: string; date: number };
+export type GfDetailDto = { family: string; styles: GfStyleDto[]; provenance: GfProvenanceDto | null };
+
+export type GfPreviewDto = { family: string; /** URL nạp được bằng FontFace (đã đổi từ đường dẫn cache). */ url: string };
+export type GfRemoveDto = { trashed: number; undoToken: string };
+export type GfUpdateDto = { family: string; fromCommit: string; toCommit: string };
+export type GfFolderDto = { path: string; writable: boolean; sizeBytes: number };
 
 /** Một họ Adobe Fonts mà Creative Cloud đã bật (chỉ siêu dữ liệu). */
 export type AdobeFamilyDto = { family: string; styles: number };
-
-export type OnlineJobDto = { jobId: string; family: string; kind: 'download' | 'update' };
-export type GfRemoveDto = { family: string; trashed: number; undoToken: string };
-export type GfMoveDirDto = { dir: string; moved: number };

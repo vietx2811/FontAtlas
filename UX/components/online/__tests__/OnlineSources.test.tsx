@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); setLocale('vi'); });
 describe('Google Fonts (Nguồn trực tuyến)', () => {
   it('liệt kê cả kho nhưng chỉ dựng hàng đang hiện; xem trước chỉ xin cho thẻ đang dựng, tối đa 4 cùng lúc', async () => {
     const api = createMockApi();
-    const spy = vi.spyOn(api, 'gfPreview');
+    const spy = vi.spyOn(api, 'gfPreviewFetch');
     await mountGf(api);
     expect(screen.getByTestId('gf-count').textContent).toBe(`${N()} họ`);
     expect(screen.getAllByTestId('gf-card').length).toBeLessThan(60);
@@ -83,12 +83,12 @@ describe('Google Fonts (Nguồn trực tuyến)', () => {
     fireEvent.click(within(card()).getByTestId('gf-more'));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Gỡ bản tải/ }));
     fireEvent.click(await screen.findByTestId('gf-rm-confirm'));
-    await waitFor(() => expect(card().dataset.state).toBe('remote'));
+    await waitFor(() => expect(card().dataset.state).toBe('notDownloaded'));
     const n = useNoticeStore.getState().notices.find(x => x.key === 'gf-rm:Alba Condensed')!;
     expect(n.action?.label).toBe('Hoàn tác');
     await act(async () => { n.action!.run(); });
     await waitFor(() => expect(card().dataset.state).toBe('downloaded'));
-    expect((await api.onlineStatus()).downloaded).toBe(1);
+    expect((await api.gfManagedFolder()).sizeBytes).toBeGreaterThan(0);
   });
 
   it('ngoại tuyến: dấu "Ngoại tuyến" có tooltip, vẫn liệt kê danh mục đã lưu', async () => {
@@ -99,7 +99,7 @@ describe('Google Fonts (Nguồn trực tuyến)', () => {
 
   it('danh mục hỏng/ chưa có thì báo lỗi kèm Thử lại', async () => {
     const api = createMockApi();
-    vi.spyOn(api, 'gfList').mockRejectedValueOnce(new Error('x'));
+    vi.spyOn(api, 'gfCatalogSearch').mockRejectedValueOnce(new Error('x'));
     await useOnlineStore.getState().load(api);
     render(<GoogleFontsPage api={api} />);
     await screen.findByText('Không mở được Google Fonts');
@@ -148,7 +148,7 @@ describe('Thanh bên: Nguồn trực tuyến / Thư mục máy', () => {
 
   it('bản chạy chưa có lệnh Nguồn trực tuyến: ẩn nhóm, "Nguồn" như cũ', async () => {
     const api = createMockApi();
-    vi.spyOn(api, 'onlineStatus').mockRejectedValue(Object.assign(new Error('x'), { code: 'unsupported' }));
+    vi.spyOn(api, 'gfCatalogStatus').mockRejectedValue(Object.assign(new Error('x'), { code: 'unsupported' }));
     render(<Sidebar api={api} />);
     await screen.findByRole('button', { name: /^Nguồn/ });
     await waitFor(() => expect(useOnlineStore.getState().supported).not.toBe(null));
@@ -162,7 +162,7 @@ describe('Khay Tác vụ', () => {
     const hub = createTaskHubStore();
     const stop = await startTaskHub(api, hub);
     render(<TaskTray api={api} store={hub} />);
-    await api.gfDownload('Open Sans');
+    await api.gfDownload('Open Sans', true);
     fireEvent.click(await screen.findByTestId('task-button'));
     await waitFor(() => expect(screen.getByTestId('task-row').textContent).toContain('Tải Open Sans'));
     await waitFor(() => expect(screen.getByTestId('task-num').textContent).toMatch(/^\d+\/2$/));
@@ -177,14 +177,14 @@ describe('Khay Tác vụ: tự tải do file thiết kế cần', () => {
     const hub = createTaskHubStore();
     const stop = await startTaskHub(api, hub);
     render(<TaskTray api={api} store={hub} />);
-    await api.gfDownload('Open Sans', { activate: true, auto: true });
+    await api.gfDownload('Open Sans', true, true);
     fireEvent.click(await screen.findByTestId('task-button'));
     const undo = await screen.findByTestId('task-undo', undefined, { timeout: 2000 });
     expect(screen.getByTestId('task-row').textContent).toContain('Đã tải từ Google Fonts: Open Sans');
     expect(await tipOf(undo)).toContain('file đã tải vẫn giữ');
-    expect((await api.gfList({ offset: 0, limit: 1, search: 'Open Sans' })).rows[0]?.state).toBe('active');
+    expect((await api.gfCatalogSearch({ offset: 0, limit: 1, query: 'Open Sans' })).items[0]?.state).toBe('active');
     fireEvent.click(undo);
-    await waitFor(async () => expect((await api.gfList({ offset: 0, limit: 1, search: 'Open Sans' })).rows[0]?.state).toBe('downloaded'));
+    await waitFor(async () => expect((await api.gfCatalogSearch({ offset: 0, limit: 1, query: 'Open Sans' })).items[0]?.state).toBe('downloaded'));
     stop();
   });
 });
@@ -197,10 +197,10 @@ describe('Settings → Nguồn trực tuyến', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Nguồn trực tuyến' }));
     const sw = await screen.findByTestId('online-switch');
     expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByTestId('online-stats').textContent).toContain('0 đã tải');
+    expect(screen.getByTestId('online-stats').textContent).toContain('0 MB');
     fireEvent.click(sw);
     await waitFor(() => expect(screen.getByTestId('online-switch').getAttribute('aria-checked')).toBe('false'));
-    expect((await api.onlineStatus()).enabled).toBe(false);
+    expect((await api.gfCatalogStatus()).enabled).toBe(false);
     vi.spyOn(api, 'onlineSetEnabled').mockRejectedValueOnce(new Error('x'));
     fireEvent.click(screen.getByTestId('online-switch'));
     await screen.findByTestId('online-save-error');
@@ -209,8 +209,9 @@ describe('Settings → Nguồn trực tuyến', () => {
 
   it('đổi thư mục: chọn thư mục, chuyển họ đã tải (hoặc không), báo số họ; thư mục không ghi được thì báo và giữ hộp', async () => {
     const { OnlineSettings } = await import('../../settings/OnlineSettings');
-    const api = createMockApi({ online: { downloaded: ['Lato', 'Lora'] } });
+    const api = createMockApi({ online: { downloaded: ['Lato', 'Lora'], stepMs: 5 } });
     await useOnlineStore.getState().load(api);
+    const stop = await startTaskHub(api, createTaskHubStore());
     const pick = vi.fn(async () => '/Volumes/Disk/GoogleFonts');
     render(<OnlineSettings api={api} pickFolder={pick} />);
     fireEvent.click(screen.getByTestId('online-dir-change'));
@@ -218,12 +219,11 @@ describe('Settings → Nguồn trực tuyến', () => {
     fireEvent.click(screen.getByTestId('online-dir-pick'));
     await waitFor(() => expect(screen.getByTestId('online-dir-new').textContent).toBe('/Volumes/Disk/GoogleFonts'));
     expect((screen.getByTestId('online-move') as HTMLInputElement).checked).toBe(true);
-    const spy = vi.spyOn(api, 'onlineSetDir');
+    const spy = vi.spyOn(api, 'gfManagedFolderChange');
     fireEvent.click(screen.getByTestId('online-dir-ok'));
     await waitFor(() => expect(screen.queryByTestId('online-dir-new')).toBeNull());
     expect(spy).toHaveBeenCalledWith('/Volumes/Disk/GoogleFonts', true);
-    expect(screen.getByTestId('online-dir').textContent).toBe('/Volumes/Disk/GoogleFonts');
-    expect(useNoticeStore.getState().notices.at(-1)?.text).toBe('Đã đổi thư mục, chuyển 2 họ');
+    await waitFor(() => expect(screen.getByTestId('online-dir').textContent).toBe('/Volumes/Disk/GoogleFonts'), { timeout: 2000 });
 
     const ro = createMockApi({ online: { dirReadOnly: true } });
     await useOnlineStore.getState().load(ro);
@@ -234,6 +234,7 @@ describe('Settings → Nguồn trực tuyến', () => {
     await waitFor(() => expect(screen.getByTestId('online-dir-ok').hasAttribute('disabled')).toBe(false));
     fireEvent.click(screen.getByTestId('online-dir-ok'));
     expect((await screen.findByTestId('online-dir-error')).textContent).toBe('Thư mục này không ghi được. Chọn thư mục khác.');
+    stop();
     expect(screen.getByTestId('online-dir-new')).toBeTruthy();
   });
 });

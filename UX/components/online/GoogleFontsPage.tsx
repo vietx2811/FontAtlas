@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Api } from '../../api';
 import { CmdError } from '../../api';
-import type { GfCategoryDto, GfFamilyDto, GfQueryDto, GfStateDto } from '../../api/onlineTypes';
-import { formatNumber, t, type I18nKey } from '../../i18n';
+import type { GfCategoryDto, GfFamilyDto, GfSearchDto, GfStateDto } from '../../api/onlineTypes';
+import { formatNumber, hasKey, t, type I18nKey } from '../../i18n';
 import { gfPreview } from '../../store/gfPreview';
 import { useNoticeStore } from '../../store/notices';
 import { useOnlineStore } from '../../store/online';
@@ -19,13 +19,13 @@ import './online.css';
 
 const CATS: GfCategoryDto[] = ['sans-serif', 'serif', 'display', 'handwriting', 'monospace'];
 const AXES = ['wght', 'wdth', 'opsz', 'ital', 'slnt'] as const;
-const STATES: GfStateDto[] = ['remote', 'downloaded', 'active', 'update'];
-const SORTS = ['name', 'popular', 'recent'] as const;
+const STATES: GfStateDto[] = ['notDownloaded', 'downloaded', 'active', 'updateAvailable'];
 const CARD_MIN = 250; const GAP = 12; const ROW_H = 150; const OVERSCAN = 1;
 
 const toggle = <T,>(a: T[], v: T): T[] => (a.includes(v) ? a.filter(x => x !== v) : [...a, v]);
+const pick = <T,>(cur: T | undefined, v: T): T | undefined => (cur === v ? undefined : v);
 export const codeOf = (e: unknown): string => (e instanceof CmdError ? e.code : 'internal');
-export const errText = (code: string): string => { const k = `on.err.${code}`; return (t as (k: string) => string)(k) === k ? t('on.err.other', { code }) : t(k as I18nKey); };
+export const errText = (code: string): string => (hasKey(`on.err.${code}`) ? t(`on.err.${code}` as I18nKey) : t('on.err.other', { code }));
 
 export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const rev = useOnlineStore(s => s.rev);
@@ -36,20 +36,19 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const push = useNoticeStore(s => s.push);
 
   const [search, setSearch] = useState('');
-  const [cats, setCats] = useState<GfCategoryDto[]>([]);
+  const [cat, setCat] = useState<GfCategoryDto | undefined>();
   const [axes, setAxes] = useState<string[]>([]);
   const [vi, setVi] = useState(false);
-  const [states, setStates] = useState<GfStateDto[]>([]);
-  const [sort, setSort] = useState<(typeof SORTS)[number]>('name');
+  const [state, setState] = useState<GfStateDto | undefined>();
   const [menu, setMenu] = useState<{ f: GfFamilyDto; anchor: MenuAnchor; el: HTMLElement } | null>(null);
   const [removing, setRemoving] = useState<GfFamilyDto | null>(null);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
 
-  const base = useMemo<Omit<GfQueryDto, 'offset' | 'limit'>>(() => ({ search: search.trim() || undefined, categories: cats, axes, vietnamese: vi || undefined, states, sort }), [search, cats, axes, vi, states, sort]);
+  const base = useMemo<Omit<GfSearchDto, 'offset' | 'limit'>>(() => ({ query: search.trim() || undefined, category: cat, axes, vietnamese: vi || undefined, state }), [search, cat, axes, vi, state]);
   const [debounced, setDebounced] = useState(base);
   useEffect(() => { const id = setTimeout(() => setDebounced(base), 160); return () => clearTimeout(id); }, [base]);
   const pages = useGfPages(api, debounced, rev);
-  const filtered = !!(base.search || cats.length || axes.length || vi || states.length);
+  const filtered = !!(base.query || cat || axes.length || vi || state);
 
   // Cuộn ảo: chỉ dựng hàng đang hiện (+1 hàng đệm); thẻ dựng ra là thẻ xin xem trước.
   const box = useRef<HTMLDivElement>(null);
@@ -82,7 +81,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     void go().catch(fail).finally(() => { setPending(p => { const n = new Set(p); n.delete(f.family); return n; }); useOnlineStore.getState().bump(); });
   };
   const actions = {
-    onActivate: (f: GfFamilyDto) => run(f, () => api.gfDownload(f.family, { activate: true })),
+    onActivate: (f: GfFamilyDto) => run(f, () => api.gfDownload(f.family, true)),
     onUpdate: (f: GfFamilyDto) => run(f, () => api.gfUpdate(f.family)),
     onDeactivate: (f: GfFamilyDto) => run(f, () => api.gfDeactivate(f.family)),
     onMenu: (f: GfFamilyDto, el: HTMLElement) => setMenu({ f, el, anchor: { rect: el.getBoundingClientRect() } }),
@@ -90,16 +89,16 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const confirmRemove = () => {
     const f = removing; if (!f) return;
     setRemoving(null);
-    void api.gfRemove(f.family).then(r => {
+    void api.gfRemoveDownload(f.family).then(r => {
       useOnlineStore.getState().bump();
       push({ kind: 'info', key: `gf-rm:${f.family}`, text: t('on.rm.done', { family: f.family }), action: { label: t('on.undo'), run: () => { void api.gfUndoRemove(r.undoToken).then(() => useOnlineStore.getState().bump(), fail); } } });
     }, fail);
   };
   const menuEntries = (f: GfFamilyDto): MenuEntry[] => [
-    ...(f.state === 'remote' ? [{ id: 'dl', label: t('on.act.download'), icon: <Icon name="download" size={14} />, onSelect: () => run(f, () => api.gfDownload(f.family, { activate: false })) }] : []),
-    ...(f.state !== 'remote' ? [{ id: 'rm', label: t('on.act.remove'), icon: <Icon name="x" size={14} />, danger: true, onSelect: () => setRemoving(f) }] : []),
+    ...(f.state === 'notDownloaded' ? [{ id: 'dl', label: t('on.act.download'), icon: <Icon name="download" size={14} />, onSelect: () => run(f, () => api.gfDownload(f.family, false)) }] : []),
+    ...(f.state !== 'notDownloaded' ? [{ id: 'rm', label: t('on.act.remove'), icon: <Icon name="x" size={14} />, danger: true, onSelect: () => setRemoving(f) }] : []),
   ];
-  const clear = () => { setSearch(''); setCats([]); setAxes([]); setVi(false); setStates([]); };
+  const clear = () => { setSearch(''); setCat(undefined); setAxes([]); setVi(false); setState(undefined); };
 
   if (pages.error && pages.total === null) {
     return (
@@ -113,14 +112,14 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     <div className="fa-gf-page" data-testid="gf-page">
       <header className="fa-gf-head">
         <h2><Icon name="cloud" size={18} /><span>{t('on.gf')}</span></h2>
-        <Tooltip label={t('on.gf.tip', { n: formatNumber(status?.catalogFamilies ?? 0) })}><span className="fa-gf-count" data-testid="gf-count" tabIndex={0}>{pages.total === null ? '…' : filtered ? t('on.count.of', { n: formatNumber(total), total: formatNumber(status?.catalogFamilies ?? total) }) : t('on.count', { n: formatNumber(total) })}</span></Tooltip>
-        {status?.offline && <Tooltip label={t('on.offline.tip', { date: status.catalogAt ? new Date(status.catalogAt).toLocaleDateString() : '—' })}><span className="fa-gf-offline" data-testid="gf-offline" tabIndex={0}><Icon name="eject" size={12} />{t('on.offline')}</span></Tooltip>}
+        <Tooltip label={t('on.gf.tip', { n: formatNumber(status?.familyCount ?? 0) })}><span className="fa-gf-count" data-testid="gf-count" tabIndex={0}>{pages.total === null ? '…' : filtered ? t('on.count.of', { n: formatNumber(total), total: formatNumber(status?.familyCount ?? total) }) : t('on.count', { n: formatNumber(total) })}</span></Tooltip>
+        {status?.offline && <Tooltip label={t('on.offline.tip', { date: status.fetchedAt ? new Date(status.fetchedAt).toLocaleDateString() : '—' })}><span className="fa-gf-offline" data-testid="gf-offline" tabIndex={0}><Icon name="eject" size={12} />{t('on.offline')}</span></Tooltip>}
         <label className="fa-gf-search"><Icon name="search" size={14} /><input type="search" value={search} placeholder={t('on.search')} aria-label={t('on.search.aria')} data-testid="gf-search" onChange={e => setSearch(e.target.value)} /></label>
       </header>
 
       <div className="fa-gf-filters" role="toolbar" aria-label={t('on.gf')}>
         <TermTip term="class" extra={t('on.cat.tip')}><span className="fa-gf-lbl" tabIndex={0}>{t('on.cat')}</span></TermTip>
-        {CATS.map(c => <button key={c} type="button" className="fa-gf-chip" aria-pressed={cats.includes(c)} data-testid={`gf-cat-${c}`} onClick={() => setCats(toggle(cats, c))}><TermTip term={catTerm(c)}><span>{termName(catTerm(c))}</span></TermTip></button>)}
+        {CATS.map(c => <button key={c} type="button" className="fa-gf-chip" aria-pressed={cat === c} data-testid={`gf-cat-${c}`} onClick={() => setCat(pick(cat, c))}><TermTip term={catTerm(c)}><span>{termName(catTerm(c))}</span></TermTip></button>)}
         <span className="fa-gf-sep" />
         <Tooltip label={t('on.axes.tip')}><span className="fa-gf-lbl" tabIndex={0}>{t('on.axes')}</span></Tooltip>
         {AXES.map(a => <Tooltip key={a} label={t(`on.axis.${a}` as I18nKey)}><button type="button" className="fa-gf-chip mono" aria-pressed={axes.includes(a)} data-testid={`gf-axis-${a}`} onClick={() => setAxes(toggle(axes, a))}>{a}</button></Tooltip>)}
@@ -129,13 +128,9 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
         <span className="fa-gf-sep" />
         {STATES.map(s => (
           <Tooltip key={s} label={`${t(`on.state.${s}` as I18nKey)}. ${t(`on.state.${s}.tip` as I18nKey)}`}>
-            <button type="button" className="fa-gf-chip icon" aria-pressed={states.includes(s)} aria-label={t(`on.state.${s}` as I18nKey)} data-testid={`gf-state-${s}`} onClick={() => setStates(toggle(states, s))}><Icon name={STATE_ICON[s]} size={13} /></button>
+            <button type="button" className="fa-gf-chip icon" aria-pressed={state === s} aria-label={t(`on.state.${s}` as I18nKey)} data-testid={`gf-state-${s}`} onClick={() => setState(pick(state, s))}><Icon name={STATE_ICON[s]} size={13} /></button>
           </Tooltip>
         ))}
-        <span className="fa-gf-spacer" />
-        <label className="fa-gf-sort"><span>{t('on.sort')}</span>
-          <select value={sort} data-testid="gf-sort" onChange={e => setSort(e.target.value as (typeof SORTS)[number])}>{SORTS.map(s => <option key={s} value={s}>{t(`on.sort.${s}` as I18nKey)}</option>)}</select>
-        </label>
       </div>
 
       <div ref={box} className="fa-gf-scroll" data-testid="gf-scroll" onScroll={e => { const top = e.currentTarget.scrollTop; setView(v => ({ ...v, top })); }}>

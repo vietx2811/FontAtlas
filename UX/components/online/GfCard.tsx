@@ -8,7 +8,7 @@ import { Icon, type IconName } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
 import { termName, TermTip } from '../ui/terms';
 
-export const STATE_ICON: Record<GfStateDto, IconName> = { remote: 'cloud', downloaded: 'check', active: 'power', update: 'download' };
+export const STATE_ICON: Record<GfStateDto, IconName> = { notDownloaded: 'cloud', downloaded: 'check', active: 'power', updateAvailable: 'download' };
 const CAT_TERM: Record<GfFamilyDto['category'], string> = { 'sans-serif': 'class.sans', serif: 'class.serif', display: 'class.display', handwriting: 'class.handwriting', monospace: 'class.mono' };
 const FALLBACK: Record<GfFamilyDto['category'], string> = { 'sans-serif': 'sans-serif', serif: 'serif', display: 'sans-serif', handwriting: 'cursive', monospace: 'monospace' };
 export const catTerm = (c: GfFamilyDto['category']): string => CAT_TERM[c];
@@ -23,7 +23,7 @@ export function GfCard({ api, f, job, sample, actions, previewState }: { api: Ap
   const busy = !!job;
   const stateLabel = t(`on.state.${f.state}` as I18nKey);
   const primary = f.state === 'active' ? { k: 'deactivate' as const, icon: 'power' as IconName, run: () => actions.onDeactivate(f) }
-    : f.state === 'update' ? { k: 'update' as const, icon: 'download' as IconName, run: () => actions.onUpdate(f) }
+    : f.state === 'updateAvailable' ? { k: 'update' as const, icon: 'download' as IconName, run: () => actions.onUpdate(f) }
       : { k: 'activate' as const, icon: 'power' as IconName, run: () => actions.onActivate(f) };
   const prog = job ? (job.total ? `${formatNumber(job.done)}/${formatNumber(job.total)}` : formatNumber(job.done)) : '';
   return (
@@ -40,9 +40,9 @@ export function GfCard({ api, f, job, sample, actions, previewState }: { api: Ap
       <div className="fa-gf-meta">
         <TermTip term={CAT_TERM[f.category]}><span className="fa-gf-tag" tabIndex={0}>{termName(CAT_TERM[f.category])}</span></TermTip>
         {f.axes.length > 0 && <TermTip term="variable_font"><span className="fa-gf-tag" tabIndex={0} data-testid="gf-vf">{termName('variable_font')}</span></TermTip>}
-        {f.vietnamese && <Tooltip label={t('on.vi.tip')}><span className="fa-gf-tag" tabIndex={0} data-testid="gf-vi">{t('on.vi.badge')}</span></Tooltip>}
-        <Tooltip label={tn('on.styles.tip', { n: f.styles })}><span className="fa-gf-n" tabIndex={0} aria-label={tn('on.styles', { n: f.styles })}><Icon name="list" size={12} />{formatNumber(f.styles)}</span></Tooltip>
-        {f.local && <Tooltip label={t('on.local.tip')}><span className="fa-gf-n" tabIndex={0} data-testid="gf-local" role="img" aria-label={t('on.local.tip')}><Icon name="folder" size={12} /></span></Tooltip>}
+        {f.subsets.includes('vietnamese') && <Tooltip label={t('on.vi.tip')}><span className="fa-gf-tag" tabIndex={0} data-testid="gf-vi">{t('on.vi.badge')}</span></Tooltip>}
+        <Tooltip label={tn('on.styles.tip', { n: f.styleCount })}><span className="fa-gf-n" tabIndex={0} aria-label={tn('on.styles', { n: f.styleCount })}><Icon name="list" size={12} />{formatNumber(f.styleCount)}</span></Tooltip>
+        {f.localCopy && <Tooltip label={t('on.local.tip')}><span className="fa-gf-n" tabIndex={0} data-testid="gf-local" role="img" aria-label={t('on.local.tip')}><Icon name="folder" size={12} /></span></Tooltip>}
         <span className="fa-gf-spacer" />
         {busy
           ? <Tooltip label={`${t('on.act.busy')} ${prog}`}><span className="fa-gf-job" data-testid="gf-job" tabIndex={0} aria-label={`${t('on.act.busy')} ${prog}`}><Icon name="cloud" size={13} />{prog}</span></Tooltip>

@@ -1,7 +1,7 @@
 import { CmdError } from './types';
 import type { TaskDto, TaskEvent } from './taskTypes';
 import type { Unsubscribe } from './types';
-import type { AdobeFamilyDto, GfCategoryDto, GfFamilyDto, GfLicenseDto, GfPageDto, GfQueryDto, GfStateDto, OnlineStatusDto } from './onlineTypes';
+import type { AdobeFamilyDto, GfCatalogStatusDto, GfCategoryDto, GfDetailDto, GfFamilyDto, GfFolderDto, GfSearchDto, GfSearchPageDto, GfStateDto, GfUpdateDto } from './onlineTypes';
 
 /** Online Sources (mock): danh mục ~1.900 họ sinh tất định, tải xuống giả có tiến độ ở TaskHub. Không đụng mạng/đĩa. */
 export type MockOnlineOptions = {
@@ -18,6 +18,8 @@ export type MockOnlineOptions = {
   adobe?: AdobeFamilyDto[];
   /** Mô phỏng thư mục tải chưa ghi được. */
   dirReadOnly?: boolean;
+  /** Mô phỏng thiếu sha256 khớp: tải họ này hỏng với sha_mismatch. */
+  shaMismatch?: string;
 };
 
 const REAL: Array<[string, GfCategoryDto, string[]]> = [
@@ -30,7 +32,7 @@ const REAL: Array<[string, GfCategoryDto, string[]]> = [
 const A = ['Alba', 'Brio', 'Cala', 'Dora', 'Elko', 'Faro', 'Gala', 'Hoku', 'Iris', 'Juno', 'Kodo', 'Lume', 'Mira', 'Nuvo', 'Orla', 'Pavo', 'Quin', 'Rhea', 'Sora', 'Tano', 'Ulma', 'Vela', 'Wren', 'Xeno', 'Yara', 'Zeta'];
 const B = ['Sans', 'Serif', 'Display', 'Script', 'Mono', 'Slab', 'Rounded', 'Condensed'];
 const CAT: GfCategoryDto[] = ['sans-serif', 'serif', 'display', 'handwriting', 'monospace'];
-const LIC: GfLicenseDto[] = ['OFL', 'OFL', 'OFL', 'Apache', 'UFL'];
+const LIC: string[] = ['OFL', 'OFL', 'OFL', 'Apache', 'UFL'];
 
 function build(n: number): GfFamilyDto[] {
   const out: GfFamilyDto[] = [];
@@ -39,8 +41,8 @@ function build(n: number): GfFamilyDto[] {
     const name = real ? real[0] : `${A[i % A.length]} ${B[Math.floor(i / A.length) % B.length]}${i >= A.length * B.length ? ` ${Math.floor(i / (A.length * B.length)) + 1}` : ''}`;
     out.push({
       family: name, category: real ? real[1] : CAT[i % CAT.length]!, license: LIC[i % LIC.length]!, designers: [`Designer ${(i % 40) + 1}`],
-      axes: real ? real[2] : i % 9 === 0 ? ['wght'] : i % 23 === 0 ? ['wght', 'wdth'] : [], vietnamese: real ? true : i % 3 !== 0,
-      styles: real && real[2].length ? 2 : 1 + (i % 9), state: 'remote', local: false,
+      axes: real ? real[2] : i % 9 === 0 ? ['wght'] : i % 23 === 0 ? ['wght', 'wdth'] : [], subsets: (real ? true : i % 3 !== 0) ? ['latin', 'vietnamese'] : ['latin'],
+      styleCount: real && real[2].length ? 2 : 1 + (i % 9), state: 'notDownloaded', localCopy: false,
     });
   }
   return out;
@@ -48,11 +50,11 @@ function build(n: number): GfFamilyDto[] {
 
 export function createMockOnline(o: MockOnlineOptions = {}) {
   let enabled = o.enabled ?? true;
-  let managedDir = '~/Library/Application Support/Font Atlas/Google Fonts';
+  let folder: GfFolderDto = { path: '~/Library/Application Support/Font Atlas/Google Fonts', writable: true, sizeBytes: 0 };
   const catalog = build(o.families ?? 1900);
   const byName = new Map(catalog.map(f => [f.family, f]));
   const set = (names: string[] | undefined, st: GfStateDto) => names?.forEach(n => { const f = byName.get(n); if (f) f.state = st; });
-  set(o.downloaded, 'downloaded'); set(o.active, 'active'); set(o.update, 'update');
+  set(o.downloaded, 'downloaded'); set(o.active, 'active'); set(o.update, 'updateAvailable');
   const trash = new Map<string, GfStateDto>();
   let failOnce = o.failFamily;
 
@@ -63,62 +65,74 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   const fire = (e: TaskEvent) => subs.forEach(f => f(e));
   const upsert = (t: TaskDto) => { live.set(t.id, t); fire({ type: 'upsert', task: t }); };
   const finish = (id: string, outcome: 'done' | 'failed', errorKey?: string) => { live.delete(id); fire({ type: 'removed', id, rev: ++rev, outcome, ...(errorKey ? { errorKey } : {}) }); };
-  const status = (): OnlineStatusDto => ({
-    enabled, managedDir, catalogFamilies: catalog.length, catalogAt: o.offline ? null : 1764662400000, offline: !!o.offline,
-    updates: catalog.filter(f => f.state === 'update').length, downloaded: catalog.filter(f => f.state !== 'remote').length,
-  });
-  const need = () => { if (!enabled) throw new CmdError('online_disabled', 'online sources are off'); };
+  const status = (): GfCatalogStatusDto => ({ available: !(o.offline && o.families === 0), repoCommit: 'a1b2c3d', fetchedAt: o.offline ? null : 1764662400000, familyCount: catalog.length, offline: !!o.offline, enabled });
+  const need = () => { if (!enabled) throw new CmdError('disabled', 'online sources are off'); };
+  const downloaded = () => catalog.filter(f => f.state !== 'notDownloaded');
 
-  function job(family: string, kind: 'download' | 'update', activate: boolean, auto = false) {
-    need();
-    const f = byName.get(family);
-    if (!f) throw new CmdError('not_found', family);
-    const id = `gf-${++jobSeq}`;
-    const total = f.styles;
-    const base = { id, kind: 'other' as const, trigger: 'user' as const, titleKey: kind === 'update' ? 'on.job.update' : 'on.job.download', titleArgs: auto ? { family, auto: 1 } : { family }, total, unit: 'items' as const, cancellable: true, groupKey: `gf:${family}`, startedAt: Date.now() };
+  /** Việc nền giả có `total` bước; `titleArgs.auto` đánh dấu tải tự động (file thiết kế cần). */
+  function task(key: string, titleKey: string, titleArgs: Record<string, string | number>, total: number, groupKey: string | undefined, end: () => void, failKey?: string): string {
+    const id = `${key}-${++jobSeq}`;
+    const base = { id, kind: 'other' as const, trigger: 'user' as const, titleKey, titleArgs, total, unit: 'items' as const, cancellable: true, ...(groupKey ? { groupKey } : {}), startedAt: Date.now() };
     upsert({ ...base, rev: ++rev, done: 0, state: 'queued' });
-    const fail = failOnce === family; if (fail) failOnce = undefined;
     let done = 0;
     const step = o.stepMs ?? 120;
     const tick = () => {
       done++;
-      if (fail && done >= Math.max(1, total - 1)) { finish(id, 'failed', 'on.err.download'); return; }
-      if (done >= total) { f.state = activate ? 'active' : 'downloaded'; finish(id, 'done'); return; }
+      if (failKey && done >= Math.max(1, total - 1)) { finish(id, 'failed', failKey); return; }
+      if (done >= total) { end(); finish(id, 'done'); return; }
       upsert({ ...base, rev: ++rev, done, state: 'running' });
       setTimeout(tick, step);
     };
     setTimeout(tick, step);
-    return { jobId: id, family, kind };
+    return id;
+  }
+  function famJob(family: string, kind: 'download' | 'update', activate: boolean, auto = false): string {
+    need();
+    const f = byName.get(family);
+    if (!f) throw new CmdError('not_in_catalog', family);
+    const fail = failOnce === family || o.shaMismatch === family; if (failOnce === family) failOnce = undefined;
+    return task('gf', kind === 'update' ? 'on.job.update' : 'on.job.download', auto ? { family, auto: 1 } : { family }, f.styleCount, `gf:${family}`,
+      () => { f.state = activate ? 'active' : 'downloaded'; folder = { ...folder, sizeBytes: folder.sizeBytes + f.styleCount * 180_000 }; }, fail ? 'on.err.download' : undefined);
   }
 
   return {
-    async onlineStatus() { return status(); },
+    async gfCatalogStatus() { return status(); },
     async onlineSetEnabled(on: boolean) { enabled = on; return status(); },
-    async gfList(q: GfQueryDto): Promise<GfPageDto> {
+    async gfCatalogRefresh() { need(); if (o.offline) throw new CmdError('offline', 'offline'); return status(); },
+    async gfCatalogSearch(q: GfSearchDto): Promise<GfSearchPageDto> {
       need();
-      const s = (q.search ?? '').trim().toLowerCase();
-      let rows = catalog.filter(f =>
-        (!s || f.family.toLowerCase().includes(s)) && (!q.categories?.length || q.categories.includes(f.category))
-        && (!q.axes?.length || q.axes.every(a => f.axes.includes(a))) && (!q.vietnamese || f.vietnamese) && (!q.states?.length || q.states.includes(f.state)));
-      if (q.sort === 'name' || !q.sort) rows = [...rows].sort((a, b) => a.family.localeCompare(b.family));
-      return { total: rows.length, offset: q.offset, rows: rows.slice(q.offset, q.offset + q.limit).map(f => ({ ...f })) };
+      const s = (q.query ?? '').trim().toLowerCase();
+      const rows = catalog.filter(f =>
+        (!s || f.family.toLowerCase().includes(s)) && (!q.category || q.category === f.category) && (!q.license || q.license === f.license)
+        && (!q.axes?.length || q.axes.every(a => f.axes.includes(a))) && (!q.vietnamese || f.subsets.includes('vietnamese'))
+        && (!q.subsets?.length || q.subsets.every(x => f.subsets.includes(x))) && (!q.state || q.state === f.state))
+        .sort((a, b) => a.family.localeCompare(b.family));
+      return { total: rows.length, items: rows.slice(q.offset, q.offset + q.limit).map(f => ({ ...f })) };
     },
-    async gfPreview(family: string) { need(); if (!byName.has(family)) throw new CmdError('not_found', family); return { url: `mock-preview://${encodeURIComponent(family)}` }; },
-    async gfDownload(family: string, opts?: { activate?: boolean; auto?: boolean }) { return job(family, 'download', opts?.activate ?? true, opts?.auto); },
-    async gfUpdate(family: string) { return job(family, 'update', byName.get(family)?.state === 'active'); },
+    async gfFamilyDetail(family: string): Promise<GfDetailDto> {
+      need(); const f = byName.get(family); if (!f) throw new CmdError('not_in_catalog', family);
+      return { family, styles: Array.from({ length: f.styleCount }, (_, i) => ({ name: i === 0 ? 'Regular' : `Style ${i + 1}`, weight: 400 + 100 * (i % 4), italic: i % 2 === 1 })),
+        provenance: f.state === 'notDownloaded' ? null : { repoCommit: 'a1b2c3d', url: `https://raw.githubusercontent.com/google/fonts/a1b2c3d/ofl/${family.toLowerCase().replace(/ /g, '')}`, sha256: '0'.repeat(64), date: 1764662400000 } };
+    },
+    async gfPreviewFetch(families: string[]) { need(); for (const n of families) if (!byName.has(n)) throw new CmdError('not_in_catalog', n); return families.map(family => ({ family, url: `mock-preview://${encodeURIComponent(family)}` })); },
+    async gfDownload(family: string, activate: boolean, auto = false) { return famJob(family, 'download', activate, auto); },
+    async gfUpdate(family: string) { return famJob(family, 'update', byName.get(family)?.state === 'active'); },
     async gfDeactivate(family: string) { const f = byName.get(family); if (f && f.state === 'active') f.state = 'downloaded'; },
-    async gfRemove(family: string) {
-      const f = byName.get(family); if (!f || f.state === 'remote') throw new CmdError('not_found', family);
-      const token = `undo-${family}`; trash.set(token, f.state); f.state = 'remote';
-      return { family, trashed: f.styles, undoToken: token };
+    async gfRemoveDownload(family: string) {
+      const f = byName.get(family); if (!f || f.state === 'notDownloaded') throw new CmdError('not_in_catalog', family);
+      const token = `undo-${family}`; trash.set(token, f.state); f.state = 'notDownloaded';
+      return { trashed: f.styleCount, undoToken: token };
     },
     async gfUndoRemove(token: string) {
-      const st = trash.get(token); if (!st) throw new CmdError('not_found', token);
+      const st = trash.get(token); if (!st) throw new CmdError('io_failed', token);
       const f = byName.get(token.slice(5)); if (f) f.state = st === 'active' ? 'downloaded' : st; trash.delete(token);
     },
-    async onlineSetDir(path: string, move: boolean) {
-      if (o.dirReadOnly) throw new CmdError('io', 'not writable');
-      const n = move ? catalog.filter(f => f.state !== 'remote').length : 0; managedDir = path; return { dir: path, moved: n };
+    async gfUpdatesList(): Promise<GfUpdateDto[]> { return catalog.filter(f => f.state === 'updateAvailable').map(f => ({ family: f.family, fromCommit: '9f8e7d6', toCommit: 'a1b2c3d' })); },
+    async gfManagedFolder() { return { ...folder, sizeBytes: Math.max(folder.sizeBytes, downloaded().length * 180_000) }; },
+    async gfManagedFolderChange(newPath: string, move: boolean) {
+      need();
+      if (o.dirReadOnly) throw new CmdError('not_writable', 'not writable');
+      return task('gfdir', 'on.job.moveDir', { n: move ? downloaded().length : 0 }, Math.max(1, move ? downloaded().length : 1), undefined, () => { folder = { ...folder, path: newPath }; });
     },
     async adobeFamilies() { return o.adobe ?? [{ family: 'Acumin Pro', styles: 6 }, { family: 'Proxima Nova', styles: 4 }]; },
     async openAdobeSearch() {},

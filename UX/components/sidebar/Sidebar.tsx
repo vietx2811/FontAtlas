@@ -90,6 +90,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const online = useOnlineStore(s => s.status);
   const onlineSupported = useOnlineStore(s => s.supported);
   const onlineRev = useOnlineStore(s => s.rev);
+  const onlineUpdates = useOnlineStore(s => s.updates);
   useEffect(() => { void useOnlineStore.getState().load(api); }, [api, onlineRev]);
 
   const [sources, setSources] = useState<SourceDto[]>([]);
@@ -377,11 +378,11 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
 
         {onlineSupported && online && (
           <NavSection title={t('on.group')} open={open.online} onToggle={() => toggleSection('online')}>
-            <NavItem icon="cloud" label={t('on.gf')} count={online.catalogFamilies > 0 ? formatNumber(online.catalogFamilies) : null} unavailable={!online.enabled}
-              title={online.enabled ? t('on.gf.tip', { n: formatNumber(online.catalogFamilies) }) : t('on.disabled.tip')} current={cur('gf')} navId="gf"
+            <NavItem icon="cloud" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
+              title={online.enabled ? t('on.gf.tip', { n: formatNumber(online.familyCount) }) : t('on.disabled.tip')} current={cur('gf')} navId="gf"
               onClick={() => (online.enabled ? setView('gf') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())}
-              status={online.enabled && online.updates > 0
-                ? <Tooltip label={t('on.state.update.tip')}><span className="fa-status" data-testid="gf-updates" role="img" aria-label={`${t('on.state.update')} ${online.updates}`}><Icon name="download" size={12} />{online.updates}</span></Tooltip>
+              status={online.enabled && onlineUpdates > 0
+                ? <Tooltip label={t('on.state.updateAvailable.tip')}><span className="fa-status" data-testid="gf-updates" role="img" aria-label={`${t('on.state.updateAvailable')} ${onlineUpdates}`}><Icon name="download" size={12} />{onlineUpdates}</span></Tooltip>
                 : undefined} />
             <NavItem icon="eye" label={t('on.adobe')} unavailable={!online.enabled} title={online.enabled ? t('on.adobe.tip') : t('on.disabled.tip')} current={cur('adobe')} navId="adobe"
               onClick={() => (online.enabled ? setView('adobe') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())} />

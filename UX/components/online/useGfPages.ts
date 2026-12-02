@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from '../../api';
-import type { GfFamilyDto, GfQueryDto } from '../../api/onlineTypes';
+import type { GfFamilyDto, GfSearchDto } from '../../api/onlineTypes';
 import { CmdError } from '../../api';
 
 export const PAGE = 120;
-export type GfBase = Omit<GfQueryDto, 'offset' | 'limit'>;
+export type GfBase = Omit<GfSearchDto, 'offset' | 'limit'>;
 
 /** Nạp danh mục Google Fonts theo trang khi cuộn; đổi bộ lọc hoặc `rev` thì bỏ cache và nạp lại. */
 export function useGfPages(api: Api, base: GfBase, rev: number) {
@@ -21,9 +21,9 @@ export function useGfPages(api: Api, base: GfBase, rev: number) {
     const c = cache.current;
     if (c.pages.has(page) || c.inflight.has(page)) return;
     c.inflight.add(page);
-    api.gfList({ ...base, offset: page * PAGE, limit: PAGE }).then(r => {
+    api.gfCatalogSearch({ ...base, offset: page * PAGE, limit: PAGE }).then(r => {
       if (cache.current !== c) return;
-      c.pages.set(page, r.rows); c.inflight.delete(page);
+      c.pages.set(page, r.items); c.inflight.delete(page);
       setTotal(r.total); setError(null); bump(n => n + 1);
     }, e => {
       if (cache.current !== c) return;
