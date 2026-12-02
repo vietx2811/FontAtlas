@@ -365,6 +365,18 @@ impl Store {
         Ok(out)
     }
 
+    /// Bỏ bản ghi vị trí của các đường dẫn (mọi nguồn; file trên đĩa không đụng): dùng khi file tại đường dẫn đó vừa đổi nội dung và sắp
+    /// được lập chỉ mục lại. Trả số bản ghi bỏ.
+    pub fn forget_locations(&mut self, paths: &[PathBuf]) -> Result<usize, StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let mut n = 0;
+        for p in paths {
+            n += tx.execute("DELETE FROM main.file_locations WHERE path=?1", [p.to_string_lossy()])?;
+        }
+        tx.commit()?;
+        Ok(n)
+    }
+
     /// Bỏ bản ghi vị trí của `path` nếu thuộc nguồn `loose` (file trên đĩa không đụng).
     pub fn forget_loose_location(&mut self, path: &Path) -> Result<usize, StoreError> {
         Ok(self.conn.execute(

@@ -294,7 +294,6 @@ fn start(state: &Arc<AppState>) {
 
 fn run(state: &Arc<AppState>) {
     let cs = &state.library_copy;
-    let root = library_home::root(state);
     let mut idle_rounds = 0;
     loop {
         // nhường: người dùng tạm dừng, đang tải/đổi thư mục Google, hoặc vừa có kích hoạt
@@ -309,6 +308,8 @@ fn run(state: &Arc<AppState>) {
             apply_paused_state(state);
             continue;
         }
+        // gốc Library có thể đã được chuyển trong lúc worker chờ: đọc lại MỖI vòng
+        let root = library_home::root(state);
         let free = (state.deps.disk_free)(&root).unwrap_or(u64::MAX);
         if free < MIN_FREE_BYTES {
             cs.disk_low.store(true, Ordering::SeqCst);
@@ -373,7 +374,14 @@ fn hash_matches(path: &Path, expect: &[u8; 32]) -> bool {
     h.finalize().as_bytes() == expect
 }
 
-fn copy_one(state: &Arc<AppState>, root: &Path, it: &QueueItem) -> CopyResult {
+fn copy_one(state: &Arc<AppState>, _root: &Path, it: &QueueItem) -> CopyResult {
+    // đọc lại ngay lúc chép (không dùng gốc của đầu vòng): đang chuyển Library thì không ghi gì
+    if state.library_copy.moving.load(Ordering::SeqCst) {
+        let _ = state.with_store(|s| Ok(s.library_queue_fail(&it.hash, "moving", true)?));
+        return CopyResult::Failed;
+    }
+    let root = library_home::root(state);
+    let root = root.as_path();
     let fail = |code: &'static str, retry: bool| {
         let _ = state.with_store(|s| Ok(s.library_queue_fail(&it.hash, code, retry)?));
         CopyResult::Failed

@@ -364,6 +364,74 @@ fn remove_goes_to_trash_and_undo_restores_then_update_swaps_in_the_new_version()
     assert_eq!(real_trash_names(), trash_before, "test không được ghi vào ~/.Trash");
 }
 
+// ---------- H1: Library và họ Google dùng chung `<Họ>/` ----------
+
+fn trash_names(f: &Fx) -> Vec<String> {
+    fs::read_dir(f._dir.path().join("fake-trash")).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+}
+
+#[test]
+fn google_remove_undo_and_update_never_touch_the_users_own_files_in_the_same_family_folder() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    download(st, "Miltonian", EnsureOpts::default());
+    let dir = st.dirs.data.join("Library/Miltonian");
+    fs::write(dir.join("mine.ttf"), b"font cua toi").unwrap();
+    fs::write(dir.join("ghi-chu.txt"), b"ghi chu").unwrap();
+
+    let r = gf::remove_download(st, "Miltonian").unwrap();
+    assert_eq!(r.trashed, 3, "chỉ file Google");
+    assert!(dir.join("mine.ttf").is_file() && dir.join("ghi-chu.txt").is_file(), "file của người dùng ở lại, thư mục ở lại");
+    assert!(!dir.join("Miltonian[wght].ttf").exists());
+    assert!(!trash_names(&f).iter().any(|n| n.contains("mine") || n.contains("ghi-chu")));
+    gf::undo_remove(st, &r.undo_token).unwrap();
+    assert!(dir.join("Miltonian[wght].ttf").is_file() && dir.join("mine.ttf").is_file());
+
+    // cập nhật: đổi byte trong danh mục
+    let rel = "ofl/miltonian/Miltonian[wght].ttf";
+    let mut bytes = fs::read(f.repo.join(rel)).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xFF;
+    fs::write(f.repo.join(rel), &bytes).unwrap();
+    f.mock.files.lock().unwrap().insert(rel.into(), bytes.clone());
+    *f.mock.cat.lock().unwrap() = build(&BuildOptions { repo: f.repo.clone(), commit: COMMIT.into(), strict: true, previous: None, blob_ids: None }).unwrap().catalog.to_gz();
+    gf::catalog_refresh(st, true).unwrap();
+    download(st, "Miltonian", EnsureOpts { update: true, ..Default::default() });
+    assert_eq!(fs::read(dir.join("Miltonian[wght].ttf")).unwrap(), bytes);
+    assert_eq!(fs::read(dir.join("mine.ttf")).unwrap(), b"font cua toi");
+    assert_eq!(fs::read(dir.join("ghi-chu.txt")).unwrap(), b"ghi chu");
+    assert!(!trash_names(&f).iter().any(|n| n.contains("mine") || n.contains("ghi-chu")));
+    let top: Vec<_> = fs::read_dir(st.dirs.data.join("Library")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(top, ["Miltonian"], "không còn .old/.staging");
+}
+
+#[test]
+fn a_fresh_google_download_merges_into_an_existing_family_folder_or_uses_its_own_on_a_name_clash() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let lib = st.dirs.data.join("Library");
+    // (1) thư mục họ đã có file của người dùng, không trùng tên → gộp vào, không đè, không "exists_unmanaged"
+    fs::create_dir_all(lib.join("Miltonian")).unwrap();
+    fs::write(lib.join("Miltonian/mine.ttf"), b"font cua toi").unwrap();
+    download(st, "Miltonian", EnsureOpts::default());
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    assert!(lib.join("Miltonian/Miltonian[wght].ttf").is_file() && lib.join("Miltonian/provenance.json").is_file());
+    assert_eq!(fs::read(lib.join("Miltonian/mine.ttf")).unwrap(), b"font cua toi");
+    gf::remove_download(st, "Miltonian").unwrap();
+    assert_eq!(fs::read(lib.join("Miltonian/mine.ttf")).unwrap(), b"font cua toi");
+
+    // (2) file của người dùng TRÙNG TÊN với file Google → Google dùng thư mục riêng, file người dùng nguyên vẹn
+    fs::create_dir_all(lib.join("Chonburi")).unwrap();
+    let theirs = "Chonburi[wght].ttf";
+    fs::write(lib.join("Chonburi").join(theirs), b"ban cua toi").unwrap();
+    download(st, "Chonburi", EnsureOpts::default());
+    assert_eq!(state_of(st, "Chonburi"), GfStateDto::Downloaded);
+    assert_eq!(fs::read(lib.join("Chonburi").join(theirs)).unwrap(), b"ban cua toi");
+    assert!(lib.join("Chonburi (Google Fonts)/provenance.json").is_file());
+}
+
 fn wait_task_gone(st: &AppState, id: &str) {
     for _ in 0..600 {
         if st.tasks.list().tasks.iter().all(|t| t.id != id) {
@@ -755,12 +823,12 @@ fn review_fixes_active_with_update_no_auto_update_activate_merge_dot_dirs_and_un
     fs::remove_dir_all(managed.join(".staging-9-9")).unwrap();
     fs::rename(f._dir.path().join("park"), managed.join("Miltonian")).unwrap();
 
-    // Low: thư mục trùng tên không có provenance → không đè, không coi là cập nhật
+    // thư mục trùng tên không có provenance (file của người dùng): không đè, không coi là cập nhật; Google gộp file vào cạnh
     fs::create_dir_all(managed.join("Chonburi")).unwrap();
     fs::write(managed.join("Chonburi/mine.txt"), b"x").unwrap();
     let (tx, rx) = mpsc::channel();
     gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
-    assert_eq!(wait(&rx).unwrap_err().code(), "io_failed");
+    assert!(wait(&rx).is_ok());
     assert_eq!(fs::read(managed.join("Chonburi/mine.txt")).unwrap(), b"x");
 }
 

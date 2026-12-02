@@ -432,3 +432,18 @@ fn cloud_warning_recognises_old_style_sync_folders_under_home() {
     assert_eq!(w("/h/u/Documents/Fonts"), None);
     assert_eq!(w("/other/Dropbox/x"), None, "chỉ ngay dưới thư mục nhà");
 }
+
+#[test]
+fn a_paused_copy_worker_writes_into_the_new_root_after_the_library_was_moved() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    let old = library_home::root(&st);
+    let id = library_ops::sync(&st, sid).unwrap();
+    assert!(st.tasks.pause(&id)); // worker chờ, mục còn trong hàng đợi
+    let dest = d.path().join("moved/Lib");
+    move_and_wait(&st, &dest);
+    assert!(st.tasks.resume(&id));
+    wait("chép vào gốc mới", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    assert!(library_home::library_location(&st, &h).unwrap().starts_with(&dest), "không ghi vào gốc cũ");
+    assert!(!old.exists(), "gốc cũ không bị tạo lại");
+}
