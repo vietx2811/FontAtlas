@@ -29,6 +29,8 @@ import { Menu, type MenuAnchor } from '../ui/Menu';
 import { Modal } from '../Modal';
 import { CONFIRM_ACTIVATE_FROM, CONFIRM_DEACTIVATE_FROM, buildSidebarMenu, type SidebarMenuKind } from './sidebarMenu';
 import { NoteMark } from '../ui/noteMark';
+import { useOnlineStore } from '../../store/online';
+import { formatNumber } from '../../i18n';
 import { RemoveSourceDialog } from '../sources/RemoveSourceDialog';
 import { focusLibraryGrid } from '../sources/focusLibrary';
 import { useActivationFlow } from '../activation/useActivationFlow';
@@ -85,6 +87,13 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   // "Đang bật" đếm theo store (nạp lại sau mỗi lần bật/tắt), không theo lần nạp thanh bên: bật xong con số phải đổi ngay.
   const activeCount = useUiStore(s => s.active.size);
   const { setView, setTag, toggleSection } = useUiStore.getState();
+  const online = useOnlineStore(s => s.status);
+  const onlineSupported = useOnlineStore(s => s.supported);
+  const onlineRev = useOnlineStore(s => s.rev);
+  const onlineUpdates = useOnlineStore(s => s.updates);
+  useEffect(() => { void useOnlineStore.getState().load(api); }, [api, onlineRev]);
+  // Mở app: hỏi danh mục mới một lần (BE không làm lúc boot). Sau lần load đầu mới biết nhóm có được hỗ trợ/bật không.
+  useEffect(() => { void useOnlineStore.getState().load(api).then(() => useOnlineStore.getState().refresh(api)); }, [api]);
 
   const [sources, setSources] = useState<SourceDto[]>([]);
   const [cols, setCols] = useState<CollectionDto[]>([]);
@@ -369,7 +378,20 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
           </NavSection>
         )}
 
-        <NavSection title={t('side.sources')} open={open.src} onToggle={() => toggleSection('src')}>
+        {onlineSupported && online && (
+          <NavSection title={t('on.group')} open={open.online} onToggle={() => toggleSection('online')}>
+            <NavItem icon="cloud" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
+              title={online.enabled ? t('on.gf.tip', { n: formatNumber(online.familyCount) }) : t('on.disabled.tip')} current={cur('gf')} navId="gf"
+              onClick={() => (online.enabled ? setView('gf') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())}
+              status={online.enabled && onlineUpdates > 0
+                ? <Tooltip label={t('on.state.updateAvailable.tip')}><span className="fa-status" data-testid="gf-updates" role="img" aria-label={`${t('on.state.updateAvailable')} ${onlineUpdates}`}><Icon name="download" size={12} />{onlineUpdates}</span></Tooltip>
+                : undefined} />
+            <NavItem icon="eye" label={t('on.adobe')} unavailable={!online.enabled} title={online.enabled ? t('on.adobe.tip') : t('on.disabled.tip')} current={cur('adobe')} navId="adobe"
+              onClick={() => (online.enabled ? setView('adobe') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())} />
+          </NavSection>
+        )}
+
+        <NavSection title={onlineSupported && online ? t('on.local') : t('side.sources')} open={open.src} onToggle={() => toggleSection('src')}>
           {sources.map(s => (
             <NavItem key={s.id} icon={s.id in access ? 'lock' : s.available ? 'folder' : 'eject'} label={s.kind === 'loose' ? t('side.loose') : s.name} count={s.faceCount} unavailable={!s.available}
               title={s.id in access ? t('side.needsAccess', { name: s.name }) : s.available ? s.path ?? s.name : t('side.notConnected', { name: s.name })} current={cur(`src:${s.id}`)} onClick={() => setView(`src:${s.id}`)} onContextMenu={openCtx('source', s.id, s.name)} context={ctx?.kind === 'source' && ctx.id === s.id}

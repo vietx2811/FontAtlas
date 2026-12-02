@@ -8,6 +8,7 @@ import { parseFacePage, type FaceQuery } from '../features/library-grid/types';
 import type { Api } from './index';
 import type { TaskEvent } from './taskTypes';
 import { CmdError, type SimilarQuery, type Unsubscribe } from './types';
+import type { GfFamilyDto } from './onlineTypes';
 import { t, getLocale, hasKey } from '../i18n';
 
 /** Đọc Blob thành ArrayBuffer (jsdom và WebView cũ chưa có Blob.arrayBuffer: dùng FileReader). */
@@ -254,6 +255,7 @@ export function createTauriApi(): Api {
     aiAppsStatus: () => call('ai_apps_status'),
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
+    ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
     autoStatus: () => call('auto_status'),
     autoSetEnabled: on => call('auto_set_enabled', { on }),
     autoInstall: target => call('auto_install', { target }),
@@ -289,5 +291,35 @@ export function createTauriApi(): Api {
     activationSetScope: (faces, scope) => call('activation_set_scope', { faces, scope }),
     activationAvailability: (faces = []) => call('activation_availability', { faces }),
     activationSubscribe: (onEvent, subscriber) => subscribe('activation_subscribe', onEvent, subscriber),
+  };
+}
+
+/** Online Sources (hợp đồng 02, bindings gf_ và adobe_). Giao diện dùng kiểu có trường tuỳ chọn; ở đây điền mặc định cho DTO truy vấn. */
+function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfManagedFolderChange' | 'gfDeactivate' | 'adobeFamilies' | 'gfAutoRecent' | 'gfAutoUndo'> {
+  const none = (p: Promise<unknown>): Promise<void> => p.then(() => undefined);
+  return {
+    gfCatalogStatus: () => call('gf_catalog_status'),
+    gfCatalogRefresh: force => call('gf_catalog_refresh', { force }),
+    gfCatalogSearch: async q => {
+      const r = await call('gf_catalog_search', { query: {
+        query: q.query ?? null, category: q.category ?? [], subsets: q.subsets ?? [], vietnamese: q.vietnamese ?? false, axes: q.axes ?? [],
+        license: q.license ?? null, state: q.state ?? [], sort: q.sort ?? null, offset: q.offset, limit: q.limit,
+      } });
+      return { total: r.total, items: r.items as GfFamilyDto[] };
+    },
+    gfFamilyDetail: family => call('gf_family_detail', { family }),
+    // `url` là tên file trong bộ nhớ đệm xem trước (rỗng = họ này không xem trước được).
+    gfPreviewFetch: async families => (await call('gf_preview_fetch', { families })).map(p => ({ family: p.family, url: p.url ? fontUrl(p.url) : '' })),
+    gfDownload: (family, activate, auto) => call('gf_download', { family, activate, auto: auto ?? null }),
+    gfRemoveDownload: family => call('gf_remove_download', { family }),
+    gfUndoRemove: undoToken => none(call('gf_undo_remove', { undoToken })),
+    gfUpdatesList: () => call('gf_updates_list'),
+    gfUpdate: family => call('gf_update', { family }),
+    gfManagedFolder: () => call('gf_managed_folder'),
+    gfManagedFolderChange: (newPath, moveExisting) => call('gf_managed_folder_change', { newPath, moveExisting }),
+    gfDeactivate: family => none(call('gf_deactivate', { family })),
+    adobeFamilies: () => call('adobe_fonts_list'),
+    gfAutoRecent: () => call('gf_auto_recent'),
+    gfAutoUndo: family => call('gf_auto_undo', { family }),
   };
 }

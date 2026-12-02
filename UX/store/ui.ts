@@ -20,10 +20,10 @@ export const COMPARE_MIN = 2;
 export const OVERLAY_MAX = 4;
 export { defaultSample };
 
-export type View = 'all' | 'star' | 'recent' | 'active' | 'dups' | `col:${string}` | `src:${string}`;
+export type View = 'all' | 'star' | 'recent' | 'active' | 'dups' | 'gf' | 'adobe' | `col:${string}` | `src:${string}`;
 export type RecentView = { face: string; at: number };
 export type PanelTab = 'spec' | 'vi' | 'anat' | 'sim' | 'pair';
-export type SectionKey = 'col' | 'src' | 'tag' | 'case';
+export type SectionKey = 'col' | 'src' | 'tag' | 'case' | 'online';
 /** Phiên so sánh sống ngoài màn Compare (rời trang không mất): tập font, các cột pin (theo thứ tự pin), và overlay. */
 export type CompareSession = { faces: FaceKeyDto[]; pinned: string[]; overlayOn: boolean; overlayIds: string[] };
 
@@ -182,7 +182,7 @@ export const singleTagId = (f: LibraryFilters): number | null => (f.tagIds?.leng
 
 const SECTIONS: SectionKey[] = ['col', 'src', 'tag'];
 /** Nhóm mới mặc định mở: lưu phần đã ĐÓNG (`closedSections`) để dữ liệu cũ không có trường này vẫn mở. */
-const DEFAULT_OPEN: SectionKey[] = ['case'];
+const DEFAULT_OPEN: SectionKey[] = ['case', 'online'];
 const toDto = (s: UiState): UiStateDto => ({
   sidebarCollapsed: s.sidebarCollapsed,
   openSections: SECTIONS.filter(k => s.openSections[k]),
@@ -193,7 +193,7 @@ const toDto = (s: UiState): UiStateDto => ({
 });
 const fromDto = (d: UiStateDto): Pick<UiState, 'sidebarCollapsed' | 'openSections' | 'layout' | 'sampleSize' | 'infoExpanded'> => ({
   sidebarCollapsed: d.sidebarCollapsed,
-  openSections: { col: d.openSections.includes('col'), src: d.openSections.includes('src'), tag: d.openSections.includes('tag'), case: !(d.closedSections ?? []).includes('case') },
+  openSections: { col: d.openSections.includes('col'), src: d.openSections.includes('src'), tag: d.openSections.includes('tag'), case: !(d.closedSections ?? []).includes('case'), online: !(d.closedSections ?? []).includes('online') },
   layout: d.layout === 'list' ? 'list' : 'grid',
   sampleSize: Math.min(SAMPLE_MAX, Math.max(SAMPLE_MIN, d.sampleSize)),
   infoExpanded: d.infoExpanded,

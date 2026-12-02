@@ -13,6 +13,10 @@ let opener: Opener = async url => {
   return true;
 };
 export function setUrlOpener(o: Opener): void { opener = o; }
+/** Mở một địa chỉ ngoài bằng trình duyệt (vd fonts.adobe.com). Cần capability opener cho đúng host đó; không có thì trả false. */
+export async function openExternalUrl(url: string): Promise<boolean> {
+  try { return (await opener(url)) !== false; } catch { return false; }
+}
 
 /** true nếu đã mở; false khi không mở được (giao diện chỉ đường thủ công: Cài đặt hệ thống › Quyền riêng tư › Tệp và thư mục). */
 export async function openPrivacySettings(pane: keyof typeof PRIVACY_URLS = 'files'): Promise<boolean> {

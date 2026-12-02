@@ -71,14 +71,16 @@ import { createMockCases } from './mockCases';
 import { createMockSuggest } from './mockSuggest';
 import { createMockAuto, type MockAutoOptions } from './mockAuto';
 import { createMockAi, type MockAiOptions } from './mockAi';
+import { createMockOnline, type MockOnlineOptions } from './mockOnline';
 import { badgeOf, coverageFor, listFor, matchesLangs } from './mockLang';
 import { createMockResolve } from './mockResolve';
 import type { DuplicateGroupDto, DuplicateMemberDto, BootStatusDto, EmbedStatusDto, LegacyStateDto, ModelStatusDto, OnboardingDto, ScanEvent, AxisHistogramDto, NameClashDto } from './types';
-export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
+export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; online?: MockOnlineOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
 
 export function createMockApi(o: MockOptions = {}): Api {
   const auto = createMockAuto(o.auto);
   const ai = createMockAi(o.ai);
+  const online = createMockOnline(o.online);
   const rows = mockRows();
   const byKey = new Map(rows.map(r => [keyOf(r), r]));
   const familyOf = new Map(rows.map(r => [r.hashHex, r.family]));
@@ -547,6 +549,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     async setSettings(patch) {
       const was = settings.embedEnabled;
       Object.assign(settings, patch);
+      if (patch.onlineSourcesEnabled !== undefined) online.setEnabled(patch.onlineSourcesEnabled);
       if (patch.embedEnabled !== undefined && patch.embedEnabled !== was) sim.embedEnabledChanged(settings.embedEnabled);
       return ok(settings);
     },
@@ -591,6 +594,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     ...act,
     ...auto,
     ...ai,
+    ...online,
   };
 }
 
