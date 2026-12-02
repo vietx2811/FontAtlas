@@ -241,6 +241,10 @@ export function createTauriApi(): Api {
     pairCandidates: (face, opts) => call('pair_candidates', { face, opts }),
     // Dữ liệu và hệ thống
     backupUserDb: () => call('backup_user_db'),
+    // CHỜ 02 M4 (backup_status / backup_now / backup_restore): tới lúc đó ném 'unsupported'.
+    backupStatus: () => Promise.reject(new CmdError('unsupported', 'backup_status')),
+    backupNow: () => Promise.reject(new CmdError('unsupported', 'backup_now')),
+    backupRestore: () => Promise.reject(new CmdError('unsupported', 'backup_restore')),
     previewCacheInfo: () => call('preview_cache_info'),
     clearPreviewCache: () => none(call('clear_preview_cache')),
     listProblems: () => call('list_problems'),

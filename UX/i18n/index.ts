@@ -14,6 +14,7 @@ import { AUTO_I18N } from './auto';
 import { AI_I18N } from './ai';
 import { ONLINE_I18N } from './online';
 import { LIBUI_I18N } from './libui';
+import { BACKUP_I18N } from './backup';
 import { LIBRARY_I18N } from './library';
 import { ERR_I18N } from './err';
 import { SETTINGS_I18N } from './settings';
@@ -117,6 +118,7 @@ export const vi = {
   ...AI_I18N,
   ...ONLINE_I18N,
   ...LIBUI_I18N,
+  ...BACKUP_I18N,
   ...LIBRARY_I18N,
   ...MAIN_I18N,
 } as const;

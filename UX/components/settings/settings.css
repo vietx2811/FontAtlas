@@ -133,3 +133,9 @@ button.danger { color: var(--warn); }
 .fa-ai-warn { margin: 0; font-size: 13px; color: var(--warn); }
 .fa-ai-notice { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 13px; }
 .fa-ai-notice p { margin: 4px 0 0; line-height: 1.5; }
+.fa-bk-bar { display: flex; align-items: center; gap: 10px; }
+.fa-bk-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fa-bk-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.fa-bk-kind { display: inline-flex; color: var(--muted); cursor: help; border-radius: 6px; }
+.fa-bk-when { font-variant-numeric: tabular-nums; }
+.fa-bk-size { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }

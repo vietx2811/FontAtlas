@@ -4,6 +4,7 @@ import type { TaskEvent, TaskListDto } from './taskTypes';
 import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
 import { t } from '../i18n';
+import type { BackupEntryDto, BackupRestoreDto, BackupStatusDto } from './backupTypes';
 import type { LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
 import type { AdobeFamilyDto, GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
 import type {
@@ -235,6 +236,11 @@ export interface Api extends LibraryApi {
   // Dữ liệu và hệ thống
   /** Sao lưu user.db; trả đường dẫn bản sao. */
   backupUserDb(): Promise<string>;
+  // Sao lưu dữ liệu (CHỜ 02 M4): chưa có lệnh thì ném CmdError('unsupported') và Cài đặt → Dữ liệu giữ nút cũ.
+  backupStatus(): Promise<BackupStatusDto>;
+  backupNow(): Promise<BackupEntryDto>;
+  /** Khôi phục một bản: BE tự sao lưu trạng thái hiện tại trước. */
+  backupRestore(id: string): Promise<BackupRestoreDto>;
   previewCacheInfo(): Promise<PreviewCacheInfoDto>;
   clearPreviewCache(): Promise<void>;
   listProblems(): Promise<ProblemDto[]>;

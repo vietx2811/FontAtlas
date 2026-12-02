@@ -340,8 +340,8 @@ describe('Settings', () => {
   });
 
   describe('Dữ liệu', () => {
-    it('backup now shows where it went; cache size, clear it', async () => {
-      const { api } = await mount();
+    it('backup now shows where it went; cache size, clear it (backend chưa có sao lưu mới: nút cũ)', async () => {
+      const { api } = await mount({}, createMockApi({ backup: { unsupported: true } }));
       await go('Dữ liệu');
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sao lưu ngay' })); });
       await settle();

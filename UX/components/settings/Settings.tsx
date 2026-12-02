@@ -27,6 +27,7 @@ import { AutoActivation } from './AutoActivation';
 import { AiConnect, BetaChip } from './AiConnect';
 import { OnlineSettings } from './OnlineSettings';
 import { LibrarySettings } from './LibrarySettings';
+import { DataBackup } from './DataBackup';
 import { useOnlineStore } from '../../store/online';
 import { takeSettingsGroup } from './groupRequest';
 import { Icon, type IconName } from '../sidebar/icons';
@@ -268,6 +269,8 @@ function Activation({ api, s, patch }: { api: Api } & SubProps) {
 
 function Data({ api }: { api: Api }) {
   const [backup, setBackup] = useState<string | null>(null);
+  // Sao lưu dữ liệu mới (danh sách + Khôi phục) khi backend có lệnh; chưa có thì giữ nút Sao lưu ngay cũ.
+  const [bkNew, setBkNew] = useState<boolean | null>(null);
   const [cache, setCache] = useState<PreviewCacheInfoDto | null>(null);
   const [problems, setProblems] = useState<ProblemDto[]>([]);
   const [ob, setOb] = useState<OnboardingDto | null>(null);
@@ -278,11 +281,12 @@ function Data({ api }: { api: Api }) {
   useEffect(() => { void load(); }, [load]);
   return (
     <>
-      <div className="fa-set-group"><span>{t('set.data.backup')}</span>
+      <DataBackup api={api} onProbe={setBkNew} />
+      {bkNew === false && <div className="fa-set-group"><span>{t('set.data.backup')}</span>
         <button type="button" onClick={async () => setBackup(await api.backupUserDb())}>{t('set.data.backupNow')}</button>
         {backup && <p className="fa-set-note" data-testid="backup-path">{backup}</p>}
         <p className="fa-set-note">{t('set.data.backupNote')}</p>
-      </div>
+      </div>}
       <div className="fa-set-group"><span>{t('set.data.cache')}</span>
         <p className="fa-set-note" data-testid="cache-info">{cache ? tn('set.data.cacheInfo', { mb: Math.round(cache.bytes / MB), n: cache.entries }) : '…'}</p>
         <button type="button" onClick={async () => { await api.clearPreviewCache(); await load(); }}>{t('set.data.clearCache')}</button>
