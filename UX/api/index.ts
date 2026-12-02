@@ -4,7 +4,7 @@ import type { TaskEvent, TaskListDto } from './taskTypes';
 import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
 import { t } from '../i18n';
-import type { LibraryImportDto, LibraryLocationCheckDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
+import type { LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
 import type { AdobeFamilyDto, GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
 import type {
   ActivationEvent, ActivationReportDto, ActivationStateDto, AvailabilityDto, RestoreOutcomeDto, ConfirmedConflictDto, ReplacedEntryDto, BootEvent, BootStatusDto, CollectionDto, EmbedEvent, EmbedStatusDto, FaceDetailDto,
@@ -288,6 +288,10 @@ export interface Api extends LibraryApi {
   gfAutoUndo(family: string): Promise<GfUndoDto>;
   // Library (spec 2026-12-02-library-design.md). Lệnh chưa có ở bản chạy thật thì ném CmdError('unsupported'): giao diện coi như chưa có Library.
   libraryStatus(): Promise<LibraryStatusDto>;
+  /** `library_queue_add`: xếp bản chép vào Library cho các face (yêu thích tự xếp ở BE). */
+  libraryQueueAdd(faces: FaceKeyDto[], confirmed: boolean): Promise<LibraryEnqueueDto>;
+  /** `library_queue_resume`: chạy tiếp khi đĩa đầy / có lỗi. */
+  libraryQueueResume(): Promise<LibraryQueueDto>;
   libraryCheckLocation(path: string): Promise<LibraryLocationCheckDto>;
   /** "Chuyển Library…": copy-verify rồi bản cũ vào Thùng rác. Trả taskId ('' nếu cùng thư mục). */
   libraryMove(newPath: string): Promise<string>;

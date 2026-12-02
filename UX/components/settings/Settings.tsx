@@ -1,6 +1,6 @@
 import { defaultSample, isDefaultSample } from '../../i18n/sample';
 import { readSplashEnabled, writeSplashEnabled } from '../splash/splashState';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Api, OnboardingDto, ProblemDto, PreviewCacheInfoDto, ReplacedEntryDto, SettingsDto, SourceDto, VfPolicyDto } from '../../api';
 import { restoreReplaced } from '../activation/restoreReplaced';
 import { openPrivacySettings } from '../../privacy';
@@ -154,14 +154,16 @@ function Library({ api, s, patch }: { api: Api } & SubProps) {
   const [sources, setSources] = useState<SourceDto[]>([]);
   const [removing, setRemoving] = useState<SourceDto | null>(null);
   // Library (kind 'library') không có trong danh sách nguồn người dùng quản lý: không rescan/gỡ/xếp ưu tiên ở đây (có mục Settings → Library riêng).
-  const refresh = useCallback(async () => setSources((await api.listSources()).filter(s => s.kind !== 'library')), [api]);
+  const [libSource, setLibSource] = useState<SourceDto[]>([]);
+  const refresh = useCallback(async () => { const all = await api.listSources(); setSources(all.filter(s => s.kind !== 'library')); setLibSource(all.filter(s => s.kind === 'library')); }, [api]);
   useEffect(() => { void refresh(); }, [refresh]);
+  const allSources = useMemo(() => [...libSource, ...sources], [libSource, sources]);
   const access = useScanStore(x => x.access);
   const cloud = useScanStore(x => x.cloud);
   const state = (x: SourceDto) => (x.id in access ? t('set.src.access') : !x.available ? t('set.src.unavail') : x.scanning ? t('set.src.scanning') : t('set.src.ready'));
   return (
     <>
-      <LibrarySettings api={api} sources={sources} onChanged={() => void refresh()} />
+      <LibrarySettings api={api} sources={allSources} onChanged={() => void refresh()} />
       <OrganizedPanel api={api} />
       <div className="fa-set-bar"><button type="button" onClick={() => useUiStore.getState().requestAddFolder()}>{t('set.src.add')}</button></div>
       <ul className="fa-set-sources">

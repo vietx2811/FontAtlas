@@ -229,7 +229,7 @@ fn q1_scan_with_nothing_changed_still_emits_finished_which_the_ui_bumps_on() {
     let (st, _dir) = seeded(root.path(), 20);
     let c = count_events(&st);
     for _ in 0..3 {
-        assert!(st.scans.enqueue_follow_up(&st, &[1]));
+        assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
         assert!(st.scans.wait_idle(Duration::from_secs(60)));
     }
     eprintln!(
@@ -250,11 +250,11 @@ fn q2_partial_overwrite_in_place_hides_the_face_until_the_complete_file_is_scann
     let victim = dir.join("base0.ttf");
     let full = std::fs::read(&victim).unwrap();
     std::fs::write(&victim, &full[..full.len() / 2]).unwrap(); // đang tải dở
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let mid = total(&st);
     std::fs::write(&victim, &full).unwrap(); // tải xong
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let end = total(&st);
     eprintln!("[partial] total: nền={base} · lúc file dở={mid} · sau khi đủ={end}");
@@ -270,11 +270,11 @@ fn q2_file_absent_during_walk_is_hidden_then_restored_by_next_scan() {
     let f = dir.join("base1.ttf");
     let keep = std::fs::read(&f).unwrap();
     std::fs::remove_file(&f).unwrap(); // khoảng hở: không stub, không file thật
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let gap = total(&st);
     std::fs::write(&f, &keep).unwrap();
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let back = total(&st);
     eprintln!("[absent] total: nền={base} · lúc file vắng={gap} · sau khi có lại={back}");
@@ -290,7 +290,7 @@ fn q2_icloud_stub_of_a_known_font_is_not_treated_as_deleted() {
     let f = dir.join("base2.ttf");
     std::fs::remove_file(&f).unwrap();
     std::fs::write(dir.join(".base2.ttf.icloud"), b"stub").unwrap(); // iCloud đã dời nội dung lên cloud
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let stubbed = total(&st);
     eprintln!("[stub] total: nền={base} · khi chỉ còn stub={stubbed}");
@@ -374,6 +374,11 @@ fn q3_sidebar_commands_while_a_large_scan_is_running() {
     }
 }
 
+/// Id nguồn thư mục đầu tiên (nguồn Thư viện luôn có sẵn từ lúc mở app nên id thư mục đầu tiên không còn là 1).
+fn did(st: &AppState) -> i64 {
+    st.with_user(|u| Ok(u.sources()?.into_iter().find(|s| s.kind == fontatlas_store::SourceKind::Directory).map(|s| s.id).unwrap())).unwrap()
+}
+
 fn record(st: &AppState) -> Arc<Mutex<Vec<ScanEvent>>> {
     let v: Arc<Mutex<Vec<ScanEvent>>> = Arc::default();
     let v2 = v.clone();
@@ -387,10 +392,10 @@ fn be1_finished_reports_changed_false_for_an_unchanged_scan_and_true_when_a_font
     let root = sim_root();
     let (st, dir) = seeded(root.path(), 8);
     let ev = record(&st);
-    assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
+    assert!(st.scans.enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     std::fs::write(dir.join("new.ttf"), unique_font(77)).unwrap();
-    assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
+    assert!(st.scans.enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let fin: Vec<(bool, u32)> = ev
         .lock()
@@ -414,11 +419,11 @@ fn be1_rewriting_a_font_with_identical_bytes_is_not_a_change_but_a_new_copy_is()
     for _ in 0..3 {
         std::thread::sleep(Duration::from_millis(30));
         std::fs::write(&first, &bytes).unwrap(); // cùng nội dung, mtime mới
-        assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
+        assert!(st.scans.enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher));
         assert!(st.scans.wait_idle(Duration::from_secs(60)));
     }
     std::fs::write(dir.join("copy-of-first.ttf"), &bytes).unwrap();
-    assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
+    assert!(st.scans.enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let fin: Vec<bool> = ev.lock().unwrap().iter().filter_map(|e| if let ScanEvent::Finished { changed, .. } = e { Some(*changed) } else { None }).collect();
     for e in ev.lock().unwrap().iter() {
@@ -450,11 +455,11 @@ fn taskhub_a_scan_shows_up_runs_and_disappears_and_a_queued_one_can_be_cancelled
     evs.lock().unwrap().clear();
 
     st.scans.pause(&st);
-    st.scans.enqueue_as(&st, &[2], ScanTrigger::User);
+    st.scans.enqueue_as(&st, &[did(&st) + 1], ScanTrigger::User);
     // `is_current` chưa đủ: worker lấy nguồn ra trước, việc trong khay mới chuyển sang "đang chạy" sau đó. Chờ đúng trạng thái này.
     let state_of = |group: &str| st.tasks.list().tasks.into_iter().find(|t| t.group_key.as_deref() == Some(group)).map(|t| t.state);
-    wait_until("việc của nguồn 2 đang chạy", 60, || state_of("scan:2") == Some(TaskState::Running));
-    assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
+    wait_until("việc của nguồn 2 đang chạy", 60, || state_of(&format!("scan:{}", did(&st) + 1)) == Some(TaskState::Running));
+    assert!(st.scans.enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher));
     let l = st.tasks.list();
     let states: Vec<(TaskState, ScanTrigger)> = l.tasks.iter().map(|t| (t.state, t.trigger)).collect();
     assert!(states.contains(&(TaskState::Queued, ScanTrigger::Watcher)), "{states:?}");
@@ -465,12 +470,12 @@ fn taskhub_a_scan_shows_up_runs_and_disappears_and_a_queued_one_can_be_cancelled
         assert!(!a.contains('/') && !a.contains("tmp"), "{a}");
     }
     // huỷ việc đang chờ (nguồn 1): gỡ ngay, không quét nguồn 1
-    let queued = l.tasks.iter().find(|t| t.group_key.as_deref() == Some("scan:1")).unwrap();
+    let queued = l.tasks.iter().find(|t| t.group_key.as_deref() == Some(format!("scan:{}", did(&st)).as_str())).unwrap();
     assert_eq!(queued.state, TaskState::Queued);
     let queued = queued.id.clone();
     assert!(st.tasks.cancel(&queued));
     assert!(!st.tasks.list().tasks.iter().any(|t| t.id == queued), "việc chờ bị huỷ phải biến mất ngay");
-    assert!(!st.scans.is_queued(1));
+    assert!(!st.scans.is_queued(did(&st)));
     st.scans.resume(&st);
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert!(st.tasks.list().tasks.is_empty());
@@ -525,7 +530,7 @@ fn taskhub_cancel_outcomes_are_exact_and_racing_enqueue_cancel_leaves_no_ghost_t
     let root = sim_root();
     let (st, _dir) = seeded(root.path(), 4);
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
-    assert_eq!(st.scans.cancel_source(&st, 1), CancelOutcome::Nothing);
+    assert_eq!(st.scans.cancel_source(&st, did(&st)), CancelOutcome::Nothing);
     let ev = record(&st);
     let mut handles = Vec::new();
     for t in 0..4 {
@@ -533,9 +538,9 @@ fn taskhub_cancel_outcomes_are_exact_and_racing_enqueue_cancel_leaves_no_ghost_t
         handles.push(std::thread::spawn(move || {
             for i in 0..60 {
                 if (i + t) % 2 == 0 {
-                    st2.scans.enqueue_follow_up_as(&st2, &[1], ScanTrigger::Watcher);
+                    st2.scans.enqueue_follow_up_as(&st2, &[did(&st2)], ScanTrigger::Watcher);
                 } else {
-                    let _ = st2.scans.cancel_source(&st2, 1);
+                    let _ = st2.scans.cancel_source(&st2, did(&st2));
                 }
             }
         }));
@@ -571,7 +576,7 @@ fn taskhub_cancelling_when_nothing_runs_returns_false_and_a_stale_task_never_sti
 
     // id lạ: false, không sự kiện
     assert!(!st.tasks.cancel("khong-co-viec-nay"));
-    assert_eq!(st.scans.cancel_source(&st, 1), CancelOutcome::Nothing);
+    assert_eq!(st.scans.cancel_source(&st, did(&st)), CancelOutcome::Nothing);
     assert!(
         tev.lock().unwrap().is_empty() && sev.lock().unwrap().is_empty(),
         "không có gì để huỷ thì không phát gì"
@@ -580,13 +585,13 @@ fn taskhub_cancelling_when_nothing_runs_returns_false_and_a_stale_task_never_sti
     // việc cũ còn sót trong khay (không có lượt quét nào chạy/chờ): huỷ gỡ ngay
     let weak = Arc::downgrade(&st);
     let spec = TaskSpec::new(TaskKind::Scan, "task.scan")
-        .group("scan:1")
+        .group(&format!("scan:{}", did(&st)))
         .cancellable(Arc::new(move || {
             if let Some(s) = weak.upgrade() {
-                s.scans.cancel_source(&s, 1);
+                s.scans.cancel_source(&s, did(&s));
             }
         }));
-    let id = st.tasks.begin(Some("scan:1"), spec, TaskState::Queued);
+    let id = st.tasks.begin(Some(&format!("scan:{}", did(&st))), spec, TaskState::Queued);
     tev.lock().unwrap().clear();
     assert!(st.tasks.cancel(&id), "việc còn trong khay thì huỷ được");
     assert!(
@@ -647,16 +652,16 @@ fn taskhub_cancelling_the_last_queued_source_after_the_worker_said_idle_emits_id
     }));
     let ev = record(&st);
 
-    st.scans.enqueue_as(&st, &[1], ScanTrigger::User);
+    st.scans.enqueue_as(&st, &[did(&st)], ScanTrigger::User);
     reached_rx
         .recv_timeout(Duration::from_secs(60))
         .expect("worker tới Idle");
     // worker đang kẹt trong sink Idle: current = None, running = true. Xếp rồi huỷ nguồn 1.
     assert!(
         st.scans
-            .enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher)
+            .enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher)
     );
-    assert!(st.scans.is_queued(1) && !st.scans.is_current(1));
+    assert!(st.scans.is_queued(did(&st)) && !st.scans.is_current(did(&st)));
     assert_eq!(st.tasks.list().tasks.len(), 1);
     let before = ev
         .lock()
@@ -664,7 +669,7 @@ fn taskhub_cancelling_the_last_queued_source_after_the_worker_said_idle_emits_id
         .iter()
         .filter(|e| matches!(e, ScanEvent::Idle))
         .count();
-    assert_eq!(st.scans.cancel_source(&st, 1), CancelOutcome::Queued);
+    assert_eq!(st.scans.cancel_source(&st, did(&st)), CancelOutcome::Queued);
     let after = ev
         .lock()
         .unwrap()
@@ -677,7 +682,7 @@ fn taskhub_cancelling_the_last_queued_source_after_the_worker_said_idle_emits_id
         "huỷ nguồn chờ cuối cùng phải tự báo Idle"
     );
     assert!(st.tasks.list().tasks.is_empty());
-    assert!(!st.scans.is_queued(1));
+    assert!(!st.scans.is_queued(did(&st)));
 
     release_tx.send(()).unwrap();
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
@@ -701,15 +706,15 @@ fn taskhub_cancelling_a_running_scan_also_drops_its_queued_follow_up() {
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let ev = record(&st);
     st.scans.pause(&st);
-    st.scans.enqueue_as(&st, &[1], ScanTrigger::User);
-    wait_until("nguồn 1 đang quét", 10, || st.scans.is_current(1));
-    assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
-    assert!(st.scans.is_queued(1), "có lượt chờ tiếp");
-    assert_eq!(st.scans.cancel_source(&st, 1), CancelOutcome::Running);
-    assert!(!st.scans.is_queued(1), "huỷ lượt đang chạy xoá luôn lượt chờ cùng nguồn");
+    st.scans.enqueue_as(&st, &[did(&st)], ScanTrigger::User);
+    wait_until("nguồn 1 đang quét", 10, || st.scans.is_current(did(&st)));
+    assert!(st.scans.enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher));
+    assert!(st.scans.is_queued(did(&st)), "có lượt chờ tiếp");
+    assert_eq!(st.scans.cancel_source(&st, did(&st)), CancelOutcome::Running);
+    assert!(!st.scans.is_queued(did(&st)), "huỷ lượt đang chạy xoá luôn lượt chờ cùng nguồn");
     st.scans.resume(&st);
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
-    let finished = ev.lock().unwrap().iter().filter(|e| matches!(e, ScanEvent::Finished { source_id: 1, .. })).count();
+    let finished = ev.lock().unwrap().iter().filter(|e| matches!(e, ScanEvent::Finished { source_id, .. } if *source_id == did(&st))).count();
     assert!(finished <= 1, "không chạy lại sau khi huỷ: {finished} lượt Finished");
     assert!(st.tasks.list().tasks.is_empty());
 }
@@ -721,7 +726,7 @@ fn be2_every_scan_event_carries_who_triggered_it_and_a_user_request_outranks_a_q
     let (st, dir) = seeded(root.path(), 8);
     std::fs::write(dir.join("new.ttf"), unique_font(78)).unwrap();
     let ev = record(&st);
-    assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
+    assert!(st.scans.enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let trig = |e: &ScanEvent| match e {
         ScanEvent::Queued { trigger, .. } | ScanEvent::Progress { trigger, .. } | ScanEvent::FacesAdded { trigger, .. } | ScanEvent::Finished { trigger, .. } => Some(*trigger),
@@ -739,16 +744,16 @@ fn be2_every_scan_event_carries_who_triggered_it_and_a_user_request_outranks_a_q
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     st.scans.pause(&st);
     ev.lock().unwrap().clear();
-    st.scans.enqueue_as(&st, &[2], ScanTrigger::User);
-    wait_until("nguồn 2 đang quét", 10, || st.scans.is_current(2));
-    assert!(st.scans.enqueue_follow_up_as(&st, &[1], ScanTrigger::Watcher));
-    st.scans.enqueue_as(&st, &[1], ScanTrigger::User);
+    st.scans.enqueue_as(&st, &[did(&st) + 1], ScanTrigger::User);
+    wait_until("nguồn 2 đang quét", 10, || st.scans.is_current(did(&st) + 1));
+    assert!(st.scans.enqueue_follow_up_as(&st, &[did(&st)], ScanTrigger::Watcher));
+    st.scans.enqueue_as(&st, &[did(&st)], ScanTrigger::User);
     st.scans.resume(&st);
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let queued: Vec<(i64, ScanTrigger)> = ev.lock().unwrap().iter().filter_map(|e| if let ScanEvent::Queued { source_id, trigger } = e { Some((*source_id, *trigger)) } else { None }).collect();
-    assert_eq!(queued, vec![(2, ScanTrigger::User), (1, ScanTrigger::Watcher)], "mỗi nguồn một Queued");
+    assert_eq!(queued, vec![(did(&st) + 1, ScanTrigger::User), (did(&st), ScanTrigger::Watcher)], "mỗi nguồn một Queued");
     let fin: Vec<(i64, ScanTrigger)> = ev.lock().unwrap().iter().filter_map(|e| if let ScanEvent::Finished { source_id, trigger, .. } = e { Some((*source_id, *trigger)) } else { None }).collect();
-    assert_eq!(fin, vec![(2, ScanTrigger::User), (1, ScanTrigger::User)], "…nhưng lượt chạy của nguồn 1 là của người dùng");
+    assert_eq!(fin, vec![(did(&st) + 1, ScanTrigger::User), (did(&st), ScanTrigger::User)], "…nhưng lượt chạy của nguồn 1 là của người dùng");
 }
 
 /// BE-3a, chiều 1: tạm vắng (stub↔file thật) KHÔNG làm ẩn face; vắng ở lượt xác nhận (và chỉ khi đó) mới ẩn.
@@ -762,20 +767,20 @@ fn be3a_a_font_absent_for_one_scan_stays_visible_and_a_real_delete_disappears_af
 
     // tạm vắng: lượt 1 thấy vắng, file về trước lượt 2 → không bao giờ ẩn
     std::fs::remove_file(&f).unwrap();
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert_eq!(total(&st), base, "vắng lần đầu: chưa ẩn");
     std::fs::write(&f, &keep).unwrap();
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert_eq!(total(&st), base, "file về trước lượt xác nhận");
 
     // xoá thật: lượt 1 chưa ẩn, lượt 2 (xác nhận) ẩn
     std::fs::remove_file(&f).unwrap();
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert_eq!(total(&st), base, "xoá thật, lượt 1: chưa ẩn");
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert_eq!(total(&st), base - 1, "xoá thật, lượt 2: ẩn");
 }
@@ -789,7 +794,7 @@ fn be3a_the_manager_verifies_by_itself_so_a_real_delete_still_disappears_without
     let base = total(&st);
     std::fs::remove_file(dir.join("base3.ttf")).unwrap();
     let ev = record(&st);
-    assert!(st.scans.enqueue_follow_up(&st, &[1]));
+    assert!(st.scans.enqueue_follow_up(&st, &[did(&st)]));
     wait_until("font đã xoá biến mất sau lượt xác nhận", 30, || total(&st) == base - 1);
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let v = ev.lock().unwrap();

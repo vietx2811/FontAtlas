@@ -791,7 +791,23 @@ ALTER TABLE sources_new RENAME TO sources;
 CREATE UNIQUE INDEX sources_kind_path ON sources(kind, COALESCE(path, ''));
 "#;
 
-pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND];
+/// Library M2: hàng đợi sao chép nền vào Thư viện. Một hàng/hash; xong thì xoá hàng (có vị trí Thư viện là đủ).
+/// `copying` còn sót sau khi app tắt đột ngột được đặt lại `pending` lúc mở app.
+pub(crate) const USER_LIBRARY_QUEUE: &str = r#"
+CREATE TABLE library_queue (
+  hash       BLOB PRIMARY KEY CHECK (length(hash) = 32),
+  src_path   TEXT NOT NULL,
+  family     TEXT NOT NULL,
+  bytes      INTEGER NOT NULL DEFAULT 0,
+  state      TEXT NOT NULL CHECK (state IN ('pending','copying','failed')),
+  tries      INTEGER NOT NULL DEFAULT 0,
+  error      TEXT,
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX library_queue_state ON library_queue(state, created_at);
+"#;
+
+pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE];
 
 /// Chỉ cho test: user.db ngay TRƯỚC migration taxonomy v2 (mọi migration đứng trước nó trong danh sách).
 #[doc(hidden)]

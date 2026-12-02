@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CmdError, type Api, type SourceDto } from '../../api';
 import type { LibraryLocationCheckDto, LibraryStatusDto } from '../../api/libraryTypes';
 import { formatNumber, hasKey, t, type I18nKey } from '../../i18n';
@@ -9,15 +9,22 @@ import { pickFolderWithDialog } from '../sidebar/useDropPaths';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 
-const cloudText = (c: NonNullable<LibraryStatusDto['cloudWarning']>): string => t('lib.set.cloudWarn', { service: t(`lib.set.cloud.${c}` as I18nKey) });
+/** Tên dịch vụ cloud (BE: icloud | google_drive | dropbox | one_drive | …; chuỗi lạ hiện nguyên văn). */
+const cloudText = (c: string): string => {
+  const k = `lib.set.cloud.${c === 'one_drive' ? 'onedrive' : c}`;
+  return t('lib.set.cloudWarn', { service: hasKey(k) ? t(k as I18nKey) : c });
+};
 
 /** Cài đặt → Thư viện → Library: vị trí + Chuyển…, hai dòng SỰ THẬT (không phải công tắc), tự đồng bộ từng thư mục theo dõi. */
-export function LibrarySettings({ api, sources, onChanged, pickFolder = pickFolderWithDialog }: { api: Api; sources: SourceDto[]; onChanged?(): void; pickFolder?: () => Promise<string | null> }): React.JSX.Element | null {
+export function LibrarySettings({ api, sources: all, onChanged, pickFolder = pickFolderWithDialog }: { api: Api; sources: SourceDto[]; onChanged?(): void; pickFolder?: () => Promise<string | null> }): React.JSX.Element | null {
+  const sources = useMemo(() => all.filter(s => s.kind !== 'library'), [all]); // ổn định: dùng làm phụ thuộc effect bên dưới
+  const fontCount = all.find(s => s.kind === 'library')?.faceCount ?? 0;
   const [st, setSt] = useState<LibraryStatusDto | null>(null);
   const [moving, setMoving] = useState(false);
   const [failed, setFailed] = useState<number | null>(null);
   const [auto, setAuto] = useState<Record<number, boolean>>({});
-  useEffect(() => { let on = true; api.libraryStatus().then(s => { if (on) setSt(s); }, () => undefined); return () => { on = false; }; }, [api]);
+  const load = useCallback(() => { let on = true; api.libraryStatus().then(s => { if (on) setSt(s); }, () => undefined); return () => { on = false; }; }, [api]);
+  useEffect(() => load(), [load]);
   useEffect(() => setAuto(Object.fromEntries(sources.map(s => [s.id, !!s.autoSync]))), [sources]);
   const toggle = useCallback(async (s: SourceDto) => {
     const next = !auto[s.id];
@@ -33,10 +40,19 @@ export function LibrarySettings({ api, sources, onChanged, pickFolder = pickFold
       <div className="fa-set-row">
         <span>{t('lib.set.where')} {st.cloudWarning && <NoteMark kind="warn" inline testId="lib-cloud-warn" text={cloudText(st.cloudWarning)} />}
           <small className="fa-auto-sub" data-testid="lib-path">{st.path}</small>
-          <small className="fa-auto-sub" data-testid="lib-stats">{t('lib.set.stats', { n: formatNumber(st.fontCount), size: fmtBytes(st.sizeBytes) })}</small>
+          <small className="fa-auto-sub" data-testid="lib-stats">{t('lib.set.stats', { n: formatNumber(fontCount), size: fmtBytes(st.sizeBytes) })}</small>
         </span>
         <Tooltip label={t('lib.set.move.tip')}><button type="button" className="fa-set-btn" data-testid="lib-move" onClick={() => setMoving(true)}>{t('lib.set.move')}</button></Tooltip>
       </div>
+      {(st.queue.diskLow || st.queue.failed > 0) && (
+        <p className="fa-ai-warn" role="alert" data-testid="lib-queue-warn">
+          {st.queue.diskLow ? t('lib.err.diskLow') : t('lib.err.copy')}{' '}
+          <button type="button" className="fa-set-btn" data-testid="lib-queue-resume" onClick={() => { void api.libraryQueueResume().then(q => setSt(s => (s ? { ...s, queue: q } : s)), () => undefined); }}>{t('task.resume')}</button>
+        </p>
+      )}
+      {!st.queue.diskLow && st.queue.failed === 0 && st.queue.pending + st.queue.copying > 0 && (
+        <p className="fa-set-note" data-testid="lib-queue-line"><Icon name="book" size={12} /> {t('lib.set.queue', { n: formatNumber(st.queue.pending + st.queue.copying), size: fmtBytes(st.queue.bytesPending) })}</p>
+      )}
       <ul className="fa-lib-facts" data-testid="lib-facts">
         {(['active', 'fav'] as const).map(k => (
           <li key={k}><Icon name="check" size={14} /><Tooltip label={t('lib.set.fact.tip')}><span tabIndex={0}>{t(`lib.set.fact.${k}`)}</span></Tooltip></li>

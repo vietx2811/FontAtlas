@@ -257,6 +257,9 @@ export function createTauriApi(): Api {
     aiConnectApply: token => call('ai_connect_apply', { token }),
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
     ...libraryPending(),
+    libraryStatus: () => call('library_status'),
+    libraryQueueAdd: (faces, confirmed) => call('library_queue_add', { faces, confirmed }),
+    libraryQueueResume: () => call('library_queue_resume'),
     autoStatus: () => call('auto_status'),
     autoSetEnabled: on => call('auto_set_enabled', { on }),
     autoInstall: target => call('auto_install', { target }),
@@ -328,7 +331,7 @@ function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatu
 }
 
 /** Library: CHỜ lệnh của 02 (library_*, task_pause/task_resume). Tới lúc đó ném 'unsupported' → giao diện giữ bố cục cũ (không có hàng Library). */
-function libraryPending(): Pick<Api, 'libraryStatus' | 'libraryCheckLocation' | 'libraryMove' | 'librarySyncPreview' | 'librarySync' | 'sourceSetAutoSync' | 'libraryCopyFolder' | 'libraryImportFiles' | 'taskPause' | 'taskResume'> {
+function libraryPending(): Pick<Api, 'libraryCheckLocation' | 'libraryMove' | 'librarySyncPreview' | 'librarySync' | 'sourceSetAutoSync' | 'libraryCopyFolder' | 'libraryImportFiles' | 'taskPause' | 'taskResume'> {
   const no = (): Promise<never> => Promise.reject(new CmdError('unsupported', 'library unsupported'));
-  return { libraryStatus: no, libraryCheckLocation: no, libraryMove: no, librarySyncPreview: no, librarySync: no, sourceSetAutoSync: no, libraryCopyFolder: no, libraryImportFiles: no, taskPause: no, taskResume: no };
+  return { libraryCheckLocation: no, libraryMove: no, librarySyncPreview: no, librarySync: no, sourceSetAutoSync: no, libraryCopyFolder: no, libraryImportFiles: no, taskPause: no, taskResume: no };
 }

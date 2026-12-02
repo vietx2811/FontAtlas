@@ -55,6 +55,8 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'task.kind.embed': 'Embed',
   'task.kind.cloudDownload': 'Cloud download',
   'task.kind.onlineDownload': 'Google Fonts download',
+  'task.kind.libraryCopy': 'Copy to Library',
+  'task.libraryCopy': 'Copying fonts into the Library',
   'task.kind.activation': 'Activate fonts',
   'task.kind.resolveDuplicates': 'Resolve duplicates',
   'task.kind.export': 'Export',

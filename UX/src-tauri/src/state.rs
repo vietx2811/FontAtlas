@@ -138,6 +138,8 @@ pub struct AppState {
     pub ai: crate::services::ai_connect::AiConnect,
     /// Online Sources (Google Fonts): danh mục trong bộ nhớ, các lần tải đang chạy.
     pub gf: crate::services::gf::GfState,
+    /// Library M2: hàng đợi sao chép nền vào Thư viện.
+    pub library_copy: crate::services::library_copy::LibCopyState,
     /// Tự tải + bật font từ Google Fonts (broker): lịch sử để Hoàn tác.
     pub online: crate::services::online::OnlineState,
     pub index: IndexSlot,
@@ -188,6 +190,7 @@ impl AppState {
             app_sets: Default::default(),
             ai: Default::default(),
             gf: Default::default(),
+            library_copy: Default::default(),
             online: Default::default(),
             index: RwLock::new(None),
             rebuild: RebuildState::default(),

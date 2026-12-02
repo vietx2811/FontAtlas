@@ -27,6 +27,7 @@ export const LIBUI_I18N = {
   'lib.drop.files': 'Đang chép {n} font vào Library', 'lib.drop.alreadyIn': '{n} font đã có trong Library',
   // Cài đặt → Library
   'lib.set.title': 'Library', 'lib.set.stats': '{n} font · {size}',
+  'lib.set.queue': '{n} font đang chờ chép · {size}',
   'lib.set.where': 'Vị trí Library', 'lib.set.move': 'Chuyển…', 'lib.set.move.tip': 'Chuyển Library sang vị trí khác (ổ khác chẳng hạn): chép và kiểm xong mới đưa bản cũ vào Thùng rác. Chạy nền ở khay Tác vụ.',
   'lib.set.fact.active': 'Font bạn bật được chép vào Library tự động', 'lib.set.fact.fav': 'Font bạn yêu thích được chép vào Library tự động',
   'lib.set.fact.tip': 'Luôn như vậy, không phải tuỳ chọn: để font bạn dựa vào luôn có sẵn dù thư mục gốc hay ổ ngoài không còn.',
@@ -39,13 +40,12 @@ export const LIBUI_I18N = {
   'lib.set.moveDlg.ok': 'Chuyển', 'lib.set.moveDlg.free': 'Còn trống {free}',
   'lib.set.inLibrary': 'Nằm trong Library', 'lib.set.inLibrary.tip': 'Font Google tải về nằm trong Library. Đổi vị trí ở Cài đặt → Thư viện → Library.',
   // Khay Tác vụ
-  'task.libCopy': 'Chép vào Library: {name}', 'task.libMove': 'Chuyển Library sang vị trí mới',
-  'task.kind.libraryCopy': 'Chép vào Library', 'task.kind.libraryMove': 'Chuyển Library',
+  'task.libMove': 'Chuyển Library sang vị trí mới',
+  'task.kind.libraryMove': 'Chuyển Library',
   'task.kindTip.libraryCopy': 'Chép font vào Library ở nền. Font vẫn dùng được từ vị trí gốc trong lúc chờ.',
   'task.kindTip.libraryMove': 'Chuyển Library sang vị trí mới: chép và kiểm xong mới đưa bản cũ vào Thùng rác.',
   'task.pause': 'Tạm dừng', 'task.resume': 'Tiếp tục', 'task.paused': 'Tạm dừng', 'task.paused.tip': 'Đã tạm dừng. Bấm Tiếp tục khi muốn chạy lại.',
   'lib.cancelConfirm': 'Huỷ chép? Font vẫn dùng được từ vị trí gốc.',
-  'lib.err.diskLow': 'Còn dưới 1 GB trống: đã dừng chép. Font vẫn dùng từ vị trí gốc; giải phóng chỗ rồi đồng bộ lại.',
   'lib.err.not_writable': 'Vị trí này không ghi được', 'lib.err.other': 'Lỗi Library ({code})',
   'lib.err.unsupported': 'Bản này chưa có Library',
 } as const;

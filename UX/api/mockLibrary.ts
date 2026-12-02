@@ -1,7 +1,7 @@
 import { CmdError } from './types';
 import type { SourceDto } from './types';
 import type { FaceRow } from '../features/library-grid/types';
-import type { LibraryLocationCheckDto, LibraryStateDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
+import type { LibraryEnqueueDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStateDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
 import type { MockTasks } from './mockTasks';
 
 /** Library (mock): trạng thái bản Library của từng face, đồng bộ thư mục theo dõi bằng việc nền, chuyển vị trí. Không đụng đĩa. */
@@ -10,6 +10,8 @@ export type MockLibraryOptions = {
   unsupported?: boolean;
   /** Đồng bộ dừng lỗi `lib.err.diskLow` sau chừng này file. */
   diskLowAfter?: number;
+  /** Ngưỡng byte đòi xác nhận ở libraryQueueAdd (BE: 2 GB). */
+  confirmAboveBytes?: number;
   stepMs?: number;
   /** Id nguồn Library (mặc định 9). */
   sourceId?: number;
@@ -36,7 +38,12 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
   const rowsOf = (sourceId: number) => d.rows.filter(r => d.sourceOf(r) === sourceId);
   const bytes = (rs: FaceRow[]) => rs.reduce((a, r) => a + r.fileSize, 0);
 
-  const cloudOf = (p: string): LibraryStatusDto['cloudWarning'] =>
+  let diskLow = false;
+  const queue = (): LibraryQueueDto => {
+    const c = d.rows.filter(r => get(r) === 'copying');
+    return { pending: 0, copying: c.length, failed: 0, bytesPending: bytes(c), paused: false, diskLow };
+  };
+  const cloudOf = (p: string): string | null =>
     /Mobile Documents|iCloud/.test(p) ? 'icloud' : /Google ?Drive/.test(p) ? 'google_drive' : /Dropbox/.test(p) ? 'dropbox' : /OneDrive/.test(p) ? 'onedrive' : null;
 
   return {
@@ -57,8 +64,18 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
       async libraryStatus(): Promise<LibraryStatusDto> {
         unsupported();
         const mine = d.rows.filter(r => get(r) !== 'none');
-        return { sourceId: id, path, writable: true, sizeBytes: bytes(mine), fontCount: mine.length, freeBytes: 500e9, cloudWarning: cloudOf(path) };
+        return { path, writable: true, sizeBytes: bytes(mine), cloudWarning: cloudOf(path), queue: queue() };
       },
+      async libraryQueueAdd(faces: Array<{ hashHex: string; faceIndex: number }>, confirmed: boolean): Promise<LibraryEnqueueDto> {
+        unsupported();
+        const rs = faces.map(f => d.rows.find(r => r.hashHex === f.hashHex)).filter((r): r is FaceRow => !!r);
+        const todo = rs.filter(r => get(r) === 'none');
+        const total = bytes(todo);
+        if (total > (o.confirmAboveBytes ?? 2e9) && !confirmed) return { queued: 0, already: rs.length - todo.length, unavailable: 0, bytes: total, needsConfirmBytes: total };
+        todo.forEach(r => state.set(r.faceId, 'copying'));
+        return { queued: todo.length, already: rs.length - todo.length, unavailable: faces.length - rs.length, bytes: total, needsConfirmBytes: null };
+      },
+      async libraryQueueResume(): Promise<LibraryQueueDto> { unsupported(); diskLow = false; return queue(); },
       async libraryCheckLocation(p: string): Promise<LibraryLocationCheckDto> {
         unsupported();
         return { writable: !p.startsWith('/readonly'), freeBytes: 200e9, cloudWarning: cloudOf(p) };
@@ -87,11 +104,11 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
         const sizes = todo.map(r => r.fileSize);
         const settle = (from: number) => todo.slice(from).forEach(r => { if (state.get(r.faceId) === 'copying') state.set(r.faceId, 'none'); });
         return d.tasks.run({
-          key: 'libsync', kind: 'libraryCopy', titleKey: 'task.libCopy', titleArgs: { name: s.name, n: todo.length }, total: sizes.reduce((a, b) => a + b, 0), unit: 'bytes',
+          key: 'libsync', kind: 'libraryCopy', titleKey: 'task.libraryCopy', total: sizes.reduce((a, b) => a + b, 0), unit: 'bytes',
           steps: todo.length, groupKey: `lib:sync:${sourceId}`, pausable: true, stepMs: o.stepMs,
           progress: step => sizes.slice(0, step).reduce((a, b) => a + b, 0),
           onStep: step => {
-            if (o.diskLowAfter != null && step > o.diskLowAfter) { settle(step - 1); return 'lib.err.diskLow'; }
+            if (o.diskLowAfter != null && step > o.diskLowAfter) { settle(step - 1); diskLow = true; return 'lib.err.diskLow'; }
             state.set(todo[step - 1]!.faceId, 'in');
           },
         });
@@ -99,14 +116,14 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
       async sourceSetAutoSync(sourceId: number, on: boolean) { unsupported(); if (on) autoSync.add(sourceId); else autoSync.delete(sourceId); },
       async libraryCopyFolder(p: string): Promise<string> {
         unsupported();
-        return d.tasks.run({ key: 'libcopy', kind: 'libraryCopy', titleKey: 'task.libCopy', titleArgs: { name: p.split('/').pop() ?? p, n: 5 }, total: 5, groupKey: 'lib:copy', pausable: true, stepMs: o.stepMs });
+        return d.tasks.run({ key: 'libcopy', kind: 'libraryCopy', titleKey: 'task.libraryCopy', total: 5, groupKey: 'lib:copy', pausable: true, stepMs: o.stepMs });
       },
       async libraryImportFiles(paths: string[]) {
         unsupported();
         // Giả: tên chứa "dup" coi như trùng hash đã có trong Library.
         const dup = paths.filter(p => /dup/i.test(p)).length;
         const queued = paths.length - dup;
-        const taskId = queued > 0 ? d.tasks.run({ key: 'libimp', kind: 'libraryCopy', titleKey: 'task.libCopy', titleArgs: { name: paths[0]!.split('/').pop() ?? '', n: queued }, total: queued, groupKey: 'lib:import', pausable: true, stepMs: o.stepMs }) : '';
+        const taskId = queued > 0 ? d.tasks.run({ key: 'libimp', kind: 'libraryCopy', titleKey: 'task.libraryCopy', total: queued, groupKey: 'lib:import', pausable: true, stepMs: o.stepMs }) : '';
         return { taskId, queued, alreadyInLibrary: dup };
       },
     },

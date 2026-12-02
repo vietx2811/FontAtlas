@@ -141,11 +141,11 @@ describe('Khay Tác vụ: chép nền vào Library', () => {
     stop();
   });
 
-  it('đĩa sắp đầy: việc dừng, toast nói rõ "Còn dưới 1 GB trống"; font chưa chép trở lại "chưa vào Library"', async () => {
+  it('đĩa sắp đầy: việc dừng, toast nói rõ ổ đĩa gần đầy (còn dưới 1 GB); font chưa chép trở lại "chưa vào Library"', async () => {
     const api = createMockApi({ library: { stepMs: 5, diskLowAfter: 2 } });
     const { stop, notices } = await tray(api);
     await api.librarySync(2);
-    await waitFor(() => expect(notices.getState().notices.some(n => n.text.startsWith('Còn dưới 1 GB trống: đã dừng chép'))).toBe(true), { timeout: 2000 });
+    await waitFor(() => expect(notices.getState().notices.some(n => n.text.startsWith('Ổ đĩa gần đầy (còn dưới 1 GB)'))).toBe(true), { timeout: 2000 });
     const rows = await api.queryFaces({ sourceIds: [2], limit: 1000, offset: 0 } as never);
     expect(rows.items.some(r => r.libraryState === 'none')).toBe(true);
     expect(rows.items.some(r => r.libraryState === 'copying')).toBe(false);
@@ -301,5 +301,32 @@ describe('Cài đặt → Library', () => {
     await mountSettings();
     expect(screen.getByTestId('lib-facts').textContent).toContain('Fonts you activate are copied into the Library automatically');
     expect(screen.getByTestId('lib-stats').textContent).toMatch(/fonts · /);
+  });
+});
+
+describe('Library: hàng đợi chép (hợp đồng M2 của 02)', () => {
+  it('status có hàng đợi; đĩa đầy/lỗi hiện cảnh báo + Tiếp tục (library_queue_resume), không còn cảnh báo sau khi chạy tiếp', async () => {
+    const { LibrarySettings } = await import('../../settings/LibrarySettings');
+    const api = createMockApi({ library: { stepMs: 5, diskLowAfter: 1 } });
+    await api.librarySync(2);
+    await wait(200);
+    expect((await api.libraryStatus()).queue.diskLow).toBe(true);
+    render(<LibrarySettings api={api} sources={await api.listSources()} />);
+    expect((await screen.findByTestId('lib-queue-warn')).textContent).toContain('Ổ đĩa gần đầy');
+    fireEvent.click(screen.getByTestId('lib-queue-resume'));
+    await waitFor(() => expect(screen.queryByTestId('lib-queue-warn')).toBeNull());
+    expect((await api.libraryStatus()).queue.diskLow).toBe(false);
+  });
+
+  it('library_queue_add: lô > 2 GB chưa xếp gì và đòi xác nhận (needsConfirmBytes), gọi lại confirmed=true mới xếp', async () => {
+    const api = createMockApi({ library: { confirmAboveBytes: 1000 } });
+    const rows = (await api.queryFaces({ sourceIds: [1], limit: 1000, offset: 0 } as never)).items.filter(r => r.libraryState === 'none');
+    const faces = rows.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex }));
+    const first = await api.libraryQueueAdd(faces as never, false);
+    expect(first.queued).toBe(0);
+    expect(first.needsConfirmBytes).toBeGreaterThan(1000);
+    const second = await api.libraryQueueAdd(faces as never, true);
+    expect(second.queued).toBe(rows.length);
+    expect(second.needsConfirmBytes).toBeNull();
   });
 });
