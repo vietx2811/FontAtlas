@@ -43,6 +43,8 @@ const PATHS = {
   pause: 'M9 5v14M15 5v14',
   play: 'M8 5.5l11 6.5-11 6.5z',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5',
+  shield: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z',
+  shieldCheck: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2.2 2.2L15.5 10',
 } as const;
 export type IconName = keyof typeof PATHS;
 

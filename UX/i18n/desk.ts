@@ -6,6 +6,7 @@ export const DESK_I18N = {
   'desk.trying': 'Đang thử', 'desk.inUse': 'Đang dùng', 'desk.candAdd': 'Thêm vào vai {role}', 'desk.place': 'Đặt vào vai', 'desk.placed': 'Đã đặt {font} vào vai {role}',
   'desk.noAnchor': 'Chưa có font ở vai đối diện để ghép. Đặt một font vào vai {role} trước.', 'desk.noCands': 'Không có ứng viên ở mức ghép này',
   'desk.loadFail': 'Không mở được Pairing: {msg}', 'desk.candFail': 'Không tải được ứng viên: {msg}',
+  'lic.mark.open': 'Giấy phép mở: {text}', 'lic.mark.review': 'Giấy phép cần xem lại trước khi dùng thương mại hoặc nhúng: {text}', 'lic.mark.unknown': 'Font không ghi giấy phép. Hãy kiểm tra điều khoản với nhà phát hành trước khi dùng thương mại.',
   'strip.title': 'Chi tiết', 'strip.metrics': 'Số đo', 'strip.compare': 'Đưa vào Compare', 'strip.expand': 'Mở dải chi tiết', 'strip.collapse': 'Thu dải chi tiết',
   'strip.tryHint': 'Rê chuột lên một ứng viên để xem chênh lệch', 'strip.viOk': 'Đủ tiếng Việt', 'strip.viMissing': 'Thiếu {n} ký tự VI', 'strip.viRing': 'Tiếng Việt: {ok}/{total} ký tự', 'strip.glyphsRow': 'Glyphs', 'strip.varTip': 'Trục Variable: {axes}', 'strip.varMore': '+{n} trục nữa',
   'combo.new': 'Combo mới', 'combo.duplicate': 'Nhân bản Combo', 'combo.rename': 'Đổi tên Combo', 'combo.makeMain': 'Đặt làm Combo chính', 'combo.isMain': 'Đã là Combo chính',

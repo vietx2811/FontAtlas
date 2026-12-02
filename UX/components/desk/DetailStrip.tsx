@@ -5,6 +5,7 @@ import type { FaceDetailDto, FaceRowDto } from '../../bindings';
 import { t, getLocale, tn, formatNumber } from '../../i18n';
 import { deltaOf, deltaText } from '../compare/compareMath';
 import { numberText, unitText } from '../detail/tabs/measurements';
+import { LicenseMark } from '../ui/LicenseMark';
 import { NoteMark } from '../ui/noteMark';
 import { TermTip, termKey, termName } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
@@ -62,16 +63,15 @@ function Card({ title, row, face, tone, baseGlyphs }: { title: string; row: Face
   const glyphs = face?.glyphs ?? null;
   const dg = tone === 'try' && glyphs !== null && baseGlyphs != null ? glyphs - baseGlyphs : null;
   const variable = row?.isVariable || (face?.variableAxes?.length ?? 0) > 0;
+  // Designer · Foundry · Version không chiếm chỗ trong dải: nằm trong tooltip tên font.
+  const about = [face?.designer, face?.foundry && face.foundry !== face.designer ? face.foundry : null, face?.version].filter(Boolean).join(' · ');
   return (
     <div className="fa-dstrip-card" data-tone={tone} data-testid={`strip-card-${tone}`}>
       <h3>{title}</h3>
       {row ? <>
-        <div className="fa-dstrip-name">{nameOf(row)}<ClashNote faceId={row.faceId} inline face={{ hashHex: row.hashHex, faceIndex: row.faceIndex }} />{vi && <ViRing missing={vi.missing} total={vi.total} supports={vi.supports} />}</div>
+        <div className="fa-dstrip-name">{about ? <Tooltip label={about}><span data-testid="strip-name">{nameOf(row)}</span></Tooltip> : nameOf(row)}<ClashNote faceId={row.faceId} inline face={{ hashHex: row.hashHex, faceIndex: row.faceIndex }} />{vi && <ViRing missing={vi.missing} total={vi.total} supports={vi.supports} />}</div>
         <div className="fa-dstrip-meta">
-          {face?.designer && <Tooltip label="Designer"><span>{face.designer}</span></Tooltip>}
-          {face?.foundry && face.foundry !== face.designer && <Tooltip label="Foundry"><span>{face.foundry}</span></Tooltip>}
-          {face?.version && <Tooltip label="Version"><span>{face.version}</span></Tooltip>}
-          {face?.license && <Tooltip label="License"><span>{face.license}</span></Tooltip>}
+          {face && <LicenseMark license={face.license} testId={`strip-license-${tone}`} />}
           {glyphs !== null && (
             <TermTip term="glyph"><span data-testid="strip-glyphs">{nf(glyphs)} {t('strip.glyphsRow')}{dg !== null && dg !== 0 && <b className={`fa-dstrip-dg ${dg > 0 ? 'up' : 'down'}`} data-testid="strip-glyphs-dg"> Δ {dg > 0 ? '+' : '−'}{nf(Math.abs(dg))}</b>}</span></TermTip>
           )}

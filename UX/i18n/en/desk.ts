@@ -20,6 +20,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'desk.noCands': 'No candidates at this pairing level',
   'desk.loadFail': 'Couldn’t open the Pairing: {msg}',
   'desk.candFail': 'Couldn’t load candidates: {msg}',
+  'lic.mark.open': 'Open license: {text}', 'lic.mark.review': 'License worth reviewing before commercial use or embedding: {text}', 'lic.mark.unknown': 'This font doesn’t state a license. Check the terms with the foundry before commercial use.',
   'strip.title': 'Details',
   'strip.metrics': 'Metrics',
   'strip.compare': 'Add to Compare',
