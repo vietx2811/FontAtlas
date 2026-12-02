@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
-import { formatNumber, setLocale } from '../../../i18n';
+import { formatDate, formatNumber, setLocale } from '../../../i18n';
 import { setUrlOpener } from '../../../privacy';
 import { gfPreview } from '../../../store/gfPreview';
 import { useNoticeStore } from '../../../store/notices';
 import { useOnlineStore } from '../../../store/online';
+import { createNoticeStore as createNoticeStoreForTest } from '../../../store/notices';
 import { createTaskHubStore, startTaskHub, useTaskHubStore } from '../../../store/taskHub';
 import { tipOf } from '../../../test/tip';
 import { AdobePage, adobeSearchUrl } from '../AdobePage';
@@ -276,5 +277,71 @@ describe('Settings → Nguồn trực tuyến', () => {
     expect((await screen.findByTestId('online-dir-error')).textContent).toBe('Thư mục này không ghi được. Chọn thư mục khác.');
     stop();
     expect(screen.getByTestId('online-dir-new')).toBeTruthy();
+  });
+});
+
+describe('Review fixes (Lead)', () => {
+  it('họ ĐANG BẬT mà có bản mới: thẻ có cả nút Tắt lẫn Cập nhật; gỡ bản tải vẫn tắt trước', async () => {
+    const mockApi = createMockApi({ online: { activeUpdate: ['Alba Condensed 2'], stepMs: 5 } });
+    const api = await mountGf(mockApi);
+    const card = () => screen.getAllByTestId('gf-card').find(c => c.dataset.family === 'Alba Condensed 2')!;
+    expect(within(card()).getByTestId('gf-deactivate')).toBeTruthy();
+    expect(within(card()).getByTestId('gf-update')).toBeTruthy();
+    const dea = vi.spyOn(api, 'gfDeactivate');
+    fireEvent.click(within(card()).getByTestId('gf-more'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Gỡ bản tải/ }));
+    fireEvent.click(screen.getByTestId('gf-rm-confirm'));
+    await waitFor(() => expect(card().dataset.state).toBe('notDownloaded'));
+    expect(dea).toHaveBeenCalledWith('Alba Condensed 2');
+  });
+
+  it('lỗi có câu riêng: active, bad_token, not_downloaded; hoàn tác lần hai báo bad_token dễ hiểu', async () => {
+    const { errText } = await import('../GoogleFontsPage');
+    expect(errText('active')).toContain('tắt font trước khi gỡ');
+    expect(errText('not_downloaded')).toContain('chưa được tải');
+    const api = createMockApi({ online: { downloaded: ['Alba Condensed'] } });
+    const rm = await api.gfRemoveDownload('Alba Condensed');
+    await api.gfUndoRemove(rm.undoToken);
+    const e = await api.gfUndoRemove(rm.undoToken).catch(x => x);
+    expect(e).toMatchObject({ code: 'bad_token' });
+    expect(errText('bad_token')).toContain('Không hoàn tác được nữa');
+    setLocale('en');
+    expect(errText('bad_token')).toContain('Cannot undo any more');
+  });
+
+  it('đổi thư mục lỗi sau khi đóng hộp: khay/toast báo bằng câu on.err.moveDir (không dùng lỗi tải)', async () => {
+    const { OnlineSettings } = await import('../../settings/OnlineSettings');
+    const api = createMockApi({ online: { downloaded: ['Lato'], stepMs: 5, moveFail: true } });
+    await useOnlineStore.getState().load(api);
+    const notices = createNoticeStoreForTest();
+    const stop = await startTaskHub(api, createTaskHubStore(), notices);
+    render(<OnlineSettings api={api} pickFolder={async () => '/Volumes/X/gf'} />);
+    fireEvent.click(screen.getByTestId('online-dir-change'));
+    fireEvent.click(screen.getByTestId('online-dir-pick'));
+    await waitFor(() => expect(screen.getByTestId('online-dir-ok').hasAttribute('disabled')).toBe(false));
+    fireEvent.click(screen.getByTestId('online-dir-ok'));
+    await waitFor(() => expect(notices.getState().notices.some(n => n.detail === 'Không chuyển được thư mục tải về; font vẫn ở thư mục cũ')).toBe(true), { timeout: 2000 });
+    stop();
+  });
+
+  it('gfManagedFolder lỗi: hiện lỗi, KHÔNG đoán thư mục, chặn đổi thư mục', async () => {
+    const { OnlineSettings } = await import('../../settings/OnlineSettings');
+    const api = createMockApi({ online: { folderError: true } });
+    await useOnlineStore.getState().load(api);
+    render(<OnlineSettings api={api} />);
+    expect(screen.getByTestId('online-folder-error')).toBeTruthy();
+    expect(screen.getByTestId('online-dir-change').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByTestId('online-dir-change'));
+    expect(screen.queryByTestId('online-dir-pick')).toBeNull();
+  });
+
+  it('kích thước và ngày theo ngôn ngữ app', async () => {
+    const { OnlineSettings } = await import('../../settings/OnlineSettings');
+    setLocale('en');
+    const api = createMockApi({ online: { downloaded: ['Lato'] } });
+    await useOnlineStore.getState().load(api);
+    render(<OnlineSettings api={api} />);
+    expect(screen.getByTestId('online-stats').textContent).toBe(`0 MB · 0 with updates · Catalogue of 1,900 families · updated ${formatDate(1764662400000)}`);
+    expect(formatDate(1764662400000)).toMatch(/^Dec \d, 2025$/);
   });
 });

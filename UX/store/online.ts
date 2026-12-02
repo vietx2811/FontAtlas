@@ -6,6 +6,10 @@ import type { GfCatalogStatusDto, GfFolderDto } from '../api/onlineTypes';
 type S = {
   status: GfCatalogStatusDto | null;
   folder: GfFolderDto | null;
+  /** Không đọc được `gf_managed_folder` (khác với chưa hỗ trợ): chặn đổi thư mục. */
+  folderError: boolean;
+  /** Đường dẫn từ SettingsDto.gfManagedDir, chỉ để hiển thị khi chưa đọc được thư mục. */
+  dirPath: string;
   /** Số họ đã tải có bản mới. */
   updates: number;
   /** null = chưa biết; false = bản chạy này chưa có lệnh (ẩn nhóm Nguồn trực tuyến). */
@@ -21,15 +25,15 @@ type S = {
 };
 
 export const useOnlineStore = create<S>((set, get) => ({
-  status: null, folder: null, updates: 0, supported: null, rev: 0, refreshing: false,
+  status: null, folder: null, folderError: false, dirPath: '', updates: 0, supported: null, rev: 0, refreshing: false,
   load: async api => {
     try {
       const status = await api.gfCatalogStatus();
       set({ status, supported: true });
       // Chi tiết phụ: lỗi (vd đang tắt, ngoại tuyến) không làm mất cả mục.
       const [u, folder, cfg] = await Promise.all([api.gfUpdatesList().catch(() => null), api.gfManagedFolder().catch(() => null), api.getSettings().catch(() => null)]);
-      // Chưa có gf_managed_folder (M3b): lấy đường dẫn từ SettingsDto.gfManagedDir (chỉ đọc), chưa biết dung lượng.
-      set(s => ({ updates: u ? u.length : s.updates, folder: folder ?? (cfg?.gfManagedDir ? { path: cfg.gfManagedDir, writable: true, sizeBytes: 0 } : s.folder) }));
+      // Không đọc được thư mục: KHÔNG đoán dung lượng/ghi được; chỉ hiện đường dẫn từ SettingsDto.gfManagedDir và chặn đổi thư mục.
+      set(s => ({ updates: u ? u.length : s.updates, folder, folderError: folder === null, dirPath: folder?.path ?? cfg?.gfManagedDir ?? s.dirPath }));
     } catch (e) { set({ supported: e instanceof CmdError && e.code === 'unsupported' ? false : get().supported ?? false }); }
   },
   // `onlineSourcesEnabled` là field SettingsDto: đổi qua cơ chế cài đặt chung, rồi đọc lại trạng thái.
