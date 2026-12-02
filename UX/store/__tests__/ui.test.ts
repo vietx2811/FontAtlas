@@ -83,7 +83,7 @@ describe('persistence', () => {
     await s.getState().hydrate(api);
     const st = s.getState();
     expect([st.sidebarCollapsed, st.layout, st.sampleSize, st.infoExpanded]).toEqual([true, 'list', 50, true]);
-    expect(st.openSections).toEqual({ col: true, src: false, tag: false, case: true });
+    expect(st.openSections).toEqual({ col: true, src: false, tag: false, case: true, online: true });
   });
 
   it('debounces writes through set_ui_state and ignores non-persisted fields', async () => {

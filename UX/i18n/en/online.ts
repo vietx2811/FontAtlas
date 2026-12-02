@@ -15,7 +15,7 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.cat': 'Class', 'on.cat.tip': 'Class: the kind of type (Serif, Sans, Mono…).',
   'on.axes': 'Axes', 'on.axes.tip': 'Axes: the sliders of a variable font (weight, width…). Pick several and the font must have all of them.',
   'on.axis.wght': 'Weight', 'on.axis.wdth': 'Width', 'on.axis.opsz': 'Optical size: adjusts to the text size', 'on.axis.ital': 'Italic', 'on.axis.slnt': 'Slant',
-  'on.vi': 'Vietnamese', 'on.vi.tip': 'Only families with full Vietnamese character coverage (the vietnamese subset).',
+  'on.vi': 'Vietnamese', 'on.vi.badge': 'vi', 'on.vi.tip': 'Only families with full Vietnamese character coverage (the vietnamese subset).',
   'on.state': 'State',
   'on.state.remote': 'Not downloaded', 'on.state.downloaded': 'Downloaded', 'on.state.active': 'Active', 'on.state.update': 'Update available',
   'on.state.remote.tip': 'Not on this Mac yet. Activating it downloads it first.',

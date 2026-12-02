@@ -75,14 +75,14 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
     if (!f) throw new CmdError('not_found', family);
     const id = `gf-${++jobSeq}`;
     const total = f.styles;
-    const base = { id, kind: 'other' as const, trigger: 'user' as const, titleKey: kind === 'update' ? 'online.job.update' : 'online.job.download', titleArgs: { family }, total, unit: 'items' as const, cancellable: true, groupKey: `gf:${family}`, startedAt: Date.now() };
+    const base = { id, kind: 'other' as const, trigger: 'user' as const, titleKey: kind === 'update' ? 'on.job.update' : 'on.job.download', titleArgs: { family }, total, unit: 'items' as const, cancellable: true, groupKey: `gf:${family}`, startedAt: Date.now() };
     upsert({ ...base, rev: ++rev, done: 0, state: 'queued' });
     const fail = failOnce === family; if (fail) failOnce = undefined;
     let done = 0;
     const step = o.stepMs ?? 120;
     const tick = () => {
       done++;
-      if (fail && done >= Math.max(1, total - 1)) { finish(id, 'failed', 'online.err.download'); return; }
+      if (fail && done >= Math.max(1, total - 1)) { finish(id, 'failed', 'on.err.download'); return; }
       if (done >= total) { f.state = activate ? 'active' : 'downloaded'; finish(id, 'done'); return; }
       upsert({ ...base, rev: ++rev, done, state: 'running' });
       setTimeout(tick, step);

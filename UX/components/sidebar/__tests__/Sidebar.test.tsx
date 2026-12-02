@@ -67,7 +67,7 @@ describe('Sidebar', () => {
 
   it('sections collapse with aria-expanded and persist through the store', async () => {
     await mount();
-    const head = screen.getByRole('button', { name: /^Nguồn/ });
+    const head = screen.getByRole('button', { name: /^Thư mục máy/ });
     expect(head.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(head);
     expect(head.getAttribute('aria-expanded')).toBe('false');

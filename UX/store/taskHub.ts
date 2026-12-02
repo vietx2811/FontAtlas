@@ -5,6 +5,7 @@ import type { Api } from '../api';
 import type { TaskDto, TaskEvent } from '../api/taskTypes';
 import { hasKey, t } from '../i18n';
 import { useNoticeStore, type NoticeStore } from './notices';
+import { useOnlineStore } from './online';
 
 export const DONE_LINGER_MS = 8000;
 /** Hơn từng này dòng cùng loại thì gộp thành một dòng. */
@@ -89,6 +90,8 @@ export async function startTaskHub(api: Api, store: TaskHubStore = useTaskHubSto
       timers.add(timer);
     }
     store.setState(next);
+    // Việc của một họ Google Fonts (groupKey `gf:<họ>`) xong/hỏng → trạng thái họ đã đổi: trang Google Fonts và thanh bên nạp lại.
+    if (prev?.groupKey?.startsWith('gf:') && e.outcome !== 'cancelled') useOnlineStore.getState().bump();
     // Không có errorKey = lệnh đã tự báo lỗi (BE: kích hoạt/tắt/chuyển đường dẫn) → hub không toast thêm.
     if (e.outcome === 'failed' && e.errorKey) {
       const name = prev ? taskTitle(prev) : t('task.kind.other');

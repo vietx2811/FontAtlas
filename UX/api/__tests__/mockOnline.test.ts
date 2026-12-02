@@ -26,7 +26,7 @@ describe('mock Online Sources', () => {
     const job = await api.gfDownload('Lato');
     expect(job.family).toBe('Lato');
     await wait(120);
-    expect(ev.some(e => e.type === 'upsert' && e.task.titleKey === 'online.job.download' && e.task.groupKey === 'gf:Lato')).toBe(true);
+    expect(ev.some(e => e.type === 'upsert' && e.task.titleKey === 'on.job.download' && e.task.groupKey === 'gf:Lato')).toBe(true);
     expect(ev.at(-1)).toMatchObject({ type: 'removed', outcome: 'done' });
     expect((await api.gfList({ offset: 0, limit: 5, search: 'Lato' })).rows[0]?.state).toBe('active');
   });
@@ -37,7 +37,7 @@ describe('mock Online Sources', () => {
     await api.taskSubscribe(e => ev.push(e));
     await api.gfDownload('Lato');
     await wait(80);
-    expect(ev.at(-1)).toMatchObject({ type: 'removed', outcome: 'failed', errorKey: 'online.err.download' });
+    expect(ev.at(-1)).toMatchObject({ type: 'removed', outcome: 'failed', errorKey: 'on.err.download' });
     await api.onlineSetEnabled(false);
     await expect(api.gfList({ offset: 0, limit: 1 })).rejects.toMatchObject({ code: 'online_disabled' });
     await expect(api.gfDownload('Lato')).rejects.toBeInstanceOf(CmdError);

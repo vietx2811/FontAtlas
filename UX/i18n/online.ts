@@ -16,7 +16,7 @@ export const ONLINE_I18N = {
   'on.cat': 'Class', 'on.cat.tip': 'Class: kiểu chữ (Serif, Sans, Mono…).',
   'on.axes': 'Axes', 'on.axes.tip': 'Axes: các trục kéo được của font variable (đậm nhạt, rộng hẹp…). Chọn nhiều trục thì font phải có đủ.',
   'on.axis.wght': 'Weight: đậm nhạt', 'on.axis.wdth': 'Width: rộng hẹp', 'on.axis.opsz': 'Optical size: tinh chỉnh theo cỡ chữ', 'on.axis.ital': 'Italic: nghiêng', 'on.axis.slnt': 'Slant: độ nghiêng',
-  'on.vi': 'Tiếng Việt', 'on.vi.tip': 'Chỉ họ có đủ ký tự tiếng Việt (subset vietnamese).',
+  'on.vi': 'Tiếng Việt', 'on.vi.badge': 'vi', 'on.vi.tip': 'Chỉ họ có đủ ký tự tiếng Việt (subset vietnamese).',
   'on.state': 'Trạng thái',
   'on.state.remote': 'Chưa tải', 'on.state.downloaded': 'Đã tải', 'on.state.active': 'Đang bật', 'on.state.update': 'Có bản mới',
   'on.state.remote.tip': 'Chưa tải về máy. Bật font thì sẽ tự tải.',
