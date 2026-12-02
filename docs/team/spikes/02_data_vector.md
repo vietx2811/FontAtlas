@@ -25,7 +25,7 @@ Ký hiệu: **[ĐO]** = số đo thật trên máy dưới đây · **[SUY]** = 
 
 | Mục | Giá trị |
 |---|---|
-| Máy | Apple M4 Pro, 12 nhân CPU, 24 GB RAM, macOS 27.2 (26B5101f); dữ liệu nằm trên ổ ngoài `/Volumes/VXData` |
+| Máy | Apple M4 Pro, 12 nhân CPU, 24 GB RAM, macOS 27.2 (26B5101f); dữ liệu nằm trên ổ ngoài `<external-disk>` |
 | Toolchain | rustc 1.96.0, `--release`, `lto=thin`, `codegen-units=1`, không bật `target-cpu=native` |
 | Crate | rusqlite 0.31 bundled (= **SQLite 3.45.0**, giống app hiện tại), sqlite-vec 0.1.9, usearch 2.26.4, hnsw_rs 0.3.5, rayon 1 |
 | Dữ liệu | 512 chiều f32 chuẩn hoá L2 (cosine = dot) + 16 số đo f32 + cờ `supports_vi` (~35% true). Hai kiểu: **uniform** (Gauss ngẫu nhiên — đúng đề bài, ca xấu nhất cho ANN) và **clustered** (1000 tâm + nhiễu — gần dữ liệu CLIP thật hơn). Seed cố định. |

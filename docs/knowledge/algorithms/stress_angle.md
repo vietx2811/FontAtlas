@@ -43,7 +43,7 @@ angle = max(0.0, angle)
 
 ## Implementation Notes
 
-**File**: [`src/parsers/font_parser.py:476`](file:///Users/vietx/App%20Code/FontAtlas/src/parsers/font_parser.py#L476-L526)
+**File**: [`src/parsers/font_parser.py:476`](<repo>/src/parsers/font_parser.py#L476-L526)
 
 **Algorithm:**
 1. Get glyph 'o' from character map

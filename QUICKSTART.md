@@ -7,7 +7,7 @@
 ## Launch Interactive Menu
 
 ```bash
-cd /Users/vietx/App\ Code/FontAtlas
+cd <repo>
 source venv/bin/activate
 
 python src/fontatlas.py

@@ -37,7 +37,7 @@ curve_ratio = total_curves / (total_lines + total_curves)
 
 ## Implementation Notes
 
-**File**: [`src/parsers/font_parser.py:652`](file:///Users/vietx/App%20Code/FontAtlas/src/parsers/font_parser.py#L652-L697)
+**File**: [`src/parsers/font_parser.py:652`](<repo>/src/parsers/font_parser.py#L652-L697)
 
 **Algorithm:**
 1. Sample all lowercase letters (a-z)

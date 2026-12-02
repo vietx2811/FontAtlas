@@ -24,3 +24,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.sha }}
         run: bash tools/ci/check_images.sh "$BASE" "$HEAD"
+      - name: Không đường dẫn máy thật trong cây
+        run: bash tools/ci/check_local_paths.sh "$GITHUB_SHA"
+      - name: Thử chốt đường dẫn
+        run: bash tools/ci/test_local_paths.sh

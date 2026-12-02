@@ -41,7 +41,7 @@ if length > 50:  # Sharp threshold
 
 ## Implementation Notes
 
-**File**: [`src/parsers/font_parser.py:405`](file:///Users/vietx/App%20Code/FontAtlas/src/parsers/font_parser.py#L405-L474)
+**File**: [`src/parsers/font_parser.py:405`](<repo>/src/parsers/font_parser.py#L405-L474)
 
 **Sample characters**: 'a', 'c', 'e', 'r' (characters with visible terminals)
 
