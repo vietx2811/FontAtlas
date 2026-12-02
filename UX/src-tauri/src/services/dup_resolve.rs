@@ -191,6 +191,37 @@ fn member_dto(b: &Built, ctx: &Ctx) -> PlanMemberDto {
     }
 }
 
+fn is_library(b: &Built) -> bool {
+    b.source.as_ref().is_some_and(|s| s.kind == fontatlas_store::SourceKind::Library)
+}
+
+/// Quy tắc Library: bản trong Library là bản đảm bảo của font nên KHÔNG BAO GIỜ là bản thua.
+/// - Cùng nội dung với bản giữ đã chọn (nhóm `same_file`): bản Library thay làm bản giữ (nguồn Library là nguồn ưu tiên nhất).
+/// - Khác nội dung (phiên bản/định dạng khác) mà sẽ thành bản thua: bỏ khỏi danh sách thua và nhóm không còn "tự động an toàn"
+///   (người dùng tự xem; chọn Library làm bản giữ nếu muốn gộp).
+fn library_guard(built: &[Built], mut d: Decision) -> Decision {
+    let lib: Vec<usize> = (0..built.len()).filter(|&i| is_library(&built[i])).collect();
+    if lib.is_empty() || lib.contains(&d.keeper) {
+        return d;
+    }
+    let same_content = lib.iter().copied().find(|&i| built[i].member.key == built[d.keeper].member.key);
+    if let Some(k) = same_content {
+        let old_keeper = d.keeper;
+        d.losers.retain(|&i| i != k);
+        d.losers.push(old_keeper);
+        d.losers.sort_unstable();
+        d.keeper = k;
+        d.reason = Reason::new("preferred_source");
+        return d;
+    }
+    if d.losers.iter().any(|i| lib.contains(i)) {
+        d.losers.retain(|i| !lib.contains(i));
+        d.auto_safe = false;
+        d.review = Some(Reason::new("library_copy"));
+    }
+    d
+}
+
 fn plan_item(g: &RawGroup, built: &[Built], d: &Decision, ctx: &Ctx) -> PlanItemDto {
     PlanItemDto {
         kind: g.kind,
@@ -232,7 +263,7 @@ pub fn resolve_preview(state: &AppState, scope: &ResolveScopeDto, q: &FaceQueryD
     for g in &groups {
         let Some(built) = build(state, &ctx, g)? else { continue };
         let cands: Vec<Cand> = built.iter().map(|b| b.cand.clone()).collect();
-        let Some(d) = pick_keeper(g.kind, g.newest_known, &cands) else { continue };
+        let Some(d) = pick_keeper(g.kind, g.newest_known, &cands).map(|d| library_guard(&built, d)) else { continue };
         if !d.auto_safe {
             plan.needs_review += 1;
             if matches!(scope, ResolveScopeDto::AllSafe) {
@@ -527,7 +558,7 @@ pub fn resolve_apply(
         let (keeper_path, loser_paths): (String, Vec<String>) = match req.mode {
             ResolveModeDto::AllSafe => {
                 let cands: Vec<Cand> = built.iter().map(|b| b.cand.clone()).collect();
-                match pick_keeper(g.kind, g.newest_known, &cands) {
+                match pick_keeper(g.kind, g.newest_known, &cands).map(|d| library_guard(&built, d)) {
                     Some(d) if d.auto_safe => (built[d.keeper].cand.path.clone(), d.losers.iter().map(|&i| built[i].cand.path.clone()).collect()),
                     _ => {
                         failed.push(fail(&item.keeper_path, "not_auto_safe", ""));
@@ -611,7 +642,7 @@ pub fn resolve_apply(
             let reason = {
                 let cands: Vec<Cand> = built.iter().map(|b| b.cand.clone()).collect();
                 let kidx = built.iter().position(|b| b.cand.path == keeper_path).unwrap_or(0);
-                pick_keeper(g.kind, g.newest_known, &cands).filter(|d| d.keeper == kidx).map(|d| d.reason).unwrap_or_else(|| Reason::new("chosen_by_user"))
+                pick_keeper(g.kind, g.newest_known, &cands).map(|d| library_guard(&built, d)).filter(|d| d.keeper == kidx).map(|d| d.reason).unwrap_or_else(|| Reason::new("chosen_by_user"))
             };
             let new = NewResolution {
                 kind: kind_str(g.kind).into(),
