@@ -18,6 +18,10 @@ titleKey: string, titleArgs: Record<string, string | number>, done: number,
  */
 total: number | null, unit: TaskUnit, state: TaskState, cancellable: boolean, 
 /**
+ * Có nút Tạm dừng/Tiếp tục (`task_pause` / `task_resume`).
+ */
+pausable?: boolean, 
+/**
  * Có = huỷ phá huỷ một phần, FE hỏi nhỏ trong dòng (khoá i18n); không = huỷ ngay.
  */
 cancelConfirmKey?: string, 

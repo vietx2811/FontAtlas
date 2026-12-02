@@ -20,6 +20,35 @@ pub struct QueueItem {
     pub src_path: PathBuf,
     pub family: String,
     pub bytes: u64,
+    pub origin: String,
+}
+
+/// Một nhóm việc trong hàng đợi (một dòng trong khay Tác vụ).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OriginStat {
+    pub origin: String,
+    pub label: String,
+    /// `pending` + `copying`.
+    pub remaining: u32,
+    pub failed: u32,
+    pub bytes_remaining: u64,
+}
+
+/// Kế hoạch đồng bộ một nguồn vào Thư viện (theo hash, không đọc đĩa).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncPlan {
+    pub hashes: Vec<[u8; 32]>,
+    pub to_copy: u32,
+    pub already: u32,
+    pub bytes: u64,
+}
+
+/// Trạng thái bản Thư viện của một font.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibState {
+    In,
+    Copying,
+    None,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -132,7 +161,7 @@ impl Store {
     /// Xếp các font (theo hash) vào hàng đợi sao chép vào Thư viện. Bỏ qua hash đã có bản Thư viện (`already`); không có nguồn đọc được
     /// (cloud chưa tải, mất, Adobe CC) → `unavailable`. Hash đã nằm trong hàng đợi: `failed` được đặt lại `pending` (thử lại có chủ ý), còn lại giữ.
     /// Tổng dung lượng mới > `confirm_over` → không xếp gì, trả `needs_confirm_bytes`. Idempotent.
-    pub fn library_enqueue(&mut self, hashes: &[[u8; 32]], confirm_over: Option<u64>) -> Result<EnqueueReport, StoreError> {
+    pub fn library_enqueue(&mut self, hashes: &[[u8; 32]], origin: &str, label: &str, confirm_over: Option<u64>) -> Result<EnqueueReport, StoreError> {
         let mut rep = EnqueueReport::default();
         let mut plan: Vec<([u8; 32], String, String, u64)> = Vec::new();
         for h in hashes {
@@ -170,9 +199,9 @@ impl Store {
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         for (h, src, family, bytes) in plan {
             let n = tx.execute(
-                "INSERT INTO u.library_queue(hash,src_path,family,bytes,state,tries,created_at) VALUES (?1,?2,?3,?4,'pending',0,?5)
+                "INSERT INTO u.library_queue(hash,src_path,family,bytes,state,tries,created_at,origin,label) VALUES (?1,?2,?3,?4,'pending',0,?5,?6,?7)
                  ON CONFLICT(hash) DO UPDATE SET state='pending', tries=0, error=NULL, src_path=excluded.src_path WHERE state='failed'",
-                params![&h[..], src, family, bytes as i64, now],
+                params![&h[..], src, family, bytes as i64, now, origin, label],
             )?;
             if n > 0 {
                 rep.queued += 1;
@@ -189,13 +218,13 @@ impl Store {
     pub fn library_queue_take(&mut self, n: usize) -> Result<Vec<QueueItem>, StoreError> {
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let items: Vec<QueueItem> = {
-            let mut st = tx.prepare("SELECT hash, src_path, family, bytes FROM u.library_queue WHERE state='pending' ORDER BY created_at, hash LIMIT ?1")?;
-            let rows = st.query_map([n as i64], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?)))?;
+            let mut st = tx.prepare("SELECT hash, src_path, family, bytes, origin FROM u.library_queue WHERE state='pending' ORDER BY created_at, hash LIMIT ?1")?;
+            let rows = st.query_map([n as i64], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?, r.get::<_, String>(4)?)))?;
             let mut v = Vec::new();
             for row in rows {
-                let (h, p, f, b) = row?;
+                let (h, p, f, b, o) = row?;
                 let hash: [u8; 32] = h.try_into().map_err(|_| StoreError::BadHash("hàng đợi".into()))?;
-                v.push(QueueItem { hash, src_path: PathBuf::from(p), family: f, bytes: b.max(0) as u64 });
+                v.push(QueueItem { hash, src_path: PathBuf::from(p), family: f, bytes: b.max(0) as u64, origin: o });
             }
             v
         };
@@ -207,9 +236,139 @@ impl Store {
     }
 
     /// Chép xong: bỏ khỏi hàng đợi.
+    /// Có `forget_path` (file vừa thả, đăng ký tạm ở nguồn `loose`) thì bỏ vị trí đó: font nay chỉ còn bản Thư viện (file gốc không đụng).
     pub fn library_queue_done(&mut self, hash: &[u8; 32]) -> Result<(), StoreError> {
+        let forget: Option<String> = self.conn.query_row("SELECT forget_path FROM u.library_queue WHERE hash=?1", [&hash[..]], |r| r.get(0)).optional()?.flatten();
+        if let Some(p) = forget
+            && self.library_location(hash)?.is_some()
+        {
+            self.conn.execute(
+                "DELETE FROM main.file_locations WHERE path=?1 AND source_id IN (SELECT source_id FROM u.sources WHERE kind='loose')",
+                [p],
+            )?;
+        }
         self.conn.execute("DELETE FROM u.library_queue WHERE hash=?1", [&hash[..]])?;
         Ok(())
+    }
+
+    /// Đặt đường dẫn đăng ký tạm cần bỏ khi chép xong (xem `library_queue_done`).
+    pub fn library_queue_set_forget(&mut self, hash: &[u8; 32], path: &Path) -> Result<(), StoreError> {
+        self.conn.execute("UPDATE u.library_queue SET forget_path=?2 WHERE hash=?1", params![&hash[..], path.to_string_lossy()])?;
+        Ok(())
+    }
+
+    /// Mỗi nhóm việc còn trong hàng đợi (cho khay Tác vụ).
+    pub fn library_queue_origins(&self) -> Result<Vec<OriginStat>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT origin, max(label), coalesce(sum(state IN ('pending','copying')),0), coalesce(sum(state='failed'),0),
+                    coalesce(sum(CASE WHEN state IN ('pending','copying') THEN bytes END),0) FROM u.library_queue GROUP BY origin ORDER BY min(created_at)",
+        )?;
+        let rows = st.query_map([], |r| {
+            Ok(OriginStat { origin: r.get(0)?, label: r.get(1)?, remaining: r.get(2)?, failed: r.get(3)?, bytes_remaining: r.get::<_, i64>(4)?.max(0) as u64 })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Huỷ một nhóm việc: bỏ các mục chưa chép (`pending`/`failed`); mục đang chép xong rồi thôi. Trả số mục bỏ.
+    pub fn library_queue_cancel_origin(&mut self, origin: &str) -> Result<usize, StoreError> {
+        Ok(self.conn.execute("DELETE FROM u.library_queue WHERE origin=?1 AND state IN ('pending','failed')", [origin])?)
+    }
+
+    /// Mọi hash (không missing) của một nguồn mà chưa có bản Thư viện, kèm tổng dung lượng; `already` = hash đã có bản Thư viện.
+    pub fn library_sync_plan(&self, source_id: i64) -> Result<SyncPlan, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT fi.hash, fi.size,
+                    EXISTS (SELECT 1 FROM main.file_locations l2 JOIN u.sources s ON s.source_id=l2.source_id AND s.kind='library'
+                             WHERE l2.file_id=fi.file_id AND l2.missing=0)
+               FROM main.files fi WHERE fi.file_id IN (SELECT file_id FROM main.file_locations WHERE source_id=?1 AND missing=0)
+              ORDER BY fi.file_id",
+        )?;
+        let rows = st.query_map([source_id], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)? != 0)))?;
+        let mut plan = SyncPlan::default();
+        for row in rows {
+            let (h, size, inlib) = row?;
+            if inlib {
+                plan.already += 1;
+            } else if let Ok(h) = <[u8; 32]>::try_from(h) {
+                plan.hashes.push(h);
+                plan.to_copy += 1;
+                plan.bytes += size.max(0) as u64;
+            }
+        }
+        Ok(plan)
+    }
+
+    /// (số file, tổng byte) đang có trong Thư viện (không missing).
+    pub fn library_totals(&self) -> Result<(u64, u64), StoreError> {
+        Ok(self.conn.query_row(
+            "SELECT count(*), coalesce(sum(fi.size),0) FROM main.files fi WHERE EXISTS
+               (SELECT 1 FROM main.file_locations l JOIN u.sources s ON s.source_id=l.source_id AND s.kind='library' WHERE l.file_id=fi.file_id AND l.missing=0)",
+            [],
+            |r| Ok((r.get::<_, i64>(0)?.max(0) as u64, r.get::<_, i64>(1)?.max(0) as u64)),
+        )?)
+    }
+
+    /// Số font của nguồn chưa có bản Thư viện.
+    pub fn library_not_in_library(&self, source_id: i64) -> Result<u32, StoreError> {
+        Ok(self.conn.query_row(
+            "SELECT count(*) FROM main.files fi WHERE fi.file_id IN (SELECT file_id FROM main.file_locations WHERE source_id=?1 AND missing=0)
+               AND NOT EXISTS (SELECT 1 FROM main.file_locations l2 JOIN u.sources s ON s.source_id=l2.source_id AND s.kind='library'
+                                WHERE l2.file_id=fi.file_id AND l2.missing=0)",
+            [source_id],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Trạng thái Thư viện từng hash: `In` (có bản chưa missing) > `Copying` (đang trong hàng đợi) > `None`.
+    pub fn library_states(&self, hashes: &[[u8; 32]]) -> Result<Vec<LibState>, StoreError> {
+        let mut inl = self.conn.prepare_cached(
+            "SELECT 1 FROM main.file_locations l JOIN main.files f ON f.file_id=l.file_id JOIN u.sources s ON s.source_id=l.source_id AND s.kind='library'
+              WHERE f.hash=?1 AND l.missing=0 LIMIT 1",
+        )?;
+        let mut q = self.conn.prepare_cached("SELECT 1 FROM u.library_queue WHERE hash=?1 AND state IN ('pending','copying')")?;
+        let mut out = Vec::with_capacity(hashes.len());
+        for h in hashes {
+            out.push(if inl.exists([&h[..]])? {
+                LibState::In
+            } else if q.exists([&h[..]])? {
+                LibState::Copying
+            } else {
+                LibState::None
+            });
+        }
+        Ok(out)
+    }
+
+    /// Bỏ bản ghi vị trí của `path` nếu thuộc nguồn `loose` (file trên đĩa không đụng).
+    pub fn forget_loose_location(&mut self, path: &Path) -> Result<usize, StoreError> {
+        Ok(self.conn.execute(
+            "DELETE FROM main.file_locations WHERE path=?1 AND source_id IN (SELECT source_id FROM u.sources WHERE kind='loose')",
+            [path.to_string_lossy()],
+        )?)
+    }
+
+    /// Hash của file đã đăng ký tại đường dẫn này (mọi nguồn).
+    pub fn hash_at_path(&self, path: &Path) -> Result<Option<[u8; 32]>, StoreError> {
+        let h: Option<Vec<u8>> = self
+            .conn
+            .query_row("SELECT f.hash FROM main.file_locations l JOIN main.files f ON f.file_id=l.file_id WHERE l.path=?1", [path.to_string_lossy()], |r| r.get(0))
+            .optional()?;
+        Ok(h.and_then(|h| <[u8; 32]>::try_from(h).ok()))
+    }
+
+    /// Đổi tiền tố đường dẫn của mọi vị trí thuộc nguồn Thư viện từ `old` sang `new` (sau khi đã chuyển thư mục) và cập nhật gốc nguồn.
+    /// Trả số vị trí đổi. Hash/phân tích giữ nguyên (không quét lại).
+    pub fn relocate_library(&mut self, old: &Path, new: &Path) -> Result<usize, StoreError> {
+        let lib = self.library_source()?.ok_or_else(|| StoreError::NotFound("nguồn Thư viện".into()))?;
+        let (o, n) = (old.to_string_lossy().into_owned(), new.to_string_lossy().into_owned());
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let changed = tx.execute(
+            "UPDATE main.file_locations SET path = ?2 || substr(path, length(?1) + 1) WHERE source_id=?3 AND substr(path, 1, length(?1) + 1) = ?1 || '/'",
+            params![o, n, lib.id],
+        )?;
+        tx.execute("UPDATE u.sources SET path=?2 WHERE source_id=?1", params![lib.id, n])?;
+        tx.commit()?;
+        Ok(changed)
     }
 
     /// Chép lỗi: `retry` và còn lượt → `pending` (tăng `tries`), ngược lại `failed` kèm mã lỗi.

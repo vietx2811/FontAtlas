@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use app_lib::dto::library::FaceKeyDto;
 use app_lib::services::activation::NoActivation;
-use app_lib::services::{boot, library, library_copy, library_home, sources};
+use app_lib::services::{boot, library, library_copy, library_home, library_ops, sources};
 use app_lib::state::{AppDirs, AppState, Deps};
 
 fn state_with(root: &Path, free: Option<Arc<AtomicU64>>) -> Arc<AppState> {
@@ -88,14 +88,14 @@ fn it_stops_when_the_disk_is_nearly_full_and_resumes_once_there_is_room() {
     let free = Arc::new(AtomicU64::new(100 << 20));
     let (st, h, _) = with_one_font(d.path(), Some(free.clone()));
     library_copy::queue(&st, &[h], false).unwrap();
-    wait("dừng vì ổ đầy", || library_copy::status(&st).unwrap().queue.disk_low && idle(&st));
+    wait("dừng vì ổ đầy", || library_ops::status(&st).unwrap().queue.disk_low && idle(&st));
     assert!(loc(&st, &h).is_none(), "không chép khi ổ gần đầy");
-    let q = library_copy::status(&st).unwrap().queue;
+    let q = library_ops::status(&st).unwrap().queue;
     assert_eq!((q.pending, q.disk_low), (1, true), "mục còn nguyên trong hàng đợi để tiếp tục");
     free.store(50 << 30, Ordering::SeqCst);
     library_copy::resume(&st).unwrap();
     wait("chép tiếp", || loc(&st, &h).is_some() && idle(&st));
-    assert!(!library_copy::status(&st).unwrap().queue.disk_low);
+    assert!(!library_ops::status(&st).unwrap().queue.disk_low);
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn it_yields_while_a_google_download_or_folder_move_is_running() {
     let (st, h, _) = with_one_font(d.path(), None);
     st.gf.test_hold_folder_lock(true);
     library_copy::queue(&st, &[h], false).unwrap();
-    wait("nhường", || library_copy::status(&st).unwrap().queue.paused);
+    wait("nhường", || library_ops::status(&st).unwrap().queue.paused);
     assert!(st.tasks.list().tasks.iter().any(|t| format!("{:?}", t.state) == "Paused"));
     assert!(loc(&st, &h).is_none());
     st.gf.test_hold_folder_lock(false);
@@ -129,7 +129,7 @@ fn the_queue_survives_a_restart_and_a_stuck_copying_row_is_retried() {
     let (st, h, _) = with_one_font(d.path(), None);
     // xếp thẳng vào sổ (không bật bộ chép) rồi giả lập tắt đột ngột khi đang chép
     st.with_store(|s| {
-        s.library_enqueue(&[h], None)?;
+        s.library_enqueue(&[h], "pin", "", None)?;
         s.library_queue_take(1)?;
         Ok(())
     })

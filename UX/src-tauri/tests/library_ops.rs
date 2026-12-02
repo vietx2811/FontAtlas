@@ -1,0 +1,199 @@
+//! Library M3: trạng thái, đồng bộ thư mục theo dõi, thả file/thư mục, tự đồng bộ, tạm dừng (chỉ thư mục tạm).
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use app_lib::dto::library::FaceQueryDto;
+use app_lib::services::activation::NoActivation;
+use app_lib::services::{boot, library, library_home, library_ops, sources};
+use app_lib::state::{AppDirs, AppState};
+
+fn state(root: &Path) -> Arc<AppState> {
+    let st = AppState::new(AppDirs::under(&root.join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    st
+}
+
+fn roboto() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures/roboto.ttf")
+}
+
+fn wait(what: &str, f: impl Fn() -> bool) {
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(20) {
+        if f() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    panic!("hết giờ chờ: {what}");
+}
+
+fn idle(st: &AppState) -> bool {
+    st.tasks.list().tasks.is_empty()
+}
+
+/// Thư mục theo dõi có một font; trả (state, id nguồn, hash).
+fn watched(root: &Path) -> (Arc<AppState>, i64, [u8; 32]) {
+    let st = state(root);
+    let dir = root.join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(roboto(), dir.join("roboto.ttf")).unwrap();
+    let s = sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let h: Vec<u8> = st.with_store(|s| Ok(s.conn().query_row("SELECT hash FROM files", [], |r| r.get(0)).unwrap())).unwrap();
+    (st, s.id, h.try_into().unwrap())
+}
+
+fn lib_state_of(st: &AppState, hash_hex: &str) -> Option<String> {
+    let page = library::query_faces(st, &FaceQueryDto::default()).unwrap();
+    page.items.into_iter().find(|r| r.hash_hex == hash_hex).and_then(|r| serde_json::to_value(r.library_state).unwrap().as_str().map(String::from))
+}
+
+fn hex(h: &[u8; 32]) -> String {
+    h.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[test]
+fn status_check_location_and_source_fields_follow_the_contract() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, _) = watched(d.path());
+    let s = library_ops::status(&st).unwrap();
+    let list = sources::list_sources(&st).unwrap();
+    assert_eq!(list[0].kind, "library");
+    assert_eq!(s.source_id, list[0].id);
+    assert_eq!((s.font_count, s.writable, s.cloud_warning.clone()), (0, true, None));
+    assert!(s.free_bytes > 0 && s.path.ends_with("data/Library"));
+    let w = list.iter().find(|x| x.id == sid).unwrap();
+    assert_eq!(X);
+    assert_eq!(list[0].not_in_library, None);
+
+    let ok = library_ops::check_location(&st, d.path().join("newplace/Library").to_str().unwrap()).unwrap();
+    assert!(ok.writable && ok.free_bytes > 0, "thư mục chưa có: kiểm theo thư mục cha, không tạo gì");
+    assert!(!d.path().join("newplace").exists());
+    let icloud = d.path().join("Library/Mobile Documents/com~apple~CloudDocs/Lib");
+    assert_eq!(library_ops::check_location(&st, icloud.to_str().unwrap()).unwrap().cloud_warning.as_deref(), Some("icloud"));
+    assert!(library_ops::check_location(&st, "relative/x").is_err());
+}
+
+#[test]
+fn sync_copies_what_is_missing_shows_one_row_per_source_and_updates_counts() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    assert_eq!(lib_state_of(&st, &hex(&h)).as_deref(), Some("none"));
+    let p = library_ops::sync_preview(&st, sid).unwrap();
+    assert_eq!((p.to_copy, p.already_there), (1, 0));
+    assert!(p.bytes > 0 && p.free_bytes > 0);
+    st.gf.test_hold_folder_lock(true); // giữ lại để thấy dòng khay
+    let id = library_ops::sync(&st, sid).unwrap();
+    assert!(!id.is_empty());
+    let t = st.tasks.list().tasks.into_iter().find(|t| t.id == id).unwrap();
+    assert_eq!(t.group_key.as_deref(), Some(format!("lib:sync:{sid}").as_str()));
+    assert!(t.pausable == Some(true) && t.cancellable && t.cancel_confirm_key.as_deref() == Some("lib.cancelConfirm"));
+    assert_eq!(lib_state_of(&st, &hex(&h)).as_deref(), Some("copying"));
+    st.gf.test_hold_folder_lock(false);
+    wait("chép xong", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    assert_eq!(lib_state_of(&st, &hex(&h)).as_deref(), Some("in"));
+    let p = library_ops::sync_preview(&st, sid).unwrap();
+    assert_eq!((p.to_copy, p.already_there), (0, 1));
+    assert_eq!(library_ops::sync(&st, sid).unwrap(), "", "không còn gì để chép");
+    assert_eq!(sources::list_sources(&st).unwrap().iter().find(|x| x.id == sid).unwrap().not_in_library, Some(0));
+    assert_eq!(library_ops::status(&st).unwrap().font_count, 1);
+    assert!(library_ops::sync(&st, library_ops::status(&st).unwrap().source_id).is_err(), "Library không đồng bộ vào chính nó");
+}
+
+#[test]
+fn user_pause_holds_the_copy_and_resume_continues_and_cancel_drops_the_group() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    st.gf.test_hold_folder_lock(true);
+    let id = library_ops::sync(&st, sid).unwrap();
+    assert!(st.tasks.pause(&id));
+    st.gf.test_hold_folder_lock(false);
+    std::thread::sleep(Duration::from_millis(600));
+    assert!(library_home::library_location(&st, &h).is_none(), "đang tạm dừng: không chép");
+    let t = st.tasks.list().tasks.into_iter().find(|t| t.id == id).unwrap();
+    assert_eq!(format!("{:?}", t.state), "Paused");
+    assert!(st.tasks.resume(&id));
+    wait("chép sau khi tiếp tục", || idle(&st) && library_home::library_location(&st, &h).is_some());
+
+    // huỷ: bỏ các mục chưa chép, gỡ dòng khay
+    let dir2 = d.path().join("Fonts2");
+    std::fs::create_dir_all(&dir2).unwrap();
+    let mut b = std::fs::read(roboto()).unwrap();
+    b.extend_from_slice(&[0u8; 8]); // byte khác → hash khác (vẫn đọc được là font)
+    std::fs::write(dir2.join("b.ttf"), &b).unwrap();
+    let s2 = sources::add_source(&st, dir2.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    st.gf.test_hold_folder_lock(true);
+    let id2 = library_ops::sync(&st, s2.id).unwrap();
+    assert!(!id2.is_empty());
+    assert!(st.tasks.cancel(&id2));
+    st.gf.test_hold_folder_lock(false);
+    assert!(idle(&st));
+    assert_eq!(st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap(), Default::default());
+}
+
+#[test]
+fn dropping_files_indexes_from_the_original_copies_then_forgets_the_temporary_registration() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let dl = d.path().join("Downloads");
+    std::fs::create_dir_all(&dl).unwrap();
+    let f = dl.join("drop.ttf");
+    std::fs::copy(roboto(), &f).unwrap();
+    st.gf.test_hold_folder_lock(true);
+    let r = library_ops::import_files(&st, &[f.to_string_lossy().into_owned(), dl.join("ghost.ttf").to_string_lossy().into_owned()]).unwrap();
+    assert_eq!((r.queued, r.already_in_library), (1, 0));
+    assert!(!r.task_id.is_empty());
+    let page = library::query_faces(&st, &FaceQueryDto::default()).unwrap();
+    assert_eq!(page.items.len(), 1, "hiện ngay trong lưới");
+    let hx = page.items[0].hash_hex.clone();
+    assert_eq!(lib_state_of(&st, &hx).as_deref(), Some("copying"));
+    st.gf.test_hold_folder_lock(false);
+    wait("xong", || idle(&st) && lib_state_of(&st, &hx).as_deref() == Some("in"));
+    assert!(f.is_file(), "bản gốc không đụng");
+    let page = library::query_faces(&st, &FaceQueryDto::default()).unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert!(page.items[0].path.as_deref().is_some_and(|p| p.contains("data/Library/Roboto")), "chỉ còn bản Library");
+    // thả lại cùng nội dung: đã có trong Library
+    let f2 = dl.join("again.ttf");
+    std::fs::copy(roboto(), &f2).unwrap();
+    let r = library_ops::import_files(&st, &[f2.to_string_lossy().into_owned()]).unwrap();
+    assert_eq!((r.queued, r.already_in_library, r.task_id.as_str()), (0, 1, ""));
+}
+
+#[test]
+fn copying_a_folder_creates_no_watched_source_and_leaves_the_folder_alone() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let dir = d.path().join("Pack");
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::copy(roboto(), dir.join("sub/roboto.ttf")).unwrap();
+    std::fs::write(dir.join("readme.txt"), b"x").unwrap();
+    let id = library_ops::copy_folder(&st, dir.to_str().unwrap()).unwrap();
+    assert!(!id.is_empty());
+    wait("xong", || idle(&st) && st.with_store(|s| Ok(s.library_totals()?)).unwrap().0 == 1);
+    let kinds: Vec<String> = sources::list_sources(&st).unwrap().into_iter().map(|s| s.kind).collect();
+    assert!(!kinds.iter().any(|k| k == "directory"), "{kinds:?}");
+    assert!(dir.join("sub/roboto.ttf").is_file() && dir.join("readme.txt").is_file());
+    assert_eq!(library_ops::copy_folder(&st, d.path().join("rong").to_str().unwrap()).unwrap_err().code, "invalid_arg");
+}
+
+#[test]
+fn auto_sync_copies_new_fonts_after_a_scan_and_turning_it_on_copies_what_is_missing() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    library_ops::set_auto_sync(&st, sid, true).unwrap();
+    assert!(sources::list_sources(&st).unwrap().iter().any(|s| s.id == sid && s.auto_sync == Some(true)));
+    wait("bật là chép phần thiếu", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    // font mới xuất hiện → quét → tự chép
+    let mut b = std::fs::read(roboto()).unwrap();
+    b.extend_from_slice(&[1u8; 8]);
+    std::fs::write(d.path().join("Fonts/new.ttf"), &b).unwrap();
+    st.scans.enqueue(&st, &[sid]);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    wait("tự đồng bộ font mới", || idle(&st) && st.with_store(|s| Ok(s.library_totals()?)).unwrap().0 == 2);
+    library_ops::set_auto_sync(&st, sid, false).unwrap();
+    assert!(!sources::list_sources(&st).unwrap().iter().any(|s| s.id == sid && s.auto_sync == Some(true)));
+}

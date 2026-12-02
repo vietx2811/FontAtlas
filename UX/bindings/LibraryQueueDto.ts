@@ -2,7 +2,7 @@
 
 export type LibraryQueueDto = { pending: number, copying: number, failed: number, bytesPending: number, 
 /**
- * Đang nhường (tải Google / kích hoạt đang chạy).
+ * Đang nhường hoặc người dùng tạm dừng.
  */
 paused: boolean, 
 /**

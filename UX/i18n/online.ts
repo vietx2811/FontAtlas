@@ -44,7 +44,6 @@ export const ONLINE_I18N = {
   'on.job.updates': 'Google Fonts có bản mới cho {n} font đã tải',
   'on.err.download': 'Không tải được font về', 'on.err.download.tip': 'Mạng đứt hoặc file tải về không khớp mã kiểm (sha256) nên bị bỏ. Thử lại sau.',
   'on.err.busy': 'Đang bận (đổi thư mục hoặc việc khác). Thử lại sau giây lát.', 'on.err.active': 'Font đang bật: tắt font trước khi gỡ bản tải', 'on.err.bad_token': 'Không hoàn tác được nữa (phiên làm việc đã kết thúc). File vẫn nằm trong Thùng rác.', 'on.err.not_downloaded': 'Họ này chưa được tải về',
-  'lib.err.diskLow': 'Ổ đĩa gần đầy (còn dưới 1 GB) nên việc sao chép vào Thư viện đã dừng; giải phóng chỗ rồi tiếp tục. Font vẫn dùng được từ chỗ gốc.',
   'lib.err.copy': 'Một số font chưa chép được vào Thư viện; chúng vẫn dùng được từ chỗ gốc.',
   'on.err.moveDir': 'Không chuyển được thư mục tải về; font vẫn ở thư mục cũ',
   'on.set.folderError': 'Không đọc được thư mục tải về, nên chưa đổi được. Thử lại sau.', 'on.act.update.also': 'Có bản mới: cập nhật',
