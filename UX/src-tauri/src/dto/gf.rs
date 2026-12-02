@@ -12,7 +12,6 @@ pub enum GfStateDto {
     NotDownloaded,
     Downloaded,
     Active,
-    UpdateAvailable,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -47,6 +46,8 @@ pub struct GfFamilyDto {
     pub subsets: Vec<String>,
     pub style_count: u32,
     pub state: GfStateDto,
+    /// Danh mục có bản mới hơn bản đã tải (độc lập với `state`: họ đang bật vẫn báo được).
+    pub update_available: bool,
     /// true khi MỌI face của họ đã có ở một Local Folder (khớp PostScript name): kích hoạt dùng bản đó.
     pub local_copy: bool,
     /// Từng face đã có ở Local Folder (theo PostScript name).
@@ -73,6 +74,8 @@ pub struct GfSearchDto {
     pub axes: Vec<String>,
     pub license: Option<String>,
     pub state: Vec<GfStateDto>,
+    /// Chỉ các họ đã tải mà danh mục có bản mới.
+    pub updates_only: bool,
     /// `name` (mặc định) | `dateAdded` (mới nhất trước).
     pub sort: Option<String>,
     pub offset: u32,

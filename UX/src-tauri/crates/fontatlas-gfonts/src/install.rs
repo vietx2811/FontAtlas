@@ -100,7 +100,7 @@ pub fn dir_name(family: &str) -> Result<String, InstallError> {
 
 fn base_name(path: &str) -> Result<&str, InstallError> {
     let n = path.rsplit('/').next().unwrap_or_default();
-    if n.is_empty() || n.starts_with('.') || n.contains(['\\', '\0']) || n == PROVENANCE || path.split('/').any(|s| s == "..") {
+    if n.is_empty() || n.starts_with('.') || n.contains(['\\', '\0']) || n.eq_ignore_ascii_case(PROVENANCE) || path.split('/').any(|s| s == "..") {
         return Err(InstallError::BadName(path.chars().take(80).collect()));
     }
     Ok(n)

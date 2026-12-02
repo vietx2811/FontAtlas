@@ -246,3 +246,18 @@ fn copy_verified_checks_provenance_and_cleans_up_on_mismatch() {
     assert_eq!(e.code(), "sha_mismatch");
     assert!(!other.path().join("Inter2").exists());
 }
+
+#[test]
+fn provenance_json_is_reserved_case_insensitively_and_preview_refuses_a_non_hex_sha() {
+    let files: Files = Arc::default();
+    let mut fam = family(&files);
+    fam.files[0].path = "ofl/inter/PROVENANCE.JSON".into();
+    let (base, _) = serve(files);
+    let managed = tempfile::tempdir().unwrap();
+    let e = rt().block_on(installer(&base).download(&fam, COMMIT, managed.path(), 1, &|_, _| {}, &AtomicBool::new(false))).unwrap_err();
+    assert!(matches!(e, InstallError::BadName(_)));
+    let ins = installer(&base);
+    let bad = FileEntry { path: "ofl/inter/x.ttf".into(), sha256: "../../evil".into(), size: 1, version: None, blob_id: None };
+    assert!(rt().block_on(fontatlas_gfonts::preview::fetch_one(&ins.client, &base, true, COMMIT, &bad, managed.path())).is_err());
+    assert!(entries(managed.path()).is_empty());
+}

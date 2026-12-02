@@ -48,10 +48,26 @@ pub fn check_url(url: &str, local_only: bool) -> Result<Url, HttpError> {
     }
     match u.scheme() {
         "https" => Ok(u),
-        "http" if is_loopback(&u) => Ok(u),
+        // http tới máy này chỉ có ở bản debug (mock của test); bản release chỉ https
+        "http" if cfg!(debug_assertions) && is_loopback(&u) => Ok(u),
         _ => Err(HttpError::BadUrl),
     }
 }
+
+/// Chuyển hướng chỉ tới: github.com, *.githubusercontent.com (objects / raw / release-assets) và (khi có dự phòng) cdn.jsdelivr.net.
+/// Ở bản debug, máy này (mock) cũng được.
+pub fn redirect_host_allowed(u: &Url) -> bool {
+    if cfg!(debug_assertions) && is_loopback(u) {
+        return true;
+    }
+    match u.host_str() {
+        Some(h) => h == "github.com" || h.ends_with(".githubusercontent.com") || h == "githubusercontent.com" || REDIRECT_EXTRA_HOSTS.contains(&h),
+        None => false,
+    }
+}
+
+/// Host dự phòng được phép nhận chuyển hướng (jsDelivr được thêm ở nơi bật dự phòng).
+pub const REDIRECT_EXTRA_HOSTS: &[&str] = &[];
 
 pub fn client(local_only: bool) -> Result<Client, HttpError> {
     Client::builder()
@@ -60,7 +76,7 @@ pub fn client(local_only: bool) -> Result<Client, HttpError> {
         .user_agent(concat!("FontAtlas/", env!("CARGO_PKG_VERSION")))
         // chuyển hướng chỉ tới https (release asset của GitHub chuyển sang objects.githubusercontent.com)
         .redirect(Policy::custom(move |a| {
-            if a.previous().len() >= 5 || check_url(a.url().as_str(), local_only).is_err() { a.stop() } else { a.follow() }
+            if a.previous().len() >= 5 || check_url(a.url().as_str(), local_only).is_err() || !redirect_host_allowed(a.url()) { a.stop() } else { a.follow() }
         }))
         .build()
         .map_err(|e| HttpError::Bad(e.to_string()))

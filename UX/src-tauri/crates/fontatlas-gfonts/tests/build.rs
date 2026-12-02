@@ -202,3 +202,30 @@ fn incremental_catalogue_equals_a_full_build_even_when_unchanged_files_are_absen
     let nobl = build(&opts(fresh.path(), true)).unwrap().catalog;
     assert_eq!(strip(&inc.catalog), strip(&nobl));
 }
+
+#[test]
+fn loading_rejects_catalogues_with_unsafe_or_malformed_values() {
+    let t = repo();
+    let good = build(&opts(t.path(), true)).unwrap().catalog;
+    assert!(Catalog::from_gz(&good.to_gz()).is_ok());
+    type Mutate = fn(&mut Catalog);
+    let cases: [(&str, Mutate); 12] = [
+        ("commit không phải 40 hex", |c| c.repo_commit = "main".into()),
+        ("dir ngoài ofl|apache|ufl", |c| c.families[0].dir = "etc/inter".into()),
+        ("dir có đoạn thừa", |c| c.families[0].dir = "ofl/inter/x".into()),
+        ("path có ..", |c| c.families[0].files[0].path = "ofl/inter/../../x".into()),
+        ("path ngoài dir của họ", |c| c.families[0].files[0].path = "ofl/other/Inter.ttf".into()),
+        ("path tuyệt đối", |c| c.families[0].files[0].path = "/etc/passwd".into()),
+        ("path quá nông", |c| c.families[0].files[0].path = "Inter.ttf".into()),
+        ("tên file bắt đầu bằng dấu chấm", |c| c.families[0].files[0].path = "ofl/inter/.hidden".into()),
+        ("sha256 không phải 64 hex", |c| c.families[0].files[0].sha256 = "abc".into()),
+        ("licenseFile sai quy tắc", |c| c.families[0].license_file.as_mut().unwrap().path = "ofl/inter/sub/OFL.txt".into()),
+        ("style trỏ file không có", |c| c.families[0].styles[0].file = "ofl/inter/nope.ttf".into()),
+        ("họ không có file", |c| c.families[1].files.clear()),
+    ];
+    for (name, f) in cases {
+        let mut c = good.clone();
+        f(&mut c);
+        assert!(matches!(Catalog::from_gz(&c.to_gz()), Err(fontatlas_gfonts::catalog::CatalogError::Invalid)), "{name}");
+    }
+}

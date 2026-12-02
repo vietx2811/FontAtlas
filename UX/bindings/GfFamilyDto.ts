@@ -16,6 +16,10 @@ license: string,
  */
 axes: Array<string>, subsets: Array<string>, styleCount: number, state: GfStateDto, 
 /**
+ * Danh mục có bản mới hơn bản đã tải (độc lập với `state`: họ đang bật vẫn báo được).
+ */
+updateAvailable: boolean, 
+/**
  * true khi MỌI face của họ đã có ở một Local Folder (khớp PostScript name): kích hoạt dùng bản đó.
  */
 localCopy: boolean, 

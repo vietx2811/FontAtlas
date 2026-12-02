@@ -59,8 +59,8 @@ fn catalog(n: usize) -> Catalog {
         axes: axes.iter().map(|t| Axis { tag: (*t).into(), min: 100.0, max: 900.0 }).collect(),
         subsets: if vi { vec!["latin".into(), "vietnamese".into()] } else { vec!["latin".into()] },
         vietnamese: vi,
-        styles: vec![Style { style: "normal".into(), weight: 400, post_script_name: ps.into(), full_name: name.into(), file: "f.ttf".into() }],
-        files: vec![FileEntry { path: "f.ttf".into(), sha256: "0".repeat(64), size: 1, version: Some("Version 1.000".into()), blob_id: None }],
+        styles: vec![Style { style: "normal".into(), weight: 400, post_script_name: ps.into(), full_name: name.into(), file: format!("ofl/{}/f.ttf", name.to_lowercase().replace(' ', "")) }],
+        files: vec![FileEntry { path: format!("ofl/{}/f.ttf", name.to_lowercase().replace(' ', "")), sha256: "0".repeat(64), size: 1, version: Some("Version 1.000".into()), blob_id: None }],
         license_file: None,
     };
     let mut families = vec![fam("Inter", "Inter-Regular", "SANS_SERIF", true, &["wght"]), fam("Open Sans", "OpenSans-Regular", "SANS_SERIF", true, &[]), fam("Lobster", "Lobster-Regular", "DISPLAY", false, &[])];
@@ -198,4 +198,31 @@ fn env_overrides_apply_only_when_allowed() {
     let d = NetConfig::from_lookup(true, env);
     assert_eq!((d.catalog_url.as_str(), d.raw_base.as_str(), d.ttl_secs, d.local_only), ("http://127.0.0.1:9/c.gz", "http://127.0.0.1:9/raw", Some(3), true));
     assert_eq!(NetConfig::from_lookup(false, env), NetConfig::production());
+}
+
+#[test]
+fn an_invalid_catalogue_body_is_refused_and_the_cached_one_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = CatalogCache::new(dir.path());
+    let m = mock();
+    let client = fontatlas_gfonts::http::client(true).unwrap();
+    let rt = rt();
+    rt.block_on(cache.refresh(&client, &m.url, true, 1, false)).unwrap();
+    let mut bad = catalog(1);
+    bad.families[0].files[0].path = "ofl/../../x".into();
+    *m.body.lock().unwrap() = bad.to_gz();
+    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, true, 1 + 3 * REFRESH_SECS, true)).unwrap_err(), RefreshError::Invalid);
+    assert_eq!(cache.load().unwrap().0.families.len(), 2);
+}
+
+#[test]
+fn redirects_are_limited_to_github_hosts() {
+    use fontatlas_gfonts::http::redirect_host_allowed;
+    let ok = |u: &str| redirect_host_allowed(&reqwest::Url::parse(u).unwrap());
+    for good in ["https://github.com/x", "https://objects.githubusercontent.com/x", "https://raw.githubusercontent.com/x", "https://release-assets.githubusercontent.com/x"] {
+        assert!(ok(good), "{good}");
+    }
+    for bad in ["https://evil.com/x", "https://githubusercontent.com.evil.com/x", "https://notgithub.com/x", "https://github.com.evil.io/x", "https://example.org/x"] {
+        assert!(!ok(bad), "{bad}");
+    }
 }

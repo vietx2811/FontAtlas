@@ -32,6 +32,10 @@ pub fn cached_path(dir: &Path, e: &FileEntry) -> PathBuf {
 
 /// Tải (nếu chưa có) và trả đường dẫn file cache. Sai sha256/kích thước → lỗi, không ghi gì.
 pub async fn fetch_one(client: &reqwest::Client, raw_base: &str, local_only: bool, commit: &str, e: &FileEntry, dir: &Path) -> Result<PathBuf, HttpError> {
+    // sha256 làm tên file: phải đúng 64 hex (không đi qua danh mục đã kiểm thì không tin)
+    if e.sha256.len() != 64 || !e.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(HttpError::Bad("bad_sha256".into()));
+    }
     let dest = cached_path(dir, e);
     if dest.is_file() {
         // chạm mtime để LRU coi là mới dùng

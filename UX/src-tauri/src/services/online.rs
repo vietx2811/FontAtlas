@@ -20,10 +20,14 @@ pub struct AutoFetched {
 
 #[derive(Default)]
 pub struct OnlineState {
+    /// Số họ đang tải theo từng tài liệu: mỗi tài liệu một lượt tải một lúc.
+    docs: Mutex<std::collections::HashMap<String, usize>>,
     recent: Mutex<Vec<AutoFetched>>,
 }
 
 const KEEP_RECENT: usize = 20;
+/// Tối đa họ tải mới cho MỘT yêu cầu của plugin.
+pub const MAX_FAMILIES_PER_REQUEST: usize = 10;
 
 impl OnlineState {
     fn push(&self, f: AutoFetched) {
@@ -81,7 +85,19 @@ fn finish(state: &Arc<AppState>, app: AutoApp, doc: Option<String>, family: Stri
     };
     let Ok(store) = state.store() else { return };
     let act = |k: &[FaceKey]| state.activation.activate_auto(store, k, app);
-    match activate_fetched(&act, &keys) {
+    // plugin hỏi lại đúng lúc việc tải xong: `ensure` có thể đang bật cùng font → lần bật của ta gặp "bận". Thử lại vài lần ngắn;
+    // khi bản kia xong, lần của ta thấy "đã bật" và coi là thành công.
+    let mut result = activate_fetched(&act, &keys);
+    for _ in 0..4 {
+        match &result {
+            Err((code, _)) if code != "conflict" => {
+                std::thread::sleep(std::time::Duration::from_millis(150));
+                result = activate_fetched(&act, &keys);
+            }
+            _ => break,
+        }
+    }
+    match result {
         Ok(fresh) => {
             log(state, app, &doc, &requested, "downloaded", keys.first().map(|k| k.hash));
             state.online.push(AutoFetched { family, faces: fresh });
@@ -99,8 +115,13 @@ impl OnlineFallback for AppOnline<'_> {
         if !gf::enabled(state) {
             return vec![false; missing.len()];
         }
-        let Some(ix) = gf::index(state) else { return vec![false; missing.len()] };
+        let Some(ix) = gf::index(state) else {
+            // chưa có danh mục (FE chưa mở Online Sources, hoặc mới cài): làm mới nền và báo "đang tải"; plugin hỏi lại sau
+            return vec![doc.is_some() && gf::refresh_in_background(state); missing.len()];
+        };
         let mut started: HashSet<String> = HashSet::new();
+        // một lượt tải một lúc cho mỗi tài liệu: lượt trước chưa xong thì chỉ trả lời "đang tải" cho họ đang tải, không mở thêm việc
+        let busy_doc = doc.is_some_and(|d| state.online.docs.lock().unwrap_or_else(|e| e.into_inner()).get(d).is_some_and(|n| *n > 0));
         missing
             .iter()
             .map(|m| {
@@ -112,9 +133,42 @@ impl OnlineFallback for AppOnline<'_> {
                 if !started.insert(fontatlas_gfonts::index::norm(&fam)) {
                     return true;
                 }
+                if busy_doc {
+                    return gf::is_fetching(state, &fam);
+                }
+                // trần số họ tải mới mỗi yêu cầu: tài liệu khổng lồ không làm ngập hàng đợi chung
+                if started.len() > MAX_FAMILIES_PER_REQUEST {
+                    return false;
+                }
                 let (st, d, f2, req) = (Arc::clone(state), doc.map(String::from), fam.clone(), label(m));
-                let on_done: gf::OnDone = Box::new(move |r| finish(&st, app, d, f2, req, r));
-                gf::ensure_family_auto(state, &fam, Some(on_done)).is_ok()
+                let key = doc.map(String::from);
+                if let Some(k) = &key {
+                    *state.online.docs.lock().unwrap_or_else(|e| e.into_inner()).entry(k.clone()).or_insert(0) += 1;
+                }
+                let on_done: gf::OnDone = Box::new(move |r| {
+                    if let Some(k) = &key {
+                        let mut g = st.online.docs.lock().unwrap_or_else(|e| e.into_inner());
+                        if let Some(n) = g.get_mut(k) {
+                            *n = n.saturating_sub(1);
+                            if *n == 0 {
+                                g.remove(k);
+                            }
+                        }
+                    }
+                    finish(&st, app, d, f2, req, r)
+                });
+                let ok = gf::ensure_family_auto(state, &fam, Some(on_done)).is_ok();
+                if !ok && let Some(k) = doc {
+                    // không khởi động được: trả lại phần đã cộng
+                    let mut g = state.online.docs.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(n) = g.get_mut(k) {
+                        *n = n.saturating_sub(1);
+                        if *n == 0 {
+                            g.remove(k);
+                        }
+                    }
+                }
+                ok
             })
             .collect()
     }

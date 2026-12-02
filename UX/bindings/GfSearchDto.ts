@@ -7,6 +7,10 @@ export type GfSearchDto = { query: string | null, category: Array<string>, subse
  */
 axes: Array<string>, license: string | null, state: Array<GfStateDto>, 
 /**
+ * Chỉ các họ đã tải mà danh mục có bản mới.
+ */
+updatesOnly: boolean, 
+/**
  * `name` (mặc định) | `dateAdded` (mới nhất trước).
  */
 sort: string | null, offset: number, 
