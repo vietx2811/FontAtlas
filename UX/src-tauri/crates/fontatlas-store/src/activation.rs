@@ -208,6 +208,8 @@ pub struct ActivationRow {
 pub struct FileLocation {
     pub path: PathBuf,
     pub missing: bool,
+    /// Vị trí thuộc nguồn Thư viện (bản chép Font Atlas giữ); suy từ `u.sources.kind = 'library'`.
+    pub in_library: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -480,13 +482,13 @@ impl Store {
         };
         let mut st = self.conn.prepare(
             // vị trí đã ẩn bởi "giải quyết trùng lặp" KHÔNG được liệt kê: activation không bao giờ chọn / mở chúng
-            "SELECT l.path, l.missing FROM main.file_locations l WHERE l.file_id=?1
+            "SELECT l.path, l.missing, EXISTS (SELECT 1 FROM u.sources s WHERE s.source_id = l.source_id AND s.kind = 'library') FROM main.file_locations l WHERE l.file_id=?1
                AND NOT EXISTS (SELECT 1 FROM u.dup_resolutions dr WHERE dr.loser_path = l.path AND dr.undone_at IS NULL)
              ORDER BY l.missing, l.last_seen_at DESC, l.path",
         )?;
         let locations = st
             .query_map([file_id], |r| {
-                Ok(FileLocation { path: PathBuf::from(r.get::<_, String>(0)?), missing: r.get::<_, i64>(1)? != 0 })
+                Ok(FileLocation { path: PathBuf::from(r.get::<_, String>(0)?), missing: r.get::<_, i64>(1)? != 0, in_library: r.get::<_, i64>(2)? != 0 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let mut st = self

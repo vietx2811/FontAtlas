@@ -431,7 +431,13 @@ ALTER TABLE file_locations ADD COLUMN created_src TEXT;
 CREATE INDEX faces_release ON faces(release_year);
 "#;
 
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5];
+/// Library v6 (Library M1): `files.font_revision` = `head.fontRevision` (NULL = chưa đọc; điền lười bằng `set_font_revision`), để đánh dấu
+/// bản mới hơn khi cùng PostScript name khác nội dung.
+pub(crate) const LIBRARY_V6: &str = r#"
+ALTER TABLE files ADD COLUMN font_revision REAL;
+"#;
+
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6];
 /// Chỉ cho test: library.db ở v4 (trước năm phát hành/ngày tạo file).
 #[doc(hidden)]
 pub fn create_library_v4_for_test(c: &Connection) {
@@ -766,7 +772,26 @@ CREATE TABLE derived_removals (
 );
 "#;
 
-pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON];
+/// Library M1: nới CHECK của `sources.kind` thêm `library` (nguồn Thư viện của Font Atlas, luôn có đúng một). Dựng lại bảng như `USER_SOURCE_KINDS`.
+pub(crate) const USER_LIBRARY_KIND: &str = r#"
+CREATE TABLE sources_new (
+  source_id  INTEGER PRIMARY KEY,
+  legacy_id  TEXT UNIQUE,
+  kind       TEXT NOT NULL CHECK (kind IN ('directory','system','google_fonts','adobe_fonts','community','loose','derived','library')),
+  name       TEXT NOT NULL,
+  path       TEXT,
+  enabled    INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  priority   INTEGER
+);
+INSERT INTO sources_new(source_id,legacy_id,kind,name,path,enabled,created_at,priority)
+  SELECT source_id,legacy_id,kind,name,path,enabled,created_at,priority FROM sources;
+DROP TABLE sources;
+ALTER TABLE sources_new RENAME TO sources;
+CREATE UNIQUE INDEX sources_kind_path ON sources(kind, COALESCE(path, ''));
+"#;
+
+pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND];
 
 /// Chỉ cho test: user.db ngay TRƯỚC migration taxonomy v2 (mọi migration đứng trước nó trong danh sách).
 #[doc(hidden)]

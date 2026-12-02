@@ -54,6 +54,8 @@ pub fn list_sources(state: &AppState) -> Result<Vec<SourceDto>, CmdError> {
             )
             .map_err(StoreError::from)?)
     })?;
+    let mut sources = sources;
+    sources.sort_by_key(|s| s.kind != SourceKind::Library); // Thư viện luôn đứng đầu (sort ổn định giữ thứ tự còn lại)
     sources
         .into_iter()
         .filter(|s| match s.kind {
@@ -99,6 +101,15 @@ pub fn remove_source_preview(state: &Arc<AppState>, id: i64) -> Result<RemoveSou
 }
 
 pub fn remove_source(state: &Arc<AppState>, id: i64) -> Result<RemoveSourceReportDto, CmdError> {
+    // Thư viện luôn có đúng một; chỉ đổi chỗ (gf/library), không gỡ qua lệnh này
+    if state.with_user(|u| Ok(u.source(id)?.kind == SourceKind::Library))? {
+        return Err(CmdError::invalid_arg("không gỡ được Thư viện"));
+    }
+    remove_source_unchecked(state, id)
+}
+
+/// Gỡ nguồn không kiểm loại (nội bộ: chuyển Thư viện sang chỗ khác gỡ bản ghi nguồn cũ).
+pub(crate) fn remove_source_unchecked(state: &Arc<AppState>, id: i64) -> Result<RemoveSourceReportDto, CmdError> {
     // nguồn đang quét/chờ quét phải dừng trước, kẻo quét ghi vị trí mồ côi sau khi xoá
     if !state.scans.forget(state, id) {
         return Err(CmdError::busy("nguồn đang quét, chưa dừng kịp"));
