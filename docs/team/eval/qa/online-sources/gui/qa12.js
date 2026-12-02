@@ -54,6 +54,7 @@
   };
   const fam = async (name) => (await inv('gf_catalog_search', { query: { query: name, limit: 20 } })).items.find(x => x.family === name) || null;
   const stateOf = async (name) => (await fam(name))?.state ?? null;
+  const updFlag = async (name) => (await fam(name))?.updateAvailable ?? null;   // M8: state chỉ còn notDownloaded|downloaded|active; cờ riêng updateAvailable
   const live = async () => ((await inv('list_tasks', {})).tasks || []).filter(t => t.kind === 'onlineDownload');
   const rowsOnline = () => qa('[data-testid=task-row]').filter(r => (r.getAttribute('data-kind') || '') === 'onlineDownload').map(r => ({ state: r.getAttribute('data-state'), text: r.textContent.trim().replace(/\s+/g, ' ').slice(0, 120) }));
   // job: chạy một lệnh gf_* trả id việc; chờ việc hết chạy; trả các dòng khay onlineDownload MỚI xuất hiện từ lúc bắt đầu (lấy từ nhật ký quan sát khay, không phải dòng cũ còn lưu lại)
@@ -171,14 +172,16 @@
       st = await inv('gf_catalog_refresh', { force: true });
       const upd = await inv('gf_updates_list', {});
       A('6b-chỉ-Fira-có-bản-cập-nhật', st.familyCount === 11 && upd.length === 1 && upd[0].family === 'Fira Sans FAGF' && upd[0].fromCommit !== upd[0].toCommit, { n: st.familyCount, upd });
-      const s6 = { fira: await stateOf('Fira Sans FAGF'), oswald: await stateOf('Oswald FAGF'), milt: await stateOf('Miltonian FAGF') };
-      A('6c-trạng-thái-thẻ', s6.fira === 'updateAvailable' && s6.oswald === 'downloaded' && s6.milt === 'notDownloaded', s6);
+      const s6 = { fira: await stateOf('Fira Sans FAGF'), firaUpd: await updFlag('Fira Sans FAGF'), oswald: await stateOf('Oswald FAGF'), oswaldUpd: await updFlag('Oswald FAGF'), milt: await stateOf('Miltonian FAGF') };
+      A('6c-trạng-thái-thẻ-(cờ-updateAvailable-chỉ-ở-Fira)', s6.fira === 'downloaded' && s6.firaUpd === true && s6.oswald === 'downloaded' && s6.oswaldUpd === false && s6.milt === 'notDownloaded', s6);
+      const only = await inv('gf_catalog_search', { query: { updatesOnly: true, limit: 20 } });
+      A('6c2-lọc-updatesOnly-chỉ-trả-Fira', only.total === 1 && only.items[0]?.family === 'Fira Sans FAGF', only.items.map(x => x.family));
       A('6d-không-tự-cập-nhật-(file-v1-nguyên)', (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v1' })).rc === 0, null);
       await gotoGf(); await snap('p1-6-update-available');
       await sh('mock', { ctl: { corrupt: ['FiraSans-Regular.ttf'] } });
       const ju = await job(() => inv('gf_update', { family: 'Fira Sans FAGF' }));
       A('6e-cập-nhật-với-file-v2-hỏng:-việc-báo-lỗi', failedJob(ju, 'Fira'), { err: ju.err, rows: ju.rows, toasts: ju.toasts });
-      A('6e2-...-và-giữ-bản-cũ-(file-v1,-vẫn-có-cập-nhật)', (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v1' })).rc === 0 && (await stateOf('Fira Sans FAGF')) === 'updateAvailable', await stateOf('Fira Sans FAGF'));
+      A('6e2-...-và-giữ-bản-cũ-(file-v1,-vẫn-có-cập-nhật)', (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v1' })).rc === 0 && (await updFlag('Fira Sans FAGF')) === true, { st: await stateOf('Fira Sans FAGF'), upd: await updFlag('Fira Sans FAGF') });
       await sh('mock', { reset: true });
       // 6f: cập nhật THẬT (bản cũ vào Thùng rác giả <data>/trash-sim, không phải ~/.Trash)
       const ALL4 = ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'];
@@ -186,7 +189,7 @@
       const jo = await job(() => inv('gf_update', { family: 'Fira Sans FAGF' }));
       await sleep(800);
       const upd2 = await inv('gf_updates_list', {}); const tsA = await sh('fsinfo', { dir: 'trash' });
-      A('6f-cập-nhật-thật:-việc-xong,-hết-"có-cập-nhật"', okRow(lastRow(jo, 'Fira')) && upd2.length === 0 && (await stateOf('Fira Sans FAGF')) === 'downloaded', { rows: jo.rows, err: jo.err, upd2 });
+      A('6f-cập-nhật-thật:-việc-xong,-hết-"có-cập-nhật"', okRow(lastRow(jo, 'Fira')) && upd2.length === 0 && (await stateOf('Fira Sans FAGF')) === 'downloaded' && (await updFlag('Fira Sans FAGF')) === false && (await inv('gf_catalog_search', { query: { updatesOnly: true, limit: 5 } })).total === 0, { rows: jo.rows, err: jo.err, upd2 });
       A('6g-sau-cập-nhật-thư-mục-tải-khớp-catalogue-v2', (await sh('managed', { expect: ALL4, cat: 'v2' })).rc === 0, null);
       A('6h-bản-cũ-vào-Thùng-rác-giả-(không-phải-Thùng-rác-thật)', tsA.files.length > ts0.files.length && tsA.files.some(f => /FiraSans-Regular\.ttf$/.test(f.rel)), { before: ts0.files.length, after: tsA.files.length, names: tsA.files.slice(0, 6).map(f => f.rel) });
       await sh('mock', { reset: true, ctl: { catalogue: 'v2' } });
