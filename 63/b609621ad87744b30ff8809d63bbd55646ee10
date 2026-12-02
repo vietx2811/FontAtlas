@@ -1,4 +1,3 @@
-fail tree=64c19fcdb51d30f0d1d8ee18ae7ab435de879722 qa=1 mode=light
-2026-12-02T07:49:34Z vxmacmini 7s
-npm-ci:ok:3 vite-build:ok:2 tsc:fail:2 vitest:fail:0 notices:fail:0 qa-prep-test:fail:0 online-mock-test:fail:0 install-test:fail:0 cargo-test:skip:0 bindings-drift:skip:0 clippy:skip:0 native-qa:skip:0
-cache: none
+fail tree=64c19fcdb51d30f0d1d8ee18ae7ab435de879722 qa=1
+2026-11-11T03:30:10Z vxmacmini 606s
+npm-ci:ok:3 vite-build:ok:8 tsc:fail:9 vitest:fail:0 cargo-test:ok:321 bindings-drift:ok:0 clippy:fail:188 tauri-debug-build:ok:77 native-qa:fail:0
