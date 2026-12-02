@@ -91,7 +91,90 @@ pub(crate) enum Located {
 /// Vị trí đầu tiên dùng được (đã canonical, UTF-8, đúng hash); không có thì phân biệt
 /// nội dung đã đổi / đường dẫn lạ / iCloud chưa tải / thiếu hẳn.
 pub(crate) fn locate(t: &FileTarget) -> Located {
+    locate_preferring(t, is_library_location)
+}
+
+/// Vị trí này là bản chép trong Library (cột `in_library` của 02).
+fn is_library_location(l: &fontatlas_store::FileLocation) -> bool {
+    l.in_library
+}
+
+/// Ưu tiên bản trong Library: thử các vị trí `is_library` trước; không dùng được (thiếu/đổi/lỗi) thì rơi về các vị trí còn lại.
+/// Bản Library hỏng không che mất bản gốc còn tốt.
+pub(crate) fn locate_preferring(t: &FileTarget, is_library: impl Fn(&fontatlas_store::FileLocation) -> bool) -> Located {
+    if t.locations.iter().any(|l| is_library(l)) {
+        if let r @ Located::Ready(_) = locate_where(t, |l| is_library(l)) {
+            return r;
+        }
+    }
     locate_where(t, |_| true)
+}
+
+#[cfg(test)]
+mod prefer_library_tests {
+    use super::*;
+    use fontatlas_store::FileLocation;
+
+    fn target(bytes: &[u8], locs: Vec<PathBuf>) -> FileTarget {
+        FileTarget {
+            hash: *blake3::hash(bytes).as_bytes(),
+            locations: locs.into_iter().map(|path| FileLocation { path, missing: false, in_library: false }).collect(),
+            faces: vec![],
+        }
+    }
+
+    fn ready(l: Located) -> PathBuf {
+        match l {
+            Located::Ready(p) => p,
+            _ => panic!("không phải Ready"),
+        }
+    }
+
+    #[test]
+    fn library_copy_wins_over_original() {
+        let d = tempfile::tempdir().unwrap();
+        let (orig, lib) = (d.path().join("orig.otf"), d.path().join("lib/x.otf"));
+        std::fs::create_dir_all(lib.parent().unwrap()).unwrap();
+        std::fs::write(&orig, b"FONT").unwrap();
+        std::fs::write(&lib, b"FONT").unwrap();
+        let t = target(b"FONT", vec![orig.clone(), lib.clone()]);
+        let got = ready(locate_preferring(&t, |l| l.path == lib));
+        assert_eq!(got, lib.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn original_missing_falls_back_to_library() {
+        let d = tempfile::tempdir().unwrap();
+        let (orig, lib) = (d.path().join("gone.otf"), d.path().join("lib.otf"));
+        std::fs::write(&lib, b"FONT").unwrap();
+        let t = target(b"FONT", vec![orig, lib.clone()]);
+        assert_eq!(ready(locate_preferring(&t, |l| l.path == lib)), lib.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn broken_library_copy_falls_back_to_original() {
+        let d = tempfile::tempdir().unwrap();
+        let (orig, lib) = (d.path().join("orig.otf"), d.path().join("lib.otf"));
+        std::fs::write(&orig, b"FONT").unwrap();
+        std::fs::write(&lib, b"CHANGED").unwrap();
+        let t = target(b"FONT", vec![lib.clone(), orig.clone()]);
+        assert_eq!(ready(locate_preferring(&t, |l| l.path == lib)), orig.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn no_library_location_behaves_as_before() {
+        let d = tempfile::tempdir().unwrap();
+        let orig = d.path().join("orig.otf");
+        std::fs::write(&orig, b"FONT").unwrap();
+        let t = target(b"FONT", vec![orig.clone()]);
+        assert_eq!(ready(locate_preferring(&t, |_| false)), orig.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn adobe_location_is_never_preferred_or_read() {
+        let t = target(b"FONT", vec![PathBuf::from("/Users/x/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/a.otf")]);
+        assert!(matches!(locate_preferring(&t, |_| true), Located::Adobe(_)));
+    }
 }
 
 /// Như `locate` nhưng chỉ xét các vị trí thoả `want` (B7: tìm bản chép trong Organized Library).

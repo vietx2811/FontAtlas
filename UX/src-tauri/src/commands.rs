@@ -676,9 +676,12 @@ pub async fn embed_subscribe<R: tauri::Runtime>(
 cmd!(activation_state() -> Vec<ActivationStateDto> => |s| activation::state_list(s));
 cmd!(activation_preflight(faces: Vec<FaceKeyDto>) -> ActivationReportDto => |s| activation::preflight(s, &faces));
 cmd!(activation_activate(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::activate(s, &faces, scope, proceed, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::activate(s, &faces, scope, proceed, &mut |p| {
         let _ = on_progress.send(p);
-    })
+    })?;
+    activation::queue_library_copies(s, &r);
+    Ok(r)
 });
 cmd!(activation_list_replaced() -> Vec<ReplacedEntryDto> => |s| activation::list_replaced(s));
 cmd!(activation_replace(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, confirmed: Vec<ConfirmedConflictDto>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
@@ -688,14 +691,20 @@ cmd!(activation_replace(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, confirm
 });
 cmd!(activation_restore_replaced(id: i64) -> RestoreOutcomeDto => |s| activation::restore_replaced(s, id));
 cmd!(activation_activate_case(case_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> CaseActivationDto => |s| {
-    activation::activate_case(s, case_id, scope, proceed, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::activate_case(s, case_id, scope, proceed, &mut |p| {
         let _ = on_progress.send(p);
-    })
+    })?;
+    activation::queue_library_copies(s, &r.report);
+    Ok(r)
 });
 cmd!(activation_activate_collection(collection_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::activate_collection(s, collection_id, scope, proceed, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::activate_collection(s, collection_id, scope, proceed, &mut |p| {
         let _ = on_progress.send(p);
-    })
+    })?;
+    activation::queue_library_copies(s, &r);
+    Ok(r)
 });
 cmd!(activation_deactivate(faces: Vec<FaceKeyDto>, force: bool, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
     activation::deactivate(s, &faces, force, &mut |p| {
@@ -723,9 +732,13 @@ cmd!(activation_relocate_to(targets: Vec<RelocateTargetDto>, on_progress: Channe
     })
 });
 cmd!(activation_keep_both(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::keep_both(s, &faces, scope, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::keep_both(s, &faces, scope, &mut |p| {
         let _ = on_progress.send(p);
-    })
+    })?;
+    // Library chỉ chứa file GỐC của người dùng: kết quả keep_both mang hash của font gốc (không phải bản sao đổi tên)
+    activation::queue_library_copies(s, &r);
+    Ok(r)
 });
 cmd!(activation_relocate(faces: Vec<FaceKeyDto>, prefer_under: Option<String>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
     activation::relocate(s, &faces, prefer_under.as_deref(), &mut |p| {

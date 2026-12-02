@@ -1,0 +1,120 @@
+//! Library M5 (06): quy tắc ghim khi bật font + ưu tiên bản Library (thư mục tạm, FakeEngine).
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use app_lib::dto::activation::FileOutcomeDto;
+use app_lib::dto::library::FaceKeyDto;
+use app_lib::services::{activation, boot, library_home, sources};
+use app_lib::state::{AppDirs, AppState};
+use fontatlas_activate::{ActivationService, FakeEngine};
+
+fn roboto() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures/roboto.ttf")
+}
+
+fn setup(root: &Path) -> (Arc<AppState>, [u8; 32], FaceKeyDto, PathBuf) {
+    let st = AppState::new(AppDirs::under(&root.join("data")), Box::new(ActivationService::new(FakeEngine::new())));
+    boot::run_boot(&st);
+    let dir = root.join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(roboto(), dir.join("roboto.ttf")).unwrap();
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let h: Vec<u8> = st.with_store(|s| Ok(s.conn().query_row("SELECT hash FROM files", [], |r| r.get(0)).unwrap())).unwrap();
+    let h: [u8; 32] = h.try_into().unwrap();
+    let key = FaceKeyDto { hash_hex: blake3::Hash::from_bytes(h).to_hex().to_string(), face_index: 0 };
+    (st, h, key, dir.join("roboto.ttf"))
+}
+
+fn wait(what: &str, f: impl Fn() -> bool) {
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_secs(20) {
+        if f() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    panic!("hết giờ chờ: {what}");
+}
+
+#[test]
+fn activating_queues_a_library_copy_and_later_activation_prefers_it_when_the_original_is_gone() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, h, key, orig) = setup(d.path());
+    let r = activation::activate(&st, std::slice::from_ref(&key), None, false, &mut |_| {}).unwrap();
+    assert!(matches!(r.results[0].outcome, FileOutcomeDto::Activated));
+    activation::queue_library_copies(&st, &r);
+    wait("bản chép", || library_home::library_location(&st, &h).is_some() && st.tasks.list().tasks.is_empty());
+    let lib = library_home::library_location(&st, &h).unwrap();
+
+    // bỏ bật, xoá bản gốc: bật lại phải dùng bản Library
+    activation::deactivate(&st, std::slice::from_ref(&key), true, &mut |_| {}).unwrap();
+    std::fs::remove_file(&orig).unwrap();
+    let r2 = activation::activate(&st, std::slice::from_ref(&key), None, false, &mut |_| {}).unwrap();
+    assert!(matches!(r2.results[0].outcome, FileOutcomeDto::Activated), "{:?}", r2.results[0].outcome);
+    assert_eq!(r2.results[0].path.as_deref().map(|p| std::fs::canonicalize(p).unwrap()), Some(std::fs::canonicalize(lib).unwrap()));
+}
+
+#[test]
+fn already_active_or_failed_results_queue_nothing_extra_and_second_call_is_idempotent() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, h, key, _orig) = setup(d.path());
+    let r = activation::activate(&st, std::slice::from_ref(&key), None, false, &mut |_| {}).unwrap();
+    activation::queue_library_copies(&st, &r);
+    activation::queue_library_copies(&st, &r);
+    wait("bản chép", || library_home::library_location(&st, &h).is_some() && st.tasks.list().tasks.is_empty());
+    activation::queue_library_copies(&st, &r); // đã có bản: không xếp lại, không lỗi
+    assert_eq!(st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap(), Default::default());
+}
+
+#[test]
+fn same_postscript_name_with_different_content_keeps_both_copies_and_asks_once() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(ActivationService::new(FakeEngine::new())));
+    boot::run_boot(&st);
+    let (a, b) = (d.path().join("A"), d.path().join("B"));
+    std::fs::create_dir_all(&a).unwrap();
+    std::fs::create_dir_all(&b).unwrap();
+    let bytes = std::fs::read(roboto()).unwrap();
+    let mut other = bytes.clone();
+    let n = other.len();
+    other[n - 1] ^= 0xFF; // cùng tên, khác nội dung (hash khác)
+    std::fs::write(a.join("roboto.ttf"), &bytes).unwrap();
+    std::fs::write(b.join("roboto.ttf"), &other).unwrap();
+    for dir in [&a, &b] {
+        sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+        assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    }
+    let hashes: Vec<[u8; 32]> = st
+        .with_store(|s| {
+            let mut q = s.conn().prepare("SELECT hash FROM files ORDER BY hash").unwrap();
+            let v: Vec<Vec<u8>> = q.query_map([], |r| r.get(0)).unwrap().flatten().collect();
+            Ok(v)
+        })
+        .unwrap()
+        .into_iter()
+        .map(|h| h.try_into().unwrap())
+        .collect();
+    assert_eq!(hashes.len(), 2, "hai file khác hash");
+    let keys: Vec<FaceKeyDto> = hashes.iter().map(|h| FaceKeyDto { hash_hex: blake3::Hash::from_bytes(*h).to_hex().to_string(), face_index: 0 }).collect();
+
+    // chép cả hai: không đè nhau
+    app_lib::services::library_copy::queue(&st, &hashes, true).unwrap();
+    wait("hai bản chép", || hashes.iter().all(|h| library_home::library_location(&st, h).is_some()) && st.tasks.list().tasks.is_empty());
+    let (l0, l1) = (library_home::library_location(&st, &hashes[0]).unwrap(), library_home::library_location(&st, &hashes[1]).unwrap());
+    assert_ne!(l0, l1, "không đè");
+    assert!(l0.is_file() && l1.is_file());
+    let mut contents = vec![std::fs::read(&l0).unwrap(), std::fs::read(&l1).unwrap()];
+    contents.sort();
+    let mut want = vec![bytes, other];
+    want.sort();
+    assert_eq!(contents, want, "không mất bản nào");
+
+    // bật cả hai: luồng xung đột hỏi một lần, không tự đè
+    let r = activation::activate(&st, &keys, None, false, &mut |_| {}).unwrap();
+    let asks = r.results.iter().filter(|x| matches!(x.outcome, FileOutcomeDto::NeedsConfirmation { .. })).count();
+    let done = r.results.iter().filter(|x| matches!(x.outcome, FileOutcomeDto::Activated)).count();
+    assert_eq!((asks, done), (1, 1), "{:?}", r.results.iter().map(|x| &x.outcome).collect::<Vec<_>>());
+    assert!(l0.is_file() && l1.is_file());
+}
