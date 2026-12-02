@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Mock catalogue + mock file server cho QA Online Sources (Google Fonts). Chỉ stdlib, chỉ nghe 127.0.0.1, chỉ phục vụ fixture OFL của repo.
 
-  python3 gf_mock.py build <thư mục ra> [--suffix FAGF]       dựng catalogue v1/v2 + file (đổi tên bản sao fixture, không đụng repo)
+  python3 gf_mock.py build <thư mục ra> [--suffix FAGF] [--gf-catalog-bin BIN]   dựng catalogue v1/v2 + file (đổi tên bản sao fixture, không đụng repo);
+                                                       có --gf-catalog-bin thì catalogue do chính bin gf-catalog (crate fontatlas-gfonts) sinh
   python3 gf_mock.py serve <thư mục đã build> [--port 0] [--portfile F]   chạy server; in một dòng `READY {"port":N,...}`
 
 Đường dẫn phục vụ (giả google/fonts + release asset):
@@ -62,7 +63,18 @@ def _name(data, nid):
     return None
 
 
-def build(out, suffix="FAGF"):
+def metadata_pb(fam):
+    """METADATA.pb của một họ (cùng dạng google/fonts) từ mục catalogue của mock."""
+    q = lambda x: '"' + x.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    L = ['name: %s' % q(fam['family']), 'designer: %s' % q(', '.join(fam['designers'])), 'license: %s' % q(fam['license']), 'category: %s' % q(fam['category']), 'date_added: %s' % q(fam['dateAdded'])]
+    for st in fam['styles']:
+        L.append('fonts { name: %s style: %s weight: %d filename: %s post_script_name: %s full_name: %s }' % (q(fam['family']), q(st['style']), st['weight'], q(os.path.basename(st['file'])), q(st['postScriptName']), q(st['fullName'])))
+    L += ['subsets: %s' % q(x) for x in fam['subsets']]
+    L += ['axes { tag: %s min_value: %s max_value: %s }' % (q(a['tag']), a['min'], a['max']) for a in fam['axes']]
+    return '\n'.join(L) + '\n'
+
+
+def build(out, suffix="FAGF", gf_bin=None):
     if os.path.isdir(out) and os.listdir(out): sys.exit("thư mục ra phải trống hoặc chưa có: %s" % out)
     os.makedirs(out, exist_ok=True)
     stage = tempfile.mkdtemp(prefix="gfmock-", dir=out)
@@ -91,8 +103,18 @@ def build(out, suffix="FAGF"):
                 "subsets": ["latin"] + (["vietnamese"] if viet else []), "vietnamese": viet, "styles": styles, "files": items, "licenseFile": lic}
     for v, commit, specs in ((1, COMMIT1, FAMILIES), (2, COMMIT2, FAMILIES + [V2_NEW])):
         cat = {"schemaVersion": 1, "repoCommit": commit, "families": [entry(s, v, commit) for s in specs]}
-        with open(os.path.join(out, "catalogue.v%d.json.gz" % v), "wb") as fh:
+        gz = os.path.join(out, "catalogue.v%d.json.gz" % v)
+        with open(gz, "wb") as fh:
             fh.write(gzip.compress(json.dumps(cat, sort_keys=True, ensure_ascii=False).encode(), mtime=0))
+        if gf_bin:   # sinh lại bằng CHÍNH bin gf-catalog của crate fontatlas-gfonts trên một repo google/fonts giả, ghi đè bản tự sinh
+            repo = os.path.join(out, "repo-v%d" % v)
+            for fam in cat["families"]:
+                d = os.path.join(repo, fam["dir"]); os.makedirs(d, exist_ok=True)
+                open(os.path.join(d, "METADATA.pb"), "w").write(metadata_pb(fam))
+                for fe in fam["files"] + [fam["licenseFile"]]:
+                    shutil.copy(os.path.join(out, "raw", commit, fe["path"]), os.path.join(repo, fe["path"]))
+            os.replace(gz, gz + ".py")
+            subprocess.run([gf_bin, "--repo", repo, "--out", gz, "--commit", commit, "--strict"], check=True)
     shutil.rmtree(stage)
     print("đã dựng: %d họ ở v1, %d họ ở v2 (đổi byte: %s; thêm: %s) → %s" % (len(FAMILIES), len(FAMILIES) + 1, V2_CHANGED, V2_NEW[0], out))
 
@@ -204,8 +226,8 @@ def serve(root, port, portfile):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
-    b = sub.add_parser("build"); b.add_argument("out"); b.add_argument("--suffix", default="FAGF")
+    b = sub.add_parser("build"); b.add_argument("out"); b.add_argument("--suffix", default="FAGF"); b.add_argument("--gf-catalog-bin", help="bin gf-catalog của fontatlas-gfonts: sinh catalogue bằng nó (giữ bản tự sinh ở .py)")
     s = sub.add_parser("serve"); s.add_argument("root"); s.add_argument("--port", type=int, default=0); s.add_argument("--portfile")
     a = ap.parse_args()
-    if a.cmd == "build": build(a.out, a.suffix)
+    if a.cmd == "build": build(a.out, a.suffix, a.gf_catalog_bin)
     else: serve(a.root, a.port, a.portfile)

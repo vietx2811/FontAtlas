@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Thử mock catalogue + mock file server cho QA Online Sources (tools/online-sources-qa): nội dung, các chế độ lỗi, log, bộ kiểm thư mục tải.
 # Chỉ nghe 127.0.0.1, chỉ fixture trong repo; không gọi mạng thật.
-#   bash tools/ci/test_online_sources_mock.sh
+#   bash tools/ci/test_online_sources_mock.sh            (GF_CATALOG_BIN=<bin gf-catalog> để so catalogue với bản do crate fontatlas-gfonts sinh)
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 Q=tools/online-sources-qa; fail=0
@@ -67,6 +67,21 @@ check "log ghi đủ yêu cầu" "$(curl -s "$B/__log" | jq_ "len([x for x in d 
 curl -s "$B/__log?clear=1" >/dev/null; check "xoá log" "$(curl -s "$B/__log" | jq_ "len(d)")" 0
 check "khoá điều khiển lạ bị từ chối" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{"xyz":1}' "$B/__ctl")" 400
 reset
+
+# Khi có bin gf-catalog của crate fontatlas-gfonts (GF_CATALOG_BIN=<đường dẫn>): catalogue do bin đó sinh phải GIỐNG HỆT bản mock tự sinh.
+if [ -n "${GF_CATALOG_BIN:-}" ] && [ -x "$GF_CATALOG_BIN" ]; then
+  python3 $Q/gf_mock.py build "$T/g" --gf-catalog-bin "$GF_CATALOG_BIN" >/dev/null 2>&1
+  check "bin gf-catalog (02) sinh đúng catalogue của mock (v1 và v2)" "$(python3 - "$T/g" <<'PY'
+import gzip, json, sys
+ok = True
+for v in (1, 2):
+    L = lambda p: json.loads(gzip.decompress(open(p, "rb").read()))
+    a, b = L("%s/catalogue.v%d.json.gz" % (sys.argv[1], v)), L("%s/catalogue.v%d.json.gz.py" % (sys.argv[1], v))
+    ok &= a["repoCommit"] == b["repoCommit"] and {f["family"]: f for f in a["families"]} == {f["family"]: f for f in b["families"]}
+print(ok)
+PY
+)" True
+else echo "skip bin gf-catalog (đặt GF_CATALOG_BIN để so với bản của 02)"; fi
 
 # check_managed.py
 M="$T/managed"; mkdir -p "$M"

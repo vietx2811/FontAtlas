@@ -5,13 +5,13 @@ Chỉ stdlib Python 3, chỉ nghe `127.0.0.1`, chỉ phục vụ fixture OFL có
 
 | File | Việc |
 |---|---|
-| `gf_mock.py build <thư mục>` | dựng catalogue v1/v2 (gzip) + file: 10 họ ở v1; v2 đổi byte của **Fira Sans FAGF** (sha mới) và thêm **Miltonian FAGF** |
+| `gf_mock.py build <thư mục> [--gf-catalog-bin BIN]` | dựng catalogue v1/v2 (gzip) + file; với `--gf-catalog-bin` (bin `gf-catalog` của crate `fontatlas-gfonts`) catalogue do chính bin đó sinh từ một repo google/fonts giả (`METADATA.pb` + file), bản tự sinh giữ ở `*.json.gz.py`; test so hai bản (giống hệt trên `dae0dbac`): 10 họ ở v1; v2 đổi byte của **Fira Sans FAGF** (sha mới) và thêm **Miltonian FAGF** |
 | `gf_mock.py serve <thư mục> [--port 0] [--portfile F]` | chạy server; in `READY {"port":…,"gf_catalog_url":…,"gf_raw_base":…,"control":…}` |
 | `check_managed.py <managed> <catalogue.gz> [--expect "A,B"]` | bất biến thư mục tải: sha256 khớp catalogue + provenance, giấy phép, không file dở |
 | `check_no_remote.sh <pid>` | tiến trình (PID của mình) không có kết nối ngoài loopback |
 | `trim_real_catalog.py <gf-catalog.json.gz thật>` | thu nhỏ catalogue thật (của `tools/gf-catalog`, 02) về các họ có font fixture nguyên bản trong repo (khớp sha256) → `fixtures/gf-catalog.real-subset.json.gz` (10 họ, metadata thật, không có font) |
 | `rust/mock_compat.rs` | test Rust chép vào `crates/fontatlas-gfonts/tests/`: mock và bản thu nhỏ phải đọc được bằng `Catalog::from_gz` (đã chạy xanh trên `feat/online-sources-store@dae0dbac`) |
-| `tools/ci/test_online_sources_mock.sh` | test của chính các công cụ trên (36 ca) |
+| `tools/ci/test_online_sources_mock.sh` | test của chính các công cụ trên (37 ca) |
 
 ## Server
 
