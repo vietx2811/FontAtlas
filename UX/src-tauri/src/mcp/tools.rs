@@ -125,7 +125,8 @@ fn open_returns(keys: &[(&str, &str)]) -> Value {
 }
 
 fn measures_schema() -> Value {
-    let axes: Vec<&str> = fontatlas_index::AxisId::ALL.iter().map(|a| a.key()).collect();
+    let mut axes: Vec<&str> = fontatlas_index::AxisId::ALL.iter().map(|a| a.key()).collect();
+    axes.extend(MEASURE_ALIASES.iter().map(|(alias, _)| *alias)); // client kiểm schema phải thấy cả tên gọi ngắn
     json!({
         "type": "array", "maxItems": MAX_MEASURES,
         "description": "Filters on measured traits; all must match. unit raw (default) uses the measured value; percentile uses the 0-1 rank within the library (values outside 0-1 are rejected). Aliases: x_height = x_height_em, stem_weight = stem, ascender = ascender_em.",
@@ -350,6 +351,8 @@ struct Ctx<'a> {
     ids: HashMap<(String, u32), i64>,
     active: HashMap<(String, u32), &'static str>,
     classes: EffMap,
+    /// Nhóm trùng của cả thư viện, tính MỘT lần cho cả lần gọi (nhiều item cùng cần `otherCopies`).
+    dups: std::cell::RefCell<Option<std::rc::Rc<Vec<crate::dto::analysis::DuplicateGroupDto>>>>,
 }
 
 impl<'a> Ctx<'a> {
@@ -385,7 +388,16 @@ impl<'a> Ctx<'a> {
             Ok((ids, active))
         })?;
         let classes = library::effective_classes(&r.state)?;
-        Ok(Ctx { r, ids, active, classes })
+        Ok(Ctx { r, ids, active, classes, dups: std::cell::RefCell::new(None) })
+    }
+
+    fn dup_groups(&self) -> Result<std::rc::Rc<Vec<crate::dto::analysis::DuplicateGroupDto>>, ToolError> {
+        if let Some(d) = self.dups.borrow().as_ref() {
+            return Ok(d.clone());
+        }
+        let d = std::rc::Rc::new(duplicates::duplicate_groups(&self.r.state, &self.base_query())?);
+        *self.dups.borrow_mut() = Some(d.clone());
+        Ok(d)
     }
 
     fn visible(&self, k: &FaceKeyDto) -> bool {
@@ -582,7 +594,7 @@ fn search_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         let mut v = c.summary(f);
         if let Some(fields) = &fields {
             let key = FaceKeyDto { hash_hex: f.hash_hex.clone(), face_index: f.face_index };
-            if let (Some(o), Value::Object(extra)) = (v.as_object_mut(), detail_extras(c, &key, Some(fields))?) {
+            if let (Some(o), Value::Object(extra)) = (v.as_object_mut(), detail_extras(c, &key, Some(fields), Some(f))?) {
                 o.extend(extra);
             }
         }
@@ -660,11 +672,15 @@ fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
         q.offset = q.offset.saturating_add(n as u32);
         page = library::query_faces_within(&c.r.state, &q, within.as_ref())?;
     }
+    let only_langs: Vec<String> = a.parsed("language")?.unwrap_or_default();
+    let matching: HashSet<(String, u32)> = rows.iter().map(|r| (r.hash_hex.clone(), r.face_index)).collect();
     let langs_by_face: HashMap<(String, u32), Vec<String>> = if dims.contains(&"language") {
+        // đã lọc ngôn ngữ: chỉ đọc đúng các ngôn ngữ đó (không kéo cả bảng); chỉ giữ dòng của face khớp bộ lọc
+        let in_clause = if only_langs.is_empty() { String::new() } else { format!(" AND lang IN ({})", vec!["?"; only_langs.len()].join(",")) };
         let all: Vec<(Vec<u8>, u32, String)> = c.r.state.with_store(|s| {
             let read = || -> rusqlite::Result<Vec<(Vec<u8>, u32, String)>> {
-                let mut st = s.conn().prepare("SELECT hash, face_index, lang FROM face_langs WHERE level = 'full' ORDER BY lang")?;
-                let rows = st.query_map([], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?)))?;
+                let mut st = s.conn().prepare(&format!("SELECT hash, face_index, lang FROM face_langs WHERE level = 'full'{in_clause} ORDER BY lang"))?;
+                let rows = st.query_map(rusqlite::params_from_iter(only_langs.iter()), |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?)))?;
                 rows.collect()
             };
             Ok(read().map_err(StoreError::from)?)
@@ -672,7 +688,10 @@ fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
         let mut m: HashMap<(String, u32), Vec<String>> = HashMap::new();
         for (h, i, l) in all {
             if let Ok(hash) = <[u8; 32]>::try_from(h) {
-                m.entry((blake3::Hash::from(hash).to_hex().to_string(), i)).or_default().push(l);
+                let key = (blake3::Hash::from(hash).to_hex().to_string(), i);
+                if matching.contains(&key) {
+                    m.entry(key).or_default().push(l);
+                }
             }
         }
         m
@@ -680,7 +699,6 @@ fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
         HashMap::new()
     };
     // đã lọc theo ngôn ngữ thì chiều ngôn ngữ chỉ liệt kê các ngôn ngữ được lọc (không dội cả trăm ngôn ngữ phụ)
-    let only_langs: Vec<String> = a.parsed("language")?.unwrap_or_default();
     let mut cells: std::collections::BTreeMap<Vec<String>, u64> = std::collections::BTreeMap::new();
     for r in &rows {
         // mỗi chiều cho danh sách giá trị của face này; tích Descartes
@@ -719,8 +737,8 @@ fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
 }
 
 /// Các cột chi tiết ngoài `FaceSummary`; `only` = chỉ giữ các khoá này (tên trong `DETAIL_FIELDS`).
-fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>) -> Result<Value, ToolError> {
-    let d = analysis::get_face(&c.r.state, key, LangDto::En)?;
+fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>, row: Option<&FaceRowDto>) -> Result<Value, ToolError> {
+    let d = analysis::get_face_light(&c.r.state, key, LangDto::En, row.cloned())?;
     let m = &d.metadata;
     let want = |f: &str| only.is_none_or(|o| o.iter().any(|x| x == f));
     let languages: Vec<(String, String)> = if want("languages") {
@@ -739,11 +757,11 @@ fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>) -> Result<V
     // gọn: hai mảng mã thay vì một object cho mỗi ngôn ngữ
     let codes = |level: &str| languages.iter().filter(|x| x.1 == level).map(|x| x.0.as_str()).collect::<Vec<_>>();
     let copies: Vec<String> = if want("otherCopies") {
-        duplicates::duplicate_groups(&c.r.state, &c.base_query())?
-            .into_iter()
+        c.dup_groups()?
+            .iter()
             .filter(|g| g.faces.iter().any(|f| f.row.hash_hex == key.hash_hex && f.row.face_index == key.face_index))
-            .flat_map(|g| g.faces)
-            .map(|f| FaceKeyDto { hash_hex: f.row.hash_hex, face_index: f.row.face_index })
+            .flat_map(|g| g.faces.iter())
+            .map(|f| FaceKeyDto { hash_hex: f.row.hash_hex.clone(), face_index: f.row.face_index })
             .filter(|k| k != key && c.visible(k))
             .map(|k| ref_of(&k))
             .collect()
@@ -772,10 +790,10 @@ fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>) -> Result<V
     Ok(extra)
 }
 
-fn font_detail(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>) -> Result<Value, ToolError> {
-    let d = analysis::get_face(&c.r.state, key, LangDto::En)?;
+fn font_detail(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>, row: Option<&FaceRowDto>) -> Result<Value, ToolError> {
+    let d = analysis::get_face_light(&c.r.state, key, LangDto::En, row.cloned())?;
     let mut out = c.summary(&d.row);
-    if let (Some(o), Value::Object(e)) = (out.as_object_mut(), detail_extras(c, key, only)?) {
+    if let (Some(o), Value::Object(e)) = (out.as_object_mut(), detail_extras(c, key, only, row)?) {
         o.extend(e);
     }
     // trường tuỳ chọn không có giá trị thì bỏ hẳn (get_font là phản hồi lớn nhất)
@@ -785,7 +803,7 @@ fn font_detail(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>) -> Result<Val
 
 fn get_font(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     let key = c.font(a.parsed("ref")?)?;
-    font_detail(c, &key, None)
+    font_detail(c, &key, None, None)
 }
 
 /// Lô ≤ 50 ref: ref đúng dạng nhưng không thấy → `notFound`; sai dạng → `invalid_arg`.
@@ -796,6 +814,9 @@ fn get_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     }
     let fields = wanted_fields(a)?;
     let mut seen: HashSet<String> = HashSet::new();
+    // một truy vấn cho cả lô (thay vì mỗi ref một lần): các hàng dùng chung cho chi tiết từng font
+    let batch_keys: Vec<FaceKeyDto> = refs.iter().filter_map(|r| parse_ref(r)).collect();
+    let rows = c.rows(&batch_keys)?;
     let (mut items, mut not_found, mut deferred) = (Vec::new(), Vec::new(), Vec::<String>::new());
     let mut used = 0usize;
     for r in refs {
@@ -811,7 +832,7 @@ fn get_fonts(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
             deferred.push(r);
             continue;
         }
-        let v = font_detail(c, &key, fields.as_deref())?;
+        let v = font_detail(c, &key, fields.as_deref(), rows.get(&(key.hash_hex.clone(), key.face_index)))?;
         used += v.to_string().len();
         items.push(v);
     }
@@ -830,7 +851,9 @@ fn list_sources(c: &Ctx) -> Result<Value, ToolError> {
                 _ => return None,
             };
             let status = if s.scanning { "scanning" } else if s.available { "ready" } else { "unavailable" };
-            Some(json!({ "id": s.id, "kind": kind, "name": s.name, "faceCount": s.face_count, "status": status }))
+            // tên kiểu đường dẫn (nguồn không có tên thư mục, vd "/"): không để lộ, thay bằng nhãn trung tính
+            let name = if s.name.contains(['/', '\\']) || s.name.starts_with('~') { "Folder".to_string() } else { s.name };
+            Some(json!({ "id": s.id, "kind": kind, "name": name, "faceCount": s.face_count, "status": status }))
         })
         .collect();
     Ok(json!({ "items": items }))

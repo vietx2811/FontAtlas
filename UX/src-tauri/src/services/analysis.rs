@@ -769,6 +769,27 @@ pub fn get_face(
     face: &FaceKeyDto,
     lang: LangDto,
 ) -> Result<FaceDetailDto, CmdError> {
+    get_face_with(state, face, lang, true, None)
+}
+
+/// Như `get_face` nhưng không tính `similar_top` (quét độ giống) và dùng sẵn `row` nếu người gọi đã có (không truy vấn lại hàng của face):
+/// cho MCP, nơi không dùng `similar_top` và thường đã có hàng từ truy vấn trang/lô.
+pub fn get_face_light(
+    state: &AppState,
+    face: &FaceKeyDto,
+    lang: LangDto,
+    row: Option<FaceRowDto>,
+) -> Result<FaceDetailDto, CmdError> {
+    get_face_with(state, face, lang, false, row)
+}
+
+fn get_face_with(
+    state: &AppState,
+    face: &FaceKeyDto,
+    lang: LangDto,
+    with_similar: bool,
+    row_hint: Option<FaceRowDto>,
+) -> Result<FaceDetailDto, CmdError> {
     let b = bundle(state)?;
     let key = ix_of(&b, face)?;
     let sk = store_key(&key).ok_or_else(|| CmdError::invalid_arg("khoá face"))?;
@@ -850,21 +871,27 @@ pub fn get_face(
         "uncertain" => None,
         _ => Some(classification_info.label.clone()),
     };
-    let rows = rows_of(state, &b, std::slice::from_ref(&key))?;
-    let row = rows
-        .get(&key)
-        .cloned()
-        .ok_or_else(|| CmdError::not_found("hàng của face"))?;
+    let row = match row_hint {
+        Some(r) => r,
+        None => rows_of(state, &b, std::slice::from_ref(&key))?
+            .get(&key)
+            .cloned()
+            .ok_or_else(|| CmdError::not_found("hàng của face"))?,
+    };
     let has_image = b.index.has_image(&key);
-    let similar_top = similar(
-        state,
-        face,
-        &SimilarOptsDto {
-            k: 3,
-            ..Default::default()
-        },
-    )
-    .unwrap_or_default();
+    let similar_top = if with_similar {
+        similar(
+            state,
+            face,
+            &SimilarOptsDto {
+                k: 3,
+                ..Default::default()
+            },
+        )
+        .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
 
     let named_instances = m
         .get("named_instance_coords")
