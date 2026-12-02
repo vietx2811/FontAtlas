@@ -6,6 +6,7 @@ import type { TaskDto } from '../../api/taskTypes';
 import { formatNumber, t, tn, hasKey, type I18nKey } from '../../i18n';
 import { buildRows, shownTasks, summarize, taskTitle, useTaskHubStore, type TaskHubStore, type TaskRow } from '../../store/taskHub';
 import { Tooltip } from '../ui/Tooltip';
+import { useOnlineStore } from '../../store/online';
 import { Icon, type IconName } from './icons';
 import './taskTray.css';
 
@@ -30,10 +31,14 @@ export function progressText(x: { done: number; total: number | null; unit: Task
   return x.total === null ? formatNumber(x.done) : `${formatNumber(x.done)}/${formatNumber(x.total)}`;
 }
 
-function Row({ row, confirming, onAsk, onCancel, onKeep }: { row: TaskRow; confirming: boolean; onAsk(): void; onCancel(): void; onKeep(): void }): React.JSX.Element {
+/** Việc tự tải font Google Fonts (file thiết kế cần): xong thì dòng đổi thành "Đã tải từ Google Fonts" kèm Hoàn tác (tắt font; file giữ nguyên). */
+const autoFamily = (x: TaskDto): string | null => (x.groupKey?.startsWith('gf:') && x.titleArgs.auto ? x.groupKey.slice(3) : null);
+
+function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo }: { row: TaskRow; confirming: boolean; onAsk(): void; onCancel(): void; onKeep(): void; onUndo(family: string): void }): React.JSX.Element {
   const first = row.tasks[0];
   const grouped = row.tasks.length > 1;
-  const title = grouped ? t('task.group', { n: row.tasks.length }) : taskTitle(first);
+  const undoFamily = row.finished && !grouped ? autoFamily(first) : null;
+  const title = grouped ? t('task.group', { n: row.tasks.length }) : undoFamily ? t('on.job.fromGf', { family: undoFamily }) : taskTitle(first);
   const frac = row.total && row.total > 0 ? Math.min(1, row.done / row.total) : null;
   const text = row.finished ? t('task.done') : row.state === 'queued' && row.done === 0 ? t('task.queued') : row.total === null && row.done === 0 ? t('task.unknownTotal') : progressText({ done: row.done, total: row.total, unit: first.unit });
   const kindTip = first.trigger === 'watcher' ? t('task.watcherHint') : hasKey(`task.kindTip.${row.kind}`) ? t(`task.kindTip.${row.kind}` as I18nKey) : kindLabel(row.kind);
@@ -43,6 +48,7 @@ function Row({ row, confirming, onAsk, onCancel, onKeep }: { row: TaskRow; confi
       <Tooltip label={kindTip}><span className="fa-task-kind"><Icon name={row.finished ? 'check' : KIND_ICON[row.kind]} size={15} /></span></Tooltip>
       <span className="fa-task-name" title={title}>{grouped ? `${kindLabel(row.kind)} · ${title}` : title}</span>
       <span className="fa-task-num" data-testid="task-num">{text}</span>
+      {undoFamily && <Tooltip label={t('on.job.fromGf.tip', { family: undoFamily })}><button type="button" className="fa-task-undo" data-testid="task-undo" aria-label={t('on.undo.tip', { family: undoFamily })} onClick={() => onUndo(undoFamily)}>{t('on.undo')}</button></Tooltip>}
       {!row.finished && row.cancellable && !confirming && (
         row.state === 'cancelling'
           ? <span className="fa-task-cancelling">{t('task.cancelling')}</span>
@@ -100,7 +106,7 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   const popover = (
         <div ref={pop} id={id} className={`fa-taskpop${fixedAt ? ' fixed' : ''}`} style={fixedAt ?? undefined} role="dialog" aria-label={t('task.title')} data-testid="task-popover">
           <ul className="fa-task-list">
-            {rows.map(r => <Row key={r.key} row={r} confirming={confirming === r.key} onAsk={() => setConfirming(r.key)} onKeep={() => setConfirming(null)} onCancel={() => cancel(r)} />)}
+            {rows.map(r => <Row key={r.key} row={r} onUndo={f => { void api.gfDeactivate(f).then(() => useOnlineStore.getState().bump(), () => undefined); }} confirming={confirming === r.key} onAsk={() => setConfirming(r.key)} onKeep={() => setConfirming(null)} onCancel={() => cancel(r)} />)}
           </ul>
         </div>
   );

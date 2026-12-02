@@ -269,7 +269,7 @@ export interface Api extends LibraryApi {
   /** Tải style Regular vào bộ nhớ xem trước (không cài, không bật, không lập chỉ mục). FE giữ tối đa 4 yêu cầu cùng lúc. */
   gfPreview(family: string): Promise<{ url: string }>;
   /** Tải mọi style → kiểm sha256 → ghi → lập chỉ mục → (activate) bật. Trả ngay; tiến độ ở TaskHub. */
-  gfDownload(family: string, opts?: { activate?: boolean }): Promise<OnlineJobDto>;
+  gfDownload(family: string, opts?: { activate?: boolean; /** Do file thiết kế cần (không phải người dùng bấm): việc xong hiện ở khay "Đã tải từ Google Fonts" kèm Hoàn tác. */ auto?: boolean }): Promise<OnlineJobDto>;
   /** Cập nhật họ đã tải lên bản mới (đặt cạnh bản cũ, đổi sau khi kiểm, bản cũ vào Thùng rác). */
   gfUpdate(family: string): Promise<OnlineJobDto>;
   /** Tắt bản đã bật (không xoá file). */

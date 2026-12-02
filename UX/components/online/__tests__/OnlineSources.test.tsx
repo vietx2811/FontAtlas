@@ -170,3 +170,70 @@ describe('Khay Tác vụ', () => {
     void useTaskHubStore;
   });
 });
+
+describe('Khay Tác vụ: tự tải do file thiết kế cần', () => {
+  it('xong thì hiện "Đã tải từ Google Fonts" kèm Hoàn tác = tắt font (file giữ)', async () => {
+    const api = createMockApi({ online: { stepMs: 5 } });
+    const hub = createTaskHubStore();
+    const stop = await startTaskHub(api, hub);
+    render(<TaskTray api={api} store={hub} />);
+    await api.gfDownload('Open Sans', { activate: true, auto: true });
+    fireEvent.click(await screen.findByTestId('task-button'));
+    const undo = await screen.findByTestId('task-undo', undefined, { timeout: 2000 });
+    expect(screen.getByTestId('task-row').textContent).toContain('Đã tải từ Google Fonts: Open Sans');
+    expect(await tipOf(undo)).toContain('file đã tải vẫn giữ');
+    expect((await api.gfList({ offset: 0, limit: 1, search: 'Open Sans' })).rows[0]?.state).toBe('active');
+    fireEvent.click(undo);
+    await waitFor(async () => expect((await api.gfList({ offset: 0, limit: 1, search: 'Open Sans' })).rows[0]?.state).toBe('downloaded'));
+    stop();
+  });
+});
+
+describe('Settings → Nguồn trực tuyến', () => {
+  it('có mục trong nav (chỉ khi bản chạy hỗ trợ); công tắc tắt/bật gọi onlineSetEnabled và lỗi thì giữ giá trị cũ', async () => {
+    const { Settings } = await import('../../settings/Settings');
+    const api = createMockApi();
+    render(<Settings api={api} onClose={() => {}} onRerunOnboarding={() => {}} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Nguồn trực tuyến' }));
+    const sw = await screen.findByTestId('online-switch');
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByTestId('online-stats').textContent).toContain('0 đã tải');
+    fireEvent.click(sw);
+    await waitFor(() => expect(screen.getByTestId('online-switch').getAttribute('aria-checked')).toBe('false'));
+    expect((await api.onlineStatus()).enabled).toBe(false);
+    vi.spyOn(api, 'onlineSetEnabled').mockRejectedValueOnce(new Error('x'));
+    fireEvent.click(screen.getByTestId('online-switch'));
+    await screen.findByTestId('online-save-error');
+    expect(screen.getByTestId('online-switch').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('đổi thư mục: chọn thư mục, chuyển họ đã tải (hoặc không), báo số họ; thư mục không ghi được thì báo và giữ hộp', async () => {
+    const { OnlineSettings } = await import('../../settings/OnlineSettings');
+    const api = createMockApi({ online: { downloaded: ['Lato', 'Lora'] } });
+    await useOnlineStore.getState().load(api);
+    const pick = vi.fn(async () => '/Volumes/Disk/GoogleFonts');
+    render(<OnlineSettings api={api} pickFolder={pick} />);
+    fireEvent.click(screen.getByTestId('online-dir-change'));
+    expect(screen.getByTestId('online-dir-ok').hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByTestId('online-dir-pick'));
+    await waitFor(() => expect(screen.getByTestId('online-dir-new').textContent).toBe('/Volumes/Disk/GoogleFonts'));
+    expect((screen.getByTestId('online-move') as HTMLInputElement).checked).toBe(true);
+    const spy = vi.spyOn(api, 'onlineSetDir');
+    fireEvent.click(screen.getByTestId('online-dir-ok'));
+    await waitFor(() => expect(screen.queryByTestId('online-dir-new')).toBeNull());
+    expect(spy).toHaveBeenCalledWith('/Volumes/Disk/GoogleFonts', true);
+    expect(screen.getByTestId('online-dir').textContent).toBe('/Volumes/Disk/GoogleFonts');
+    expect(useNoticeStore.getState().notices.at(-1)?.text).toBe('Đã đổi thư mục, chuyển 2 họ');
+
+    const ro = createMockApi({ online: { dirReadOnly: true } });
+    await useOnlineStore.getState().load(ro);
+    cleanup();
+    render(<OnlineSettings api={ro} pickFolder={pick} />);
+    fireEvent.click(screen.getByTestId('online-dir-change'));
+    fireEvent.click(screen.getByTestId('online-dir-pick'));
+    await waitFor(() => expect(screen.getByTestId('online-dir-ok').hasAttribute('disabled')).toBe(false));
+    fireEvent.click(screen.getByTestId('online-dir-ok'));
+    expect((await screen.findByTestId('online-dir-error')).textContent).toBe('Thư mục này không ghi được. Chọn thư mục khác.');
+    expect(screen.getByTestId('online-dir-new')).toBeTruthy();
+  });
+});

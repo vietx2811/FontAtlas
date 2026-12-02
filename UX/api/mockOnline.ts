@@ -69,13 +69,13 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   });
   const need = () => { if (!enabled) throw new CmdError('online_disabled', 'online sources are off'); };
 
-  function job(family: string, kind: 'download' | 'update', activate: boolean) {
+  function job(family: string, kind: 'download' | 'update', activate: boolean, auto = false) {
     need();
     const f = byName.get(family);
     if (!f) throw new CmdError('not_found', family);
     const id = `gf-${++jobSeq}`;
     const total = f.styles;
-    const base = { id, kind: 'other' as const, trigger: 'user' as const, titleKey: kind === 'update' ? 'on.job.update' : 'on.job.download', titleArgs: { family }, total, unit: 'items' as const, cancellable: true, groupKey: `gf:${family}`, startedAt: Date.now() };
+    const base = { id, kind: 'other' as const, trigger: 'user' as const, titleKey: kind === 'update' ? 'on.job.update' : 'on.job.download', titleArgs: auto ? { family, auto: 1 } : { family }, total, unit: 'items' as const, cancellable: true, groupKey: `gf:${family}`, startedAt: Date.now() };
     upsert({ ...base, rev: ++rev, done: 0, state: 'queued' });
     const fail = failOnce === family; if (fail) failOnce = undefined;
     let done = 0;
@@ -104,7 +104,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
       return { total: rows.length, offset: q.offset, rows: rows.slice(q.offset, q.offset + q.limit).map(f => ({ ...f })) };
     },
     async gfPreview(family: string) { need(); if (!byName.has(family)) throw new CmdError('not_found', family); return { url: `mock-preview://${encodeURIComponent(family)}` }; },
-    async gfDownload(family: string, opts?: { activate?: boolean }) { return job(family, 'download', opts?.activate ?? true); },
+    async gfDownload(family: string, opts?: { activate?: boolean; auto?: boolean }) { return job(family, 'download', opts?.activate ?? true, opts?.auto); },
     async gfUpdate(family: string) { return job(family, 'update', byName.get(family)?.state === 'active'); },
     async gfDeactivate(family: string) { const f = byName.get(family); if (f && f.state === 'active') f.state = 'downloaded'; },
     async gfRemove(family: string) {
