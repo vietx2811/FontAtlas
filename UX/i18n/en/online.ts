@@ -9,6 +9,7 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.search': 'Search Google Fonts', 'on.search.aria': 'Search Google Fonts families',
   'on.count': '{n} families', 'on.count.of': '{n} / {total} families',
   'on.empty': 'No family matches these filters.', 'on.empty.clear': 'Clear filters',
+  'on.nocat.offline': 'No catalogue yet: connect to the internet once.',
   'on.nocat': 'No Google Fonts catalogue yet. Connect to the internet once to fetch it.', 'on.nocat.tip': 'The catalogue (~1 MB) comes from GitHub at most once a day, then is kept for offline use.',
   'on.offline': 'Offline', 'on.offline.tip': 'Could not fetch a newer catalogue. Using the saved one ({date}); fonts you already downloaded work as usual.',
   'on.loading': 'Loading the catalogue…', 'on.error': 'Could not open Google Fonts', 'on.retry': 'Try again',

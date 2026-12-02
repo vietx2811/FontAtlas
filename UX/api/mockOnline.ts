@@ -9,6 +9,8 @@ export type MockOnlineOptions = {
   families?: number;
   enabled?: boolean;
   offline?: boolean;
+  /** Ngoại tuyến và chưa có danh mục lưu: gfCatalogSearch ném `offline`. */
+  noCache?: boolean;
   /** Họ đã tải sẵn / đang bật / có bản mới. */
   downloaded?: string[]; active?: string[]; update?: string[];
   /** Đang bật VÀ có bản mới (cờ `updateAvailable` riêng). */
@@ -74,7 +76,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   const fire = (e: TaskEvent) => subs.forEach(f => f(e));
   const upsert = (t: TaskDto) => { live.set(t.id, t); fire({ type: 'upsert', task: t }); };
   const finish = (id: string, outcome: 'done' | 'failed', errorKey?: string) => { live.delete(id); fire({ type: 'removed', id, rev: ++rev, outcome, ...(errorKey ? { errorKey } : {}) }); };
-  const status = (): GfCatalogStatusDto => ({ available: !(o.offline && o.families === 0), repoCommit: 'a1b2c3d', fetchedAt: o.offline ? null : 1764662400000, familyCount: catalog.length, offline: !!o.offline, enabled });
+  const status = (): GfCatalogStatusDto => ({ available: !(o.offline && o.noCache), repoCommit: 'a1b2c3d', fetchedAt: o.offline ? null : 1764662400000, familyCount: catalog.length, offline: !!o.offline, enabled });
   const need = () => { if (!enabled) throw new CmdError('disabled', 'online sources are off'); };
   const downloaded = () => catalog.filter(f => f.state !== 'notDownloaded');
 
@@ -112,6 +114,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
     async gfCatalogRefresh() { need(); if (o.offline) throw new CmdError('offline', 'offline'); return status(); },
     async gfCatalogSearch(q: GfSearchDto): Promise<GfSearchPageDto> {
       need();
+      if (o.offline && o.noCache) throw new CmdError('offline', 'offline');
       const s = (q.query ?? '').trim().toLowerCase();
       const rows = catalog.filter(f =>
         (!s || f.family.toLowerCase().includes(s)) && (!q.category?.length || q.category.includes(f.category)) && (!q.license || q.license === f.license)

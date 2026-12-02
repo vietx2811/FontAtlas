@@ -108,6 +108,14 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const clear = () => { setSearch(''); setCats([]); setAxes([]); setVi(false); setStates([]); };
 
   if (pages.error && pages.total === null) {
+    // Không có cache + ngoại tuyến: biểu ngữ riêng (không phải lỗi chung).
+    if (pages.error === 'offline' || (status?.offline && !status.available)) {
+      return (
+        <div className="fa-gf-page" data-testid="gf-page">
+          <div className="fa-gf-center" role="status" data-testid="gf-offline"><Icon name="eject" size={18} /><p>{t('on.nocat.offline')}</p><p className="fa-gf-dim">{t('on.nocat.tip')}</p><button type="button" className="fa-gf-btn" onClick={pages.retry}>{t('on.retry')}</button></div>
+        </div>
+      );
+    }
     return (
       <div className="fa-gf-page" data-testid="gf-page">
         <div className="fa-gf-center" role="alert"><p>{t('on.error')}</p><p className="fa-gf-dim">{errText(pages.error)}</p><button type="button" className="fa-gf-btn" onClick={pages.retry}>{t('on.retry')}</button></div>

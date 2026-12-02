@@ -344,4 +344,15 @@ describe('Review fixes (Lead)', () => {
     expect(screen.getByTestId('online-stats').textContent).toBe(`0 MB · 0 with updates · Catalogue of 1,900 families · updated ${formatDate(1764662400000)}`);
     expect(formatDate(1764662400000)).toMatch(/^Dec \d, 2025$/);
   });
+
+  it('ngoại tuyến và chưa có danh mục: biểu ngữ riêng (không phải "Không mở được…"), vi + en', async () => {
+    const api = createMockApi({ online: { offline: true, noCache: true } });
+    await useOnlineStore.getState().load(api);
+    render(<GoogleFontsPage api={api} />);
+    await waitFor(() => expect(screen.getByTestId('gf-offline').textContent).toContain('Chưa có danh mục, cần kết nối mạng một lần.'));
+    expect(screen.queryByText('Không mở được Google Fonts')).toBeNull();
+    cleanup(); setLocale('en');
+    render(<GoogleFontsPage api={api} />);
+    await waitFor(() => expect(screen.getByTestId('gf-offline').textContent).toContain('No catalogue yet: connect to the internet once.'));
+  });
 });

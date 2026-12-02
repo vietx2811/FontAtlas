@@ -10,6 +10,7 @@ export const ONLINE_I18N = {
   'on.search': 'Tìm trong Google Fonts', 'on.search.aria': 'Tìm họ font trong Google Fonts',
   'on.count': '{n} họ', 'on.count.of': '{n} / {total} họ',
   'on.empty': 'Không có họ nào khớp bộ lọc.', 'on.empty.clear': 'Xoá bộ lọc',
+  'on.nocat.offline': 'Chưa có danh mục, cần kết nối mạng một lần.',
   'on.nocat': 'Chưa có danh mục Google Fonts. Kết nối mạng một lần để lấy.', 'on.nocat.tip': 'Danh mục (~1 MB) lấy từ GitHub, tối đa mỗi ngày một lần, rồi lưu lại để dùng khi ngoại tuyến.',
   'on.offline': 'Ngoại tuyến', 'on.offline.tip': 'Không lấy được danh mục mới. Đang dùng bản đã lưu ({date}); font đã tải vẫn dùng bình thường.',
   'on.loading': 'Đang tải danh mục…', 'on.error': 'Không mở được Google Fonts', 'on.retry': 'Thử lại',
