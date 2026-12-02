@@ -191,3 +191,38 @@ fn unsafe_family_and_file_names_are_refused_and_staging_is_swept() {
     install::sweep_staging(managed.path());
     assert_eq!(entries(managed.path()), ["Keep"]);
 }
+
+#[test]
+fn preview_fetches_regular_into_a_sha_named_cache_with_lru_prune() {
+    use fontatlas_gfonts::preview;
+    let files: Files = Arc::default();
+    let mut fam = family(&files);
+    // thêm style đậm: Regular phải được chọn
+    fam.styles.push(Style { style: "normal".into(), weight: 700, post_script_name: "Inter-Bold".into(), full_name: "Inter Bold".into(), file: "ofl/inter/Inter-Italic[opsz,wght].ttf".into() });
+    let e = preview::pick_regular(&fam).unwrap().clone();
+    assert_eq!(e.path, "ofl/inter/Inter[opsz,wght].ttf");
+    let (base, seen) = serve(files);
+    let dir = tempfile::tempdir().unwrap();
+    let ins = installer(&base);
+    let r = rt().block_on(preview::fetch_many(&ins.client, &base, true, COMMIT, vec![e.clone(), fam.files[1].clone()], dir.path()));
+    let p = r[0].as_ref().unwrap();
+    assert_eq!(p.file_name().unwrap().to_string_lossy(), preview::cache_name(&e));
+    assert_eq!(std::fs::read(p).unwrap(), b"regular-bytes");
+    assert!(r[1].is_ok());
+    // lần hai dùng cache, không gọi lại server
+    let n = seen.lock().unwrap().len();
+    rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &e, dir.path())).unwrap();
+    assert_eq!(seen.lock().unwrap().len(), n);
+    // sai sha: không ghi file
+    let mut bad = e.clone();
+    bad.sha256 = "0".repeat(64);
+    assert!(rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &bad, dir.path())).is_err());
+    assert!(!preview::cached_path(dir.path(), &bad).exists());
+    // prune: giữ ≤ 13 byte → chỉ còn file mới dùng nhất
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &e, dir.path())).unwrap();
+    preview::prune(dir.path(), 13);
+    assert_eq!(entries(dir.path()), [preview::cache_name(&e)]);
+    preview::clear(dir.path());
+    assert!(entries(dir.path()).is_empty());
+}
