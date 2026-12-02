@@ -4,6 +4,7 @@ import { t } from '../../i18n';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { TermTip } from '../ui/terms';
+import { Icon } from '../sidebar/icons';
 import { useNoticeStore } from '../../store/notices';
 import { faceKey, useUiStore } from '../../store/ui';
 import { memberName, viewOf } from './dupPlan';
@@ -56,6 +57,7 @@ function Side({ api, m, role, active, onKeep, note, canKeep, depth }: { api: Api
         <Tooltip label={m.path} onlyIfTruncated><b className="dup-name">{memberName(m)}</b></Tooltip>
         <FormatChip format={m.format} />
         {m.isVariable && <TermTip term="variable_font"><span className="dup-fmt" tabIndex={0}>{t('dup.d.variable')}</span></TermTip>}
+        {m.inLibrary && <Tooltip label={t('lib.dup.mark.tip')}><span className="dup-fmt" tabIndex={0} data-testid="dup-inlib"><Icon name="book" size={11} /> {t('lib.dup.mark')}</span></Tooltip>}
         {m.viMissing > 0 && <NoteMark text={t('dup.d.viMissing', { n: m.viMissing })} inline />}
       </div>
       <Specimen api={api} m={m} active={active} />

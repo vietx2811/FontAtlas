@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CmdError, type Api, type SourceDto } from '../../api';
-import type { LibraryLocationCheckDto, LibraryStatusDto } from '../../api/libraryTypes';
+import type { LibraryAdoptPreviewDto, LibraryLocationCheckDto, LibraryStatusDto } from '../../api/libraryTypes';
+import { useNoticeStore } from '../../store/notices';
 import { formatNumber, hasKey, t, type I18nKey } from '../../i18n';
 import { fmtBytes, libErr } from '../library/SyncDialog';
 import { Modal } from '../Modal';
@@ -23,6 +24,19 @@ export function LibrarySettings({ api, sources: all, onChanged, pickFolder = pic
   const [moving, setMoving] = useState(false);
   const [failed, setFailed] = useState<number | null>(null);
   const [auto, setAuto] = useState<Record<number, boolean>>({});
+  const [adopt, setAdopt] = useState<LibraryAdoptPreviewDto | null>(null);
+  const [adopting, setAdopting] = useState(false);
+  useEffect(() => { let on = true; api.libraryAdoptPreview().then(p => { if (on && p.available) setAdopt(p); }, () => undefined); return () => { on = false; }; }, [api]);
+  const doAdopt = async () => {
+    setAdopting(true);
+    try {
+      const r = await api.libraryAdoptOrganized();
+      setAdopt(null);
+      useNoticeStore.getState().push({ kind: 'info', text: t('lib.adopt.done', { n: formatNumber(r.moved) }) + (r.failed > 0 ? t('lib.adopt.failed', { n: formatNumber(r.failed) }) : ''), action: { label: t('lib.adopt.undo'), run: () => { void api.organizedResortUndo(r.batchId).then(() => { useNoticeStore.getState().push({ kind: 'info', text: t('lib.adopt.undone') }); onChanged?.(); }, e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) })); } } });
+      onChanged?.();
+    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }); }
+    finally { setAdopting(false); }
+  };
   const load = useCallback(() => { let on = true; api.libraryStatus().then(s => { if (on) setSt(s); }, () => undefined); return () => { on = false; }; }, [api]);
   useEffect(() => load(), [load]);
   useEffect(() => setAuto(Object.fromEntries(sources.map(s => [s.id, !!s.autoSync]))), [sources]);
@@ -52,6 +66,14 @@ export function LibrarySettings({ api, sources: all, onChanged, pickFolder = pic
       )}
       {!st.queue.diskLow && st.queue.failed === 0 && st.queue.pending + st.queue.copying > 0 && (
         <p className="fa-set-note" data-testid="lib-queue-line"><Icon name="book" size={12} /> {t('lib.set.queue', { n: formatNumber(st.queue.pending + st.queue.copying), size: fmtBytes(st.queue.bytesPending) })}</p>
+      )}
+      {adopt && (
+        <div className="fa-lib-adopt" data-testid="lib-adopt">
+          <p className="fa-ai-h">{t('lib.adopt.title')}</p>
+          <p data-testid="lib-adopt-counts">{t('lib.adopt.counts', { files: formatNumber(adopt.files), moves: formatNumber(adopt.moves) })}</p>
+          <p className="fa-set-note">{t('lib.adopt.note')}</p>
+          <button type="button" className="fa-set-btn" data-testid="lib-adopt-ok" disabled={adopting} onClick={() => void doAdopt()}>{t('lib.adopt.ok')}</button>
+        </div>
       )}
       <ul className="fa-lib-facts" data-testid="lib-facts">
         {(['active', 'fav'] as const).map(k => (

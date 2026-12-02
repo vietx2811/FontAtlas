@@ -475,3 +475,54 @@ describe('Panel chi tiết: vị trí Library', () => {
     expect(screen.queryByText('Chưa có bản chép')).toBeNull();
   });
 });
+
+describe('Duplicates: bản Library', () => {
+  it('thẻ nhóm trùng đánh dấu bản Library (icon + tooltip) và nói rõ vì sao không ẩn/gỡ được bản Library', async () => {
+    const { DuplicatesPage } = await import('../../duplicates/DuplicatesPage');
+    const { blockedText } = await import('../../duplicates/dupText');
+    const api = createMockApi();
+    const orig = api.resolvePreview.bind(api);
+    vi.spyOn(api, 'resolvePreview').mockImplementation(async (...a: Parameters<typeof orig>) => {
+      const plan = await orig(...a);
+      return { ...plan, items: plan.items.map((it, i) => (i === 0 ? { ...it, keeper: { ...it.keeper, inLibrary: true } } : it)) };
+    });
+    render(<DuplicatesPage api={api} />);
+    await screen.findAllByTestId('dup-group');
+    const mark = (await screen.findAllByTestId('dup-inlib'))[0]!;
+    expect(mark.textContent).toContain('Library');
+    expect(await tipOf(mark)).toContain('luôn được giữ làm bản chính');
+    expect(blockedText('library_copy')).toBe('là bản Library: giữ làm bản chính, không ẩn hay gỡ');
+    setLocale('en');
+    expect(blockedText('library_copy')).toBe('is the Library copy: kept as the main one, never hidden or removed');
+  });
+});
+
+describe('Nhận Organized Library làm Library', () => {
+  it('chỉ hiện khi BE báo available; chuyển có Hoàn tác (organized_resort_undo); chuyển xong thẻ biến mất', async () => {
+    const { LibrarySettings } = await import('../../settings/LibrarySettings');
+    const { useNoticeStore } = await import('../../../store/notices');
+    useNoticeStore.setState({ notices: [] });
+    const none = createMockApi();
+    render(<LibrarySettings api={none} sources={await none.listSources()} />);
+    await screen.findByTestId('library-settings');
+    await wait(30);
+    expect(screen.queryByTestId('lib-adopt')).toBeNull();
+    cleanup();
+    const api = createMockApi({ library: { adopt: { files: 120, moves: 45 } } });
+    const undo = vi.spyOn(api, 'organizedResortUndo').mockResolvedValue({ moved: 45, failed: [] } as never);
+    render(<LibrarySettings api={api} sources={await api.listSources()} />);
+    expect((await screen.findByTestId('lib-adopt-counts')).textContent).toBe('120 font · 45 sẽ được sắp lại vào Library/<Họ>/');
+    fireEvent.click(screen.getByTestId('lib-adopt-ok'));
+    await waitFor(() => expect(screen.queryByTestId('lib-adopt')).toBeNull());
+    const n = useNoticeStore.getState().notices.find(x => x.text.startsWith('Đã chuyển 45 font vào Library'))!;
+    expect(n.action?.label).toBe('Hoàn tác');
+    await act(async () => { n.action!.run(); });
+    await waitFor(() => expect(undo).toHaveBeenCalledWith(7));
+    const bad = createMockApi({ library: { adopt: { files: 3, moves: 3, problem: 'library_not_empty' } } });
+    cleanup();
+    render(<LibrarySettings api={bad} sources={await bad.listSources()} />);
+    await screen.findByTestId('library-settings');
+    await wait(30);
+    expect(screen.queryByTestId('lib-adopt')).toBeNull();
+  });
+});

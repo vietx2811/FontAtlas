@@ -22,6 +22,10 @@ export type LibraryEnqueueDto = { queued: number; already: number; unavailable: 
 
 export type LibraryLocationCheckDto = { writable: boolean; freeBytes: number; cloudWarning: string | null };
 export type LibrarySyncPreviewDto = { toCopy: number; alreadyThere: number; bytes: number; freeBytes: number };
+/** `library_adopt_preview`: dùng thư mục Organized Library hiện có làm Library. `problem`: 'not_configured' | 'library_not_empty' | 'busy'. */
+export type LibraryAdoptPreviewDto = { available: boolean; problem: string | null; libraryDir: string | null; files: number; moves: number };
+/** `library_adopt_organized`: hoàn tác bằng organizedResortUndo(batchId). */
+export type LibraryAdoptResultDto = { batchId: number; moved: number; failed: number };
 /** Thả file font: `queued` file được chép nền (taskId; '' nếu không có gì), `alreadyInLibrary` file trùng hash đã có (không chép). */
 export type LibraryImportDto = { taskId: string; queued: number; alreadyInLibrary: number };
 /** Thả thư mục: "watch" = theo dõi (mặc định), "copy" = chép vào Library (không tạo thư mục theo dõi). */

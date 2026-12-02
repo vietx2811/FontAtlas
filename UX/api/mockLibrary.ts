@@ -13,6 +13,8 @@ export type MockLibraryOptions = {
   /** Ngưỡng byte đòi xác nhận ở libraryQueueAdd (BE: 2 GB). */
   confirmAboveBytes?: number;
   stepMs?: number;
+  /** Có Organized Library cũ để nhận: số font / số lần chuyển. */
+  adopt?: { files: number; moves: number; problem?: string };
   /** Id nguồn Library (mặc định 9). */
   sourceId?: number;
   path?: string;
@@ -39,6 +41,7 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
   const bytes = (rs: FaceRow[]) => rs.reduce((a, r) => a + r.fileSize, 0);
 
   let diskLow = false;
+  let adopted = false;
   const queue = (): LibraryQueueDto => {
     const c = d.rows.filter(r => get(r) === 'copying');
     return { pending: 0, copying: c.length, failed: 0, bytesPending: bytes(c), paused: false, diskLow };
@@ -76,6 +79,17 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
         return { queued: todo.length, already: rs.length - todo.length, unavailable: faces.length - rs.length, bytes: total, needsConfirmBytes: null };
       },
       async libraryQueueResume(): Promise<LibraryQueueDto> { unsupported(); diskLow = false; return queue(); },
+      async libraryAdoptPreview() {
+        unsupported();
+        const a = adopted ? undefined : o.adopt;
+        return a ? { available: !a.problem, problem: a.problem ?? null, libraryDir: '~/Fonts/Organized', files: a.files, moves: a.moves } : { available: false, problem: 'not_configured', libraryDir: null, files: 0, moves: 0 };
+      },
+      async libraryAdoptOrganized() {
+        unsupported();
+        if (!o.adopt || o.adopt.problem) throw new CmdError('invalid_arg', 'adopt');
+        const moved = o.adopt.moves; adopted = true;
+        return { batchId: 7, moved, failed: 0 };
+      },
       async libraryCheckLocation(p: string): Promise<LibraryLocationCheckDto> {
         unsupported();
         return { writable: !p.startsWith('/readonly'), freeBytes: 200e9, cloudWarning: cloudOf(p) };

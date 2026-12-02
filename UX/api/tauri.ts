@@ -241,10 +241,10 @@ export function createTauriApi(): Api {
     pairCandidates: (face, opts) => call('pair_candidates', { face, opts }),
     // Dữ liệu và hệ thống
     backupUserDb: () => call('backup_user_db'),
-    // CHỜ 02 M4 (backup_status / backup_now / backup_restore): tới lúc đó ném 'unsupported'.
-    backupStatus: () => Promise.reject(new CmdError('unsupported', 'backup_status')),
-    backupNow: () => Promise.reject(new CmdError('unsupported', 'backup_now')),
-    backupRestore: () => Promise.reject(new CmdError('unsupported', 'backup_restore')),
+    // Sao lưu dữ liệu (02 M4): `kind` BE là chuỗi; remap đường dẫn tuỳ chọn (bỏ qua = null).
+    backupStatus: async () => { const r = await call('backup_status'); return { busy: r.busy, backups: r.backups.map(b => ({ ...b, kind: b.kind === 'auto' ? 'auto' : 'manual' })) }; },
+    backupNow: async () => { const b = await call('backup_now'); return { ...b, kind: b.kind === 'auto' ? 'auto' : 'manual' }; },
+    backupRestore: id => call('backup_restore', { id, remap: null }),
     previewCacheInfo: () => call('preview_cache_info'),
     clearPreviewCache: () => none(call('clear_preview_cache')),
     listProblems: () => call('list_problems'),
@@ -262,6 +262,8 @@ export function createTauriApi(): Api {
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
     // Library (02 M1–M3): lệnh thật.
     libraryStatus: () => call('library_status'),
+    libraryAdoptPreview: () => call('library_adopt_preview'),
+    libraryAdoptOrganized: () => call('library_adopt_organized'),
     libraryCheckLocation: path => call('library_check_location', { path }),
     libraryMove: newPath => call('library_move', { newPath }),
     librarySyncPreview: sourceId => call('library_sync_preview', { sourceId }),

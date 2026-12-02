@@ -16,6 +16,8 @@ export const LIBUI_I18N = {
   'lib.syncDlg.error': 'Không tính được việc đồng bộ',
   'lib.watched.tip': 'Watched Folders (thư mục theo dõi): thư mục của bạn, Font Atlas chỉ đọc và không bao giờ đổi hay xoá gì trong đó. Dùng nút Đồng bộ để chép font vào Library.',
   'lib.det.label': 'Library', 'lib.det.in': 'Đã có bản chép', 'lib.det.none': 'Chưa có bản chép', 'lib.det.libraryLoc': 'Library', 'lib.det.origLoc': 'Gốc', 'lib.det.missing': 'mất file',
+  'lib.dup.mark': 'Library', 'lib.dup.mark.tip': 'Bản Library (Thư viện của Font Atlas): luôn được giữ làm bản chính. Bản trùng ở thư mục theo dõi được coi là đã đồng bộ.',
+  'dup.blocked.library_copy': 'là bản Library: giữ làm bản chính, không ẩn hay gỡ',
   // Dấu trên thẻ
   'lib.mark.none': 'Chưa vào Library', 'lib.mark.none.tip': 'Font này mới có ở thư mục gốc. Bật hoặc yêu thích sẽ chép nó vào Library.',
   'lib.mark.copying': 'Đang chép vào Library', 'lib.mark.copying.tip': 'Đang chép nền vào Library. Font vẫn dùng được ngay từ thư mục gốc.',
@@ -40,6 +42,8 @@ export const LIBUI_I18N = {
   'lib.set.moveDlg.note': 'Chép và kiểm xong mới đưa bản cũ vào Thùng rác. Chạy nền ở khay Tác vụ; font vẫn dùng được trong lúc chuyển.',
   'lib.set.moveDlg.ok': 'Chuyển', 'lib.set.moveDlg.free': 'Còn trống {free}',
   'lib.set.inLibrary': 'Nằm trong Library', 'lib.set.inLibrary.tip': 'Font Google tải về nằm trong Library. Đổi vị trí ở Cài đặt → Thư viện → Library.',
+  'lib.adopt.title': 'Dùng Organized Library hiện có làm Library', 'lib.adopt.counts': '{files} font · {moves} sẽ được sắp lại vào Library/<Họ>/',
+  'lib.adopt.note': 'Chuyển (không chép) font về cấu trúc Library/<Họ>/ ở thư mục Organized hiện có. Hoàn tác được.', 'lib.adopt.ok': 'Chuyển vào Library', 'lib.adopt.done': 'Đã chuyển {n} font vào Library', 'lib.adopt.failed': ' ({n} lỗi)', 'lib.adopt.undone': 'Đã hoàn tác', 'lib.adopt.undo': 'Hoàn tác',
   // Chép vào Library (menu thẻ / thanh chọn)
   'lib.copy.menu': 'Chép vào Library', 'lib.copy.menu.tip': 'Chép font vào Library (Thư viện của Font Atlas) ở nền. Font vẫn dùng được từ vị trí gốc trong lúc chờ.',
   'lib.copy.queued': 'Đã xếp {n} font chép vào Library (xem ở khay Tác vụ)', 'lib.copy.already': '{n} đã có trong Library', 'lib.copy.unavailable': '{n} không chép được (file không còn)',

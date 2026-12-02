@@ -5,7 +5,7 @@ import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
 import { t } from '../i18n';
 import type { BackupEntryDto, BackupRestoreDto, BackupStatusDto } from './backupTypes';
-import type { LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
+import type { LibraryAdoptPreviewDto, LibraryAdoptResultDto, LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
 import type { AdobeFamilyDto, GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
 import type {
   ActivationEvent, ActivationReportDto, ActivationStateDto, AvailabilityDto, RestoreOutcomeDto, ConfirmedConflictDto, ReplacedEntryDto, BootEvent, BootStatusDto, CollectionDto, EmbedEvent, EmbedStatusDto, FaceDetailDto,
@@ -298,6 +298,9 @@ export interface Api extends LibraryApi {
   libraryQueueAdd(faces: FaceKeyDto[], confirmed: boolean): Promise<LibraryEnqueueDto>;
   /** `library_queue_resume`: chạy tiếp khi đĩa đầy / có lỗi. */
   libraryQueueResume(): Promise<LibraryQueueDto>;
+  /** Nhận Organized Library (B7) cũ làm Library (chuyển file về Library/<Họ>/, hoàn tác được). */
+  libraryAdoptPreview(): Promise<LibraryAdoptPreviewDto>;
+  libraryAdoptOrganized(): Promise<LibraryAdoptResultDto>;
   libraryCheckLocation(path: string): Promise<LibraryLocationCheckDto>;
   /** "Chuyển Library…": copy-verify rồi bản cũ vào Thùng rác. Trả taskId ('' nếu cùng thư mục). */
   libraryMove(newPath: string): Promise<string>;
