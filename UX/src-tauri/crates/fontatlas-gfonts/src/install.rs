@@ -1,0 +1,215 @@
+//! Tải một họ font vào thư mục quản lý: tải vào thư mục tạm cùng volume → kiểm kích thước + sha256 → ghi giấy phép và
+//! `provenance.json` → đổi tên thành thư mục họ. Sai sha256 thì bỏ cả họ, không để file dở trong thư mục quản lý.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::catalog::{FileEntry, Family};
+use crate::http::{self, Got, HttpError};
+
+pub const PROVENANCE: &str = "provenance.json";
+/// Trần một file (font lớn nhất của Google Fonts vài MB).
+const MAX_FILE: usize = 64 * 1024 * 1024;
+const STAGING_PREFIX: &str = ".staging-";
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum InstallError {
+    #[error("offline: {0}")]
+    Offline(String),
+    #[error("sha_mismatch: {0}")]
+    ShaMismatch(String),
+    #[error("not_in_catalog: {0}")]
+    NotFound(String),
+    #[error("not_writable: {0}")]
+    NotWritable(String),
+    #[error("io_failed: {0}")]
+    Io(String),
+    #[error("cancelled")]
+    Cancelled,
+    /// Tên họ hoặc tên file trong danh mục không an toàn để làm tên thư mục/file.
+    #[error("bad_name: {0}")]
+    BadName(String),
+    /// Thư mục đích đã có (cập nhật dùng đường riêng).
+    #[error("exists")]
+    Exists,
+}
+
+impl InstallError {
+    /// Mã thống nhất với `OnlineError::code` của 06.
+    pub fn code(&self) -> &'static str {
+        match self {
+            InstallError::Offline(_) => "offline",
+            InstallError::ShaMismatch(_) => "sha_mismatch",
+            InstallError::NotFound(_) => "not_in_catalog",
+            InstallError::NotWritable(_) => "not_writable",
+            InstallError::Io(_) | InstallError::BadName(_) | InstallError::Exists | InstallError::Cancelled => "io_failed",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Provenance {
+    pub schema_version: u32,
+    pub family: String,
+    pub repo_commit: String,
+    /// Thư mục họ trong repo google/fonts.
+    pub dir: String,
+    pub license: String,
+    /// Unix giây.
+    pub downloaded_at: u64,
+    pub files: Vec<ProvFile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProvFile {
+    /// Tên file trong thư mục họ.
+    pub name: String,
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+    pub version: Option<String>,
+}
+
+pub struct Installer {
+    pub client: reqwest::Client,
+    pub raw_base: String,
+    pub local_only: bool,
+}
+
+/// Một họ đã tải xong vào thư mục tạm, chưa vào thư mục quản lý.
+#[derive(Debug)]
+pub struct Staged {
+    pub dir: PathBuf,
+    pub provenance: Provenance,
+}
+
+/// Tên thư mục từ tên họ: giữ chữ, số, khoảng trắng, `-`, `_`, `.`; còn lại thành `_`; không bắt đầu bằng `.`.
+pub fn dir_name(family: &str) -> Result<String, InstallError> {
+    let s: String = family.trim().chars().map(|c| if c.is_alphanumeric() || " -_.".contains(c) { c } else { '_' }).collect();
+    let s = s.trim_start_matches('.').trim().to_string();
+    if s.is_empty() || s.len() > 100 {
+        return Err(InstallError::BadName(family.chars().take(40).collect()));
+    }
+    Ok(s)
+}
+
+fn base_name(path: &str) -> Result<&str, InstallError> {
+    let n = path.rsplit('/').next().unwrap_or_default();
+    if n.is_empty() || n.starts_with('.') || n.contains(['\\', '\0']) || n == PROVENANCE || path.split('/').any(|s| s == "..") {
+        return Err(InstallError::BadName(path.chars().take(80).collect()));
+    }
+    Ok(n)
+}
+
+/// Mỗi đoạn đường dẫn được mã hoá phần trăm (`[`, `]`, `,` trong tên font Google).
+fn encode_path(path: &str) -> String {
+    let mut out = String::new();
+    for b in path.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+pub fn file_url(raw_base: &str, commit: &str, path: &str) -> String {
+    format!("{}/{}/{}", raw_base.trim_end_matches('/'), commit, encode_path(path))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+impl Installer {
+    /// Tải mọi file của họ + giấy phép vào `<managed>/.staging-*`. `progress(đã xong, tổng)` tính theo byte khai báo.
+    pub async fn download(&self, fam: &Family, commit: &str, managed: &Path, now: u64, progress: &dyn Fn(u64, u64), cancel: &AtomicBool) -> Result<Staged, InstallError> {
+        dir_name(&fam.family)?;
+        std::fs::create_dir_all(managed).map_err(|e| InstallError::NotWritable(e.to_string()))?;
+        let stage = managed.join(format!("{STAGING_PREFIX}{}-{}", std::process::id(), unique()));
+        std::fs::create_dir(&stage).map_err(|e| InstallError::NotWritable(e.to_string()))?;
+        match self.fill(fam, commit, &stage, now, progress, cancel).await {
+            Ok(provenance) => Ok(Staged { dir: stage, provenance }),
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&stage);
+                Err(e)
+            }
+        }
+    }
+
+    async fn fill(&self, fam: &Family, commit: &str, stage: &Path, now: u64, progress: &dyn Fn(u64, u64), cancel: &AtomicBool) -> Result<Provenance, InstallError> {
+        let entries: Vec<&FileEntry> = fam.files.iter().chain(fam.license_file.iter()).collect();
+        let total: u64 = entries.iter().map(|e| e.size).sum();
+        let mut done = 0u64;
+        let mut files = Vec::new();
+        for e in entries {
+            if cancel.load(Ordering::SeqCst) {
+                return Err(InstallError::Cancelled);
+            }
+            let name = base_name(&e.path)?;
+            if files.iter().any(|f: &ProvFile| f.name == name) {
+                return Err(InstallError::BadName(name.to_string()));
+            }
+            let url = file_url(&self.raw_base, commit, &e.path);
+            let bytes = match http::get(&self.client, &url, self.local_only, None, (e.size as usize).min(MAX_FILE).saturating_add(1)).await {
+                Ok(Got::Body { bytes, .. }) => bytes,
+                Ok(Got::NotModified) => return Err(InstallError::Io("unexpected 304".into())),
+                Err(HttpError::NotFound) => return Err(InstallError::NotFound(name.to_string())),
+                // vượt khai báo = không thể khớp
+                Err(HttpError::TooLarge) => return Err(InstallError::ShaMismatch(name.to_string())),
+                Err(HttpError::Offline(m)) => return Err(InstallError::Offline(m)),
+                Err(other) => return Err(InstallError::Io(other.to_string())),
+            };
+            if bytes.len() as u64 != e.size || hex(&bytes) != e.sha256.to_lowercase() {
+                return Err(InstallError::ShaMismatch(name.to_string()));
+            }
+            std::fs::write(stage.join(name), &bytes).map_err(|err| InstallError::NotWritable(err.to_string()))?;
+            done += e.size;
+            progress(done, total);
+            files.push(ProvFile { name: name.to_string(), url, sha256: e.sha256.to_lowercase(), size: e.size, version: e.version.clone() });
+        }
+        let prov = Provenance { schema_version: 1, family: fam.family.clone(), repo_commit: commit.to_string(), dir: fam.dir.clone(), license: fam.license.clone(), downloaded_at: now, files };
+        std::fs::write(stage.join(PROVENANCE), serde_json::to_vec_pretty(&prov).expect("provenance serialises")).map_err(|e| InstallError::NotWritable(e.to_string()))?;
+        Ok(prov)
+    }
+}
+
+/// Đưa thư mục tạm vào chỗ chính thức `<managed>/<tên họ>` (cùng volume: một lần rename). Đã có thì `Exists`, không ghi đè.
+pub fn commit(staged: Staged, managed: &Path) -> Result<PathBuf, InstallError> {
+    let target = managed.join(dir_name(&staged.provenance.family)?);
+    if target.exists() {
+        let _ = std::fs::remove_dir_all(&staged.dir);
+        return Err(InstallError::Exists);
+    }
+    std::fs::rename(&staged.dir, &target).map_err(|e| {
+        let _ = std::fs::remove_dir_all(&staged.dir);
+        InstallError::Io(e.to_string())
+    })?;
+    Ok(target)
+}
+
+pub fn read_provenance(family_dir: &Path) -> Option<Provenance> {
+    serde_json::from_slice(&std::fs::read(family_dir.join(PROVENANCE)).ok()?).ok()
+}
+
+/// Dọn thư mục tạm bỏ lại do app thoát giữa chừng (chỉ đụng thư mục `.staging-*` trong `managed`).
+pub fn sweep_staging(managed: &Path) {
+    let Ok(rd) = std::fs::read_dir(managed) else { return };
+    for e in rd.flatten() {
+        if e.file_name().to_string_lossy().starts_with(STAGING_PREFIX) && e.path().is_dir() {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
+fn unique() -> u64 {
+    use std::sync::atomic::AtomicU64;
+    static N: AtomicU64 = AtomicU64::new(0);
+    N.fetch_add(1, Ordering::SeqCst)
+}
