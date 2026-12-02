@@ -152,7 +152,8 @@ function General({ api, s, patch }: { api: Api } & SubProps) {
 function Library({ api, s, patch }: { api: Api } & SubProps) {
   const [sources, setSources] = useState<SourceDto[]>([]);
   const [removing, setRemoving] = useState<SourceDto | null>(null);
-  const refresh = useCallback(async () => setSources(await api.listSources()), [api]);
+  // Library (kind 'library') không có trong danh sách nguồn người dùng quản lý: không rescan/gỡ/xếp ưu tiên ở đây (có mục Settings → Library riêng).
+  const refresh = useCallback(async () => setSources((await api.listSources()).filter(s => s.kind !== 'library')), [api]);
   useEffect(() => { void refresh(); }, [refresh]);
   const access = useScanStore(x => x.access);
   const cloud = useScanStore(x => x.cloud);

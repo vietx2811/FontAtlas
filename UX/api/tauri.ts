@@ -256,6 +256,7 @@ export function createTauriApi(): Api {
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
+    ...libraryPending(),
     autoStatus: () => call('auto_status'),
     autoSetEnabled: on => call('auto_set_enabled', { on }),
     autoInstall: target => call('auto_install', { target }),
@@ -324,4 +325,10 @@ function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatu
     gfAutoRecent: () => call('gf_auto_recent'),
     gfAutoUndo: family => call('gf_auto_undo', { family }),
   };
+}
+
+/** Library: CHỜ lệnh của 02 (library_*, task_pause/task_resume). Tới lúc đó ném 'unsupported' → giao diện giữ bố cục cũ (không có hàng Library). */
+function libraryPending(): Pick<Api, 'libraryStatus' | 'libraryCheckLocation' | 'libraryMove' | 'librarySyncPreview' | 'librarySync' | 'sourceSetAutoSync' | 'libraryCopyFolder' | 'taskPause' | 'taskResume'> {
+  const no = (): Promise<never> => Promise.reject(new CmdError('unsupported', 'library unsupported'));
+  return { libraryStatus: no, libraryCheckLocation: no, libraryMove: no, librarySyncPreview: no, librarySync: no, sourceSetAutoSync: no, libraryCopyFolder: no, taskPause: no, taskResume: no };
 }

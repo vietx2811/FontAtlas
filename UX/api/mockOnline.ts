@@ -1,6 +1,5 @@
 import { CmdError } from './types';
-import type { TaskDto, TaskEvent } from './taskTypes';
-import type { Unsubscribe } from './types';
+import { createMockTasks, type MockTasks } from './mockTasks';
 import type { AdobeFamilyDto, GfCatalogStatusDto, GfCategoryDto, GfDetailDto, GfFamilyDto, GfFolderDto, GfSearchDto, GfSearchPageDto, GfStateDto, GfUpdateDto } from './onlineTypes';
 
 /** Online Sources (mock): danh mục ~1.900 họ sinh tất định, tải xuống giả có tiến độ ở TaskHub. Không đụng mạng/đĩa. */
@@ -56,7 +55,7 @@ function build(n: number): GfFamilyDto[] {
   return out;
 }
 
-export function createMockOnline(o: MockOnlineOptions = {}) {
+export function createMockOnline(o: MockOnlineOptions = {}, tasks: MockTasks = createMockTasks()) {
   let enabled = o.enabled ?? true;
   let folder: GfFolderDto = { path: '~/Library/Application Support/Font Atlas/Google Fonts', writable: true, sizeBytes: 0 };
   const catalog = build(o.families ?? 1900);
@@ -69,33 +68,13 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   const autoRecent = new Map<string, number>();
   let failOnce = o.failFamily;
 
-  // TaskHub giả: mock.ts có taskList/taskSubscribe rỗng; ở đây thay bằng bộ phát riêng để khay Tác vụ chạy được trong dev và test.
-  const subs = new Set<(e: TaskEvent) => void>();
-  let rev = 0; let jobSeq = 0;
-  const live = new Map<string, TaskDto>();
-  const fire = (e: TaskEvent) => subs.forEach(f => f(e));
-  const upsert = (t: TaskDto) => { live.set(t.id, t); fire({ type: 'upsert', task: t }); };
-  const finish = (id: string, outcome: 'done' | 'failed', errorKey?: string) => { live.delete(id); fire({ type: 'removed', id, rev: ++rev, outcome, ...(errorKey ? { errorKey } : {}) }); };
   const status = (): GfCatalogStatusDto => ({ available: !(o.offline && o.noCache), repoCommit: 'a1b2c3d', fetchedAt: o.offline ? null : 1764662400000, familyCount: catalog.length, offline: !!o.offline, enabled });
   const need = () => { if (!enabled) throw new CmdError('disabled', 'online sources are off'); };
   const downloaded = () => catalog.filter(f => f.state !== 'notDownloaded');
 
   /** Việc nền giả có `total` bước; `titleArgs.auto` đánh dấu tải tự động (file thiết kế cần). */
   function task(key: string, titleKey: string, titleArgs: Record<string, string | number>, total: number, groupKey: string | undefined, end: () => void, failKey?: string): string {
-    const id = `${key}-${++jobSeq}`;
-    const base = { id, kind: 'onlineDownload' as TaskDto['kind'], trigger: 'user' as const, titleKey, titleArgs, total, unit: 'items' as const, cancellable: true, ...(groupKey ? { groupKey } : {}), startedAt: Date.now() };
-    upsert({ ...base, rev: ++rev, done: 0, state: 'queued' });
-    let done = 0;
-    const step = o.stepMs ?? 120;
-    const tick = () => {
-      done++;
-      if (failKey && done >= Math.max(1, total - 1)) { finish(id, 'failed', failKey); return; }
-      if (done >= total) { end(); finish(id, 'done'); return; }
-      upsert({ ...base, rev: ++rev, done, state: 'running' });
-      setTimeout(tick, step);
-    };
-    setTimeout(tick, step);
-    return id;
+    return tasks.run({ key, kind: 'onlineDownload', titleKey, titleArgs, total, groupKey, stepMs: o.stepMs, end, onStep: done => (failKey && done >= Math.max(1, total - 1) ? failKey : undefined) });
   }
   function famJob(family: string, kind: 'download' | 'update', activate: boolean, auto = false): string {
     const autoSet = () => { const f = byName.get(family); if (auto && activate && f) autoRecent.set(family, f.styleCount); };
@@ -157,8 +136,5 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
       return { undone: n };
     },
     async adobeFamilies() { return o.adobe ?? [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }, { postScriptName: 'AcuminPro-Bold', style: 'Bold' }] }, { family: 'Proxima Nova', styles: [{ postScriptName: 'ProximaNova-Regular', style: 'Regular' }] }]; },
-    async taskList() { return { rev, tasks: [...live.values()] }; },
-    async taskSubscribe(onEvent: (e: TaskEvent) => void): Promise<Unsubscribe> { subs.add(onEvent); return () => { subs.delete(onEvent); }; },
-    async taskCancel(id: string) { if (live.has(id)) finish(id, 'failed'); },
   };
 }

@@ -4,6 +4,7 @@ import type { TaskEvent, TaskListDto } from './taskTypes';
 import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
 import { t } from '../i18n';
+import type { LibraryLocationCheckDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
 import type { AdobeFamilyDto, GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
 import type {
   ActivationEvent, ActivationReportDto, ActivationStateDto, AvailabilityDto, RestoreOutcomeDto, ConfirmedConflictDto, ReplacedEntryDto, BootEvent, BootStatusDto, CollectionDto, EmbedEvent, EmbedStatusDto, FaceDetailDto,
@@ -285,6 +286,20 @@ export interface Api extends LibraryApi {
   /** `gf_auto_recent` / `gf_auto_undo` (06): dòng "Đã tải từ Google Fonts" + Hoàn tác ở khay Tác vụ. */
   gfAutoRecent(): Promise<GfAutoFetchedDto[]>;
   gfAutoUndo(family: string): Promise<GfUndoDto>;
+  // Library (spec 2026-12-02-library-design.md). Lệnh chưa có ở bản chạy thật thì ném CmdError('unsupported'): giao diện coi như chưa có Library.
+  libraryStatus(): Promise<LibraryStatusDto>;
+  libraryCheckLocation(path: string): Promise<LibraryLocationCheckDto>;
+  /** "Chuyển Library…": copy-verify rồi bản cũ vào Thùng rác. Trả taskId ('' nếu cùng thư mục). */
+  libraryMove(newPath: string): Promise<string>;
+  librarySyncPreview(sourceId: number): Promise<LibrarySyncPreviewDto>;
+  /** Đồng bộ một thư mục theo dõi vào Library (việc nền, khay Tác vụ). Trả taskId. */
+  librarySync(sourceId: number): Promise<string>;
+  sourceSetAutoSync(sourceId: number, on: boolean): Promise<void>;
+  /** Thả thư mục → "Chép vào Library" (việc nền; KHÔNG tạo thư mục theo dõi). Trả taskId. */
+  libraryCopyFolder(path: string): Promise<string>;
+  /** Việc nền có cờ `pausable`: tạm dừng / tiếp tục. */
+  taskPause(id: string): Promise<void>;
+  taskResume(id: string): Promise<void>;
   adobeFamilies(): Promise<AdobeFamilyDto[]>; // `adobe_fonts_list`
   modelStatus(): Promise<ModelStatusDto>;
   /** Trả ngay khi bắt đầu; tiến độ, Ready, Paused, Failed qua `onEvent`. */

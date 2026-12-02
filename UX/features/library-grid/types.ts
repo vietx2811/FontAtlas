@@ -34,6 +34,8 @@ export type FaceRow = {
   /** Chỉ còn placeholder trên ổ cloud (OneDrive/iCloud…): chưa tải về máy. */
   onCloudOnly: boolean;
   isFavorite: boolean; addedAt: number;
+  /** Library: 'in' đã có bản Library, 'copying' đang chép nền, 'none' chưa có. Thiếu = BE chưa hỗ trợ (coi như 'in', không hiện dấu). */
+  libraryState?: 'in' | 'copying' | 'none';
   /** R2: năm phát hành ƯỚC LƯỢNG (copyright > head.created > head.modified; độ tin cậy trung bình-thấp); null = không rõ. */
   releaseYear: number | null; /** 'copyright' | 'head_created' | 'head_modified' */ releaseYearSource: string | null;
   /** R2: ngày tạo file sớm nhất (ms); độ tin cậy thấp. `cloud_sync` = file ổ cloud, có thể là lúc đồng bộ. */
@@ -49,7 +51,8 @@ export class ContractError extends Error {}
 
 type Kind = 'number' | 'string' | 'boolean' | 'string|null' | 'number|null' | 'object|null';
 // Record<keyof FaceRow, …> buộc bảng đủ khoá: thêm trường vào FaceRow mà quên ở đây là lỗi tsc.
-const ROW_SCHEMA: Record<keyof FaceRow, Kind> = {
+// `libraryState` là trường TUỲ CHỌN (Library, chờ 02): có thì phải là 'in' | 'copying' | 'none'.
+const ROW_SCHEMA: Record<Exclude<keyof FaceRow, 'libraryState'>, Kind> = {
   faceId: 'number', hashHex: 'string', faceIndex: 'number', family: 'string',
   subfamily: 'string|null', fullName: 'string|null',
   weightClass: 'number|null', widthClass: 'number|null',
@@ -69,12 +72,13 @@ function matches(v: unknown, kind: Kind): boolean {
 export function parseFaceRow(x: unknown, path = ''): FaceRow {
   if (typeof x !== 'object' || x === null) throw new ContractError(`${path || 'row'}: expected object`);
   const o = x as Record<string, unknown>;
-  for (const [k, kind] of Object.entries(ROW_SCHEMA) as Array<[keyof FaceRow, Kind]>) {
+  for (const [k, kind] of Object.entries(ROW_SCHEMA) as Array<[keyof typeof ROW_SCHEMA, Kind]>) {
     if (!(k in o)) throw new ContractError(`${path}${k}: missing`);
     if (!matches(o[k], kind)) throw new ContractError(`${path}${k}: expected ${kind}`);
   }
+  if ('libraryState' in o && o.libraryState !== 'in' && o.libraryState !== 'copying' && o.libraryState !== 'none') throw new ContractError(`${path}libraryState: expected in|copying|none`);
   for (const k of Object.keys(o)) {
-    if (!(k in ROW_SCHEMA)) throw new ContractError(`${path}unexpected key ${k}`);
+    if (!(k in ROW_SCHEMA) && k !== 'libraryState') throw new ContractError(`${path}unexpected key ${k}`);
   }
   return o as FaceRow;
 }
