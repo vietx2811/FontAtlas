@@ -60,7 +60,7 @@ fn family(files: &Files) -> Family {
     m.insert("ofl/inter/Inter[opsz,wght].ttf".into(), reg.clone());
     m.insert("ofl/inter/Inter-Italic[opsz,wght].ttf".into(), ita.clone());
     m.insert("ofl/inter/OFL.txt".into(), lic.clone());
-    let fe = |p: &str, b: &[u8]| FileEntry { path: p.into(), sha256: sha(b), size: b.len() as u64, version: Some("Version 4.001".into()) };
+    let fe = |p: &str, b: &[u8]| FileEntry { path: p.into(), sha256: sha(b), size: b.len() as u64, version: Some("Version 4.001".into()), blob_id: None };
     Family {
         family: "Inter".into(),
         dir: "ofl/inter".into(),

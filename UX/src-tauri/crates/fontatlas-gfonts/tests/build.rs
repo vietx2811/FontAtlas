@@ -47,7 +47,7 @@ source { repository_url: "https://example.invalid/inter" files { source_file: "x
 }
 
 fn opts(r: &Path, strict: bool) -> BuildOptions {
-    BuildOptions { repo: r.to_path_buf(), commit: COMMIT.into(), strict }
+    BuildOptions { repo: r.to_path_buf(), commit: COMMIT.into(), strict, previous: None, blob_ids: None }
 }
 
 #[test]
@@ -128,4 +128,47 @@ fn corrupt_oversized_or_foreign_schema_catalogues_are_rejected() {
     let mut c = build(&opts(t.path(), true)).unwrap().catalog;
     c.schema_version = 99;
     assert!(Catalog::from_gz(&c.to_gz()).is_err());
+}
+
+fn blobs(pairs: &[(&str, &str)]) -> std::collections::HashMap<String, String> {
+    pairs.iter().map(|(p, b)| (p.to_string(), b.to_string())).collect()
+}
+
+#[test]
+fn incremental_build_reuses_unchanged_blobs_and_rehashes_changed_ones() {
+    let t = repo();
+    let all = [("ofl/inter/Inter[wght].ttf", "b1"), ("ofl/inter/Inter-Italic[wght].ttf", "b2"), ("ofl/inter/OFL.txt", "b3"), ("apache/roboto/Roboto-Regular.ttf", "b4"), ("apache/roboto/LICENSE.txt", "b5")];
+    let first = build(&BuildOptions { previous: None, blob_ids: Some(blobs(&all)), ..opts(t.path(), true) }).unwrap();
+    assert_eq!((first.reused, first.hashed), (0, 5));
+    assert_eq!(first.catalog.families[0].files[0].blob_id.as_deref(), Some("b1"));
+
+    // Roboto đổi nội dung + blob id; Inter giữ nguyên blob → file Inter bị xoá khỏi đĩa vẫn được chép lại từ bản cũ
+    fs::write(t.path().join("apache/roboto/Roboto-Regular.ttf"), b"roboto-v2!").unwrap();
+    fs::remove_file(t.path().join("ofl/inter/Inter[wght].ttf")).unwrap();
+    let mut b2 = all;
+    b2[3] = ("apache/roboto/Roboto-Regular.ttf", "b4-new");
+    let second = build(&BuildOptions { previous: Some(first.catalog.clone()), blob_ids: Some(blobs(&b2)), ..opts(t.path(), true) }).unwrap();
+    assert_eq!((second.reused, second.hashed), (4, 1));
+    assert_eq!(second.catalog.families[0].files[0], first.catalog.families[0].files[0]);
+    let rob = &second.catalog.families[1].files[0];
+    assert_ne!(rob.sha256, first.catalog.families[1].files[0].sha256);
+    assert_eq!((rob.size, rob.blob_id.as_deref()), (10, Some("b4-new")));
+}
+
+#[test]
+fn publish_check_refuses_shrinking_or_incomplete_catalogues() {
+    use fontatlas_gfonts::build::check_publishable;
+    let t = repo();
+    let full = build(&opts(t.path(), true)).unwrap().catalog;
+    assert!(check_publishable(&full, Some(&full), 2).is_ok());
+    let mut shrunk = full.clone();
+    shrunk.families.pop();
+    assert!(check_publishable(&shrunk, Some(&full), 2).unwrap_err().contains("giảm"));
+    assert!(check_publishable(&shrunk, Some(&full), 60).is_ok());
+    let mut bad = full.clone();
+    bad.families[0].files[0].sha256 = "xyz".into();
+    assert!(check_publishable(&bad, None, 2).unwrap_err().contains("sha256"));
+    let mut dangling = full.clone();
+    dangling.families[0].styles[0].file = "nope.ttf".into();
+    assert!(check_publishable(&dangling, None, 2).is_err());
 }
