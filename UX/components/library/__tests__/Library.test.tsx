@@ -163,3 +163,143 @@ describe('Khay Tác vụ: chép nền vào Library', () => {
   });
 });
 void act;
+
+describe('Kéo thả / thêm thư mục khi có Library', () => {
+  const dropFolder = async (api: ReturnType<typeof createMockApi>, path = '/Users/me/NewFonts') => {
+    render(<Sidebar api={api} pickFolder={async () => path} />);
+    await screen.findByRole('button', { name: /^Library/ });
+    fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
+    return screen.findByTestId('drop-watch');
+  };
+
+  it('thêm thư mục hỏi: "Theo dõi" là mặc định (có focus, Enter), "Chép vào Library" không tạo thư mục theo dõi', async () => {
+    const api = createMockApi({ library: { stepMs: 5 } });
+    const copy = vi.spyOn(api, 'libraryCopyFolder'); const add = vi.spyOn(api, 'addSource');
+    const watch = await dropFolder(api);
+    expect(document.activeElement).toBe(watch);
+    expect(screen.getByTestId('drop-copy').textContent).toContain('Chép vào Library');
+    fireEvent.click(screen.getByTestId('drop-copy'));
+    await waitFor(() => expect(copy).toHaveBeenCalledWith('/Users/me/NewFonts'));
+    expect(add).not.toHaveBeenCalled();
+    expect((await api.listSources()).some(s => s.path === '/Users/me/NewFonts')).toBe(false);
+  });
+
+  it('chọn "Theo dõi" thêm thư mục như trước (nguồn mới, chuyển sang xem nó)', async () => {
+    const api = createMockApi();
+    await dropFolder(api);
+    fireEvent.click(screen.getByTestId('drop-watch'));
+    await waitFor(() => expect(useUiStore.getState().view).toMatch(/^src:/));
+    expect((await api.listSources()).some(s => s.path === '/Users/me/NewFonts')).toBe(true);
+  });
+
+  it('Huỷ không làm gì; bản chạy chưa có Library thì thêm thẳng không hỏi', async () => {
+    const api = createMockApi();
+    const add = vi.spyOn(api, 'addSource');
+    await dropFolder(api);
+    fireEvent.click(screen.getByTestId('drop-cancel'));
+    expect(add).not.toHaveBeenCalled();
+    cleanup();
+    const legacy = createMockApi({ library: { unsupported: true } });
+    render(<Sidebar api={legacy} pickFolder={async () => '/Users/me/Other'} />);
+    await screen.findByRole('button', { name: /Thêm font/ });
+    fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
+    await waitFor(() => expect(screen.queryByTestId('drop-watch')).toBeNull());
+    await waitFor(() => expect(useUiStore.getState().view).toMatch(/^src:/));
+  });
+
+  it('thả file font rời: chép vào Library; file trùng hash chỉ báo "đã có trong Library"', async () => {
+    const api = createMockApi({ library: { stepMs: 5 } });
+    const spy = vi.spyOn(api, 'libraryImportFiles');
+    const r = await api.libraryImportFiles(['/x/A.ttf', '/x/dup-B.otf']);
+    expect(r).toMatchObject({ queued: 1, alreadyInLibrary: 1 });
+    expect(r.taskId).toMatch(/^libimp-/);
+    void spy;
+  });
+});
+
+describe('Cài đặt → Library', () => {
+  async function mountSettings(api = createMockApi(), pickFolder?: () => Promise<string | null>) {
+    const { LibrarySettings } = await import('../../settings/LibrarySettings');
+    const sources = (await api.listSources()).filter(s => s.kind !== 'library');
+    render(<LibrarySettings api={api} sources={sources} pickFolder={pickFolder} />);
+    await screen.findByTestId('library-settings');
+    return api;
+  }
+
+  it('vị trí + thống kê; hai dòng SỰ THẬT (không có công tắc) cho font bật/yêu thích; tự đồng bộ từng thư mục theo dõi', async () => {
+    const api = await mountSettings();
+    expect(screen.getByTestId('lib-path').textContent).toContain('Library');
+    expect(screen.getByTestId('lib-stats').textContent).toMatch(/font · .*MB/);
+    const facts = screen.getByTestId('lib-facts');
+    expect(facts.textContent).toContain('Font bạn bật được chép vào Library tự động');
+    expect(facts.querySelectorAll('[role=switch], input, button')).toHaveLength(0);
+    expect(await tipOf(facts.querySelector('span')!)).toContain('không phải tuỳ chọn');
+    const rows = screen.getAllByTestId('lib-auto-row');
+    expect(rows).toHaveLength(3);
+    const sw = screen.getByTestId('lib-auto-1');
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(sw);
+    await waitFor(() => expect(screen.getByTestId('lib-auto-1').getAttribute('aria-checked')).toBe('true'));
+    expect((await api.listSources()).find(s => s.id === 1)!.autoSync).toBe(true);
+  });
+
+  it('tự đồng bộ lỗi: công tắc về giá trị cũ và báo', async () => {
+    const api = createMockApi();
+    vi.spyOn(api, 'sourceSetAutoSync').mockRejectedValueOnce(new Error('x'));
+    await mountSettings(api);
+    fireEvent.click(screen.getByTestId('lib-auto-2'));
+    await screen.findByTestId('lib-auto-error');
+    expect(screen.getByTestId('lib-auto-2').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('Chuyển…: kiểm vị trí (cảnh báo iCloud/Drive/Dropbox/OneDrive, không ghi được → chặn), rồi việc ở khay, bản cũ chỉ vào Thùng rác sau khi kiểm', async () => {
+    const api = createMockApi({ library: { stepMs: 5 } });
+    const move = vi.spyOn(api, 'libraryMove');
+    let picked = '/Users/me/Library/Mobile Documents/com~apple~CloudDocs/Fonts';
+    await mountSettings(api, async () => picked);
+    fireEvent.click(screen.getByTestId('lib-move'));
+    expect(screen.getByTestId('lib-move-ok').hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByTestId('lib-move-pick'));
+    expect((await screen.findByTestId('lib-move-cloud')).textContent).toContain('iCloud Drive');
+    picked = '/readonly/place';
+    fireEvent.click(screen.getByTestId('lib-move-pick'));
+    await screen.findByTestId('lib-move-ro');
+    expect(screen.getByTestId('lib-move-ok').hasAttribute('disabled')).toBe(true);
+    picked = '/Volumes/Disk/Library';
+    fireEvent.click(screen.getByTestId('lib-move-pick'));
+    await waitFor(() => expect(screen.getByTestId('lib-move-free')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('lib-move-ok'));
+    await waitFor(() => expect(move).toHaveBeenCalledWith('/Volumes/Disk/Library'));
+    await waitFor(() => expect(screen.queryByTestId('lib-move-new')).toBeNull());
+    await wait(60);
+    expect((await api.libraryStatus()).path).toBe('/Volumes/Disk/Library');
+  });
+
+  it('thư mục tải Google nằm trong Library: chỉ đọc, không có nút Đổi…; bản chưa có Library thì vẫn đổi được', async () => {
+    const { OnlineSettings } = await import('../../settings/OnlineSettings');
+    const api = createMockApi();
+    await useOnlineStore.getState().load(api);
+    render(<OnlineSettings api={api} />);
+    await screen.findByTestId('online-dir-inlib');
+    expect(screen.queryByTestId('online-dir-change')).toBeNull();
+    expect(await tipOf(screen.getByTestId('online-dir-inlib'))).toContain('Font Google tải về nằm trong Library');
+    cleanup();
+    const old = createMockApi({ library: { unsupported: true } });
+    await useOnlineStore.getState().load(old);
+    render(<OnlineSettings api={old} />);
+    await screen.findByTestId('online-dir-change');
+    expect(screen.queryByTestId('online-dir-inlib')).toBeNull();
+  });
+
+  it('bản chạy chưa có Library: không hiện mục; English đủ chuỗi', async () => {
+    const { LibrarySettings } = await import('../../settings/LibrarySettings');
+    const old = createMockApi({ library: { unsupported: true } });
+    render(<LibrarySettings api={old} sources={[]} />);
+    await wait(30);
+    expect(screen.queryByTestId('library-settings')).toBeNull();
+    cleanup(); setLocale('en');
+    await mountSettings();
+    expect(screen.getByTestId('lib-facts').textContent).toContain('Fonts you activate are copied into the Library automatically');
+    expect(screen.getByTestId('lib-stats').textContent).toMatch(/fonts · /);
+  });
+});

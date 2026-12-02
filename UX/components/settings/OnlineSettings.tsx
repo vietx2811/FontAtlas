@@ -17,6 +17,9 @@ export function OnlineSettings({ api, pickFolder = pickFolderWithDialog }: { api
   const rev = useOnlineStore(s => s.rev);
   useEffect(() => { void useOnlineStore.getState().load(api); }, [api, rev]);
   const [saveFailed, setSaveFailed] = useState(false);
+  // Có Library: thư mục tải Google nằm trong Library → chỉ đọc (đổi ở Cài đặt → Thư viện → Library).
+  const [inLibrary, setInLibrary] = useState(false);
+  useEffect(() => { let on = true; api.libraryStatus().then(() => { if (on) setInLibrary(true); }, () => undefined); return () => { on = false; }; }, [api]);
   const [dlg, setDlg] = useState(false);
   if (!status) return null;
   const date = status.fetchedAt ? formatDate(status.fetchedAt) : '—';
@@ -35,7 +38,9 @@ export function OnlineSettings({ api, pickFolder = pickFolderWithDialog }: { api
           <small className="fa-auto-sub" data-testid="online-dir">{dir}</small>
           <small className="fa-auto-sub" data-testid="online-stats">{t('on.set.stats', { size, updates: formatNumber(updates) })}{status.familyCount > 0 ? ` · ${t('on.set.catalog', { n: formatNumber(status.familyCount), date })}` : ''}</small>
         </span>
-        <Tooltip label={folderError ? t('on.set.folderError') : t('on.set.dir.tip')}><button type="button" className="fa-set-btn" data-testid="online-dir-change" aria-disabled={folderError ? 'true' : undefined} onClick={() => { if (!folderError) setDlg(true); }}>{t('on.set.dir.change')}</button></Tooltip>
+        {inLibrary
+          ? <Tooltip label={t('lib.set.inLibrary.tip')}><span className="fa-set-note" data-testid="online-dir-inlib" tabIndex={0}>{t('lib.set.inLibrary')}</span></Tooltip>
+          : <Tooltip label={folderError ? t('on.set.folderError') : t('on.set.dir.tip')}><button type="button" className="fa-set-btn" data-testid="online-dir-change" aria-disabled={folderError ? 'true' : undefined} onClick={() => { if (!folderError) setDlg(true); }}>{t('on.set.dir.change')}</button></Tooltip>}
       </div>
       {folderError && <p className="fa-ai-warn" role="alert" data-testid="online-folder-error">{t('on.set.folderError')}</p>}
       {dlg && !folderError && <DirDialog api={api} pickFolder={pickFolder} current={dir} onClose={() => setDlg(false)} />}

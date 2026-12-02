@@ -17,5 +17,7 @@ export type LibraryStatusDto = {
 
 export type LibraryLocationCheckDto = { writable: boolean; freeBytes: number; cloudWarning: LibraryStatusDto['cloudWarning'] };
 export type LibrarySyncPreviewDto = { toCopy: number; alreadyThere: number; bytes: number; freeBytes: number };
+/** Thả file font: `queued` file được chép nền (taskId; '' nếu không có gì), `alreadyInLibrary` file trùng hash đã có (không chép). */
+export type LibraryImportDto = { taskId: string; queued: number; alreadyInLibrary: number };
 /** Thả thư mục: "watch" = theo dõi (mặc định), "copy" = chép vào Library (không tạo thư mục theo dõi). */
 export type FolderDropChoice = 'watch' | 'copy';

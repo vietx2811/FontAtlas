@@ -4,7 +4,7 @@ import type { TaskEvent, TaskListDto } from './taskTypes';
 import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
 import { t } from '../i18n';
-import type { LibraryLocationCheckDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
+import type { LibraryImportDto, LibraryLocationCheckDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
 import type { AdobeFamilyDto, GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
 import type {
   ActivationEvent, ActivationReportDto, ActivationStateDto, AvailabilityDto, RestoreOutcomeDto, ConfirmedConflictDto, ReplacedEntryDto, BootEvent, BootStatusDto, CollectionDto, EmbedEvent, EmbedStatusDto, FaceDetailDto,
@@ -297,6 +297,8 @@ export interface Api extends LibraryApi {
   sourceSetAutoSync(sourceId: number, on: boolean): Promise<void>;
   /** Thả thư mục → "Chép vào Library" (việc nền; KHÔNG tạo thư mục theo dõi). Trả taskId. */
   libraryCopyFolder(path: string): Promise<string>;
+  /** Thả file font rời: chép vào Library `Library/<Family>/` (copy-verified, bản gốc giữ nguyên). */
+  libraryImportFiles(paths: string[]): Promise<LibraryImportDto>;
   /** Việc nền có cờ `pausable`: tạm dừng / tiếp tục. */
   taskPause(id: string): Promise<void>;
   taskResume(id: string): Promise<void>;

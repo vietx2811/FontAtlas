@@ -29,7 +29,9 @@ import { Menu, type MenuAnchor } from '../ui/Menu';
 import { Modal } from '../Modal';
 import { CONFIRM_ACTIVATE_FROM, CONFIRM_DEACTIVATE_FROM, buildSidebarMenu, type SidebarMenuKind } from './sidebarMenu';
 import { NoteMark } from '../ui/noteMark';
-import { SyncDialog } from '../library/SyncDialog';
+import { SyncDialog, libErr } from '../library/SyncDialog';
+import { FolderChoiceDialog } from '../library/FolderChoiceDialog';
+import '../library/library.css';
 import { useOnlineStore } from '../../store/online';
 import { formatNumber } from '../../i18n';
 import { RemoveSourceDialog } from '../sources/RemoveSourceDialog';
@@ -111,6 +113,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const activation = useActivationFlow(api);
   const [removingSrc, setRemovingSrc] = useState<SourceDto | null>(null);
   const [syncing, setSyncing] = useState<SourceDto | null>(null);
+  const [choosing, setChoosing] = useState<string | null>(null);
   const library = sources.find(s => s.kind === 'library');
   const watched = sources.filter(s => s.kind !== 'library');
   const recentCount = useUiStore(s => s.recentViews.length);
@@ -188,7 +191,23 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     try { await api.removeSource(n.existing.id); await addPath(n.newPath); }
     catch (e) { setNotice({ text: t('side.replaceFail', { msg: (e as Error).message }) }); }
   };
-  const onAddFont = async () => { const p = await pickFolder(); if (p) await addPath(p); };
+  /** Thư mục mới: khi đã có Library thì hỏi "Theo dõi" (mặc định) hay "Chép vào Library"; chưa có thì thêm như cũ. */
+  const addFolder = useCallback((path: string) => { if (library) setChoosing(path); else void addPath(path); }, [library, addPath]);
+  const chooseFolder = (choice: 'watch' | 'copy') => {
+    const path = choosing; setChoosing(null);
+    if (!path) return;
+    if (choice === 'watch') { void addPath(path); return; }
+    void api.libraryCopyFolder(path).then(() => useNoticeStore.getState().push({ kind: 'info', text: t('lib.drop.copying', { name: String(path.split(/[\\/]/).filter(Boolean).pop()) }) }), e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }));
+  };
+  /** Thả file font rời: chép vào Library (bản gốc giữ nguyên); file trùng hash đã có thì chỉ báo. */
+  const importFiles = (paths: string[]) => {
+    void api.libraryImportFiles(paths.filter(isFontFile)).then(r => {
+      const push = useNoticeStore.getState().push;
+      if (r.queued > 0) push({ kind: 'info', text: t('lib.drop.files', { n: formatNumber(r.queued) }) });
+      if (r.alreadyInLibrary > 0) push({ kind: 'info', text: t('lib.drop.alreadyIn', { n: formatNumber(r.alreadyInLibrary) }) });
+    }, e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }));
+  };
+  const onAddFont = async () => { const p = await pickFolder(); if (p) addFolder(p); };
   const lastAddRequest = useRef(addRequest);
   useEffect(() => { if (addRequest !== lastAddRequest.current) { lastAddRequest.current = addRequest; void onAddFont(); } }); // eslint-disable-line react-hooks/exhaustive-deps
   const onDrop = useCallback((paths: string[], at?: DropAt) => {
@@ -197,10 +216,11 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     // G8: thả lên một Dự án/Case ở thanh bên → nhập thẳng vào đó (có Hoàn tác); thả chỗ khác → thêm Source như trước.
     const tg = at ? targetAt(at.x, at.y) : null;
     if (tg && (tg.kind === 'col' || tg.kind === 'case')) { void importPathsIntoTarget(api, paths, { kind: tg.kind, id: tg.id, name: tg.name }, () => void refresh()); return; }
-    if (!isFontFile(first)) { void addPath(first); return; }
+    if (!isFontFile(first)) { addFolder(first); return; }
+    if (library) { importFiles(paths); return; }
     const dir = parentDir(first);
     setNotice({ text: t('side.addFolder', { dir: String(dir.split(/[\\/]/).pop()) }), action: { label: t('side.add'), run: () => { setNotice(null); void addPath(dir); } } });
-  }, [addPath, api, refresh]);
+  }, [addPath, addFolder, library, api, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
   useDropPaths(onDrop, hoverFinderDrop);
 
   /** Bấm Case: mở trong Pairing Desk ở Combo chính (không có Combo chính thì Combo đầu). */
@@ -451,6 +471,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
         </div>
       </div>
     </nav>
+    {choosing && <FolderChoiceDialog name={String(choosing.split(/[\\/]/).filter(Boolean).pop())} onChoose={chooseFolder} onClose={() => setChoosing(null)} />}
     {syncing && <SyncDialog api={api} source={syncing} onClose={() => setSyncing(null)} />}
     {removingSrc && <RemoveSourceDialog api={api} source={removingSrc} onClose={() => { setRemovingSrc(null); focusLibraryGrid(); }}
       onRemoved={rep => {

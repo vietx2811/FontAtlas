@@ -13,8 +13,9 @@ import { tipOf } from '../../../test/tip';
 
 const initial = useUiStore.getState();
 const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
-async function mount(over: Partial<React.ComponentProps<typeof Sidebar>> = {}) {
-  const api = createMockApi();
+/** `legacy`: bản chạy chưa có Library (thêm thư mục thẳng, không hỏi Theo dõi / Chép vào Library). */
+async function mount(over: Partial<React.ComponentProps<typeof Sidebar>> = {}, legacy = false) {
+  const api = createMockApi(legacy ? { library: { unsupported: true } } : {});
   const r = render(<Sidebar api={api} pickFolder={async () => null} {...over} />);
   await settle();
   return { api, ...r };
@@ -114,7 +115,7 @@ describe('Sidebar', () => {
 
   it('adds a font folder through the picker and switches to the new source', async () => {
     const pickFolder = vi.fn(async () => '/Users/me/NewFonts');
-    await mount({ pickFolder });
+    await mount({ pickFolder }, true);
     fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
     await settle();
     expect(pickFolder).toHaveBeenCalled();
@@ -123,7 +124,7 @@ describe('Sidebar', () => {
   });
 
   it('D4: a folder inside an existing source opens a dialog with both paths and offers a collection instead', async () => {
-    const { api } = await mount({ pickFolder: async () => '/Users/me/Fonts/src1/Khách A' });
+    const { api } = await mount({ pickFolder: async () => '/Users/me/Fonts/src1/Khách A' }, true);
     fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
     await settle();
     const dlg = screen.getByRole('dialog', { name: /nằm trong một nguồn đã có/ });
@@ -152,7 +153,7 @@ describe('Sidebar', () => {
   });
 
   it('D4: a folder that contains an existing source can replace it (child removed, parent added)', async () => {
-    const api = createMockApi();
+    const api = createMockApi({ library: { unsupported: true } });
     const child = await api.addSource('/Volumes/Ổ/Fonts/Khách A');
     render(<Sidebar api={api} pickFolder={async () => '/Volumes/Ổ/Fonts'} />);
     await settle();
@@ -169,7 +170,7 @@ describe('Sidebar', () => {
   });
 
   it('D4: the exact same path is not a dialog, just a note that it is already there', async () => {
-    await mount({ pickFolder: async () => '/Users/me/Fonts/src1' });
+    await mount({ pickFolder: async () => '/Users/me/Fonts/src1' }, true);
     fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();

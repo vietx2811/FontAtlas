@@ -26,6 +26,7 @@ import { ModelDetails, ModelSpinner } from '../model/ModelFeedback';
 import { AutoActivation } from './AutoActivation';
 import { AiConnect, BetaChip } from './AiConnect';
 import { OnlineSettings } from './OnlineSettings';
+import { LibrarySettings } from './LibrarySettings';
 import { useOnlineStore } from '../../store/online';
 import { takeSettingsGroup } from './groupRequest';
 import { Icon, type IconName } from '../sidebar/icons';
@@ -160,6 +161,7 @@ function Library({ api, s, patch }: { api: Api } & SubProps) {
   const state = (x: SourceDto) => (x.id in access ? t('set.src.access') : !x.available ? t('set.src.unavail') : x.scanning ? t('set.src.scanning') : t('set.src.ready'));
   return (
     <>
+      <LibrarySettings api={api} sources={sources} onChanged={() => void refresh()} />
       <OrganizedPanel api={api} />
       <div className="fa-set-bar"><button type="button" onClick={() => useUiStore.getState().requestAddFolder()}>{t('set.src.add')}</button></div>
       <ul className="fa-set-sources">

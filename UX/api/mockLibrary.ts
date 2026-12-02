@@ -101,6 +101,14 @@ export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; s
         unsupported();
         return d.tasks.run({ key: 'libcopy', kind: 'libraryCopy', titleKey: 'task.libCopy', titleArgs: { name: p.split('/').pop() ?? p, n: 5 }, total: 5, groupKey: 'lib:copy', pausable: true, stepMs: o.stepMs });
       },
+      async libraryImportFiles(paths: string[]) {
+        unsupported();
+        // Giả: tên chứa "dup" coi như trùng hash đã có trong Library.
+        const dup = paths.filter(p => /dup/i.test(p)).length;
+        const queued = paths.length - dup;
+        const taskId = queued > 0 ? d.tasks.run({ key: 'libimp', kind: 'libraryCopy', titleKey: 'task.libCopy', titleArgs: { name: paths[0]!.split('/').pop() ?? '', n: queued }, total: queued, groupKey: 'lib:import', pausable: true, stepMs: o.stepMs }) : '';
+        return { taskId, queued, alreadyInLibrary: dup };
+      },
     },
     /** Dùng khi test cần biết Library có source hay không. */
     has: () => !!src(),
