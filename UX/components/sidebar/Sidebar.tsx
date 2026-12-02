@@ -52,6 +52,13 @@ const prefersDark = () => typeof matchMedia === 'function' && matchMedia('(prefe
 
 export const cloudTip = (): string => t('side.cloudTip');
 
+/** Tên hiển thị của thư mục theo dõi. Trùng tên với hàng Library thật (vd. thư mục "Library" của Organized cũ) thì kèm tên thư mục cha để không có HAI hàng "Library". */
+export function watchedLabel(s: { name: string; path: string | null }, hasLibrary: boolean): string {
+  if (!hasLibrary || s.name.trim().toLowerCase() !== t('lib.name').trim().toLowerCase()) return s.name;
+  const parent = (s.path ?? '').replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean).slice(-2, -1)[0];
+  return parent ? `${s.name} · ${parent}` : s.name;
+}
+
 export function SidebarToggle(): React.JSX.Element {
   const collapsed = useUiStore(s => s.sidebarCollapsed);
   const toggle = useUiStore(s => s.toggleSidebar);
@@ -427,7 +434,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
 
         <NavSection title={library || (onlineSupported && online) ? t('on.local') : t('side.sources')} tip={library ? t('lib.watched.tip') : undefined} open={open.src} onToggle={() => toggleSection('src')}>
           {watched.map(s => (
-            <NavItem key={s.id} icon={s.id in access ? 'lock' : s.available ? 'folder' : 'eject'} label={s.kind === 'loose' ? t('side.loose') : s.name} count={s.faceCount} unavailable={!s.available}
+            <NavItem key={s.id} icon={s.id in access ? 'lock' : s.available ? 'folder' : 'eject'} label={s.kind === 'loose' ? t('side.loose') : watchedLabel(s, !!library)} count={s.faceCount} unavailable={!s.available}
               title={s.id in access ? t('side.needsAccess', { name: s.name }) : s.available ? s.path ?? s.name : t('side.notConnected', { name: s.name })} current={cur(`src:${s.id}`)} onClick={() => setView(`src:${s.id}`)} onContextMenu={openCtx('source', s.id, s.name)} context={ctx?.kind === 'source' && ctx.id === s.id}
               // Mặc định hàng Folder chỉ có tên + số + (nếu cần) 1 icon trạng thái. ☁N/✓M/tải về/gợi ý chỉ hiện khi CHỌN nguồn hoặc đang tải.
               status={<>{notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)

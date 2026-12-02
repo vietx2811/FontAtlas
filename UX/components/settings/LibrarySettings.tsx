@@ -9,6 +9,7 @@ import { Icon } from '../sidebar/icons';
 import { pickFolderWithDialog } from '../sidebar/useDropPaths';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
+import { useUiStore } from '../../store/ui';
 
 /** Tên dịch vụ cloud (BE: icloud | google_drive | dropbox | one_drive | …; chuỗi lạ hiện nguyên văn). */
 const cloudText = (c: string): string => {
@@ -29,7 +30,8 @@ export function LibrarySettings({ api, sources: all, onChanged, pickFolder = pic
   useEffect(() => { let on = true; api.libraryAdoptPreview().then(p => { if (on && p.available) setAdopt(p); }, () => undefined); return () => { on = false; }; }, [api]);
   const doAdopt = async () => { setAdopting(true); if (await runAdopt(api, onChanged)) setAdopt(null); setAdopting(false); };
   const load = useCallback(() => { let on = true; api.libraryStatus().then(s => { if (on) setSt(s); }, () => undefined); return () => { on = false; }; }, [api]);
-  useEffect(() => load(), [load]);
+  const rev = useUiStore(x => x.libraryRev); // adopt/chuyển Library xong → bump: đọc lại đường dẫn + dung lượng
+  useEffect(() => load(), [load, rev]);
   useEffect(() => setAuto(Object.fromEntries(sources.map(s => [s.id, !!s.autoSync]))), [sources]);
   const toggle = useCallback(async (s: SourceDto) => {
     const next = !auto[s.id];
