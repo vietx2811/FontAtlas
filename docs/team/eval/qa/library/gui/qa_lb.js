@@ -399,5 +399,104 @@
       A('14a-I1–I6-sạch', (await inv_()).rc === 0, await inv_());
       await log('q9-done', true, null);
     }
+    if (PH === 16) {   // UI của 05 qua DOM thật + ảnh cửa sổ thật (screencapture -l): onboarding, Sidebar, đồng bộ, dấu thẻ, Settings, Duplicates
+      const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+      const vis = el => !!el && el.offsetParent !== null;
+      const text = s => (q(s)?.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 160);
+      const shot = async name => { await sleep(500); return sh('shot', { name }); };
+      const clickBy = async (sel, re) => { const el = qa(sel).find(x => !re || re.test(x.textContent)); if (el) { el.click(); await sleep(500); } return !!el; };
+      // Onboarding (dữ liệu mới)
+      const onb = await wait(() => q('.fa-onb'), 30000, 300);
+      A('11b-Onboarding-hiện-ở-lần-chạy-đầu', !!onb, !!onb);
+      let sawLibNote = false, steps = 0;
+      for (let i = 0; i < 16 && q('.fa-onb'); i++) {
+        if (q('[data-testid=onb-library-note]') && !sawLibNote) { sawLibNote = true; await log('q9-note-11b-ghi-chú-Library', true, text('[data-testid=onb-library-note]')); await shot('ui-onboarding-library'); }
+        else await shot('ui-onboarding-' + String(i).padStart(2, '0'));
+        steps++;
+        if (q('[role=dialog]')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(600); if (q('[role=dialog]')) { qa('[role=dialog] button').find(x => /Close|Đóng|Got it|OK/i.test(x.textContent + (x.getAttribute('aria-label') || '')))?.click(); await sleep(500); } continue; }
+        const bs = qa('.fa-onb button').filter(x => !/^(Back|Quay lại)/i.test(x.textContent.trim()) && x.offsetParent !== null);
+        const b = bs.find(x => /^(Got it|Đã hiểu|Tiếp tục|Continue|Next|Bắt đầu|Start|Get started|Enter|Vào)/i.test(x.textContent.trim())) || bs.find(x => /^(Skip|Bỏ qua|Để sau|Later)/i.test(x.textContent.trim())) || bs[bs.length - 1];
+        if (!b) break; b.click(); await sleep(700);
+      }
+      A('11b-Onboarding-có-ghi-chú-Library', sawLibNote, { steps });
+      await wait(() => !q('.fa-onb'), 20000, 300);
+      // Sidebar: Library đầu tiên
+      const sA = await addSource(bj.fx + '/watched-a'); const sB = await addSource(bj.fx + '/watched-b');
+      await sleep(1500);
+      const nav = qa('[data-testid=sidebar] [data-nav-id]').map(x => x.getAttribute('data-nav-id'));
+      A('12b-Sidebar-Library-trước-các-nguồn', nav.indexOf('library') === 0 || (nav.indexOf('library') >= 0 && nav.indexOf('library') < nav.findIndex(x => /^src:/.test(x))), nav.slice(0, 12));
+      A('12b-hàng-Library-có-số-font', /\d/.test(text('[data-testid=library-top]')), text('[data-testid=library-top]'));
+      const row = id => q('[data-testid=sidebar] [data-nav-id="src:' + id + '"]');
+      const notIn = () => (q('[data-testid=sidebar] [data-nav-id="src:' + sA.id + '"] [data-testid=src-notin], [data-nav-id="src:' + sA.id + '"] ~ * [data-testid=src-notin]')?.getAttribute('aria-label') || null);
+      const notins = qa('[data-testid=src-notin]').map(x => (x.getAttribute('aria-label') || x.textContent || '').trim());
+      A('12b-dòng-nguồn-hiện-"n-chưa-vào-Library"', notins.length >= 2, notins);
+      await shot('ui-sidebar-notin');
+      // Nút Đồng bộ + hộp xem trước
+      const syncBtns = qa('[data-testid=src-sync]');
+      A('12b-nút-Đồng-bộ-có-ở-mỗi-nguồn-chưa-vào-Library', syncBtns.length >= 2, syncBtns.length);
+      syncBtns[0].click(); await sleep(900);
+      const cnt = text('[data-testid=sync-counts]');
+      await log('q9-note-12b-hộp-xem-trước-đồng-bộ', true, { counts: cnt, loading: !!q('[data-testid=sync-loading]'), nothing: !!q('[data-testid=sync-nothing]') });
+      A('12b-hộp-xem-trước-có-số-file-và-dung-lượng', /\d/.test(cnt), cnt);
+      await shot('ui-sync-dialog');
+      const ok = q('[data-testid=sync-ok]'); A('12b-hộp-có-nút-Đồng-bộ', !!ok, !!ok);
+      ok?.click(); await sleep(2500);
+      await log('q9-note-12b-sau-bấm-Đồng-bộ', true, { dialogOpen: !!q('[data-testid=sync-counts]'), err: text('[data-testid=sync-error]'), st: await status(), tasks: (await tasks()).map(t => t.kind + ':' + (t.key ?? '') + ':' + t.state) });
+      await wait(async () => (await status()).queue.pending === 0 && (await status()).queue.copying === 0 && (await status()).fontCount >= 10, 90000, 400);
+      await sleep(1500);
+      await sleep(8000);
+      await log('q9-note-12b-8s-sau-đồng-bộ', true, { notins: qa('[data-testid=src-notin]').map(x => x.getAttribute('aria-label')), lib: text('[data-testid=library-top]'), backend: (await sources()).map(x => x.kind + ':' + (x.name || '') + ':notIn=' + x.notInLibrary + ':faces=' + x.faceCount) });
+      const left = qa('[data-testid=src-notin]').length;
+      A('12b-sau-đồng-bộ-số-chưa-vào-Library-giảm', left < notins.length, { before: notins.length, after: left });
+      await shot('ui-after-sync');
+      // Dấu thẻ: vào nguồn watched-b (chưa sync) → thẻ có dấu chưa vào Library
+      (row(sB.id))?.click(); await sleep(1500);
+      const marks = qa('.fa-note-lib').map(x => ({ label: x.getAttribute('aria-label') || x.getAttribute('data-state') || '', text: x.textContent.trim().slice(0, 40), cls: x.className.toString().slice(0, 60) }));
+      A('12b-thẻ-font-chưa-vào-Library-có-dấu', marks.length >= 1, marks.slice(0, 4));
+      await shot('ui-cards-notin');
+      // Library: thẻ đã vào Library
+      (q('[data-testid=sidebar] [data-nav-id="library"]'))?.click(); await sleep(1500);
+      const marks2 = qa('.fa-note-lib').length;
+      await log('q9-note-12b-Library-view-dấu-thẻ', true, { marks2, cards: qa('[data-face-id]').length });
+      await shot('ui-library-view');
+      // Settings → Library + Dữ liệu
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true })); window.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true })); await sleep(1200);
+      await log('q9-note-12b-nút-cuối-Sidebar', true, qa('[data-testid=sidebar] button').slice(-6).map(x => (x.getAttribute('aria-label') || x.title || x.textContent).slice(0, 40)));
+      let setOpen = !!q('[data-testid=library-settings]');
+      if (!setOpen) { const g = qa('[data-testid=sidebar] button').find(x => /^(Cài đặt|Settings)$/i.test(x.getAttribute('aria-label') || '')); if (g) for (const ev of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) g.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true, view: window })); await sleep(1500); setOpen = !!q('[data-testid=library-settings]'); if (!setOpen) { await log('q9-note-12b-settings-mở-không-thấy-library-settings', true, { dialogs: qa('[role=dialog]').length, menus: qa('[role=menu],.fa-menu,.fa-popover').length, tabs: qa('[role=tab]').map(x => x.textContent.trim()).slice(0, 12), url: location.hash || location.pathname, bodyClasses: document.body.className.slice(0, 80), found: !!g }); await shot('ui-settings-open'); const t2 = qa('[role=tab],button,li').find(x => /^(Thư viện|Library|Nguồn|Sources|Font sources)$/i.test(x.textContent.trim())); t2?.click(); await sleep(1000); setOpen = !!q('[data-testid=library-settings]'); } }
+      if (!setOpen) { await clickBy('[role=tab],button,li,a', /^(Thư viện|Library)$/); setOpen = !!q('[data-testid=library-settings]'); }
+      A('12b-Settings-có-mục-Library', setOpen, { path: text('[data-testid=lib-path]'), stats: text('[data-testid=lib-stats]'), facts: text('[data-testid=lib-facts]') });
+      if (setOpen) {
+        A('12b-Settings-hiện-vị-trí-và-nút-Move', !!q('[data-testid=lib-move]') && /\/lib/.test(text('[data-testid=lib-path]')), text('[data-testid=lib-path]'));
+        await q('[data-testid=lib-facts]')?.scrollIntoView(); await shot('ui-settings-library');
+        const bk = q('[data-testid=data-backup]'); bk?.scrollIntoView(); await sleep(300);
+        A('10-Settings-có-mục-Dữ-liệu-Sao-lưu', !!bk, !!bk);
+        if (bk) { q('[data-testid=bk-now]')?.click(); await wait(() => qa('[data-testid=bk-row]').length >= 1, 30000, 300); A('10-nút-Sao-lưu-ngay-tạo-bản-và-hiện-trong-danh-sách', qa('[data-testid=bk-row]').length >= 1, text('[data-testid=bk-list]')); await shot('ui-settings-backup');
+          q('[data-testid=bk-restore]')?.click(); await sleep(600); A('10-khôi-phục-có-hộp-xác-nhận-khởi-động-lại', !!q('[data-testid=bk-dlg-body]'), text('[data-testid=bk-dlg-body]')); await shot('ui-backup-dialog'); q('[data-testid=bk-dlg-cancel]')?.click(); await sleep(400); }
+        const adopt = q('[data-testid=lib-adopt]'); await log('q9-note-11a-mục-adopt-trong-Settings', true, { present: !!adopt });
+      }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(500);
+      // Duplicates
+      const dnav = qa('[data-nav-id]').map(x => x.getAttribute('data-nav-id')).filter(x => /dup/i.test(x));
+      await log('q9-note-12c-nav-trùng', true, dnav);
+      if (dnav[0]) { q('[data-nav-id="' + dnav[0] + '"]').click(); await sleep(2500); const inlib = qa('[data-testid=dup-inlib]'); await log('q9-note-12c-Duplicates', true, { groups: qa('[data-testid=dup-group]').length, inlib: inlib.length, summary: text('[data-testid=dup-summary]') }); await shot('ui-duplicates'); }
+      await log('q9-done', true, null);
+    }
+    if (PH === 17) {   // phiên giữ app mở cho computer-use (Settings, Duplicates, Finder): seed rồi chờ file q/release
+      const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+      for (let i = 0; i < 16 && q('.fa-onb'); i++) {
+        if (q('[role=dialog]')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(600); continue; }
+        const bs = qa('.fa-onb button').filter(x => !/^(Back|Quay lại)/i.test(x.textContent.trim()) && x.offsetParent !== null);
+        const b = bs.find(x => /^(Got it|Đã hiểu|Tiếp tục|Continue|Next|Bắt đầu|Start|Get started|Enter|Vào)/i.test(x.textContent.trim())) || bs.find(x => /^(Skip|Bỏ qua|Để sau|Later)/i.test(x.textContent.trim())) || bs[bs.length - 1];
+        if (!b) break; b.click(); await sleep(700);
+      }
+      await wait(() => !q('.fa-onb'), 20000, 300);
+      const sA = await addSource(bj.fx + '/watched-a'); const sB = await addSource(bj.fx + '/watched-b');
+      await inv('library_sync', { sourceId: sA.id }); await sleep(800); await drain();
+      const fb = await faces(sB.id); await inv('set_favorite', { face: keyOf(fb[0]), on: true }); await sleep(1500); await drain();
+      await log('q9-note-17-sẵn-sàng', true, { lib: await status(), srcs: (await sources()).map(x => x.name + ':' + x.notInLibrary) });
+      await sh('wait_file', { name: 'release' });
+      await log('q9-done', true, null);
+    }
   } catch (e) { await log('q9-error', false, E(e)); }
 })();

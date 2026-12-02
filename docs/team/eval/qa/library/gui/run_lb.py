@@ -24,7 +24,7 @@ class Run:
     def __init__(self, a):
         self.a = a; self.q = os.path.abspath(a.q); os.makedirs(self.q, exist_ok=True); os.makedirs(a.shots, exist_ok=True)
         self.fx = os.path.join(self.q, "fx"); self.px = "a"; self.data = None; self.lib = None; self.app = None; self.results = []
-        self.mnt = None; self.d5 = None; self.killed = False; self.extra = 0; self.dir_for = {1: "data1", 2: "data2", 3: "data2", 4: "data1", 5: "data5", 6: "data6", 7: "data6", 8: "data8", 9: "data8", 10: "data10", 11: "data11", 12: "data12", 13: "data13", 14: "data13", 15: "data15"}; self.disks = []; self.mock = None
+        self.mnt = None; self.d5 = None; self.killed = False; self.extra = 0; self.dir_for = {1: "data1", 2: "data2", 3: "data2", 4: "data1", 5: "data5", 6: "data6", 7: "data6", 8: "data8", 9: "data8", 10: "data10", 11: "data11", 12: "data12", 13: "data13", 14: "data13", 15: "data15", 16: "data16", 17: "data17"}; self.disks = []; self.mock = None
 
     def lock(self):
         for _ in range(900):
@@ -131,6 +131,11 @@ class Run:
             for f in files_under(base):
                 if f.lower().endswith((".ttf", ".otf")): md = max(md, len(os.path.relpath(f, base).split(os.sep)) - 1)
             return {"maxDepth": md}
+        if o == "shot": return self.window_shot(d.get("name", "win"))
+        if o == "wait_file":
+            f = os.path.join(self.q, d["name"]); t0 = time.time()
+            while time.time() - t0 < 2400 and not os.path.exists(f): time.sleep(2)
+            return {"released": os.path.exists(f)}
         if o == "has_family": return {"has": os.path.isdir(os.path.join(self.lib_path(), d["name"]))}
         if o == "prep_ro":
             ro = os.path.join(self.q, "ro"); os.makedirs(ro, exist_ok=True); os.chmod(ro, 0o555); return {"ok": True}
@@ -158,8 +163,8 @@ class Run:
 
     def phase(self, ph):
         import fixtures
-        self.px = "abcdefghijklmno"[ph - 1]; self.data = os.path.join(self.q, self.dir_for[ph]); os.makedirs(self.data, exist_ok=True); self.killed = False
-        self.lib = os.path.join(self.q, {1: "lib1", 4: "lib1", 2: "lib2", 3: "lib2", 5: "lib5", 6: "lib6", 7: "lib6", 8: "lib8", 9: "lib8", 10: "lib10", 11: "lib11", 12: "lib12", 13: "lib13", 14: "lib13", 15: "lib15"}[ph])
+        self.px = "abcdefghijklmnopq"[ph - 1]; self.data = os.path.join(self.q, self.dir_for[ph]); os.makedirs(self.data, exist_ok=True); self.killed = False
+        self.lib = os.path.join(self.q, {1: "lib1", 4: "lib1", 2: "lib2", 3: "lib2", 5: "lib5", 6: "lib6", 7: "lib6", 8: "lib8", 9: "lib8", 10: "lib10", 11: "lib11", 12: "lib12", 13: "lib13", 14: "lib13", 15: "lib15", 16: "lib16", 17: "lib17"}[ph])
         if ph == 4: self.lib = os.path.join(self.q, "lib1")
         if ph == 5:
             work = self.d5 = tempfile.mkdtemp(prefix="falb-d5-")   # hdiutil không gắn được ảnh có mount point trên ổ ngoài (Permission denied): dùng thư mục tạm hệ thống
@@ -178,7 +183,7 @@ class Run:
         log = open(os.path.join(self.q, "app-p%d.log" % ph), "w")
         self.app = subprocess.Popen([self.a.app], env=env, stdout=log, stderr=subprocess.STDOUT)
         done, t0, status = set(), time.time(), "timeout"
-        while time.time() - t0 < 1200:
+        while time.time() - t0 < (3000 if ph == 17 else 1200):
             time.sleep(0.5)
             if self.killed: status = "đã giết theo kế hoạch"; break
             if self.app.poll() is not None: status = "app thoát (mã %s)" % self.app.returncode; break
@@ -207,6 +212,13 @@ class Run:
             except subprocess.TimeoutExpired: self.app.kill()
         if ph == 5: sh(["bash", os.path.join(LQ, "disk_image.sh"), "detach", self.d5])
         if ph == 6: self.seed_loose()
+
+    def window_shot(self, name):
+        swift = os.path.join(self.q, "winid.swift")
+        open(swift, "w").write('import CoreGraphics\nimport Foundation\nlet pid = Int32(CommandLine.arguments[1])!\nif let l = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] { for w in l where (w[kCGWindowOwnerPID as String] as? Int32) == pid && (w[kCGWindowLayer as String] as? Int) == 0 { print(w[kCGWindowNumber as String] as! Int); break } }\n')
+        wid = sh(["swift", swift, str(self.app.pid)]).stdout.strip(); out = os.path.join(self.a.shots, name + ".png")
+        if not wid: return {"ok": False, "why": "không thấy cửa sổ"}
+        p = sh(["screencapture", "-x", "-o", "-l" + wid, out]); return {"ok": p.returncode == 0 and os.path.exists(out), "path": out}
 
     def cur_lib_is(self, p):
         try:
