@@ -67,3 +67,54 @@ fn already_active_or_failed_results_queue_nothing_extra_and_second_call_is_idemp
     activation::queue_library_copies(&st, &r); // đã có bản: không xếp lại, không lỗi
     assert_eq!(st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap(), Default::default());
 }
+
+#[test]
+fn same_postscript_name_with_different_content_keeps_both_copies_and_asks_once() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(ActivationService::new(FakeEngine::new())));
+    boot::run_boot(&st);
+    let (a, b) = (d.path().join("A"), d.path().join("B"));
+    std::fs::create_dir_all(&a).unwrap();
+    std::fs::create_dir_all(&b).unwrap();
+    let bytes = std::fs::read(roboto()).unwrap();
+    let mut other = bytes.clone();
+    let n = other.len();
+    other[n - 1] ^= 0xFF; // cùng tên, khác nội dung (hash khác)
+    std::fs::write(a.join("roboto.ttf"), &bytes).unwrap();
+    std::fs::write(b.join("roboto.ttf"), &other).unwrap();
+    for dir in [&a, &b] {
+        sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+        assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    }
+    let hashes: Vec<[u8; 32]> = st
+        .with_store(|s| {
+            let mut q = s.conn().prepare("SELECT hash FROM files ORDER BY hash").unwrap();
+            let v: Vec<Vec<u8>> = q.query_map([], |r| r.get(0)).unwrap().flatten().collect();
+            Ok(v)
+        })
+        .unwrap()
+        .into_iter()
+        .map(|h| h.try_into().unwrap())
+        .collect();
+    assert_eq!(hashes.len(), 2, "hai file khác hash");
+    let keys: Vec<FaceKeyDto> = hashes.iter().map(|h| FaceKeyDto { hash_hex: blake3::Hash::from_bytes(*h).to_hex().to_string(), face_index: 0 }).collect();
+
+    // chép cả hai: không đè nhau
+    app_lib::services::library_copy::queue(&st, &hashes, true).unwrap();
+    wait("hai bản chép", || hashes.iter().all(|h| library_home::library_location(&st, h).is_some()) && st.tasks.list().tasks.is_empty());
+    let (l0, l1) = (library_home::library_location(&st, &hashes[0]).unwrap(), library_home::library_location(&st, &hashes[1]).unwrap());
+    assert_ne!(l0, l1, "không đè");
+    assert!(l0.is_file() && l1.is_file());
+    let mut contents = vec![std::fs::read(&l0).unwrap(), std::fs::read(&l1).unwrap()];
+    contents.sort();
+    let mut want = vec![bytes, other];
+    want.sort();
+    assert_eq!(contents, want, "không mất bản nào");
+
+    // bật cả hai: luồng xung đột hỏi một lần, không tự đè
+    let r = activation::activate(&st, &keys, None, false, &mut |_| {}).unwrap();
+    let asks = r.results.iter().filter(|x| matches!(x.outcome, FileOutcomeDto::NeedsConfirmation { .. })).count();
+    let done = r.results.iter().filter(|x| matches!(x.outcome, FileOutcomeDto::Activated)).count();
+    assert_eq!((asks, done), (1, 1), "{:?}", r.results.iter().map(|x| &x.outcome).collect::<Vec<_>>());
+    assert!(l0.is_file() && l1.is_file());
+}

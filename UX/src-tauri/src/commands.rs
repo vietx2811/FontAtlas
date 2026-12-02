@@ -702,9 +702,13 @@ cmd!(activation_relocate_to(targets: Vec<RelocateTargetDto>, on_progress: Channe
     })
 });
 cmd!(activation_keep_both(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::keep_both(s, &faces, scope, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::keep_both(s, &faces, scope, &mut |p| {
         let _ = on_progress.send(p);
-    })
+    })?;
+    // Library chỉ chứa file GỐC của người dùng: kết quả keep_both mang hash của font gốc (không phải bản sao đổi tên)
+    activation::queue_library_copies(s, &r);
+    Ok(r)
 });
 cmd!(activation_relocate(faces: Vec<FaceKeyDto>, prefer_under: Option<String>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
     activation::relocate(s, &faces, prefer_under.as_deref(), &mut |p| {
