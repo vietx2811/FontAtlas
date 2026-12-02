@@ -325,6 +325,11 @@ pub fn replace_tier(owner: Owner, path: &Path, home: &Path) -> crate::types::Rep
     }
 }
 
+/// Thư mục font do Adobe Creative Cloud quản lý (`…/Adobe/CoreSync/plugins/livetype`).
+pub(crate) fn is_adobe_livetype(comps: &[String]) -> bool {
+    comps.windows(4).any(|w| w[0] == "Adobe" && w[1] == "CoreSync" && w[2] == "plugins" && w[3] == "livetype")
+}
+
 /// Đoán ai đang cung cấp font ở `path`. Khớp đầu tiên thắng; UI ghi "có thể là …".
 pub fn classify_owner(path: &Path, home: &Path, ours: &HashSet<PathBuf>) -> Owner {
     if ours.contains(path) || ours.contains(&canonical_lossy(path)) {
@@ -337,7 +342,7 @@ pub fn classify_owner(path: &Path, home: &Path, ours: &HashSet<PathBuf>) -> Owne
         return if is_user { Owner::UserInstalled } else { Owner::System };
     }
     let comps: Vec<String> = path.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-    if comps.windows(4).any(|w| w[0] == "Adobe" && w[1] == "CoreSync" && w[2] == "plugins" && w[3] == "livetype") {
+    if is_adobe_livetype(&comps) {
         return Owner::AdobeFonts;
     }
     if comps.iter().any(|c| c.ends_with(".rightfontlibrary")) {
