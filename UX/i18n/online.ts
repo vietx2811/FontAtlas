@@ -43,7 +43,7 @@ export const ONLINE_I18N = {
   'on.job.fromGf': 'Đã tải từ Google Fonts: {family}', 'on.job.fromGf.tip': 'Font Atlas tải và bật {family} vì file thiết kế cần. Hoàn tác để tắt (file đã tải vẫn giữ).',
   'on.job.updates': 'Google Fonts có bản mới cho {n} font đã tải',
   'on.err.download': 'Không tải được font về', 'on.err.download.tip': 'Mạng đứt hoặc file tải về không khớp mã kiểm (sha256) nên bị bỏ. Thử lại sau.',
-  'on.err.active': 'Font đang bật: tắt font trước khi gỡ bản tải', 'on.err.bad_token': 'Không hoàn tác được nữa (phiên làm việc đã kết thúc). File vẫn nằm trong Thùng rác.', 'on.err.not_downloaded': 'Họ này chưa được tải về',
+  'on.err.busy': 'Đang bận (đổi thư mục hoặc việc khác). Thử lại sau giây lát.', 'on.err.active': 'Font đang bật: tắt font trước khi gỡ bản tải', 'on.err.bad_token': 'Không hoàn tác được nữa (phiên làm việc đã kết thúc). File vẫn nằm trong Thùng rác.', 'on.err.not_downloaded': 'Họ này chưa được tải về',
   'on.err.moveDir': 'Không chuyển được thư mục tải về; font vẫn ở thư mục cũ',
   'on.set.folderError': 'Không đọc được thư mục tải về, nên chưa đổi được. Thử lại sau.', 'on.act.update.also': 'Có bản mới: cập nhật',
   'on.err.offline': 'Đang ngoại tuyến', 'on.err.disabled': 'Nguồn trực tuyến đang tắt', 'on.err.sha_mismatch': 'File tải về không khớp mã kiểm nên bị bỏ', 'on.err.not_in_catalog': 'Họ này không có trong danh mục', 'on.err.not_writable': 'Thư mục này không ghi được', 'on.err.io_failed': 'Không ghi được vào thư mục tải về', 'on.err.other': 'Lỗi nguồn trực tuyến ({code})',

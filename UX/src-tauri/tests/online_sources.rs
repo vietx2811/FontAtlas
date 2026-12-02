@@ -478,29 +478,34 @@ mod fallback {
     }
 
     #[test]
-    fn ensure_before_the_catalogue_is_loaded_refreshes_in_the_background_and_answers_fetching_then_works() {
+    fn ensure_before_the_catalogue_is_loaded_refreshes_then_downloads_and_activates_on_its_own() {
         let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
         let st = &f.st;
         assert!(gf::index(st).is_none());
-        // plugin hỏi khi chưa có danh mục: không trả "thiếu", làm mới nền, plugin hỏi lại
+        // plugin hỏi khi chưa có danh mục: trả "đang tải", làm mới nền rồi TỰ tải + bật — plugin không phải hỏi lại
         assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Fetching);
-        wait_until("danh mục nạp xong ở nền", || gf::index(st).is_some());
-        let mut tries = 0;
-        loop {
-            let r = ensure(st, &req("Miltonian", None));
-            if r == FontStatus::AlreadyActive || tries >= 100 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-            tries += 1;
-        }
-        wait_until("log downloaded", || log_has(st, "downloaded"));
+        wait_until("tự tải + bật xong không cần hỏi lại", || log_has(st, "downloaded"));
+        assert_eq!(state_of(st, "Miltonian"), GfStateDto::Active);
         assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::AlreadyActive);
         // không có tài liệu (không thể hỏi lại) thì không đoán: vẫn Missing
         let f2 = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
         let mut r = req("Miltonian", None);
         r.doc = None;
         assert_eq!(ensure(&f2.st, &r), FontStatus::Missing);
+    }
+
+    #[test]
+    fn ensure_with_no_catalogue_and_no_network_logs_offline_instead_of_hanging() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        // máy chủ danh mục không tồn tại
+        let dead = { let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); format!("http://127.0.0.1:{}", l.local_addr().unwrap().port()) };
+        let st2 = AppState::new(AppDirs::under(&f._dir.path().join("data2")), Box::new(ActivationService::new(FakeEngine::new())));
+        boot::run_boot(&st2);
+        st2.gf.use_net(NetConfig { catalog_url: format!("{dead}/cat.gz"), raw_base: format!("{dead}/raw"), fallback_base: None, ttl_secs: None, local_only: true });
+        let _ = st;
+        assert_eq!(ensure(&st2, &req("Miltonian", None)), FontStatus::Fetching);
+        wait_until("ghi nhận offline", || log_has(&st2, "offline"));
     }
 
     #[test]
@@ -688,9 +693,15 @@ fn a_second_request_for_a_running_download_can_ask_to_activate_and_the_folder_lo
 
     // đang đổi thư mục: tải / gỡ / hoàn tác bị chặn
     st.gf.test_hold_folder_lock(true);
-    assert_eq!(gf::ensure_family(st, "Chonburi", EnsureOpts::default(), None).unwrap_err().code(), "io_failed");
-    assert_eq!(gf::remove_download(st, "Miltonian").unwrap_err().code(), "io_failed");
-    assert_eq!(gf::undo_remove(st, "x").unwrap_err().code(), "io_failed");
+    assert_eq!(gf::ensure_family(st, "Chonburi", EnsureOpts::default(), None).unwrap_err().code(), "busy");
+    assert_eq!(gf::remove_download(st, "Miltonian").unwrap_err().code(), "busy");
+    assert_eq!(gf::undo_remove(st, "x").unwrap_err().code(), "busy");
+    // đổi thư mục khi đang có việc → busy (mã riêng, không phải io_failed)
+    st.gf.test_hold_folder_lock(false);
+    f.mock.delay_ms.store(300, Ordering::SeqCst);
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), None).unwrap();
+    assert_eq!(gf::managed_folder_change(st, &f._dir.path().join("elsewhere").to_string_lossy(), true).unwrap_err().code(), "busy");
+    st.gf.test_hold_folder_lock(true);
     st.gf.test_hold_folder_lock(false);
     assert_eq!(gf::undo_remove(st, "x").unwrap_err().code(), "bad_token");
 }

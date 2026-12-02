@@ -116,8 +116,26 @@ impl OnlineFallback for AppOnline<'_> {
             return vec![false; missing.len()];
         }
         let Some(ix) = gf::index(state) else {
-            // chưa có danh mục (FE chưa mở Online Sources, hoặc mới cài): làm mới nền và báo "đang tải"; plugin hỏi lại sau
-            return vec![doc.is_some() && gf::refresh_in_background(state); missing.len()];
+            // chưa có danh mục (FE chưa mở Online Sources, hoặc mới cài): làm mới nền và báo "đang tải"; làm xong thì TỰ tải + bật các họ
+            // đã xin (không đợi plugin hỏi lại: hộp thoại "Missing Fonts" của InDesign chặn việc hỏi lại)
+            if doc.is_none() {
+                return vec![false; missing.len()];
+            }
+            let (st, d, reqs) = (Arc::clone(state), doc.map(String::from), missing.to_vec());
+            let queued = gf::refresh_then(
+                state,
+                Box::new(move |s| {
+                    if gf::index(s).is_some() {
+                        AppOnline(&st).fetch_in_background(app, d.as_deref(), &reqs);
+                    } else {
+                        // vẫn không có danh mục (mất mạng): ghi nhận để lần hỏi sau biết
+                        for m in &reqs {
+                            log(&st, app, &d, &label(m), "offline", None);
+                        }
+                    }
+                }),
+            );
+            return vec![queued; missing.len()];
         };
         let mut started: HashSet<String> = HashSet::new();
         // một lượt tải một lúc cho mỗi tài liệu: lượt trước chưa xong thì chỉ trả lời "đang tải" cho họ đang tải, không mở thêm việc

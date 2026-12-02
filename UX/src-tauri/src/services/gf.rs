@@ -54,6 +54,9 @@ pub enum GfError {
     NotDownloaded,
     #[error("bad_token")]
     BadToken,
+    /// Đang đổi thư mục hoặc việc khác đang giữ họ này: thử lại sau.
+    #[error("busy")]
+    Busy,
 }
 
 impl GfError {
@@ -68,6 +71,7 @@ impl GfError {
             GfError::Active => "active",
             GfError::NotDownloaded => "not_downloaded",
             GfError::BadToken => "bad_token",
+            GfError::Busy => "busy",
         }
     }
 }
@@ -93,6 +97,8 @@ impl From<InstallError> for GfError {
 }
 
 /// Gọi khi một lần tải xong (sau khi file đã ghi, đã kiểm sha256 và đã lập chỉ mục).
+pub type AfterRefresh = Box<dyn FnOnce(&Arc<AppState>) + Send>;
+
 pub type OnDone = Box<dyn FnOnce(Result<Vec<FaceKey>, GfError>) + Send>;
 
 struct Job {
@@ -187,6 +193,8 @@ pub struct GfState {
     adobe_provider: OnceLock<AdobeProvider>,
     /// Đang làm mới danh mục nền (lúc khởi động / lần ensure đầu khi chưa có danh mục): chỉ một lần một lúc.
     refreshing: AtomicBool,
+    /// Việc làm tiếp sau khi làm mới danh mục xong (vd. tải các họ plugin đã xin khi chưa có danh mục).
+    after_refresh: Mutex<Vec<AfterRefresh>>,
     /// Thư mục thay Thùng rác (test).
     trash_dir: OnceLock<PathBuf>,
 }
@@ -607,7 +615,7 @@ pub fn ensure_family(state: &Arc<AppState>, family: &str, opts: EnsureOpts, on_d
     let task_id = {
         let mut jobs = state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner());
         if jobs.contains_key(FOLDER_JOB) {
-            return Err(GfError::IoFailed("busy".into()));
+            return Err(GfError::Busy);
         }
         if let Some(j) = jobs.get_mut(&key) {
             j.waiters.extend(on_done);
@@ -866,12 +874,12 @@ pub fn deactivate_family(state: &AppState, family: &str) -> Result<(), GfError> 
 /// Chuyển file của họ vào Thùng rác (cần đã tắt). Trả số file và token hoàn tác.
 pub fn remove_download(state: &Arc<AppState>, family: &str) -> Result<GfRemoveDto, GfError> {
     if folder_busy(state) {
-        return Err(GfError::IoFailed("busy".into()));
+        return Err(GfError::Busy);
     }
     let inst = installed(state);
     let (dir, p) = inst.get(&norm(family)).ok_or(GfError::NotDownloaded)?.clone();
     if state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&norm(family)) {
-        return Err(GfError::IoFailed("busy".into()));
+        return Err(GfError::Busy);
     }
     if active_hashes(state, &old_faces(state, &dir)) {
         return Err(GfError::Active);
@@ -891,7 +899,7 @@ pub fn remove_download(state: &Arc<AppState>, family: &str) -> Result<GfRemoveDt
 
 pub fn undo_remove(state: &Arc<AppState>, token: &str) -> Result<(), GfError> {
     if folder_busy(state) {
-        return Err(GfError::IoFailed("busy".into()));
+        return Err(GfError::Busy);
     }
     let rec = state.gf.undo.lock().unwrap_or_else(|e| e.into_inner()).remove(token).ok_or(GfError::BadToken)?;
     std::fs::create_dir_all(&rec.dir).map_err(|e| GfError::NotWritable(e.to_string()))?;
@@ -990,11 +998,28 @@ pub fn refresh_in_background(state: &Arc<AppState>) -> bool {
     let spawned = std::thread::Builder::new().name("gf-catalog".into()).spawn(move || {
         let _ = catalog_refresh(&st, false);
         st.gf.refreshing.store(false, Ordering::SeqCst);
+        // việc xếp hàng chờ danh mục chạy tiếp (kể cả khi làm mới lỗi: việc đó tự xử lý "vẫn chưa có danh mục")
+        let conts: Vec<AfterRefresh> = std::mem::take(&mut *st.gf.after_refresh.lock().unwrap_or_else(|e| e.into_inner()));
+        for c in conts {
+            c(&st);
+        }
     });
     if spawned.is_err() {
         state.gf.refreshing.store(false, Ordering::SeqCst);
         return false;
     }
+    true
+}
+
+/// Làm mới danh mục nền rồi chạy `then` (cả khi một lượt làm mới khác đang chạy: `then` xếp hàng chờ lượt đó). `false` nếu nguồn
+/// trực tuyến đang tắt (khi đó `then` không chạy).
+pub fn refresh_then(state: &Arc<AppState>, then: AfterRefresh) -> bool {
+    if !enabled(state) {
+        return false;
+    }
+    state.gf.after_refresh.lock().unwrap_or_else(|e| e.into_inner()).push(then);
+    // lượt làm mới đang chạy sẽ chạy `then` khi xong; chưa có thì khởi động
+    refresh_in_background(state);
     true
 }
 
@@ -1118,7 +1143,7 @@ pub fn managed_folder_change(state: &Arc<AppState>, new_path: &str, move_existin
     let id = {
         let mut jobs = state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner());
         if !jobs.is_empty() {
-            return Err(GfError::IoFailed("busy".into()));
+            return Err(GfError::Busy);
         }
         let id = state.tasks.begin(Some("gf:folder"), spec, TaskState::Running);
         jobs.insert(FOLDER_JOB.to_string(), Job { task_id: id.clone(), cancel: Arc::new(AtomicBool::new(false)), activate: Arc::new(AtomicBool::new(false)), waiters: Vec::new() });
