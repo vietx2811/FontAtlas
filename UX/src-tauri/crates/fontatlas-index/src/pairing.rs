@@ -23,6 +23,8 @@ pub struct PairContext<'a> {
 pub struct FamilyFacts {
     pub has_regular: bool,
     pub has_bold: bool,
+    /// Có ít nhất một face nghiêng (italic/oblique) trong họ.
+    pub has_italic: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

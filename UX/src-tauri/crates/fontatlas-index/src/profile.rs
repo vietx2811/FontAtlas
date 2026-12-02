@@ -151,6 +151,9 @@ pub struct FaceProfile {
     pub open_license: bool,
     pub vi_missing: usize,
     pub vi_overflow: Option<bool>,
+    /// Có số tabular (`tnum` trong GSUB). `None` = JSON cũ không có danh sách feature (chưa biết, không phải "không có").
+    #[serde(default)]
+    pub has_tnum: Option<bool>,
     /// 16 giá trị theo `AxisId::ALL`.
     pub readings: Vec<Reading>,
     /// Đầu nét (Estimated): không thuộc 16 chiều Similar, không là PairAxis ở Plan 3.
@@ -191,6 +194,7 @@ impl FaceProfile {
             open_license: false,
             vi_missing: 0,
             vi_overflow: None,
+            has_tnum: None,
             readings: AxisId::ALL
                 .iter()
                 .map(|a| Reading {
@@ -251,6 +255,7 @@ impl FaceProfile {
         let vi_overflow = vietnamese
             .get("stacked_marks_overflow")
             .and_then(Value::as_bool);
+        let has_tnum = metadata.get("gsub_features").and_then(Value::as_array).map(|f| f.iter().any(|t| t.as_str() == Some("tnum")));
         let readings = AxisId::ALL
             .iter()
             .map(|a| reading(anatomy.get(a.key())?))
@@ -270,6 +275,7 @@ impl FaceProfile {
             open_license: matches!(license, "ofl" | "apache"),
             vi_missing,
             vi_overflow,
+            has_tnum,
             readings,
             // JSON cũ (core-0.1.0) chưa có trường này → Failed, không loại cả profile.
             terminal: anatomy

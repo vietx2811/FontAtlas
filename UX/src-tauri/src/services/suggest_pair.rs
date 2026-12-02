@@ -183,7 +183,7 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
                 styles: c.styles.iter().map(|s| s.id().to_string()).collect(),
                 role_fit: fit_dto(c.role_fit),
                 style_fit: fit_dto(c.style_fit),
-                reasons: with_tnum_note(tr, reasons),
+                reasons: with_tnum_note(tr, c.p, reasons),
                 warnings: c.warnings.iter().map(reason_dto).collect(),
             })
         })
@@ -249,7 +249,7 @@ pub fn desk_suggest(state: &AppState, req: &DeskSuggestReqDto) -> Result<DeskPag
                 let (fit, reasons) = match (role, b.index.profile(&k)) {
                     (Some(r), Some(p)) => {
                         let x = pairing::role_fit_with(&traits_of(&b, p, &eff), r, vi_policy(req.project_vi));
-                        (Some(fit_dto(x.fit)), with_tnum_note(r, x.reasons.iter().map(reason_dto).collect()))
+                        (Some(fit_dto(x.fit)), with_tnum_note(r, p, x.reasons.iter().map(reason_dto).collect()))
                     }
                     _ => (None, vec![]),
                 };

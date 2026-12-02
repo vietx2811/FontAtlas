@@ -69,6 +69,10 @@ pub struct Traits {
     pub vi_missing: Option<u32>,
     /// Có số tabular (`tnum`).
     pub has_tnum: Option<bool>,
+    /// Họ của face có đủ Regular và Bold (`None` = chưa biết).
+    pub family_rb: Option<bool>,
+    /// Họ của face có kiểu nghiêng (`None` = chưa biết).
+    pub family_italic: Option<bool>,
 }
 
 impl Traits {
@@ -97,6 +101,8 @@ impl Default for Traits {
             g_storeys: None,
             vi_missing: None,
             has_tnum: None,
+            family_rb: None,
+            family_italic: None,
         }
     }
 }
@@ -317,6 +323,16 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
     if unfit {
         cap = cap.min(Fit::Weak);
         reasons.push(Reason::new("class_unfit"));
+    }
+    // Chữ thân cần họ đủ Regular + Bold (chữ đậm giả/nghiêng giả làm hỏng nhịp đọc); thiếu italic chỉ là ghi chú.
+    if matches!(role, Role::Body | Role::Caption) {
+        if t.family_rb == Some(false) {
+            cap = cap.min(Fit::Ok);
+            reasons.push(Reason::new("family_incomplete"));
+        }
+        if t.family_italic == Some(false) {
+            reasons.push(Reason::new("no_italic"));
+        }
     }
     if role == Role::Numerals && t.has_tnum == Some(false) {
         cap = cap.min(Fit::Ok);
@@ -642,7 +658,7 @@ pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> St
     StyleFit { fit, reasons, warnings }
 }
 
-/// Dựng `Traits` từ báo cáo phân tích một face (phân loại bằng `classify_v2`). `has_tnum` để `None`: chưa có số đo.
+/// Dựng `Traits` từ báo cáo phân tích một face (phân loại bằng `classify_v2`). `has_tnum`/độ đầy đủ họ để `None`: báo cáo một face không biết cả họ.
 pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
     use crate::classify::{ClassifyInput, classify_v2};
     let meta = serde_json::to_value(&face.metadata).ok()?;
@@ -667,5 +683,7 @@ pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
         g_storeys: m.g_storeys,
         vi_missing: Some(face.vietnamese.missing.len() as u32),
         has_tnum: None,
+        family_rb: None,
+        family_italic: None,
     })
 }

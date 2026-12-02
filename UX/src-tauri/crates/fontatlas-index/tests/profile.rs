@@ -74,3 +74,17 @@ fn profile_reads_storeys() {
     assert_eq!((p.a_storeys.value, p.a_storeys.q), (Some(2.0), Q::Measured));
     assert_eq!((p.g_storeys.value, p.g_storeys.q), (Some(1.0), Q::Measured));
 }
+
+#[test]
+fn has_tnum_follows_gsub_features_and_unknown_without_the_list() {
+    let r = fontatlas_core::analyze_path(&fixture("roboto.ttf")).unwrap();
+    let f = &r.faces[0];
+    let expect = f.metadata.gsub_features.iter().any(|t| t == "tnum");
+    let p = FaceProfile::from_report(&r.hash_hex, f);
+    assert_eq!(p.has_tnum, Some(expect));
+    // JSON cũ không có `gsub_features` → chưa biết (None), không phải "không có".
+    let mut m = serde_json::to_value(&f.metadata).unwrap();
+    m.as_object_mut().unwrap().remove("gsub_features");
+    let old = FaceProfile::from_json(&r.hash_hex, f.index, &m, &serde_json::to_value(&f.vietnamese).unwrap(), &serde_json::to_value(&f.anatomy).unwrap()).unwrap();
+    assert_eq!(old.has_tnum, None);
+}

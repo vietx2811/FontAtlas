@@ -52,6 +52,15 @@ fn face_weights(p: &FaceProfile) -> (bool, bool) {
     (regular, bold)
 }
 
+/// Face nghiêng: tên kiểu hoặc named instance chứa italic/oblique (không có cờ riêng trong profile).
+fn face_italic(p: &FaceProfile) -> bool {
+    let hit = |s: &str| {
+        let l = s.to_lowercase();
+        l.contains("italic") || l.contains("oblique")
+    };
+    hit(&p.style) || p.named_instances.iter().any(|n| hit(n))
+}
+
 impl Index {
     pub fn new(
         mut profiles: Vec<FaceProfile>,
@@ -84,9 +93,11 @@ impl Index {
             let f = families.entry(p.family.clone()).or_insert(FamilyFacts {
                 has_regular: false,
                 has_bold: false,
+                has_italic: false,
             });
             f.has_regular |= r;
             f.has_bold |= b;
+            f.has_italic |= face_italic(p);
         }
         let facts = profiles
             .iter()
@@ -94,6 +105,7 @@ impl Index {
                 families.get(&p.family).copied().unwrap_or(FamilyFacts {
                     has_regular: false,
                     has_bold: false,
+                    has_italic: false,
                 })
             })
             .collect();
@@ -158,6 +170,7 @@ impl Index {
         self.families.get(family).copied().unwrap_or(FamilyFacts {
             has_regular: false,
             has_bold: false,
+            has_italic: false,
         })
     }
 

@@ -25,13 +25,14 @@ fn reading(r: &fontatlas_index::Reading) -> Option<f32> {
 
 /// Số đo của một face cho mô hình G4. Số đo `Failed` → `None` (mô hình bỏ tiêu chí, không đoán).
 /// Class = phân loại HIỆU LỰC (ghi đè của người dùng > tự động, `eff` từ `library::effective_classes`).
-/// `has_tnum` chưa có trong Index nên để `None` (mô hình bỏ cổng tnum, không hạ Numerals).
+/// `has_tnum` đọc từ GSUB lúc phân tích (`None` với dữ liệu cũ → bỏ cổng tnum). Độ đầy đủ họ lấy từ `FamilyFacts` của Index.
 pub(crate) fn traits_of(b: &IndexBundle, p: &FaceProfile, eff: &EffMap) -> Traits {
     let m = b.meta.get(&p.key);
     let e = m.and_then(|m| eff.get(&m.face_id));
     let class = e.and_then(|e| Class::parse(&e.class)).unwrap_or(Class::Uncertain);
     // Candidate chỉ có nghĩa khi lớp vẫn Uncertain (ghi đè của người dùng thì bỏ).
     let candidate = if class == Class::Uncertain { m.and_then(|m| m.auto_candidate.as_deref()).and_then(Class::parse) } else { None };
+    let facts = b.index.family_facts(&p.family);
     Traits {
         class,
         candidate,
@@ -48,7 +49,9 @@ pub(crate) fn traits_of(b: &IndexBundle, p: &FaceProfile, eff: &EffMap) -> Trait
         a_storeys: reading(&p.a_storeys),
         g_storeys: reading(&p.g_storeys),
         vi_missing: Some(p.vi_missing as u32),
-        has_tnum: None,
+        has_tnum: p.has_tnum,
+        family_rb: Some(facts.has_regular && facts.has_bold),
+        family_italic: Some(facts.has_italic),
     }
 }
 
@@ -87,9 +90,9 @@ pub(crate) fn resolve_role(r: &RoleRefDto) -> Option<Role> {
         }))
 }
 
-/// Chưa đọc được `tnum` từ Index: nói rõ cổng này chưa kiểm (không hạ mức, không loại font).
-pub(crate) fn with_tnum_note(r: Role, mut why: Vec<WhyDto>) -> Vec<WhyDto> {
-    if r == Role::Numerals && why.len() < 3 && !why.iter().any(|w| w.code == "tnum_missing") {
+/// Dữ liệu cũ chưa có `tnum`: nói rõ cổng này chưa kiểm (không hạ mức, không loại font).
+pub(crate) fn with_tnum_note(r: Role, p: &FaceProfile, mut why: Vec<WhyDto>) -> Vec<WhyDto> {
+    if r == Role::Numerals && p.has_tnum.is_none() && why.len() < 3 && !why.iter().any(|w| w.code == "tnum_missing") {
         why.push(WhyDto { code: "tnum_unknown".into(), params: vec![] });
     }
     why
@@ -118,7 +121,7 @@ pub fn role_fit(state: &AppState, face: &FaceKeyDto, role: &RoleRefDto, project_
     let p = b.index.profile(&key).ok_or_else(|| CmdError::not_found("face"))?;
     let eff = effective_classes(state)?;
     let x = pairing::role_fit_with(&traits_of(&b, p, &eff), r, vi_policy(project_vi));
-    Ok(RoleFitDto { fit: fit_dto(x.fit), profile: Some(role_id(r)), reasons: with_tnum_note(r, x.reasons.iter().map(reason_dto).collect()) })
+    Ok(RoleFitDto { fit: fit_dto(x.fit), profile: Some(role_id(r)), reasons: with_tnum_note(r, p, x.reasons.iter().map(reason_dto).collect()) })
 }
 
 /// Font hợp một vai trong cả thư viện (nguồn "Hợp vai" của cột 2). Chỉ good/ok; good trước, rồi tên họ, rồi key (tất định).
@@ -169,7 +172,7 @@ pub(crate) fn role_fit_faces_excluding(
     let items = page
         .into_iter()
         .filter_map(|(fit, p, reasons)| {
-            Some(RoleFitHitDto { face: dto_key(&p.key), row: rows.get(&p.key)?.clone(), fit: fit_dto(fit), reasons: with_tnum_note(r, reasons.iter().map(reason_dto).collect()) })
+            Some(RoleFitHitDto { face: dto_key(&p.key), row: rows.get(&p.key)?.clone(), fit: fit_dto(fit), reasons: with_tnum_note(r, p, reasons.iter().map(reason_dto).collect()) })
         })
         .collect();
     Ok(RoleFitPageDto { profile: Some(role_id(r)), items, total })

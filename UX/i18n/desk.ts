@@ -138,6 +138,8 @@ export const DESK_I18N = {
   'why.not_same_family': 'khác family',
   'why.tnum_missing': 'không có tnum (số cùng độ rộng)',
   'why.tnum_unknown': 'chưa rõ có tnum',
+  'why.family_incomplete': 'họ thiếu Regular hoặc Bold',
+  'why.no_italic': 'họ không có kiểu nghiêng',
   'why.role_unknown': 'chưa biết hồ sơ vai này',
   'why.similar_axis': 'giống về {axis}',
   'why.gate_controlled': 'cần cân nhắc: có kiểm soát',
