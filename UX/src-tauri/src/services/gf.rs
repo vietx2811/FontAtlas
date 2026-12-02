@@ -130,6 +130,8 @@ pub struct GfState {
     preview_gate: Mutex<()>,
     adobe: RwLock<Vec<AdobeFont>>,
     adobe_provider: OnceLock<AdobeProvider>,
+    /// Thư mục thay Thùng rác (test).
+    trash_dir: OnceLock<PathBuf>,
 }
 
 impl GfState {
@@ -140,6 +142,11 @@ impl GfState {
     #[doc(hidden)]
     pub fn use_net(&self, cfg: NetConfig) {
         let _ = self.net.set(cfg);
+    }
+    /// Test: chuyển "Thùng rác" vào thư mục này (không đụng Thùng rác thật).
+    #[doc(hidden)]
+    pub fn use_trash_dir(&self, dir: PathBuf) {
+        let _ = self.trash_dir.set(dir);
     }
     /// Nối bộ liệt kê Adobe Fonts (CoreText, của 06). Chỉ đặt một lần.
     pub fn set_adobe_provider(&self, p: AdobeProvider) {
@@ -307,7 +314,7 @@ fn active_hashes(state: &AppState, keys: &[FaceKey]) -> bool {
     }
     state
         .with_store(|s| {
-            let mut st = s.conn().prepare("SELECT 1 FROM activation_state_v2 WHERE hash = ?1 AND state = 'active'").map_err(fontatlas_store::StoreError::from)?;
+            let mut st = s.conn().prepare("SELECT 1 FROM u.activation_state WHERE hash = ?1 AND state = 'active'").map_err(fontatlas_store::StoreError::from)?;
             let mut any = false;
             for k in keys {
                 any |= st.exists([&k.hash[..]]).map_err(fontatlas_store::StoreError::from)?;
@@ -658,17 +665,33 @@ fn swap_in(state: &AppState, managed: &Path, target: &Path, staged: install::Sta
         let _ = std::fs::remove_dir_all(&staged.dir);
         return Err(GfError::IoFailed(e.to_string()));
     }
-    trash_dir_files(&bak);
+    trash_dir_files(state, &bak);
     Ok(())
 }
 
+/// Một file vào "Thùng rác". Thùng rác THẬT của máy chỉ dùng ở bản chạy thật: test (đã tiêm thư mục) và mọi lần chạy riêng tư
+/// (bản debug / FONTATLAS_DATA_DIR) chuyển vào một thư mục giả để không bao giờ đụng Thùng rác của người dùng.
+fn trash_one(state: &AppState, path: &Path) -> Result<PathBuf, String> {
+    let fake = state.gf.trash_dir.get().cloned().or_else(|| crate::state::is_private_run().then(|| state.dirs.data.join("trash-sim")));
+    match fake {
+        None => crate::trash::trash_item(path),
+        Some(dir) => {
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let n = state.gf.undo_seq.fetch_add(1, Ordering::SeqCst);
+            let dest = dir.join(format!("{n}-{}", path.file_name().unwrap_or_default().to_string_lossy()));
+            std::fs::rename(path, &dest).map_err(|e| e.to_string())?;
+            Ok(dest)
+        }
+    }
+}
+
 /// Từng file vào Thùng rác rồi bỏ thư mục rỗng. Hệ điều hành chưa hỗ trợ Thùng rác: giữ nguyên thư mục ẩn (không xoá).
-fn trash_dir_files(dir: &Path) -> Vec<(PathBuf, PathBuf)> {
+fn trash_dir_files(state: &AppState, dir: &Path) -> Vec<(PathBuf, PathBuf)> {
     let mut moved = Vec::new();
     if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
             if e.path().is_file()
-                && let Ok(t) = crate::trash::trash_item(&e.path())
+                && let Ok(t) = trash_one(state, &e.path())
             {
                 moved.push((e.path(), t));
             }
@@ -746,7 +769,7 @@ pub fn remove_download(state: &Arc<AppState>, family: &str) -> Result<GfRemoveDt
     if active_hashes(state, &old_faces(state, &dir)) {
         return Err(GfError::Active);
     }
-    let moved = trash_dir_files(&dir);
+    let moved = trash_dir_files(state, &dir);
     if moved.is_empty() {
         return Err(GfError::IoFailed("trash_failed".into()));
     }
@@ -851,7 +874,7 @@ pub fn on_boot(state: &AppState) {
         for e in rd.flatten() {
             if e.file_name().to_string_lossy().starts_with(".old-") && e.path().is_dir() {
                 // lần cập nhật dở: bản cũ chưa kịp vào Thùng rác → thử lại
-                trash_dir_files(&e.path());
+                trash_dir_files(state, &e.path());
             }
         }
     }

@@ -115,6 +115,7 @@ fn fx_with(activation: Box<dyn app_lib::services::activation::ActivationApi>) ->
     let st = AppState::new(AppDirs::under(&dir.path().join("data")), activation);
     boot::run_boot(&st);
     st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), ttl_secs: None, local_only: true });
+    st.gf.use_trash_dir(dir.path().join("fake-trash"));
     Fx { _dir: dir, repo, st, mock: m }
 }
 
@@ -220,6 +221,12 @@ fn cancel_stops_the_download_and_cleans_up() {
     assert!(fs::read_dir(st.dirs.data.join("google-fonts")).map(|d| d.count()).unwrap_or(0) == 0);
 }
 
+/// Tên các mục trong Thùng rác THẬT của máy (chỉ đọc), để chứng minh test không ghi vào đó.
+fn real_trash_names() -> std::collections::BTreeSet<String> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
+    fs::read_dir(home.join(".Trash")).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+}
+
 fn download(st: &Arc<AppState>, fam: &str, opts: EnsureOpts) -> Vec<fontatlas_store::FaceKey> {
     let (tx, rx) = mpsc::channel();
     gf::ensure_family(st, fam, opts, Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
@@ -289,6 +296,7 @@ fn preview_goes_to_its_own_cache_and_never_into_the_library() {
 #[cfg(target_os = "macos")]
 #[test]
 fn remove_goes_to_trash_and_undo_restores_then_update_swaps_in_the_new_version() {
+    let trash_before = real_trash_names();
     let f = fx();
     let st = &f.st;
     gf::catalog_refresh(st, false).unwrap();
@@ -325,6 +333,9 @@ fn remove_goes_to_trash_and_undo_restores_then_update_swaps_in_the_new_version()
     assert!(gf::updates_list(st).unwrap().is_empty());
     let leftovers: Vec<_> = fs::read_dir(st.dirs.data.join("google-fonts")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     assert_eq!(leftovers, ["Miltonian"], "không còn thư mục tạm/.old");
+    // bản cũ nằm trong thư mục Thùng rác GIẢ (3 file); Thùng rác thật không có mục mới
+    assert_eq!(fs::read_dir(f._dir.path().join("fake-trash")).unwrap().count(), 3);
+    assert_eq!(real_trash_names(), trash_before, "test không được ghi vào ~/.Trash");
 }
 
 fn wait_task_gone(st: &AppState, id: &str) {
@@ -478,5 +489,27 @@ mod fallback {
         assert!(st.scans.wait_idle(Duration::from_secs(60)));
         let lps: String = st.with_store(|s| Ok(s.conn().query_row("SELECT f.postscript_name FROM faces f JOIN files fi ON fi.file_id=f.file_id JOIN file_locations l ON l.file_id=fi.file_id WHERE l.path LIKE ?1", [format!("{}%", local.to_string_lossy())], |r| r.get(0)).unwrap())).unwrap();
         assert!(LibraryLocal(st).find(&lps, "").is_some());
+    }
+
+    #[test]
+    fn download_with_activate_on_an_already_downloaded_family_makes_no_request_and_only_activates() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        gf::catalog_refresh(st, false).unwrap();
+        download(st, "Miltonian", EnsureOpts::default());
+        assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+        // gỡ rồi hoàn tác (luồng "Hoàn tác khi gỡ họ đang bật")
+        let r = gf::remove_download(st, "Miltonian").unwrap();
+        gf::undo_remove(st, &r.undo_token).unwrap();
+        let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+        let task = gf::gf_download(st, "Miltonian", true, false).unwrap();
+        wait_task_gone(st, &task);
+        assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits, "không có yêu cầu mạng nào");
+        wait_until("họ được bật", || state_of(st, "Miltonian") == GfStateDto::Active);
+        // đang bật thì không gỡ bản tải được; tắt rồi gỡ được
+        assert_eq!(gf::remove_download(st, "Miltonian").unwrap_err().code(), "active");
+        gf::deactivate_family(st, "Miltonian").unwrap();
+        assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+        assert!(gf::remove_download(st, "Miltonian").is_ok());
     }
 }
