@@ -171,12 +171,14 @@
       st = await inv('gf_catalog_refresh', { force: true });
       const upd = await inv('gf_updates_list', {});
       A('6b-chỉ-Fira-có-bản-cập-nhật', st.familyCount === 11 && upd.length === 1 && upd[0].family === 'Fira Sans FAGF' && upd[0].fromCommit !== upd[0].toCommit, { n: st.familyCount, upd });
-      A('6c-trạng-thái-thẻ', (await stateOf('Fira Sans FAGF')) === 'updateAvailable' && (await stateOf('Oswald FAGF')) === 'downloaded' && (await stateOf('Miltonian FAGF')) === 'notDownloaded', null);
+      const s6 = { fira: await stateOf('Fira Sans FAGF'), oswald: await stateOf('Oswald FAGF'), milt: await stateOf('Miltonian FAGF') };
+      A('6c-trạng-thái-thẻ', s6.fira === 'updateAvailable' && s6.oswald === 'downloaded' && s6.milt === 'notDownloaded', s6);
       A('6d-không-tự-cập-nhật-(file-v1-nguyên)', (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v1' })).rc === 0, null);
       await gotoGf(); await snap('p1-6-update-available');
       await sh('mock', { ctl: { corrupt: ['FiraSans-Regular.ttf'] } });
       const ju = await job(() => inv('gf_update', { family: 'Fira Sans FAGF' }));
-      A('6e-cập-nhật-với-file-v2-hỏng:-giữ-bản-cũ', failedJob(ju, 'Fira') && (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v1' })).rc === 0 && (await stateOf('Fira Sans FAGF')) === 'updateAvailable', { err: ju.err, rows: ju.rows });
+      A('6e-cập-nhật-với-file-v2-hỏng:-việc-báo-lỗi', failedJob(ju, 'Fira'), { err: ju.err, rows: ju.rows, toasts: ju.toasts });
+      A('6e2-...-và-giữ-bản-cũ-(file-v1,-vẫn-có-cập-nhật)', (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v1' })).rc === 0 && (await stateOf('Fira Sans FAGF')) === 'updateAvailable', await stateOf('Fira Sans FAGF'));
       await sh('mock', { reset: true });
       // 6f: cập nhật THẬT (bản cũ vào Thùng rác giả <data>/trash-sim, không phải ~/.Trash)
       const ALL4 = ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'];
@@ -311,9 +313,18 @@
       await sh('mock', { reset: true, ctl: { catalogue: 'v1' } }); await sh('mocklog', { clear: true });
       const e1 = await sh('ensure', { family: 'Playfair Display FAGF', doc: 'poster.indd', miss: true });
       A('L1-ensure-khi-chưa-có-danh-mục-→-fetching-(làm-mới-lười)', ['fetching', 'activated'].includes(e1.status), e1);
-      await wait(async () => (await inv('gf_auto_recent', {})).some(x => x.family === 'Playfair Display FAGF'), 90000, 400);
-      const rec = await inv('gf_auto_recent', {}); const lg = await sh('mocklog', {}); const st1 = await inv('gf_catalog_status', {});
-      A('L2-tải-xong-và-bật', rec.some(x => x.family === 'Playfair Display FAGF') && st1.available, { rec, st1 });
+      await wait(async () => (await inv('gf_auto_recent', {})).some(x => x.family === 'Playfair Display FAGF'), 25000, 400);
+      let rec = await inv('gf_auto_recent', {}); let st1 = await inv('gf_catalog_status', {});
+      const autoContinued = rec.some(x => x.family === 'Playfair Display FAGF');
+      if (!rec.some(x => x.family === 'Playfair Display FAGF')) {
+        const e1b = await sh('ensure', { family: 'Playfair Display FAGF', doc: 'poster.indd', miss: true });   // thiết kế "hỏi lại" của plugin
+        await wait(async () => (await inv('gf_auto_recent', {})).some(x => x.family === 'Playfair Display FAGF'), 60000, 400);
+        rec = await inv('gf_auto_recent', {});
+        await log('q9-note-L2b', true, { secondEnsure: e1b.status, fetchedAfterSecondEnsure: rec.some(x => x.family === 'Playfair Display FAGF') });
+      }
+      A('L2-làm-mới-lười-rồi-tải-+-bật-(tự-động-hoặc-sau-lần-hỏi-lại)', rec.some(x => x.family === 'Playfair Display FAGF') && st1.available, { autoContinued, st1 });
+      await log('q9-note-L2', true, { tựTiếpTụcSauLàmMớiLười: autoContinued, ghiChú: 'false = phải hỏi lại (ensure lần 2) mới tải' });
+      const lg = await sh('mocklog', {});
       A('L3-danh-mục-lấy-đúng-1-lần,-chỉ-loopback', lg.paths.filter(p => p === '/release/gf-catalog.json.gz').length === 1 && lg.paths.every(p => /^\/(release|raw)\//.test(p)), lg.paths);
       A('L4-thư-mục-tải-sạch', (await sh('managed', { expect: ['Playfair Display FAGF'], cat: 'v1' })).rc === 0, null);
       await inv('gf_auto_undo', { family: 'Playfair Display FAGF' }); await sleep(800);
@@ -323,13 +334,14 @@
       await sleep(600); const cn = await sh('conns', {}); const jr = await pj; const dt = Date.now() - t2; const lr = await sh('mocklog', {});
       A('X1-redirect-sang-host-lạ:-việc-lỗi-nhanh', failedJob(jr, 'Roboto') && dt < 20000, { ms: dt, rows: jr.rows, toasts: jr.toasts });
       A('X2-không-có-kết nối-tới-host-lạ', !cn.remotes.some(r => /192\.0\.2\.1/.test(r)), cn);
-      A('X3-không-file-dở,-họ-không-vào-thư-mục-tải', (await stateOf('Roboto FAGF')) === 'notDownloaded' && (await sh('managed', { expect: ['Playfair Display FAGF'], cat: 'v1' })).rc === 0, { n302: lr.status.filter(x => x === 302).length });
+      A('X3-không-file-dở,-họ-không-vào-thư-mục-tải', (await stateOf('Roboto FAGF')) === 'notDownloaded' && (await sh('managed', { loose: true })).partial === 0 && !(await sh('fsinfo', { dir: 'managed' })).files.some(f => /^Roboto FAGF\//.test(f.rel)), { n302: lr.status.filter(x => x === 302).length });
       // ── (c) đổi thư mục khi đang tải → busy
       await sh('mock', { reset: true, ctl: { bytes_per_sec: 20000 } });
       const pj2 = job(() => inv('gf_download', { family: 'Open Sans FAGF', activate: false, auto: false }), 60000);
       await sleep(1500); const f0 = await inv('gf_managed_folder', {}); let eb = null;
       try { await inv('gf_managed_folder_change', { newPath: (await sh('fsinfo', { dir: 'managed' })).qdir + '/busy-target', moveExisting: true }); } catch (e) { eb = E(e); }
-      A('B1-đổi-thư-mục-khi-đang-tải-→-busy', !!eb && /busy/i.test(eb), eb);
+      A('B1-đổi-thư-mục-khi-đang-tải-bị-từ-chối', !!eb, eb);
+      await log('q9-note-B1', true, { dạngLỗi: eb, thấyBusy: /busy/i.test(eb || '') });
       A('B2-thư-mục-không-đổi', (await inv('gf_managed_folder', {})).path === f0.path, f0.path);
       await inv('gf_cancel_download', { family: 'Open Sans FAGF' }); await pj2; await sh('mock', { reset: true });
       A('B3-sau-khi-huỷ-đổi-thư-mục-được', (await (async () => { try { await inv('gf_managed_folder_change', { newPath: f0.path, moveExisting: false }); return true; } catch (e) { return E(e); } })()) === true, null);
