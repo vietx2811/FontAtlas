@@ -571,3 +571,28 @@ describe('Hộp một lần: dùng Organized Library cũ làm Library', () => {
     }
   });
 });
+
+describe('U4/U5: sau adopt Organized cũ', () => {
+  it('U4: thư mục theo dõi tên "Library" (Organized cũ) kèm tên thư mục cha — chỉ còn MỘT hàng "Library" trần', async () => {
+    const api = createMockApi();
+    const real = await api.listSources();
+    vi.spyOn(api, 'listSources').mockResolvedValue([...real, { ...real[0]!, id: 777, kind: 'folder', name: 'Library', path: '/Volumes/Fonts/Organized/Library', faceCount: 12, notInLibrary: 0 }]);
+    render(<Sidebar api={api} />);
+    await screen.findByRole('button', { name: /^Library · Organized/ });
+    expect(screen.getAllByRole('button', { name: /^Library(\s|$)/ }).filter(b => b.getAttribute('aria-label') === null || !/·/.test(b.textContent ?? ''))).toHaveLength(1);
+    const dup = screen.getByRole('button', { name: /^Library · Organized/ });
+    expect(await tipOf(dup)).toContain('/Volumes/Fonts/Organized/Library');
+  });
+
+  it('U5: Cài đặt → Library đọc lại library_status khi libraryRev đổi (adopt/chuyển xong)', async () => {
+    const { LibrarySettings } = await import('../../settings/LibrarySettings');
+    const api = createMockApi();
+    const base = await api.libraryStatus();
+    const spy = vi.spyOn(api, 'libraryStatus').mockResolvedValueOnce({ ...base, path: '/old/Organized', sizeBytes: 0 }).mockResolvedValue({ ...base, path: '/new/Library', sizeBytes: 5 * 1024 * 1024 });
+    render(<LibrarySettings api={api} sources={await api.listSources()} />);
+    expect((await screen.findByTestId('lib-path')).textContent).toBe('/old/Organized');
+    await act(async () => { useUiStore.getState().bumpLibrary(true); await wait(20); });
+    await waitFor(() => expect(screen.getByTestId('lib-path').textContent).toBe('/new/Library'));
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+});
