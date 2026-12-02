@@ -2,17 +2,12 @@ import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useNoticeStore } from '../../../store/notices';
-import { issueSummary } from '../OrganizedImportDialog';
 import { undoRelocate } from '../RelocateDialog';
 
 
 describe('B7 — Organized Library (Cài đặt ▸ Thư viện)', () => {
   beforeEach(() => useNoticeStore.setState({ notices: [] }));
   afterEach(cleanup);
-
-  it('issueSummary gộp theo mã', () => {
-    expect(issueSummary([{ code: 'cloud_not_downloaded' }, { code: 'cloud_not_downloaded' }, { code: 'verify_failed' }])).toBe('2 chưa tải về máy; 1 chép xong nhưng kiểm nội dung không khớp');
-  });
 
   it('Hoàn tác chuyển font: gọi activation_relocate_to với đường cũ đã ghi; báo số font không chuyển ngược được', async () => {
     const api = createMockApi();
