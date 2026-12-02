@@ -5,6 +5,7 @@ import type { DerivedFromDto } from "./DerivedFromDto";
 import type { FaceExtrasDto } from "./FaceExtrasDto";
 import type { FaceRowDto } from "./FaceRowDto";
 import type { FileInfoDto } from "./FileInfoDto";
+import type { FileLocationDto } from "./FileLocationDto";
 import type { MetadataDto } from "./MetadataDto";
 import type { SimilarHitDto } from "./SimilarHitDto";
 import type { VietnameseDto } from "./VietnameseDto";
@@ -29,4 +30,8 @@ source: string, hasImage: boolean, file: FileInfoDto, metadata: MetadataDto, vie
 /**
  * Dữ liệu D2 (vendor, năm, nhóm feature, kerning, cấu trúc style, fsType). Rỗng với phân tích cũ (chưa chạy lại).
  */
-extras: FaceExtrasDto, };
+extras: FaceExtrasDto, 
+/**
+ * Mọi vị trí của file (Library trước), kèm cờ `isLibrary`. Thiếu = chưa biết.
+ */
+locations?: Array<FileLocationDto>, };

@@ -30,6 +30,8 @@ pub struct TaskSpec {
     pub group_key: Option<String>,
     /// `Some` = huỷ được; hàm chỉ ĐẶT cờ/xoá khỏi hàng, trả ngay.
     pub cancel: Option<CancelFn>,
+    /// `Some((tạm dừng, tiếp tục))` = người dùng tạm dừng/tiếp tục được; các hàm chỉ ĐẶT cờ.
+    pub pause: Option<(CancelFn, CancelFn)>,
 }
 
 impl TaskSpec {
@@ -44,7 +46,12 @@ impl TaskSpec {
             cancel_confirm_key: None,
             group_key: None,
             cancel: None,
+            pause: None,
         }
+    }
+    pub fn pausable(mut self, pause: CancelFn, resume: CancelFn) -> Self {
+        self.pause = Some((pause, resume));
+        self
     }
     pub fn arg(mut self, k: &str, v: impl Into<TaskArg>) -> Self {
         self.title_args.insert(k.to_string(), v.into());
@@ -79,6 +86,7 @@ impl TaskSpec {
 struct Entry {
     dto: TaskDto,
     cancel: Option<CancelFn>,
+    pause: Option<(CancelFn, CancelFn)>,
     key: Option<String>,
     last_emit: Instant,
 }
@@ -137,6 +145,7 @@ impl TaskHub {
             unit: spec.unit,
             state,
             cancellable: spec.cancel.is_some(),
+            pausable: spec.pause.is_some().then_some(true),
             cancel_confirm_key: spec.cancel_confirm_key,
             group_key: spec.group_key,
             started_at: now_ms(),
@@ -145,7 +154,7 @@ impl TaskHub {
         if let Some(k) = key {
             g.keys.insert(k.to_string(), id.clone());
         }
-        g.tasks.insert(id.clone(), Entry { dto, cancel: spec.cancel, key: key.map(str::to_string), last_emit: Instant::now() });
+        g.tasks.insert(id.clone(), Entry { dto, cancel: spec.cancel, pause: spec.pause, key: key.map(str::to_string), last_emit: Instant::now() });
         id
     }
 
@@ -220,6 +229,17 @@ impl TaskHub {
         }
         let rev = self.bump();
         self.events.emit(TaskEvent::Removed { id: id.to_string(), rev, outcome, error_key: error_key.map(str::to_string) });
+    }
+
+    /// Người dùng tạm dừng: gọi hàm tạm dừng của việc (ngoài khoá). `false` = không có việc hoặc không tạm dừng được.
+    pub fn pause(&self, id: &str) -> bool {
+        let f = self.lock().tasks.get(id).and_then(|e| e.pause.as_ref().map(|p| p.0.clone()));
+        f.map(|f| f()).is_some()
+    }
+
+    pub fn resume(&self, id: &str) -> bool {
+        let f = self.lock().tasks.get(id).and_then(|e| e.pause.as_ref().map(|p| p.1.clone()));
+        f.map(|f| f()).is_some()
     }
 
     /// Huỷ: đặt `Cancelling` (vẫn giữ done/total) rồi gọi hàm huỷ NGOÀI khoá. `false` = không có việc hoặc không huỷ được.

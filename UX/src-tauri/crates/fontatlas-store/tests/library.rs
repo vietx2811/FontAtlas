@@ -115,13 +115,13 @@ fn queue_enqueues_once_skips_library_copies_and_confirms_big_batches() {
     let h = hash_at(&s, &a);
 
     // vượt trần → chưa xếp gì
-    let r = s.library_enqueue(&[h], Some(10)).unwrap();
+    let r = s.library_enqueue(&[h], "pin", "", Some(10)).unwrap();
     assert!(r.needs_confirm_bytes.is_some() && r.queued == 0);
     assert_eq!(s.library_queue_stats().unwrap().pending, 0);
 
-    let r = s.library_enqueue(&[h, [3; 32]], Some(u64::MAX)).unwrap();
+    let r = s.library_enqueue(&[h, [3; 32]], "pin", "", Some(u64::MAX)).unwrap();
     assert_eq!((r.queued, r.already, r.unavailable), (1, 0, 1), "hash lạ → unavailable");
-    let r = s.library_enqueue(&[h], None).unwrap();
+    let r = s.library_enqueue(&[h], "pin", "", None).unwrap();
     assert_eq!((r.queued, r.already), (0, 1), "idempotent");
     let st = s.library_queue_stats().unwrap();
     assert_eq!((st.pending, st.copying, st.failed), (1, 0, 0));
@@ -138,7 +138,7 @@ fn queue_enqueues_once_skips_library_copies_and_confirms_big_batches() {
         s.library_queue_take(1).unwrap();
     }
     assert_eq!(s.library_queue_state(&h).unwrap().as_deref(), Some("failed"), "hết lượt thử");
-    let r = s.library_enqueue(&[h], None).unwrap();
+    let r = s.library_enqueue(&[h], "pin", "", None).unwrap();
     assert_eq!(r.queued, 1, "thử lại có chủ ý đặt failed về pending");
 
     // có bản Thư viện → already, và xoá khỏi hàng đợi khi xong
@@ -147,6 +147,58 @@ fn queue_enqueues_once_skips_library_copies_and_confirms_big_batches() {
     s.register_library_copy(&h, &copy).unwrap();
     s.library_queue_done(&h).unwrap();
     assert_eq!(s.library_queue_stats().unwrap(), Default::default());
-    let r = s.library_enqueue(&[h], None).unwrap();
+    let r = s.library_enqueue(&[h], "pin", "", None).unwrap();
     assert_eq!((r.queued, r.already), (0, 1));
+}
+
+#[test]
+fn sync_plan_states_origins_forget_and_relocate() {
+    let d = tmp();
+    let mut s = open_store(&d.path().join("db"));
+    let root = d.path().join("Library");
+    std::fs::create_dir_all(root.join("Roboto")).unwrap();
+    s.ensure_library_source("Library", &root).unwrap();
+    let dir = d.path().join("F");
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = s.add_source(SourceKind::Directory, "F", Some(&dir)).unwrap();
+    let a = dir.join("a.ttf");
+    std::fs::copy(core_fixture("roboto.ttf"), &a).unwrap();
+    s.import_files(src, std::slice::from_ref(&a)).unwrap();
+    let h = hash_at(&s, &a);
+
+    let plan = s.library_sync_plan(src).unwrap();
+    assert_eq!((plan.to_copy, plan.already, plan.hashes.clone()), (1, 0, vec![h]));
+    assert!(plan.bytes > 0);
+    assert_eq!(s.library_not_in_library(src).unwrap(), 1);
+    assert_eq!(s.library_states(&[h, [5; 32]]).unwrap(), vec![fontatlas_store::LibState::None; 2]);
+
+    s.library_enqueue(&[h], "sync:1", "F", None).unwrap();
+    let o = s.library_queue_origins().unwrap();
+    assert_eq!((o[0].origin.as_str(), o[0].label.as_str(), o[0].remaining), ("sync:1", "F", 1));
+    assert_eq!(s.library_states(&[h]).unwrap(), vec![fontatlas_store::LibState::Copying]);
+    assert_eq!(s.library_queue_cancel_origin("sync:1").unwrap(), 1);
+    assert_eq!(s.library_states(&[h]).unwrap(), vec![fontatlas_store::LibState::None]);
+
+    // thả file: vị trí đăng ký tạm bị bỏ khi bản chép xong
+    let loose = s.add_source(SourceKind::Loose, "Font lẻ", None).unwrap();
+    let dropped = d.path().join("drop.ttf");
+    std::fs::copy(core_fixture("roboto.ttf"), &dropped).unwrap();
+    s.import_files(loose, std::slice::from_ref(&dropped)).unwrap();
+    s.library_enqueue(&[h], "import", "drop.ttf", None).unwrap();
+    s.library_queue_set_forget(&h, &dropped).unwrap();
+    let copy = root.join("Roboto/roboto.ttf");
+    std::fs::copy(&a, &copy).unwrap();
+    s.register_library_copy(&h, &copy).unwrap();
+    s.library_queue_done(&h).unwrap();
+    assert_eq!(s.hash_at_path(&dropped).unwrap(), None, "bản ghi vị trí tạm đã bỏ");
+    assert!(dropped.is_file(), "file trên đĩa không đụng");
+    assert_eq!(s.library_not_in_library(src).unwrap(), 0);
+    assert_eq!(s.library_sync_plan(src).unwrap().already, 1);
+
+    // chuyển Thư viện: đổi tiền tố, hash giữ nguyên
+    let new_root = d.path().join("Lib2");
+    std::fs::rename(&root, &new_root).unwrap();
+    assert_eq!(s.relocate_library(&root, &new_root).unwrap(), 1);
+    assert_eq!(s.library_location(&h).unwrap().as_deref(), Some(new_root.join("Roboto/roboto.ttf").as_path()));
+    assert_eq!(s.library_source().unwrap().unwrap().path.as_deref(), new_root.to_str());
 }

@@ -17,6 +17,8 @@ pub enum TaskKind {
     OnlineDownload,
     /// Sao chép font vào Thư viện (nền, hàng đợi lưu qua lần mở app).
     LibraryCopy,
+    /// Chuyển cả Library sang vị trí khác.
+    LibraryMove,
     Activation,
     ResolveDuplicates,
     Export,
@@ -76,6 +78,10 @@ pub struct TaskDto {
     pub unit: TaskUnit,
     pub state: TaskState,
     pub cancellable: bool,
+    /// Có nút Tạm dừng/Tiếp tục (`task_pause` / `task_resume`).
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pausable: Option<bool>,
     /// Có = huỷ phá huỷ một phần, FE hỏi nhỏ trong dòng (khoá i18n); không = huỷ ngay.
     #[ts(optional)]
     pub cancel_confirm_key: Option<String>,

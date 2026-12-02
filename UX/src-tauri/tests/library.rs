@@ -19,6 +19,11 @@ fn booted(dir: &Path) -> Arc<AppState> {
 }
 
 /// Quét các fixture đã cho vào một nguồn; trả (state, thư mục).
+/// Nguồn người dùng thêm (không tính nguồn Library luôn có).
+fn user_sources(st: &AppState) -> Vec<app_lib::dto::library::SourceDto> {
+    sources::list_sources(st).unwrap().into_iter().filter(|s| s.kind != "library").collect()
+}
+
 fn scanned(root: &Path, names: &[&str]) -> (Arc<AppState>, PathBuf) {
     let st = booted(root);
     let dir = root.join("Fonts");
@@ -52,7 +57,7 @@ fn face_row_json_matches_store_fixture() {
     )
     .unwrap();
     let keys = |v: &serde_json::Value| {
-        let mut k: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+        let mut k: Vec<String> = v.as_object().unwrap().keys().filter(|k| *k != "libraryState").cloned().collect(); // libraryState: thêm của Library, không có trong fixture của store
         k.sort();
         k
     };
@@ -240,7 +245,7 @@ fn reveal_missing_path_is_not_found() {
 fn reveal_source_opens_the_source_folder_from_the_store_and_refuses_unknown_or_unmounted() {
     let d = tempfile::tempdir().unwrap();
     let (st, dir) = scanned(d.path(), &["roboto.ttf"]);
-    let id = sources::list_sources(&st).unwrap()[0].id;
+    let id = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     let seen = std::sync::Mutex::new(Vec::new());
     let open = |p: &Path| {
         seen.lock().unwrap().push(p.to_path_buf());
@@ -275,7 +280,7 @@ fn fake_os_download(p: &Path, _permit: app_lib::services::cloud::Permit, _cancel
 fn download_source_materializes_placeholders_then_rescans_so_the_fonts_appear() {
     let d = tempfile::tempdir().unwrap();
     let (st, dir) = scanned(d.path(), &["roboto.ttf"]);
-    let id = sources::list_sources(&st).unwrap()[0].id;
+    let id = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     for n in ["open_sans.ttf", "libre_baskerville.ttf"] {
         std::fs::write(dir.join(format!(".{n}.icloud")), b"").unwrap();
     }
@@ -302,7 +307,7 @@ fn download_source_materializes_placeholders_then_rescans_so_the_fonts_appear() 
 fn download_source_failures_are_reported_by_code_and_do_not_hide_the_other_files() {
     let d = tempfile::tempdir().unwrap();
     let (st, dir) = scanned(d.path(), &["roboto.ttf"]);
-    let id = sources::list_sources(&st).unwrap()[0].id;
+    let id = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     std::fs::write(dir.join(".open_sans.ttf.icloud"), b"").unwrap();
     std::fs::write(dir.join(".libre_baskerville.ttf.icloud"), b"").unwrap();
     let fetch = |p: &Path, permit: app_lib::services::cloud::Permit, c: &std::sync::atomic::AtomicBool| {
@@ -322,7 +327,7 @@ fn download_source_failures_are_reported_by_code_and_do_not_hide_the_other_files
 fn download_source_refuses_unknown_unmounted_and_already_running_sources() {
     let d = tempfile::tempdir().unwrap();
     let (st, dir) = scanned(d.path(), &["roboto.ttf"]);
-    let id = sources::list_sources(&st).unwrap()[0].id;
+    let id = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     let never = |_: &Path, _p: app_lib::services::cloud::Permit, _c: &std::sync::atomic::AtomicBool| -> Result<(), fontatlas_activate::EnsureLocalError> { panic!("không được tải") };
     assert_eq!(cloud_download::download_source_with(&st, id + 99, &never, &mut |_| {}).unwrap_err().code, "not_found");
     assert!(!st.cloud_jobs.is_running(id + 99), "lỗi sớm vẫn nhả đăng ký");
@@ -360,7 +365,7 @@ fn download_source_refuses_unknown_unmounted_and_already_running_sources() {
 fn download_during_a_scan_queues_a_follow_up_scan_and_reports_it_truthfully() {
     let d = tempfile::tempdir().unwrap();
     let (st, dir) = scanned(d.path(), &["roboto.ttf"]);
-    let id = sources::list_sources(&st).unwrap()[0].id;
+    let id = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     std::fs::write(dir.join(".open_sans.ttf.icloud"), b"").unwrap();
     // giữ lượt quét hiện tại lại (tạm dừng) để chắc chắn nguồn đang là `current` lúc tải xong
     st.scans.pause(&st);
@@ -444,6 +449,7 @@ fn rename_and_delete_tag_follow_system_tag_rules() {
 fn removing_a_source_keeps_all_user_data_and_reports_real_numbers() {
     let d = tempfile::tempdir().unwrap();
     let (st, dir) = scanned(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    st.gf.test_hold_folder_lock(true); // yêu thích sẽ xếp chép vào Library: giữ bộ chép lại để font còn đúng một vị trí
     let rows = all(&st).items;
     let (a, b) = (key_of(&rows[0]), key_of(&rows[1]));
 
@@ -457,7 +463,7 @@ fn removing_a_source_keeps_all_user_data_and_reports_real_numbers() {
     cases::add_to_case(&st, Some(case.id), std::slice::from_ref(&a), None).unwrap();
     analysis::set_classification_override(&st, &ClassificationOverrideDto { face: a.clone(), class: "serif".into(), subclass: None }).unwrap();
 
-    let src = sources::list_sources(&st).unwrap()[0].id;
+    let src = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     let preview = sources::remove_source_preview(&st, src).unwrap();
     assert_eq!(
         (preview.removed_locations, preview.faces_left_without_location, preview.cases_affected, preview.collections_affected, preview.tags_affected),
@@ -569,7 +575,7 @@ fn cloud_watch_ignores_non_font_noise_and_stops_for_removed_sources() {
     wait_until("có lượt quét", 30, || queued.load(std::sync::atomic::Ordering::SeqCst) >= 1);
     std::thread::sleep(Duration::from_millis(3000));
     assert_eq!(queued.load(std::sync::atomic::Ordering::SeqCst), 1, "cụm sự kiện được gom thành một lượt");
-    sources::remove_source(&st, 1).unwrap();
+    sources::remove_source(&st, user_sources(&st)[0].id).unwrap();
     w.sync(&st);
     assert!(w.watching().is_empty(), "nguồn đã xoá thì dừng theo dõi");
     w.shutdown();
@@ -632,6 +638,7 @@ fn name_clashes_command_is_empty_when_names_differ_and_reads_only() {
 fn rebuild_library_clears_the_library_keeps_user_data_and_the_rescan_brings_fonts_back() {
     let d = tempfile::tempdir().unwrap();
     let (st, _dir) = scanned(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    st.gf.test_hold_folder_lock(true); // yêu thích xếp chép vào Library: giữ bộ chép lại để số liệu không phụ thuộc thời gian
     let rows = all(&st).items;
     let a = key_of(&rows[0]);
     library::set_favorite(&st, &a, true).unwrap();
@@ -644,7 +651,7 @@ fn rebuild_library_clears_the_library_keeps_user_data_and_the_rescan_brings_font
     assert_eq!((r.files_removed, r.locations_removed, r.sources_queued), (2, 2, 1));
     assert!(r.faces_removed >= 2);
     // nguồn và dữ liệu người dùng còn nguyên ngay sau khi xoá
-    assert_eq!(sources::list_sources(&st).unwrap().len(), 1);
+    assert_eq!(user_sources(&st).len(), 1);
     assert_eq!(library::list_tags(&st).unwrap()[0].face_count, 1);
 
     // quét lại chạy ngầm: font trở về, yêu thích/Dự án khớp lại theo hash
@@ -659,7 +666,7 @@ fn rebuild_library_clears_the_library_keeps_user_data_and_the_rescan_brings_font
 fn boot_sweeps_locations_left_behind_by_an_interrupted_source_removal() {
     let d = tempfile::tempdir().unwrap();
     let (st, _dir) = scanned(d.path(), &["roboto.ttf"]);
-    let src = sources::list_sources(&st).unwrap()[0].id;
+    let src = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     // mô phỏng crash sau khi u.sources đã commit và trước khi xoá vị trí
     st.with_store(|s| {
         let _ = s.remove_source_with(src, &mut || Err(fontatlas_store::StoreError::Invalid("crash".into())));
@@ -697,7 +704,7 @@ fn dropping_a_folder_adds_it_as_a_source_and_only_its_faces_to_the_case_then_rep
     let t = target_case(&st);
     let r = import(&st, &[&fonts], &t).unwrap();
     assert_eq!((r.added.len(), r.already_there, r.skipped.len(), r.cancelled), (2, 0, 0, false), "skipped: {:?}", r.skipped.iter().map(|s| (&s.path, &s.reason)).collect::<Vec<_>>());
-    assert_eq!(sources::list_sources(&st).unwrap().len(), 1, "thư mục thả vào trở thành nguồn");
+    assert_eq!(user_sources(&st).len(), 1, "thư mục thả vào trở thành nguồn");
     assert_eq!(cases::get_case(&st, t.id).unwrap().faces.len(), 2);
     let again = import(&st, &[&fonts], &t).unwrap();
     assert_eq!((again.added.len(), again.already_there), (0, 2), "không thêm trùng, báo đã có");
@@ -713,12 +720,12 @@ fn dropping_one_loose_file_does_not_turn_its_folder_into_a_source() {
     std::fs::copy(core_fixture("open_sans.ttf"), dl.join("open_sans.ttf")).unwrap();
     std::fs::write(dl.join("readme.txt"), b"x").unwrap();
     let t = target_case(&st);
-    assert!(sources::list_sources(&st).unwrap().is_empty());
+    assert!(user_sources(&st).is_empty());
     let r = import(&st, &[&dl.join("roboto.ttf"), &dl.join("readme.txt"), &dl.join("ghost.ttf")], &t).unwrap();
     assert_eq!(r.added.len(), 1, "chỉ đúng một font được thả");
     let reasons: Vec<_> = r.skipped.iter().map(|s| (std::path::Path::new(&s.path).file_name().unwrap().to_string_lossy().into_owned(), s.reason.clone())).collect();
     assert_eq!(reasons, vec![("readme.txt".to_string(), "not_font".to_string()), ("ghost.ttf".to_string(), "missing".to_string())]);
-    let list = sources::list_sources(&st).unwrap();
+    let list = user_sources(&st);
     assert_eq!((list.len(), list[0].kind.as_str(), list[0].path.is_none(), list[0].face_count), (1, "loose", true, r.added.len() as u32));
     assert_eq!(all(&st).total, 1, "open_sans.ttf cạnh đó KHÔNG vào thư viện");
 }
@@ -731,7 +738,7 @@ fn dropping_one_file_inside_an_existing_source_adds_only_that_face() {
     let r = import(&st, &[&dir.join("open_sans.ttf")], &t).unwrap();
     assert_eq!((r.added.len(), r.skipped.len()), (1, 0));
     assert_eq!(cases::get_case(&st, t.id).unwrap().faces.len(), 1);
-    assert_eq!(sources::list_sources(&st).unwrap().len(), 1, "không thêm nguồn mới");
+    assert_eq!(user_sources(&st).len(), 1, "không thêm nguồn mới");
 }
 
 #[test]
@@ -758,7 +765,7 @@ fn download_source_is_a_cancellable_task_while_it_runs_and_gone_afterwards() {
     use app_lib::dto::tasks::{TaskKind, TaskState};
     let d = tempfile::tempdir().unwrap();
     let (st, dir) = scanned(d.path(), &["roboto.ttf"]);
-    let id = sources::list_sources(&st).unwrap()[0].id;
+    let id = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind != "library").unwrap().id;
     std::fs::write(dir.join(".open_sans.ttf.icloud"), b"").unwrap();
     let st2 = Arc::clone(&st);
     let (started_tx, started_rx) = std::sync::mpsc::channel();

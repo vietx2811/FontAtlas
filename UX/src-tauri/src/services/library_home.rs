@@ -38,6 +38,16 @@ pub fn root(state: &AppState) -> PathBuf {
 
 /// Tạo thư mục gốc và nguồn Thư viện nếu chưa có; trả id nguồn.
 pub fn ensure(state: &AppState) -> Result<i64, StoreError> {
+    // đã có nguồn Library (vd. sau khi khôi phục gói từ máy khác) thì chính nó là gốc: không tạo nguồn thứ hai
+    if let Ok(Some(s)) = state.with_store(|st| Ok(st.library_source()?))
+        && let Some(p) = s.path.clone()
+    {
+        if root(state) != Path::new(&p) {
+            let _ = state.with_user(|u| Ok(u.set_setting(SETTING_ROOT, &p)?));
+        }
+        let _ = std::fs::create_dir_all(&p);
+        return Ok(s.id);
+    }
     let root = root(state);
     let _ = std::fs::create_dir_all(&root);
     let src = state.with_user(|u| Ok(u.add_source(SourceKind::Library, SOURCE_NAME, Some(&root))?)).map_err(|e| StoreError::Invalid(e.code))?;
