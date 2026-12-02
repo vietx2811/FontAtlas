@@ -488,11 +488,20 @@ fn a_custom_google_folder_becomes_the_library_without_copying() {
     let keys = download(st, "Miltonian", EnsureOpts::default());
     let custom = f._dir.path().join("my-google");
     make_legacy(st, &custom);
+    // thư mục riêng còn chứa thứ không phải họ Google: phải giữ nguyên từng byte, không đổi tên
+    fs::write(custom.join("ghi-chu.txt"), b"x").unwrap();
+    fs::create_dir_all(custom.join("Khac")).unwrap();
+    fs::write(custom.join("Khac/a.bin"), b"y").unwrap();
     st.with_user(|u| Ok(u.set_setting(gf::LEGACY_SETTING_MANAGED_DIR, &custom.to_string_lossy())?)).unwrap();
 
     library_home::on_boot(st);
     assert_eq!(library_home::root(st), custom);
     assert!(custom.join("Miltonian/Miltonian[wght].ttf").is_file(), "không chép, không chuyển");
+    assert_eq!(fs::read(custom.join("ghi-chu.txt")).unwrap(), b"x");
+    assert_eq!(fs::read(custom.join("Khac/a.bin")).unwrap(), b"y");
+    let mut names: Vec<_> = fs::read_dir(&custom).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names, vec!["Khac", "Miltonian", "ghi-chu.txt"]);
     assert_eq!(library_sources(st).len(), 1);
     assert_eq!(library_sources(st)[0].1.as_deref(), custom.to_str());
     assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);

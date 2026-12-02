@@ -116,8 +116,19 @@ fn adopt_as_root(state: &Arc<AppState>, dir: &Path) {
         return;
     }
     let Ok(id) = ensure(state) else { return };
+    // thư mục riêng có thể chứa thứ khác ngoài các họ Google: dùng làm Library nhưng không đụng, không đổi tên gì trong đó
+    let foreign: Vec<String> = std::fs::read_dir(dir)
+        .map(|rd| rd.flatten().filter(|e| !e.file_name().to_string_lossy().starts_with('.') && !e.path().join(install_prov()).is_file()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .unwrap_or_default();
+    if !foreign.is_empty() {
+        log::info!("Thư viện lấy thư mục có sẵn: {} mục không phải họ Google được giữ nguyên (không di chuyển, không đổi tên)", foreign.len());
+    }
     for (d, p) in gf::installed_in(dir).values() {
         let paths = gf::prov_font_paths(d, p);
         let _ = state.with_store(|s| Ok(s.import_files(id, &paths)?));
     }
+}
+
+fn install_prov() -> &'static str {
+    fontatlas_gfonts::install::PROVENANCE
 }
