@@ -49,7 +49,7 @@ export function GfCard({ api, f, job, sample, actions, previewState }: { api: Ap
           : (
             <>
               <Tooltip label={t(`on.act.${primary.k}.tip` as I18nKey)}>
-                <button type="button" className="fa-gf-btn" data-testid={`gf-${primary.k}`} aria-label={`${t(`on.act.${primary.k}` as I18nKey)}: ${f.family}`} onClick={primary.run}><Icon name={primary.icon} size={13} /><span>{t(`on.act.${primary.k}` as I18nKey)}</span></button>
+                <button type="button" className="fa-gf-btn icon" data-testid={`gf-${primary.k}`} aria-label={`${t(`on.act.${primary.k}` as I18nKey)}: ${f.family}`} onClick={primary.run}><Icon name={primary.icon} size={14} /></button>
               </Tooltip>
               <Tooltip label={t('on.act.more', { family: f.family })}>
                 <button type="button" className="fa-gf-more" data-testid="gf-more" aria-haspopup="menu" aria-label={t('on.act.more', { family: f.family })} onClick={e => actions.onMenu(f, e.currentTarget)}><Icon name="more" size={14} /></button>

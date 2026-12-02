@@ -20,7 +20,7 @@ import './online.css';
 const CATS: GfCategoryDto[] = ['sans-serif', 'serif', 'display', 'handwriting', 'monospace'];
 const AXES = ['wght', 'wdth', 'opsz', 'ital', 'slnt'] as const;
 const STATES: GfStateDto[] = ['notDownloaded', 'downloaded', 'active', 'updateAvailable'];
-const CARD_MIN = 250; const GAP = 12; const ROW_H = 150; const OVERSCAN = 1;
+const CARD_MIN = 250; const GAP = 12; const ROW_H = 136; const OVERSCAN = 1;
 
 const toggle = <T,>(a: T[], v: T): T[] => (a.includes(v) ? a.filter(x => x !== v) : [...a, v]);
 const pick = <T,>(cur: T | undefined, v: T): T | undefined => (cur === v ? undefined : v);

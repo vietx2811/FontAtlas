@@ -22,7 +22,7 @@
 .fa-gf-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); min-width: 0; overflow: hidden; }
 .fa-gf-card[data-state="active"] { border-color: var(--accent); }
 .fa-gf-card.skeleton { opacity: .5; }
-.fa-gf-prev { flex: 1; min-height: 0; font-size: 30px; line-height: 1.15; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--foreground); }
+.fa-gf-prev { flex: 1; min-height: 0; font-size: 28px; line-height: 1.15; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--foreground); }
 .fa-gf-prev[data-preview="wait"], .fa-gf-prev[data-preview="failed"] { color: var(--faint); }
 .fa-gf-line { display: flex; align-items: center; gap: 8px; }
 .fa-gf-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -34,6 +34,8 @@
 .fa-gf-n { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; cursor: help; }
 .fa-gf-job { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
 .fa-gf-btn { height: 26px; padding: 0 10px; border-radius: 8px; background: var(--surface-1, var(--chrome-active)); font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.fa-gf-btn.icon { width: 28px; padding: 0; justify-content: center; }
+.fa-gf-card[data-state="notDownloaded"] .fa-gf-btn.icon, .fa-gf-card[data-state="updateAvailable"] .fa-gf-btn.icon { background: var(--accent-soft); color: var(--accent-ink); }
 .fa-gf-btn:hover { background: var(--accent-soft); color: var(--accent-ink); }
 .fa-gf-btn[aria-disabled="true"] { opacity: .45; cursor: default; }
 .fa-gf-btn[aria-disabled="true"]:hover { background: var(--surface-1, var(--chrome-active)); color: inherit; }

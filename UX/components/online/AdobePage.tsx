@@ -42,7 +42,7 @@ export function AdobePage({ api }: { api: Api }): React.JSX.Element {
                   <Tooltip label={tn('on.styles.tip', { n: f.styles })}><span className="fa-gf-n" tabIndex={0} aria-label={tn('on.styles', { n: f.styles })}><Icon name="list" size={12} />{formatNumber(f.styles)}</span></Tooltip>
                   <span className="fa-gf-spacer" />
                   <Tooltip label={t('on.adobe.disabled')}>
-                    <button type="button" className="fa-gf-btn" aria-disabled="true" data-testid="adobe-activate" onClick={e => e.preventDefault()}><Icon name="power" size={13} /><span>{t('on.act.activate')}</span></button>
+                    <button type="button" className="fa-gf-btn icon" aria-disabled="true" aria-label={t('on.act.activate')} data-testid="adobe-activate" onClick={e => e.preventDefault()}><Icon name="power" size={14} /></button>
                   </Tooltip>
                 </li>
               ))}
