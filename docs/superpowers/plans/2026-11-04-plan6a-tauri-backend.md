@@ -107,7 +107,7 @@
   - bản đồ lệnh `UX/bindings/commands.ts`;
   - fixture `UX/bindings/fixtures/*.json`.
 - **`FaceRowDto`** giữ đúng 19 khoá của `FaceRow`: parser Plan 5 từ chối khoá lạ (fixture `crates/fontatlas-store/tests/fixtures/face_row.json`).
-- **`ANALYZER_VERSION` đổi đúng một lần**, thành `"core-0.3.0"` (Task 6, vì thêm trường Metadata). `reference-v1.json` dựng lại từ kho có sẵn **`/Users/vietx/fontatlas-ref/google-fonts`** (google/fonts @ `47d54ca`), không tải lại. Bản phân tích cũ vẫn được Index dùng (mới nhất mỗi face) cho tới khi phân tích lại xong.
+- **`ANALYZER_VERSION` đổi đúng một lần**, thành `"core-0.3.0"` (Task 6, vì thêm trường Metadata). `reference-v1.json` dựng lại từ kho có sẵn **`<ref-dir>/google-fonts`** (google/fonts @ `47d54ca`), không tải lại. Bản phân tích cũ vẫn được Index dùng (mới nhất mỗi face) cho tới khi phân tích lại xong.
 - **Cấu hình cửa sổ của Plan 6b T1 giữ nguyên:** `tauri` giữ feature `macos-private-api`; `tauri.conf.json` giữ `app.macOSPrivateApi`, `transparent`, `windowEffects`. Task 11 chỉ đổi CSP và `externalBin`; `tests/config.rs` kiểm các khoá này.
 - **Nền tảng:** macOS kiểm thật. **Windows chưa kiểm**, ghi trong báo cáo.
 - Comment tiếng Việt, ngắn. Mỗi commit kết thúc bằng `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -419,8 +419,8 @@ impl Store {
   - `old_metadata_json_parses_with_defaults`: JSON `Metadata` không có ba trường mới vẫn parse, giá trị mặc định rỗng/`None`.
 - [ ] **Step 2–4:** fail → cài → `cargo test -p fontatlas-core -p fontatlas-store` PASS.
 - [ ] **Step 5: Dựng lại reference.**
-  - Kho có sẵn: `/Users/vietx/fontatlas-ref/google-fonts`. Kiểm SHA trước: `git -C /Users/vietx/fontatlas-ref/google-fonts rev-parse HEAD` phải bằng `47d54ca1ebb14fd864695f1d39dc734f39017c33`. Không tải lại.
-  - Run: `cargo run --release -p fontatlas-eval --bin refbuild -- --fonts /Users/vietx/fontatlas-ref/google-fonts --out crates/fontatlas-index/data/reference-v1.json --version ref-v1 --source "google/fonts@$(cat ../../tools/reference/GOOGLE_FONTS_SHA) ofl+apache"`
+  - Kho có sẵn: `<ref-dir>/google-fonts`. Kiểm SHA trước: `git -C <ref-dir>/google-fonts rev-parse HEAD` phải bằng `47d54ca1ebb14fd864695f1d39dc734f39017c33`. Không tải lại.
+  - Run: `cargo run --release -p fontatlas-eval --bin refbuild -- --fonts <ref-dir>/google-fonts --out crates/fontatlas-index/data/reference-v1.json --version ref-v1 --source "google/fonts@$(cat ../../tools/reference/GOOGLE_FONTS_SHA) ofl+apache"`
   - Expected:
     - `cargo test -p fontatlas-index` PASS (`bundled_reference_is_valid` đọc `ANALYZER_VERSION`);
     - `git diff` chỉ đổi `analyzer_version`, vì Anatomy không đổi nên quantiles và `d_fam` phải y hệt. Lệch thì dừng và báo Lead.

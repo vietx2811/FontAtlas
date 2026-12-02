@@ -19,7 +19,7 @@ Máy đo: Apple M4 Pro, macOS, candle 0.11 trên Metal. Lúc đo, máy đang t�
   - chọn `EMBED_WEIGHT` trên nửa **tune** (`family_split`), rồi báo trên nửa **test**.
 
 ## Dữ liệu
-- **Corpus:** cùng corpus Plan 3, gồm `google/fonts` @47d54ca1 (đường dẫn `/Users/vietx/fontatlas-ref/google-fonts`, **giữ nguyên, không xoá**) và font hệ thống. Tổng **8.068 face**, 0 file lỗi.
+- **Corpus:** cùng corpus Plan 3, gồm `google/fonts` @47d54ca1 (đường dẫn `<ref-dir>/google-fonts`, **giữ nguyên, không xoá**) và font hệ thống. Tổng **8.068 face**, 0 file lỗi.
 - **Embedding:** 7.384 face có embedding; 684 face bỏ qua (không render được chuỗi mẫu Latin) dùng chỉ trục.
 - **Model:** `siglip2_base_p16_224_75de2d5_vision.safetensors` (sha `9c0ed27…`), whitening `white-v2` đóng gói sẵn.
 - **Thời gian và bộ nhớ:** embed hết 191 s trên Metal; RSS đỉnh của eval là 1,36 GB.

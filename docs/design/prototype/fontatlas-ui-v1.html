@@ -573,7 +573,7 @@ function styleList(f) {
   for (const w of order) { out.push(w); if (italic) out.push(w === 'Regular' ? 'Italic' : w + ' Italic'); if (out.length >= f.n) break; }
   return out.slice(0, f.n);
 }
-const SRC_PATH = { gf: '~/Library/Application Support/FontAtlas/google', local: '~/Library/Fonts', ext: '/Volumes/VXData/Fonts' };
+const SRC_PATH = { gf: '~/Library/Application Support/FontAtlas/google', local: '~/Library/Fonts', ext: '<external-disk>/Fonts' };
 function meta(f) {
   const slug = f.name.replace(/\s+/g, '');
   const fmt = f.n > 10 ? 'Variable TTF' : f.src === 'local' ? 'OTF' : 'TTF';

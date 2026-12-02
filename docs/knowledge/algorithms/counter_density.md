@@ -50,7 +50,7 @@ density = 1.0 - curve_ratio * 0.5  # Inverse relationship
 
 ## Implementation Notes
 
-**File**: [`src/parsers/font_parser.py:699`](file:///Users/vietx/App%20Code/FontAtlas/src/parsers/font_parser.py#L699-L760)
+**File**: [`src/parsers/font_parser.py:699`](<repo>/src/parsers/font_parser.py#L699-L760)
 
 **Algorithm:**
 1. Sample 'o', 'p', 'g', 'b', 'd'

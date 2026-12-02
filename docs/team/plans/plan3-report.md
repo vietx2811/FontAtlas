@@ -109,7 +109,7 @@ Bốn hàng còn lại lệch 1 bậc: V05, P21, P34, P58.
   - Các method nhánh chữ hoa có ít hơn 30 mẫu nên không có bảng; với chúng, phân vị trả `None` (đúng thiết kế).
 - **`d_fam` = 0.459** (p95 trên 2 506 cặp độ đậm kề nhau; kho mở rộng VF 6 938 profile). Spike Python ra 0.476.
 - File `reference-v1.json` nặng 15 KB, nhúng bằng `include_str!`.
-- Kho được clone vào `/Volumes/VXData/Users/VietX/fontatlas-ref/google-fonts` (3,9 GB), không phải `~/fontatlas-ref`, vì ổ home chỉ còn 19 GB.
+- Kho được clone vào `<ref-dir>/google-fonts` (3,9 GB), không phải `~/fontatlas-ref`, vì ổ home chỉ còn 19 GB.
 
 ## 6. Hiệu năng S6 (release, 50 000 profile giả) [ĐÃ CHẠY]
 
