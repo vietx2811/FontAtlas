@@ -11,5 +11,5 @@ python3 docs/team/eval/qa/online-sources/gui/run12.py --app "<…/Font Atlas.app
 - Pha 3: offline có cache (danh mục từ cache, tải lỗi không file dở, họ đã tải vẫn bật), tắt nguồn (0 yêu cầu dù TTL ngắn), bật lại (không bão yêu cầu).
 - Pha 4: không cache + offline (dữ liệu mới), rồi có mạng lại.
 - Mọi pha: không kết nối ra ngoài loopback (`check_no_remote.sh` trên PID của app), không mục mới trong `~/.Trash` thật, không còn font QA đăng ký trong CoreText.
-- `--trash-dir`: chỉ khi app hỗ trợ `FONTATLAS_TRASH_DIR`; chưa có thì ca cập nhật thật/gỡ bản tải không chạy (sẽ vào Thùng rác thật).
+- Thùng rác: bản debug với `FONTATLAS_DATA_DIR` luôn dùng Thùng rác giả `<data>/trash-sim` (không cần biến riêng); các ca cập nhật thật (6f–6h) và gỡ bản tải + Hoàn tác (R1–R6) kiểm file ở đó và chốt `~/.Trash` thật không có mục mới.
 - Ảnh chụp: `qa-snap` (tiff→png) KHÔNG có vibrancy nên Sidebar trông gần như trắng; ảnh đúng là `screencapture -l` cửa sổ thật (op `shot`).

@@ -101,7 +101,8 @@ class Run:
             except Exception as e: return {"status": "error", "err": str(e)}
             return {"status": (raw.get("results") or [{}])[0].get("status"), "raw": raw}
         if o == "fsinfo":
-            base = self.managed() if d.get("dir") == "managed" else d["dir"]; files = []
+            base = self.managed() if d.get("dir") == "managed" else (os.path.join(self.data, "trash-sim") if d.get("dir") == "trash" else d["dir"]); files = []
+            if not os.path.isdir(base): return {"managed": base, "qdir": self.q, "files": [], "sig": "", "inodes": ""}
             for r, _, fs in os.walk(base):
                 for f in fs:
                     p = os.path.join(r, f)

@@ -121,7 +121,7 @@
       await snap('p1-3-sha-sai');
       await sh('mock', { reset: true });
       j = await job(() => inv('gf_download', { family: 'Roboto FAGF', activate: false, auto: false }));
-      A('3d-thử-lại-sau-khi-sửa-thành-công', okRow(lastRow(j, 'Roboto')) && (await stateOf('Roboto FAGF')) === 'downloaded' && (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF'], cat: 'v1' })).rc === 0, { rows: j.rows });
+      A('3d-thử-lại-sau-khi-sửa-thành-công', !failedJob(j, 'Roboto') && (await stateOf('Roboto FAGF')) === 'downloaded' && (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF'], cat: 'v1' })).rc === 0, { rows: j.rows });
       // họ nhiều file: chỉ file italic hỏng ⇒ cả họ bị huỷ nguyên tử
       await sh('mock', { reset: true, ctl: { corrupt: ['LibreBaskerville-Italic'] } });
       j = await job(() => inv('gf_download', { family: 'Libre Baskerville FAGF', activate: true, auto: false }));
@@ -178,11 +178,36 @@
       const ju = await job(() => inv('gf_update', { family: 'Fira Sans FAGF' }));
       A('6e-cập-nhật-với-file-v2-hỏng:-giữ-bản-cũ', failedJob(ju, 'Fira') && (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v1' })).rc === 0 && (await stateOf('Fira Sans FAGF')) === 'updateAvailable', { err: ju.err, rows: ju.rows });
       await sh('mock', { reset: true });
-      const hasTrash = (await sh('trash', { mark: 'envsupport' })).override;
-      if (hasTrash) {
-        const jo = await job(() => inv('gf_update', { family: 'Fira Sans FAGF' }));
-        A('6f-cập-nhật-thật-(Thùng-rác-giả)', okRow(lastRow(jo, 'Fira')) && (await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v2' })).rc === 0, { rows: jo.rows });
-      } else await log('q9-skip-6f', true, 'không có FONTATLAS_TRASH_DIR: không chạy cập nhật/gỡ bản tải vì sẽ vào ~/.Trash thật');
+      // 6f: cập nhật THẬT (bản cũ vào Thùng rác giả <data>/trash-sim, không phải ~/.Trash)
+      const ALL4 = ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'];
+      const ts0 = await sh('fsinfo', { dir: 'trash' });
+      const jo = await job(() => inv('gf_update', { family: 'Fira Sans FAGF' }));
+      await sleep(800);
+      const upd2 = await inv('gf_updates_list', {}); const tsA = await sh('fsinfo', { dir: 'trash' });
+      A('6f-cập-nhật-thật:-việc-xong,-hết-"có-cập-nhật"', okRow(lastRow(jo, 'Fira')) && upd2.length === 0 && (await stateOf('Fira Sans FAGF')) === 'downloaded', { rows: jo.rows, err: jo.err, upd2 });
+      A('6g-sau-cập-nhật-thư-mục-tải-khớp-catalogue-v2', (await sh('managed', { expect: ALL4, cat: 'v2' })).rc === 0, null);
+      A('6h-bản-cũ-vào-Thùng-rác-giả-(không-phải-Thùng-rác-thật)', tsA.files.length > ts0.files.length && tsA.files.some(f => /FiraSans-Regular\.ttf$/.test(f.rel)), { before: ts0.files.length, after: tsA.files.length, names: tsA.files.slice(0, 6).map(f => f.rel) });
+      await sh('mock', { reset: true, ctl: { catalogue: 'v2' } });
+
+      // ── 6b. gỡ bản tải + Hoàn tác (Thùng rác giả)
+      const mng = await sh('fsinfo', { dir: 'managed' }); const tsB = await sh('fsinfo', { dir: 'trash' });
+      const rm = await inv('gf_remove_download', { family: 'Roboto FAGF' });
+      await sleep(800);
+      const mng2 = await sh('fsinfo', { dir: 'managed' }); const tsC = await sh('fsinfo', { dir: 'trash' });
+      A('R1-gỡ-bản-tải:-file-vào-Thùng-rác-giả,-họ-hết-tải', rm.trashed >= 2 && !!rm.undoToken && (await stateOf('Roboto FAGF')) === 'notDownloaded' && tsC.files.length >= tsB.files.length + rm.trashed && !mng2.files.some(f => /^Roboto FAGF\//.test(f.rel)), { rm, before: tsB.files.length, after: tsC.files.length });
+      A('R2-các-họ-khác-còn-nguyên', (await sh('managed', { expect: ['Oswald FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v2' })).rc === 0, null);
+      let badTok = null; try { await inv('gf_undo_remove', { undoToken: 'khong-co-token' }); } catch (e) { badTok = E(e); }
+      A('R3-token-Hoàn-tác-sai-bị-từ-chối', !!badTok, badTok);
+      await inv('gf_undo_remove', { undoToken: rm.undoToken }); await sleep(900);
+      const mng3 = await sh('fsinfo', { dir: 'managed' }); const tsD = await sh('fsinfo', { dir: 'trash' });
+      A('R4-Hoàn-tác:-họ-về-đúng-chỗ,-nội-dung-y-nguyên', (await stateOf('Roboto FAGF')) === 'downloaded' && mng3.sig === mng.sig && (await sh('managed', { expect: ALL4, cat: 'v2' })).rc === 0, { sameSig: mng3.sig === mng.sig });
+      A('R5-Hoàn-tác:-Thùng-rác-giả-không-còn-file-của-họ', tsD.files.length === tsC.files.length - rm.trashed, { c: tsC.files.length, d: tsD.files.length });
+      // gỡ họ đang bật bị từ chối
+      await job(() => inv('gf_download', { family: 'Playfair Display FAGF', activate: true, auto: false })); await sleep(1000);
+      let rmAct = null; try { await inv('gf_remove_download', { family: 'Playfair Display FAGF' }); } catch (e) { rmAct = E(e); }
+      A('R6-không-gỡ-họ-đang-bật', !!rmAct && (await sh('managed', { expect: ALL4, cat: 'v2' })).rc === 0, rmAct);
+      await inv('gf_deactivate', { family: 'Playfair Display FAGF' }); await sleep(800);
+      await sh('mock', { reset: true, ctl: { catalogue: 'v2' } }); await inv('gf_catalog_refresh', { force: true });
 
       // ── 7. giao diện: độ tương phản chữ Sidebar (sáng/tối)
       const lum = c => { const m = c.match(/[\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
@@ -201,7 +226,7 @@
 
     if (PH === 2) {
       // ── đổi thư mục tải (cần các họ đã tải ở PH1)
-      await sh('mock', { reset: true, ctl: { catalogue: 'v1' } }); await inv('gf_catalog_refresh', { force: true });
+      await sh('mock', { reset: true, ctl: { catalogue: 'v2' } }); await inv('gf_catalog_refresh', { force: true });
       const j0 = await job(() => inv('gf_download', { family: 'Oswald FAGF', activate: true, auto: false }));
       await sleep(1200); A('F0-bật-Oswald-từ-bản-đã-tải', (await activeOf()).length >= 1, { rows: j0.rows, st: await stateOf('Oswald FAGF') });
       const before = await sh('fsinfo', { dir: 'managed' });
@@ -220,7 +245,7 @@
       A('F3-đổi-thư-mục-có-chuyển', f3.path.endsWith('/managed ünï cödé') && okRow(lastRow(mv)), { path: f3.path, rows: mv.rows, err: mv.err });
       A('F4-chuyển-(không-chép):-cùng-ổ-giữ-inode,-chỗ-cũ-trống', aft3.files.length === before.files.length && aft3.inodes === before.inodes && old.files.length === 0, { n: aft3.files.length, before: before.files.length, sameInodes: aft3.inodes === before.inodes, oldN: old.files.length });
       A('F5-provenance-còn-nguyên', aft3.files.filter(f => /provenance\.json$/.test(f.rel)).length === prov && prov >= 1, prov);
-      const m3 = await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v1' });
+      const m3 = await sh('managed', { expect: ['Oswald FAGF', 'Roboto FAGF', 'Playfair Display FAGF', 'Fira Sans FAGF'], cat: 'v2' });
       A('F6-thư-mục-mới-khớp-catalogue', m3.rc === 0, m3);
       await sleep(800); const ct = await sh('coretext', { dir: 'managed' });
       A('F7-font-đang-bật-vẫn-bật-ở-đường-dẫn-mới', (await activeOf()).length >= 1 && ct.count >= 1, { st: await stateOf('Oswald FAGF'), ct });
