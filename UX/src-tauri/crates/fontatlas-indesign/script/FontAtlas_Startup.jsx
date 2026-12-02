@@ -60,8 +60,9 @@
   }
 
   // Font Atlas trả busy / not_downloaded / fetching (đang tải từ Google Fonts) / failed, hoặc chưa trả lời (đang khởi động): hỏi lại sau 5 s,
-  // tối đa 6 lần (giống panel CEP). Không chặn InDesign: mỗi lần hỏi lại là một app.scheduleTask riêng.
-  var MAX_RETRY = 6, RETRY_MS = 5000;
+  // tối đa 6 lần (giống panel CEP). Không chặn InDesign: dùng app.idleTasks (InDesign 2027 KHÔNG có app.scheduleTask; đã đo: sự kiện idle chạy
+  // đều mỗi `sleep` ms trong engine "fontatlas", chỉ khi không có hộp thoại modal, vd. "Missing Fonts"; sleep = 0 thì dừng).
+  var MAX_RETRY = 6, RETRY_MS = 5000, IDLE_NAME = "FontAtlasRetry";
   var AGAIN = /"status"\s*:\s*"(?:busy|not_downloaded|fetching|failed)"/;
   function needsRetry(reply) {
     if (!reply || !/^HTTP\/1\.[01] 200/.test(reply)) return true;
@@ -71,22 +72,38 @@
   var g = $.global;
   if (!g.__fontatlasJobs) { g.__fontatlasJobs = {}; g.__fontatlasJobSeq = 0; }
 
+  function idleTask() {
+    var ts = app.idleTasks, t = null;
+    for (var i = 0; i < ts.length; i++) { if (ts[i].name == IDLE_NAME) { t = ts[i]; break; } }
+    if (!t) {
+      t = ts.add({ name: IDLE_NAME, sleep: 0 });
+      t.addEventListener(IdleEvent.ON_IDLE, function () { try { g.__fontatlasIdle(); } catch (e) {} }, false);
+    }
+    return t;
+  }
+
   function send(body, n) {
     var cfg = readCfg(); if (!cfg) return;
     // lần hỏi lại thứ n: thêm "retry":n để dòng nhật ký auto-activation của Font Atlas cho thấy việc hỏi lại có chạy thật
     var reply = post(cfg, n > 0 ? body.replace(/^\{/, '{"retry":' + n + ',') : body);
     if (!needsRetry(reply) || n >= MAX_RETRY) return;
-    var id = ++g.__fontatlasJobSeq;
-    g.__fontatlasJobs[id] = { body: body, n: n + 1 };
-    try { app.scheduleTask("$.global.__fontatlasRetry(" + id + ")", RETRY_MS, false); } catch (e) { delete g.__fontatlasJobs[id]; }
+    try {
+      g.__fontatlasJobs[++g.__fontatlasJobSeq] = { body: body, n: n + 1, due: new Date().getTime() + RETRY_MS - 1000 };   // -1 s: lần idle kế (mỗi ~RETRY_MS) chắc chắn xử lý được, khỏi lỡ một nhịp
+      idleTask().sleep = RETRY_MS;
+    } catch (e) {}
   }
   g.__fontatlasSend = send;
-  g.__fontatlasRetry = function (id) {
-    try {
-      var job = g.__fontatlasJobs[id]; if (!job) return;
-      delete g.__fontatlasJobs[id];
+  g.__fontatlasIdle = function () {
+    var now = new Date().getTime(), any = false, ids = [], id;
+    for (id in g.__fontatlasJobs) ids.push(id);
+    for (var i = 0; i < ids.length; i++) {
+      var job = g.__fontatlasJobs[ids[i]];
+      if (job.due > now) { any = true; continue; }
+      delete g.__fontatlasJobs[ids[i]];
       g.__fontatlasSend(job.body, job.n);
-    } catch (e) {}
+    }
+    for (id in g.__fontatlasJobs) any = true;
+    if (!any) { try { idleTask().sleep = 0; } catch (e) {} }
   };
 
   function onAfterOpen(ev) {

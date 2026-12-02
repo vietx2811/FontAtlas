@@ -1,4 +1,5 @@
-// Chạy FontAtlas_Startup.jsx trong vm với ExtendScript giả: afterOpen gửi ensure; busy/fetching/failed/chưa trả lời → hỏi lại tối đa 6 lần.
+// Chạy FontAtlas_Startup.jsx trong vm với ExtendScript giả: afterOpen gửi ensure; busy/fetching/failed/chưa trả lời → hỏi lại tối đa 6 lần
+// bằng app.idleTasks (InDesign 2027 không có app.scheduleTask; xem ghi chú trong script).
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
@@ -8,13 +9,17 @@ const SRC = fs.readFileSync(new URL("../script/FontAtlas_Startup.jsx", import.me
 const TOKEN = "a".repeat(64);
 
 function setup(replies) {
-  const posts = [], tasks = [], listeners = [];
+  const posts = [], listeners = [];
+  let clock = 1000;
+  const idle = { tasks: [] };
   let i = 0;
   class Document {}
   const doc = new Document();
   doc.name = "poster.indd";
   doc.fonts = { everyItem: () => ({ getElements: () => [{ status: "MISSING", postscriptName: "RobotoFAGF-Regular", fontFamily: "Roboto FAGF", fontStyleName: "Regular", name: "Roboto FAGF\tRegular" }] }) };
-  const app = { name: "Adobe InDesign 2027", activeDocument: doc, addEventListener: (n, f) => { listeners.push(f); return { remove() {} }; }, scheduleTask: (src, ms, rep) => tasks.push({ src, ms, rep }) };
+  const app = { name: "Adobe InDesign 2027", activeDocument: doc, addEventListener: (n, f) => { listeners.push(f); return { remove() {} }; }, idleTasks: Object.assign([], {
+    add(o) { const t = { name: o.name, sleep: o.sleep, handlers: [], addEventListener(_t, f) { this.handlers.push(f); } }; this.push(t); idle.tasks.push(t); return t; },
+  }) };
   function Socket() {
     let reply = "", conn = false;
     this.timeout = 0;
@@ -25,14 +30,25 @@ function setup(replies) {
     this.close = () => {};
   }
   function File(p) { return { exists: true, encoding: "", open() {}, close() {}, read: () => `{"port": 4567, "token": "${TOKEN}"}` }; }
-  const ctx = { app, Socket, File, $: { global: undefined, sleep() {} }, FontStatus: { INSTALLED: "INSTALLED" }, unescape, encodeURIComponent, Date, parseInt };
+  const FakeDate = function () { return { getTime: () => clock }; };
+  const ctx = { app, Socket, File, $: { global: undefined, sleep() { clock += 30; } }, FontStatus: { INSTALLED: "INSTALLED" }, IdleEvent: { ON_IDLE: "onIdle" }, unescape, encodeURIComponent, Date: FakeDate, parseInt };
   vm.createContext(ctx);
   ctx.$.global = vm.runInContext("globalThis", ctx);
   vm.runInContext(SRC.replace(/^#targetengine.*$/m, "").replace("@VERSION@", "1").replace("@BROKER_JSON_PATH@", '"/x/broker.json"'), ctx);
   const open = () => listeners[0]({ parent: doc });
-  // chạy các việc đã hẹn (như InDesign làm sau RETRY_MS)
-  const runTasks = () => { let ran = 0; while (tasks.length) { const t = tasks.shift(); assert.equal(t.ms, 5000); assert.equal(t.rep, false); vm.runInContext(t.src, ctx); ran++; } return ran; };
-  return { posts, tasks, open, runTasks };
+  // mô phỏng InDesign: mỗi `sleep` ms rảnh thì phát sự kiện idle, cho tới khi sleep = 0. Trả số lần idle đã phát.
+  const runTasks = () => {
+    let ran = 0;
+    for (let guard = 0; guard < 100; guard++) {
+      const t = idle.tasks[0];
+      if (!t || !t.sleep) break;
+      assert.equal(t.sleep, 5000);
+      clock += t.sleep; ran++;
+      t.handlers.forEach((h) => h({}));
+    }
+    return ran;
+  };
+  return { posts, idle, open, runTasks };
 }
 const http = (results) => `HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({ ok: true, results })}`;
 const st = (s) => http([{ name: "RobotoFAGF-Regular", status: s }]);
@@ -42,7 +58,7 @@ test("trả activated: không hỏi lại", () => {
   t.open();
   assert.equal(t.posts.length, 1);
   assert.match(t.posts[0], /"family":"Roboto FAGF"/);
-  assert.equal(t.tasks.length, 0);
+  assert.equal((t.idle.tasks[0]?.sleep ? 1 : 0), 0);
 });
 
 for (const s of ["fetching", "busy", "not_downloaded", "failed"]) {
@@ -74,11 +90,11 @@ test("Font Atlas chưa trả lời (đang khởi động): hỏi lại như busy
 test("missing thật (không có trên Google): không hỏi lại", () => {
   const t = setup([st("missing")]);
   t.open();
-  assert.equal(t.tasks.length, 0);
+  assert.equal((t.idle.tasks[0]?.sleep ? 1 : 0), 0);
 });
 
 test("mỗi lần mở chỉ hẹn một việc hỏi lại", () => {
   const t = setup([st("fetching")]);
   t.open();
-  assert.equal(t.tasks.length, 1);
+  assert.equal((t.idle.tasks[0]?.sleep ? 1 : 0), 1);
 });
