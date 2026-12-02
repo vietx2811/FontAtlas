@@ -8,6 +8,39 @@ use rusqlite::{OptionalExtension, params};
 use crate::error::StoreError;
 use crate::open::{Store, now_ms};
 use crate::user::{Source, SourceKind};
+use serde::Serialize;
+
+/// Số lần thử tối đa của một mục trong hàng đợi trước khi thành `failed`.
+pub const QUEUE_MAX_TRIES: i64 = 3;
+
+/// Mục đã nhận từ hàng đợi để chép.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueueItem {
+    pub hash: [u8; 32],
+    pub src_path: PathBuf,
+    pub family: String,
+    pub bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueueStats {
+    pub pending: u32,
+    pub copying: u32,
+    pub failed: u32,
+    pub bytes_pending: u64,
+}
+
+/// Kết quả xếp hàng: `needs_confirm_bytes` có giá trị = vượt trần, CHƯA xếp gì.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EnqueueReport {
+    pub queued: u32,
+    pub already: u32,
+    /// Không có bản chép được (chỉ còn bản cloud chưa tải, mất, hoặc của Adobe CC).
+    pub unavailable: u32,
+    pub bytes: u64,
+    pub needs_confirm_bytes: Option<u64>,
+}
 
 impl Store {
     /// Nguồn Thư viện (nếu đã tạo). Luôn tối đa một; nếu dữ liệu cũ có nhiều, lấy nguồn có id nhỏ nhất.
@@ -94,5 +127,116 @@ impl Store {
     pub fn set_font_revision(&mut self, hash: &[u8; 32], revision: f64) -> Result<(), StoreError> {
         self.conn.execute("UPDATE main.files SET font_revision=?2 WHERE hash=?1", params![&hash[..], revision])?;
         Ok(())
+    }
+
+    /// Xếp các font (theo hash) vào hàng đợi sao chép vào Thư viện. Bỏ qua hash đã có bản Thư viện (`already`); không có nguồn đọc được
+    /// (cloud chưa tải, mất, Adobe CC) → `unavailable`. Hash đã nằm trong hàng đợi: `failed` được đặt lại `pending` (thử lại có chủ ý), còn lại giữ.
+    /// Tổng dung lượng mới > `confirm_over` → không xếp gì, trả `needs_confirm_bytes`. Idempotent.
+    pub fn library_enqueue(&mut self, hashes: &[[u8; 32]], confirm_over: Option<u64>) -> Result<EnqueueReport, StoreError> {
+        let mut rep = EnqueueReport::default();
+        let mut plan: Vec<([u8; 32], String, String, u64)> = Vec::new();
+        for h in hashes {
+            if self.library_location(h)?.is_some() {
+                rep.already += 1;
+                continue;
+            }
+            let Some(t) = self.file_target(h)? else {
+                rep.unavailable += 1;
+                continue;
+            };
+            let size: i64 = self.conn.query_row("SELECT size FROM main.files WHERE hash=?1", [&h[..]], |r| r.get(0))?;
+            let cloud_only = |p: &Path| -> bool {
+                self.conn.query_row("SELECT cloud_only FROM main.file_locations WHERE path=?1", [p.to_string_lossy()], |r| r.get::<_, i64>(0)).unwrap_or(1) != 0
+            };
+            let Some(src) = t.locations.iter().find(|l| !l.missing && !l.in_library && !crate::rescan::is_adobe_cc_path(&l.path) && !cloud_only(&l.path)) else {
+                rep.unavailable += 1;
+                continue;
+            };
+            let family: String = self
+                .conn
+                .query_row("SELECT family_name FROM main.faces f JOIN main.files fi ON fi.file_id=f.file_id WHERE fi.hash=?1 ORDER BY f.face_index LIMIT 1", [&h[..]], |r| r.get(0))
+                .optional()?
+                .unwrap_or_default();
+            plan.push((*h, src.path.to_string_lossy().into_owned(), family, size.max(0) as u64));
+        }
+        let new_bytes: u64 = plan.iter().map(|p| p.3).sum();
+        if let Some(limit) = confirm_over
+            && new_bytes > limit
+        {
+            rep.needs_confirm_bytes = Some(new_bytes);
+            return Ok(rep);
+        }
+        let now = now_ms();
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        for (h, src, family, bytes) in plan {
+            let n = tx.execute(
+                "INSERT INTO u.library_queue(hash,src_path,family,bytes,state,tries,created_at) VALUES (?1,?2,?3,?4,'pending',0,?5)
+                 ON CONFLICT(hash) DO UPDATE SET state='pending', tries=0, error=NULL, src_path=excluded.src_path WHERE state='failed'",
+                params![&h[..], src, family, bytes as i64, now],
+            )?;
+            if n > 0 {
+                rep.queued += 1;
+                rep.bytes += bytes;
+            } else {
+                rep.already += 1;
+            }
+        }
+        tx.commit()?;
+        Ok(rep)
+    }
+
+    /// Nhận tối đa `n` mục `pending` (cũ nhất trước) và đặt `copying`.
+    pub fn library_queue_take(&mut self, n: usize) -> Result<Vec<QueueItem>, StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let items: Vec<QueueItem> = {
+            let mut st = tx.prepare("SELECT hash, src_path, family, bytes FROM u.library_queue WHERE state='pending' ORDER BY created_at, hash LIMIT ?1")?;
+            let rows = st.query_map([n as i64], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?)))?;
+            let mut v = Vec::new();
+            for row in rows {
+                let (h, p, f, b) = row?;
+                let hash: [u8; 32] = h.try_into().map_err(|_| StoreError::BadHash("hàng đợi".into()))?;
+                v.push(QueueItem { hash, src_path: PathBuf::from(p), family: f, bytes: b.max(0) as u64 });
+            }
+            v
+        };
+        for it in &items {
+            tx.execute("UPDATE u.library_queue SET state='copying' WHERE hash=?1", [&it.hash[..]])?;
+        }
+        tx.commit()?;
+        Ok(items)
+    }
+
+    /// Chép xong: bỏ khỏi hàng đợi.
+    pub fn library_queue_done(&mut self, hash: &[u8; 32]) -> Result<(), StoreError> {
+        self.conn.execute("DELETE FROM u.library_queue WHERE hash=?1", [&hash[..]])?;
+        Ok(())
+    }
+
+    /// Chép lỗi: `retry` và còn lượt → `pending` (tăng `tries`), ngược lại `failed` kèm mã lỗi.
+    pub fn library_queue_fail(&mut self, hash: &[u8; 32], error: &str, retry: bool) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE u.library_queue SET tries=tries+1, error=?2, state=CASE WHEN ?3 AND tries+1 < ?4 THEN 'pending' ELSE 'failed' END WHERE hash=?1",
+            params![&hash[..], error, retry, QUEUE_MAX_TRIES],
+        )?;
+        Ok(())
+    }
+
+    /// Trả `copying` còn sót (app tắt giữa chừng) về `pending`. Trả số mục.
+    pub fn library_queue_reset_copying(&mut self) -> Result<usize, StoreError> {
+        Ok(self.conn.execute("UPDATE u.library_queue SET state='pending' WHERE state='copying'", [])?)
+    }
+
+    pub fn library_queue_stats(&self) -> Result<QueueStats, StoreError> {
+        Ok(self.conn.query_row(
+            "SELECT coalesce(sum(state='pending'),0), coalesce(sum(state='copying'),0), coalesce(sum(state='failed'),0),
+                    coalesce(sum(CASE WHEN state IN ('pending','copying') THEN bytes END),0) FROM u.library_queue",
+            [],
+            |r| Ok(QueueStats { pending: r.get(0)?, copying: r.get(1)?, failed: r.get(2)?, bytes_pending: r.get::<_, i64>(3)?.max(0) as u64 }),
+        )?)
+    }
+
+    /// Trạng thái mục theo hash: `Some("pending"|"copying"|"failed")` nếu đang trong hàng đợi.
+    pub fn library_queue_state(&self, hash: &[u8; 32]) -> Result<Option<String>, StoreError> {
+        Ok(self.conn.query_row("SELECT state FROM u.library_queue WHERE hash=?1", [&hash[..]], |r| r.get(0)).optional()?)
     }
 }

@@ -27,7 +27,7 @@ fn source_under_cloudstorage_reports_its_provider() {
     assert_eq!(a.cloud_provider.as_deref(), Some("one_drive"));
     assert_eq!(b.cloud_provider.as_deref(), Some("icloud"));
     assert_eq!(c.cloud_provider, None);
-    let listed = sources::list_sources(&st).unwrap();
+    let listed: Vec<_> = sources::list_sources(&st).unwrap().into_iter().filter(|s| s.kind != "library").collect();
     assert_eq!(listed.len(), 3);
     assert_eq!(listed.iter().filter(|s| s.cloud_provider.is_some()).count(), 2);
 }
@@ -117,9 +117,10 @@ fn switch_off_still_reads_an_ordinary_local_file() {
 fn source_dto_counts_faces_that_are_only_placeholders() {
     let d = tempfile::tempdir().unwrap();
     let (st, _hash, _path) = with_one_font(d.path());
-    assert_eq!(sources::list_sources(&st).unwrap()[0].cloud_only_count, 0);
+    let first = |st: &_| sources::list_sources(st).unwrap().into_iter().find(|s| s.kind != "library").unwrap();
+    assert_eq!(first(&st).cloud_only_count, 0);
     mark_cloud_only(&st);
-    let s = &sources::list_sources(&st).unwrap()[0];
+    let s = &first(&st);
     assert_eq!((s.cloud_only_count, s.face_count), (1, 1));
 }
 

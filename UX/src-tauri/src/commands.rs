@@ -18,6 +18,7 @@ use crate::dto::events::{ActivationEvent, BootEvent, EmbedEvent, ModelEvent, Sca
 use crate::dto::tasks::{TaskEvent, TaskListDto};
 use crate::dto::langs::*;
 use crate::dto::library::*;
+use crate::dto::library_home::{LibraryEnqueueDto, LibraryQueueDto, LibraryStatusDto};
 use crate::dto::model::*;
 use crate::dto::organized::*;
 use crate::dto::preview::*;
@@ -30,7 +31,7 @@ use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPrev
 use crate::services::{
     ai_connect, gf, online,
     app_sets,
-    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, model, onboarding, pairs,
+    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_copy, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
 };
@@ -263,6 +264,9 @@ macro_rules! command_list {
             async gf_undo_remove(undo_token: String) -> Result<(), CmdError>;
             async gf_updates_list() -> Result<Vec<GfUpdateDto>, CmdError>;
             async gf_update(family: String) -> Result<String, CmdError>;
+            async library_status() -> Result<LibraryStatusDto, CmdError>;
+            async library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> Result<LibraryEnqueueDto, CmdError>;
+            async library_queue_resume() -> Result<LibraryQueueDto, CmdError>;
             async gf_managed_folder() -> Result<GfFolderDto, CmdError>;
             async gf_managed_folder_change(new_path: String, move_existing: bool) -> Result<String, CmdError>;
             async adobe_fonts_list() -> Result<Vec<AdobeFamilyDto>, CmdError>;
@@ -451,6 +455,9 @@ cmd!(gf_remove_download(family: String) -> GfRemoveDto => |s| gf::remove_downloa
 cmd!(gf_undo_remove(undo_token: String) -> () => |s| gf::undo_remove(s, &undo_token).map_err(CmdError::from));
 cmd!(gf_updates_list() -> Vec<GfUpdateDto> => |s| gf::updates_list(s).map_err(CmdError::from));
 cmd!(gf_update(family: String) -> String => |s| gf::update_family(s, &family).map_err(CmdError::from));
+cmd!(library_status() -> LibraryStatusDto => |s| library_copy::status(s));
+cmd!(library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> LibraryEnqueueDto => |s| library_copy::queue_faces(s, &faces, confirmed));
+cmd!(library_queue_resume() -> LibraryQueueDto => |s| library_copy::resume(s));
 cmd!(gf_managed_folder() -> GfFolderDto => |s| Ok(gf::managed_folder(s)));
 cmd!(gf_managed_folder_change(new_path: String, move_existing: bool) -> String => |s| gf::managed_folder_change(s, &new_path, move_existing).map_err(CmdError::from));
 cmd!(adobe_fonts_list() -> Vec<AdobeFamilyDto> => |s| Ok(gf::adobe_list(s)));
