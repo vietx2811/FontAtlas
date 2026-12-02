@@ -325,7 +325,7 @@
         rec = await inv('gf_auto_recent', {});
         await log('q9-note-L2b', true, { secondEnsure: e1b.status, fetchedAfterSecondEnsure: rec.some(x => x.family === 'Playfair Display FAGF') });
       }
-      A('L2-làm-mới-lười-rồi-tải-+-bật-(tự-động-hoặc-sau-lần-hỏi-lại)', rec.some(x => x.family === 'Playfair Display FAGF') && st1.available, { autoContinued, st1 });
+      A('L2-làm-mới-lười-rồi-TỰ-tải-+-bật-(không-cần-hỏi-lại)', autoContinued && st1.available, { autoContinued, st1 });
       await log('q9-note-L2', true, { tựTiếpTụcSauLàmMớiLười: autoContinued, ghiChú: 'false = phải hỏi lại (ensure lần 2) mới tải' });
       const lg = await sh('mocklog', {});
       A('L3-danh-mục-lấy-đúng-1-lần,-chỉ-loopback', lg.paths.filter(p => p === '/release/gf-catalog.json.gz').length === 1 && lg.paths.every(p => /^\/(release|raw)\//.test(p)), lg.paths);
@@ -343,7 +343,7 @@
       const pj2 = job(() => inv('gf_download', { family: 'Open Sans FAGF', activate: false, auto: false }), 60000);
       await sleep(1500); const f0 = await inv('gf_managed_folder', {}); let eb = null;
       try { await inv('gf_managed_folder_change', { newPath: (await sh('fsinfo', { dir: 'managed' })).qdir + '/busy-target', moveExisting: true }); } catch (e) { eb = E(e); }
-      A('B1-đổi-thư-mục-khi-đang-tải-bị-từ-chối', !!eb, eb);
+      A('B1-đổi-thư-mục-khi-đang-tải-→-mã-busy', !!eb && /busy/i.test(eb), eb);
       await log('q9-note-B1', true, { dạngLỗi: eb, thấyBusy: /busy/i.test(eb || '') });
       A('B2-thư-mục-không-đổi', (await inv('gf_managed_folder', {})).path === f0.path, f0.path);
       await inv('gf_cancel_download', { family: 'Open Sans FAGF' }); await pj2; await sh('mock', { reset: true });
