@@ -24,7 +24,7 @@ class Run:
     def __init__(self, a):
         self.a = a; self.q = os.path.abspath(a.q); os.makedirs(self.q, exist_ok=True); os.makedirs(a.shots, exist_ok=True)
         self.fx = os.path.join(self.q, "fx"); self.px = "a"; self.data = None; self.lib = None; self.app = None; self.results = []
-        self.mnt = None; self.d5 = None; self.killed = False; self.extra = 0; self.dir_for = {1: "data1", 2: "data2", 3: "data2", 4: "data1", 5: "data5"}
+        self.mnt = None; self.d5 = None; self.killed = False; self.extra = 0; self.dir_for = {1: "data1", 2: "data2", 3: "data2", 4: "data1", 5: "data5", 6: "data6", 7: "data6", 8: "data8", 9: "data8", 10: "data10", 11: "data11"}; self.disks = []
 
     def lock(self):
         for _ in range(900):
@@ -60,7 +60,7 @@ class Run:
 
     def invariants(self, d):
         import fixtures
-        lib = self.lib_path(d.get("lib", "cur")); db = os.path.join(self.data, "library.db")
+        lib = d["path"] if d.get("lib") == "abs" else self.lib_path(d.get("lib", "cur")); db = os.path.join(self.data, "library.db")
         a = [sys.executable, os.path.join(LQ, "check_library.py"), "--library", lib, "--db", db, "--real-trash-snap", os.path.join(self.q, "trash.json"), "--adobe-marker", os.path.join(self.fx, "adobe")]
         if os.path.exists(os.path.join(self.q, "snap-watched-a.json")): a += ["--watched", os.path.join(self.fx, "watched-a"), "--snap", os.path.join(self.q, "snap-watched-a.json")]
         if d.get("allow_empty"): a += ["--allow-missing-db-rows"]
@@ -76,7 +76,7 @@ class Run:
         if o == "boot":
             man = json.load(open(os.path.join(self.fx, "manifest.json")))
             first = sorted(os.listdir(os.path.join(self.fx, "adobe/Adobe/CoreSync/plugins/livetype/.r")))[0]
-            return {"lib": os.path.realpath(self.lib) if os.path.exists(self.lib) else self.lib, "fx": self.fx, "q": self.q, "mnt": self.mnt, "adobeFirst": first}
+            return {"lib": os.path.realpath(self.lib) if os.path.exists(self.lib) else self.lib, "home": os.path.join(self.q, "home"), "fx": self.fx, "q": self.q, "mnt": self.mnt, "adobeFirst": first}
         if o == "invariants": return self.invariants(d)
         if o == "add_fonts":
             self.extra += 1; n = d["count"]; made = []
@@ -84,6 +84,27 @@ class Run:
                 base = fixtures.BASE[(self.extra * 7 + i) % len(fixtures.BASE)]
                 made.append(fixtures.make_font(os.path.join(self.fx, d["dir"]), base, "FALBX%02d%d" % (self.extra, i)))
             return {"made": [os.path.basename(m) for m in made]}   # watched-a đổi có chủ ý: ảnh chụp I3 chụp lại sau mỗi lần thêm
+        if o == "attach_disk":
+            work = tempfile.mkdtemp(prefix="falb-disk-"); r = sh(["bash", os.path.join(LQ, "disk_image.sh"), "attach", work, str(d["mb"])]); mnt = r.stdout.strip()
+            if not mnt: return {"error": "không gắn được ảnh đĩa", "err": r.stderr[-200:]}
+            self.disks.append(work); st = os.statvfs(mnt); return {"mnt": os.path.realpath(mnt), "work": work, "freeMB": st.f_bavail * st.f_frsize // (1 << 20)}
+        if o == "detach_disk":
+            sh(["bash", os.path.join(LQ, "disk_image.sh"), "detach", d["work"]]); return {"ok": True}
+        if o == "flag":
+            c = self.db(); r = c.execute("select value from settings where key=?", (d["key"],)).fetchone(); c.close(); return {"set": bool(r)}
+        if o == "save": json.dump(d["value"], open(os.path.join(self.q, "kv-" + d["key"]), "w")); return {"ok": True}
+        if o == "load": return {"value": json.load(open(os.path.join(self.q, "kv-" + d["key"])))}
+        if o == "backup_content":
+            p = os.path.join(self.data, "Backups"); fl = files_under(p)
+            return {"hasDb": any(f.endswith(".db") or "user" in os.path.basename(f) for f in fl), "fontFiles": sum(1 for f in fl if f.lower().endswith((".ttf", ".otf", ".ttc", ".woff", ".woff2"))), "n": len(fl)}
+        if o == "inodes":
+            fl = files_under(d["dir"]); return {"n": len(fl), "sig": hashlib.sha1("".join(sorted(str(os.stat(f).st_ino) for f in fl)).encode()).hexdigest()}
+        if o == "realpath": return {"path": os.path.realpath(d["path"])}
+        if o == "tiers":
+            base = d["dir"]; md = 0
+            for f in files_under(base):
+                if f.lower().endswith((".ttf", ".otf")): md = max(md, len(os.path.relpath(f, base).split(os.sep)) - 1)
+            return {"maxDepth": md}
         if o == "has_family": return {"has": os.path.isdir(os.path.join(self.lib_path(), d["name"]))}
         if o == "prep_ro":
             ro = os.path.join(self.q, "ro"); os.makedirs(ro, exist_ok=True); os.chmod(ro, 0o555); return {"ok": True}
@@ -111,8 +132,8 @@ class Run:
 
     def phase(self, ph):
         import fixtures
-        self.px = "abcde"[ph - 1]; self.data = os.path.join(self.q, self.dir_for[ph]); os.makedirs(self.data, exist_ok=True); self.killed = False
-        self.lib = os.path.join(self.q, "lib1" if ph in (1, 4) else "lib2" if ph in (2, 3) else "lib5")
+        self.px = "abcdefghijk"[ph - 1]; self.data = os.path.join(self.q, self.dir_for[ph]); os.makedirs(self.data, exist_ok=True); self.killed = False
+        self.lib = os.path.join(self.q, {1: "lib1", 4: "lib1", 2: "lib2", 3: "lib2", 5: "lib5", 6: "lib6", 7: "lib6", 8: "lib8", 9: "lib8", 10: "lib10", 11: "lib11"}[ph])
         if ph == 4: self.lib = os.path.join(self.q, "lib1")
         if ph == 5:
             work = self.d5 = tempfile.mkdtemp(prefix="falb-d5-")   # hdiutil không gắn được ảnh có mount point trên ổ ngoài (Permission denied): dùng thư mục tạm hệ thống
@@ -123,7 +144,9 @@ class Run:
         script = os.path.join(self.q, "qa_lb-p%d.js" % ph); open(script, "w").write(js)
         if sh(["node", "--check", script]).returncode: sys.exit("lỗi cú pháp qa_lb.js")
         if not os.path.exists(os.path.join(self.q, "snap-watched-a.json")) or ph == 1: self.resnap()
+        home = os.path.join(self.q, "home"); os.makedirs(home, exist_ok=True)
         env = dict(os.environ, FONTATLAS_DATA_DIR=self.data, FONTATLAS_LIBRARY_DIR=self.lib, FONTATLAS_QA_SCRIPT=script, FONTATLAS_NET_LOCALONLY="1")
+        if ph == 4: env["HOME"] = home   # F4: cảnh báo cloud kiểu cũ dựa vào $HOME; HOME giả trong thư mục chạy, không chạm nhà thật
         log = open(os.path.join(self.q, "app-p%d.log" % ph), "w")
         self.app = subprocess.Popen([self.a.app], env=env, stdout=log, stderr=subprocess.STDOUT)
         done, t0, status = set(), time.time(), "timeout"
@@ -155,6 +178,12 @@ class Run:
             try: self.app.wait(timeout=20)
             except subprocess.TimeoutExpired: self.app.kill()
         if ph == 5: sh(["bash", os.path.join(LQ, "disk_image.sh"), "detach", self.d5])
+        if ph == 6: self.seed_loose()
+
+    def seed_loose(self):
+        """Dữ liệu trước-migration: nguồn thư mục fx/loose đổi sang kind='loose', xoá cờ đã-migrate (app đã tắt)."""
+        c = self.db(False); c.execute("update sources set kind='loose' where path like ?", ("%/fx/loose",)); c.execute("delete from settings where key='library_loose_migrated'"); c.commit()
+        self.loose_rows = c.execute("select count(*) from sources where kind='loose'").fetchone()[0]; c.close()
 
     def report(self):
         ok = bad = 0; lines = []
@@ -189,6 +218,7 @@ def main():
         return 1 if r.report() else 0
     finally:
         if r.app and r.app.poll() is None: r.app.terminate()
+        for w in r.disks: sh(["bash", os.path.join(LQ, "disk_image.sh"), "detach", w])
         getattr(r, "d5", None) and sh(["bash", os.path.join(LQ, "disk_image.sh"), "detach", r.d5])
         r.unlock()
 

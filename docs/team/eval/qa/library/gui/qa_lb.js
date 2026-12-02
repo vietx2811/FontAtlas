@@ -100,7 +100,7 @@
       A('1g-thả-lại-cùng-file-đã-có-trong-Library', imp2.queued === 0 && imp2.alreadyInLibrary === 4, imp2);
       const junk = (await sh('listdir', { dir: 'junk' })).files;
       const imp3 = await inv('library_import_files', { paths: junk }).catch(e => ({ err: E(e) }));
-      A('3e-thả-file-rác-không-chép', (imp3.queued ?? 0) === 0, imp3);
+      A('3e-thả-file-rác-không-chép-và-báo-skipped', (imp3.queued ?? 0) === 0 && (imp3.skipped || []).length >= 2, imp3);
       A('3e-Library-không-có-họ-Unknown-(file-hỏng)', !(await sh('has_family', { name: 'Unknown' })).has, await sh('has_family', { name: 'Unknown' }));
 
       // ── LB-2: ghim khi yêu thích / bật
@@ -173,6 +173,10 @@
       const warn = await inv('library_check_location', { path: bj.q + '/Library/Mobile Documents/com~apple~CloudDocs/Library' });
       await log('q9-note-6c-cảnh-báo-cloud', true, warn);
       A('6c-đường-dẫn-giả-iCloud-có-cảnh-báo', !!warn.cloudWarning, warn);
+      for (const [d, want] of [['Dropbox', 'dropbox'], ['OneDrive-CongTy', 'onedrive'], ['Google Drive', 'google_drive'], ['iCloud Drive', 'icloud'], ['Dropboxy', 'dropbox'], ['Fonts', null]]) {
+        const w = await inv('library_check_location', { path: bj.home + '/' + d + '/Library-QA' });
+        A('6c-F4-cảnh-báo-kiểu-cũ-~/' + d, w.cloudWarning === want, w);
+      }
       const before = await sh('lib_sig', {});
       const tid = await inv('library_move', { newPath: bj.q + '/Thư viện mới có dấu cách' });
       await sleep(400); await wait(async () => (await status()).path.endsWith('Thư viện mới có dấu cách'), 120000, 400);
@@ -202,6 +206,112 @@
       await inv('activation_deactivate_all', { onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) }).catch(() => null);
       const mv = await inv('library_move', { newPath: bj.q + '/lib-to-move-fail' }).then(() => ({ ok: true })).catch(e => ({ err: E(e) }));
       await log('q9-note-7d-move-khi-đĩa-gần-đầy', true, mv);
+      await log('q9-done', true, null);
+    }
+    if (PH === 6) {   // gieo font lẻ cho migration: nguồn thư mục `loose`, driver đổi kind sang 'loose' sau pha
+      const s = await addSource(bj.fx + '/loose');
+      A('5a-gieo-4-font-lẻ', (await faces(s.id)).length === 4, (await faces(s.id)).length);
+      A('5a-trước-migration-Library-trống', (await status()).fontCount === 0, (await status()).fontCount);
+      await log('q9-done', true, null);
+    }
+    if (PH === 7) {   // sau khi driver đổi kind='loose' và xoá cờ: mở lại → migration chạy một lần
+      const ok = await wait(async () => (await status()).fontCount >= 4, 90000, 500);
+      A('5a-font-lẻ-được-chép-vào-Library', !!ok, await status());
+      await drain();
+      const v = await inv_(); A('5a-I1–I6-sạch', v.rc === 0, v);
+      const o = await sh('listdir', { dir: 'loose' });
+      A('5a-bản-gốc-nguyên-vẹn', (o.files || []).length === 4, o.files?.length);
+      const before = (await status()).fontCount;
+      await sleep(3000);
+      A('5a-không-chép-lại-sau-đó', (await status()).fontCount === before, { before, now: (await status()).fontCount });
+      await sh('flag', { key: 'library_loose_migrated' });
+      await log('q9-done', true, null);
+    }
+    if (PH === 8) {   // sao lưu + khôi phục
+      const s = await addSource(bj.fx + '/watched-b');
+      const f = await faces(s.id);
+      await inv('set_favorite', { face: keyOf(f[0]), on: true }); await inv('set_favorite', { face: keyOf(f[1]), on: true });
+      await sleep(1500); await drain();
+      const b = await inv('backup_now', {});
+      const st = await inv('backup_status', {});
+      A('10a-tạo-bản-sao-lưu', !!b.id && st.backups.some(x => x.id === b.id), { b, n: st.backups.length });
+      const fsig = await sh('backup_content', { id: b.id });
+      A('10a-bản-sao-lưu-có-DB-và-không-chứa-font', fsig.hasDb && fsig.fontFiles === 0, fsig);
+      await inv('set_favorite', { face: keyOf(f[0]), on: false });
+      const favNow = ((await inv('query_faces', { q: mkq([s.id], { favoritesOnly: true }) })).items || []).length;
+      A('10b-trước-khôi-phục-còn-1-yêu-thích', favNow === 1, favNow);
+      const r = await inv('backup_restore', { id: b.id, remap: null });
+      A('10b-yêu-cầu-khởi-động-lại', r.restartRequired === true && !!r.safetyId, r);
+      await sh('save', { key: 'lib_count_8', value: (await status()).fontCount });
+      await log('q9-done', true, null);
+    }
+    if (PH === 9) {   // sau khôi phục
+      const srcs = await sources(); const wb = srcs.find(x => (x.path || '').endsWith('/watched-b'));
+      const fav = ((await inv('query_faces', { q: mkq([wb.id], { favoritesOnly: true }) })).items || []).length;
+      A('10b-sau-khôi-phục-2-yêu-thích-trở-lại', fav === 2, fav);
+      A('10b-nguồn-Library-vẫn-một', srcs.filter(x => x.kind === 'library').length === 1, srcs.map(x => x.kind));
+      const was = await sh('load', { key: 'lib_count_8' });
+      A('10b-font-Library-còn-nguyên', (await status()).fontCount >= Number(was.value || 0), { was: was.value, now: (await status()).fontCount });
+      const v = await inv_(); A('10b-I1–I6-sạch', v.rc === 0, v);
+      const st = await inv('backup_status', {});
+      A('10b-bản-an-toàn-trước-khôi-phục-có-trong-danh-sách', st.backups.length >= 2, st.backups.map(x => x.kind));
+      await log('q9-done', true, null);
+    }
+    if (PH === 10) {   // adopt Organized
+      const loose = await addSource(bj.fx + '/loose');
+      const pre0 = await inv('library_adopt_preview', {});
+      A('11a-chưa-cấu-hình-Organized-không-nhận', pre0.available === false, pre0);
+      const org = await inv('organized_create', { path: bj.q + '/org' });
+      A('11a-Organized-tạo-xong', org.configured === true, org);
+      const res = await inv('organized_import', { scope: { sourceIds: [loose.id], downloadFirst: false }, onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) });
+      A('11a-Organized-có-4-file', res.copied === 4, res);
+      const pre = await inv('library_adopt_preview', {});
+      await log('q9-note-11a-xem-trước', true, pre);
+      A('11a-xem-trước-nhận-được', pre.available === true && pre.files === 4, pre);
+      const before = await sh('inodes', { dir: bj.q + '/org/Library' });
+      const r = await inv('library_adopt_organized', {});
+      A('11a-nhận-4-file-không-lỗi', r.moved === 4 && r.failed === 0, r);
+      const st2 = await status();
+      A('11a-Library-giờ-là-thư-mục-Organized', st2.path === (await sh('realpath', { path: bj.q + '/org/Library' })).path, st2.path);
+      const tiers = await sh('tiers', { dir: st2.path });
+      A('11a-bỏ-tầng-class-<Họ>/<file>', tiers.maxDepth === 2, tiers);
+      const after = await sh('inodes', { dir: st2.path });
+      A('11a-không-chép-lại-(inode-giữ-nguyên)', before.sig === after.sig, { before: before.n, after: after.n });
+      const v = await inv_(); A('11a-I1–I6-sạch', v.rc === 0, v);
+      const u = await inv('organized_resort_undo', { batchId: r.batchId });
+      const tiers2 = await sh('tiers', { dir: st2.path });
+      A('11a-hoàn-tác-trả-lại-tầng-class', (u.moved ?? u.restored ?? 0) >= 0 && tiers2.maxDepth === 3, { u, tiers2 });
+      await log('q9-done', true, null);
+    }
+    if (PH === 11) {   // chuyển Library khác ổ khi có font bật
+      const sW = await addSource(bj.fx + '/watched-a'); await inv('library_sync', { sourceId: sW.id }); await sleep(500); await drain();
+      const fa = await faces(sW.id);
+      await inv('activation_activate', { faces: fa.slice(0, 3).map(keyOf), scope: 'session', proceed: true, onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) });
+      await sleep(1500);
+      const act0 = (await inv('activation_state', {})).filter(x => x.state === 'active').length;
+      const ct0 = await sh('coretext', {});
+      await log('q9-note-13-trước', true, { act0, ct0 });
+      const small = await sh('attach_disk', { mb: 64 });
+      const rej = await inv('library_move', { newPath: small.mnt + '/Lib' }).then(() => ({ ok: true })).catch(e => ({ err: E(e) }));
+      await sleep(1500); await wait(async () => (await tasks()).filter(t => /move/i.test(t.key ?? '')).length === 0, 30000, 300);
+      const st1 = await status();
+      A('13b-đích-<-1GB-trống-bị-từ-chối-hoặc-dừng-sạch', !!rej.err || st1.path === bj.lib, { rej, path: st1.path });
+      A('13b-Library-cũ-nguyên-vẹn-và-I1–I6-sạch', (await inv_()).rc === 0 && st1.fontCount >= 10, st1.fontCount);
+      A('13b-không-file-dở-ở-đích', (await sh('listdir_abs', { path: small.mnt })).n === 0, await sh('listdir_abs', { path: small.mnt }));
+      await sh('detach_disk', { work: small.work });
+      const big = await sh('attach_disk', { mb: 3072 });
+      A('13a-ảnh-đĩa-3GB-có-chỗ', big.freeMB > 1100, big);
+      const tid = await inv('library_move', { newPath: big.mnt + '/Library' });
+      const moved = await wait(async () => (await status()).path.startsWith(big.mnt), 180000, 500); await drain();
+      A('13a-chuyển-khác-ổ-xong', !!moved, await status());
+      const act1 = (await inv('activation_state', {})).filter(x => x.state === 'active').length;
+      A('13a-font-đang-bật-vẫn-bật', act1 === act0 && act0 >= 3, { act0, act1 });
+      const ct1 = await sh('coretext', { dir: big.mnt + '/Library' });
+      A('13a-CoreText-thấy-font-ở-đường-dẫn-mới', ct1.count >= 3, ct1);
+      A('13a-chỗ-cũ-trống', (await sh('listdir_abs', { path: bj.lib })).n === 0, await sh('listdir_abs', { path: bj.lib }));
+      const v = await sh('invariants', { lib: 'abs', path: big.mnt + '/Library' }); A('13a-I1–I6-ở-chỗ-mới', v.rc === 0, v);
+      await inv('activation_deactivate_all', { onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) }).catch(() => null);
+      await sh('detach_disk', { work: big.work });
       await log('q9-done', true, null);
     }
   } catch (e) { await log('q9-error', false, E(e)); }
