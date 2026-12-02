@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use fontatlas_store::{FileImportOutcome, SourceKind, walk_fonts};
 
-use crate::dto::library_home::{LibraryImportDto, LibraryLocationCheckDto, LibraryStatusDto, LibrarySyncPreviewDto};
+use crate::dto::library_home::{LibraryImportDto, LibraryLocationCheckDto, LibrarySkippedDto, LibraryStatusDto, LibrarySyncPreviewDto};
 use crate::error::CmdError;
 use crate::services::{library_copy, library_home};
 use crate::state::AppState;
@@ -16,13 +16,33 @@ fn autosync_key(id: i64) -> String {
 }
 
 pub fn cloud_warning(p: &Path) -> Option<String> {
+    cloud_warning_with(p, std::env::var_os("HOME").map(PathBuf::from).as_deref())
+}
+
+/// Như `cloud_warning`, với thư mục nhà tường minh (kiểm được trong test). Nhận File Provider chuẩn (`…/Library/CloudStorage`,
+/// `…/Mobile Documents`) và các thư mục đồng bộ kiểu cũ ngay dưới thư mục nhà: `~/Dropbox*`, `~/OneDrive*`, `~/Google Drive*`,
+/// `~/iCloud Drive*` (kể cả `iCloud Drive (Archive)`).
+pub fn cloud_warning_with(p: &Path, home: Option<&Path>) -> Option<String> {
     use fontatlas_store::CloudProvider::*;
-    match fontatlas_store::cloud_provider_of(p)? {
-        ICloud => Some("icloud".into()),
-        GoogleDrive => Some("google_drive".into()),
-        Dropbox => Some("dropbox".into()),
-        OneDrive => Some("onedrive".into()),
-        Box | Other => None,
+    match fontatlas_store::cloud_provider_of(p) {
+        Some(ICloud) => return Some("icloud".into()),
+        Some(GoogleDrive) => return Some("google_drive".into()),
+        Some(Dropbox) => return Some("dropbox".into()),
+        Some(OneDrive) => return Some("onedrive".into()),
+        Some(Box | Other) | None => {}
+    }
+    let first = p.strip_prefix(home?).ok()?.components().next()?.as_os_str().to_string_lossy().to_lowercase();
+    let starts = |pre: &str| first.starts_with(pre);
+    if starts("dropbox") {
+        Some("dropbox".into())
+    } else if starts("onedrive") {
+        Some("onedrive".into())
+    } else if starts("google drive") || starts("googledrive") || starts("google-drive") {
+        Some("google_drive".into())
+    } else if starts("icloud drive") || starts("icloud") {
+        Some("icloud".into())
+    } else {
+        None
     }
 }
 
@@ -136,11 +156,13 @@ pub fn install_auto_sync(state: &Arc<AppState>) {
 /// Thả file font rời: lập chỉ mục từ bản gốc (hiện ngay trong lưới, "đang chép"), xếp chép vào Library; bản gốc không đụng.
 pub fn import_files(state: &Arc<AppState>, paths: &[String]) -> Result<LibraryImportDto, CmdError> {
     let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).filter(|p| p.is_absolute()).collect();
-    let (items, already) = index_for_copy(state, &paths)?;
+    let (items, already, skipped) = index_for_copy(state, &paths)?;
     let hashes: Vec<[u8; 32]> = items.iter().map(|(h, _)| *h).collect();
     let forget: Vec<([u8; 32], PathBuf)> = items.into_iter().filter_map(|(h, p)| p.map(|p| (h, p))).collect();
     let label = paths.first().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let mut out = LibraryImportDto { already_in_library: already, ..Default::default() };
+    let skipped: Vec<LibrarySkippedDto> =
+        skipped.into_iter().map(|(p, reason)| LibrarySkippedDto { name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), reason: reason.into() }).collect();
+    let mut out = LibraryImportDto { already_in_library: already, skipped: (!skipped.is_empty()).then_some(skipped), ..Default::default() };
     if !hashes.is_empty() {
         let r = library_copy::queue_origin_with(state, &hashes, "import", &label, true, &forget)?;
         out.queued = r.queued;
@@ -157,19 +179,44 @@ pub fn import_files(state: &Arc<AppState>, paths: &[String]) -> Result<LibraryIm
 /// (hash, đường dẫn đăng ký tạm cần bỏ sau khi chép).
 type Indexed = Vec<([u8; 32], Option<PathBuf>)>;
 
-fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Indexed, u32), CmdError> {
+fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Indexed, u32, Vec<(PathBuf, &'static str)>), CmdError> {
     if paths.is_empty() {
-        return Ok((vec![], 0));
+        return Ok((vec![], 0, vec![]));
     }
     let loose = state.with_user(|u| Ok(u.add_source(SourceKind::Loose, LOOSE_NAME, None)?))?;
     let outcomes = state.with_store(|s| Ok(s.import_files(loose, paths)?))?;
     let mut items: Indexed = Vec::new();
     let mut already = 0u32;
+    let mut skipped: Vec<(PathBuf, &'static str)> = Vec::new();
     for (p, o) in outcomes {
-        if !matches!(o, FileImportOutcome::Imported | FileImportOutcome::AlreadyKnown) {
-            continue;
+        match o {
+            FileImportOutcome::Imported | FileImportOutcome::AlreadyKnown => {}
+            FileImportOutcome::Missing => {
+                skipped.push((p.clone(), if p.exists() { "not_font" } else { "missing" }));
+                continue;
+            }
+            FileImportOutcome::Unreadable => {
+                skipped.push((p, "unreadable"));
+                continue;
+            }
+            FileImportOutcome::NotDownloaded => {
+                skipped.push((p, "cloud_not_downloaded"));
+                continue;
+            }
+            FileImportOutcome::AdobeManaged => {
+                skipped.push((p, "adobe_managed"));
+                continue;
+            }
         }
         let Some(h) = state.with_store(|s| Ok(s.hash_at_path(&p)?))? else { continue };
+        // đúng đuôi nhưng không nạp được (hỏng, rỗng, không phải font): không chép, bỏ đăng ký tạm vừa tạo
+        if !state.with_store(|s| Ok(s.file_has_faces(&h)?))? {
+            if o == FileImportOutcome::Imported {
+                let _ = state.with_store(|s| Ok(s.forget_loose_location(&p)?));
+            }
+            skipped.push((p, "invalid_font"));
+            continue;
+        }
         if state.with_store(|s| Ok(s.library_location(&h)?))?.is_some() {
             already += 1;
             if o == FileImportOutcome::Imported {
@@ -184,7 +231,7 @@ fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Indexed, 
     }
     let _ = crate::services::preview::bump_generation(state);
     crate::index_bundle::request_rebuild(state, crate::index_bundle::RebuildWhy::ScanIdle);
-    Ok((items, already))
+    Ok((items, already, skipped))
 }
 
 /// Thả thư mục "Chép vào Library" (không tạo nguồn theo dõi). Trả id việc ("" nếu không có font).
@@ -205,7 +252,7 @@ pub fn copy_folder(state: &Arc<AppState>, path: &str) -> Result<String, CmdError
     let lab = label.clone();
     let spawned = std::thread::Builder::new().name("library-copy-folder".into()).spawn(move || {
         for chunk in files.chunks(64) {
-            if let Ok((items, _)) = index_for_copy(&st, chunk)
+            if let Ok((items, _, _)) = index_for_copy(&st, chunk)
                 && !items.is_empty()
             {
                 let hashes: Vec<[u8; 32]> = items.iter().map(|(h, _)| *h).collect();

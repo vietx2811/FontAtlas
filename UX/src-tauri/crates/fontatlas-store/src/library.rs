@@ -173,7 +173,16 @@ impl Store {
                 rep.unavailable += 1;
                 continue;
             };
-            let size: i64 = self.conn.query_row("SELECT size FROM main.files WHERE hash=?1", [&h[..]], |r| r.get(0))?;
+            let (size, has_faces): (i64, bool) = self.conn.query_row(
+                "SELECT size, EXISTS (SELECT 1 FROM main.faces f WHERE f.file_id = main.files.file_id) FROM main.files WHERE hash=?1",
+                [&h[..]],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            // file không nạp được (hỏng, không phải font): không bao giờ chép vào Library
+            if !has_faces {
+                rep.unavailable += 1;
+                continue;
+            }
             let cloud_only = |p: &Path| -> bool {
                 self.conn.query_row("SELECT cloud_only FROM main.file_locations WHERE path=?1", [p.to_string_lossy()], |r| r.get::<_, i64>(0)).unwrap_or(1) != 0
             };
@@ -361,6 +370,15 @@ impl Store {
         Ok(self.conn.execute(
             "DELETE FROM main.file_locations WHERE path=?1 AND source_id IN (SELECT source_id FROM u.sources WHERE kind='loose')",
             [path.to_string_lossy()],
+        )?)
+    }
+
+    /// File (theo hash) có ít nhất một face nạp được.
+    pub fn file_has_faces(&self, hash: &[u8; 32]) -> Result<bool, StoreError> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM main.faces f JOIN main.files fi ON fi.file_id=f.file_id WHERE fi.hash=?1)",
+            [&hash[..]],
+            |r| r.get(0),
         )?)
     }
 

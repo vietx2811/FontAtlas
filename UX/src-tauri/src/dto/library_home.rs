@@ -82,6 +82,18 @@ pub struct LibraryImportDto {
     pub task_id: String,
     pub queued: u32,
     pub already_in_library: u32,
+    /// File bị bỏ qua kèm lý do (`not_font` | `missing` | `invalid_font` | `unreadable` | `cloud_not_downloaded` | `adobe_managed`); chỉ tên file.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skipped: Option<Vec<LibrarySkippedDto>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct LibrarySkippedDto {
+    pub name: String,
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]

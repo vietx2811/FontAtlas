@@ -2,6 +2,7 @@
 //! Bản chép vào Thư viện (hàng đợi nền, kéo thả, đồng bộ) làm ở các mốc sau; mốc này chỉ đặt nền: gốc + nguồn + `in_library`.
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use fontatlas_store::{FaceKey, SourceKind, StoreError};
 
@@ -82,8 +83,54 @@ pub fn on_boot(state: &Arc<AppState>) {
         log::warn!("tạo Thư viện lỗi: {e}");
         return;
     }
+    sweep_partials(&root(state));
     migrate_google_dir(state);
     migrate_loose(state);
+}
+
+/// Tên file tạm do bộ chép của chính app tạo: `.<tên>.<pid>-<số>.partial`. Trả pid nếu đúng mẫu.
+fn partial_pid(name: &str) -> Option<u32> {
+    let stem = name.strip_prefix('.')?.strip_suffix(".partial")?;
+    let (_, tail) = stem.rsplit_once('.')?;
+    let (pid, n) = tail.split_once('-')?;
+    n.parse::<u64>().ok()?;
+    pid.parse().ok()
+}
+
+#[cfg(unix)]
+fn pid_alive(pid: u32) -> bool {
+    // SAFETY: kill(pid, 0) chỉ kiểm sự tồn tại, không gửi tín hiệu.
+    let r = unsafe { libc::kill(pid as libc::pid_t, 0) };
+    r == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+}
+#[cfg(not(unix))]
+fn pid_alive(_pid: u32) -> bool {
+    false
+}
+
+/// File tạm quá cũ (app đang chạy mà chép treo) cũng được dọn sau chừng này.
+const PARTIAL_MAX_AGE: Duration = Duration::from_secs(3600);
+
+/// Lúc mở app: dọn file `.partial` mồ côi do app bị tắt đột ngột giữa lúc chép (chỉ đúng mẫu tên tạm của bộ chép; pid đã chết, hoặc quá
+/// một giờ). Chỉ nhìn gốc Library và thư mục họ ngay dưới nó. Trả số file đã dọn.
+pub fn sweep_partials(root: &Path) -> usize {
+    let mut n = 0;
+    let mut dirs = vec![root.to_path_buf()];
+    if let Ok(rd) = std::fs::read_dir(root) {
+        dirs.extend(rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()));
+    }
+    for d in dirs {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(pid) = partial_pid(&name) else { continue };
+            let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a > PARTIAL_MAX_AGE);
+            if (pid != std::process::id() && !pid_alive(pid) || old) && e.path().is_file() && std::fs::remove_file(e.path()).is_ok() {
+                n += 1;
+            }
+        }
+    }
+    n
 }
 
 /// Cờ đã chép font lẻ (Loose) vào Library một lần.

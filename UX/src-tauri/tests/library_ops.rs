@@ -334,3 +334,101 @@ fn a_library_copy_is_always_the_keeper_and_can_never_be_hidden_or_trashed_as_a_l
     }
     assert!(library_home::library_location(&st, &h).is_some_and(|p| p.is_file()), "bản Library còn nguyên");
 }
+
+#[test]
+fn junk_files_are_skipped_with_a_reason_and_never_create_library_unknown() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    let junk = d.path().join("Junk");
+    std::fs::create_dir_all(&junk).unwrap();
+    std::fs::write(junk.join("ghi-chu.txt"), b"hello").unwrap();
+    std::fs::write(junk.join("rong.zip"), b"").unwrap();
+    std::fs::write(junk.join("gia.ttf"), [0u8; 64]).unwrap();
+    std::fs::copy(roboto(), junk.join("that.ttf")).unwrap();
+    let mut paths: Vec<String> = ["ghi-chu.txt", "rong.zip", "gia.ttf", "khong-co.ttf"].iter().map(|n| junk.join(n).to_string_lossy().into_owned()).collect();
+    paths.push(junk.join("that.ttf").to_string_lossy().into_owned());
+    let r = library_ops::import_files(&st, &paths).unwrap();
+    let mut sk: Vec<(String, String)> = r.skipped.clone().unwrap().into_iter().map(|s| (s.name, s.reason)).collect();
+    sk.sort();
+    assert_eq!(
+        sk,
+        vec![
+            ("ghi-chu.txt".to_string(), "not_font".to_string()),
+            ("gia.ttf".to_string(), "invalid_font".to_string()),
+            ("khong-co.ttf".to_string(), "missing".to_string()),
+            ("rong.zip".to_string(), "not_font".to_string()),
+        ]
+    );
+    // font thật (cùng nội dung bản đã có trong thư mục theo dõi nhưng chưa vào Library) vẫn được xếp chép
+    assert_eq!(r.queued, 1);
+    wait("xong", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    let lib = library_home::root(&st);
+    assert!(!lib.join("Unknown").exists(), "không bao giờ tạo Library/Unknown cho file hỏng");
+    assert!(std::fs::read_dir(&lib).unwrap().flatten().all(|e| e.file_name() != "Unknown"));
+    assert!(junk.join("gia.ttf").is_file(), "file người dùng không đụng");
+
+    // thư mục theo dõi chứa .ttf hỏng: đồng bộ không chép nó
+    std::fs::write(d.path().join("Fonts/hong.ttf"), [0u8; 64]).unwrap();
+    st.scans.enqueue(&st, &[sid]);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    library_ops::sync(&st, sid).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    wait("khay rỗng", || idle(&st));
+    assert!(!lib.join("Unknown").exists());
+    assert!(!walk_names(&lib).iter().any(|n| n == "hong.ttf"));
+}
+
+fn walk_names(dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            if e.path().is_dir() {
+                stack.push(e.path());
+            } else {
+                out.push(e.file_name().to_string_lossy().into_owned());
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn orphan_partial_files_from_a_killed_copy_are_swept_at_boot_and_only_ours() {
+    let d = tempfile::tempdir().unwrap();
+    let lib = d.path().join("Lib");
+    let fam = lib.join("Roboto");
+    std::fs::create_dir_all(&fam).unwrap();
+    // pid thật đã chết: chạy một tiến trình con rồi chờ nó thoát
+    let mut child = std::process::Command::new("true").spawn().unwrap();
+    let dead = child.id();
+    child.wait().unwrap();
+    let orphan = fam.join(format!(".roboto.ttf.{dead}-3.partial"));
+    let mine_live = fam.join(format!(".live.ttf.{}-1.partial", std::process::id()));
+    let foreign = fam.join(".not-ours.partial"); // không đúng mẫu tên tạm của app
+    let user_file = fam.join("ghi-chu.txt");
+    let real = fam.join("roboto.ttf");
+    for p in [&orphan, &mine_live, &foreign, &user_file, &real] {
+        std::fs::write(p, b"x").unwrap();
+    }
+    assert_eq!(library_home::sweep_partials(&lib), 1);
+    assert!(!orphan.exists());
+    for p in [&mine_live, &foreign, &user_file, &real] {
+        assert!(p.exists(), "{}", p.display());
+    }
+    assert_eq!(library_home::sweep_partials(&lib), 0, "lần sau không còn gì");
+}
+
+#[test]
+fn cloud_warning_recognises_old_style_sync_folders_under_home() {
+    let home = Path::new("/h/u");
+    let w = |p: &str| library_ops::cloud_warning_with(Path::new(p), Some(home));
+    assert_eq!(w("/h/u/Dropbox/Fonts").as_deref(), Some("dropbox"));
+    assert_eq!(w("/h/u/Dropbox (Personal)/x").as_deref(), Some("dropbox"));
+    assert_eq!(w("/h/u/OneDrive - Cong ty/x").as_deref(), Some("onedrive"));
+    assert_eq!(w("/h/u/Google Drive/My Drive").as_deref(), Some("google_drive"));
+    assert_eq!(w("/h/u/iCloud Drive (Archive)/x").as_deref(), Some("icloud"));
+    assert_eq!(w("/h/u/Library/Mobile Documents/com~apple~CloudDocs/x").as_deref(), Some("icloud"));
+    assert_eq!(w("/h/u/Documents/Fonts"), None);
+    assert_eq!(w("/other/Dropbox/x"), None, "chỉ ngay dưới thư mục nhà");
+}
