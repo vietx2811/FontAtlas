@@ -18,4 +18,8 @@ sourceKind: string,
 /**
  * Đang được bật trên máy.
  */
-active: boolean, trash: TrashEligibilityDto, };
+active: boolean, trash: TrashEligibilityDto, 
+/**
+ * Bản này nằm trong Library (không bao giờ bị ẩn/gỡ ở đây).
+ */
+inLibrary?: boolean, };

@@ -118,6 +118,24 @@ pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, Cm
     query_faces_within(state, q, None)
 }
 
+/// Trạng thái Library của từng hàng (theo hash hex), cùng thứ tự; lỗi → rỗng (trường bị bỏ, giao diện coi là chưa biết).
+fn library_states_of<'a>(state: &AppState, hashes: impl Iterator<Item = &'a str>) -> Vec<crate::dto::library_home::LibraryStateDto> {
+    use crate::dto::library_home::LibraryStateDto as D;
+    let hs: Vec<[u8; 32]> = hashes.filter_map(|h| FaceKey::from_hex(h, 0).ok().map(|k| k.hash)).collect();
+    state
+        .with_store(|s| Ok(s.library_states(&hs)?))
+        .map(|v| {
+            v.into_iter()
+                .map(|x| match x {
+                    fontatlas_store::LibState::In => D::In,
+                    fontatlas_store::LibState::Copying => D::Copying,
+                    fontatlas_store::LibState::None => D::None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Như `query_faces`, chỉ trong tập `within` (face_id) nếu có: tổng số và phân trang tính trong tập đó (MCP).
 pub(crate) fn query_faces_within(state: &AppState, q: &FaceQueryDto, within: Option<&std::collections::HashSet<i64>>) -> Result<FacePageDto, CmdError> {
     let mut scope = scope_of(state, q)?;
@@ -130,16 +148,19 @@ pub(crate) fn query_faces_within(state: &AppState, q: &FaceQueryDto, within: Opt
     let sq = to_store_query(q);
     let badge = sq.badge_lang.clone().unwrap_or_default();
     let page = state.with_store(|s| Ok(s.query_faces_scoped(&sq, scope.as_deref())?))?;
+    let lib_states = library_states_of(state, page.items.iter().map(|r| r.hash_hex.as_str()));
     Ok(FacePageDto {
         total: page.total,
         offset: page.offset,
         items: page
             .items
             .into_iter()
-            .map(|r| {
+            .enumerate()
+            .map(|(i, r)| {
                 let b = crate::services::langs::badge_of(&badge, r.lang_hit.as_ref(), r.lang_computed, r.vi_missing);
                 let mut d = FaceRowDto::from(r);
                 d.lang_badge = b;
+                d.library_state = lib_states.get(i).copied();
                 d
             })
             .collect(),
@@ -386,9 +407,14 @@ pub(crate) fn matching_keys(
     Ok(out)
 }
 
-pub fn set_favorite(state: &AppState, face: &FaceKeyDto, on: bool) -> Result<(), CmdError> {
+pub fn set_favorite(state: &Arc<AppState>, face: &FaceKeyDto, on: bool) -> Result<(), CmdError> {
     let k = FaceKey::try_from(face)?;
-    state.with_user(|u| Ok(u.set_favorite(&k, on)?))
+    state.with_user(|u| Ok(u.set_favorite(&k, on)?))?;
+    if on {
+        // quy tắc ghim: yêu thích → bản chép vào Thư viện ở nền (không chờ, lỗi không làm hỏng việc yêu thích)
+        let _ = crate::services::library_copy::queue(state, &[k.hash], true);
+    }
+    Ok(())
 }
 
 use fontatlas_store::FaceKey;

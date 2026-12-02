@@ -164,15 +164,47 @@ fn cancel_between_batches_cleans_up() {
 }
 
 #[test]
-fn commit_never_overwrites_and_names_are_sanitised() {
+fn commit_never_overwrites_merges_beside_user_files_and_names_are_sanitised() {
     let files: Files = Arc::default();
     let fam = family(&files);
     let (base, _) = serve(files);
+    let dl = |managed: &std::path::Path| rt().block_on(installer(&base).download(&fam, COMMIT, managed, 1, &|_, _| {}, &AtomicBool::new(false))).unwrap();
+
+    // (1) thư mục họ đã có file của người dùng, không trùng tên → GỘP file Google vào cạnh; file người dùng nguyên vẹn
     let managed = tempfile::tempdir().unwrap();
     std::fs::create_dir(managed.path().join("Inter")).unwrap();
-    let staged = rt().block_on(installer(&base).download(&fam, COMMIT, managed.path(), 1, &|_, _| {}, &AtomicBool::new(false))).unwrap();
+    std::fs::write(managed.path().join("Inter/mine.ttf"), b"cua toi").unwrap();
+    let staged = dl(managed.path());
+    let names: Vec<String> = entries(&staged.dir);
+    assert!(names.iter().any(|n| n == "provenance.json"));
+    let target = install::commit(staged, managed.path()).unwrap();
+    assert_eq!(target, managed.path().join("Inter"));
+    assert_eq!(std::fs::read(target.join("mine.ttf")).unwrap(), b"cua toi", "không đè, không đổi tên file người dùng");
+    for n in &names {
+        assert!(target.join(n).is_file(), "thiếu {n}");
+    }
+    assert_eq!(entries(managed.path()), ["Inter"], "không còn thư mục tạm");
+
+    // (2) file người dùng TRÙNG TÊN với file Google → dùng thư mục riêng "<Họ> (Google Fonts)", file người dùng nguyên vẹn
+    let managed = tempfile::tempdir().unwrap();
+    std::fs::create_dir(managed.path().join("Inter")).unwrap();
+    let staged = dl(managed.path());
+    let clash = entries(&staged.dir).into_iter().find(|n| n != "provenance.json").unwrap();
+    std::fs::write(managed.path().join("Inter").join(&clash), b"khac").unwrap();
+    let target = install::commit(staged, managed.path()).unwrap();
+    assert_eq!(target, managed.path().join("Inter (Google Fonts)"));
+    assert_eq!(std::fs::read(managed.path().join("Inter").join(&clash)).unwrap(), b"khac");
+    assert!(target.join("provenance.json").is_file());
+
+    // (3) họ đã được Google tải (có provenance): không đè, báo Exists và dọn thư mục tạm
+    let managed = tempfile::tempdir().unwrap();
+    std::fs::create_dir(managed.path().join("Inter")).unwrap();
+    std::fs::write(managed.path().join("Inter/provenance.json"), b"{}").unwrap();
+    let staged = dl(managed.path());
     assert_eq!(install::commit(staged, managed.path()).unwrap_err(), InstallError::Exists);
     assert_eq!(entries(managed.path()), ["Inter"]);
+    assert_eq!(std::fs::read(managed.path().join("Inter/provenance.json")).unwrap(), b"{}");
+
     assert_eq!(install::dir_name("Playfair Display SC").unwrap(), "Playfair Display SC");
     let evil = install::dir_name("../../evil").unwrap();
     assert!(!evil.contains('/') && !evil.starts_with('.'), "{evil}");

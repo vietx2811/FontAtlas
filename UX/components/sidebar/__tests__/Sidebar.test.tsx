@@ -13,8 +13,9 @@ import { tipOf } from '../../../test/tip';
 
 const initial = useUiStore.getState();
 const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
-async function mount(over: Partial<React.ComponentProps<typeof Sidebar>> = {}) {
-  const api = createMockApi();
+/** `legacy`: bản chạy chưa có Library (thêm thư mục thẳng, không hỏi Theo dõi / Chép vào Library). */
+async function mount(over: Partial<React.ComponentProps<typeof Sidebar>> = {}, legacy = false) {
+  const api = createMockApi(legacy ? { library: { unsupported: true } } : {});
   const r = render(<Sidebar api={api} pickFolder={async () => null} {...over} />);
   await settle();
   return { api, ...r };
@@ -36,17 +37,17 @@ describe('Sidebar', () => {
 
   it('shows sources with face counts, and strikes through an unplugged drive', async () => {
     await mount();
-    const src = screen.getByRole('button', { name: /Dự án khách/ });
+    const src = screen.getByRole('button', { name: /^Dự án khách/ });
     fireEvent.click(src);
     expect(useUiStore.getState().view).toBe('src:2');
-    const gone = screen.getByRole('button', { name: /Ổ ngoài/ });
+    const gone = screen.getByRole('button', { name: /^Ổ ngoài/ });
     expect(gone.getAttribute('data-unavailable')).toBe('true');
     expect(await tipOf(gone)).toMatch(/chưa kết nối/i);
   });
 
   it('leaves Settings when selecting a sidebar view, including the current view', async () => {
     await mount();
-    for (const [name, view] of [[/Tất cả/, 'all'], [/Yêu thích/, 'star'], [/Dự án khách/, 'src:2']] as const) {
+    for (const [name, view] of [[/Tất cả/, 'all'], [/Yêu thích/, 'star'], [/^Dự án khách/, 'src:2']] as const) {
       act(() => useUiStore.getState().setSettingsOpen(true));
       fireEvent.click(screen.getByRole('button', { name }));
       expect(useUiStore.getState().view).toBe(view);
@@ -67,7 +68,7 @@ describe('Sidebar', () => {
 
   it('sections collapse with aria-expanded and persist through the store', async () => {
     await mount();
-    const head = screen.getByRole('button', { name: /^Thư mục máy/ });
+    const head = screen.getByRole('button', { name: /^Thư mục theo dõi/ });
     expect(head.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(head);
     expect(head.getAttribute('aria-expanded')).toBe('false');
@@ -114,7 +115,7 @@ describe('Sidebar', () => {
 
   it('adds a font folder through the picker and switches to the new source', async () => {
     const pickFolder = vi.fn(async () => '/Users/me/NewFonts');
-    await mount({ pickFolder });
+    await mount({ pickFolder }, true);
     fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
     await settle();
     expect(pickFolder).toHaveBeenCalled();
@@ -123,7 +124,7 @@ describe('Sidebar', () => {
   });
 
   it('D4: a folder inside an existing source opens a dialog with both paths and offers a collection instead', async () => {
-    const { api } = await mount({ pickFolder: async () => '/Users/me/Fonts/src1/Khách A' });
+    const { api } = await mount({ pickFolder: async () => '/Users/me/Fonts/src1/Khách A' }, true);
     fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
     await settle();
     const dlg = screen.getByRole('dialog', { name: /nằm trong một nguồn đã có/ });
@@ -152,7 +153,7 @@ describe('Sidebar', () => {
   });
 
   it('D4: a folder that contains an existing source can replace it (child removed, parent added)', async () => {
-    const api = createMockApi();
+    const api = createMockApi({ library: { unsupported: true } });
     const child = await api.addSource('/Volumes/Ổ/Fonts/Khách A');
     render(<Sidebar api={api} pickFolder={async () => '/Volumes/Ổ/Fonts'} />);
     await settle();
@@ -169,7 +170,7 @@ describe('Sidebar', () => {
   });
 
   it('D4: the exact same path is not a dialog, just a note that it is already there', async () => {
-    await mount({ pickFolder: async () => '/Users/me/Fonts/src1' });
+    await mount({ pickFolder: async () => '/Users/me/Fonts/src1' }, true);
     fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -227,7 +228,7 @@ describe('Sidebar', () => {
   it('a source that needs access is marked in the list (title says so)', async () => {
     await mount();
     act(() => useScanStore.setState({ access: { 3: 'denied' } }));
-    expect(await tipOf(screen.getByRole('button', { name: /Ổ ngoài/ }))).toBe('Ổ ngoài: cần quyền truy cập');
+    expect(await tipOf(screen.getByRole('button', { name: /^Ổ ngoài/ }))).toBe('Ổ ngoài: cần quyền truy cập');
     act(() => useScanStore.setState({ access: {} }));
   });
 
@@ -264,7 +265,7 @@ describe('Sidebar', () => {
 
     const withSources = async (list: object[]) => {
       const api = createMockApi();
-      const base = (await api.listSources())[0];
+      const base = (await api.listSources()).find(s => s.kind !== 'library')!;
       const stats = { status: 'ok' as const, seen: 3, unchanged: 3, notDownloaded: 0, relinked: 0, analyzed: 0, failed: 0, missing: 0, purged: 0, unreadable: [] };
       api.listSources = (async () => list.map((o, i) => ({ ...base, id: 9 + i, name: `Cloud ${i}`, cloudProvider: 'icloud', cloudOnlyCount: 0, faceCount: 3, lastScan: stats, ...o }))) as never;
       render(<Sidebar api={api} pickFolder={async () => null} />);
@@ -321,7 +322,7 @@ describe('Sidebar', () => {
     });
     it('đã tải hết (cloudOnlyCount 0, lastScan.notDownloaded 0): không có ☁N, không có nút Tải về máy', async () => {
       const api = createMockApi();
-      const base = await api.listSources();
+      const base = (await api.listSources()).filter(s => s.kind !== 'library');
       const stats = { status: 'ok' as const, seen: 3, unchanged: 3, notDownloaded: 0, relinked: 0, analyzed: 0, failed: 0, missing: 0, purged: 0, unreadable: [] };
       const done = { ...base[0], id: 9, name: 'iCloud fonts', cloudProvider: 'icloud', cloudOnlyCount: 0, faceCount: 3, lastScan: stats };
       api.listSources = (async () => [done]) as never;
@@ -336,7 +337,7 @@ describe('Sidebar', () => {
     });
     it('nguồn toàn file chưa tải (faceCount 0, cloudOnlyCount > 0) vẫn hiện, có ☁N trung tính và nút Tải về máy', async () => {
       const api = createMockApi();
-      const base = await api.listSources();
+      const base = (await api.listSources()).filter(s => s.kind !== 'library');
       const dataless = { ...base[0], id: 9, name: 'iCloud fonts', cloudProvider: 'icloud', cloudOnlyCount: 2, faceCount: 0, lastScan: null };
       const listed = [dataless];
       api.listSources = (async () => listed) as never;
@@ -534,7 +535,7 @@ describe('Sidebar', () => {
       const { api } = await mount();
       const target = (await api.listSources()).find(s => s.name === 'Dự án khách')!;
       useUiStore.getState().setView(`src:${target.id}` as never); await settle();
-      fireEvent.contextMenu(screen.getByRole('button', { name: /Dự án khách/ })); await settle();
+      fireEvent.contextMenu(screen.getByRole('button', { name: /^Dự án khách/ })); await settle();
       fireEvent.click(screen.getByRole('menuitem', { name: /Gỡ nguồn/ })); await settle();
       const preview = await api.removeSourcePreview(target.id);
       expect(screen.getByTestId('rmsrc-facts').querySelector('[data-fact="locations"]')?.textContent).toContain(`${preview.removedLocations} vị trí`);
@@ -542,7 +543,7 @@ describe('Sidebar', () => {
       fireEvent.click(screen.getByTestId('rmsrc-confirm')); await settle();
       expect((await api.listSources()).some(s => s.id === target.id)).toBe(false);
       expect(useUiStore.getState().view).toBe('all');
-      expect(screen.queryByRole('button', { name: /Dự án khách/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Dự án khách/ })).toBeNull();
     });
     it.each(['rmsrc-cancel', 'rmsrc-confirm'])('closing the dialog via %s moves focus to the library grid so ⌘A/Esc work (not left on the sidebar)', async (btn) => {
       const grid = document.createElement('div'); grid.setAttribute('role', 'grid');
@@ -551,7 +552,7 @@ describe('Sidebar', () => {
         const { api } = await mount();
         const target = (await api.listSources()).find(s => s.name === 'Dự án khách')!;
         useUiStore.getState().setView(`src:${target.id}` as never); await settle();
-        fireEvent.contextMenu(screen.getByRole('button', { name: /Dự án khách/ })); await settle();
+        fireEvent.contextMenu(screen.getByRole('button', { name: /^Dự án khách/ })); await settle();
         fireEvent.click(screen.getByRole('menuitem', { name: /Gỡ nguồn/ })); await settle();
         fireEvent.click(screen.getByTestId(btn)); await settle();
         await waitFor(() => expect(document.activeElement).toBe(cell));
@@ -559,7 +560,7 @@ describe('Sidebar', () => {
     });
     it('with no grid cell to focus, closing the dialog leaves no sidebar control focused', async () => {
       await mount();
-      fireEvent.contextMenu(screen.getByRole('button', { name: /Dự án khách/ })); await settle();
+      fireEvent.contextMenu(screen.getByRole('button', { name: /^Dự án khách/ })); await settle();
       fireEvent.click(screen.getByRole('menuitem', { name: /Gỡ nguồn/ })); await settle();
       fireEvent.click(screen.getByTestId('rmsrc-cancel')); await settle();
       await waitFor(() => expect(document.activeElement).toBe(document.body), { timeout: 2000 });
@@ -567,7 +568,7 @@ describe('Sidebar', () => {
     it('is disabled with a reason while a scan runs', async () => {
       await mount();
       useScanStore.setState({ scanning: true });
-      fireEvent.contextMenu(screen.getByRole('button', { name: /Dự án khách/ })); await settle();
+      fireEvent.contextMenu(screen.getByRole('button', { name: /^Dự án khách/ })); await settle();
       expect(screen.getByRole('menuitem', { name: /Gỡ nguồn/ }).getAttribute('aria-disabled')).toBe('true');
       useScanStore.setState({ scanning: false });
     });

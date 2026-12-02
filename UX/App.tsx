@@ -22,6 +22,7 @@ import { NoticeStack } from './components/NoticeStack';
 import { FaceActionsProvider } from './components/faces/FaceActions';
 import { ActivationDialogHost } from './components/activation/ActivationDialogHost';
 import { AppPickerHost } from './components/desk/AppPicker';
+import { AdoptHost } from './components/library/AdoptHost';
 import { DeriveCopyDialog } from './components/activation/DeriveCopyDialog';
 import { startScanSync } from './store/scan';
 import { startTaskHub } from './store/taskHub';
@@ -117,6 +118,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
         </WindowShell>
         <ActivationDialogHost api={api} />
         <AppPickerHost api={api} />
+        <AdoptHost api={api} />
         <DeriveCopyDialog api={api} />
         </FaceActionsProvider>
     );

@@ -70,6 +70,10 @@ pub struct PlanMemberDto {
     /// Đang được bật trên máy.
     pub active: bool,
     pub trash: TrashEligibilityDto,
+    /// Bản này nằm trong Library (không bao giờ bị ẩn/gỡ ở đây).
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub in_library: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

@@ -14,6 +14,8 @@ import type { VFPAIR_I18N } from '../vfpair';
 import type { AUTO_I18N } from '../auto';
 import type { AI_I18N } from '../ai';
 import type { ONLINE_I18N } from '../online';
+import type { LIBUI_I18N } from '../libui';
+import type { BACKUP_I18N } from '../backup';
 import type { LIBRARY_I18N } from '../library';
 import type { SETTINGS_I18N } from '../settings';
 import type { DETAIL_I18N } from '../detail';
@@ -22,7 +24,7 @@ import type { SIDEBAR_I18N } from '../sidebar';
 import type { FACES_I18N } from '../faces';
 
 /** Khoá khai báo trực tiếp trong i18n/index.ts (không thuộc nhóm nào có file riêng). */
-export type MainKey = Exclude<I18nKey, keyof typeof ACTIVATION_I18N | keyof typeof CLOUD_I18N | keyof typeof COMPARE_V2 | keyof typeof DESK_I18N | keyof typeof FILTER_I18N | keyof typeof FILTER_I18N_2 | keyof typeof FILTER_I18N_3 | keyof typeof FILTER_I18N_4 | keyof typeof ONBOARDING_I18N | keyof typeof TERM_GLOSS | keyof typeof VIEW_I18N | keyof typeof SIDEBAR_I18N | keyof typeof FACES_I18N | keyof typeof UI_I18N | keyof typeof DETAIL_I18N | keyof typeof SETTINGS_I18N | keyof typeof ERR_I18N | keyof typeof DUP_I18N | keyof typeof REPLACE_I18N | keyof typeof VFPAIR_I18N | keyof typeof AUTO_I18N | keyof typeof AI_I18N | keyof typeof ONLINE_I18N | keyof typeof LIBRARY_I18N>;
+export type MainKey = Exclude<I18nKey, keyof typeof ACTIVATION_I18N | keyof typeof CLOUD_I18N | keyof typeof COMPARE_V2 | keyof typeof DESK_I18N | keyof typeof FILTER_I18N | keyof typeof FILTER_I18N_2 | keyof typeof FILTER_I18N_3 | keyof typeof FILTER_I18N_4 | keyof typeof ONBOARDING_I18N | keyof typeof TERM_GLOSS | keyof typeof VIEW_I18N | keyof typeof SIDEBAR_I18N | keyof typeof FACES_I18N | keyof typeof UI_I18N | keyof typeof DETAIL_I18N | keyof typeof SETTINGS_I18N | keyof typeof ERR_I18N | keyof typeof DUP_I18N | keyof typeof REPLACE_I18N | keyof typeof VFPAIR_I18N | keyof typeof AUTO_I18N | keyof typeof AI_I18N | keyof typeof ONLINE_I18N | keyof typeof LIBUI_I18N | keyof typeof BACKUP_I18N | keyof typeof LIBRARY_I18N>;
 
 export const EN_MAIN: Record<MainKey, string> = {
   'anat.rawValue': 'Raw value: {v}',

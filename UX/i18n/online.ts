@@ -1,7 +1,7 @@
 /** Online Sources (Google Fonts + Adobe Fonts chỉ đọc). Tên dịch vụ và thuật ngữ font giữ nguyên tiếng Anh. */
 export const ONLINE_I18N = {
   // Thanh bên
-  'on.group': 'Nguồn trực tuyến', 'on.local': 'Thư mục máy',
+  'on.group': 'Nguồn trực tuyến', 'on.local': 'Thư mục theo dõi',
   'on.gf': 'Google Fonts', 'on.adobe': 'Adobe Fonts',
   'on.gf.tip': 'Cả kho Google Fonts ({n} họ). Bật một font thì Font Atlas tự tải về rồi bật.',
   'on.adobe.tip': 'Font Creative Cloud đã bật trên máy. Chỉ xem: Font Atlas không bật hay tắt font Adobe.',
@@ -44,8 +44,9 @@ export const ONLINE_I18N = {
   'on.job.updates': 'Google Fonts có bản mới cho {n} font đã tải',
   'on.err.download': 'Không tải được font về', 'on.err.download.tip': 'Mạng đứt hoặc file tải về không khớp mã kiểm (sha256) nên bị bỏ. Thử lại sau.',
   'on.err.busy': 'Đang bận (đổi thư mục hoặc việc khác). Thử lại sau giây lát.', 'on.err.active': 'Font đang bật: tắt font trước khi gỡ bản tải', 'on.err.bad_token': 'Không hoàn tác được nữa (phiên làm việc đã kết thúc). File vẫn nằm trong Thùng rác.', 'on.err.not_downloaded': 'Họ này chưa được tải về',
-  'on.err.moveDir': 'Không chuyển được thư mục tải về; font vẫn ở thư mục cũ',
-  'on.set.folderError': 'Không đọc được thư mục tải về, nên chưa đổi được. Thử lại sau.', 'on.act.update.also': 'Có bản mới: cập nhật',
+  'lib.err.move': 'Không chuyển được Library; mọi font vẫn ở chỗ cũ.',
+  'lib.err.copy': 'Một số font chưa chép được vào Library; chúng vẫn dùng được từ chỗ gốc.',
+  'on.act.update.also': 'Có bản mới: cập nhật',
   'on.err.offline': 'Đang ngoại tuyến', 'on.err.disabled': 'Nguồn trực tuyến đang tắt', 'on.err.sha_mismatch': 'File tải về không khớp mã kiểm nên bị bỏ', 'on.err.not_in_catalog': 'Họ này không có trong danh mục', 'on.err.not_writable': 'Thư mục này không ghi được', 'on.err.io_failed': 'Không ghi được vào thư mục tải về', 'on.err.other': 'Lỗi nguồn trực tuyến ({code})',
   // Adobe Fonts
   'on.adobe.title': 'Adobe Fonts', 'on.adobe.managed': 'Quản lý bởi Adobe Creative Cloud',
@@ -57,12 +58,9 @@ export const ONLINE_I18N = {
   // Cài đặt
   'on.set.group': 'Nguồn trực tuyến', 'on.set.use': 'Dùng nguồn trực tuyến',
   'on.set.use.note': 'Tắt thì Font Atlas không gọi mạng và Google Fonts bị mờ. Khi bật chỉ kết nối GitHub (và jsDelivr khi GitHub chậm) để lấy danh mục và file font; không gửi dữ liệu người dùng.',
-  'on.set.dir': 'Thư mục lưu font tải về', 'on.set.dir.change': 'Đổi…', 'on.set.dir.tip': 'Kho nội bộ của Font Atlas, không hiện trong Thư mục máy. Đổi sang ổ khác nếu máy hết chỗ.',
+  'on.set.dir': 'Thư mục lưu font tải về', 'on.set.dir.tip': 'Kho nội bộ của Font Atlas, không hiện trong Thư mục máy. Đổi sang ổ khác nếu máy hết chỗ.',
   'on.set.stats': '{size} · {updates} có bản mới', 'on.set.catalog': 'Danh mục {n} họ · cập nhật {date}',
   'on.set.saveError': 'Không lưu được. Đã giữ giá trị cũ.',
-  'on.dir.title': 'Đổi thư mục lưu font tải về', 'on.dir.to': 'Thư mục mới', 'on.dir.pick': 'Chọn thư mục…',
-  'on.dir.move': 'Chuyển các font đã tải sang thư mục mới', 'on.dir.keep': 'Không chuyển (font đã tải ở thư mục cũ sẽ không còn dùng được)',
-  'on.dir.move.tip': 'Chuyển file (không chép rồi xoá) rồi đăng ký lại. Font đang bật vẫn bật.',
-  'on.dir.ok': 'Đổi thư mục', 'on.dir.cancel': 'Huỷ',
-  'on.dir.err.not_writable': 'Thư mục này không ghi được. Chọn thư mục khác.',
+  
+  
 } as const;

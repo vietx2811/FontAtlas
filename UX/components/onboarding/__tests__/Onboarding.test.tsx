@@ -145,19 +145,19 @@ describe('Onboarding', () => {
     expect(heading()).toBe('Kích hoạt font cho app thiết kế');
   });
 
-  it('O6 exposes checking and collapsed technical errors with cancellation resume', async () => {
+  it('O6 exposes checking and collapsed technical errors with cancellation resume', { timeout: 30_000 }, async () => {
     const api = createMockApi({ firstRun: true, initial: { model: { state: 'downloading', doneBytes: 100, totalBytes: 100 } } });
     await api.setOnboardingStep('o6');
     render(<Onboarding api={api} onDone={() => {}} animated={false} />); await settle();
-    expect(await screen.findByText('Đang kiểm tra tệp…')).toBeTruthy(); // chờ theo điều kiện: model sync xong sau vài lượt khi máy bận
-    expect(screen.getByTestId('model-spinner')).toBeTruthy();
+    expect(await screen.findByText('Đang kiểm tra tệp…', {}, { timeout: 10_000 })).toBeTruthy(); // chờ theo điều kiện: model sync xong sau vài lượt khi máy bận (mặc định 1 s không đủ lúc tải ~30)
+    expect(await screen.findByTestId('model-spinner', {}, { timeout: 10_000 })).toBeTruthy();
     const { useModelStore } = await import('../../../store/model');
     act(() => useModelStore.setState(s => ({ model: { ...s.model!, state: 'paused', lastError: { code: 'tls', message: 'ONBOARD_TLS_DETAIL' } } })));
-    expect(screen.getByRole('alert')).toHaveTextContent('Không xác thực');
+    expect(await screen.findByRole('alert', {}, { timeout: 10_000 })).toHaveTextContent('Không xác thực');
     expect(screen.getByText('ONBOARD_TLS_DETAIL')).not.toBeVisible();
     act(() => useModelStore.setState(s => ({ model: { ...s.model!, lastError: { code: 'cancelled', message: 'user stop' } } })));
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Tiếp tục tải' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), { timeout: 10_000 });
+    expect(await screen.findByRole('button', { name: 'Tiếp tục tải' }, { timeout: 10_000 })).toBeTruthy();
   });
 
   it('O7: default is "turn off with the app"; the choice is saved with activation_set_keep', async () => {
@@ -265,7 +265,7 @@ describe('Onboarding', () => {
     expect(screen.getByRole('alert').textContent).toContain('offline');
     await click('Thử lại');
     expect(screen.queryByRole('alert')).toBeNull();
-    const source = (await api.listSources())[0];
+    const source = (await api.listSources()).filter(x => x.kind !== 'library')[0];
     await click(`Xoá ${source.name}`);
     expect(screen.getByRole('alert').textContent).toContain('Nguồn đang quét');
     expect((await api.listSources()).some(s => s.id === source.id)).toBe(true);
@@ -286,7 +286,7 @@ describe('Onboarding', () => {
 
   it('does not delete current or queued sources from scan status', async () => {
     const api = createMockApi(); await api.setOnboardingStep('o3');
-    const sources = await api.listSources();
+    const sources = (await api.listSources()).filter(x => x.kind !== 'library');
     vi.spyOn(api, 'scanStatus').mockResolvedValue({ running: true, paused: false, currentSourceId: sources[0].id, queued: [sources[1].id] });
     const remove = vi.spyOn(api, 'removeSource');
     render(<Onboarding api={api} onDone={() => {}} animated={false} />); await settle();
@@ -485,5 +485,39 @@ describe('Outro keys', () => {
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('bước thư mục: một dòng giải thích Library + thư mục theo dõi (có tooltip), không còn lựa chọn kiểu quản lý Organized Library', async () => {
+    const { tipOf } = await import('../../../test/tip');
+    await mount();
+    await click(/Tiếp tục|Bắt đầu|Continue/);
+    await settle();
+    if (heading() !== 'Thư mục font') await click(/Tiếp tục|Continue/);
+    await settle();
+    const note = await screen.findByTestId('onb-library-note');
+    expect(note.textContent).toContain('Font kéo vào được chép vào Library · thư mục bạn thêm sẽ được theo dõi');
+    expect(await tipOf(within(note).getByRole('img'))).toContain('Thư mục theo dõi (Watched folder)');
+    expect(screen.queryByTestId('onb-mode')).toBeNull();
+    expect(screen.queryByText('Organized Library')).toBeNull();
+    expect(screen.getByRole('button', { name: /Thêm thư mục|Thêm/ })).toBeTruthy();
+    void tipOf;
+  });
+
+  it('bước thư mục: Library (kind library) không nằm trong danh sách thư mục — không nút Gỡ, không đường dẫn thô', async () => {
+    const api = createMockApi({ firstRun: true });
+    const real = api.listSources.bind(api);
+    vi.spyOn(api, 'listSources').mockImplementation(async () => {
+      const l = await real();
+      return [{ ...l[0], id: 9001, kind: 'library', name: 'Library', path: '/Users/me/Library-QA' }, ...l];
+    });
+    render(<Onboarding api={api} pickFolder={async () => '/Users/me/FontsDemo'} onDone={vi.fn()} animated={false} />);
+    await settle();
+    await click(/Tiếp tục|Bắt đầu|Continue/);
+    await settle();
+    if (heading() !== 'Thư mục font') await click(/Tiếp tục|Continue/);
+    await settle();
+    await screen.findByTestId('onb-library-note');
+    expect(screen.queryByText('/Users/me/Library-QA')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Gỡ.*Library|Remove.*Library/ })).toBeNull();
   });
 });

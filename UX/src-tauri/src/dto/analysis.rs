@@ -400,6 +400,20 @@ pub struct FaceDetailDto {
     pub similar_top: Vec<SimilarHitDto>,
     /// Dữ liệu D2 (vendor, năm, nhóm feature, kerning, cấu trúc style, fsType). Rỗng với phân tích cũ (chưa chạy lại).
     pub extras: FaceExtrasDto,
+    /// Mọi vị trí của file (Library trước), kèm cờ `isLibrary`. Thiếu = chưa biết.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub locations: Option<Vec<FileLocationDto>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FileLocationDto {
+    pub path: String,
+    /// Bản chép Font Atlas giữ trong Library.
+    pub is_library: bool,
+    pub missing: bool,
 }
 
 // ---- phân loại (Font Desk D1) ----
@@ -726,6 +740,10 @@ pub struct DuplicateMemberDto {
     pub modified: Option<i64>,
     /// Chỉ `versions`: bản mới nhất khi phân biệt được rõ (fontRevision, rồi head.modified); ngược lại false.
     pub is_newest: bool,
+    /// Thành viên này là bản trong Library (same_file: theo đường dẫn; nhóm khác: file của thành viên có bản Library).
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub in_library: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

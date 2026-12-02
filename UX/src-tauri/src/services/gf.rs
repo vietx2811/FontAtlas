@@ -26,8 +26,8 @@ use crate::state::AppState;
 
 /// Cài đặt người dùng. Chỉ hai khoá này; địa chỉ tải KHÔNG phải cài đặt (xem `fontatlas_gfonts::config`).
 pub const SETTING_ENABLED: &str = "online_sources_enabled";
-pub const SETTING_MANAGED_DIR: &str = "gf_managed_dir";
-const SOURCE_NAME: &str = "Google Fonts";
+/// Khoá cũ của thư mục tải về (trước Thư viện): chỉ còn đọc để chuyển vào Thư viện.
+pub const LEGACY_SETTING_MANAGED_DIR: &str = "gf_managed_dir";
 const MAX_PAGE: u32 = 500;
 
 /// Lỗi của Online Sources; `code()` khớp `OnlineError::code` của 06.
@@ -218,6 +218,22 @@ impl GfState {
             j.remove(FOLDER_JOB);
         }
     }
+    /// Chiếm khoá "đang đổi thư mục" nếu không có việc tải nào chạy; `false` = đang bận. Gọi `release_folder` khi xong.
+    pub(crate) fn claim_folder(&self, task_id: &str) -> bool {
+        let mut j = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
+        if !j.is_empty() {
+            return false;
+        }
+        j.insert(FOLDER_JOB.to_string(), Job { task_id: task_id.to_string(), cancel: Arc::new(AtomicBool::new(false)), activate: Arc::new(AtomicBool::new(false)), waiters: Vec::new() });
+        true
+    }
+    pub(crate) fn release_folder(&self) {
+        self.jobs.lock().unwrap_or_else(|e| e.into_inner()).remove(FOLDER_JOB);
+    }
+    /// Có việc tải/đổi thư mục Google đang chạy (sao chép vào Thư viện nhường chỗ).
+    pub(crate) fn busy(&self) -> bool {
+        !self.jobs.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
     pub(crate) fn trash_override(&self) -> Option<PathBuf> {
         self.trash_dir.get().cloned()
     }
@@ -238,19 +254,21 @@ pub fn enabled(state: &AppState) -> bool {
     state.with_user(|u| Ok(u.setting(SETTING_ENABLED)?.as_deref() != Some("0"))).unwrap_or(true)
 }
 
-pub fn default_managed_dir(state: &AppState) -> PathBuf {
-    state.dirs.data.join("google-fonts")
+/// Thư mục tải về của Google Fonts chính là gốc Thư viện (mỗi họ một thư mục con kèm `provenance.json`).
+pub fn managed_dir(state: &AppState) -> PathBuf {
+    crate::services::library_home::root(state)
 }
 
-pub fn managed_dir(state: &AppState) -> PathBuf {
+/// Thư mục tải về cũ (trước Thư viện): khoá cài đặt cũ, hoặc `<data>/google-fonts`.
+pub(crate) fn legacy_dir(state: &AppState) -> PathBuf {
     state
-        .with_user(|u| Ok(u.setting(SETTING_MANAGED_DIR)?))
+        .with_user(|u| Ok(u.setting(LEGACY_SETTING_MANAGED_DIR)?))
         .ok()
         .flatten()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| default_managed_dir(state))
+        .unwrap_or_else(|| state.dirs.data.join("google-fonts"))
 }
 
 fn cache(state: &AppState) -> CatalogCache {
@@ -358,8 +376,12 @@ type Installed = HashMap<String, (PathBuf, Provenance)>;
 
 /// Họ đã tải (đọc `provenance.json` từng thư mục con của thư mục quản lý), khoá theo tên đã chuẩn hoá.
 fn installed(state: &AppState) -> Installed {
+    installed_in(&managed_dir(state))
+}
+
+pub(crate) fn installed_in(dir: &Path) -> Installed {
     let mut out = HashMap::new();
-    if let Ok(rd) = std::fs::read_dir(managed_dir(state)) {
+    if let Ok(rd) = std::fs::read_dir(dir) {
         for e in rd.flatten() {
             // thư mục ẩn (.staging-*, .old-*) là tạm của chính app, không phải họ đã tải
             if e.file_name().to_string_lossy().starts_with('.') {
@@ -403,21 +425,28 @@ pub fn local_face_by_ps(state: &AppState, ps: &str) -> Option<FaceKey> {
     local_face_in(state, ps, &managed)
 }
 
+/// File này do Google tải về (tên có trong `provenance.json` của thư mục chứa nó).
+fn is_google_file(p: &Path) -> bool {
+    let (Some(dir), Some(name)) = (p.parent(), p.file_name().and_then(|n| n.to_str())) else { return false };
+    install::read_provenance(dir).is_some_and(|pv| owned_names(&pv).iter().any(|n| n == name))
+}
+
 fn local_face_in(state: &AppState, ps: &str, managed: &[i64]) -> Option<FaceKey> {
     state
         .with_store(|st| {
             let mut q = st
                 .conn()
                 .prepare(
-                    "SELECT fi.hash, f.face_index, l.source_id FROM faces f JOIN files fi ON fi.file_id = f.file_id JOIN file_locations l ON l.file_id = fi.file_id
+                    "SELECT fi.hash, f.face_index, l.source_id, l.path FROM faces f JOIN files fi ON fi.file_id = f.file_id JOIN file_locations l ON l.file_id = fi.file_id
                       WHERE lower(f.postscript_name) = lower(?1) AND l.missing = 0",
                 )
                 .map_err(fontatlas_store::StoreError::from)?;
             let rows = q
-                .query_map([ps], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?, r.get::<_, i64>(2)?)))
+                .query_map([ps], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?)))
                 .map_err(fontatlas_store::StoreError::from)?;
             for row in rows.flatten() {
-                if managed.contains(&row.2) {
+                // bản do chính Google tải về (nguồn cũ, hoặc thư mục họ có provenance trong Thư viện) không phải "bản có sẵn trên máy"
+                if managed.contains(&row.2) || is_google_file(Path::new(&row.3)) {
                     continue;
                 }
                 if let Ok(hash) = <[u8; 32]>::try_from(row.0) {
@@ -558,7 +587,7 @@ pub fn lookup(state: &AppState, ps: Option<&str>, family: Option<&str>) -> Resul
 /// Nguồn `GoogleFonts` của thư mục quản lý hiện tại (tạo khi chưa có).
 fn source_id(state: &AppState, dir: &Path) -> Result<i64, GfError> {
     state
-        .with_user(|u| Ok(u.add_source(SourceKind::GoogleFonts, SOURCE_NAME, Some(dir))?))
+        .with_user(|u| Ok(u.add_source(SourceKind::Library, crate::services::library_home::SOURCE_NAME, Some(dir))?))
         .map_err(|e| GfError::IoFailed(e.code))
 }
 
@@ -573,7 +602,7 @@ fn is_font_name(n: &str) -> bool {
 }
 
 /// File font của một họ đã tải theo `provenance.json` (không theo danh mục: danh mục có thể đã đổi tên file).
-fn prov_font_paths(dir: &Path, p: &Provenance) -> Vec<PathBuf> {
+pub(crate) fn prov_font_paths(dir: &Path, p: &Provenance) -> Vec<PathBuf> {
     p.files.iter().filter(|f| is_font_name(&f.name)).map(|f| dir.join(&f.name)).collect()
 }
 
@@ -696,16 +725,12 @@ fn activate_keys(state: &Arc<AppState>, keys: &[FaceKey]) {
 
 fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &TaskGuard, cancel: &AtomicBool, activate: &AtomicBool, opts: EnsureOpts) -> Result<Vec<FaceKey>, GfError> {
     let managed = managed_dir(state);
-    let target = managed.join(install::dir_name(&fam.family)?);
-    let existing = install::read_provenance(&target);
-    if target.exists() {
-        let Some(p) = &existing else {
-            // thư mục trùng tên không do app tải về (không có provenance): không đè, không coi là cập nhật
-            return Err(GfError::IoFailed("exists_unmanaged".into()));
-        };
+    // họ đã tải: theo provenance (thư mục họ có thể dùng chung với bản chép của người dùng, hoặc là `<Họ> (Google Fonts)`)
+    let existing = installed(state).get(&norm(&fam.family)).cloned();
+    if let Some((target, p)) = &existing {
         // đã tải đủ file: KHÔNG tự cập nhật (cập nhật chỉ khi người dùng bấm "Update"); chỉ bảo đảm đã vào chỉ mục, rồi bật nếu xin
         if !opts.update && p.files.iter().all(|f| target.join(&f.name).is_file()) {
-            let keys = index_dir(state, &target, p)?;
+            let keys = index_dir(state, target, p)?;
             if activate.load(Ordering::SeqCst) {
                 activate_keys(state, &keys);
             }
@@ -718,12 +743,13 @@ fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &
     let installer = Installer { fetcher: fetcher_for(&net)? };
     let tid = task.id.clone();
     let staged = run_async(installer.download(fam, commit, &managed, now_secs(), &|d, t| state.tasks.progress(&tid, d, Some(t)), cancel))??;
-    let (keys, was_active) = if target.exists() {
-        replace_installed(state, &managed, &target, staged)?
-    } else {
-        let prov = staged.provenance.clone();
-        install::commit(staged, &managed)?;
-        (index_dir(state, &target, &prov)?, false)
+    let (keys, was_active) = match existing {
+        Some((target, _)) => replace_installed(state, &managed, &target, staged)?,
+        None => {
+            let prov = staged.provenance.clone();
+            let target = install::commit(staged, &managed)?;
+            (index_dir(state, &target, &prov)?, false)
+        }
     };
     if activate.load(Ordering::SeqCst) || was_active {
         activate_keys(state, &keys);
@@ -734,6 +760,7 @@ fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &
 /// Cập nhật/sửa một họ đã có: tắt bản cũ (nếu đang bật), đổi chỗ, lập chỉ mục bản mới. Lỗi giữa chừng → bật lại bản cũ, dọn bản tạm.
 fn replace_installed(state: &Arc<AppState>, managed: &Path, target: &Path, staged: install::Staged) -> Result<(Vec<FaceKey>, bool), GfError> {
     let old_keys = old_faces(state, target);
+    let old_paths: Vec<PathBuf> = install::read_provenance(target).map(|p| prov_font_paths(target, &p)).unwrap_or_default();
     let was_active = active_hashes(state, &old_keys);
     if was_active && let Err(e) = crate::services::activation::deactivate_quiet(state, &dtos(&old_keys), false) {
         let _ = std::fs::remove_dir_all(&staged.dir);
@@ -744,7 +771,10 @@ fn replace_installed(state: &Arc<AppState>, managed: &Path, target: &Path, stage
     let r = (|| -> Result<Vec<FaceKey>, GfError> {
         swap_in(state, managed, target, staged)?;
         let id = source_id(state, managed)?;
-        state.with_store(|s| Ok(s.rescan_source(id)?)).map_err(|e| GfError::IoFailed(e.code))?;
+        // file cùng đường dẫn nay có nội dung mới: bỏ bản ghi cũ để lập chỉ mục lại theo hash mới
+        let stale: Vec<PathBuf> = old_paths.iter().chain(prov_font_paths(target, &prov).iter()).cloned().collect();
+        state.with_store(|s| Ok(s.forget_locations(&stale)?)).map_err(|e| GfError::IoFailed(e.code))?;
+        state.with_store(|s| Ok(s.refresh_file_source(id)?)).map_err(|e| GfError::IoFailed(e.code))?;
         bump(state);
         let keys = index_dir(state, target, &prov)?;
         Ok(keys)
@@ -761,11 +791,10 @@ fn replace_installed(state: &Arc<AppState>, managed: &Path, target: &Path, stage
     }
 }
 
-/// Face của bản đã tải (đọc theo mọi file font trong thư mục, không cần danh mục cũ).
+/// Face của bản đã tải, theo `provenance.json` (thư mục có thể chứa cả file của người dùng: chỉ file Google ghi trong provenance tính).
 fn old_faces(state: &AppState, dir: &Path) -> Vec<FaceKey> {
-    let files: Vec<String> = std::fs::read_dir(dir)
-        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("ttf") || x.eq_ignore_ascii_case("otf"))).map(|p| p.to_string_lossy().into_owned()).collect())
-        .unwrap_or_default();
+    let Some(p) = install::read_provenance(dir) else { return Vec::new() };
+    let files: Vec<String> = prov_font_paths(dir, &p).into_iter().map(|p| p.to_string_lossy().into_owned()).collect();
     let mut keys: Vec<FaceKey> = Vec::new();
     for (_, k) in state.with_store(|s| Ok(s.faces_at(&files, &[])?)).unwrap_or_default() {
         if !keys.contains(&k) {
@@ -775,19 +804,60 @@ fn old_faces(state: &AppState, dir: &Path) -> Vec<FaceKey> {
     keys
 }
 
-/// Đổi thư mục họ cũ bằng bản mới đã kiểm; bản cũ vào Thùng rác từng file (không xoá vĩnh viễn).
+/// Tên mọi file Google đã ghi cho họ (font + giấy phép + provenance), để chỉ đụng đúng những file này.
+fn owned_names(p: &Provenance) -> Vec<String> {
+    let mut v: Vec<String> = p.files.iter().map(|f| f.name.clone()).collect();
+    v.push(install::PROVENANCE.to_string());
+    v
+}
+
+/// Đổi bản cũ bằng bản mới THEO TỪNG FILE (thư mục họ có thể chứa file của người dùng: không bao giờ đụng chúng). Bản cũ vào Thùng rác
+/// từng file (không xoá vĩnh viễn); lỗi giữa chừng → trả file cũ về chỗ, bỏ file mới đã đặt.
 fn swap_in(state: &AppState, managed: &Path, target: &Path, staged: install::Staged) -> Result<(), GfError> {
+    let old_names = install::read_provenance(target).map(|p| owned_names(&p)).unwrap_or_default();
+    let new_names: Vec<String> = owned_names(&staged.provenance);
     let n = state.gf.undo_seq.fetch_add(1, Ordering::SeqCst);
     let bak = managed.join(format!(".old-{}-{n}", std::process::id()));
-    if let Err(e) = std::fs::rename(target, &bak) {
-        let _ = std::fs::remove_dir_all(&staged.dir);
-        return Err(GfError::IoFailed(e.to_string()));
+    let fail = |e: String, staged_dir: &Path| {
+        let _ = std::fs::remove_dir_all(staged_dir);
+        GfError::IoFailed(e)
+    };
+    if let Err(e) = std::fs::create_dir_all(&bak) {
+        return Err(fail(e.to_string(), &staged.dir));
     }
-    if let Err(e) = std::fs::rename(&staged.dir, target) {
-        let _ = std::fs::rename(&bak, target);
-        let _ = std::fs::remove_dir_all(&staged.dir);
-        return Err(GfError::IoFailed(e.to_string()));
+    // 1) file cũ của Google → bak (rename từng file)
+    let mut moved_old: Vec<String> = Vec::new();
+    for name in &old_names {
+        let from = target.join(name);
+        if from.is_file() {
+            if let Err(e) = std::fs::rename(&from, bak.join(name)) {
+                for m in &moved_old {
+                    let _ = std::fs::rename(bak.join(m), target.join(m));
+                }
+                let _ = std::fs::remove_dir(&bak);
+                return Err(fail(e.to_string(), &staged.dir));
+            }
+            moved_old.push(name.clone());
+        }
     }
+    // 2) file mới → target (không đè file nào đang có: file người dùng trùng tên → huỷ cả lần đổi)
+    let mut placed: Vec<String> = Vec::new();
+    for name in &new_names {
+        let to = target.join(name);
+        let ok = !to.exists() && std::fs::rename(staged.dir.join(name), &to).is_ok();
+        if !ok {
+            for m in &placed {
+                let _ = std::fs::remove_file(target.join(m));
+            }
+            for m in &moved_old {
+                let _ = std::fs::rename(bak.join(m), target.join(m));
+            }
+            let _ = std::fs::remove_dir(&bak);
+            return Err(fail(format!("swap_collision: {name}"), &staged.dir));
+        }
+        placed.push(name.clone());
+    }
+    let _ = std::fs::remove_dir_all(&staged.dir);
     trash_dir_files(state, &bak);
     Ok(())
 }
@@ -795,6 +865,20 @@ fn swap_in(state: &AppState, managed: &Path, target: &Path, staged: install::Sta
 /// Một file vào "Thùng rác" của app (thật hoặc giả theo `crate::trash::sim_dir`).
 fn trash_one(state: &AppState, path: &Path) -> Result<PathBuf, String> {
     crate::trash::trash_for(state, path)
+}
+
+/// Chỉ các file có tên trong `names` (nếu có) vào Thùng rác; file khác trong thư mục (của người dùng) không đụng.
+fn trash_listed_files(state: &AppState, dir: &Path, names: &[String]) -> Vec<(PathBuf, PathBuf)> {
+    let mut moved = Vec::new();
+    for n in names {
+        let p = dir.join(n);
+        if p.is_file()
+            && let Ok(t) = trash_one(state, &p)
+        {
+            moved.push((p, t));
+        }
+    }
+    moved
 }
 
 /// Từng file vào Thùng rác rồi bỏ thư mục rỗng. Hệ điều hành chưa hỗ trợ Thùng rác: giữ nguyên thư mục ẩn (không xoá).
@@ -884,10 +968,11 @@ pub fn remove_download(state: &Arc<AppState>, family: &str) -> Result<GfRemoveDt
     if active_hashes(state, &old_faces(state, &dir)) {
         return Err(GfError::Active);
     }
-    let moved = trash_dir_files(state, &dir);
+    let moved = trash_listed_files(state, &dir, &owned_names(&p));
     if moved.is_empty() {
         return Err(GfError::IoFailed("trash_failed".into()));
     }
+    let _ = std::fs::remove_dir(&dir); // chỉ gỡ được khi rỗng: file của người dùng ở lại cùng thư mục thì thư mục ở lại
     sync_managed_sources(state);
     bump(state);
     let n = state.gf.undo_seq.fetch_add(1, Ordering::SeqCst);
@@ -919,7 +1004,7 @@ pub fn undo_remove(state: &Arc<AppState>, token: &str) -> Result<(), GfError> {
 
 /// Đồng bộ cờ missing của mọi nguồn GoogleFonts với đĩa (stat, không đọc nội dung).
 pub fn sync_managed_sources(state: &AppState) {
-    let ids: Vec<i64> = state.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::GoogleFonts).map(|s| s.id).collect())).unwrap_or_default();
+    let ids: Vec<i64> = state.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| matches!(s.kind, SourceKind::GoogleFonts | SourceKind::Library)).map(|s| s.id).collect())).unwrap_or_default();
     for id in ids {
         if let Err(e) = state.with_store(|s| Ok(s.refresh_file_source(id)?)) {
             log::warn!("đồng bộ thư mục tải về lỗi: {}", e.message);
@@ -1078,7 +1163,7 @@ pub fn managed_folder(state: &AppState) -> GfFolderDto {
     GfFolderDto { writable: dir_writable(&dir), size_bytes: dir_size(&dir), path: dir.to_string_lossy().into_owned() }
 }
 
-fn dir_size(p: &Path) -> u64 {
+pub(crate) fn dir_size(p: &Path) -> u64 {
     let mut n = 0;
     if let Ok(rd) = std::fs::read_dir(p) {
         for e in rd.flatten() {
@@ -1093,7 +1178,7 @@ fn dir_size(p: &Path) -> u64 {
 }
 
 /// Ghi thử một file tạm (tạo thư mục nếu chưa có). Không đụng gì khác.
-fn dir_writable(p: &Path) -> bool {
+pub(crate) fn dir_writable(p: &Path) -> bool {
     if std::fs::create_dir_all(p).is_err() {
         return false;
     }
@@ -1105,7 +1190,7 @@ fn dir_writable(p: &Path) -> bool {
 
 // ---------- đổi thư mục quản lý ----------
 
-fn same_volume(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_volume(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -1123,8 +1208,21 @@ fn same_volume(a: &Path, b: &Path) -> bool {
 /// rời khỏi thư viện (file không bị đụng). Font đang bật được tắt trước và bật lại sau (lỗi giữa chừng cũng bật lại).
 /// Trong lúc chuyển mọi tải/gỡ/hoàn tác bị chặn (`busy`). Trả id việc trong khay.
 pub fn managed_folder_change(state: &Arc<AppState>, new_path: &str, move_existing: bool) -> Result<String, GfError> {
+    if move_existing {
+        // bí danh cũ của "Chuyển Library…": chuyển CẢ Library (không chỉ các họ Google)
+        return crate::services::library_move::start(state, new_path).map_err(|e| match e.code.as_str() {
+            "busy" => GfError::Busy,
+            "not_writable" => GfError::NotWritable(e.message),
+            other => GfError::IoFailed(other.to_string()),
+        });
+    }
+    folder_change(state, &managed_dir(state), new_path, move_existing)
+}
+
+/// Lõi của `managed_folder_change`, có `old` rõ ràng: cũng dùng để chuyển thư mục tải về CŨ vào Thư viện khi nâng cấp.
+pub(crate) fn folder_change(state: &Arc<AppState>, old: &Path, new_path: &str, move_existing: bool) -> Result<String, GfError> {
     let new = PathBuf::from(new_path.trim());
-    let old = managed_dir(state);
+    let old = old.to_path_buf();
     if !new.is_absolute() {
         return Err(GfError::NotWritable("not_absolute".into()));
     }
@@ -1137,7 +1235,7 @@ pub fn managed_folder_change(state: &Arc<AppState>, new_path: &str, move_existin
     if !dir_writable(&new) {
         return Err(GfError::NotWritable("not_writable".into()));
     }
-    let total: u64 = installed(state).values().map(|(_, p)| p.files.iter().map(|f| f.size).sum::<u64>()).sum();
+    let total: u64 = installed_in(&old).values().map(|(_, p)| p.files.iter().map(|f| f.size).sum::<u64>()).sum();
     let spec = TaskSpec::new(TaskKind::OnlineDownload, "task.gfMove").group("gf:folder").unit(TaskUnit::Bytes).total(Some(total));
     // kiểm "không việc nào đang chạy" và chiếm khoá trong CÙNG một lần khoá, để không có việc lọt vào giữa
     let id = {
@@ -1172,7 +1270,7 @@ pub fn managed_folder_change(state: &Arc<AppState>, new_path: &str, move_existin
 const ERR_KEY_MOVE: &str = "on.err.moveDir";
 
 fn do_folder_change(state: &Arc<AppState>, old: &Path, new: &Path, move_existing: bool, task: &TaskGuard) -> Result<(), GfError> {
-    let inst = installed(state);
+    let inst = installed_in(old);
     // tắt các họ đang bật (nhớ để bật lại, kể cả khi lỗi giữa chừng)
     let mut reactivate: Vec<Vec<FaceKey>> = Vec::new();
     let reactivate_all = |r: &[Vec<FaceKey>]| {
@@ -1200,9 +1298,13 @@ fn do_folder_change(state: &Arc<AppState>, old: &Path, new: &Path, move_existing
             return Ok(());
         }
         for (dir, p) in inst.values() {
-            let dst = new.join(dir.file_name().unwrap_or_default());
+            let mut dst = new.join(dir.file_name().unwrap_or_default());
             if dst.exists() {
-                return Err(GfError::IoFailed("exists".into()));
+                // thư mục họ đã có ở nơi mới (vd. bản chép của người dùng): đặt riêng, không gộp, không đè
+                dst = new.join(format!("{} (Google Fonts)", dir.file_name().unwrap_or_default().to_string_lossy()));
+                if dst.exists() {
+                    return Err(GfError::IoFailed("exists".into()));
+                }
             }
             if same_volume(dir, new) {
                 std::fs::rename(dir, &dst).map_err(|e| GfError::IoFailed(e.to_string()))?;
@@ -1228,15 +1330,15 @@ fn do_folder_change(state: &Arc<AppState>, old: &Path, new: &Path, move_existing
         return Err(e);
     }
     // pha B: đổi cài đặt, đăng ký lại theo provenance trên đĩa, bỏ nguồn cũ, bản gốc đã chép → Thùng rác
-    let old_id = state.with_user(|u| Ok(u.sources()?.into_iter().find(|s| s.kind == SourceKind::GoogleFonts && s.path.as_deref().map(Path::new) == Some(old)).map(|s| s.id))).ok().flatten();
-    state.with_user(|u| Ok(u.set_setting(SETTING_MANAGED_DIR, &new.to_string_lossy())?)).map_err(|e| GfError::IoFailed(e.code))?;
+    let old_id = state.with_user(|u| Ok(u.sources()?.into_iter().find(|s| matches!(s.kind, SourceKind::GoogleFonts | SourceKind::Library) && s.path.as_deref().map(Path::new) == Some(old)).map(|s| s.id))).ok().flatten();
+    state.with_user(|u| Ok(u.set_setting(crate::services::library_home::SETTING_ROOT, &new.to_string_lossy())?)).map_err(|e| GfError::IoFailed(e.code))?;
     let new_id = source_id(state, new)?;
-    for (dir, p) in installed(state).values() {
+    for (dir, p) in installed_in(new).values() {
         let paths = prov_font_paths(dir, p);
         let _ = state.with_store(|s| Ok(s.import_files(new_id, &paths)?));
     }
     if let Some(id) = old_id {
-        crate::services::sources::remove_source(state, id).map_err(|e| GfError::IoFailed(e.code))?;
+        crate::services::sources::remove_source_unchecked(state, id).map_err(|e| GfError::IoFailed(e.code))?;
     }
     for (from, _, copied) in &done {
         if *copied {

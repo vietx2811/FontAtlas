@@ -924,7 +924,21 @@ pub fn get_face(
             .ok()
             .flatten()
     });
+    let locations = FaceKey::from_hex(&row.hash_hex, row.face_index).ok().and_then(|k| {
+        state
+            .with_store(|s| {
+                Ok(s.file_target(&k.hash)?.map(|t| {
+                    let mut v: Vec<crate::dto::analysis::FileLocationDto> =
+                        t.locations.into_iter().map(|l| crate::dto::analysis::FileLocationDto { path: l.path.to_string_lossy().into_owned(), is_library: l.in_library, missing: l.missing }).collect();
+                    v.sort_by_key(|l| !l.is_library); // Library trước (sắp ổn định)
+                    v
+                }))
+            })
+            .ok()
+            .flatten()
+    });
     Ok(FaceDetailDto {
+        locations,
         derived_from,
         row,
         summary: summarize_face(profile, reference, l),

@@ -112,13 +112,13 @@ describe('Settings', () => {
       const dlg = screen.getByRole('dialog');
       expect(dlg.textContent).toMatch(/không xoá file/i);
       fireEvent.click(within(dlg).getByRole('button', { name: 'Huỷ' }));
-      expect(await api.listSources()).toHaveLength(3);
+      expect((await api.listSources()).filter(x => x.kind !== 'library')).toHaveLength(3);
       fireEvent.click(within(screen.getAllByTestId('source-row')[1]).getByRole('button', { name: 'Xoá nguồn' }));
       await settle();
       expect(screen.getByTestId('rmsrc-facts')).toBeTruthy(); // số liệu thật từ bản xem trước
       await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Gỡ khỏi thư viện' })); });
       await settle();
-      expect((await api.listSources()).map(s => s.id)).toEqual([1, 3]);
+      expect((await api.listSources()).filter(x => x.kind !== 'library').map(s => s.id)).toEqual([1, 3]);
       expect(screen.getAllByTestId('source-row')).toHaveLength(2);
     });
 
@@ -340,8 +340,8 @@ describe('Settings', () => {
   });
 
   describe('Dữ liệu', () => {
-    it('backup now shows where it went; cache size, clear it', async () => {
-      const { api } = await mount();
+    it('backup now shows where it went; cache size, clear it (backend chưa có sao lưu mới: nút cũ)', async () => {
+      const { api } = await mount({}, createMockApi({ backup: { unsupported: true } }));
       await go('Dữ liệu');
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sao lưu ngay' })); });
       await settle();

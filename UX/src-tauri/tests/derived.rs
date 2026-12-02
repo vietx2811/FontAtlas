@@ -207,7 +207,7 @@ fn undo_restores_from_the_trash_or_derives_again_when_the_trash_was_emptied() {
     // 3. gốc đã không còn trong thư viện và Thùng rác đã dọn: báo lỗi rõ, không tạo bậy
     let r3 = remove_derived_copy_with(&st, &face, &fake_trash(trash.clone())).unwrap();
     std::fs::remove_file(trash.join(Path::new(&path).file_name().unwrap())).unwrap();
-    let src_id = sources::list_sources(&st).unwrap()[0].id;
+    let src_id = sources::list_sources(&st).unwrap().into_iter().find(|s| s.kind == "directory").unwrap().id;
     sources::remove_source(&st, src_id).unwrap();
     assert_eq!(restore_derived_copy(&st, r3.removal_id).unwrap_err().code, "not_in_library");
 }

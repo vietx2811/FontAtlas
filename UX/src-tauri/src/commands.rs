@@ -11,6 +11,8 @@ use tauri::ipc::Channel;
 
 use crate::dto::activation::*;
 use crate::dto::auto::*;
+use crate::dto::backup::{BackupItemDto, BackupRestoreDto, BackupStatusDto};
+use crate::services::library_adopt::{AdoptPreviewDto, AdoptResultDto};
 use crate::dto::analysis::*;
 use crate::dto::cases::*;
 use crate::dto::dup_resolve::*;
@@ -18,6 +20,7 @@ use crate::dto::events::{ActivationEvent, BootEvent, EmbedEvent, ModelEvent, Sca
 use crate::dto::tasks::{TaskEvent, TaskListDto};
 use crate::dto::langs::*;
 use crate::dto::library::*;
+use crate::dto::library_home::{LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto};
 use crate::dto::model::*;
 use crate::dto::organized::*;
 use crate::dto::preview::*;
@@ -30,7 +33,7 @@ use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPrev
 use crate::services::{
     ai_connect, gf, online,
     app_sets,
-    activation, analysis, auto, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, model, onboarding, pairs,
+    activation, analysis, auto, backup, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_adopt, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
 };
@@ -219,9 +222,7 @@ macro_rules! command_list {
             async activation_deactivate_case(case_id: i64, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_deactivate_collection(collection_id: i64, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_deactivate_all(on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
-            async activation_relocate_to(targets: Vec<RelocateTargetDto>, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_keep_both(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
-            async activation_relocate(faces: Vec<FaceKeyDto>, prefer_under: Option<String>, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_set_keep(on: bool) -> Result<(), CmdError>;
             async activation_vf_policy() -> Result<VfPolicyDto, CmdError>;
             async activation_set_vf_policy(policy: VfPolicyDto) -> Result<(), CmdError>;
@@ -263,8 +264,24 @@ macro_rules! command_list {
             async gf_undo_remove(undo_token: String) -> Result<(), CmdError>;
             async gf_updates_list() -> Result<Vec<GfUpdateDto>, CmdError>;
             async gf_update(family: String) -> Result<String, CmdError>;
+            async backup_status() -> Result<BackupStatusDto, CmdError>;
+            async backup_now() -> Result<BackupItemDto, CmdError>;
+            async backup_restore(id: String, remap: Option<Vec<PathRemapDto>>) -> Result<BackupRestoreDto, CmdError>;
+            async library_adopt_preview() -> Result<AdoptPreviewDto, CmdError>;
+            async library_adopt_organized() -> Result<AdoptResultDto, CmdError>;
+            async library_status() -> Result<LibraryStatusDto, CmdError>;
+            async library_move(new_path: String) -> Result<String, CmdError>;
+            async library_check_location(path: String) -> Result<LibraryLocationCheckDto, CmdError>;
+            async library_sync_preview(source_id: i64) -> Result<LibrarySyncPreviewDto, CmdError>;
+            async library_sync(source_id: i64) -> Result<String, CmdError>;
+            async source_set_auto_sync(source_id: i64, on: bool) -> Result<(), CmdError>;
+            async library_copy_folder(path: String) -> Result<String, CmdError>;
+            async library_import_files(paths: Vec<String>) -> Result<LibraryImportDto, CmdError>;
+            async task_pause(id: String) -> Result<bool, CmdError>;
+            async task_resume(id: String) -> Result<bool, CmdError>;
+            async library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> Result<LibraryEnqueueDto, CmdError>;
+            async library_queue_resume() -> Result<LibraryQueueDto, CmdError>;
             async gf_managed_folder() -> Result<GfFolderDto, CmdError>;
-            async gf_managed_folder_change(new_path: String, move_existing: bool) -> Result<String, CmdError>;
             async adobe_fonts_list() -> Result<Vec<AdobeFamilyDto>, CmdError>;
             async adobe_fonts_refresh() -> Result<Vec<AdobeFamilyDto>, CmdError>;
             async gf_auto_recent() -> Result<Vec<GfAutoFetchedDto>, CmdError>;
@@ -451,8 +468,24 @@ cmd!(gf_remove_download(family: String) -> GfRemoveDto => |s| gf::remove_downloa
 cmd!(gf_undo_remove(undo_token: String) -> () => |s| gf::undo_remove(s, &undo_token).map_err(CmdError::from));
 cmd!(gf_updates_list() -> Vec<GfUpdateDto> => |s| gf::updates_list(s).map_err(CmdError::from));
 cmd!(gf_update(family: String) -> String => |s| gf::update_family(s, &family).map_err(CmdError::from));
+cmd!(backup_status() -> BackupStatusDto => |s| backup::status(s));
+cmd!(backup_now() -> BackupItemDto => |s| backup::now(s));
+cmd!(backup_restore(id: String, remap: Option<Vec<PathRemapDto>>) -> BackupRestoreDto => |s| backup::restore(s, &id, remap.as_deref().unwrap_or(&[])));
+cmd!(library_adopt_preview() -> AdoptPreviewDto => |s| library_adopt::preview(s));
+cmd!(library_adopt_organized() -> AdoptResultDto => |s| library_adopt::apply(s));
+cmd!(library_status() -> LibraryStatusDto => |s| library_ops::status(s));
+cmd!(library_move(new_path: String) -> String => |s| library_move::start(s, &new_path));
+cmd!(library_check_location(path: String) -> LibraryLocationCheckDto => |s| library_ops::check_location(s, &path));
+cmd!(library_sync_preview(source_id: i64) -> LibrarySyncPreviewDto => |s| library_ops::sync_preview(s, source_id));
+cmd!(library_sync(source_id: i64) -> String => |s| library_ops::sync(s, source_id));
+cmd!(source_set_auto_sync(source_id: i64, on: bool) -> () => |s| library_ops::set_auto_sync(s, source_id, on));
+cmd!(library_copy_folder(path: String) -> String => |s| library_ops::copy_folder(s, &path));
+cmd!(library_import_files(paths: Vec<String>) -> LibraryImportDto => |s| library_ops::import_files(s, &paths));
+cmd!(task_pause(id: String) -> bool => |s| Ok(s.tasks.pause(&id)));
+cmd!(task_resume(id: String) -> bool => |s| Ok(s.tasks.resume(&id)));
+cmd!(library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> LibraryEnqueueDto => |s| library_copy::queue_faces(s, &faces, confirmed));
+cmd!(library_queue_resume() -> LibraryQueueDto => |s| library_copy::resume(s));
 cmd!(gf_managed_folder() -> GfFolderDto => |s| Ok(gf::managed_folder(s)));
-cmd!(gf_managed_folder_change(new_path: String, move_existing: bool) -> String => |s| gf::managed_folder_change(s, &new_path, move_existing).map_err(CmdError::from));
 cmd!(adobe_fonts_list() -> Vec<AdobeFamilyDto> => |s| Ok(gf::adobe_list(s)));
 cmd!(adobe_fonts_refresh() -> Vec<AdobeFamilyDto> => |s| {
     gf::adobe_refresh(s);
@@ -639,9 +672,12 @@ pub async fn embed_subscribe<R: tauri::Runtime>(
 cmd!(activation_state() -> Vec<ActivationStateDto> => |s| activation::state_list(s));
 cmd!(activation_preflight(faces: Vec<FaceKeyDto>) -> ActivationReportDto => |s| activation::preflight(s, &faces));
 cmd!(activation_activate(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::activate(s, &faces, scope, proceed, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::activate(s, &faces, scope, proceed, &mut |p| {
         let _ = on_progress.send(p);
-    })
+    })?;
+    activation::queue_library_copies(s, &r);
+    Ok(r)
 });
 cmd!(activation_list_replaced() -> Vec<ReplacedEntryDto> => |s| activation::list_replaced(s));
 cmd!(activation_replace(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, confirmed: Vec<ConfirmedConflictDto>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
@@ -651,14 +687,20 @@ cmd!(activation_replace(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, confirm
 });
 cmd!(activation_restore_replaced(id: i64) -> RestoreOutcomeDto => |s| activation::restore_replaced(s, id));
 cmd!(activation_activate_case(case_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> CaseActivationDto => |s| {
-    activation::activate_case(s, case_id, scope, proceed, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::activate_case(s, case_id, scope, proceed, &mut |p| {
         let _ = on_progress.send(p);
-    })
+    })?;
+    activation::queue_library_copies(s, &r.report);
+    Ok(r)
 });
 cmd!(activation_activate_collection(collection_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::activate_collection(s, collection_id, scope, proceed, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::activate_collection(s, collection_id, scope, proceed, &mut |p| {
         let _ = on_progress.send(p);
-    })
+    })?;
+    activation::queue_library_copies(s, &r);
+    Ok(r)
 });
 cmd!(activation_deactivate(faces: Vec<FaceKeyDto>, force: bool, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
     activation::deactivate(s, &faces, force, &mut |p| {
@@ -680,20 +722,14 @@ cmd!(activation_deactivate_all(on_progress: Channel<ProgressDto>) -> ActivationR
         let _ = on_progress.send(p);
     })
 });
-cmd!(activation_relocate_to(targets: Vec<RelocateTargetDto>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::relocate_to(s, &targets, &mut |p| {
-        let _ = on_progress.send(p);
-    })
-});
 cmd!(activation_keep_both(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::keep_both(s, &faces, scope, &mut |p| {
+    s.library_copy.note_activity();
+    let r = activation::keep_both(s, &faces, scope, &mut |p| {
         let _ = on_progress.send(p);
-    })
-});
-cmd!(activation_relocate(faces: Vec<FaceKeyDto>, prefer_under: Option<String>, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
-    activation::relocate(s, &faces, prefer_under.as_deref(), &mut |p| {
-        let _ = on_progress.send(p);
-    })
+    })?;
+    // Library chỉ chứa file GỐC của người dùng: kết quả keep_both mang hash của font gốc (không phải bản sao đổi tên)
+    activation::queue_library_copies(s, &r);
+    Ok(r)
 });
 cmd!(activation_set_keep(on: bool) -> () => |s| activation::set_keep(s, on));
 cmd!(activation_vf_policy() -> VfPolicyDto => |s| activation::vf_policy(s));

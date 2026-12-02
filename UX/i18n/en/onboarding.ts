@@ -52,6 +52,8 @@ export const EN_ONBOARDING: Record<keyof typeof ONBOARDING_I18N, string> = {
   'onb.kind.icloud': 'iCloud',
   'onb.o3.title': 'Font folders',
   'onb.o3.intro': 'Choose one or more folders. Fonts are scanned automatically.',
+  'onb.lib.line': 'Fonts you drag in are copied into the Library · folders you add are watched',
+  'onb.lib.tip': 'The Library (Font Atlas’s own store) keeps a copy so the fonts you rely on are always available. Watched folders: Font Atlas only reads them and never changes or deletes anything inside; sync into the Library whenever you like.',
   'onb.o3.list': 'Font sources',
   'onb.o3.unavailable': 'Not accessible',
   'onb.o3.scanning': 'Scanning / queued',

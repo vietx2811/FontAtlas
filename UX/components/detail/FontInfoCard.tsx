@@ -14,6 +14,13 @@ export function FontInfoCard({ detail, expanded, onToggle, onReveal }: Props): R
   const more: Array<[string, string | null, string?]> = [
     [t('info.manufacturer'), clean(m.manufacturer)], [t('info.version'), clean(m.version)], [t('info.copyright'), clean(m.copyright), 'soft'], [t('info.file'), clean(detail.file.path), 'mono'],
   ];
+  // Library: gọn một dòng (Đã có / Chưa có); mở rộng thì liệt kê từng vị trí (Library · đường dẫn). Thiếu `locations` = BE chưa có Library.
+  const locs = detail.locations;
+  if (locs) {
+    base.push([t('lib.det.label'), locs.some(l => l.isLibrary) ? t('lib.det.in') : t('lib.det.none')]);
+    // Vị trí gốc đã có ở dòng "Tệp"; chỉ thêm bản Library (không lặp đường dẫn).
+    for (const l of locs) if (l.isLibrary) more.push([t('lib.det.libraryLoc'), `${l.path}${l.missing ? ` · ${t('lib.det.missing')}` : ''}`, 'mono-lib']);
+  }
   const hasMore = more.some(([, v]) => v);
   const rows = [...base, ...(expanded ? more : [])].filter(([, v]) => v);
   return (

@@ -30,6 +30,6 @@ aiMcpOpenOnly: boolean,
  */
 onlineSourcesEnabled: boolean, 
 /**
- * Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `gf_managed_folder_change`, không qua patch.
+ * Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `library_move`, không qua patch (đây là gốc Library).
  */
 gfManagedDir: string, };

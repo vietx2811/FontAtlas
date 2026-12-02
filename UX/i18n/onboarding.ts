@@ -61,6 +61,8 @@ export const ONBOARDING_I18N = {
   'onb.kind.icloud': 'iCloud',
   'onb.o3.title': 'Thư mục font',
   'onb.o3.intro': 'Chọn một hoặc nhiều thư mục. Font được quét tự động.',
+  'onb.lib.line': 'Font kéo vào được chép vào Library · thư mục bạn thêm sẽ được theo dõi',
+  'onb.lib.tip': 'Library (Thư viện của Font Atlas) giữ bản chép để font bạn dùng luôn có sẵn. Thư mục theo dõi (Watched folder): Font Atlas chỉ đọc, không đổi hay xoá gì trong đó; đồng bộ vào Library khi bạn muốn.',
   'onb.o3.list': 'Nguồn font',
   'onb.o3.unavailable': 'Không truy cập được',
   'onb.o3.scanning': 'Đang quét / chờ quét',

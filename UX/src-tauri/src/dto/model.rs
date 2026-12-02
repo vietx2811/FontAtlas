@@ -102,7 +102,7 @@ pub struct SettingsDto {
     pub ai_mcp_open_only: bool,
     /// "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
     pub online_sources_enabled: bool,
-    /// Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `gf_managed_folder_change`, không qua patch.
+    /// Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `library_move`, không qua patch (đây là gốc Library).
     pub gf_managed_dir: String,
 }
 

@@ -212,16 +212,42 @@ impl Installer {
 
 /// Đưa thư mục tạm vào chỗ chính thức `<managed>/<tên họ>` (cùng volume: một lần rename). Đã có thì `Exists`, không ghi đè.
 pub fn commit(staged: Staged, managed: &Path) -> Result<PathBuf, InstallError> {
-    let target = managed.join(dir_name(&staged.provenance.family)?);
-    if target.exists() {
+    let base = dir_name(&staged.provenance.family)?;
+    let names: Vec<std::ffi::OsString> = std::fs::read_dir(&staged.dir).map(|rd| rd.flatten().map(|e| e.file_name()).collect()).unwrap_or_default();
+    // Library dùng chung `<Họ>/` với bản chép của người dùng: nếu thư mục họ đã có (không do Google tải) thì GỘP file vào đó khi không trùng
+    // tên với file nào đang có; trùng tên → dùng thư mục riêng `<Họ> (Google Fonts)`. Không bao giờ đè hay đổi tên file có sẵn.
+    for candidate in [base.clone(), format!("{base} (Google Fonts)")] {
+        let target = managed.join(&candidate);
+        if !target.exists() {
+            return std::fs::rename(&staged.dir, &target).map(|_| target).map_err(|e| {
+                let _ = std::fs::remove_dir_all(&staged.dir);
+                InstallError::Io(e.to_string())
+            });
+        }
+        if target.join(PROVENANCE).exists() {
+            let _ = std::fs::remove_dir_all(&staged.dir);
+            return Err(InstallError::Exists);
+        }
+        if names.iter().any(|n| target.join(n).exists()) {
+            continue;
+        }
+        let mut moved: Vec<PathBuf> = Vec::new();
+        for n in &names {
+            let to = target.join(n);
+            if let Err(e) = std::fs::rename(staged.dir.join(n), &to) {
+                for m in &moved {
+                    let _ = std::fs::remove_file(m); // chỉ là file ta vừa đặt vào
+                }
+                let _ = std::fs::remove_dir_all(&staged.dir);
+                return Err(InstallError::Io(e.to_string()));
+            }
+            moved.push(to);
+        }
         let _ = std::fs::remove_dir_all(&staged.dir);
-        return Err(InstallError::Exists);
+        return Ok(target);
     }
-    std::fs::rename(&staged.dir, &target).map_err(|e| {
-        let _ = std::fs::remove_dir_all(&staged.dir);
-        InstallError::Io(e.to_string())
-    })?;
-    Ok(target)
+    let _ = std::fs::remove_dir_all(&staged.dir);
+    Err(InstallError::Exists)
 }
 
 pub fn read_provenance(family_dir: &Path) -> Option<Provenance> {

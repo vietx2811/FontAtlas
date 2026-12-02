@@ -125,7 +125,8 @@ fn ctx_for(state: &AppState, groups: &[RawGroup]) -> Result<Ctx, CmdError> {
     let rows = duplicates::rows_by_id(state, &ids)?;
     // thứ tự ưu tiên người dùng đặt (mặc định: nguồn thêm trước); `rank` = vị trí trong danh sách này
     let (mut sources, order) = state.with_store(|s| Ok((s.sources()?, s.source_priority()?)))?;
-    sources.sort_by_key(|s| order.iter().position(|i| *i == s.id).unwrap_or(usize::MAX));
+    // bản trong Library luôn là ứng viên giữ hàng đầu (không thể bị ẩn/gỡ), rồi mới tới thứ tự ưu tiên người dùng đặt
+    sources.sort_by_key(|s| (s.kind != fontatlas_store::SourceKind::Library, order.iter().position(|i| *i == s.id).unwrap_or(usize::MAX)));
     Ok(Ctx { rows, sources, home: std::env::var_os("HOME").map(PathBuf::from) })
 }
 
@@ -186,7 +187,39 @@ fn member_dto(b: &Built, ctx: &Ctx) -> PlanMemberDto {
         source_kind: kind.into(),
         active: b.active,
         trash: check_trash(&b.cand.path, b.source.as_ref(), b.cand.num_faces, ctx.home.as_deref()),
+        in_library: Some(kind == "library"),
     }
+}
+
+fn is_library(b: &Built) -> bool {
+    b.source.as_ref().is_some_and(|s| s.kind == fontatlas_store::SourceKind::Library)
+}
+
+/// Quy tắc Library: bản trong Library là bản đảm bảo của font nên KHÔNG BAO GIỜ là bản thua.
+/// - Cùng nội dung với bản giữ đã chọn (nhóm `same_file`): bản Library thay làm bản giữ (nguồn Library là nguồn ưu tiên nhất).
+/// - Khác nội dung (phiên bản/định dạng khác) mà sẽ thành bản thua: bỏ khỏi danh sách thua và nhóm không còn "tự động an toàn"
+///   (người dùng tự xem; chọn Library làm bản giữ nếu muốn gộp).
+fn library_guard(built: &[Built], mut d: Decision) -> Decision {
+    let lib: Vec<usize> = (0..built.len()).filter(|&i| is_library(&built[i])).collect();
+    if lib.is_empty() || lib.contains(&d.keeper) {
+        return d;
+    }
+    let same_content = lib.iter().copied().find(|&i| built[i].member.key == built[d.keeper].member.key);
+    if let Some(k) = same_content {
+        let old_keeper = d.keeper;
+        d.losers.retain(|&i| i != k);
+        d.losers.push(old_keeper);
+        d.losers.sort_unstable();
+        d.keeper = k;
+        d.reason = Reason::new("preferred_source");
+        return d;
+    }
+    if d.losers.iter().any(|i| lib.contains(i)) {
+        d.losers.retain(|i| !lib.contains(i));
+        d.auto_safe = false;
+        d.review = Some(Reason::new("library_copy"));
+    }
+    d
 }
 
 fn plan_item(g: &RawGroup, built: &[Built], d: &Decision, ctx: &Ctx) -> PlanItemDto {
@@ -230,7 +263,7 @@ pub fn resolve_preview(state: &AppState, scope: &ResolveScopeDto, q: &FaceQueryD
     for g in &groups {
         let Some(built) = build(state, &ctx, g)? else { continue };
         let cands: Vec<Cand> = built.iter().map(|b| b.cand.clone()).collect();
-        let Some(d) = pick_keeper(g.kind, g.newest_known, &cands) else { continue };
+        let Some(d) = pick_keeper(g.kind, g.newest_known, &cands).map(|d| library_guard(&built, d)) else { continue };
         if !d.auto_safe {
             plan.needs_review += 1;
             if matches!(scope, ResolveScopeDto::AllSafe) {
@@ -525,7 +558,7 @@ pub fn resolve_apply(
         let (keeper_path, loser_paths): (String, Vec<String>) = match req.mode {
             ResolveModeDto::AllSafe => {
                 let cands: Vec<Cand> = built.iter().map(|b| b.cand.clone()).collect();
-                match pick_keeper(g.kind, g.newest_known, &cands) {
+                match pick_keeper(g.kind, g.newest_known, &cands).map(|d| library_guard(&built, d)) {
                     Some(d) if d.auto_safe => (built[d.keeper].cand.path.clone(), d.losers.iter().map(|&i| built[i].cand.path.clone()).collect()),
                     _ => {
                         failed.push(fail(&item.keeper_path, "not_auto_safe", ""));
@@ -581,6 +614,11 @@ pub fn resolve_apply(
                 failed.push(fail(lp, "collection_file", ""));
                 continue;
             }
+            // bản trong Library là bản đảm bảo của font: không bao giờ ẩn/gỡ qua "giải quyết trùng lặp"
+            if loser.source.as_ref().is_some_and(|s| s.kind == fontatlas_store::SourceKind::Library) {
+                failed.push(fail(lp, "not_allowed", "library_copy"));
+                continue;
+            }
             let same_hash = loser.member.key == keeper.member.key;
             let row = soft!(state.with_store(|s| Ok(s.activation_row(&loser.member.key.hash)?)), lp, "db_error");
             let was_active = row.as_ref().is_some_and(|r| r.state == DesiredState::Active);
@@ -604,7 +642,7 @@ pub fn resolve_apply(
             let reason = {
                 let cands: Vec<Cand> = built.iter().map(|b| b.cand.clone()).collect();
                 let kidx = built.iter().position(|b| b.cand.path == keeper_path).unwrap_or(0);
-                pick_keeper(g.kind, g.newest_known, &cands).filter(|d| d.keeper == kidx).map(|d| d.reason).unwrap_or_else(|| Reason::new("chosen_by_user"))
+                pick_keeper(g.kind, g.newest_known, &cands).map(|d| library_guard(&built, d)).filter(|d| d.keeper == kidx).map(|d| d.reason).unwrap_or_else(|| Reason::new("chosen_by_user"))
             };
             let new = NewResolution {
                 kind: kind_str(g.kind).into(),

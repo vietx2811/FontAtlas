@@ -6,6 +6,7 @@ import type { FontFaceLoader } from './fontFaceLoader';
 import { PreviewHttpError, type PreviewBlobs } from './previewBlobs';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { NoteMark } from '../../components/ui/noteMark';
+import { LibMark } from '../../components/library/LibMark';
 import { ClashNote } from '../../components/ui/ClashNote';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { t, useLocale } from '../../i18n';
@@ -205,6 +206,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
           ? <NoteMark kind="warn" className="fa-note-cloud" testId="cloud-error-note" text={t(CLOUD_ERR_KEY[errCode] ?? 'cloud.errFailed')} />
           : <NoteMark kind="info" className="fa-note-cloud" testId="cloud-only-note" text={t('cloud.note')} />)}
       <ClashNote faceId={row.faceId} className="fa-note-clash" />
+      <LibMark state={row.libraryState} pinned={active || !!favorite} className="fa-note-lib" />
       <Tooltip label={favorite ? t('cell.unfavTip') : t('cell.favTip')}>
         <button type="button" className="fa-star" aria-label={t('cell.favTip')} aria-pressed={!!favorite}
           onClick={e => { e.stopPropagation(); onToggleFavorite?.(row); }} onKeyDown={e => e.stopPropagation()}>
