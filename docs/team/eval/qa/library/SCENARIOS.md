@@ -139,3 +139,12 @@ Giả lập thật, không cần cờ giả: tạo ảnh đĩa nhỏ trong thư 
 | 13a | Bật 3 font (từ Library), Move sang ảnh đĩa khác ổ (hdiutil, thư mục tạm hệ thống) | chép-kiểm-xác minh, bản cũ vào Thùng rác giả; font đang bật vẫn bật với đường dẫn mới (CoreText), không bật lại thừa | G,C |
 | 13b | Ổ đích đầy giữa chừng | dừng sạch, Library cũ nguyên vẹn và vẫn là nguồn, không file dở ở đích | G |
 | 13c | Kill giữa lúc Move khác ổ | mở lại nhất quán, mọi font ở đúng một nơi, font bật còn dùng được | G |
+
+## LB-14 Ca thêm từ review độc lập (Lead 2026-12-02)
+| # | Bước | Đạt khi | Mức |
+|---|---|---|---|
+| 14a | Họ trùng tên: Library có bản local `Oswald FAGF` (không `provenance.json`) VÀ họ Google cùng tên; cập nhật rồi gỡ bản Google | chỉ file có trong `provenance.json` bị đổi/gỡ; file local trong cùng thư mục họ nguyên vẹn (hash, mtime); hoàn tác khôi phục đúng | R,G,C |
+| 14b | Bắt đầu Move Library khi hàng đợi chép đang chạy (bulk 40) | hoặc từ chối rõ ràng, hoặc tạm dừng hàng đợi, chép xong rồi chuyển; kết quả cuối: đủ 40 ở đích, không file ở cả hai nơi, không mất việc đang chờ | G,C |
+| 14c | Kill app giữa lúc Move Library (cùng ổ và khác ổ) | mở lại nhất quán: mọi font đúng một nơi (cũ hoặc mới), cấu hình trỏ đúng nơi có đủ file, font bật dùng được, không file dở; tiếp tục hoặc huỷ được | G,C |
+| 14d | Khôi phục bản sao lưu CŨ NHẤT khi đã đủ 5 bản auto | khôi phục thành công, bản an toàn trước khôi phục không đẩy mất bản cần khôi phục (dọn chỉ theo thứ tự tuổi sau khi xong); sau mở lại dữ liệu đúng | G |
+| 14e | Đặt/Move Library vào thư mục đang theo dõi (watched) hoặc vào `~/Library/Fonts` (dùng HOME giả) | bị từ chối, cấu hình cũ giữ nguyên, không file nào dịch chuyển | R,G |
