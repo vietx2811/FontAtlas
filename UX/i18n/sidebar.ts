@@ -76,6 +76,7 @@ export const SIDEBAR_I18N = {
   'task.resolveDuplicates.cancelConfirm': 'Huỷ gộp font trùng? Phần đã xong giữ nguyên, hoàn tác được.',
   'task.error.resolveDuplicates': 'Xử lý font trùng bị gián đoạn; phần đã làm vẫn giữ nguyên.',
   'task.cloudDownload': 'Tải từ cloud «{source}»',
+  'task.gfMove': 'Chuyển font Google Fonts sang thư mục mới',
   'task.gfDownload': 'Tải «{family}» từ Google Fonts',
   'task.error.gfDownload': 'Tải font từ Google Fonts không xong; không có file dở nào được giữ lại.',
   'task.error.cloudDownload': 'Tải từ cloud không xong; font đã tải vẫn giữ nguyên.',

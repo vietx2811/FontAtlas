@@ -25,7 +25,7 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
-use crate::dto::gf::{GfCatalogStatusDto, GfDownloadDto, GfFamilyDetailDto, GfPageDto, GfQueryDto};
+use crate::dto::gf::{AdobeFamilyDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
     ai_connect, gf,
@@ -253,10 +253,20 @@ macro_rules! command_list {
             async ai_connect_apply(token: String) -> Result<AiApplyDto, CmdError>;
             async gf_catalog_status() -> Result<GfCatalogStatusDto, CmdError>;
             async gf_catalog_refresh(force: bool) -> Result<GfCatalogStatusDto, CmdError>;
-            async gf_catalog_search(query: GfQueryDto) -> Result<GfPageDto, CmdError>;
-            async gf_family_detail(family: String) -> Result<GfFamilyDetailDto, CmdError>;
-            async gf_download(family: String) -> Result<GfDownloadDto, CmdError>;
+            async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
+            async gf_family_detail(family: String) -> Result<GfDetailDto, CmdError>;
+            async gf_preview_fetch(families: Vec<String>) -> Result<Vec<GfPreviewDto>, CmdError>;
+            async gf_download(family: String, activate: bool, auto: Option<bool>) -> Result<String, CmdError>;
             async gf_cancel_download(family: String) -> Result<bool, CmdError>;
+            async gf_deactivate(family: String) -> Result<(), CmdError>;
+            async gf_remove_download(family: String) -> Result<GfRemoveDto, CmdError>;
+            async gf_undo_remove(undo_token: String) -> Result<(), CmdError>;
+            async gf_updates_list() -> Result<Vec<GfUpdateDto>, CmdError>;
+            async gf_update(family: String) -> Result<String, CmdError>;
+            async gf_managed_folder() -> Result<GfFolderDto, CmdError>;
+            async gf_managed_folder_change(new_path: String, move_existing: bool) -> Result<String, CmdError>;
+            async adobe_fonts_list() -> Result<Vec<AdobeFamilyDto>, CmdError>;
+            async adobe_fonts_refresh() -> Result<Vec<AdobeFamilyDto>, CmdError>;
         }
     };
 }
@@ -429,10 +439,23 @@ cmd!(auto_forget_key() -> AutoStatusDto => |s| auto::forget_key(s));
 cmd!(auto_probe() -> AutoStatusDto => |s| auto::probe(s));
 cmd!(gf_catalog_status() -> GfCatalogStatusDto => |s| Ok(gf::catalog_status(s)));
 cmd!(gf_catalog_refresh(force: bool) -> GfCatalogStatusDto => |s| gf::catalog_refresh(s, force).map_err(CmdError::from));
-cmd!(gf_catalog_search(query: GfQueryDto) -> GfPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
-cmd!(gf_family_detail(family: String) -> GfFamilyDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
-cmd!(gf_download(family: String) -> GfDownloadDto => |s| gf::gf_download(s, &family));
+cmd!(gf_catalog_search(query: GfSearchDto) -> GfSearchPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
+cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
+cmd!(gf_preview_fetch(families: Vec<String>) -> Vec<GfPreviewDto> => |s| gf::preview_fetch(s, &families).map_err(CmdError::from));
+cmd!(gf_download(family: String, activate: bool, auto: Option<bool>) -> String => |s| gf::gf_download(s, &family, activate, auto.unwrap_or(false)).map_err(CmdError::from));
 cmd!(gf_cancel_download(family: String) -> bool => |s| Ok(gf::cancel_family(s, &family)));
+cmd!(gf_deactivate(family: String) -> () => |s| gf::deactivate_family(s, &family).map_err(CmdError::from));
+cmd!(gf_remove_download(family: String) -> GfRemoveDto => |s| gf::remove_download(s, &family).map_err(CmdError::from));
+cmd!(gf_undo_remove(undo_token: String) -> () => |s| gf::undo_remove(s, &undo_token).map_err(CmdError::from));
+cmd!(gf_updates_list() -> Vec<GfUpdateDto> => |s| gf::updates_list(s).map_err(CmdError::from));
+cmd!(gf_update(family: String) -> String => |s| gf::update_family(s, &family).map_err(CmdError::from));
+cmd!(gf_managed_folder() -> GfFolderDto => |s| Ok(gf::managed_folder(s)));
+cmd!(gf_managed_folder_change(new_path: String, move_existing: bool) -> String => |s| gf::managed_folder_change(s, &new_path, move_existing).map_err(CmdError::from));
+cmd!(adobe_fonts_list() -> Vec<AdobeFamilyDto> => |s| Ok(gf::adobe_list(s)));
+cmd!(adobe_fonts_refresh() -> Vec<AdobeFamilyDto> => |s| {
+    gf::adobe_refresh(s);
+    Ok(gf::adobe_list(s))
+});
 cmd!(ai_apps_status() -> Vec<AiAppStatusDto> => |s| ai_connect::ai_apps_status(s));
 cmd!(ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> AiPreviewDto => |s| ai_connect::ai_connect_preview(s, app_id, action));
 cmd!(ai_connect_apply(token: String) -> AiApplyDto => |s| ai_connect::ai_connect_apply(s, &token));

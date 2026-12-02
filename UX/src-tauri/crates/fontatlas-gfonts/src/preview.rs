@@ -56,7 +56,8 @@ pub async fn fetch_one(client: &reqwest::Client, raw_base: &str, local_only: boo
 
 /// Nhiều họ cùng lúc (tối đa `CONCURRENCY`). Trả kết quả theo thứ tự đầu vào.
 pub async fn fetch_many(client: &reqwest::Client, raw_base: &str, local_only: bool, commit: &str, items: Vec<FileEntry>, dir: &Path) -> Vec<Result<PathBuf, HttpError>> {
-    let mut out: Vec<Option<Result<PathBuf, HttpError>>> = (0..items.len()).map(|_| None).collect();
+    type Fetched = Result<PathBuf, HttpError>;
+    let mut out: Vec<Option<Fetched>> = (0..items.len()).map(|_| None).collect();
     for (chunk_no, chunk) in items.chunks(CONCURRENCY).enumerate() {
         let futs = chunk.iter().map(|e| fetch_one(client, raw_base, local_only, commit, e, dir));
         // chạy đồng thời trong một chunk bằng cách thăm dò tuần tự các future trên cùng luồng
@@ -71,7 +72,8 @@ pub async fn fetch_many(client: &reqwest::Client, raw_base: &str, local_only: bo
 async fn join_all<F: std::future::Future>(futs: Vec<F>) -> Vec<F::Output> {
     use std::pin::Pin;
     use std::task::Poll;
-    let mut slots: Vec<(Pin<Box<F>>, Option<F::Output>)> = futs.into_iter().map(|f| (Box::pin(f), None)).collect();
+    type Slot<F> = (Pin<Box<F>>, Option<<F as std::future::Future>::Output>);
+    let mut slots: Vec<Slot<F>> = futs.into_iter().map(|f| (Box::pin(f), None)).collect();
     std::future::poll_fn(move |cx| {
         let mut pending = false;
         for (f, out) in slots.iter_mut() {

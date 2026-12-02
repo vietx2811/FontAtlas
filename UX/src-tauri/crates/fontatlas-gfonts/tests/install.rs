@@ -226,3 +226,23 @@ fn preview_fetches_regular_into_a_sha_named_cache_with_lru_prune() {
     preview::clear(dir.path());
     assert!(entries(dir.path()).is_empty());
 }
+
+#[test]
+fn copy_verified_checks_provenance_and_cleans_up_on_mismatch() {
+    let files: Files = Arc::default();
+    let fam = family(&files);
+    let (base, _) = serve(files);
+    let managed = tempfile::tempdir().unwrap();
+    let staged = rt().block_on(installer(&base).download(&fam, COMMIT, managed.path(), 1, &|_, _| {}, &AtomicBool::new(false))).unwrap();
+    let dir = install::commit(staged, managed.path()).unwrap();
+    let prov = install::read_provenance(&dir).unwrap();
+    assert!(install::verify_dir(&dir, &prov));
+    let other = tempfile::tempdir().unwrap();
+    install::copy_verified(&dir, &other.path().join("Inter"), &prov).unwrap();
+    assert!(install::verify_dir(&other.path().join("Inter"), &prov));
+    // bản gốc hỏng 1 byte → chép xong kiểm lại sai → không để bản chép dở
+    std::fs::write(dir.join("Inter[opsz,wght].ttf"), b"tampered-byte").unwrap();
+    let e = install::copy_verified(&dir, &other.path().join("Inter2"), &prov).unwrap_err();
+    assert_eq!(e.code(), "sha_mismatch");
+    assert!(!other.path().join("Inter2").exists());
+}

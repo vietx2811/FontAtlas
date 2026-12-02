@@ -213,3 +213,34 @@ fn unique() -> u64 {
     static N: AtomicU64 = AtomicU64::new(0);
     N.fetch_add(1, Ordering::SeqCst)
 }
+
+/// Mọi file ghi trong `provenance.json` có mặt trong `dir` với đúng kích thước và sha256.
+pub fn verify_dir(dir: &Path, p: &Provenance) -> bool {
+    p.files.iter().all(|f| match std::fs::read(dir.join(&f.name)) {
+        Ok(b) => b.len() as u64 == f.size && hex(&b) == f.sha256.to_lowercase(),
+        Err(_) => false,
+    }) && dir.join(PROVENANCE).is_file()
+}
+
+/// Chép thư mục họ (file phẳng) sang `dst` rồi kiểm lại bằng provenance; lỗi thì xoá bản chép dở.
+pub fn copy_verified(src: &Path, dst: &Path, p: &Provenance) -> Result<(), InstallError> {
+    let r = (|| -> std::io::Result<()> {
+        std::fs::create_dir(dst)?;
+        for e in std::fs::read_dir(src)? {
+            let e = e?;
+            if e.path().is_file() {
+                std::fs::copy(e.path(), dst.join(e.file_name()))?;
+            }
+        }
+        Ok(())
+    })();
+    if let Err(e) = r {
+        let _ = std::fs::remove_dir_all(dst);
+        return Err(InstallError::Io(e.to_string()));
+    }
+    if !verify_dir(dst, p) {
+        let _ = std::fs::remove_dir_all(dst);
+        return Err(InstallError::ShaMismatch(p.family.clone()));
+    }
+    Ok(())
+}
