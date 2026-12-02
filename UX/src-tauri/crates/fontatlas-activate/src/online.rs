@@ -110,6 +110,16 @@ fn hex(h: &[u8; 32]) -> String {
     h.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Kích hoạt các face vừa tải/lập chỉ mục (đường kích hoạt sau tải của Online Sources): tất cả phải dùng được, không ép khi xung đột.
+/// Trả các face MỚI bật lần này (để Undo = tắt đúng các face đó, không xoá file), hoặc (mã, thông báo) với mã `conflict`/mã lỗi của engine.
+/// `activate` là đường kích hoạt hiện có của app (cùng lý do/scope như bật thủ công từ design-file check).
+pub fn activate_fetched(
+    activate: &dyn Fn(&[FaceKey]) -> Result<ActivationReport, ActivationError>,
+    keys: &[FaceKey],
+) -> Result<Vec<FaceKey>, (String, String)> {
+    activate_all(activate, keys)
+}
+
 /// Kích hoạt `keys`; tất cả phải dùng được. Trả (face, face mới bật) hoặc (mã, thông báo).
 fn activate_all(activate: &dyn Fn(&[FaceKey]) -> Result<ActivationReport, ActivationError>, keys: &[FaceKey]) -> Result<Vec<FaceKey>, (String, String)> {
     let rep = activate(keys).map_err(|e| ("activation_failed".to_string(), e.to_string()))?;
