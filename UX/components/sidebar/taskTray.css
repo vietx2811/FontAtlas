@@ -27,3 +27,6 @@
 .fa-task-confirm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 4px 0 2px 28px; color: var(--muted); }
 .fa-task-confirm button { color: var(--accent-ink); font-weight: 500; }
 .fa-task-confirm button.danger { color: var(--danger, #d24b3a); }
+.fa-task-undo { height: 22px; padding: 0 8px; border-radius: 7px; font-size: 12px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; flex: none; }
+.fa-task-undo:hover { filter: brightness(.96); }
+.fa-task-undo:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
