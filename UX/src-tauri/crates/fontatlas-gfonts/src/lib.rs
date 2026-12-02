@@ -2,7 +2,10 @@
 //! Nguồn duy nhất là repo công khai `google/fonts` (không khoá API). Crate này không phụ thuộc Tauri/store.
 
 pub mod build;
+pub mod cache;
 pub mod catalog;
+pub mod http;
+pub mod index;
 pub mod textproto;
 
 pub use catalog::{Axis, Catalog, FileEntry, Family, Style, SCHEMA_VERSION};

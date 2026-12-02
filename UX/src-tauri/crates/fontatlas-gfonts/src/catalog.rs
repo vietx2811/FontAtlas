@@ -63,6 +63,9 @@ pub struct FileEntry {
     pub path: String,
     pub sha256: String,
     pub size: u64,
+    /// Chuỗi phiên bản (name ID 5) của file font, cùng nguồn với chỉ mục cục bộ; `None` nếu không đọc được hoặc không phải font.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]

@@ -137,17 +137,17 @@ fn designers(m: &Msg) -> Vec<String> {
 }
 
 fn hash_file(p: &Path, path: String) -> Result<FileEntry, String> {
-    let mut f = std::fs::File::open(p).map_err(|e| format!("{path}: {e}"))?;
-    let mut h = Sha256::new();
-    let mut buf = vec![0u8; 64 * 1024];
-    let mut size = 0u64;
-    loop {
-        let n = f.read(&mut buf).map_err(|e| format!("{path}: {e}"))?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-        size += n as u64;
-    }
-    Ok(FileEntry { path, sha256: h.finalize().iter().map(|b| format!("{b:02x}")).collect(), size })
+    let mut bytes = Vec::new();
+    // trần 64 MB: file font lớn nhất của Google Fonts chỉ vài MB
+    std::fs::File::open(p).and_then(|f| f.take(64 * 1024 * 1024).read_to_end(&mut bytes)).map_err(|e| format!("{path}: {e}"))?;
+    let sha256 = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    Ok(FileEntry { version: font_version(&bytes), size: bytes.len() as u64, sha256, path })
+}
+
+/// Cùng cách đọc với chỉ mục cục bộ (name ID 5, bản tiếng Anh hoặc bản đầu).
+fn font_version(bytes: &[u8]) -> Option<String> {
+    use skrifa::{MetadataProvider, string::StringId};
+    let font = read_fonts::FontRef::new(bytes).ok()?;
+    let v = font.localized_strings(StringId::VERSION_STRING).english_or_first()?.to_string();
+    Some(v).filter(|s| !s.is_empty())
 }
