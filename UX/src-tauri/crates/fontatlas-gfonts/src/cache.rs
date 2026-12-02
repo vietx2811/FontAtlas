@@ -45,11 +45,18 @@ pub enum RefreshError {
 
 pub struct CatalogCache {
     dir: PathBuf,
+    ttl: u64,
 }
 
 impl CatalogCache {
     pub fn new(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into() }
+        Self { dir: dir.into(), ttl: REFRESH_SECS }
+    }
+
+    /// Thay hạn làm mới (chỉ debug/test: thử cập nhật không phải đợi một ngày).
+    pub fn with_ttl(mut self, secs: u64) -> Self {
+        self.ttl = secs;
+        self
     }
 
     /// Bản cache hợp lệ (nếu có). Hỏng thì coi như chưa có.
@@ -60,18 +67,18 @@ impl CatalogCache {
     }
 
     pub fn is_due(&self, now: u64) -> bool {
-        self.load().is_none_or(|(_, m)| now.saturating_sub(m.fetched_at) >= REFRESH_SECS || m.fetched_at > now)
+        self.load().is_none_or(|(_, m)| now.saturating_sub(m.fetched_at) >= self.ttl || m.fetched_at > now)
     }
 
     /// Làm mới từ `url`. `force` bỏ qua hạn 24 giờ. Lỗi mạng/dữ liệu không đụng bản cache.
-    pub async fn refresh(&self, client: &reqwest::Client, url: &str, now: u64, force: bool) -> Result<Refresh, RefreshError> {
+    pub async fn refresh(&self, client: &reqwest::Client, url: &str, local_only: bool, now: u64, force: bool) -> Result<Refresh, RefreshError> {
         let cached = self.load();
         if !force && !self.is_due(now) {
             return Ok(Refresh::Fresh);
         }
         // chỉ gửi If-None-Match khi bản cache còn đọc được
         let etag = cached.as_ref().and_then(|(_, m)| m.etag.clone());
-        match http::get(client, url, etag.as_deref(), MAX_DOWNLOAD).await? {
+        match http::get(client, url, local_only, etag.as_deref(), MAX_DOWNLOAD).await? {
             Got::NotModified => {
                 let (_, mut m) = cached.ok_or(RefreshError::Invalid)?;
                 m.fetched_at = now;

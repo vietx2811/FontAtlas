@@ -3,6 +3,7 @@
 
 pub mod build;
 pub mod cache;
+pub mod config;
 pub mod catalog;
 pub mod http;
 pub mod index;

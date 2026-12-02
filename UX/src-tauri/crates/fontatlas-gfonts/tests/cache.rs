@@ -77,23 +77,23 @@ fn refresh_cache_throttle_etag_and_failures_keep_the_cached_copy() {
     let dir = tempfile::tempdir().unwrap();
     let cache = CatalogCache::new(dir.path());
     let m = mock();
-    let client = fontatlas_gfonts::http::client().unwrap();
+    let client = fontatlas_gfonts::http::client(false).unwrap();
     let rt = rt();
     let t0 = 1_000_000u64;
     assert!(cache.load().is_none());
 
-    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, t0, false)).unwrap(), Refresh::Updated);
+    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, false, t0, false)).unwrap(), Refresh::Updated);
     let (cat, meta) = cache.load().unwrap();
     assert_eq!((cat.families.len(), meta.fetched_at, meta.etag.as_deref()), (2, t0, Some("\"v1\"")));
 
     // trong 24 giờ: không gọi mạng
     let hits = m.hits.load(Ordering::SeqCst);
-    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, t0 + REFRESH_SECS - 1, false)).unwrap(), Refresh::Fresh);
+    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, false, t0 + REFRESH_SECS - 1, false)).unwrap(), Refresh::Fresh);
     assert_eq!(m.hits.load(Ordering::SeqCst), hits);
 
     // quá hạn: gửi If-None-Match, 304 → chỉ đổi thời điểm
     *m.mode.lock().unwrap() = Mode::NotModified;
-    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, t0 + REFRESH_SECS, false)).unwrap(), Refresh::Unchanged);
+    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, false, t0 + REFRESH_SECS, false)).unwrap(), Refresh::Unchanged);
     assert_eq!(m.if_none_match.lock().unwrap().as_deref(), Some("\"v1\""));
     assert_eq!(cache.load().unwrap().1.fetched_at, t0 + REFRESH_SECS);
 
@@ -101,14 +101,14 @@ fn refresh_cache_throttle_etag_and_failures_keep_the_cached_copy() {
     let now = t0 + 3 * REFRESH_SECS;
     for (mode, want) in [(Mode::Corrupt, RefreshError::Invalid), (Mode::Fail500, RefreshError::Http(HttpError::Offline("http 500".into()))), (Mode::Huge, RefreshError::Http(HttpError::TooLarge))] {
         *m.mode.lock().unwrap() = mode;
-        assert_eq!(rt.block_on(cache.refresh(&client, &m.url, now, true)).unwrap_err(), want);
+        assert_eq!(rt.block_on(cache.refresh(&client, &m.url, false, now, true)).unwrap_err(), want);
         assert_eq!(cache.load().unwrap().0.families.len(), 2);
     }
 
     // bản mới hơn thay thế
     *m.body.lock().unwrap() = catalog(2).to_gz();
     *m.mode.lock().unwrap() = Mode::Ok;
-    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, now, true)).unwrap(), Refresh::Updated);
+    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, false, now, true)).unwrap(), Refresh::Updated);
     assert_eq!(cache.load().unwrap().0.families.len(), 3);
 }
 
@@ -117,14 +117,14 @@ fn offline_server_down_is_reported_and_cache_stays_usable() {
     let dir = tempfile::tempdir().unwrap();
     let cache = CatalogCache::new(dir.path());
     let m = mock();
-    let client = fontatlas_gfonts::http::client().unwrap();
+    let client = fontatlas_gfonts::http::client(false).unwrap();
     let rt = rt();
-    rt.block_on(cache.refresh(&client, &m.url, 10, false)).unwrap();
+    rt.block_on(cache.refresh(&client, &m.url, false, 10, false)).unwrap();
     let dead = {
         let s = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         format!("http://127.0.0.1:{}/x", s.local_addr().unwrap().port())
     };
-    assert!(matches!(rt.block_on(cache.refresh(&client, &dead, 10 + 2 * REFRESH_SECS, false)), Err(RefreshError::Http(HttpError::Offline(_)))));
+    assert!(matches!(rt.block_on(cache.refresh(&client, &dead, false, 10 + 2 * REFRESH_SECS, false)), Err(RefreshError::Http(HttpError::Offline(_)))));
     assert!(cache.load().is_some());
 }
 
@@ -132,10 +132,10 @@ fn offline_server_down_is_reported_and_cache_stays_usable() {
 fn only_https_or_loopback_urls_are_accepted() {
     let dir = tempfile::tempdir().unwrap();
     let cache = CatalogCache::new(dir.path());
-    let client = fontatlas_gfonts::http::client().unwrap();
+    let client = fontatlas_gfonts::http::client(false).unwrap();
     let rt = rt();
     for bad in ["http://example.com/x.gz", "ftp://example.com/x", "file:///etc/passwd", "https://user:pw@example.com/x", "not a url"] {
-        assert_eq!(rt.block_on(cache.refresh(&client, bad, 1, true)).unwrap_err(), RefreshError::Http(HttpError::BadUrl), "{bad}");
+        assert_eq!(rt.block_on(cache.refresh(&client, bad, false, 1, true)).unwrap_err(), RefreshError::Http(HttpError::BadUrl), "{bad}");
     }
 }
 
@@ -167,4 +167,35 @@ fn index_finds_missing_fonts_and_filters() {
     assert_eq!(q(&|q| q.axes = vec!["wght".into()]), ["Inter"]);
     assert_eq!(q(&|q| q.text = Some("  OPEN ".into())), ["Open Sans"]);
     assert_eq!(q(&|q| q.text = Some("some designer".into())).len(), 3);
+}
+
+#[test]
+fn local_only_refuses_non_loopback_and_ttl_can_be_shortened() {
+    use fontatlas_gfonts::http::check_url;
+    assert!(check_url("https://example.com/x", true).is_err());
+    assert!(check_url("https://example.com/x", false).is_ok());
+    assert!(check_url("http://127.0.0.1:1/x", true).is_ok());
+    let dir = tempfile::tempdir().unwrap();
+    let cache = CatalogCache::new(dir.path()).with_ttl(5);
+    let m = mock();
+    let client = fontatlas_gfonts::http::client(true).unwrap();
+    let rt = rt();
+    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, true, 100, false)).unwrap(), Refresh::Updated);
+    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, true, 104, false)).unwrap(), Refresh::Fresh);
+    assert_eq!(rt.block_on(cache.refresh(&client, &m.url, true, 105, false)).unwrap(), Refresh::Updated);
+}
+
+#[test]
+fn env_overrides_apply_only_when_allowed() {
+    use fontatlas_gfonts::config::NetConfig;
+    let env = |k: &str| match k {
+        "FONTATLAS_GF_CATALOG_URL" => Some("http://127.0.0.1:9/c.gz".to_string()),
+        "FONTATLAS_GF_RAW_BASE" => Some("http://127.0.0.1:9/raw/".to_string()),
+        "FONTATLAS_GF_CATALOG_TTL_SECS" => Some("3".to_string()),
+        "FONTATLAS_NET_LOCALONLY" => Some("1".to_string()),
+        _ => None,
+    };
+    let d = NetConfig::from_lookup(true, env);
+    assert_eq!((d.catalog_url.as_str(), d.raw_base.as_str(), d.ttl_secs, d.local_only), ("http://127.0.0.1:9/c.gz", "http://127.0.0.1:9/raw", Some(3), true));
+    assert_eq!(NetConfig::from_lookup(false, env), NetConfig::production());
 }

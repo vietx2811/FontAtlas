@@ -33,35 +33,42 @@ pub enum Got {
     NotModified,
 }
 
-/// https, hoặc http tới chính máy này (mock). Không userinfo.
-pub fn check_url(url: &str) -> Result<Url, HttpError> {
+fn is_loopback(u: &Url) -> bool {
+    matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+/// https, hoặc http tới chính máy này (mock). Không userinfo. `local_only` (chỉ debug): mọi địa chỉ phải là loopback.
+pub fn check_url(url: &str, local_only: bool) -> Result<Url, HttpError> {
     let u = Url::parse(url).map_err(|_| HttpError::BadUrl)?;
     if !u.username().is_empty() || u.password().is_some() {
         return Err(HttpError::BadUrl);
     }
+    if local_only && !is_loopback(&u) {
+        return Err(HttpError::BadUrl);
+    }
     match u.scheme() {
         "https" => Ok(u),
-        "http" if matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")) => Ok(u),
+        "http" if is_loopback(&u) => Ok(u),
         _ => Err(HttpError::BadUrl),
     }
 }
 
-pub fn client() -> Result<Client, HttpError> {
+pub fn client(local_only: bool) -> Result<Client, HttpError> {
     Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(120))
         .user_agent(concat!("FontAtlas/", env!("CARGO_PKG_VERSION")))
         // chuyển hướng chỉ tới https (release asset của GitHub chuyển sang objects.githubusercontent.com)
-        .redirect(Policy::custom(|a| {
-            if a.previous().len() >= 5 || check_url(a.url().as_str()).is_err() { a.stop() } else { a.follow() }
+        .redirect(Policy::custom(move |a| {
+            if a.previous().len() >= 5 || check_url(a.url().as_str(), local_only).is_err() { a.stop() } else { a.follow() }
         }))
         .build()
         .map_err(|e| HttpError::Bad(e.to_string()))
 }
 
 /// GET với trần `max` byte (kiểm cả Content-Length lẫn số byte nhận thực). `etag` → If-None-Match.
-pub async fn get(client: &Client, url: &str, etag: Option<&str>, max: usize) -> Result<Got, HttpError> {
-    let url = check_url(url)?;
+pub async fn get(client: &Client, url: &str, local_only: bool, etag: Option<&str>, max: usize) -> Result<Got, HttpError> {
+    let url = check_url(url, local_only)?;
     let mut req = client.get(url);
     if let Some(t) = etag {
         req = req.header(reqwest::header::IF_NONE_MATCH, t);
