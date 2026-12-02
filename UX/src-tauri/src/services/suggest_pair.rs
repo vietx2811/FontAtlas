@@ -16,8 +16,8 @@ use crate::state::AppState;
 
 fn ix_role(r: Role) -> IxRole {
     match r {
-        Role::Body | Role::Caption | Role::Label | Role::Numerals => IxRole::Body,
-        Role::Heading | Role::Display | Role::Quote => IxRole::Heading,
+        Role::Body | Role::Caption | Role::Label | Role::Numerals | Role::Ui | Role::Mono => IxRole::Body,
+        Role::Heading | Role::Display | Role::Quote | Role::Logo | Role::Accent => IxRole::Heading,
     }
 }
 

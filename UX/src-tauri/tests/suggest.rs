@@ -429,3 +429,22 @@ fn combo_score_orders_by_fit_and_penalises_warnings() {
     assert!(s(&[Fit::Good, Fit::Good], Fit::Good, 2) < 100);
     assert_eq!(s(&[Fit::Good, Fit::Good], Fit::Good, 9), s(&[Fit::Good, Fit::Good], Fit::Good, 3), "trần phạt");
 }
+
+#[test]
+fn v2_roles_ui_mono_logo_accent_are_understood_by_services() {
+    let (_d, st) = setup();
+    for name in ["ui", "mono", "logo", "accent", "subheading"] {
+        let x = suggest::role_fit(&st, &key(&find(&st, "Roboto")), &role(name), false).unwrap();
+        assert_ne!(x.profile, None, "{name} phải có hồ sơ vai");
+        assert!(x.reasons.iter().all(|r| r.code != "role_unknown"), "{name}");
+    }
+    // Source Code Pro là mono: hợp vai mono; Roboto thì không
+    let code = suggest::role_fit(&st, &key(&find(&st, "Source Code Pro")), &role("mono"), false).unwrap();
+    let prop = suggest::role_fit(&st, &key(&find(&st, "Roboto")), &role("mono"), false).unwrap();
+    assert!(!matches!(code.fit, FitDto::Weak | FitDto::Unknown), "{:?}", code);
+    assert_eq!(prop.fit, FitDto::Weak);
+    // gợi ý combo nhận vai mới mà không lỗi
+    let r = |n: &str| RoleRefDto { name: n.into(), profile: None, size: None };
+    let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body"), r("ui")], seed: 1, ..Default::default() };
+    assert!(app_lib::services::suggest_pair::suggest_combos(&st, &req).is_ok());
+}

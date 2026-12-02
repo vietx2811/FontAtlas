@@ -28,6 +28,14 @@ pub enum Role {
     Quote,
     Label,
     Numerals,
+    /// Chữ giao diện (nút, menu, bảng): sans dễ đọc cỡ nhỏ, có số tabular, đủ weight.
+    Ui,
+    /// Chữ mã / dữ liệu cố định độ rộng.
+    Mono,
+    /// Chữ logo / wordmark: cá tính, đậm.
+    Logo,
+    /// Chữ nhấn dùng một lần (script/display/viết tay).
+    Accent,
 }
 
 /// Mã lý do + tham số số, frontend dịch.
@@ -287,6 +295,49 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
             crit("stem", 2.0, t.stem, 0.12, 0.26, 0.06, "stem_light", "stem_heavy"),
             crit("spacing", 1.0, t.spacing, 0.08, 0.20, 0.06, "spacing_tight", "spacing_loose"),
         ],
+        // Giả thuyết v2 (chưa qua blind test): dải lấy từ Body/Label, siết contrast vì nét mảnh vỡ ở cỡ nhỏ trên màn hình.
+        Role::Ui => vec![
+            crit("x_height", 3.0, t.x_height_em, 0.48, 0.58, 0.07, "x_height_low", "x_height_high"),
+            crit("aperture", 2.0, t.aperture, 70.0, 110.0, 25.0, "aperture_low", "aperture_high"),
+            crit("contrast", 2.0, t.contrast, 1.0, 2.8, 3.0, "contrast_low", "contrast_high"),
+            crit("stem", 2.0, t.stem, 0.13, 0.24, 0.05, "stem_light", "stem_heavy"),
+            crit("spacing", 1.0, t.spacing, 0.08, 0.22, 0.06, "spacing_tight", "spacing_loose"),
+            penalty(crit("width", 1.0, t.width, 0.75, 1.10, 0.25, "width_narrow", "width_wide")),
+        ],
+        Role::Mono => vec![
+            crit("x_height", 2.0, t.x_height_em, 0.45, 0.60, 0.07, "x_height_low", "x_height_high"),
+            crit("aperture", 2.0, t.aperture, 66.0, 110.0, 25.0, "aperture_low", "aperture_high"),
+            crit("contrast", 1.0, t.contrast, 1.0, 3.0, 3.0, "contrast_low", "contrast_high"),
+            crit("stem", 2.0, t.stem, 0.12, 0.24, 0.06, "stem_light", "stem_heavy"),
+        ],
+        Role::Logo => vec![
+            Crit {
+                code: "distinctiveness",
+                weight: 3.0,
+                score: distinctiveness(t),
+                low: "distinctiveness_low",
+                high: "distinctiveness_low",
+                value: distinctiveness(t),
+                lo: 0.5,
+                far: false,
+                penalty_only: false,
+            },
+            crit("stem", 2.0, t.stem, 0.18, 0.45, 0.08, "stem_light", "stem_heavy"),
+        ],
+        Role::Accent => vec![
+            Crit {
+                code: "distinctiveness",
+                weight: 3.0,
+                score: distinctiveness(t),
+                low: "distinctiveness_low",
+                high: "distinctiveness_low",
+                value: distinctiveness(t),
+                lo: 0.6,
+                far: false,
+                penalty_only: false,
+            },
+            crit("spacing", 1.0, t.spacing, 0.0, 0.22, 0.06, "spacing_tight", "spacing_loose"),
+        ],
     };
 
     // `penalty_only` không tính vào tổng/khả dụng (không đổi ngưỡng "quá thiếu dữ kiện → unknown")
@@ -300,8 +351,8 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
         match vi {
             ViPolicy::Require => {
                 let c = match role {
-                    Role::Body | Role::Caption | Role::Label => Fit::Weak,
-                    Role::Heading | Role::Quote | Role::Display => Fit::Ok,
+                    Role::Body | Role::Caption | Role::Label | Role::Ui => Fit::Weak,
+                    Role::Heading | Role::Quote | Role::Display | Role::Logo | Role::Accent | Role::Mono => Fit::Ok,
                     Role::Numerals => Fit::Good,
                 };
                 if c < Fit::Good {
@@ -317,6 +368,9 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
     let unfit = match role {
         Role::Body | Role::Caption => expressive_class(t.eff()) || t.eff() == Class::Symbol || caps_only(t),
         Role::Label => expressive_class(t.eff()) || t.eff() == Class::Symbol,
+        Role::Ui => expressive_class(t.eff()) || t.eff() == Class::Symbol || caps_only(t),
+        // Mono: chỉ nhận lớp Mono (hoặc chưa phân loại được); font tỉ lệ thường không phải chữ mã.
+        Role::Mono => !matches!(t.eff(), Class::Mono | Class::Uncertain),
         Role::Heading | Role::Quote => t.eff() == Class::Symbol,
         _ => false,
     };
@@ -325,7 +379,7 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
         reasons.push(Reason::new("class_unfit"));
     }
     // Chữ thân cần họ đủ Regular + Bold (chữ đậm giả/nghiêng giả làm hỏng nhịp đọc); thiếu italic chỉ là ghi chú.
-    if matches!(role, Role::Body | Role::Caption) {
+    if matches!(role, Role::Body | Role::Caption | Role::Ui) {
         if t.family_rb == Some(false) {
             cap = cap.min(Fit::Ok);
             reasons.push(Reason::new("family_incomplete"));
@@ -334,7 +388,7 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
             reasons.push(Reason::new("no_italic"));
         }
     }
-    if role == Role::Numerals && t.has_tnum == Some(false) {
+    if matches!(role, Role::Numerals | Role::Ui) && t.has_tnum == Some(false) {
         cap = cap.min(Fit::Ok);
         reasons.push(Reason::new("tnum_missing"));
     }
@@ -347,7 +401,7 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
     // tiêu chí → trần ok, hai trở lên → weak. Heading/Quote (chỗ cho phép cá tính): chỉ hạ xuống ok. Nhờ đó lý do `far` không bao giờ
     // đi cùng mức good. Display/Numerals không áp (Display cần cá tính; Numerals chỉ có hai tiêu chí).
     let far_n = cs.iter().filter(|c| c.far).count();
-    let far_active = matches!(role, Role::Body | Role::Caption | Role::Label | Role::Heading | Role::Quote);
+    let far_active = matches!(role, Role::Body | Role::Caption | Role::Label | Role::Heading | Role::Quote | Role::Ui);
     if far_active && far_n > 0 {
         let c = match role {
             Role::Heading | Role::Quote => Fit::Ok,
@@ -444,6 +498,10 @@ pub fn role_from_name(name: &str) -> Option<Role> {
         (&["quote", "pull quote", "pullquote", "trich dan"], Role::Quote),
         (&["label", "eyebrow", "tag", "button", "nhan", "nut"], Role::Label),
         (&["numerals", "numbers", "number", "figures", "price", "gia", "so"], Role::Numerals),
+        (&["ui", "interface", "menu", "giao dien"], Role::Ui),
+        (&["mono", "monospace", "code", "ma"], Role::Mono),
+        (&["logo", "wordmark", "logotype", "brand", "thuong hieu"], Role::Logo),
+        (&["accent", "highlight", "nhan manh", "diem nhan"], Role::Accent),
     ];
     table.iter().find(|(ks, _)| ks.contains(&f)).map(|(_, r)| *r)
 }

@@ -599,3 +599,47 @@ fn missing_italic_is_a_note_not_a_demotion() {
     assert_eq!(r.fit, Fit::Good);
     assert!(codes(&r).contains(&"no_italic"));
 }
+
+#[test]
+fn v2_role_names_resolve() {
+    use fontatlas_core::pairing::role_from_name;
+    for (n, r) in [("ui", Role::Ui), ("UI 2", Role::Ui), ("mono", Role::Mono), ("Code", Role::Mono), ("logo", Role::Logo), ("accent", Role::Accent), ("subheading", Role::Heading)] {
+        assert_eq!(role_from_name(n), Some(r), "{n}");
+    }
+}
+
+#[test]
+fn ui_wants_readable_sans_with_tabular_figures_and_full_family() {
+    let mut t = roboto_like();
+    t.family_rb = Some(true);
+    assert_eq!(role_fit(&t, Role::Ui).fit, Fit::Good);
+    t.has_tnum = Some(false);
+    let r = role_fit(&t, Role::Ui);
+    assert!(r.fit <= Fit::Ok && codes(&r).contains(&"tnum_missing"));
+    t.has_tnum = Some(true);
+    t.family_rb = Some(false);
+    assert!(codes(&role_fit(&t, Role::Ui)).contains(&"family_incomplete"));
+    // chữ cá tính / didone không hợp UI
+    assert!(role_fit(&didone_display(), Role::Ui).fit <= Fit::Ok);
+    let script = Traits { class: Class::Script, ..roboto_like() };
+    assert_eq!(role_fit(&script, Role::Ui).fit, Fit::Weak);
+}
+
+#[test]
+fn mono_accepts_only_monospace_class() {
+    let mono = Traits { class: Class::Mono, ..roboto_like() };
+    assert!(role_fit(&mono, Role::Mono).fit >= Fit::Ok);
+    let r = role_fit(&roboto_like(), Role::Mono);
+    assert_eq!(r.fit, Fit::Weak);
+    assert!(codes(&r).contains(&"class_unfit"));
+}
+
+#[test]
+fn logo_and_accent_reward_distinctiveness_and_do_not_need_a_reading_face() {
+    let script = Traits { class: Class::Script, stem: Some(0.2), spacing: Some(0.1), ..roboto_like() };
+    assert!(role_fit(&script, Role::Accent).fit >= Fit::Ok);
+    assert!(role_fit(&script, Role::Logo).fit >= Fit::Ok);
+    let plain = Traits { contrast: Some(1.2), stem: Some(0.15), aperture_e: Some(0.3), x_height_cap: Some(0.7), ..roboto_like() };
+    assert_eq!(role_fit(&plain, Role::Accent).fit, Fit::Weak, "font đọc trung tính không phải chữ nhấn");
+    assert_eq!(role_fit(&plain, Role::Logo).fit, Fit::Weak);
+}
