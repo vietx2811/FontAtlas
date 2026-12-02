@@ -1,0 +1,8 @@
+//! Google Fonts trực tuyến. Đặc tả: docs/superpowers/specs/2026-12-02-online-sources-design.md.
+//! Nguồn duy nhất là repo công khai `google/fonts` (không khoá API). Crate này không phụ thuộc Tauri/store.
+
+pub mod build;
+pub mod catalog;
+pub mod textproto;
+
+pub use catalog::{Axis, Catalog, FileEntry, Family, Style, SCHEMA_VERSION};

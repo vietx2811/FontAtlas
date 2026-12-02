@@ -1,0 +1,20 @@
+[package]
+name = "fontatlas-gfonts"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Danh mục Google Fonts: dựng từ google/fonts ở commit cố định, nạp/tra cứu, tải + kiểm sha256"
+
+[dependencies]
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3.27"
+
+[[bin]]
+name = "gf-catalog"
+path = "src/bin/gf_catalog.rs"

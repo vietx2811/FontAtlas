@@ -1907,6 +1907,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "fontatlas-gfonts"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.17",
+]
+
+[[package]]
 name = "fontatlas-indesign"
 version = "0.1.0"
 dependencies = [
