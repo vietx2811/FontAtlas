@@ -13,6 +13,12 @@ pub enum TaskKind {
     Analyze,
     Embed,
     CloudDownload,
+    /// Tải font từ Google Fonts (Online Sources).
+    OnlineDownload,
+    /// Sao chép font vào Thư viện (nền, hàng đợi lưu qua lần mở app).
+    LibraryCopy,
+    /// Chuyển cả Library sang vị trí khác.
+    LibraryMove,
     Activation,
     ResolveDuplicates,
     Export,
@@ -35,6 +41,8 @@ pub enum TaskUnit {
 pub enum TaskState {
     Queued,
     Running,
+    /// Đang nhường việc khác (vd. sao chép vào Thư viện chờ tải Google xong); tự chạy lại.
+    Paused,
     /// Đã yêu cầu huỷ, chờ việc dừng ở ranh giới an toàn; vẫn gửi done/total cuối.
     Cancelling,
 }
@@ -70,6 +78,10 @@ pub struct TaskDto {
     pub unit: TaskUnit,
     pub state: TaskState,
     pub cancellable: bool,
+    /// Có nút Tạm dừng/Tiếp tục (`task_pause` / `task_resume`).
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pausable: Option<bool>,
     /// Có = huỷ phá huỷ một phần, FE hỏi nhỏ trong dòng (khoá i18n); không = huỷ ngay.
     #[ts(optional)]
     pub cancel_confirm_key: Option<String>,

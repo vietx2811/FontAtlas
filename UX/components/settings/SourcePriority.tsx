@@ -19,7 +19,8 @@ export const moveItem = <T,>(list: T[], from: number, to: number): T[] => {
  * Thứ tự nguồn quyết định bản được giữ khi hai nguồn có cùng một font. Kéo tay cầm để đổi (con trỏ), hoặc dùng phím ↑/↓ trên tay cầm
  * hay hai nút "lên/xuống". Mỗi lần đổi gửi TOÀN BỘ danh sách; lỗi → trả về thứ tự cũ và báo rõ.
  */
-export function SourcePriority({ api, sources }: { api: Api; sources: SourceDto[] }): React.JSX.Element | null {
+export function SourcePriority({ api, sources: all }: { api: Api; sources: SourceDto[] }): React.JSX.Element | null {
+  const sources = all.filter(s => s.kind !== 'library'); // Library không tham gia xếp ưu tiên nguồn
   const [order, setOrder] = useState<number[]>([]);
   const [drag, setDrag] = useState<{ id: number; over: number } | null>(null);
   const [live, setLive] = useState('');

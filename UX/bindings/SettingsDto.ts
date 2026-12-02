@@ -24,4 +24,12 @@ aiMcpCases: boolean,
 /**
  * Chỉ cho thấy font giấy phép mở (OFL/Apache) (mặc định tắt).
  */
-aiMcpOpenOnly: boolean, };
+aiMcpOpenOnly: boolean, 
+/**
+ * "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
+ */
+onlineSourcesEnabled: boolean, 
+/**
+ * Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `library_move`, không qua patch (đây là gốc Library).
+ */
+gfManagedDir: string, };

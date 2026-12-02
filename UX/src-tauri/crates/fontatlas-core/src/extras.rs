@@ -130,6 +130,9 @@ pub struct HeadInfo {
 /// Người gọi phải kiểm tệp có sẵn trên đĩa (không phải placeholder iCloud) TRƯỚC khi gọi.
 pub fn head_info(path: &std::path::Path, face_index: u32) -> Option<HeadInfo> {
     use std::io::{Read, Seek, SeekFrom};
+    if crate::is_adobe_cc_path(path) {
+        return None;
+    }
     let mut f = std::fs::File::open(path).ok()?;
     let len = f.metadata().ok()?.len();
     let read_at = |f: &mut std::fs::File, off: u64, n: usize| -> Option<Vec<u8>> {

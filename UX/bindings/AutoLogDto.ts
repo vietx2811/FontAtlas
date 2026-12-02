@@ -2,7 +2,8 @@
 
 export type AutoLogDto = { id: bigint, atMs: bigint, app: string, doc: string | null, requested: string, 
 /**
- * activated | missing | conflict | unavailable | not_downloaded | failed | busy | ambiguous
+ * activated | missing | conflict | unavailable | not_downloaded | failed | busy | ambiguous | fetching | downloaded
+ * (`fetching`: có trên Google Fonts, đang tải + kích hoạt ngầm; `downloaded`: đã tải từ Google Fonts + kích hoạt, có thể Undo)
  * (`ambiguous`: nhiều bản cùng tên, đã chọn theo ưu tiên; `requested` có dạng "<tên> ×N")
  */
 outcome: string, hashHex: string | null, };

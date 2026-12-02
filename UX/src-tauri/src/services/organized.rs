@@ -362,10 +362,15 @@ pub fn import_plan(state: &AppState, scope: &OrganizeScopeDto) -> Result<Organiz
 /// Chép an toàn một file: ghi file tạm cạnh đích, đồng bộ, kiểm BLAKE3 = hash đã biết, rồi đổi tên nguyên tử.
 pub fn copy_verified(src: &Path, dest: &Path, expect: &[u8; 32]) -> Result<(), (String, std::io::Error)> {
     let io = |e: std::io::Error| (if e.kind() == std::io::ErrorKind::StorageFull { "disk_full" } else { "io" }.to_string(), e);
+    if fontatlas_core::is_adobe_cc_path(src) {
+        return Err(("adobe_managed".to_string(), std::io::Error::new(std::io::ErrorKind::PermissionDenied, "font do Adobe Creative Cloud quản lý: không chép")));
+    }
     if let Some(d) = dest.parent() {
         std::fs::create_dir_all(d).map_err(io)?;
     }
-    let tmp = dest.with_file_name(format!(".{}.partial", dest.file_name().and_then(|n| n.to_str()).unwrap_or("font")));
+    // tên tạm duy nhất (pid + bộ đếm): hai lần chép song song không bao giờ dùng chung file tạm
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let tmp = dest.with_file_name(format!(".{}.{}-{}.partial", dest.file_name().and_then(|n| n.to_str()).unwrap_or("font"), std::process::id(), SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
     let run = || -> Result<(), (String, std::io::Error)> {
         std::fs::copy(src, &tmp).map_err(io)?;
         // Windows: FlushFileBuffers cần quyền ghi, `File::open` (chỉ đọc) báo từ chối truy cập → mở bằng quyền ghi.
@@ -382,6 +387,26 @@ pub fn copy_verified(src: &Path, dest: &Path, expect: &[u8; 32]) -> Result<(), (
         }
         if h.finalize().as_bytes() != expect {
             return Err(("verify_failed".into(), std::io::Error::other("BLAKE3 của bản chép không khớp (file nguồn đổi giữa chừng?)")));
+        }
+        // đích có thể vừa xuất hiện (cũng gồm tên chỉ khác hoa/thường trên ổ không phân biệt): không bao giờ đè
+        if dest.exists() {
+            let same = {
+                let mut h = blake3::Hasher::new();
+                let mut f = std::fs::File::open(dest).map_err(io)?;
+                let mut buf = vec![0u8; 1 << 20];
+                loop {
+                    let n = f.read(&mut buf).map_err(io)?;
+                    if n == 0 {
+                        break;
+                    }
+                    h.update(&buf[..n]);
+                }
+                h.finalize().as_bytes() == expect
+            };
+            if same {
+                return Ok(()); // đã có đúng bản này: giữ nguyên, bỏ file tạm
+            }
+            return Err(("dest_exists".to_string(), std::io::Error::new(std::io::ErrorKind::AlreadyExists, "đích đã có file khác nội dung")));
         }
         std::fs::rename(&tmp, dest).map_err(io)
     };
@@ -880,7 +905,7 @@ pub fn resort_undo(state: &Arc<AppState>, batch_id: i64) -> Result<ResortResultD
 
 /// Sau khi file trong thư viện đổi chỗ: font đang bật trỏ đường cũ phải được đăng ký lại ở đường mới (06: `relocate`, đăng ký mới
 /// trước, gỡ cũ sau; hash không đang bật thì bỏ qua). Làm một lần theo lô; lỗi chỉ ghi log — `reconcile` lần sau sửa nốt.
-fn relocate_active(state: &Arc<AppState>, hashes: &[[u8; 32]], lib: &Path) {
+pub(crate) fn relocate_active(state: &Arc<AppState>, hashes: &[[u8; 32]], lib: &Path) {
     if hashes.is_empty() {
         return;
     }
@@ -913,5 +938,23 @@ fn prune_empty_dirs(mut d: Option<&Path>, stop: &Path) {
             break; // `remove_dir` chỉ xoá thư mục RỖNG
         }
         d = dir.parent();
+    }
+}
+
+#[cfg(test)]
+mod adobe_guard_tests {
+    use super::copy_verified;
+
+    #[test]
+    fn copy_refuses_adobe_cc_source_without_reading_or_writing() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path().join("Adobe/CoreSync/plugins/livetype/r");
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("a.ttf");
+        std::fs::write(&src, b"x").unwrap();
+        let dest = d.path().join("Library/a.ttf");
+        let (code, _) = copy_verified(&src, &dest, &[0u8; 32]).unwrap_err();
+        assert_eq!(code, "adobe_managed");
+        assert!(!dest.exists() && !d.path().join("Library").exists(), "không tạo thư mục đích, không ghi gì");
     }
 }

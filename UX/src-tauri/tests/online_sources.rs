@@ -1,0 +1,920 @@
+//! Online Sources (Google Fonts) trên AppState thật, máy chủ giả 127.0.0.1, font fixture OFL của repo. Không mạng thật.
+use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
+
+use app_lib::dto::gf::{GfSearchDto, GfStateDto};
+use app_lib::services::gf::EnsureOpts;
+use app_lib::dto::model::SettingsPatchDto;
+use app_lib::services::activation::NoActivation;
+use app_lib::services::{boot, gf, library_home, settings, sources};
+use app_lib::state::{AppDirs, AppState};
+use fontatlas_gfonts::build::{BuildOptions, build};
+use fontatlas_gfonts::config::NetConfig;
+
+const COMMIT: &str = "47d54ca1ebb14fd864695f1d39dc734f39017c33";
+const FIXTURES: &str = "crates/fontatlas-core/tests/fixtures";
+
+struct Mock {
+    base: String,
+    raw_hits: Arc<AtomicUsize>,
+    delay_ms: Arc<AtomicU64>,
+    /// ≠ 0: nguồn chính (/raw) trả mã này; dự phòng (/cdn@) vẫn phục vụ.
+    raw_fail: Arc<AtomicU64>,
+    cdn_hits: Arc<AtomicUsize>,
+    files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    cat: Arc<Mutex<Vec<u8>>>,
+}
+
+fn put(root: &Path, rel: &str, bytes: &[u8]) {
+    let p = root.join(rel);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, bytes).unwrap();
+}
+
+fn pct_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let (mut out, mut i) = (Vec::new(), 0);
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            out.push(u8::from_str_radix(&s[i + 1..i + 3], 16).unwrap());
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap()
+}
+
+/// Kho google/fonts giả với hai họ dùng font fixture thật; trả máy chủ phục vụ danh mục + file.
+fn mock(repo: &Path) -> Mock {
+    for (dir, name, fixture, ps) in [("miltonian", "Miltonian", "miltonian.ttf", "Miltonian-Regular"), ("chonburi", "Chonburi", "chonburi.ttf", "Chonburi-Regular")] {
+        let bytes = fs::read(Path::new(FIXTURES).join(fixture)).unwrap();
+        put(repo, &format!("ofl/{dir}/METADATA.pb"), format!("name: \"{name}\"\ndesigner: \"A, B\"\nlicense: \"OFL\"\ncategory: \"DISPLAY\"\nfonts {{ style: \"normal\" weight: 400 filename: \"{name}[wght].ttf\" post_script_name: \"{ps}\" full_name: \"{name}\" }}\nsubsets: \"latin\"\nsubsets: \"vietnamese\"\n").as_bytes());
+        put(repo, &format!("ofl/{dir}/{name}[wght].ttf"), &bytes);
+        put(repo, &format!("ofl/{dir}/OFL.txt"), b"SIL Open Font License");
+    }
+    let cat = Arc::new(Mutex::new(build(&BuildOptions { repo: repo.to_path_buf(), commit: COMMIT.into(), strict: true, previous: None, blob_ids: None }).unwrap().catalog.to_gz()));
+    let mut files = HashMap::new();
+    for e in walk(repo) {
+        let rel = e.strip_prefix(repo).unwrap().to_string_lossy().replace('\\', "/");
+        if !rel.ends_with("METADATA.pb") {
+            files.insert(rel, fs::read(&e).unwrap());
+        }
+    }
+    let files = Arc::new(Mutex::new(files));
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let base = format!("http://127.0.0.1:{}", server.server_addr().to_ip().unwrap().port());
+    let (raw_hits, delay_ms) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicU64::new(0)));
+    let (raw_fail, cdn_hits) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicUsize::new(0)));
+    let (h, d, f, c, rf, ch) = (raw_hits.clone(), delay_ms.clone(), files.clone(), cat.clone(), raw_fail.clone(), cdn_hits.clone());
+    std::thread::spawn(move || {
+        for req in server.incoming_requests() {
+            let url = req.url().to_string();
+            if url == "/cat.gz" {
+                let _ = req.respond(tiny_http::Response::from_data(c.lock().unwrap().clone()));
+            } else if let Some(rest) = url.strip_prefix(&format!("/cdn@{COMMIT}/")) {
+                ch.fetch_add(1, Ordering::SeqCst);
+                let body = f.lock().unwrap().get(&pct_decode(rest)).cloned();
+                let _ = match body {
+                    Some(b) => req.respond(tiny_http::Response::from_data(b)),
+                    None => req.respond(tiny_http::Response::empty(404)),
+                };
+            } else if let Some(rest) = url.strip_prefix(&format!("/raw/{COMMIT}/")) {
+                h.fetch_add(1, Ordering::SeqCst);
+                let fail = rf.load(Ordering::SeqCst);
+                if fail != 0 {
+                    let _ = req.respond(tiny_http::Response::empty(fail as u16));
+                    continue;
+                }
+                std::thread::sleep(Duration::from_millis(d.load(Ordering::SeqCst)));
+                let body = f.lock().unwrap().get(&pct_decode(rest)).cloned();
+                let _ = match body {
+                    Some(b) => req.respond(tiny_http::Response::from_data(b)),
+                    None => req.respond(tiny_http::Response::empty(404)),
+                };
+            } else {
+                let _ = req.respond(tiny_http::Response::empty(404));
+            }
+        }
+    });
+    Mock { base, raw_hits, delay_ms, raw_fail, cdn_hits, files, cat }
+}
+
+fn walk(p: &Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for e in fs::read_dir(p).unwrap().flatten() {
+        if e.path().is_dir() { out.extend(walk(&e.path())) } else { out.push(e.path()) }
+    }
+    out
+}
+
+struct Fx {
+    _dir: tempfile::TempDir,
+    repo: std::path::PathBuf,
+    st: Arc<AppState>,
+    mock: Mock,
+}
+
+fn fx() -> Fx {
+    fx_with(Box::new(NoActivation))
+}
+
+fn fx_with(activation: Box<dyn app_lib::services::activation::ActivationApi>) -> Fx {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("gf-repo");
+    let m = mock(&repo);
+    let st = AppState::new(AppDirs::under(&dir.path().join("data")), activation);
+    boot::run_boot(&st);
+    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), fallback_base: Some(format!("{}/cdn@", m.base)), ttl_secs: None, local_only: true });
+    st.gf.use_trash_dir(dir.path().join("fake-trash"));
+    Fx { _dir: dir, repo, st, mock: m }
+}
+
+fn wait<T>(rx: &mpsc::Receiver<T>) -> T {
+    rx.recv_timeout(Duration::from_secs(60)).expect("job finished")
+}
+
+fn state_of(st: &AppState, fam: &str) -> GfStateDto {
+    let q = GfSearchDto { query: Some(fam.into()), ..Default::default() };
+    gf::catalog_search(st, &q).unwrap().items.into_iter().find(|i| i.family == fam).unwrap().state
+}
+
+#[test]
+fn refresh_browse_download_index_and_skip_second_download() {
+    let f = fx();
+    let st = &f.st;
+    assert!(!gf::catalog_status(st).available);
+    let s = gf::catalog_refresh(st, false).unwrap();
+    assert_eq!((s.available, s.family_count, s.repo_commit.as_deref()), (true, 2, Some(COMMIT)));
+    assert!(s.enabled && !s.offline && s.fetched_at.is_some_and(|t| t > 1_000_000_000_000));
+
+    let page = gf::catalog_search(st, &GfSearchDto { vietnamese: true, ..Default::default() }).unwrap();
+    assert_eq!((page.total, page.items.len()), (2, 2));
+    assert!(page.items.iter().all(|i| i.state == GfStateDto::NotDownloaded && i.style_count == 1 && i.designers == ["A", "B"] && i.category == "display" && i.license == "OFL"));
+    let d = gf::family_detail(st, "miltonian").unwrap();
+    assert_eq!((d.family.as_str(), d.styles.len(), d.catalog_commit.as_str(), d.provenance.is_none()), ("Miltonian", 1, COMMIT, true));
+    assert!(d.download_bytes > 100_000 && d.styles[0].version.is_some());
+
+    let (tx, rx) = mpsc::channel();
+    let task = gf::ensure_family(st, "Miltonian", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    let keys = wait(&rx).unwrap();
+    assert!(!keys.is_empty());
+    assert!(st.tasks.list().tasks.iter().all(|t| t.id != task), "việc đã gỡ khỏi khay khi xong");
+    let dir = st.dirs.data.join("Library/Miltonian");
+    assert!(dir.join("provenance.json").is_file() && dir.join("OFL.txt").is_file() && dir.join("Miltonian[wght].ttf").is_file());
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    assert_eq!(state_of(st, "Chonburi"), GfStateDto::NotDownloaded);
+    // thư mục tải về không hiện như Local Folder
+    assert!(sources::list_sources(st).unwrap().iter().all(|s| s.kind != "google_fonts"));
+
+    // lần hai: đã có đủ file khớp danh mục → không tải lại, vẫn trả face đã lập chỉ mục
+    let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Miltonian", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    assert_eq!(wait(&rx).unwrap(), keys);
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits);
+
+    // làm mới trong 24 giờ không gọi lại máy chủ; danh mục vẫn đọc được
+    gf::catalog_refresh(st, false).unwrap();
+}
+
+#[test]
+fn sha_mismatch_leaves_nothing_and_unknown_or_disabled_never_touch_the_network() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.files.lock().unwrap().get_mut("ofl/chonburi/Chonburi[wght].ttf").unwrap()[100] ^= 1;
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    let e = wait(&rx).unwrap_err();
+    assert_eq!(e.code(), "sha_mismatch");
+    let managed = st.dirs.data.join("Library");
+    assert!(!managed.join("Chonburi").exists());
+    assert!(fs::read_dir(&managed).map(|d| d.count()).unwrap_or(0) == 0, "không còn thư mục tạm");
+    assert_eq!(state_of(st, "Chonburi"), GfStateDto::NotDownloaded);
+
+    assert_eq!(gf::ensure_family(st, "Nope Sans", EnsureOpts::default(), None).unwrap_err().code(), "not_in_catalog");
+    settings::set_settings(st, SettingsPatchDto { online_sources_enabled: Some(false), ..Default::default() }).unwrap();
+    let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+    assert_eq!(gf::ensure_family(st, "Miltonian", EnsureOpts::default(), None).unwrap_err().code(), "disabled");
+    assert_eq!(gf::catalog_refresh(st, true).unwrap_err().code(), "disabled");
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits);
+    assert!(!gf::catalog_status(st).enabled && !settings::get_settings(st).unwrap().online_sources_enabled);
+}
+
+#[test]
+fn concurrent_requests_for_one_family_share_one_download() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.delay_ms.store(300, Ordering::SeqCst);
+    let (tx, rx) = mpsc::channel();
+    let tx2 = tx.clone();
+    let a = gf::ensure_family(st, "Miltonian", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    let b = gf::ensure_family(st, "miltonian", EnsureOpts::default(), Some(Box::new(move |r| tx2.send(r).unwrap()))).unwrap();
+    assert_eq!(a, b);
+    let (r1, r2) = (wait(&rx).unwrap(), wait(&rx).unwrap());
+    assert_eq!(r1, r2);
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 2, "một font + một giấy phép, không tải đôi");
+}
+
+#[test]
+fn cancel_stops_the_download_and_cleans_up() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.delay_ms.store(400, Ordering::SeqCst);
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Miltonian", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    assert!(gf::cancel_family(st, "Miltonian"));
+    let e = wait(&rx).unwrap_err();
+    assert_eq!(e, gf::GfError::Cancelled);
+    assert!(fs::read_dir(st.dirs.data.join("Library")).map(|d| d.count()).unwrap_or(0) == 0);
+}
+
+/// Tên các mục trong Thùng rác THẬT của máy (chỉ đọc), để chứng minh test không ghi vào đó.
+fn real_trash_names() -> std::collections::BTreeSet<String> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
+    fs::read_dir(home.join(".Trash")).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+}
+
+fn family_row(st: &AppState, fam: &str) -> app_lib::dto::gf::GfFamilyDto {
+    let q = GfSearchDto { query: Some(fam.into()), ..Default::default() };
+    gf::catalog_search(st, &q).unwrap().items.into_iter().find(|i| i.family == fam).unwrap()
+}
+
+fn update_flag(st: &AppState, fam: &str) -> bool {
+    family_row(st, fam).update_available
+}
+
+fn download(st: &Arc<AppState>, fam: &str, opts: EnsureOpts) -> Vec<fontatlas_store::FaceKey> {
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, fam, opts, Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    wait(&rx).unwrap()
+}
+
+#[test]
+fn search_filters_sorting_lookup_adobe_and_folder_info() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let q = |f: &dyn Fn(&mut GfSearchDto)| {
+        let mut q = GfSearchDto::default();
+        f(&mut q);
+        gf::catalog_search(st, &q).unwrap()
+    };
+    assert_eq!(q(&|q| q.category = vec!["display".into(), "serif".into()]).total, 2);
+    assert_eq!(q(&|q| q.category = vec!["serif".into()]).total, 0);
+    assert_eq!(q(&|q| q.state = vec![GfStateDto::Downloaded, GfStateDto::Active]).total, 0);
+    assert_eq!(q(&|q| q.state = vec![GfStateDto::NotDownloaded]).total, 2);
+    assert_eq!(q(&|q| q.sort = Some("dateAdded".into())).items.len(), 2);
+    assert_eq!(q(&|q| { q.limit = Some(1); q.offset = 1 }).items.len(), 1);
+
+    let hit = gf::lookup(st, Some("Miltonian-Regular"), None).unwrap().unwrap();
+    assert_eq!((hit.family.as_str(), hit.faces.len()), ("Miltonian", 1));
+    assert!(gf::lookup(st, None, Some("chonburi")).unwrap().is_some() && gf::lookup(st, Some("Nope-Bold"), Some("Nope")).unwrap().is_none());
+
+    assert!(gf::adobe_list(st).is_empty());
+    st.gf.set_adobe_provider(Box::new(|| {
+        let font = |ps: &str, fam: &str, style: &str| gf::AdobeFont { postscript_name: ps.into(), family: fam.into(), style: style.into() };
+        vec![font("Acumin-Bold", "Acumin", "Bold"), font("Acumin-Regular", "Acumin", "Regular"), font("Adobe-Caslon", "Adobe Caslon", "Regular")]
+    }));
+    gf::adobe_refresh(st);
+    let a = gf::adobe_list(st);
+    assert_eq!(a.iter().map(|x| x.family.as_str()).collect::<Vec<_>>(), ["Acumin", "Adobe Caslon"]);
+    assert_eq!(a[0].styles.iter().map(|s| s.post_script_name.as_str()).collect::<Vec<_>>(), ["Acumin-Bold", "Acumin-Regular"]);
+
+    let m = gf::managed_folder(st);
+    assert!(m.writable && m.path.ends_with("Library") && m.size_bytes == 0);
+    settings::set_settings(st, SettingsPatchDto { online_sources_enabled: Some(false), ..Default::default() }).unwrap();
+    assert_eq!(gf::lookup(st, Some("Miltonian-Regular"), None).unwrap_err().code(), "disabled");
+}
+
+#[test]
+fn preview_goes_to_its_own_cache_and_never_into_the_library() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let r = gf::preview_fetch(st, &["Miltonian".into(), "Nope".into()]).unwrap();
+    assert_eq!(r[1].url, "");
+    assert!(r[0].url.ends_with("_0.font") && r[0].url.len() == 64 + 7);
+    let uri = format!("fontatlas-font://localhost/{}", r[0].url);
+    let http = gf::serve_preview_font(st, &uri, Some("tauri://localhost")).unwrap();
+    assert_eq!((http.status, http.content_type, http.allow_origin.as_deref()), (200, "font/ttf", Some("tauri://localhost")));
+    assert!(http.body.len() > 100_000);
+    assert!(gf::serve_preview_font(st, &format!("fontatlas-font://localhost/{}_0.font", "0".repeat(64)), None).is_none());
+    // không vào thư viện, không có thư mục tải về
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::NotDownloaded);
+    assert!(!st.dirs.data.join("Library/Miltonian").exists());
+    let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+    gf::preview_fetch(st, &["Miltonian".into()]).unwrap();
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits, "lần hai dùng cache");
+    gf::preview_cache_clear(st);
+    assert!(gf::serve_preview_font(st, &uri, None).is_none());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn remove_goes_to_trash_and_undo_restores_then_update_swaps_in_the_new_version() {
+    let trash_before = real_trash_names();
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let keys = download(st, "Miltonian", EnsureOpts::default());
+    let dir = st.dirs.data.join("Library/Miltonian");
+    assert_eq!(gf::remove_download(st, "Nope").unwrap_err().code(), "not_downloaded");
+
+    let r = gf::remove_download(st, "Miltonian").unwrap();
+    assert_eq!(r.trashed, 3);
+    assert!(!dir.join("Miltonian[wght].ttf").exists());
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::NotDownloaded);
+    gf::undo_remove(st, &r.undo_token).unwrap();
+    assert_eq!(gf::undo_remove(st, &r.undo_token).unwrap_err().code(), "bad_token");
+    assert!(dir.join("Miltonian[wght].ttf").is_file() && dir.join("provenance.json").is_file());
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+
+    // phiên bản mới trong danh mục: file đổi byte → sha mới
+    let rel = "ofl/miltonian/Miltonian[wght].ttf";
+    let mut bytes = fs::read(f.repo.join(rel)).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xFF;
+    fs::write(f.repo.join(rel), &bytes).unwrap();
+    f.mock.files.lock().unwrap().insert(rel.into(), bytes.clone());
+    *f.mock.cat.lock().unwrap() = build(&BuildOptions { repo: f.repo.clone(), commit: COMMIT.into(), strict: true, previous: None, blob_ids: None }).unwrap().catalog.to_gz();
+    gf::catalog_refresh(st, true).unwrap();
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded, "state không đổi vì có bản mới");
+    assert!(update_flag(st, "Miltonian"));
+    assert_eq!(gf::updates_list(st).unwrap().iter().map(|u| u.family.as_str()).collect::<Vec<_>>(), ["Miltonian"]);
+    assert_eq!(gf::update_family(st, "Chonburi").unwrap_err().code(), "not_downloaded");
+
+    let new_keys = download(st, "Miltonian", EnsureOpts { update: true, ..Default::default() });
+    assert_ne!(new_keys, keys, "file đổi nội dung → face mới");
+    assert_eq!(fs::read(dir.join("Miltonian[wght].ttf")).unwrap(), bytes);
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    assert!(gf::updates_list(st).unwrap().is_empty());
+    let leftovers: Vec<_> = fs::read_dir(st.dirs.data.join("Library")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(leftovers, ["Miltonian"], "không còn thư mục tạm/.old");
+    // bản cũ nằm trong thư mục Thùng rác GIẢ (3 file); Thùng rác thật không có mục mới
+    assert_eq!(fs::read_dir(f._dir.path().join("fake-trash")).unwrap().count(), 3);
+    assert_eq!(real_trash_names(), trash_before, "test không được ghi vào ~/.Trash");
+}
+
+// ---------- H1: Library và họ Google dùng chung `<Họ>/` ----------
+
+fn trash_names(f: &Fx) -> Vec<String> {
+    fs::read_dir(f._dir.path().join("fake-trash")).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+}
+
+#[test]
+fn google_remove_undo_and_update_never_touch_the_users_own_files_in_the_same_family_folder() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    download(st, "Miltonian", EnsureOpts::default());
+    let dir = st.dirs.data.join("Library/Miltonian");
+    fs::write(dir.join("mine.ttf"), b"font cua toi").unwrap();
+    fs::write(dir.join("ghi-chu.txt"), b"ghi chu").unwrap();
+
+    let r = gf::remove_download(st, "Miltonian").unwrap();
+    assert_eq!(r.trashed, 3, "chỉ file Google");
+    assert!(dir.join("mine.ttf").is_file() && dir.join("ghi-chu.txt").is_file(), "file của người dùng ở lại, thư mục ở lại");
+    assert!(!dir.join("Miltonian[wght].ttf").exists());
+    assert!(!trash_names(&f).iter().any(|n| n.contains("mine") || n.contains("ghi-chu")));
+    gf::undo_remove(st, &r.undo_token).unwrap();
+    assert!(dir.join("Miltonian[wght].ttf").is_file() && dir.join("mine.ttf").is_file());
+
+    // cập nhật: đổi byte trong danh mục
+    let rel = "ofl/miltonian/Miltonian[wght].ttf";
+    let mut bytes = fs::read(f.repo.join(rel)).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xFF;
+    fs::write(f.repo.join(rel), &bytes).unwrap();
+    f.mock.files.lock().unwrap().insert(rel.into(), bytes.clone());
+    *f.mock.cat.lock().unwrap() = build(&BuildOptions { repo: f.repo.clone(), commit: COMMIT.into(), strict: true, previous: None, blob_ids: None }).unwrap().catalog.to_gz();
+    gf::catalog_refresh(st, true).unwrap();
+    download(st, "Miltonian", EnsureOpts { update: true, ..Default::default() });
+    assert_eq!(fs::read(dir.join("Miltonian[wght].ttf")).unwrap(), bytes);
+    assert_eq!(fs::read(dir.join("mine.ttf")).unwrap(), b"font cua toi");
+    assert_eq!(fs::read(dir.join("ghi-chu.txt")).unwrap(), b"ghi chu");
+    assert!(!trash_names(&f).iter().any(|n| n.contains("mine") || n.contains("ghi-chu")));
+    let top: Vec<_> = fs::read_dir(st.dirs.data.join("Library")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(top, ["Miltonian"], "không còn .old/.staging");
+}
+
+#[test]
+fn a_fresh_google_download_merges_into_an_existing_family_folder_or_uses_its_own_on_a_name_clash() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let lib = st.dirs.data.join("Library");
+    // (1) thư mục họ đã có file của người dùng, không trùng tên → gộp vào, không đè, không "exists_unmanaged"
+    fs::create_dir_all(lib.join("Miltonian")).unwrap();
+    fs::write(lib.join("Miltonian/mine.ttf"), b"font cua toi").unwrap();
+    download(st, "Miltonian", EnsureOpts::default());
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    assert!(lib.join("Miltonian/Miltonian[wght].ttf").is_file() && lib.join("Miltonian/provenance.json").is_file());
+    assert_eq!(fs::read(lib.join("Miltonian/mine.ttf")).unwrap(), b"font cua toi");
+    gf::remove_download(st, "Miltonian").unwrap();
+    assert_eq!(fs::read(lib.join("Miltonian/mine.ttf")).unwrap(), b"font cua toi");
+
+    // (2) file của người dùng TRÙNG TÊN với file Google → Google dùng thư mục riêng, file người dùng nguyên vẹn
+    fs::create_dir_all(lib.join("Chonburi")).unwrap();
+    let theirs = "Chonburi[wght].ttf";
+    fs::write(lib.join("Chonburi").join(theirs), b"ban cua toi").unwrap();
+    download(st, "Chonburi", EnsureOpts::default());
+    assert_eq!(state_of(st, "Chonburi"), GfStateDto::Downloaded);
+    assert_eq!(fs::read(lib.join("Chonburi").join(theirs)).unwrap(), b"ban cua toi");
+    assert!(lib.join("Chonburi (Google Fonts)/provenance.json").is_file());
+}
+
+fn wait_task_gone(st: &AppState, id: &str) {
+    for _ in 0..600 {
+        if st.tasks.list().tasks.iter().all(|t| t.id != id) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("việc {id} chưa xong");
+}
+
+#[test]
+fn changing_the_managed_folder_moves_downloads_and_re_registers_them() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let keys = download(st, "Miltonian", EnsureOpts::default());
+    // gốc Library lưu dạng chuẩn hoá (symlink /var → /private/var…)
+    let dest = library_home::canonical(&f._dir.path().join("elsewhere/fonts")).unwrap();
+    let old = st.dirs.data.join("Library");
+
+    // đường tương đối, và thư mục lồng trong/chứa thư mục hiện tại đều bị từ chối
+    for bad in ["relative/path".to_string(), old.join("Miltonian").to_string_lossy().into_owned(), f._dir.path().to_string_lossy().into_owned()] {
+        assert!(gf::managed_folder_change(st, &bad, true).is_err(), "{bad}");
+    }
+    assert_eq!(gf::managed_folder_change(st, &old.to_string_lossy(), true).unwrap(), "", "cùng thư mục: không làm gì");
+
+    let id = gf::managed_folder_change(st, &dest.to_string_lossy(), true).unwrap();
+    wait_task_gone(st, &id);
+    let m = gf::managed_folder(st);
+    assert_eq!(m.path, dest.to_string_lossy());
+    assert!(m.writable && m.size_bytes > 100_000);
+    assert!(dest.join("Miltonian/Miltonian[wght].ttf").is_file() && !old.join("Miltonian").exists());
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    assert_eq!(settings::get_settings(st).unwrap().gf_managed_dir, dest.to_string_lossy());
+    // cùng face (hash không đổi), nay ở đường dẫn mới; không còn nguồn thư mục cũ
+    let faces = st.with_store(|s| Ok(s.faces_at(&[dest.join("Miltonian/Miltonian[wght].ttf").to_string_lossy().into_owned()], &[])?)).unwrap();
+    assert_eq!(faces.into_iter().map(|(_, k)| k).collect::<Vec<_>>(), keys);
+    let srcs = sources::list_sources(st).unwrap();
+    assert_eq!(srcs.len(), 1, "chỉ còn nguồn Thư viện, ở đường dẫn mới");
+    assert_eq!((srcs[0].kind.as_str(), srcs[0].path.as_deref()), ("library", dest.to_str()));
+
+    // tải họ khác: vào thư mục mới
+    download(st, "Chonburi", EnsureOpts::default());
+    assert!(dest.join("Chonburi/provenance.json").is_file());
+
+    // đổi lần nữa KHÔNG chuyển: bản đã tải ở lại chỗ cũ, rời khỏi trạng thái "đã tải"
+    let third = f._dir.path().join("third");
+    let id = gf::managed_folder_change(st, &third.to_string_lossy(), false).unwrap();
+    wait_task_gone(st, &id);
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::NotDownloaded);
+    assert!(dest.join("Miltonian/Miltonian[wght].ttf").is_file(), "file không bị đụng");
+}
+
+// ---------- Library M1: thư mục tải Google cũ → Thư viện ----------
+
+fn library_sources(st: &AppState) -> Vec<(i64, Option<String>)> {
+    st.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == fontatlas_store::SourceKind::Library).map(|s| (s.id, s.path)).collect())).unwrap()
+}
+
+/// Dựng lại cảnh "trước Thư viện": họ đã tải nằm ở `legacy`, không còn nguồn nào, khoá gốc Thư viện chưa đặt.
+fn make_legacy(st: &Arc<AppState>, legacy: &Path) {
+    let root = library_home::root(st);
+    fs::create_dir_all(legacy).unwrap();
+    for e in fs::read_dir(&root).unwrap().flatten() {
+        if e.path().join("provenance.json").is_file() {
+            fs::rename(e.path(), legacy.join(e.file_name())).unwrap();
+        }
+    }
+    for (id, _) in library_sources(st) {
+        st.with_store(|s| Ok(s.remove_source(id)?)).unwrap();
+    }
+    st.with_user(|u| Ok(u.set_setting(library_home::SETTING_ROOT, "")?)).unwrap();
+}
+
+#[test]
+fn boot_creates_the_library_source_once_and_lists_it_first() {
+    let f = fx();
+    let st = &f.st;
+    library_home::on_boot(st);
+    library_home::on_boot(st);
+    let root = st.dirs.data.join("Library");
+    assert!(root.is_dir());
+    assert_eq!(library_sources(st), vec![(library_sources(st)[0].0, Some(root.to_string_lossy().into_owned()))]);
+    let list = sources::list_sources(st).unwrap();
+    assert_eq!(list[0].kind, "library");
+    assert!(sources::remove_source(st, list[0].id).is_err(), "Thư viện không gỡ được");
+}
+
+#[test]
+fn the_old_default_google_folder_moves_into_the_library_on_boot() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let keys = download(st, "Miltonian", EnsureOpts::default());
+    let legacy = st.dirs.data.join("google-fonts");
+    make_legacy(st, &legacy);
+    assert!(legacy.join("Miltonian/provenance.json").is_file());
+
+    library_home::on_boot(st);
+    // việc chuyển chạy nền trong khay: chờ tới khi họ đã sang Thư viện và khay rỗng
+    for _ in 0..600 {
+        if !legacy.join("Miltonian").exists() && st.tasks.list().tasks.is_empty() && state_of(st, "Miltonian") == GfStateDto::Downloaded {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let root = st.dirs.data.join("Library");
+    assert!(root.join("Miltonian/Miltonian[wght].ttf").is_file() && !legacy.join("Miltonian").exists());
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    assert_eq!(library_sources(st).len(), 1);
+    let loc = st.with_store(|s| Ok(s.library_location(&keys[0].hash)?)).unwrap();
+    assert_eq!(loc.as_deref(), Some(root.join("Miltonian/Miltonian[wght].ttf").as_path()));
+    // lần mở sau: không còn gì để chuyển
+    library_home::on_boot(st);
+    assert_eq!(library_sources(st).len(), 1);
+}
+
+#[test]
+fn a_custom_google_folder_becomes_the_library_without_copying() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let keys = download(st, "Miltonian", EnsureOpts::default());
+    let custom = f._dir.path().join("my-google");
+    make_legacy(st, &custom);
+    // thư mục riêng còn chứa thứ không phải họ Google: phải giữ nguyên từng byte, không đổi tên
+    fs::write(custom.join("ghi-chu.txt"), b"x").unwrap();
+    fs::create_dir_all(custom.join("Khac")).unwrap();
+    fs::write(custom.join("Khac/a.bin"), b"y").unwrap();
+    st.with_user(|u| Ok(u.set_setting(gf::LEGACY_SETTING_MANAGED_DIR, &custom.to_string_lossy())?)).unwrap();
+
+    library_home::on_boot(st);
+    assert_eq!(library_home::root(st), custom);
+    assert!(custom.join("Miltonian/Miltonian[wght].ttf").is_file(), "không chép, không chuyển");
+    assert_eq!(fs::read(custom.join("ghi-chu.txt")).unwrap(), b"x");
+    assert_eq!(fs::read(custom.join("Khac/a.bin")).unwrap(), b"y");
+    let mut names: Vec<_> = fs::read_dir(&custom).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names, vec!["Khac", "Miltonian", "ghi-chu.txt"]);
+    assert_eq!(library_sources(st).len(), 1);
+    assert_eq!(library_sources(st)[0].1.as_deref(), custom.to_str());
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    let loc = st.with_store(|s| Ok(s.library_location(&keys[0].hash)?)).unwrap();
+    assert!(loc.is_some());
+}
+
+// ---------- 06: font thiếu từ broker → tải ngầm → bật → Hoàn tác ----------
+
+mod fallback {
+    use super::*;
+    use fontatlas_activate::{ActivationError, ActivationReport, ActivationService, FakeEngine};
+    use fontatlas_broker::{AutoActivator, EnsureRequest, FontReq, FontStatus, ensure_in_library_with};
+    use fontatlas_store::{AutoApp, FaceKey, Store};
+
+    struct ViaState(Arc<AppState>);
+    impl AutoActivator for ViaState {
+        fn activate_auto(&self, store: &Mutex<Store>, keys: &[FaceKey], app: AutoApp) -> Result<ActivationReport, ActivationError> {
+            self.0.activation.activate_auto(store, keys, app)
+        }
+    }
+
+    fn req(family: &str, miss: Option<bool>) -> EnsureRequest {
+        EnsureRequest { v: 1, app: "illustrator".into(), doc: Some("poster.ai".into()), retry: None, fonts: vec![FontReq { family: Some(family.into()), style: Some("Regular".into()), miss, ..Default::default() }] }
+    }
+
+    fn ensure(st: &Arc<AppState>, r: &EnsureRequest) -> FontStatus {
+        let online = app_lib::services::online::AppOnline(st);
+        ensure_in_library_with(&ViaState(st.clone()), st.store().unwrap(), r, Some(&online)).unwrap().results[0].status
+    }
+
+    fn log_has(st: &AppState, outcome: &str) -> bool {
+        st.with_store(|s| Ok(s.recent_auto_log(20).unwrap())).unwrap().iter().any(|l| l.outcome == outcome)
+    }
+
+    fn wait_until(what: &str, f: impl Fn() -> bool) {
+        for _ in 0..600 {
+            if f() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("quá hạn: {what}");
+    }
+
+    #[test]
+    fn missing_font_on_google_is_fetched_activated_logged_and_undoable() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        gf::catalog_refresh(st, false).unwrap();
+        f.mock.delay_ms.store(300, Ordering::SeqCst);
+
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Fetching, "có trên Google, thư viện chưa có");
+        let t = st.tasks.list().tasks.into_iter().find(|t| t.title_key == "task.gfDownload").expect("việc tải trong khay");
+        assert_eq!(t.title_args.get("auto"), Some(&app_lib::dto::tasks::TaskArg::Num(1)), "việc tự động mang auto=1");
+        assert_eq!(ensure(st, &req("Chonburi", Some(false))), FontStatus::Missing, "app thấy font rồi (miss=false): không tải");
+        assert_eq!(ensure(st, &req("Nope Sans", None)), FontStatus::Missing, "không có trên Google: vẫn thiếu");
+
+        wait_until("log downloaded", || log_has(st, "downloaded"));
+        assert!(log_has(st, "fetching"));
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::AlreadyActive, "đã bật ngay sau khi tải");
+        assert_eq!(st.online.recent().len(), 1);
+
+        // Hoàn tác = tắt đúng các face vừa bật (không xoá file)
+        assert_eq!(app_lib::services::online::undo(st, "miltonian").unwrap(), 1);
+        assert_eq!(app_lib::services::online::undo(st, "miltonian").unwrap(), 0, "hoàn tác một lần");
+        assert!(st.dirs.data.join("Library/Miltonian/Miltonian[wght].ttf").is_file());
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Activated, "đã tắt: lần hỏi sau bật lại như font thư viện thường");
+    }
+
+    #[test]
+    fn ensure_before_the_catalogue_is_loaded_refreshes_then_downloads_and_activates_on_its_own() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        assert!(gf::index(st).is_none());
+        // plugin hỏi khi chưa có danh mục: trả "đang tải", làm mới nền rồi TỰ tải + bật — plugin không phải hỏi lại
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Fetching);
+        wait_until("tự tải + bật xong không cần hỏi lại", || log_has(st, "downloaded"));
+        assert_eq!(state_of(st, "Miltonian"), GfStateDto::Active);
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::AlreadyActive);
+        // không có tài liệu (không thể hỏi lại) thì không đoán: vẫn Missing
+        let f2 = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let mut r = req("Miltonian", None);
+        r.doc = None;
+        assert_eq!(ensure(&f2.st, &r), FontStatus::Missing);
+    }
+
+    #[test]
+    fn ensure_with_no_catalogue_and_no_network_logs_offline_instead_of_hanging() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        // máy chủ danh mục không tồn tại
+        let dead = { let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); format!("http://127.0.0.1:{}", l.local_addr().unwrap().port()) };
+        let st2 = AppState::new(AppDirs::under(&f._dir.path().join("data2")), Box::new(ActivationService::new(FakeEngine::new())));
+        boot::run_boot(&st2);
+        st2.gf.use_net(NetConfig { catalog_url: format!("{dead}/cat.gz"), raw_base: format!("{dead}/raw"), fallback_base: None, ttl_secs: None, local_only: true });
+        let _ = st;
+        assert_eq!(ensure(&st2, &req("Miltonian", None)), FontStatus::Fetching);
+        wait_until("ghi nhận offline", || log_has(&st2, "offline"));
+    }
+
+    #[test]
+    fn one_document_runs_one_download_wave_at_a_time() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        gf::catalog_refresh(st, false).unwrap();
+        f.mock.delay_ms.store(300, Ordering::SeqCst);
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Fetching);
+        // cùng tài liệu, họ khác, lượt trước chưa xong: chưa mở việc mới
+        assert_eq!(ensure(st, &req("Chonburi", None)), FontStatus::Missing);
+        assert!(!gf::is_fetching(st, "Chonburi"));
+        // họ đang tải thì vẫn báo Fetching
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Fetching);
+        wait_until("xong lượt đầu", || log_has(st, "downloaded"));
+        wait_until("hết việc đang chạy", || !gf::is_fetching(st, "Miltonian"));
+        assert_eq!(ensure(st, &req("Chonburi", None)), FontStatus::Fetching, "lượt sau mở được");
+    }
+
+    #[test]
+    fn online_sources_off_means_no_fetch_and_no_network() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        gf::catalog_refresh(st, false).unwrap();
+        settings::set_settings(st, SettingsPatchDto { online_sources_enabled: Some(false), ..Default::default() }).unwrap();
+        let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+        assert_eq!(ensure(st, &req("Miltonian", None)), FontStatus::Missing);
+        assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits);
+        assert!(st.tasks.list().tasks.is_empty());
+    }
+
+    #[test]
+    fn resolve_missing_downloads_via_gf_adapters_and_local_index_ignores_the_managed_folder() {
+        use app_lib::services::online::{GfOnline, LibraryLocal};
+        use fontatlas_activate::{LocalIndex, MissingFont, OnlineResolution, ResolveOptions, resolve_missing};
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        gf::catalog_refresh(st, false).unwrap();
+        let act = |k: &[FaceKey]| st.activation.activate_faces(st.store().unwrap(), k, None, fontatlas_activate::ConflictPolicy::Ask, &mut |_| {});
+        let miss = |fam: &str| MissingFont { family: Some(fam.into()), ..Default::default() };
+        let out = resolve_missing(ResolveOptions { online_enabled: true }, &GfOnline(st), &LibraryLocal(st), &act, &[miss("Miltonian"), miss("Nope Sans")]);
+        match &out[0] {
+            OnlineResolution::Downloaded { family, faces, undo } => assert_eq!((family.as_str(), faces.is_empty(), undo.len()), ("Miltonian", false, faces.len())),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(out[1], OnlineResolution::NotFound { .. }));
+        // font vừa tải nằm ở thư mục tải về của Google: KHÔNG được coi là bản Local Folder
+        let ps: String = st.with_store(|s| Ok(s.conn().query_row("SELECT postscript_name FROM faces LIMIT 1", [], |r| r.get(0)).unwrap())).unwrap();
+        assert!(LibraryLocal(st).find(&ps, "").is_none());
+        // thêm một Local Folder chứa cùng PostScript name → tìm thấy
+        let local = f._dir.path().join("local-fonts");
+        fs::create_dir_all(&local).unwrap();
+        fs::copy(Path::new(FIXTURES).join("chonburi.ttf"), local.join("c.ttf")).unwrap();
+        sources::add_source(st, &local.to_string_lossy()).unwrap();
+        assert!(st.scans.wait_idle(Duration::from_secs(60)));
+        let lps: String = st.with_store(|s| Ok(s.conn().query_row("SELECT f.postscript_name FROM faces f JOIN files fi ON fi.file_id=f.file_id JOIN file_locations l ON l.file_id=fi.file_id WHERE l.path LIKE ?1", [format!("{}%", local.to_string_lossy())], |r| r.get(0)).unwrap())).unwrap();
+        assert!(LibraryLocal(st).find(&lps, "").is_some());
+    }
+
+    #[test]
+    fn download_with_activate_on_an_already_downloaded_family_makes_no_request_and_only_activates() {
+        let f = fx_with(Box::new(ActivationService::new(FakeEngine::new())));
+        let st = &f.st;
+        gf::catalog_refresh(st, false).unwrap();
+        download(st, "Miltonian", EnsureOpts::default());
+        assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+        // gỡ rồi hoàn tác (luồng "Hoàn tác khi gỡ họ đang bật")
+        let r = gf::remove_download(st, "Miltonian").unwrap();
+        gf::undo_remove(st, &r.undo_token).unwrap();
+        let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+        let task = gf::gf_download(st, "Miltonian", true, false).unwrap();
+        wait_task_gone(st, &task);
+        assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits, "không có yêu cầu mạng nào");
+        wait_until("họ được bật", || state_of(st, "Miltonian") == GfStateDto::Active);
+        // đang bật thì không gỡ bản tải được; tắt rồi gỡ được
+        assert_eq!(gf::remove_download(st, "Miltonian").unwrap_err().code(), "active");
+        gf::deactivate_family(st, "Miltonian").unwrap();
+        assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+        assert!(gf::remove_download(st, "Miltonian").is_ok());
+    }
+}
+
+#[test]
+fn app_wide_trash_goes_to_the_simulated_folder_in_private_runs() {
+    let trash_before = real_trash_names();
+    let f = fx();
+    let st = &f.st;
+    let file = f._dir.path().join("victim.ttf");
+    fs::write(&file, b"font-bytes").unwrap();
+    let dest = app_lib::trash::trash_for(st, &file).unwrap();
+    assert!(!file.exists() && dest.starts_with(f._dir.path().join("fake-trash")), "{dest:?}");
+    assert_eq!(fs::read(&dest).unwrap(), b"font-bytes", "đường dẫn trả về dùng để Hoàn tác");
+    assert!(app_lib::trash::trash_for(st, &file).is_err(), "file không còn: lỗi, không tạo gì");
+    // không tiêm thư mục: chạy riêng tư (test/debug) vẫn đi vào <data>/trash-sim, không phải Thùng rác thật
+    let g = {
+        let dir = tempfile::tempdir().unwrap();
+        let st = AppState::new(AppDirs::under(&dir.path().join("data")), Box::new(NoActivation));
+        (dir, st)
+    };
+    let f2 = g.0.path().join("v2.ttf");
+    fs::write(&f2, b"x").unwrap();
+    let d2 = app_lib::trash::trash_for(&g.1, &f2).unwrap();
+    assert!(d2.starts_with(g.0.path().join("data/trash-sim")), "{d2:?}");
+    assert_eq!(real_trash_names(), trash_before);
+}
+
+/// Đổi nội dung font của Miltonian trong "kho" giả + dựng lại danh mục + làm mới (có bản mới).
+fn publish_new_miltonian(f: &Fx) {
+    let rel = "ofl/miltonian/Miltonian[wght].ttf";
+    let mut bytes = fs::read(f.repo.join(rel)).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xFF;
+    fs::write(f.repo.join(rel), &bytes).unwrap();
+    f.mock.files.lock().unwrap().insert(rel.into(), bytes);
+    *f.mock.cat.lock().unwrap() = build(&BuildOptions { repo: f.repo.clone(), commit: COMMIT.into(), strict: true, previous: None, blob_ids: None }).unwrap().catalog.to_gz();
+    gf::catalog_refresh(&f.st, true).unwrap();
+}
+
+#[test]
+fn review_fixes_active_with_update_no_auto_update_activate_merge_dot_dirs_and_unmanaged_folders() {
+    let f = fx_with(Box::new(fontatlas_activate::ActivationService::new(fontatlas_activate::FakeEngine::new())));
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    download(st, "Miltonian", EnsureOpts { activate: true, ..Default::default() });
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Active);
+
+    // M8: có bản mới mà đang bật → state vẫn Active, cờ update_available riêng; lọc updates_only thấy nó
+    publish_new_miltonian(&f);
+    let row = family_row(st, "Miltonian");
+    assert_eq!((row.state, row.update_available), (GfStateDto::Active, true));
+    let only = gf::catalog_search(st, &GfSearchDto { updates_only: true, ..Default::default() }).unwrap();
+    assert_eq!(only.items.iter().map(|i| i.family.as_str()).collect::<Vec<_>>(), ["Miltonian"]);
+    assert_eq!(gf::catalog_search(st, &GfSearchDto { state: vec![GfStateDto::Active], ..Default::default() }).unwrap().total, 1);
+
+    // M7: gf_download(activate) trên họ đã tải nhưng có bản mới → chỉ bật bản đang có, KHÔNG tự cập nhật, không tải gì
+    gf::deactivate_family(st, "Miltonian").unwrap();
+    let before = fs::read(st.dirs.data.join("Library/Miltonian/Miltonian[wght].ttf")).unwrap();
+    let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+    let task = gf::gf_download(st, "Miltonian", true, false).unwrap();
+    wait_task_gone(st, &task);
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits);
+    wait_until_ok(|| state_of(st, "Miltonian") == GfStateDto::Active);
+    assert_eq!(fs::read(st.dirs.data.join("Library/Miltonian/Miltonian[wght].ttf")).unwrap(), before, "bản cũ giữ nguyên");
+    assert!(update_flag(st, "Miltonian"), "vẫn chỉ báo có bản mới");
+
+    // M5: thư mục ẩn có provenance không phải họ đã tải
+    let managed = st.dirs.data.join("Library");
+    fs::create_dir_all(managed.join(".staging-9-9")).unwrap();
+    fs::copy(managed.join("Miltonian/provenance.json"), managed.join(".staging-9-9/provenance.json")).unwrap();
+    fs::rename(managed.join("Miltonian"), f._dir.path().join("park")).unwrap();
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::NotDownloaded, "mục .staging-* bị bỏ qua");
+    fs::remove_dir_all(managed.join(".staging-9-9")).unwrap();
+    fs::rename(f._dir.path().join("park"), managed.join("Miltonian")).unwrap();
+
+    // thư mục trùng tên không có provenance (file của người dùng): không đè, không coi là cập nhật; Google gộp file vào cạnh
+    fs::create_dir_all(managed.join("Chonburi")).unwrap();
+    fs::write(managed.join("Chonburi/mine.txt"), b"x").unwrap();
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    assert!(wait(&rx).is_ok());
+    assert_eq!(fs::read(managed.join("Chonburi/mine.txt")).unwrap(), b"x");
+}
+
+fn wait_until_ok(f: impl Fn() -> bool) {
+    for _ in 0..600 {
+        if f() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("quá hạn");
+}
+
+#[test]
+fn a_second_request_for_a_running_download_can_ask_to_activate_and_the_folder_lock_blocks_everything() {
+    let f = fx_with(Box::new(fontatlas_activate::ActivationService::new(fontatlas_activate::FakeEngine::new())));
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.delay_ms.store(300, Ordering::SeqCst);
+    let t1 = gf::ensure_family(st, "Miltonian", EnsureOpts::default(), None).unwrap();
+    let t2 = gf::gf_download(st, "Miltonian", true, false).unwrap();
+    assert_eq!(t1, t2, "cùng một việc");
+    wait_task_gone(st, &t1);
+    wait_until_ok(|| state_of(st, "Miltonian") == GfStateDto::Active);
+
+    // đang đổi thư mục: tải / gỡ / hoàn tác bị chặn
+    st.gf.test_hold_folder_lock(true);
+    assert_eq!(gf::ensure_family(st, "Chonburi", EnsureOpts::default(), None).unwrap_err().code(), "busy");
+    assert_eq!(gf::remove_download(st, "Miltonian").unwrap_err().code(), "busy");
+    assert_eq!(gf::undo_remove(st, "x").unwrap_err().code(), "busy");
+    // đổi thư mục khi đang có việc → busy (mã riêng, không phải io_failed)
+    st.gf.test_hold_folder_lock(false);
+    f.mock.delay_ms.store(300, Ordering::SeqCst);
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), None).unwrap();
+    assert_eq!(gf::managed_folder_change(st, &f._dir.path().join("elsewhere").to_string_lossy(), true).unwrap_err().code(), "busy");
+    st.gf.test_hold_folder_lock(true);
+    st.gf.test_hold_folder_lock(false);
+    assert_eq!(gf::undo_remove(st, "x").unwrap_err().code(), "bad_token");
+}
+
+#[test]
+fn moving_to_another_volume_copies_verified_and_sends_the_originals_to_trash() {
+    use std::os::unix::fs::MetadataExt;
+    // Thư mục trên MỘT Ổ KHÁC thư mục tạm (vd. ổ ngoài), đặt qua biến môi trường; không có thì bỏ qua.
+    let Some(spare) = std::env::var_os("FONTATLAS_TEST_OTHER_VOLUME_DIR").map(std::path::PathBuf::from) else {
+        return;
+    };
+    let spare = spare.as_path();
+    if !spare.is_dir() {
+        return;
+    }
+    let f = fx();
+    let st = &f.st;
+    let other = tempfile::tempdir_in(spare).unwrap();
+    if fs::metadata(other.path()).unwrap().dev() == fs::metadata(f._dir.path()).unwrap().dev() {
+        return; // cùng ổ: không kiểm được đường chép
+    }
+    gf::catalog_refresh(st, false).unwrap();
+    download(st, "Miltonian", EnsureOpts::default());
+    let old = st.dirs.data.join("Library");
+    let dest = other.path().join("fonts");
+    let id = gf::managed_folder_change(st, &dest.to_string_lossy(), true).unwrap();
+    wait_task_gone(st, &id);
+    assert!(dest.join("Miltonian/provenance.json").is_file());
+    assert!(!old.join("Miltonian/Miltonian[wght].ttf").exists(), "bản gốc đã rời chỗ cũ");
+    assert_eq!(fs::read_dir(f._dir.path().join("fake-trash")).unwrap().count(), 3, "bản gốc vào Thùng rác (giả), không bị xoá vĩnh viễn");
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+}
+
+#[test]
+fn a_dead_primary_source_is_covered_by_the_fallback_and_files_stay_verified() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.raw_fail.store(503, Ordering::SeqCst);
+    let keys = download(st, "Miltonian", EnsureOpts::default());
+    assert!(!keys.is_empty());
+    assert!(f.mock.cdn_hits.load(Ordering::SeqCst) >= 2, "font + giấy phép lấy từ nguồn dự phòng");
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    let prov = fontatlas_gfonts::install::read_provenance(&st.dirs.data.join("Library/Miltonian")).unwrap();
+    assert!(prov.files.iter().all(|x| x.url.contains("/raw/")), "provenance ghi URL gốc của danh mục");
+    // sai byte ở nguồn dự phòng thì bỏ cả họ dù nguồn chính chết
+    f.mock.files.lock().unwrap().get_mut("ofl/chonburi/Chonburi[wght].ttf").unwrap()[100] ^= 1;
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    assert_eq!(wait(&rx).unwrap_err().code(), "sha_mismatch");
+    assert!(!st.dirs.data.join("Library/Chonburi").exists());
+}

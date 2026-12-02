@@ -60,6 +60,6 @@ describe('applyDevBoot (dev-only data setup from the hash, works on the real bac
     const api = createMockApi();
     await applyDevBoot(api, '#addsource=/Users/me/Fonts/src1/sub');
     await applyDevBoot(api, '');
-    expect((await api.listSources())).toHaveLength(3);
+    expect((await api.listSources()).filter(s => s.kind !== 'library')).toHaveLength(3);
   });
 });

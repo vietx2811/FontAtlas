@@ -85,6 +85,8 @@ pub struct RescanStats {
     pub unreadable: Vec<(String, String)>,
 }
 
+pub use fontatlas_core::is_adobe_cc_path;
+
 fn is_font(p: &Path) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
@@ -151,6 +153,10 @@ fn walk_fonts_report(root: &Path, probe: PlaceholderProbe) -> (Vec<ScannedFile>,
     let mut failed = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
+        // Adobe CC: không đi vào (kể cả khi người dùng thêm đúng thư mục này làm nguồn).
+        if is_adobe_cc_path(&dir) {
+            continue;
+        }
         let Ok(rd) = std::fs::read_dir(&dir) else {
             failed.push(dir);
             continue;
@@ -256,6 +262,8 @@ pub enum FileImportOutcome {
     Missing,
     /// Không đọc được (ổ rút, bị khoá…) hoặc lỗi I/O.
     Unreadable,
+    /// File của Adobe Creative Cloud (`…/Adobe/CoreSync/plugins/livetype`): không nhập, không mở.
+    AdobeManaged,
 }
 
 /// Số liệu của [`Store::rebuild_library`]: những gì đã bị xoá khỏi library.db.
@@ -715,6 +723,10 @@ impl Store {
         let mut out: Vec<(PathBuf, FileImportOutcome)> = Vec::new();
         let mut todo: Vec<ScannedFile> = Vec::new();
         for p in paths {
+            if is_adobe_cc_path(p) {
+                out.push((p.clone(), FileImportOutcome::AdobeManaged));
+                continue;
+            }
             let known: i64 = self.conn.query_row("SELECT count(*) FROM file_locations WHERE path=?1", [p.to_string_lossy()], |r| r.get(0))?;
             if known > 0 {
                 out.push((p.clone(), FileImportOutcome::AlreadyKnown));

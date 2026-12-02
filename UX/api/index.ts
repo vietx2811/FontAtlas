@@ -4,6 +4,9 @@ import type { TaskEvent, TaskListDto } from './taskTypes';
 import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
 import { t } from '../i18n';
+import type { BackupEntryDto, BackupRestoreDto, BackupStatusDto } from './backupTypes';
+import type { LibraryAdoptPreviewDto, LibraryAdoptResultDto, LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto } from './libraryTypes';
+import type { AdobeFamilyDto, GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
 import type {
   ActivationEvent, ActivationReportDto, ActivationStateDto, AvailabilityDto, RestoreOutcomeDto, ConfirmedConflictDto, ReplacedEntryDto, BootEvent, BootStatusDto, CollectionDto, EmbedEvent, EmbedStatusDto, FaceDetailDto,
   AxisStatsDto, AxisHistogramDto, LangListDto, LangCoverageDto, BriefDto, BriefStarterDto, CaseCompareDto, PeekOpenDto, PeekOpenResultDto, CaseSettingsDto, CaseDto, CaseSummaryDto, CasePatchDto, CaseOriginDto, AddToCaseDto, ComboDto, ComboPatchDto, ComboRoleDto, NewComboDto, DuplicateGroupDto, DuplicateSummaryDto, DuplicateKindDto, IgnoredGroupDto, ResolutionDto, ResolvePlanDto, ResolveRequestDto, ResolveResultDto, ResolveScopeDto, PairComboDto, PairTheseOpts, ClassFacetDto, ClassificationOverrideDto, SimilarFamilyPageDto, FaceQuery, FaceKeyDto, FamilyStyleDto, LegacyStateDto, PreviewCacheInfoDto, ProblemDto, NameClashDto, ModelEvent, ModelStatusDto, OnboardingDto, PairCandidateDto, PairOptsDto, ProgressDto, ScanEvent, FamilyGroupDto, RemoveSourceReportDto, RebuildLibraryReportDto, CloudDownloadProgressDto, CloudDownloadReportDto, ImportProgressDto, ImportResultDto, ImportTargetDto, CaseAppDto, InstalledAppDto, AppSetEventDto, OrganizedLocationCheckDto, OrganizedStatusDto, OrganizePlanDto, OrganizeResultDto, OrganizeProgressDto, OrganizeScopeDto, ResortPlanDto, ResortResultDto, PackInfoDto, PathRemapDto, RelocateTargetDto, DerivedCopyDto, DerivedCopyInfoDto, RemoveDerivedResultDto, RestoreDerivedResultDto, CaseActivationDto,
@@ -78,10 +81,6 @@ export interface Api extends LibraryApi {
   packRestoreCancel(): Promise<boolean>;
   /** B5: "Tắt lần này": gỡ CHỈ lý do caseapp của Case (font còn lý do khác vẫn bật), không gỡ app khỏi Case; bật lại khi mọi app đã thoát rồi mở lại. */
   caseAppSuppress(caseId: number): Promise<void>;
-  /** B7: chuyển font ĐANG BẬT sang bản chép trong Organized Library (`preferUnder` = gốc thư viện); chỉ khi người dùng bấm. */
-  activationRelocate(faces: FaceKeyDto[], preferUnder: string | null, opts?: Pick<DeactivateOptions, 'onProgress'>): Promise<ActivationReportDto>;
-  /** B7 Hoàn tác: chuyển font đang bật tới ĐƯỜNG CỤ THỂ cho từng font (đường cũ đã ghi), kiểm hash; kết quả theo file như `activationRelocate`. */
-  activationRelocateTo(targets: RelocateTargetDto[], opts?: Pick<DeactivateOptions, 'onProgress'>): Promise<ActivationReportDto>;
   /** G7b: bản sao đổi tên (họ `X VF`, PostScript chèn VF) của một font Variable trùng tên với static; idempotent, file gốc không đụng. Lỗi: not_variable | no_clash | unsupported_container | not_downloaded | disk_full | not_in_library. */
   deriveRenamedCopy(face: FaceKeyDto): Promise<DerivedCopyDto>;
   /** G7b "Giữ cả hai": nếu font bật là VF trùng PS với static → tạo bản sao đổi tên và bật BẢN SAO cùng static (warning renamed_copy[_restricted] | rename_failed:<mã>); còn lại như bật trùng tên. */
@@ -233,6 +232,11 @@ export interface Api extends LibraryApi {
   // Dữ liệu và hệ thống
   /** Sao lưu user.db; trả đường dẫn bản sao. */
   backupUserDb(): Promise<string>;
+  // Sao lưu dữ liệu (CHỜ 02 M4): chưa có lệnh thì ném CmdError('unsupported') và Cài đặt → Dữ liệu giữ nút cũ.
+  backupStatus(): Promise<BackupStatusDto>;
+  backupNow(): Promise<BackupEntryDto>;
+  /** Khôi phục một bản: BE tự sao lưu trạng thái hiện tại trước. */
+  backupRestore(id: string): Promise<BackupRestoreDto>;
   previewCacheInfo(): Promise<PreviewCacheInfoDto>;
   clearPreviewCache(): Promise<void>;
   listProblems(): Promise<ProblemDto[]>;
@@ -260,6 +264,52 @@ export interface Api extends LibraryApi {
   aiAppsStatus(): Promise<AiAppStatusDto[]>;
   aiConnectPreview(appId: AiAppIdDto, action: AiActionDto): Promise<AiPreviewDto>;
   aiConnectApply(token: string): Promise<AiApplyDto>;
+  // Online Sources (Google Fonts + Adobe Fonts chỉ đọc). Lệnh chưa có ở bản chạy thật thì ném CmdError('unsupported'): giao diện ẩn nhóm.
+  // Lỗi: offline, disabled, sha_mismatch, not_in_catalog, not_writable, io_failed (mỗi mã có chuỗi `on.err.<mã>`).
+  gfCatalogStatus(): Promise<GfCatalogStatusDto>;
+  gfCatalogRefresh(force: boolean): Promise<GfCatalogStatusDto>;
+  gfCatalogSearch(q: GfSearchDto): Promise<GfSearchPageDto>;
+  gfFamilyDetail(family: string): Promise<GfDetailDto>;
+  /** Tải style Regular vào bộ nhớ đệm xem trước (không cài, không bật, không lập chỉ mục). FE giữ tối đa 4 yêu cầu cùng lúc. */
+  gfPreviewFetch(families: string[]): Promise<GfPreviewDto[]>;
+  /** Tải mọi style → kiểm sha256 → ghi → lập chỉ mục → (activate) bật. Trả taskId; tiến độ ở TaskHub (groupKey `gf:<họ>`). */
+  gfDownload(family: string, activate: boolean, /** Chỉ mock/BE tự phát: tải do file thiết kế cần. */ auto?: boolean): Promise<string>;
+  /** "Gỡ bản tải": file vào Thùng rác; trả token để hoàn tác. */
+  gfRemoveDownload(family: string): Promise<GfRemoveDto>;
+  gfUndoRemove(undoToken: string): Promise<void>;
+  gfUpdatesList(): Promise<GfUpdateDto[]>;
+  /** Cập nhật họ đã tải (đặt cạnh bản cũ, đổi sau khi kiểm, bản cũ vào Thùng rác). Trả taskId. */
+  gfUpdate(family: string): Promise<string>;
+  gfManagedFolder(): Promise<GfFolderDto>;
+  /** `gf_deactivate`: tắt họ đã bật (không xoá file). */
+  gfDeactivate(family: string): Promise<void>;
+  /** `gf_auto_recent` / `gf_auto_undo` (06): dòng "Đã tải từ Google Fonts" + Hoàn tác ở khay Tác vụ. */
+  gfAutoRecent(): Promise<GfAutoFetchedDto[]>;
+  gfAutoUndo(family: string): Promise<GfUndoDto>;
+  // Library (spec 2026-12-02-library-design.md). Lệnh chưa có ở bản chạy thật thì ném CmdError('unsupported'): giao diện coi như chưa có Library.
+  libraryStatus(): Promise<LibraryStatusDto>;
+  /** `library_queue_add`: xếp bản chép vào Library cho các face (yêu thích tự xếp ở BE). */
+  libraryQueueAdd(faces: FaceKeyDto[], confirmed: boolean): Promise<LibraryEnqueueDto>;
+  /** `library_queue_resume`: chạy tiếp khi đĩa đầy / có lỗi. */
+  libraryQueueResume(): Promise<LibraryQueueDto>;
+  /** Nhận Organized Library (B7) cũ làm Library (chuyển file về Library/<Họ>/, hoàn tác được). */
+  libraryAdoptPreview(): Promise<LibraryAdoptPreviewDto>;
+  libraryAdoptOrganized(): Promise<LibraryAdoptResultDto>;
+  libraryCheckLocation(path: string): Promise<LibraryLocationCheckDto>;
+  /** "Chuyển Library…": copy-verify rồi bản cũ vào Thùng rác. Trả taskId ('' nếu cùng thư mục). */
+  libraryMove(newPath: string): Promise<string>;
+  librarySyncPreview(sourceId: number): Promise<LibrarySyncPreviewDto>;
+  /** Đồng bộ một thư mục theo dõi vào Library (việc nền, khay Tác vụ). Trả taskId. */
+  librarySync(sourceId: number): Promise<string>;
+  sourceSetAutoSync(sourceId: number, on: boolean): Promise<void>;
+  /** Thả thư mục → "Chép vào Library" (việc nền; KHÔNG tạo thư mục theo dõi). Trả taskId. */
+  libraryCopyFolder(path: string): Promise<string>;
+  /** Thả file font rời: chép vào Library `Library/<Family>/` (copy-verified, bản gốc giữ nguyên). */
+  libraryImportFiles(paths: string[]): Promise<LibraryImportDto>;
+  /** Việc nền có cờ `pausable`: tạm dừng / tiếp tục. */
+  taskPause(id: string): Promise<void>;
+  taskResume(id: string): Promise<void>;
+  adobeFamilies(): Promise<AdobeFamilyDto[]>; // `adobe_fonts_list`
   modelStatus(): Promise<ModelStatusDto>;
   /** Trả ngay khi bắt đầu; tiến độ, Ready, Paused, Failed qua `onEvent`. */
   modelDownload(onEvent: (e: ModelEvent) => void): Promise<void>;

@@ -159,6 +159,14 @@ pub struct SourceDto {
     pub face_count: u32,
     pub last_scan: Option<RescanStatsDto>,
     pub scanning: bool,
+    /// Thư mục theo dõi: số font chưa có bản trong Library (không có ở nguồn Library).
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_in_library: Option<u32>,
+    /// Thư mục theo dõi bật "tự đồng bộ font mới vào Library".
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_sync: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
@@ -254,6 +262,10 @@ pub struct FaceRowDto {
     /// Chỉ báo ngôn ngữ trên thẻ, theo `FaceQueryDto.badgeLang` (mặc định `vie`). `null` khi mã ngôn ngữ lạ.
     /// `viMissing` giữ nguyên cho tương thích; giao diện dùng `langBadge` thay chỉ báo `−N`.
     pub lang_badge: Option<LangBadgeDto>,
+    /// Bản Library của font (điền ở truy vấn lưới; thiếu = chưa biết).
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub library_state: Option<crate::dto::library_home::LibraryStateDto>,
 }
 
 impl From<FaceRow> for FaceRowDto {
@@ -285,6 +297,7 @@ impl From<FaceRow> for FaceRowDto {
             file_created_at: r.file_created_at,
             file_created_source: r.file_created_source,
             lang_badge,
+            library_state: None,
         }
     }
 }

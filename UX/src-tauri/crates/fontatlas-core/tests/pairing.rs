@@ -569,3 +569,33 @@ fn style_ids_round_trip_as_snake_case() {
     }
     assert_eq!(PairStyle::from_id("rule_breaking"), None);
 }
+
+#[test]
+fn body_needs_family_with_regular_and_bold() {
+    let mut t = roboto_like();
+    t.family_rb = Some(true);
+    t.family_italic = Some(true);
+    let full = role_fit(&t, Role::Body);
+    assert_eq!(full.fit, Fit::Good);
+    assert!(!codes(&full).contains(&"family_incomplete"));
+    t.family_rb = Some(false);
+    let r = role_fit(&t, Role::Body);
+    assert_eq!(r.fit, Fit::Ok);
+    assert!(codes(&r).contains(&"family_incomplete"));
+    // không biết (None) thì không hạ
+    t.family_rb = None;
+    assert_eq!(role_fit(&t, Role::Body).fit, Fit::Good);
+    // Display không bị ràng buộc này
+    t.family_rb = Some(false);
+    assert!(!codes(&role_fit(&t, Role::Display)).contains(&"family_incomplete"));
+}
+
+#[test]
+fn missing_italic_is_a_note_not_a_demotion() {
+    let mut t = roboto_like();
+    t.family_rb = Some(true);
+    t.family_italic = Some(false);
+    let r = role_fit(&t, Role::Body);
+    assert_eq!(r.fit, Fit::Good);
+    assert!(codes(&r).contains(&"no_italic"));
+}

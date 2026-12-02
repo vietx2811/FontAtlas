@@ -212,12 +212,23 @@ fn role_fit_list_keeps_or_drops_missing_vietnamese_faces_by_the_flag_and_notes_t
 }
 
 #[test]
-fn numerals_without_tnum_data_is_never_weak_for_that_reason() {
+fn numerals_gate_reads_real_tnum_from_the_font() {
     let (_d, st) = setup();
-    let k = key(&find(&st, "Roboto"));
-    let x = suggest::role_fit(&st, &k, &role("Numerals"), false).unwrap();
-    assert!(x.reasons.iter().all(|r| r.code != "tnum_missing"));
-    assert!(x.reasons.iter().any(|r| r.code == "tnum_unknown") || x.reasons.len() == 3);
+    let mut seen = (false, false);
+    for fam in ["Roboto", "Open Sans", "Playfair Display", "Libre Baskerville", "Source Code Pro"] {
+        let k = key(&find(&st, fam));
+        let x = suggest::role_fit(&st, &k, &role("Numerals"), false).unwrap();
+        // dữ liệu mới luôn biết có/không tnum → không còn ghi chú "chưa rõ"
+        assert!(x.reasons.iter().all(|r| r.code != "tnum_unknown"), "{fam}: {:?}", x.reasons);
+        let missing = x.reasons.iter().any(|r| r.code == "tnum_missing");
+        if missing {
+            assert!(!matches!(x.fit, FitDto::Good), "{fam}: thiếu tnum không được là good");
+            seen.0 = true;
+        } else {
+            seen.1 = true;
+        }
+    }
+    assert!(seen.0 && seen.1, "fixture phải có cả font có và không có tnum: {seen:?}");
 }
 
 fn anchor_of(st: &AppState, fam: &str) -> FaceKeyDto {
@@ -393,4 +404,15 @@ fn input_errors_carry_codes_not_vietnamese_text() {
     assert_eq!(cs(&st, &SuggestCombosReqDto { roles: vec![], ..Default::default() }).unwrap_err().code, "roles_invalid");
     assert_eq!(cs(&st, &SuggestCombosReqDto { scope: "x".into(), ..Default::default() }).unwrap_err().code, "scope_unknown");
     assert_eq!(cs(&st, &SuggestCombosReqDto { scope: "case".into(), ..Default::default() }).unwrap_err().code, "case_required");
+}
+
+#[test]
+fn body_notes_incomplete_family_but_variable_weight_family_is_complete() {
+    let (_d, st) = setup();
+    // Roboto fixture chỉ có một face Regular → thiếu Bold; Public Sans VF phủ 400 và 700 bằng trục wght.
+    let single = suggest::role_fit(&st, &key(&find(&st, "Roboto")), &role("Body"), false).unwrap();
+    assert!(single.reasons.iter().any(|r| r.code == "family_incomplete"), "{:?}", single.reasons);
+    assert!(!matches!(single.fit, FitDto::Good));
+    let vf = suggest::role_fit(&st, &key(&find(&st, "Public Sans")), &role("Body"), false).unwrap();
+    assert!(vf.reasons.iter().all(|r| r.code != "family_incomplete"), "{:?}", vf.reasons);
 }

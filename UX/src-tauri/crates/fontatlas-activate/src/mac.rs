@@ -7,12 +7,12 @@ use std::ptr::{self, NonNull};
 
 use objc2_core_foundation::{CFArray, CFDictionary, CFError, CFRetained, CFString, CFURL};
 use objc2_core_text::{
-    CTFontDescriptor, CTFontManagerCopyAvailableFontURLs, CTFontManagerCopyAvailablePostScriptNames, CTFontManagerCreateFontDescriptorsFromURL,
+    CTFontCollection, CTFontDescriptor, CTFontManagerCopyAvailableFontURLs, CTFontManagerCopyAvailablePostScriptNames, CTFontManagerCreateFontDescriptorsFromURL,
     CTFontManagerRegisterFontsForURL, CTFontManagerScope, CTFontManagerUnregisterFontsForURL, kCTFontNameAttribute,
-    kCTFontURLAttribute,
+    kCTFontFamilyNameAttribute, kCTFontStyleNameAttribute, kCTFontURLAttribute,
 };
 
-use crate::engine::{ActivationEngine, Scope};
+use crate::engine::{ActivationEngine, RegisteredFont, Scope};
 use crate::paths::canonical_path;
 use crate::types::EngineError;
 
@@ -145,5 +145,35 @@ impl ActivationEngine for MacCoreTextEngine {
         // SAFETY: tài liệu CoreText: mảng chỉ chứa CFURL.
         let arr: &CFArray<CFURL> = unsafe { arr.cast_unchecked() };
         Ok((0..arr.len()).filter_map(|i| arr.get(i)).filter_map(|u| u.to_file_path()).collect())
+    }
+
+    fn registered_fonts_where(&self, want: &dyn Fn(&Path) -> bool) -> Result<Vec<RegisteredFont>, EngineError> {
+        // SAFETY: options None hợp lệ; bộ sưu tập mọi font hệ thống đang cung cấp (siêu dữ liệu CoreText, không đọc file).
+        let coll = unsafe { CTFontCollection::from_available_fonts(None) };
+        // SAFETY: `coll` hợp lệ.
+        let Some(arr) = (unsafe { coll.matching_font_descriptors() }) else {
+            return Ok(vec![]);
+        };
+        let string_attr = |d: &CTFontDescriptor, key: &CFString| -> Option<String> {
+            // SAFETY: `key` là hằng CoreText hợp lệ; giá trị (nếu có) là CFString.
+            unsafe { d.attribute(key) }?.downcast_ref::<CFString>().map(|s| s.to_string())
+        };
+        let mut out = vec![];
+        for d in descriptors(&arr) {
+            let Some(path) = descriptor_url_path(&d) else { continue };
+            if !want(&path) {
+                continue;
+            }
+            let Some(ps) = ps_name(&d) else { continue };
+            // SAFETY: hằng CoreText hợp lệ.
+            let (fam, sty) = unsafe { (kCTFontFamilyNameAttribute, kCTFontStyleNameAttribute) };
+            out.push(RegisteredFont {
+                postscript_name: ps,
+                family: string_attr(&d, fam).unwrap_or_default(),
+                style: string_attr(&d, sty).unwrap_or_default(),
+                path,
+            });
+        }
+        Ok(out)
     }
 }

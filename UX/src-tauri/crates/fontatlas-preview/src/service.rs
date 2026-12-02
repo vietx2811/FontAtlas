@@ -105,7 +105,7 @@ impl<L: FaceLocator> PreviewService<L> {
         let path = self.locator.locate(&req.hash_hex, req.face_index).ok_or(PreviewError::NotFound)?;
         self.locator.before_read(&path)?;
         self.reads.fetch_add(1, Ordering::Relaxed);
-        let file = FontFile::open(&path).map_err(|e| if e.code() == "io" { PreviewError::NotFound } else { e.into() })?;
+        let file = FontFile::open(&path).map_err(|e| if matches!(e.code(), "io" | "adobe_managed") { PreviewError::NotFound } else { e.into() })?;
         if file.hash_hex() != req.hash_hex {
             return Err(PreviewError::StaleFile);
         }

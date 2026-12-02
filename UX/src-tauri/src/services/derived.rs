@@ -123,6 +123,9 @@ pub fn derive_renamed_copy(state: &Arc<AppState>, hash: &[u8; 32]) -> Result<(Fa
         .map_err(internal)?
         .ok_or(DeriveError::NotInLibrary)?;
     let src = PathBuf::from(src);
+    if fontatlas_core::is_adobe_cc_path(&src) {
+        return Err(DeriveError::NotInLibrary);
+    }
     if cloud_only || is_dataless(&src) {
         return Err(DeriveError::NotDownloaded);
     }
@@ -215,7 +218,7 @@ pub fn remove_derived_copy_with(
 }
 
 pub fn remove_derived_copy(state: &Arc<AppState>, face: &FaceKeyDto) -> Result<RemoveDerivedResultDto, CmdError> {
-    remove_derived_copy_with(state, face, &crate::trash::trash_item)
+    remove_derived_copy_with(state, face, &|p| crate::trash::trash_for(state, p))
 }
 
 /// Hoàn tác một lần gỡ: đưa file từ Thùng rác về chỗ cũ (nếu còn và chỗ cũ trống), không thì TẠO LẠI từ font gốc.

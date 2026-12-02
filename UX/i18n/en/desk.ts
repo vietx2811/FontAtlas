@@ -242,6 +242,8 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'why.not_same_family': 'different family',
   'why.tnum_missing': 'no tnum (tabular figures)',
   'why.tnum_unknown': 'tnum unknown',
+  'why.family_incomplete': 'family lacks Regular or Bold',
+  'why.no_italic': 'family has no italic',
   'why.role_unknown': 'role profile not known yet',
   'why.similar_axis': 'similar {axis}',
   'why.gate_controlled': 'use with care: controlled',

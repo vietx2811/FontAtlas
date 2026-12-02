@@ -44,7 +44,7 @@ aperture = clamp(aperture, 0.0, 1.0)
 
 ## Implementation Notes
 
-**File**: [`src/parsers/font_parser.py:594`](file:///Users/vietx/App%20Code/FontAtlas/src/parsers/font_parser.py#L594-L650)
+**File**: [`src/parsers/font_parser.py:594`](<repo>/src/parsers/font_parser.py#L594-L650)
 
 **Algorithm:**
 1. Get glyphs for 'c', 'e', 's'

@@ -29,6 +29,11 @@ import { Menu, type MenuAnchor } from '../ui/Menu';
 import { Modal } from '../Modal';
 import { CONFIRM_ACTIVATE_FROM, CONFIRM_DEACTIVATE_FROM, buildSidebarMenu, type SidebarMenuKind } from './sidebarMenu';
 import { NoteMark } from '../ui/noteMark';
+import { SyncDialog, libErr } from '../library/SyncDialog';
+import { FolderChoiceDialog } from '../library/FolderChoiceDialog';
+import '../library/library.css';
+import { useOnlineStore } from '../../store/online';
+import { formatNumber } from '../../i18n';
 import { RemoveSourceDialog } from '../sources/RemoveSourceDialog';
 import { focusLibraryGrid } from '../sources/focusLibrary';
 import { useActivationFlow } from '../activation/useActivationFlow';
@@ -46,6 +51,13 @@ const tl = t; // `t` bị che bởi tham số Thẻ trong vòng lặp
 const prefersDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 
 export const cloudTip = (): string => t('side.cloudTip');
+
+/** Tên hiển thị của thư mục theo dõi. Trùng tên với hàng Library thật (vd. thư mục "Library" của Organized cũ) thì kèm tên thư mục cha để không có HAI hàng "Library". */
+export function watchedLabel(s: { name: string; path: string | null }, hasLibrary: boolean): string {
+  if (!hasLibrary || s.name.trim().toLowerCase() !== t('lib.name').trim().toLowerCase()) return s.name;
+  const parent = (s.path ?? '').replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean).slice(-2, -1)[0];
+  return parent ? `${s.name} · ${parent}` : s.name;
+}
 
 export function SidebarToggle(): React.JSX.Element {
   const collapsed = useUiStore(s => s.sidebarCollapsed);
@@ -85,6 +97,13 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   // "Đang bật" đếm theo store (nạp lại sau mỗi lần bật/tắt), không theo lần nạp thanh bên: bật xong con số phải đổi ngay.
   const activeCount = useUiStore(s => s.active.size);
   const { setView, setTag, toggleSection } = useUiStore.getState();
+  const online = useOnlineStore(s => s.status);
+  const onlineSupported = useOnlineStore(s => s.supported);
+  const onlineRev = useOnlineStore(s => s.rev);
+  const onlineUpdates = useOnlineStore(s => s.updates);
+  useEffect(() => { void useOnlineStore.getState().load(api); }, [api, onlineRev]);
+  // Mở app: hỏi danh mục mới một lần (BE không làm lúc boot). Sau lần load đầu mới biết nhóm có được hỗ trợ/bật không.
+  useEffect(() => { void useOnlineStore.getState().load(api).then(() => useOnlineStore.getState().refresh(api)); }, [api]);
 
   const [sources, setSources] = useState<SourceDto[]>([]);
   const [cols, setCols] = useState<CollectionDto[]>([]);
@@ -100,6 +119,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const activation = useActivationFlow(api);
   const [removingSrc, setRemovingSrc] = useState<SourceDto | null>(null);
+  const [syncing, setSyncing] = useState<SourceDto | null>(null);
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const library = sources.find(s => s.kind === 'library');
+  const watched = sources.filter(s => s.kind !== 'library');
   const recentCount = useUiStore(s => s.recentViews.length);
   const scanningNow = useScanStore(s => s.scanning);
 
@@ -175,7 +198,23 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     try { await api.removeSource(n.existing.id); await addPath(n.newPath); }
     catch (e) { setNotice({ text: t('side.replaceFail', { msg: (e as Error).message }) }); }
   };
-  const onAddFont = async () => { const p = await pickFolder(); if (p) await addPath(p); };
+  /** Thư mục mới: khi đã có Library thì hỏi "Theo dõi" (mặc định) hay "Chép vào Library"; chưa có thì thêm như cũ. */
+  const addFolder = useCallback((path: string) => { if (library) setChoosing(path); else void addPath(path); }, [library, addPath]);
+  const chooseFolder = (choice: 'watch' | 'copy') => {
+    const path = choosing; setChoosing(null);
+    if (!path) return;
+    if (choice === 'watch') { void addPath(path); return; }
+    void api.libraryCopyFolder(path).then(() => useNoticeStore.getState().push({ kind: 'info', text: t('lib.drop.copying', { name: String(path.split(/[\\/]/).filter(Boolean).pop()) }) }), e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }));
+  };
+  /** Thả file font rời: chép vào Library (bản gốc giữ nguyên); file trùng hash đã có thì chỉ báo. */
+  const importFiles = (paths: string[]) => {
+    void api.libraryImportFiles(paths.filter(isFontFile)).then(r => {
+      const push = useNoticeStore.getState().push;
+      if (r.queued > 0) push({ kind: 'info', text: t('lib.drop.files', { n: formatNumber(r.queued) }) });
+      if (r.alreadyInLibrary > 0) push({ kind: 'info', text: t('lib.drop.alreadyIn', { n: formatNumber(r.alreadyInLibrary) }) });
+    }, e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }));
+  };
+  const onAddFont = async () => { const p = await pickFolder(); if (p) addFolder(p); };
   const lastAddRequest = useRef(addRequest);
   useEffect(() => { if (addRequest !== lastAddRequest.current) { lastAddRequest.current = addRequest; void onAddFont(); } }); // eslint-disable-line react-hooks/exhaustive-deps
   const onDrop = useCallback((paths: string[], at?: DropAt) => {
@@ -184,10 +223,11 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     // G8: thả lên một Dự án/Case ở thanh bên → nhập thẳng vào đó (có Hoàn tác); thả chỗ khác → thêm Source như trước.
     const tg = at ? targetAt(at.x, at.y) : null;
     if (tg && (tg.kind === 'col' || tg.kind === 'case')) { void importPathsIntoTarget(api, paths, { kind: tg.kind, id: tg.id, name: tg.name }, () => void refresh()); return; }
-    if (!isFontFile(first)) { void addPath(first); return; }
+    if (!isFontFile(first)) { addFolder(first); return; }
+    if (library) { importFiles(paths); return; }
     const dir = parentDir(first);
     setNotice({ text: t('side.addFolder', { dir: String(dir.split(/[\\/]/).pop()) }), action: { label: t('side.add'), run: () => { setNotice(null); void addPath(dir); } } });
-  }, [addPath, api, refresh]);
+  }, [addPath, addFolder, library, api, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
   useDropPaths(onDrop, hoverFinderDrop);
 
   /** Bấm Case: mở trong Pairing Desk ở Combo chính (không có Combo chính thì Combo đầu). */
@@ -326,6 +366,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   };
 
   const cur = (v: string) => view === v;
+  /** Icon + số "n chưa vào Library" (chỉ khi n > 0; chi tiết ở tooltip). */
+  const libMark = (s: SourceDto) => ((s.notInLibrary ?? 0) > 0
+    ? <Tooltip label={t('lib.notIn.tip', { n: formatNumber(s.notInLibrary!) })}><span className="fa-status" data-testid="src-notin" role="img" tabIndex={0} aria-label={t('lib.notIn', { n: formatNumber(s.notInLibrary!) })}><Icon name="book" size={12} />{s.notInLibrary}</span></Tooltip>
+    : null);
   return (
     <>
     {nested && <NestedSourceDialog {...nested} onCancel={() => setNested(null)} onReplace={() => void replaceSource(nested)}
@@ -345,6 +389,12 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
             <span>{notice.text}</span>
             {notice.action && <button type="button" onClick={notice.action.run}>{notice.action.label}</button>}
             <button type="button" aria-label={t('side.dismiss')} onClick={() => setNotice(null)}>×</button>
+          </div>
+        )}
+
+        {library && (
+          <div className="fa-lib-top" data-testid="library-top">
+          <NavItem icon="book" label={t('lib.name')} count={library.faceCount} title={t('lib.tip', { n: formatNumber(library.faceCount) })} navId="library" current={cur(`src:${library.id}`)} onClick={() => setView(`src:${library.id}`)} />
           </div>
         )}
 
@@ -369,14 +419,28 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
           </NavSection>
         )}
 
-        <NavSection title={t('side.sources')} open={open.src} onToggle={() => toggleSection('src')}>
-          {sources.map(s => (
-            <NavItem key={s.id} icon={s.id in access ? 'lock' : s.available ? 'folder' : 'eject'} label={s.kind === 'loose' ? t('side.loose') : s.name} count={s.faceCount} unavailable={!s.available}
+        {onlineSupported && online && (
+          <NavSection title={t('on.group')} open={open.online} onToggle={() => toggleSection('online')}>
+            <NavItem icon="cloud" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
+              title={online.enabled ? t('on.gf.tip', { n: formatNumber(online.familyCount) }) : t('on.disabled.tip')} current={cur('gf')} navId="gf"
+              onClick={() => (online.enabled ? setView('gf') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())}
+              status={online.enabled && onlineUpdates > 0
+                ? <Tooltip label={t('on.state.updateAvailable.tip')}><span className="fa-status" data-testid="gf-updates" role="img" aria-label={`${t('on.state.updateAvailable')} ${onlineUpdates}`}><Icon name="download" size={12} />{onlineUpdates}</span></Tooltip>
+                : undefined} />
+            <NavItem icon="eye" label={t('on.adobe')} unavailable={!online.enabled} title={online.enabled ? t('on.adobe.tip') : t('on.disabled.tip')} current={cur('adobe')} navId="adobe"
+              onClick={() => (online.enabled ? setView('adobe') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())} />
+          </NavSection>
+        )}
+
+        <NavSection title={library || (onlineSupported && online) ? t('on.local') : t('side.sources')} tip={library ? t('lib.watched.tip') : undefined} open={open.src} onToggle={() => toggleSection('src')}>
+          {watched.map(s => (
+            <NavItem key={s.id} icon={s.id in access ? 'lock' : s.available ? 'folder' : 'eject'} label={s.kind === 'loose' ? t('side.loose') : watchedLabel(s, !!library)} count={s.faceCount} unavailable={!s.available}
               title={s.id in access ? t('side.needsAccess', { name: s.name }) : s.available ? s.path ?? s.name : t('side.notConnected', { name: s.name })} current={cur(`src:${s.id}`)} onClick={() => setView(`src:${s.id}`)} onContextMenu={openCtx('source', s.id, s.name)} context={ctx?.kind === 'source' && ctx.id === s.id}
               // Mặc định hàng Folder chỉ có tên + số + (nếu cần) 1 icon trạng thái. ☁N/✓M/tải về/gợi ý chỉ hiện khi CHỌN nguồn hoặc đang tải.
-              status={notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)
+              status={<>{notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)
                 ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} /></span></Tooltip>
-                : undefined}
+                : null}{libMark(s)}</>}
+              more={library && (s.notInLibrary ?? 0) > 0 && s.available ? <Tooltip label={t('lib.sync.tip')}><button type="button" className="fa-more" data-testid="src-sync" aria-label={t('lib.sync.aria', { name: s.name })} onClick={() => setSyncing(s)}><Icon name="download" size={14} /></button></Tooltip> : undefined}
               // Khối phụ là đúng MỘT dòng, cao cố định ở mọi trạng thái (chưa tải / đang tải / huỷ / xong) để các nguồn bên dưới không giật.
               sub={(cur(`src:${s.id}`) || s.id in dlRuns) && (notDownloadedOf(s, cloud) > 0 || cloudHint(s) || s.id in dlRuns || keepsLine(s))
                 ? <div className="fa-cloud fa-cloud-stats" data-testid="src-cloud-line">
@@ -416,6 +480,8 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
         </div>
       </div>
     </nav>
+    {choosing && <FolderChoiceDialog name={String(choosing.split(/[\\/]/).filter(Boolean).pop())} onChoose={chooseFolder} onClose={() => setChoosing(null)} />}
+    {syncing && <SyncDialog api={api} source={syncing} onClose={() => setSyncing(null)} />}
     {removingSrc && <RemoveSourceDialog api={api} source={removingSrc} onClose={() => { setRemovingSrc(null); focusLibraryGrid(); }}
       onRemoved={rep => {
         const s = removingSrc; setRemovingSrc(null); focusLibraryGrid();

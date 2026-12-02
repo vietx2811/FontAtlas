@@ -248,6 +248,7 @@ impl Responder {
             v: 1,
             app,
             doc: None,
+            retry: None,
             fonts: vec![FontReq { ps: req.ps.clone(), family: req.family.clone(), style: req.style.clone(), miss: None }],
         };
         // Việc chạy ở luồng phụ có hạn cứng: quá `deadline` (hoặc panic) → rỗng, không giữ app hỏi VÀ hàng đợi của app khác.
@@ -307,7 +308,7 @@ fn classify(r: Result<EnsureResponse, EnsureError>, cache: &Mutex<HashMap<String
         // thư viện thật sự không có: nhớ lâu
         FontStatus::Missing => put(cache, key.to_string(), Cached::Nothing(Instant::now() + ttl), true),
         // tạm thời (đang tải đám mây, bận): nhớ ngắn để không dồn request, rồi hỏi lại
-        FontStatus::NotDownloaded | FontStatus::Busy => put(cache, key.to_string(), Cached::Nothing(Instant::now() + slow_ttl), true),
+        FontStatus::NotDownloaded | FontStatus::Busy | FontStatus::Fetching => put(cache, key.to_string(), Cached::Nothing(Instant::now() + slow_ttl), true),
         _ => {}
     }
     Answer::Nothing

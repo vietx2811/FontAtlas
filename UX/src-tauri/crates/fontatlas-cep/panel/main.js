@@ -97,7 +97,7 @@
         else { results = results.concat(r.results || []); found = found.concat(r.found || []); missing = missing.concat(r.missing || []); }
         if (--pending) return;
         // Lỗi http (Font Atlas bận/đang khởi động): KHÔNG đặt last và hỏi lại sau như busy (lastSig đã khớp nên poll thường không quét lại).
-        var again = failedHttp || results.some(function (x) { return x.status === "busy" || x.status === "not_downloaded" || x.status === "failed"; });
+        var again = failedHttp || results.some(function (x) { return x.status === "busy" || x.status === "not_downloaded" || x.status === "fetching" || x.status === "failed"; });
         var n = (retry[key] || 0) + 1;
         if (again && n <= MAX_RETRY) { retry[key] = n; setTimeout(function () { delete last[key]; trigger(true); }, RETRY_MS); }
         if (failedHttp) return;

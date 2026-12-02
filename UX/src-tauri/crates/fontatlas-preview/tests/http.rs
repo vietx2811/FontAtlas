@@ -120,3 +120,21 @@ fn font_uri_goes_through_before_read_and_reports_cloud_errors() {
     let ok = handle_font_uri(&Slow(h, p, false), &uri, APP, &cors);
     assert_eq!(ok.status, 200);
 }
+
+#[test]
+fn adobe_cc_font_is_never_read_or_served() {
+    // hash lấy từ fixture, nhưng bộ định vị trỏ vào bản chép dưới livetype giả: phải NotFound (404) mà không đọc file.
+    let fx = core_fixture("roboto.ttf");
+    let h = FontFile::open(&fx).unwrap().hash_hex();
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("Adobe/CoreSync/plugins/livetype/r");
+    std::fs::create_dir_all(&dir).unwrap();
+    let a = dir.join("a.ttf");
+    std::fs::copy(&fx, &a).unwrap();
+    let c = PreviewCache::open(&d.path().join("p.db"), Budgets::DEFAULT).unwrap();
+    let s = PreviewService::new(c, One(h.clone(), a.clone()));
+    let r = handle_font_uri(&One(h.clone(), a), &format!("fontatlas-font://localhost/{h}_0.font"), APP, &CorsPolicy::app());
+    assert_eq!(r.status, 404);
+    let p = handle_preview_uri(&s, &format!("fontatlas-preview://localhost/{h}_0_48.png?t=Ab"), APP, &CorsPolicy::app());
+    assert_eq!(p.status, 404);
+}

@@ -95,6 +95,10 @@ while read -r lref lsha rref rsha; do
   if [ "$lsha" != "$ZERO" ] && [ -f "$ROOT/tools/ci/check_images.sh" ]; then
     bash "$ROOT/tools/ci/check_images.sh" "$rsha" "$lsha" || bad=1
   fi
+  # Repo công khai: không đường dẫn máy thật trong cây được đẩy (mọi nhánh, không có cách bỏ qua).
+  if [ "$lsha" != "$ZERO" ] && [ -f "$ROOT/tools/ci/check_local_paths.sh" ]; then
+    bash "$ROOT/tools/ci/check_local_paths.sh" "$lsha" || bad=1
+  fi
   case "$rref" in refs/heads/dev/mvp|refs/heads/main) ;; *) continue ;; esac
   [ "$lsha" = "$ZERO" ] && continue  # xoá nhánh: không phải việc của CI
   name="${rref#refs/heads/}"; why=""

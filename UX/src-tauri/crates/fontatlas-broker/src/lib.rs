@@ -16,7 +16,7 @@ mod server;
 pub use config::{BrokerFile, BROKER_FILE, new_token};
 pub use ensure::{
     AutoActivator,
-    EnsureError, EnsureRequest, EnsureResponse, FontReq, FontResult, FontStatus, MAX_FONTS, MAX_TEXT, OwnedBackend, auto_enabled, ensure_in_library,
+    EnsureError, EnsureRequest, EnsureResponse, FontReq, FontResult, FontStatus, MAX_FONTS, MAX_TEXT, OnlineFallback, OwnedBackend, auto_enabled, ensure_in_library, ensure_in_library_with,
 };
 pub use filter::is_internal_name;
 pub use limit::TokenBucket;

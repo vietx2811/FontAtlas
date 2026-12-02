@@ -123,7 +123,11 @@ fi
 REPO="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 2
 WT="$CI/worktree-shared"   # khác $CI/worktree của bản cũ: nhánh chưa có chế độ light chạy song song không đụng symlink target của nhau
 
-SHA="$(git --git-dir="$REPO" rev-parse --verify "$REF^{commit}")" || { echo "không tìm thấy ref: $REF"; exit 2; }
+# Ref được giải trong worktree của NGƯỜI GỌI (HEAD là HEAD của worktree này, không phải của checkout chính); ref rỗng là lỗi.
+[ -n "$REF" ] || { echo "ref rỗng: truyền tên nhánh hoặc SHA (vd: bash tools/ci/local_ci.sh <sha>)"; exit 2; }
+git -C "$PWD" rev-parse --git-dir >/dev/null 2>&1 || { echo "chạy local_ci.sh từ trong một worktree của repo (cwd: $PWD)"; exit 2; }
+SHA="$(git -C "$PWD" rev-parse --verify "$REF^{commit}")" || { echo "không tìm thấy ref: $REF"; exit 2; }
+echo "local CI: ref '$REF' → $SHA · worktree $(git -C "$PWD" rev-parse --show-toplevel) · nhánh $(git -C "$PWD" symbolic-ref --short -q HEAD || echo '(detached)')" >&2
 TREE="$(git --git-dir="$REPO" rev-parse "$SHA^{tree}")"
 SHORT="${SHA:0:9}"
 
@@ -292,6 +296,9 @@ NOTICES=0
 if [ $FRONT = 1 ]; then step notices . bash tools/release/third_party_notices.sh --check && NOTICES=1; else skip notices "npm ci đỏ"; fi
 # Phần chuẩn bị của run.sh dưới set -euo pipefail (vài giây, không mở app): bắt lỗi chết im lặng trước khi QA native tốn hàng giờ. Không chặn các bước khác.
 step qa-prep-test . bash tools/ci/test_qa_prep.sh
+step local-paths . bash -c "bash tools/ci/test_local_paths.sh && bash tools/ci/check_local_paths.sh HEAD"
+# Mock catalogue/file server của QA Online Sources + bộ kiểm (vài giây, chỉ loopback, không mạng thật).
+step online-mock-test . bash -c "bash tools/ci/test_online_sources_mock.sh && bash tools/ci/test_gf_catalog_check.sh && bash tools/ci/test_gf_prepare.sh && bash tools/ci/test_gf_publish.sh"
 # Script cài trong DMG: thay bản cũ an toàn, không lẫn phiên bản (vài giây, app giả trong thư mục tạm).
 step install-test . bash tools/release/test_install.sh
 

@@ -8,6 +8,7 @@ import { parseFacePage, type FaceQuery } from '../features/library-grid/types';
 import type { Api } from './index';
 import type { TaskEvent } from './taskTypes';
 import { CmdError, type SimilarQuery, type Unsubscribe } from './types';
+import type { GfFamilyDto } from './onlineTypes';
 import { t, getLocale, hasKey } from '../i18n';
 
 /** Đọc Blob thành ArrayBuffer (jsdom và WebView cũ chưa có Blob.arrayBuffer: dùng FileReader). */
@@ -83,7 +84,7 @@ const settingsPatch = (p: Partial<Record<keyof SettingsPatchDto, unknown>>): Set
   embedEnabled: (p.embedEnabled as boolean) ?? null, licenseNoticeAck: (p.licenseNoticeAck as boolean) ?? null, uiLang: (p.uiLang as string) ?? null,
   sampleText: (p.sampleText as string) ?? null, projectViDefault: (p.projectViDefault as boolean) ?? null, keepActiveOnExit: (p.keepActiveOnExit as boolean) ?? null,
   rescanOnLaunch: (p.rescanOnLaunch as boolean) ?? null, cloudPreviewDownload: (p.cloudPreviewDownload as boolean) ?? null, cloudWatch: (p.cloudWatch as boolean) ?? null,
-  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null,
+  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null,
 });
 
 export function createTauriApi(): Api {
@@ -130,8 +131,6 @@ export function createTauriApi(): Api {
     packRestorePending: () => call('pack_restore_pending'),
     packRestoreCancel: () => call('pack_restore_cancel'),
     caseAppSuppress: caseId => none(call('case_app_suppress', { caseId })),
-    activationRelocate: (faces, preferUnder, o = {}) => call('activation_relocate', { faces, preferUnder, onProgress: channel(o.onProgress).ch }),
-    activationRelocateTo: (targets, o = {}) => call('activation_relocate_to', { targets, onProgress: channel(o.onProgress).ch }),
     deriveRenamedCopy: face => call('derive_renamed_copy', { face }),
     activationKeepBoth: (faces, scope, o = {}) => call('activation_keep_both', { faces, scope: scope ?? null, onProgress: channel(o.onProgress).ch }),
     removeDerivedCopy: face => call('remove_derived_copy', { face }),
@@ -240,6 +239,10 @@ export function createTauriApi(): Api {
     pairCandidates: (face, opts) => call('pair_candidates', { face, opts }),
     // Dữ liệu và hệ thống
     backupUserDb: () => call('backup_user_db'),
+    // Sao lưu dữ liệu (02 M4): `kind` BE là chuỗi; remap đường dẫn tuỳ chọn (bỏ qua = null).
+    backupStatus: async () => { const r = await call('backup_status'); return { busy: r.busy, backups: r.backups.map(b => ({ ...b, kind: b.kind === 'auto' ? 'auto' : 'manual' })) }; },
+    backupNow: async () => { const b = await call('backup_now'); return { ...b, kind: b.kind === 'auto' ? 'auto' : 'manual' }; },
+    backupRestore: id => call('backup_restore', { id, remap: null }),
     previewCacheInfo: () => call('preview_cache_info'),
     clearPreviewCache: () => none(call('clear_preview_cache')),
     listProblems: () => call('list_problems'),
@@ -254,6 +257,22 @@ export function createTauriApi(): Api {
     aiAppsStatus: () => call('ai_apps_status'),
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
+    ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
+    // Library (02 M1–M3): lệnh thật.
+    libraryStatus: () => call('library_status'),
+    libraryAdoptPreview: () => call('library_adopt_preview'),
+    libraryAdoptOrganized: () => call('library_adopt_organized'),
+    libraryCheckLocation: path => call('library_check_location', { path }),
+    libraryMove: newPath => call('library_move', { newPath }),
+    librarySyncPreview: sourceId => call('library_sync_preview', { sourceId }),
+    librarySync: sourceId => call('library_sync', { sourceId }),
+    sourceSetAutoSync: (sourceId, on) => none(call('source_set_auto_sync', { sourceId, on })),
+    libraryCopyFolder: path => call('library_copy_folder', { path }),
+    libraryImportFiles: paths => call('library_import_files', { paths }),
+    taskPause: id => none(call('task_pause', { id })),
+    taskResume: id => none(call('task_resume', { id })),
+    libraryQueueAdd: (faces, confirmed) => call('library_queue_add', { faces, confirmed }),
+    libraryQueueResume: () => call('library_queue_resume'),
     autoStatus: () => call('auto_status'),
     autoSetEnabled: on => call('auto_set_enabled', { on }),
     autoInstall: target => call('auto_install', { target }),
@@ -289,5 +308,36 @@ export function createTauriApi(): Api {
     activationSetScope: (faces, scope) => call('activation_set_scope', { faces, scope }),
     activationAvailability: (faces = []) => call('activation_availability', { faces }),
     activationSubscribe: (onEvent, subscriber) => subscribe('activation_subscribe', onEvent, subscriber),
+  };
+}
+
+/** Online Sources (hợp đồng 02, bindings gf_ và adobe_). Giao diện dùng kiểu có trường tuỳ chọn; ở đây điền mặc định cho DTO truy vấn. */
+function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfDeactivate' | 'adobeFamilies' | 'gfAutoRecent' | 'gfAutoUndo'> {
+  const none = (p: Promise<unknown>): Promise<void> => p.then(() => undefined);
+  return {
+    gfCatalogStatus: () => call('gf_catalog_status'),
+    gfCatalogRefresh: force => call('gf_catalog_refresh', { force }),
+    gfCatalogSearch: async q => {
+      const r = await call('gf_catalog_search', { query: {
+        query: q.query ?? null, category: q.category ?? [], subsets: q.subsets ?? [], vietnamese: q.vietnamese ?? false, axes: q.axes ?? [],
+        license: q.license ?? null, state: (q.state ?? []).filter(x => x !== 'updateAvailable') as Array<'notDownloaded' | 'downloaded' | 'active'>,
+        // 'Có bản mới' là cờ riêng ở BE (họ đang bật vẫn có bản mới): lọc bằng updatesOnly
+        updatesOnly: (q.state ?? []).includes('updateAvailable'), sort: q.sort ?? null, offset: q.offset, limit: q.limit,
+      } });
+      return { total: r.total, items: r.items as GfFamilyDto[] };
+    },
+    gfFamilyDetail: family => call('gf_family_detail', { family }),
+    // `url` là tên file trong bộ nhớ đệm xem trước (rỗng = họ này không xem trước được).
+    gfPreviewFetch: async families => (await call('gf_preview_fetch', { families })).map(p => ({ family: p.family, url: p.url ? fontUrl(p.url) : '' })),
+    gfDownload: (family, activate, auto) => call('gf_download', { family, activate, auto: auto ?? null }),
+    gfRemoveDownload: family => call('gf_remove_download', { family }),
+    gfUndoRemove: undoToken => none(call('gf_undo_remove', { undoToken })),
+    gfUpdatesList: () => call('gf_updates_list'),
+    gfUpdate: family => call('gf_update', { family }),
+    gfManagedFolder: () => call('gf_managed_folder'),
+    gfDeactivate: family => none(call('gf_deactivate', { family })),
+    adobeFamilies: () => call('adobe_fonts_list'),
+    gfAutoRecent: () => call('gf_auto_recent'),
+    gfAutoUndo: family => call('gf_auto_undo', { family }),
   };
 }

@@ -257,6 +257,12 @@ fn base_groups(state: &AppState, b: &Arc<IndexBundle>) -> Result<Arc<Vec<RawGrou
     if let Some(prefix) = crate::services::organized::library_prefix(state) {
         rows.retain(|r| !r.path.strip_prefix(&prefix).is_some_and(|rest| rest.starts_with(std::path::is_separator)));
     }
+    // bản chép trong Library của font vẫn còn ở nơi khác là "đã đồng bộ", KHÔNG phải trùng lặp: không đưa vào phân nhóm (nếu không, mỗi lần
+    // chép nền xong lại sinh thêm nhóm "trùng" và nhóm thật đổi thành viên). Bản chỉ có trong Library (nguồn gốc đã mất/chưa có) vẫn tính.
+    let lib_root = crate::services::library_home::root(state);
+    let in_lib = |p: &str| std::path::Path::new(p).starts_with(&lib_root);
+    let elsewhere: std::collections::HashSet<[u8; 32]> = rows.iter().filter(|r| !in_lib(&r.path)).map(|r| r.key.hash).collect();
+    rows.retain(|r| !(in_lib(&r.path) && elsewhere.contains(&r.key.hash)));
     // bản sao đổi tên của VF (G7b) cùng họ với bản gốc nhưng cố ý tách riêng: không phải "phiên bản trùng"
     if let Ok(derived) = state.with_store(|s| Ok(s.derived_hashes()?))
         && !derived.is_empty()
@@ -398,6 +404,7 @@ fn group_dtos(state: &AppState, mut groups: Vec<RawGroup>) -> Result<Vec<Duplica
     }
     let ids: Vec<i64> = groups.iter().flat_map(|g| g.members.iter().map(|m| m.face_id)).collect::<HashSet<_>>().into_iter().collect();
     let rows = rows_by_id(state, &ids)?;
+    let lib_root = crate::services::library_home::root(state);
     Ok(groups
         .into_iter()
         .filter_map(|g| {
@@ -405,7 +412,12 @@ fn group_dtos(state: &AppState, mut groups: Vec<RawGroup>) -> Result<Vec<Duplica
                 .members
                 .into_iter()
                 .filter_map(|m| {
-                    Some(DuplicateMemberDto { row: rows.get(&m.face_id)?.clone(), path: m.path, format: m.format, version: m.version, revision: m.revision, modified: m.modified, is_newest: m.is_newest })
+                    // bản trong Library: theo đường dẫn (same_file) hoặc, khi không có đường dẫn riêng, file của thành viên có bản Library
+                    let in_library = Some(match m.path.as_deref() {
+                        Some(p) => std::path::Path::new(p).starts_with(&lib_root),
+                        None => state.with_store(|s| Ok(s.library_location(&m.key.hash)?)).ok().flatten().is_some(),
+                    });
+                    Some(DuplicateMemberDto { row: rows.get(&m.face_id)?.clone(), path: m.path, format: m.format, version: m.version, revision: m.revision, modified: m.modified, is_newest: m.is_newest, in_library }) 
                 })
                 .collect();
             (faces.len() >= 2).then_some(DuplicateGroupDto { kind: g.kind, key: g.key, faces, newest_known: g.newest_known })

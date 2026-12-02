@@ -19,9 +19,12 @@ import { REPLACE_I18N_EN } from '../replace';
 import { VFPAIR_I18N_EN } from '../vfpair';
 import { AUTO_EN } from './auto';
 import { AI_EN } from './ai';
+import { ONLINE_EN } from './online';
+import { LIBUI_EN } from './libui';
+import { BACKUP_EN } from './backup';
 import { LIBRARY_EN } from './library.en';
 
 /** Bảng tiếng Anh: `Record<I18nKey, string>` nên tsc báo ngay khi thêm khoá vi mà quên khoá en (và ngược lại). */
 export const en: Record<I18nKey, string> = {
-  ...EN_TERMS, ...EN_COMPARE_V2, ...EN_ACTIVATION, ...EN_CLOUD, ...EN_FILTER, ...EN_FILTER_2, ...EN_FILTER_3, ...EN_FILTER_4, ...EN_DESK, ...EN_ONBOARDING, ...EN_VIEW, ...EN_ERR, ...EN_SETTINGS, ...EN_DETAIL, ...EN_UI, ...EN_FACES, ...EN_SIDEBAR, ...DUP_EN, ...DUP_TERMS_EN, ...REPLACE_I18N_EN, ...VFPAIR_I18N_EN, ...AUTO_EN, ...AI_EN, ...LIBRARY_EN, ...EN_MAIN,
+  ...EN_TERMS, ...EN_COMPARE_V2, ...EN_ACTIVATION, ...EN_CLOUD, ...EN_FILTER, ...EN_FILTER_2, ...EN_FILTER_3, ...EN_FILTER_4, ...EN_DESK, ...EN_ONBOARDING, ...EN_VIEW, ...EN_ERR, ...EN_SETTINGS, ...EN_DETAIL, ...EN_UI, ...EN_FACES, ...EN_SIDEBAR, ...DUP_EN, ...DUP_TERMS_EN, ...REPLACE_I18N_EN, ...VFPAIR_I18N_EN, ...AUTO_EN, ...AI_EN, ...ONLINE_EN, ...LIBUI_EN, ...BACKUP_EN, ...LIBRARY_EN, ...EN_MAIN,
 };

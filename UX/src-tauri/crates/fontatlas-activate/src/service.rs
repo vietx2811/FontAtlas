@@ -84,18 +84,105 @@ pub(crate) enum Located {
     Changed(PathBuf),
     /// Đường dẫn canonical không biểu diễn được bằng UTF-8 (cột `active_path` là TEXT): từ chối rõ ràng.
     BadPath(PathBuf),
+    /// Mọi vị trí dùng được đều nằm trong thư mục font của Adobe Creative Cloud: không mở, không đọc, không hash.
+    Adobe(PathBuf),
 }
 
 /// Vị trí đầu tiên dùng được (đã canonical, UTF-8, đúng hash); không có thì phân biệt
 /// nội dung đã đổi / đường dẫn lạ / iCloud chưa tải / thiếu hẳn.
 pub(crate) fn locate(t: &FileTarget) -> Located {
+    locate_preferring(t, is_library_location)
+}
+
+/// Vị trí này là bản chép trong Library (cột `in_library` của 02).
+fn is_library_location(l: &fontatlas_store::FileLocation) -> bool {
+    l.in_library
+}
+
+/// Ưu tiên bản trong Library: thử các vị trí `is_library` trước; không dùng được (thiếu/đổi/lỗi) thì rơi về các vị trí còn lại.
+/// Bản Library hỏng không che mất bản gốc còn tốt.
+pub(crate) fn locate_preferring(t: &FileTarget, is_library: impl Fn(&fontatlas_store::FileLocation) -> bool) -> Located {
+    if t.locations.iter().any(&is_library) {
+        if let r @ Located::Ready(_) = locate_where(t, |l| is_library(l)) {
+            return r;
+        }
+    }
     locate_where(t, |_| true)
+}
+
+#[cfg(test)]
+mod prefer_library_tests {
+    use super::*;
+    use fontatlas_store::FileLocation;
+
+    fn target(bytes: &[u8], locs: Vec<PathBuf>) -> FileTarget {
+        FileTarget {
+            hash: *blake3::hash(bytes).as_bytes(),
+            locations: locs.into_iter().map(|path| FileLocation { path, missing: false, in_library: false }).collect(),
+            faces: vec![],
+        }
+    }
+
+    fn ready(l: Located) -> PathBuf {
+        match l {
+            Located::Ready(p) => p,
+            _ => panic!("không phải Ready"),
+        }
+    }
+
+    #[test]
+    fn library_copy_wins_over_original() {
+        let d = tempfile::tempdir().unwrap();
+        let (orig, lib) = (d.path().join("orig.otf"), d.path().join("lib/x.otf"));
+        std::fs::create_dir_all(lib.parent().unwrap()).unwrap();
+        std::fs::write(&orig, b"FONT").unwrap();
+        std::fs::write(&lib, b"FONT").unwrap();
+        let t = target(b"FONT", vec![orig.clone(), lib.clone()]);
+        let got = ready(locate_preferring(&t, |l| l.path == lib));
+        assert_eq!(got, lib.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn original_missing_falls_back_to_library() {
+        let d = tempfile::tempdir().unwrap();
+        let (orig, lib) = (d.path().join("gone.otf"), d.path().join("lib.otf"));
+        std::fs::write(&lib, b"FONT").unwrap();
+        let t = target(b"FONT", vec![orig, lib.clone()]);
+        assert_eq!(ready(locate_preferring(&t, |l| l.path == lib)), lib.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn broken_library_copy_falls_back_to_original() {
+        let d = tempfile::tempdir().unwrap();
+        let (orig, lib) = (d.path().join("orig.otf"), d.path().join("lib.otf"));
+        std::fs::write(&orig, b"FONT").unwrap();
+        std::fs::write(&lib, b"CHANGED").unwrap();
+        let t = target(b"FONT", vec![lib.clone(), orig.clone()]);
+        assert_eq!(ready(locate_preferring(&t, |l| l.path == lib)), orig.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn no_library_location_behaves_as_before() {
+        let d = tempfile::tempdir().unwrap();
+        let orig = d.path().join("orig.otf");
+        std::fs::write(&orig, b"FONT").unwrap();
+        let t = target(b"FONT", vec![orig.clone()]);
+        assert_eq!(ready(locate_preferring(&t, |_| false)), orig.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn adobe_location_is_never_preferred_or_read() {
+        let t = target(b"FONT", vec![PathBuf::from("/Users/x/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/a.otf")]);
+        assert!(matches!(locate_preferring(&t, |_| true), Located::Adobe(_)));
+    }
 }
 
 /// Như `locate` nhưng chỉ xét các vị trí thoả `want` (B7: tìm bản chép trong Organized Library).
 pub(crate) fn locate_where(t: &FileTarget, want: impl Fn(&fontatlas_store::FileLocation) -> bool) -> Located {
     let (mut changed, mut bad, mut not_downloaded) = (None, None, None);
-    for loc in t.locations.iter().filter(|l| want(l)) {
+    // Adobe Fonts chỉ đọc: vị trí trong thư mục Creative Cloud bị bỏ TRƯỚC mọi probe/đọc/hash; chỉ còn lại Adobe thì báo `Adobe`.
+    let adobe = t.locations.iter().filter(|l| want(l)).find(|l| crate::adobe::is_adobe_managed(&l.path)).map(|l| l.path.clone());
+    for loc in t.locations.iter().filter(|l| want(l) && !crate::adobe::is_adobe_managed(&l.path)) {
         match probe_file(&loc.path) {
             FileProbe::Ready => {
                 let Ok(c) = canonical_path(&loc.path) else { continue };
@@ -123,6 +210,8 @@ pub(crate) fn locate_where(t: &FileTarget, want: impl Fn(&fontatlas_store::FileL
         Located::BadPath(p)
     } else if let Some(p) = not_downloaded {
         Located::NotDownloaded(p)
+    } else if let Some(p) = adobe {
+        Located::Adobe(p)
     } else {
         Located::Missing(t.locations.first().map(|l| l.path.clone()))
     }
@@ -439,11 +528,14 @@ impl<E: ActivationEngine> ActivationService<E> {
         let mut push = |ps: &str, p: &Path, owner: Owner| {
             let existing = path_str(p);
             if !out.iter().any(|c| c.postscript_name == ps && c.existing_path == existing) {
-                let same_file = *batch
-                    .same
-                    .borrow_mut()
-                    .entry((path.to_path_buf(), p.to_path_buf()))
-                    .or_insert_with(|| same_content(path, p));
+                // Bản đang được Adobe CC cung cấp: KHÔNG mở/so sánh/đọc file đó (same_file = false, existing_variable = None).
+                let adobe = owner == Owner::AdobeFonts || crate::adobe::is_adobe_managed(p);
+                let same_file = !adobe
+                    && *batch
+                        .same
+                        .borrow_mut()
+                        .entry((path.to_path_buf(), p.to_path_buf()))
+                        .or_insert_with(|| same_content(path, p));
                 out.push(Conflict {
                     postscript_name: ps.to_string(),
                     existing_path: existing,
@@ -451,7 +543,7 @@ impl<E: ActivationEngine> ActivationService<E> {
                     same_file,
                     replace_tier: tier_of(owner, p, &batch.home),
                     variable,
-                    existing_variable: if same_file { None } else { is_variable_font(p) },
+                    existing_variable: if same_file || adobe { None } else { is_variable_font(p) },
                 });
             }
         };
@@ -545,6 +637,11 @@ impl<E: ActivationEngine> ActivationService<E> {
                 };
                 return Ok(res);
             }
+            Located::Adobe(p) => {
+                res.path = Some(path_str(&p));
+                res.outcome = FileOutcome::Failed { code: crate::adobe::MANAGED_BY_ADOBE.into(), message: crate::adobe::MANAGED_BY_ADOBE_MESSAGE.into() };
+                return Ok(res);
+            }
             Located::BadPath(p) => {
                 res.path = Some(path_str(&p));
                 res.outcome = FileOutcome::Failed {
@@ -556,6 +653,11 @@ impl<E: ActivationEngine> ActivationService<E> {
         };
         let pstr = path_str(&path);
         res.path = Some(pstr.clone());
+        // Adobe Fonts chỉ đọc: Creative Cloud giữ quyền kích hoạt; Font Atlas không đăng ký file này, kể cả khi preflight.
+        if crate::adobe::is_adobe_managed(&path) {
+            res.outcome = FileOutcome::Failed { code: crate::adobe::MANAGED_BY_ADOBE.into(), message: crate::adobe::MANAGED_BY_ADOBE_MESSAGE.into() };
+            return Ok(res);
+        }
         let names = self.names_of(&target, &path);
 
         // 3. Đã bật đúng chỗ → chỉ thêm lý do. Scope hiệu lực = cao nhất trong các lý do: một lần bật KHÔNG tường minh

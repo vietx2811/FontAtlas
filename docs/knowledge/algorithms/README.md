@@ -58,7 +58,7 @@ This directory documents the 6 advanced font classification metrics implemented 
 
 ## Usage in Classification
 
-Current classifier in [`font_classifier.py`](file:///Users/vietx/App%20Code/FontAtlas/src/metrics/font_classifier.py) uses:
+Current classifier in [`font_classifier.py`](<repo>/src/metrics/font_classifier.py) uses:
 - Width Variance → Monospace detection (✓ reliable)
 - Stroke Contrast → Serif vs Sans (⚠️ needs improvement)
 - Aperture + X-height → Display vs Text (⚠️ needs improvement)

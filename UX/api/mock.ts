@@ -71,14 +71,20 @@ import { createMockCases } from './mockCases';
 import { createMockSuggest } from './mockSuggest';
 import { createMockAuto, type MockAutoOptions } from './mockAuto';
 import { createMockAi, type MockAiOptions } from './mockAi';
+import { createMockOnline, type MockOnlineOptions } from './mockOnline';
+import { createMockLibrary, LIBRARY_SOURCE_ID, type MockLibraryOptions } from './mockLibrary';
+import { createMockTasks } from './mockTasks';
+import { createMockBackup, type MockBackupOptions } from './mockBackup';
 import { badgeOf, coverageFor, listFor, matchesLangs } from './mockLang';
 import { createMockResolve } from './mockResolve';
 import type { DuplicateGroupDto, DuplicateMemberDto, BootStatusDto, EmbedStatusDto, LegacyStateDto, ModelStatusDto, OnboardingDto, ScanEvent, AxisHistogramDto, NameClashDto } from './types';
-export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
+export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; online?: MockOnlineOptions; library?: MockLibraryOptions; backup?: MockBackupOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
 
 export function createMockApi(o: MockOptions = {}): Api {
   const auto = createMockAuto(o.auto);
   const ai = createMockAi(o.ai);
+  const tasks = createMockTasks();
+  const online = createMockOnline(o.online, tasks);
   const rows = mockRows();
   const byKey = new Map(rows.map(r => [keyOf(r), r]));
   const familyOf = new Map(rows.map(r => [r.hashHex, r.family]));
@@ -89,6 +95,9 @@ export function createMockApi(o: MockOptions = {}): Api {
   // Ghi đè của người dùng = tin cậy tuyệt đối; còn lại dùng độ tin cậy tự động. Mock không có class phụ nên `includeSecondary` không đổi kết quả.
   const mockConfidence = (r: FaceRow) => (classOver.has(keyOf(r)) ? 1 : mockAutoClass(r.family).class === 'uncertain' ? 0 : mockAutoClass(r.family).confidence);
   const sourceOf = (r: FaceRow) => Number(/src(\d)/.exec(r.path ?? '')?.[1] ?? 1);
+  // Library giả: dùng danh sách `sources` bên dưới (đọc lúc gọi).
+  let libSources: () => SourceDto[] = () => [];
+  const library = createMockLibrary(o.library ?? {}, { rows, sourceOf, sources: () => libSources(), tasks });
 
   const cloudFetched = new Set<number>();
   const cloudRuns = new Map<number, boolean>();
@@ -98,12 +107,14 @@ export function createMockApi(o: MockOptions = {}): Api {
   let orgBusy = false, orgCancel = false, orgBatch = 0, packPending: Awaited<ReturnType<Api['packInspect']>> | null = null;
   const caseAppStore = new Map<number, Array<{ bundleId: string; name: string }>>();
   let sources: SourceDto[] = o.firstRun ? [] : [
+    ...(o.library?.unsupported ? [] : [library.source()]),
     { id: 1, kind: 'folder', name: 'Fonts', path: '/Users/me/Fonts/src1', enabled: true, available: true, cloudProvider: null, cloudOnlyCount: 0, faceCount: 0, lastScan: null, scanning: false },
     { id: 2, kind: 'folder', name: 'Dự án khách', path: '/Users/me/Library/CloudStorage/OneDrive-Demo/src2', enabled: true, available: true, cloudProvider: 'one_drive', cloudOnlyCount: 0, faceCount: 0, lastScan: null, scanning: false },
     { id: 3, kind: 'folder', name: 'Ổ ngoài', path: '/Volumes/Backup/src3', enabled: true, available: false, cloudProvider: null, cloudOnlyCount: 0, faceCount: 0, lastScan: null, scanning: false },
   ];
   // Nguồn thứ hai có vài file còn là placeholder đám mây (để QA và chụp ảnh).
   const lastScanOf = (id: number) => (id === 2 ? { status: 'ok' as const, seen: 32, unchanged: 20, notDownloaded: 12, relinked: 0, analyzed: 0, failed: 0, missing: 0, purged: 0, unreadable: [] } : null);
+  libSources = () => sources;
   const countOf = (id: number) => rows.filter(r => sourceOf(r) === id).length;
   /** Mọi nhóm trùng của mock (chưa lọc, chưa trừ bản đã ẩn / nhóm bỏ qua). */
   const allDupGroups = async (): Promise<DuplicateGroupDto[]> => {
@@ -122,7 +133,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       { kind: 'same_file', key: s1.hashHex, newestKnown: false, faces: [m(s1, s1.path), m(s1, '/Library/Fonts/SourceSerif4-Regular.ttf')] },
     ];
   };
-  const resolveMock = createMockResolve({ baseGroups: allDupGroups, sourceIds: () => sources.map(s => s.id) });
+  const resolveMock = createMockResolve({ baseGroups: allDupGroups, sourceIds: () => sources.filter(s => s.kind !== 'library').map(s => s.id) });
 
   const collections = new Map<number, CollectionDto & { faces: Set<string> }>();
   const tags = new Map<number, TagDto & { faces: Set<string> }>();
@@ -137,7 +148,7 @@ export function createMockApi(o: MockOptions = {}): Api {
   let legacy: LegacyStateDto = { found: !!o.legacy, preview: o.legacy ? { fonts: 1240, sources: 2, collections: 3, favorites: 17, tags: 9 } : null, imported: null, resolved: null, error: null };
   const legacyState = () => legacy;
   const boot = (): BootStatusDto => ({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, legacy });
-  const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true, aiMcpRead: true, aiMcpCases: false, aiMcpOpenOnly: false };
+  const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true, aiMcpRead: true, aiMcpCases: false, aiMcpOpenOnly: false, onlineSourcesEnabled: true, gfManagedDir: '' };
 
   const simulateScan = (id: number) => {
     const t = o.tickMs ?? 400; const emit = (e: ScanEvent) => scanListeners.forEach(l => l(e));
@@ -210,7 +221,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       let hits = rows.filter(r =>
         (!wanted || wanted.has(keyOf(r))) &&
         (!t || fold(r.family).includes(t) || fold(r.fullName ?? '').includes(t)) &&
-        (!q.sourceIds?.length || q.sourceIds.includes(sourceOf(r))) &&
+        library.matches(q.sourceIds, r) &&
         (!q.favoritesOnly || r.isFavorite) &&
         (!q.license?.length || q.license.includes(r.licenseClass)) &&
         (q.variable == null || r.isVariable === q.variable) && (q.italic == null || r.isItalic === q.italic) &&
@@ -250,7 +261,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     fontUrl: () => null,
 
     // nguồn cloud trong mock: 9/10 font còn là placeholder (để QA và chụp ảnh gợi ý "Always keep on this device")
-    listSources: () => ok(sources.map(s => ({ ...s, faceCount: countOf(s.id), cloudOnlyCount: s.cloudProvider && !cloudFetched.has(s.id) ? Math.round(countOf(s.id) * 0.9) : 0, lastScan: s.lastScan ?? lastScanOf(s.id) }))),
+    listSources: () => ok(sources.map(s => s.kind === 'library' ? library.source() : ({ ...s, notInLibrary: o.library?.unsupported ? undefined : library.notInLibrary(s.id), autoSync: library.autoSyncOf(s.id), faceCount: countOf(s.id), cloudOnlyCount: s.cloudProvider && !cloudFetched.has(s.id) ? Math.round(countOf(s.id) * 0.9) : 0, lastScan: s.lastScan ?? lastScanOf(s.id) }))),
     async addSource(path) {
       const hit = sources.find(s => s.path && (path === s.path || path.startsWith(`${s.path}/`) || s.path.startsWith(`${path}/`)));
       if (hit) throw new CmdError('nested_source', 'nested source', { existingId: hit.id, existingPath: hit.path });
@@ -326,8 +337,6 @@ export function createMockApi(o: MockOptions = {}): Api {
     async packRestorePending() { return packPending; },
     async packRestoreCancel() { const had = packPending !== null; packPending = null; return had; },
     async caseAppSuppress() { /* mock: không có app thật để chặn */ },
-    async activationRelocate(faces) { return { results: faces.map(f => ({ hashHex: f.hashHex, requestedFaces: [f.faceIndex], outcome: { kind: 'already_inactive' } })) as never, changed: 0, needsConfirmation: 0, failed: 0, busy: 0, busyHashes: [] }; },
-    async activationRelocateTo(targets) { return { results: targets.map(x => ({ hashHex: x.face.hashHex, requestedFaces: [x.face.faceIndex], outcome: { kind: 'already_inactive' } })) as never, changed: 0, needsConfirmation: 0, failed: 0, busy: 0, busyHashes: [] }; },
     async deriveRenamedCopy(face) { return { face: { hashHex: `${face.hashHex}-vf`, faceIndex: 0 }, path: '/app/derived/x-VF.ttf', created: true, licenseRestricted: /restricted/i.test(face.hashHex) }; },
     async removeDerivedCopy() { return { removalId: ++derivedRemovalSeq, trashed: true, wasActive: false }; },
     async restoreDerivedCopy(removalId) { if (removalId <= 0) throw new CmdError('not_found', 'x'); return { via: 'trash', face: { hashHex: 'copy', faceIndex: 0 }, path: '/app/derived/x-VF.ttf' }; },
@@ -525,6 +534,8 @@ export function createMockApi(o: MockOptions = {}): Api {
         row, derivedFrom: null, summary: `${row.family} ${row.subfamily ?? ''}`.trim(), classification: /Serif|Didone|Fraunces|Cormorant|Abril|Playfair/.test(row.family) ? 'Serif' : /Mono/.test(row.family) ? 'Mono' : 'Sans', source: 'axes', hasImage: false,
         classificationInfo: mockClassification(row.family, classOver.get(keyOf(row))),
         file: { format: 'ttf', container: null, outline: 'glyf', numGlyphs: 1200 + row.faceId * 7, sizeBytes: row.fileSize, path: row.path },
+        // Library: vị trí gốc + (nếu đã vào Library) bản chép `isLibrary`.
+        ...(o.library?.unsupported ? {} : { locations: [{ path: row.path ?? '', isLibrary: false, missing: false }, ...(row.libraryState === 'in' ? [{ path: `~/Library/Application Support/Font Atlas/Library/${row.family}/${(row.path ?? '').split('/').pop()}`, isLibrary: true, missing: false }] : [])] }),
         metadata: {
           license: 'SIL Open Font License 1.1', licenseUrl: 'https://openfontlicense.org', designer: 'Studio Mock', manufacturer: 'Mock Foundry',
           version: 'Version 2.001', copyright: `© 2024 The ${row.family} Project Authors`, vendorUrl: null,
@@ -547,6 +558,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     async setSettings(patch) {
       const was = settings.embedEnabled;
       Object.assign(settings, patch);
+      if (patch.onlineSourcesEnabled !== undefined) online.setEnabled(patch.onlineSourcesEnabled);
       if (patch.embedEnabled !== undefined && patch.embedEnabled !== was) sim.embedEnabledChanged(settings.embedEnabled);
       return ok(settings);
     },
@@ -585,12 +597,13 @@ export function createMockApi(o: MockOptions = {}): Api {
     async scanStatus() { return ok({ running: scanning, paused: false, currentSourceId: null, queued: [] }); },
     async scanPause() {}, async scanResume() {}, async scanCancel() {},
     async scanSubscribe(l) { scanListeners.add(l); return () => { scanListeners.delete(l); }; },
-    async taskList() { return { rev: 0, tasks: [] }; },
-    async taskCancel() {},
-    async taskSubscribe() { return () => {}; },
     ...act,
     ...auto,
     ...ai,
+    ...online,
+    ...tasks.api,
+    ...library.api,
+    ...createMockBackup(o.backup),
   };
 }
 

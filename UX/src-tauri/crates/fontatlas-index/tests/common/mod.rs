@@ -57,6 +57,7 @@ pub fn synth(family: &str, axes: &[(AxisId, f32, Q, &str)]) -> FaceProfile {
         open_license: true,
         vi_missing: 0,
         vi_overflow: None,
+        has_tnum: None,
         readings,
         terminal: Reading {
             value: None,
@@ -105,6 +106,7 @@ pub fn find(
 use fontatlas_index::{FamilyFacts, Gate, PairAssessment, PairAxis, Relation};
 
 pub const FACTS_OK: FamilyFacts = FamilyFacts {
+    has_italic: true,
     has_regular: true,
     has_bold: true,
 };

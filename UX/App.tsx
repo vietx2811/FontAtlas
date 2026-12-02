@@ -6,6 +6,8 @@ import { SampleComposer } from './components/main/SampleComposer';
 import { TopBar } from './components/main/TopBar';
 import { ComparePage } from './components/compare/ComparePage';
 import { DuplicatesPage } from './components/duplicates/DuplicatesPage';
+import { GoogleFontsPage } from './components/online/GoogleFontsPage';
+import { AdobePage } from './components/online/AdobePage';
 import { PairThesePage } from './components/pair/PairThesePage';
 import { PairingDesk } from './components/desk/PairingDesk';
 import { Sidebar, SidebarToggle } from './components/sidebar/Sidebar';
@@ -20,6 +22,7 @@ import { NoticeStack } from './components/NoticeStack';
 import { FaceActionsProvider } from './components/faces/FaceActions';
 import { ActivationDialogHost } from './components/activation/ActivationDialogHost';
 import { AppPickerHost } from './components/desk/AppPicker';
+import { AdoptHost } from './components/library/AdoptHost';
 import { DeriveCopyDialog } from './components/activation/DeriveCopyDialog';
 import { startScanSync } from './store/scan';
 import { startTaskHub } from './store/taskHub';
@@ -56,6 +59,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
     const pairThese = useUiStore(s => s.pairThese);
     const desk = useUiStore(s => s.desk);
     const dups = useUiStore(s => s.view) === 'dups';
+    const online = useUiStore(s => s.view);
     useEffect(() => { void useUiStore.getState().hydrate(api); }, [api]);
     useEffect(() => {
         let stop: (() => void) | undefined; let dead = false;
@@ -92,7 +96,9 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
             <div className="h-full flex text-[var(--foreground)] relative">
                 {/* Thư viện và Trùng lặp giữ nguyên (ẩn) khi đang Compare/Desk/Pair these: quay lại không mất trạng thái. */}
                 <div style={{ display: compare || pairThese || desk ? 'none' : 'contents' }}>
-                  {dups ? <>
+                  {online === 'gf' || online === 'adobe' ? (
+                    <main className="flex-1 min-w-0 h-full">{online === 'gf' ? <GoogleFontsPage api={api} /> : <AdobePage api={api} />}</main>
+                  ) : dups ? <>
                     <main className="flex-1 min-w-0 h-full"><DuplicatesPage api={api} /></main>
                     <DetailPanel api={api} />
                   </> : <>
@@ -112,6 +118,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
         </WindowShell>
         <ActivationDialogHost api={api} />
         <AppPickerHost api={api} />
+        <AdoptHost api={api} />
         <DeriveCopyDialog api={api} />
         </FaceActionsProvider>
     );

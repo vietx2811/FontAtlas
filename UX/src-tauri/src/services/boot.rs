@@ -111,6 +111,17 @@ fn after_ready(state: &Arc<AppState>) {
     let st = state.clone();
     let _ = std::thread::Builder::new().name("fontatlas-orphans".into()).spawn(move || crate::services::activation::sweep_orphans(&st));
     refresh_loose_fonts(state);
+    crate::services::library_home::on_boot(state);
+    crate::services::gf::on_boot(state);
+    crate::services::backup::on_boot(state);
+    crate::services::library_ops::install_auto_sync(state);
+    crate::services::library_copy::on_boot(state);
+    crate::services::gf::adobe_refresh_in_background(state);
+    // danh mục Google Fonts luôn có sẵn khi plugin hỏi (không chờ FE mở Online Sources). Bản debug chỉ chạy khi test chỉ định máy chủ
+    // (FONTATLAS_GF_CATALOG_URL) để chạy thử/test không ra mạng thật.
+    if !cfg!(debug_assertions) || std::env::var_os(fontatlas_gfonts::config::ENV_CATALOG_URL).is_some() {
+        crate::services::gf::refresh_in_background(state);
+    }
     state.cloud_watch.sync_in_background(state);
     let _ = crate::services::embed::ensure_started(state);
     crate::services::langs::ensure_started(state);

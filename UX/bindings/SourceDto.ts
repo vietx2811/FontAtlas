@@ -9,4 +9,12 @@ cloudProvider: string | null,
 /**
  * Số font của nguồn còn là placeholder trên ổ cloud (chưa tải về máy), theo lần quét gần nhất.
  */
-cloudOnlyCount: number, faceCount: number, lastScan: RescanStatsDto | null, scanning: boolean, };
+cloudOnlyCount: number, faceCount: number, lastScan: RescanStatsDto | null, scanning: boolean, 
+/**
+ * Thư mục theo dõi: số font chưa có bản trong Library (không có ở nguồn Library).
+ */
+notInLibrary?: number, 
+/**
+ * Thư mục theo dõi bật "tự đồng bộ font mới vào Library".
+ */
+autoSync?: boolean, };

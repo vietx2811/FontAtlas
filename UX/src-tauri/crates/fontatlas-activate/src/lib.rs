@@ -2,6 +2,7 @@
 //!
 //! - [`ActivationEngine`]: lớp nói chuyện với hệ điều hành (CoreText trên macOS; Windows là stub).
 //! - [`FakeEngine`]: bản trong bộ nhớ, mô phỏng ngữ nghĩa CoreText đo ở `docs/team/spikes/04_activation.md`.
+mod adobe;
 mod app_sets;
 mod deactivate;
 mod engine;
@@ -10,16 +11,21 @@ mod fake;
 mod mac;
 mod paths;
 mod reconcile;
+mod online;
 mod relocate;
 mod service;
 mod types;
 mod windows;
 
-pub use engine::{ActivationEngine, Scope};
+pub use engine::{ActivationEngine, RegisteredFont, Scope};
 pub use fake::FakeEngine;
 #[cfg(target_os = "macos")]
 pub use mac::MacCoreTextEngine;
 pub use paths::{in_protected_font_dir, is_variable_font, replace_tier, CLOUD_DOWNLOAD_TIMEOUT, EnsureLocalError, FileProbe, canonical_path, classify_owner, ensure_local, ensure_local_holding, ensure_local_holding_cancellable, probe_file};
+pub use adobe::{find_on_adobe_url, list_adobe_fonts, is_adobe_managed, MANAGED_BY_ADOBE};
+pub use online::{
+    activate_fetched, resolve_missing, LocalIndex, MissingFont, OnlineError, OnlineFace, OnlineFamily, OnlineResolution, OnlineSource, ResolveOptions,
+};
 pub use app_sets::{AppSetEvent, AppSetEventKind, AppSetTracker, DEFAULT_GRACE};
 pub use relocate::PENDING_KEY as RELOCATE_PENDING_KEY;
 pub use reconcile::{AutoDeactivated, ReconcileMode, OrphanReport, ReconcileReport};

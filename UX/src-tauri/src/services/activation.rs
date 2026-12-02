@@ -110,6 +110,10 @@ pub trait ActivationApi: Send + Sync {
     ) -> Result<ActivationReport, ActivationError>;
     /// Broker: bật font vì app thiết kế vừa hỏi (lý do `auto:<app>`, scope session).
     fn activate_auto(&self, s: &Mutex<Store>, keys: &[FaceKey], app: fontatlas_store::AutoApp) -> Result<ActivationReport, ActivationError>;
+    /// Adobe Fonts mà Creative Cloud đã bật (chỉ siêu dữ liệu, không đọc file). Engine không liệt kê được → rỗng.
+    fn adobe_fonts(&self) -> Vec<crate::services::gf::AdobeFont> {
+        Vec::new()
+    }
 }
 
 impl<E: ActivationEngine + 'static> ActivationApi for ActivationService<E> {
@@ -237,6 +241,13 @@ impl<E: ActivationEngine + 'static> ActivationApi for ActivationService<E> {
     }
     fn activate_auto(&self, s: &Mutex<Store>, keys: &[FaceKey], app: fontatlas_store::AutoApp) -> Result<ActivationReport, ActivationError> {
         ActivationService::activate_auto(self, s, keys, app)
+    }
+    fn adobe_fonts(&self) -> Vec<crate::services::gf::AdobeFont> {
+        fontatlas_activate::list_adobe_fonts(self.engine())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| crate::services::gf::AdobeFont { postscript_name: f.postscript_name, family: f.family, style: f.style })
+            .collect()
     }
 }
 
@@ -375,6 +386,21 @@ fn finish(state: &AppState, r: ActivationReport) -> ActivationReportDto {
         state.hubs.activation.emit(ActivationEvent::Changed { hashes });
     }
     ActivationReportDto::from(&r)
+}
+
+/// Quy tắc ghim: font vừa được bật (hoặc đã bật sẵn) mà chưa có bản trong Thư viện → xếp hàng chép ở nền.
+/// Không chờ, idempotent, lỗi bỏ qua (việc bật đã xong); Adobe không bao giờ tới đây (không `Activated`).
+pub fn queue_library_copies(state: &std::sync::Arc<AppState>, r: &ActivationReportDto) {
+    use crate::dto::activation::FileOutcomeDto as O;
+    let hashes: Vec<[u8; 32]> = r
+        .results
+        .iter()
+        .filter(|x| matches!(x.outcome, O::Activated | O::AlreadyActive))
+        .filter_map(|x| blake3::Hash::from_hex(&x.hash_hex).ok().map(|h| *h.as_bytes()))
+        .collect();
+    if !hashes.is_empty() {
+        let _ = crate::services::library_copy::queue(state, &hashes, true);
+    }
 }
 
 fn policy(proceed: bool) -> ConflictPolicy {

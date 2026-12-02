@@ -24,7 +24,7 @@ impl CorsPolicy {
         self.allowed.push(origin.to_string());
         self
     }
-    fn allow(&self, origin: Option<&str>) -> Option<String> {
+    pub fn allow(&self, origin: Option<&str>) -> Option<String> {
         origin.filter(|o| self.allowed.iter().any(|a| a == o)).map(String::from)
     }
 }
@@ -138,6 +138,9 @@ fn font_bytes<L: FaceLocator>(locator: &L, uri: &str) -> Result<(&'static str, V
         return Err(PreviewError::TtcFace);
     }
     let path = locator.locate(&hash, face).ok_or(PreviewError::NotFound)?;
+    if fontatlas_core::is_adobe_cc_path(&path) {
+        return Err(PreviewError::NotFound);
+    }
     locator.before_read(&path)?;
     let raw = std::fs::read(&path).map_err(|_| PreviewError::NotFound)?;
     if blake3::hash(&raw).to_hex().as_str() != hash {

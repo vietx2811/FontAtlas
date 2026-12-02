@@ -47,7 +47,7 @@ else:
 
 ## Implementation Notes
 
-**File**: [`src/parsers/font_parser.py:528`](file:///Users/vietx/App%20Code/FontAtlas/src/parsers/font_parser.py#L528-L592)
+**File**: [`src/parsers/font_parser.py:528`](<repo>/src/parsers/font_parser.py#L528-L592)
 
 **Algorithm:**
 1. Get 'O' glyph outline
