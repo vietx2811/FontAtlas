@@ -60,6 +60,15 @@ struct Cand<'a> {
 struct Scan<'a> {
     b: &'a IndexBundle,
     eff: &'a EffMap,
+    /// Traits của mọi face, tính một lần cho cả lượt gợi ý (trước đây tính lại ở mỗi neo × mỗi vai).
+    tr: HashMap<IxKey, Traits>,
+}
+
+impl<'a> Scan<'a> {
+    fn new(b: &'a IndexBundle, eff: &'a EffMap) -> Self {
+        let tr = b.index.profiles().iter().map(|p| (p.key.clone(), traits_of(b, p, eff))).collect();
+        Scan { b, eff, tr }
+    }
 }
 
 impl Scan<'_> {
@@ -86,6 +95,7 @@ impl Scan<'_> {
         project_vi: bool,
         allowed: Option<&HashSet<IxKey>>,
         exclude: &HashSet<IxKey>,
+        top1: bool,
     ) -> Vec<Cand<'_>> {
         let at = traits_of(self.b, anchor, self.eff);
         let anchor_latin = !self.b.meta.get(&anchor.key).is_some_and(|m| m.non_latin_primary);
@@ -101,8 +111,8 @@ impl Scan<'_> {
             if allowed.is_some_and(|s| !s.contains(&c.key)) {
                 continue;
             }
-            let ct: Traits = traits_of(self.b, c, self.eff);
-            let rf = pairing::role_fit_with(&ct, target, vi_policy(project_vi));
+            let Some(ct) = self.tr.get(&c.key) else { continue };
+            let rf = pairing::role_fit_with(ct, target, vi_policy(project_vi));
             if !matches!(rf.fit, Fit::Good | Fit::Ok) {
                 continue;
             }
@@ -110,7 +120,7 @@ impl Scan<'_> {
             let mut hit: Vec<PairStyle> = Vec::new();
             let (mut best, mut best_reasons, mut warns) = (Fit::Unknown, Vec::new(), Vec::new());
             for s in styles {
-                let x = pairing::pair_style(&at, &ct, &ctx, *s);
+                let x = pairing::pair_style(&at, ct, &ctx, *s);
                 if matches!(x.fit, Fit::Good | Fit::Ok) {
                     hit.push(*s);
                     if x.fit > best {
@@ -129,18 +139,28 @@ impl Scan<'_> {
             }
             out.push(Cand { p: c, gate: a.gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns });
         }
-        out.sort_by(|x, y| {
-            gate_rank(x.gate)
-                .cmp(&gate_rank(y.gate))
-                .then(y.style_fit.cmp(&x.style_fit))
-                .then(y.role_fit.cmp(&x.role_fit))
-                .then(y.styles.len().cmp(&x.styles.len()))
-                .then_with(|| x.p.family.cmp(&y.p.family))
-                .then_with(|| x.p.style.cmp(&y.p.style))
-                .then_with(|| x.p.key.cmp(&y.p.key))
-        });
+        if top1 {
+            // Chỉ cần ứng viên đầu bảng: chọn min, không sắp xếp cả danh sách.
+            if let Some(i) = (0..out.len()).min_by(|&i, &j| cand_order(&out[i], &out[j])) {
+                out.swap(0, i);
+                out.truncate(1);
+            }
+        } else {
+            out.sort_by(cand_order);
+        }
         out
     }
+}
+
+fn cand_order(x: &Cand<'_>, y: &Cand<'_>) -> std::cmp::Ordering {
+    gate_rank(x.gate)
+        .cmp(&gate_rank(y.gate))
+        .then(y.style_fit.cmp(&x.style_fit))
+        .then(y.role_fit.cmp(&x.role_fit))
+        .then(y.styles.len().cmp(&x.styles.len()))
+        .then_with(|| x.p.family.cmp(&y.p.family))
+        .then_with(|| x.p.style.cmp(&y.p.style))
+        .then_with(|| x.p.key.cmp(&y.p.key))
 }
 
 /// Lỗi đầu vào theo MÃ (`err.<code>` do frontend dịch vi/en); không viết câu tiếng Việt ở backend. `detail.value` = giá trị gây lỗi.
@@ -163,8 +183,8 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
     let eff = effective_classes(state)?;
     let allowed = req.filter.as_ref().map(|q| matching_keys(state, q)).transpose()?;
     let ap = b.index.profile(&key).ok_or_else(|| CmdError::not_found("face"))?;
-    let scan = Scan { b: &b, eff: &eff };
-    let all = scan.partners(ap, ar, tr, &styles, req.project_vi, allowed.as_ref(), &HashSet::new());
+    let scan = Scan::new(&b, &eff);
+    let all = scan.partners(ap, ar, tr, &styles, req.project_vi, allowed.as_ref(), &HashSet::new(), false);
     let total = all.len() as u64;
     let page: Vec<&Cand> = all.iter().skip(req.offset as usize).take(req.limit.clamp(1, 100) as usize).collect();
     let keys: Vec<IxKey> = page.iter().map(|c| c.p.key.clone()).collect();
@@ -312,7 +332,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
     let roles: Vec<Role> = req.roles.iter().map(need_role).collect::<Result<_, _>>()?;
     let b = bundle(state)?;
     let eff = effective_classes(state)?;
-    let scan = Scan { b: &b, eff: &eff };
+    let scan = Scan::new(&b, &eff);
     let name_of = |r: &RoleRefDto| r.name.trim().to_lowercase();
     let mut locked: HashMap<usize, IxKey> = HashMap::new();
     for l in &req.locked {
@@ -379,7 +399,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
                 continue;
             }
             // Đối tác của neo cho vai này; không có thì bỏ cả combo.
-            let c = scan.partners(a, roles[0], *role, &styles, req.project_vi, allowed.as_ref(), &used).into_iter().next();
+            let c = scan.partners(a, roles[0], *role, &styles, req.project_vi, allowed.as_ref(), &used, true).into_iter().next();
             let Some(c) = c else {
                 ok = false;
                 break;

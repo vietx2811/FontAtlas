@@ -81,4 +81,10 @@ fn service_level_suggest_bench() {
         suggest_pair::suggest_combos(&st, &creq).unwrap();
     });
     println!("N={n} suggest_combos(k=6)             p50={p50:8.1}ms p95={p95:8.1}ms");
+    let roles: Vec<RoleRefDto> = ["heading", "body", "caption", "ui", "mono"].iter().map(|n| RoleRefDto { name: (*n).into(), profile: None, size: None }).collect();
+    let c5 = SuggestCombosReqDto { k: 5, seed: 7, roles, template: Some("editorial".into()), ..Default::default() };
+    let (p50, p95) = time(|| {
+        suggest_pair::suggest_combos(&st, &c5).unwrap();
+    });
+    println!("N={n} suggest_combos(k=5, 5 vai, tpl) p50={p50:8.1}ms p95={p95:8.1}ms");
 }
