@@ -72,7 +72,7 @@ export function createMockSuggest(deps: { rows: () => FaceRowDto[]; caseFaces: (
           return { role, face: key(row), row, fit: fitOf(row, profileOf(role.name, role.profile)), locked: !!lock };
         });
         if (new Set(slots.map(s => s.row.family)).size < Math.min(2, slots.length)) continue;
-        out.push({ slots, style: req.styles[0] ?? PAIR_STYLES[out.length % 3], reasons: [why('class_not_contrasting')], warnings: [], viMissing: slots.reduce((n, s) => n + (s.row.supportsVi ? 0 : s.row.viMissing), 0), seed: req.seed });
+        out.push({ slots, style: req.styles[0] ?? PAIR_STYLES[out.length % 3], reasons: [why('class_not_contrasting')], warnings: [], viMissing: slots.reduce((n, s) => n + (s.row.supportsVi ? 0 : s.row.viMissing), 0), score: 90 - out.length * 7, seed: req.seed });
       }
       return out;
     },

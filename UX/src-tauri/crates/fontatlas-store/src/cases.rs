@@ -22,6 +22,8 @@ pub struct CaseRow {
     pub brief: Option<String>,
     pub settings: String,
     pub view_state: String,
+    /// JSON {tên vai (trim+lower): chữ mẫu}; `{}` = dùng mẫu mặc định.
+    pub samples: String,
     pub created_at: i64,
     pub updated_at: i64,
     pub opened_at: i64,
@@ -64,6 +66,8 @@ pub struct ComboRow {
     pub name: String,
     pub is_main: bool,
     pub note: Option<String>,
+    /// Id template (opaque, ≤24 ký tự); `None` = tuỳ chỉnh/cũ.
+    pub template: Option<String>,
     /// Vai CÓ font (đã đặt).
     pub slots: Vec<SlotRow>,
     /// Mọi vai của Combo theo thứ tự hiển thị, kể cả vai rỗng giữ chỗ.
@@ -87,6 +91,8 @@ pub struct CasePatch {
     pub brief: Option<Option<String>>,
     pub settings: Option<String>,
     pub view_state: Option<String>,
+    /// JSON đã gộp (service lo merge theo khoá).
+    pub samples: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -94,6 +100,7 @@ pub struct ComboPatch {
     pub name: Option<String>,
     pub is_main: Option<bool>,
     pub note: Option<Option<String>>,
+    pub template: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -186,10 +193,11 @@ fn case_row(r: &rusqlite::Row) -> rusqlite::Result<CaseRow> {
         updated_at: r.get(6)?,
         opened_at: r.get(7)?,
         deleted_at: r.get(8)?,
+        samples: r.get(9)?,
     })
 }
 
-const CASE_COLS: &str = "id,name,brief,settings,view_state,created_at,updated_at,opened_at,deleted_at";
+const CASE_COLS: &str = "id,name,brief,settings,view_state,created_at,updated_at,opened_at,deleted_at,samples";
 
 impl Store {
     // ---- Case ----
@@ -285,9 +293,11 @@ impl Store {
         let view = p.view_state.clone().unwrap_or(cur.view_state);
         check_json("settings", &settings)?;
         check_json("viewState", &view)?;
+        let samples = p.samples.clone().unwrap_or(cur.samples);
+        check_json("samples", &samples)?;
         self.conn.execute(
-            "UPDATE u.cases SET name=?2, brief=?3, settings=?4, view_state=?5, updated_at=?6 WHERE id=?1",
-            params![id, name, brief, settings, view, now_ms()],
+            "UPDATE u.cases SET name=?2, brief=?3, settings=?4, view_state=?5, samples=?7, updated_at=?6 WHERE id=?1",
+            params![id, name, brief, settings, view, now_ms(), samples],
         )?;
         self.case(id)
     }
@@ -502,9 +512,9 @@ impl Store {
     pub fn combos(&self, case_id: i64) -> Result<Vec<ComboRow>, StoreError> {
         let mut st = self
             .conn
-            .prepare("SELECT id, case_id, idx, name, is_main, note FROM u.combos WHERE case_id = ?1 ORDER BY idx")?;
+            .prepare("SELECT id, case_id, idx, name, is_main, note, template FROM u.combos WHERE case_id = ?1 ORDER BY idx")?;
         let rows = st.query_map([case_id], |r| {
-            Ok(ComboRow { id: r.get(0)?, case_id: r.get(1)?, idx: r.get(2)?, name: r.get(3)?, is_main: r.get::<_, i64>(4)? != 0, note: r.get(5)?, slots: vec![], roles: vec![] })
+            Ok(ComboRow { id: r.get(0)?, case_id: r.get(1)?, idx: r.get(2)?, name: r.get(3)?, is_main: r.get::<_, i64>(4)? != 0, note: r.get(5)?, template: r.get(6)?, slots: vec![], roles: vec![] })
         })?;
         let mut out = rows.collect::<rusqlite::Result<Vec<_>>>()?;
         for c in &mut out {
@@ -561,8 +571,8 @@ impl Store {
         };
         let now = now_ms();
         tx.execute(
-            "INSERT INTO u.combos(case_id,idx,name,is_main,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?5)",
-            params![case_id, idx, name, (n == 0) as i64, now],
+            "INSERT INTO u.combos(case_id,idx,name,is_main,template,created_at,updated_at) VALUES (?1,?2,?3,?4,?6,?5,?5)",
+            params![case_id, idx, name, (n == 0) as i64, now, src.as_ref().and_then(|s| s.template.clone())],
         )?;
         let id = tx.last_insert_rowid();
         let put = |ord: i64, role: &str, k: &FaceKey, note: Option<&str>, style: &str| -> Result<(), StoreError> {
@@ -638,12 +648,16 @@ impl Store {
             Some(n) => n.clone(),
             None => cur.note.clone(),
         };
+        let template = match &p.template {
+            Some(t) => t.clone(),
+            None => cur.template.clone(),
+        };
         let tx = Atomic::begin(&self.conn)?;
         if p.is_main == Some(true) {
             tx.execute("UPDATE u.combos SET is_main = 0 WHERE case_id = ?1", [cur.case_id])?;
         }
         let main = p.is_main.unwrap_or(cur.is_main);
-        tx.execute("UPDATE u.combos SET name=?2, note=?3, is_main=?4, updated_at=?5 WHERE id=?1", params![id, name, note, main as i64, now_ms()])?;
+        tx.execute("UPDATE u.combos SET name=?2, note=?3, is_main=?4, template=?6, updated_at=?5 WHERE id=?1", params![id, name, note, main as i64, now_ms(), template])?;
         // luôn còn đúng một Combo chính nếu Case có Combo
         let mains: i64 = tx.query_row("SELECT count(*) FROM u.combos WHERE case_id=?1 AND is_main=1", [cur.case_id], |r| r.get(0))?;
         if mains == 0 {

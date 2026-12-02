@@ -11,7 +11,7 @@ const kOf = (k: FaceKeyDto) => `${k.hashHex}:${k.faceIndex}`;
 
 type Slot = { role: ComboRoleDto; key: FaceKeyDto; note: string | null; style: unknown };
 // `roles` = mọi vai theo thứ tự (kể cả vai rỗng giữ chỗ); `slots` = vai CÓ font. Cùng ngữ nghĩa với user.db v11 (combo_slots).
-type Combo = { id: number; caseId: number; idx: number; name: string; isMain: boolean; note: string | null; slots: Slot[]; roles: { name: string; ord: number }[] };
+type Combo = { id: number; caseId: number; idx: number; name: string; isMain: boolean; note: string | null; template: string | null; slots: Slot[]; roles: { name: string; ord: number }[] };
 type Case = Omit<CaseDto, 'faces' | 'combos'> & { faces: Map<string, { key: FaceKeyDto; origin: CaseOriginDto; note: string | null; addedAt: number }>; combos: Combo[] };
 
 type CaseApi = Pick<Api,
@@ -42,7 +42,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
   };
   const isMissing = (k: FaceKeyDto) => { const r = rowOf(k); return !r || r.missing; };
   const slotDto = (s: Slot) => ({ role: s.role, key: { ...s.key }, row: rowOf(s.key) ?? null, missing: isMissing(s.key), note: s.note, style: s.style });
-  const comboDto = (b: Combo): ComboDto => ({ id: b.id, caseId: b.caseId, idx: b.idx, name: b.name, isMain: b.isMain, note: b.note, slots: orderedRoles(b).flatMap(r => b.slots.filter(s => s.role === r.name)).map(slotDto), roles: orderedRoles(b).map(r => r.name) });
+  const comboDto = (b: Combo): ComboDto => ({ id: b.id, caseId: b.caseId, idx: b.idx, name: b.name, isMain: b.isMain, note: b.note, template: b.template, slots: orderedRoles(b).flatMap(r => b.slots.filter(s => s.role === r.name)).map(slotDto), roles: orderedRoles(b).map(r => r.name) });
   const dto = (c: Case): CaseDto => ({ ...c, faces: [...c.faces.values()].map(f => ({ key: { ...f.key }, origin: f.origin, note: f.note, addedAt: f.addedAt, row: rowOf(f.key) ?? null, missing: isMissing(f.key) })), combos: c.combos.map(comboDto) });
   const bump = (c: Case) => { c.updatedAt = now(); };
   const open = (c: Case) => { c.openedAt = Math.max(now(), ...[...cases.values()].map(x => x.openedAt + 1)); };
@@ -57,7 +57,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
   const newCombo = (c: Case, name: string | null, from: Combo | null): Combo => {
     if (c.combos.length >= MAX_COMBOS) throw invalid(`Case tối đa ${MAX_COMBOS} Combo`);
     const idx = c.combos.length + 1;
-    const b: Combo = { id: ++comboSeq, caseId: c.id, idx, name: name == null ? `Combo ${idx}` : cleanName(name, 'Combo'), isMain: c.combos.length === 0, note: null, slots: from ? from.slots.map(s => ({ ...s })) : [], roles: from ? from.roles.map(r => ({ ...r })) : [] };
+    const b: Combo = { id: ++comboSeq, caseId: c.id, idx, name: name == null ? `Combo ${idx}` : cleanName(name, 'Combo'), isMain: c.combos.length === 0, note: null, template: from?.template ?? null, slots: from ? from.slots.map(s => ({ ...s })) : [], roles: from ? from.roles.map(r => ({ ...r })) : [] };
     c.combos.push(b);
     return b;
   };
@@ -67,7 +67,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
     async createCase(name, brief, settings) {
       const n = cleanName(name ?? `Case ${cases.size + 1}`, 'Case');
       const t = now();
-      const c: Case = { id: ++seq, name: n.trim(), brief: brief ?? null, settings: settings ?? { vi: true, mode: null }, viewState: {}, createdAt: t, updatedAt: t, openedAt: t, deletedAt: null, faces: new Map(), combos: [] };
+      const c: Case = { id: ++seq, name: n.trim(), brief: brief ?? null, settings: settings ?? { vi: true, mode: null }, viewState: {}, samples: {}, createdAt: t, updatedAt: t, openedAt: t, deletedAt: null, faces: new Map(), combos: [] };
       cases.set(c.id, c);
       open(c);
       return dto(c);
@@ -80,6 +80,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
       if (p.name != null) c.name = cleanName(p.name, 'Case');
       if (p.clearBrief) c.brief = null; else if (p.brief) c.brief = p.brief;
       if (p.settings) c.settings = p.settings;
+      if (p.samples) for (const [k, v] of Object.entries(p.samples)) { const key = k.trim().toLowerCase(); if (v == null) delete c.samples[key]; else c.samples[key] = v.trim(); }
       if (p.viewState !== undefined && p.viewState !== null) c.viewState = p.viewState;
       bump(c);
       return dto(c);
@@ -123,6 +124,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
       const { c, b } = comboOf(id);
       if (p.name != null) b.name = cleanName(p.name, 'Combo');
       if (p.clearNote) b.note = null; else if (p.note != null) b.note = p.note;
+      if (p.clearTemplate) b.template = null; else if (p.template != null) b.template = p.template.trim().toLowerCase() || null;
       if (p.isMain === true) c.combos.forEach(x => { x.isMain = x === b; });
       else if (p.isMain === false) { b.isMain = false; if (!c.combos.some(x => x.isMain)) c.combos[0].isMain = true; }
       bump(c);

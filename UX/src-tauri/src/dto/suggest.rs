@@ -241,7 +241,7 @@ pub struct SuggestCombosReqDto {
     #[ts(type = "number | null")]
     pub case_id: Option<i64>,
     pub project_vi: bool,
-    /// 3–6.
+    /// 3–5 (mặc định 4); ngoài khoảng thì kẹp.
     pub k: u32,
     /// Cùng seed + cùng thư viện → cùng kết quả.
     #[ts(type = "number")]
@@ -288,6 +288,8 @@ pub struct ComboSuggestionDto {
     pub warnings: Vec<WhyDto>,
     /// Tổng số ký tự tiếng Việt còn thiếu của các font trong bộ (0 = đủ).
     pub vi_missing: u32,
+    /// Điểm xếp hạng tương đối 0–100 giữa các bộ trong cùng một lần gợi ý (không phải xác suất đã hiệu chuẩn).
+    pub score: u32,
     #[ts(type = "number")]
     pub seed: u64,
 }

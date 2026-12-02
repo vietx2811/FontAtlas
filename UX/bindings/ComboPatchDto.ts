@@ -4,4 +4,8 @@ export type ComboPatchDto = { name: string | null, isMain: boolean | null, note:
 /**
  * true = xoá ghi chú (ưu tiên hơn `note`).
  */
-clearNote: boolean, };
+clearNote: boolean, 
+/**
+ * Id template (trim, viết thường, ≤ 24 ký tự); chuỗi rỗng hoặc `clear_template` = xoá.
+ */
+template: string | null, clearTemplate: boolean, };

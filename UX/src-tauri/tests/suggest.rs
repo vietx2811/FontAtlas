@@ -281,11 +281,12 @@ fn desk_sources_fits_role_similar_pinned() {
 #[test]
 fn combos_stable_by_seed_one_per_title_family_and_respect_locks() {
     let (_d, st) = setup();
-    let req = SuggestCombosReqDto { k: 6, seed: 7, ..Default::default() };
+    let req = SuggestCombosReqDto { k: 5, seed: 7, ..Default::default() };
     let f = app_lib::services::suggest_pair::suggest_combos;
     let a = f(&st, &req).unwrap();
     assert_eq!(a, f(&st, &req).unwrap(), "cùng seed cùng kết quả");
-    assert!(a.len() <= 6);
+    assert!(a.len() <= 5);
+    assert!(a.iter().all(|c| c.score <= 100), "score 0–100");
     let mut fams = std::collections::HashSet::new();
     for c in &a {
         assert!(fams.insert(c.slots[0].row.family.clone()), "tối đa 1 gợi ý mỗi family tiêu đề");
@@ -309,7 +310,7 @@ fn six_fixture_library_gives_real_partners_and_combos() {
     let a = anchor_of(&st, "Playfair Display");
     let p = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
     assert!(p.total >= 1, "Playfair Display (serif tương phản) phải có đối tác body trong 6 font mẫu");
-    let c = app_lib::services::suggest_pair::suggest_combos(&st, &SuggestCombosReqDto { k: 6, seed: 7, ..Default::default() }).unwrap();
+    let c = app_lib::services::suggest_pair::suggest_combos(&st, &SuggestCombosReqDto { k: 5, seed: 7, ..Default::default() }).unwrap();
     assert!(!c.is_empty());
 }
 
@@ -369,7 +370,7 @@ fn combos_never_put_one_face_in_two_slots_even_with_locks() {
     // font đối tác tốt nhất của Playfair cho Body: khoá nó vào vai thứ ba rồi xem vai thứ hai có chọn trùng không
     let a = anchor_of(&st, "Playfair Display");
     let best = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto::default()).unwrap().items[0].face.clone();
-    let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body"), r("caption")], locked: vec![LockedSlotDto { role: r("caption"), face: best.clone() }, LockedSlotDto { role: r("heading"), face: a.clone() }], k: 6, seed: 3, ..Default::default() };
+    let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body"), r("caption")], locked: vec![LockedSlotDto { role: r("caption"), face: best.clone() }, LockedSlotDto { role: r("heading"), face: a.clone() }], k: 5, seed: 3, ..Default::default() };
     let out = f(&st, &req).unwrap();
     assert!(!out.is_empty());
     for c in &out {
@@ -379,7 +380,7 @@ fn combos_never_put_one_face_in_two_slots_even_with_locks() {
         }
     }
     // anchor tự chọn không được trùng font đã khoá ở vai khác
-    let req2 = SuggestCombosReqDto { roles: vec![r("heading"), r("body")], locked: vec![LockedSlotDto { role: r("body"), face: a.clone() }], k: 6, seed: 1, ..Default::default() };
+    let req2 = SuggestCombosReqDto { roles: vec![r("heading"), r("body")], locked: vec![LockedSlotDto { role: r("body"), face: a.clone() }], k: 5, seed: 1, ..Default::default() };
     for c in f(&st, &req2).unwrap() {
         assert_ne!(c.slots[0].face, c.slots[1].face);
     }
@@ -415,4 +416,16 @@ fn body_notes_incomplete_family_but_variable_weight_family_is_complete() {
     assert!(!matches!(single.fit, FitDto::Good));
     let vf = suggest::role_fit(&st, &key(&find(&st, "Public Sans")), &role("Body"), false).unwrap();
     assert!(vf.reasons.iter().all(|r| r.code != "family_incomplete"), "{:?}", vf.reasons);
+}
+
+#[test]
+fn combo_score_orders_by_fit_and_penalises_warnings() {
+    use app_lib::services::suggest_pair::combo_score;
+    use fontatlas_core::pairing::Fit;
+    let s = |f: &[Fit], st: Fit, w: usize| combo_score(f.iter().copied(), st, f.len() > 1, w);
+    assert_eq!(s(&[Fit::Good, Fit::Good], Fit::Good, 0), 100);
+    assert!(s(&[Fit::Good, Fit::Ok], Fit::Good, 0) < 100);
+    assert!(s(&[Fit::Good, Fit::Ok], Fit::Good, 0) > s(&[Fit::Good, Fit::Weak], Fit::Good, 0));
+    assert!(s(&[Fit::Good, Fit::Good], Fit::Good, 2) < 100);
+    assert_eq!(s(&[Fit::Good, Fit::Good], Fit::Good, 9), s(&[Fit::Good, Fit::Good], Fit::Good, 3), "trần phạt");
 }

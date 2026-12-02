@@ -14,4 +14,8 @@ warnings: Array<WhyDto>,
 /**
  * Tổng số ký tự tiếng Việt còn thiếu của các font trong bộ (0 = đủ).
  */
-viMissing: number, seed: number, };
+viMissing: number, 
+/**
+ * Điểm xếp hạng tương đối 0–100 giữa các bộ trong cùng một lần gợi ý (không phải xác suất đã hiệu chuẩn).
+ */
+score: number, seed: number, };

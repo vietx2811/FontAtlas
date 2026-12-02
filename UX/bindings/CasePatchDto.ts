@@ -6,4 +6,8 @@ export type CasePatchDto = { name: string | null, brief: BriefDto | null,
 /**
  * true = xoá brief (ưu tiên hơn `brief`).
  */
-clearBrief: boolean, settings: CaseSettingsDto | null, viewState: unknown, };
+clearBrief: boolean, settings: CaseSettingsDto | null, viewState: unknown, 
+/**
+ * Gộp theo khoá (tên vai, không phân biệt hoa thường): chuỗi = đặt, `null` = xoá về mặc định.
+ */
+samples: { [key in string]: string | null } | null, };

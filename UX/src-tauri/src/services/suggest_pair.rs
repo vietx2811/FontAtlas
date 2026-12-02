@@ -279,6 +279,25 @@ fn mix(seed: u64, k: &IxKey) -> u64 {
 
 const MAX_ANCHORS: usize = 12;
 
+fn fit_value(f: Fit) -> f32 {
+    match f {
+        Fit::Good => 1.0,
+        Fit::Ok => 0.65,
+        Fit::Weak => 0.3,
+        Fit::Unknown => 0.4,
+    }
+}
+
+/// Điểm 0–100 để hiển thị: nửa vai (trung bình mức hợp vai) + nửa cặp (mức hợp phong cách tệ nhất), trừ 8 mỗi cảnh báo (tối đa 24).
+/// Chỉ có nghĩa so sánh các bộ trong cùng lần gợi ý; xếp hạng thật vẫn là thứ tự từ điển ở `suggest_combos_within`.
+pub fn combo_score(role_fits: impl Iterator<Item = Fit>, style_fit: Fit, has_pair: bool, warnings: usize) -> u32 {
+    let v: Vec<f32> = role_fits.map(fit_value).collect();
+    let roles = if v.is_empty() { 0.0 } else { v.iter().sum::<f32>() / v.len() as f32 };
+    let base = if has_pair { 0.5 * roles + 0.5 * fit_value(style_fit) } else { roles };
+    let pen = (warnings.min(3) as f32) * 0.08;
+    ((base - pen).clamp(0.0, 1.0) * 100.0).round() as u32
+}
+
 pub fn suggest_combos(state: &AppState, req: &SuggestCombosReqDto) -> Result<Vec<ComboSuggestionDto>, CmdError> {
     suggest_combos_within(state, req, None)
 }
@@ -289,7 +308,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         return Err(coded("roles_invalid", &req.roles.len().to_string()));
     }
     let styles = parse_styles(&req.styles)?;
-    let k_out = req.k.clamp(3, 6) as usize;
+    let k_out = req.k.clamp(3, 5) as usize;
     let roles: Vec<Role> = req.roles.iter().map(need_role).collect::<Result<_, _>>()?;
     let b = bundle(state)?;
     let eff = effective_classes(state)?;
@@ -394,7 +413,8 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         }
         warnings.truncate(4);
         let vi_missing: u32 = picks.iter().map(|p| p.1.vi_missing as u32).sum();
-        out.push((min_fit, style_fit, mix(req.seed, &a.key), ComboSuggestionDto { slots, style, reasons, warnings, vi_missing, seed: req.seed }));
+        let score = combo_score(picks.iter().map(|p| p.2), style_fit, picks.len() > 1, warnings.len());
+        out.push((min_fit, style_fit, mix(req.seed, &a.key), ComboSuggestionDto { slots, style, reasons, warnings, vi_missing, score, seed: req.seed }));
     }
     out.sort_by(|x, y| y.0.cmp(&x.0).then(y.1.cmp(&x.1)).then(x.2.cmp(&y.2)));
     Ok(out.into_iter().take(k_out).map(|x| x.3).collect())

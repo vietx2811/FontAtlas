@@ -67,7 +67,7 @@ describe('case/combo commands', () => {
       [() => api.reorderCombos(3, [2, 1]), 'reorder_combos', { caseId: 3, ids: [2, 1] }],
       [() => api.briefStarter({ uses: ['poster'], tones: [], needs: { vi: true, installedOnly: false, italic: false, variable: false, openLicense: false }, text: null }), 'brief_starter', { brief: { uses: ['poster'], tones: [], needs: { vi: true, installedOnly: false, italic: false, variable: false, openLicense: false }, text: null }, caseId: null }],
       [() => api.caseCompare(3, [1, 2]), 'case_compare', { caseId: 3, comboIds: [1, 2], lang: 'vi' }],
-      [() => api.updateCase(3, { clearBrief: true }), 'update_case', { id: 3, patch: { name: null, brief: null, clearBrief: true, settings: null, viewState: null } }],
+      [() => api.updateCase(3, { clearBrief: true }), 'update_case', { id: 3, patch: { name: null, brief: null, clearBrief: true, settings: null, viewState: null, samples: null } }],
     ];
     for (const [run, cmd, args] of cases) { await run(); expect(last()).toEqual({ cmd, args }); }
   });

@@ -49,6 +49,7 @@ fn combo_dto(c: ComboRow, rows: &HashMap<FaceKey, FaceRowDto>) -> ComboDto {
         name: c.name,
         is_main: c.is_main,
         note: c.note,
+        template: c.template,
         slots: c
             .slots
             .into_iter()
@@ -86,6 +87,7 @@ fn build(state: &AppState, c: CaseRow, faces: Vec<CaseFaceRow>, combos: Vec<Comb
         brief: c.brief.as_deref().and_then(|b| serde_json::from_str(b).ok()),
         settings: settings_of(&c.settings),
         view_state: serde_json::from_str(&c.view_state).unwrap_or(Value::Null),
+        samples: serde_json::from_str(&c.samples).unwrap_or_default(),
         created_at: c.created_at,
         updated_at: c.updated_at,
         opened_at: c.opened_at,
@@ -162,8 +164,65 @@ pub fn get_case(state: &AppState, id: i64) -> Result<CaseDto, CmdError> {
     load(state, id)
 }
 
+const MAX_SAMPLE_CHARS: usize = 500;
+const MAX_SAMPLE_ROLES: usize = 32;
+const MAX_TEMPLATE_CHARS: usize = 24;
+
+/// Khoá chữ mẫu: tên vai trim + viết thường, 1–40 ký tự.
+fn sample_key(k: &str) -> Result<String, CmdError> {
+    let k = k.trim().to_lowercase();
+    if k.is_empty() || k.chars().count() > 40 {
+        return Err(CmdError::invalid_arg("tên vai của chữ mẫu phải dài 1–40 ký tự"));
+    }
+    Ok(k)
+}
+
+/// Chữ mẫu: bỏ ký tự điều khiển (trừ xuống dòng), trim, 1–500 ký tự.
+fn sample_text(v: &str) -> Result<String, CmdError> {
+    let t: String = v.chars().filter(|c| *c == '\n' || !c.is_control()).collect();
+    let t = t.trim().to_string();
+    if t.is_empty() || t.chars().count() > MAX_SAMPLE_CHARS {
+        return Err(CmdError::invalid_arg(format!("chữ mẫu phải dài 1–{MAX_SAMPLE_CHARS} ký tự")));
+    }
+    Ok(t)
+}
+
+fn clean_template(t: &str) -> Result<Option<String>, CmdError> {
+    let t = t.trim().to_lowercase();
+    if t.is_empty() {
+        return Ok(None);
+    }
+    if t.chars().count() > MAX_TEMPLATE_CHARS || !t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err(CmdError::invalid_arg(format!("id template chỉ gồm chữ/số/_/-, tối đa {MAX_TEMPLATE_CHARS} ký tự")));
+    }
+    Ok(Some(t))
+}
+
 pub fn update_case(state: &AppState, id: i64, p: &CasePatchDto) -> Result<CaseDto, CmdError> {
+    let samples = match &p.samples {
+        None => None,
+        Some(m) => {
+            let cur = state.with_user(|u| Ok(u.case(id)?.samples))?;
+            let mut map: std::collections::BTreeMap<String, String> = serde_json::from_str(&cur).unwrap_or_default();
+            for (k, v) in m {
+                let k = sample_key(k)?;
+                match v {
+                    Some(v) => {
+                        map.insert(k, sample_text(v)?);
+                    }
+                    None => {
+                        map.remove(&k);
+                    }
+                }
+            }
+            if map.len() > MAX_SAMPLE_ROLES {
+                return Err(CmdError::invalid_arg(format!("tối đa {MAX_SAMPLE_ROLES} vai có chữ mẫu")));
+            }
+            Some(json_of(&map)?)
+        }
+    };
     let patch = CasePatch {
+        samples,
         name: p.name.clone(),
         brief: if p.clear_brief { Some(None) } else { p.brief.as_ref().map(|b| json_of(b).map(Some)).transpose()? },
         settings: p.settings.as_ref().map(json_of).transpose()?,
@@ -220,6 +279,7 @@ pub fn update_combo(state: &AppState, id: i64, p: &ComboPatchDto) -> Result<Comb
         name: p.name.clone(),
         is_main: p.is_main,
         note: if p.clear_note { Some(None) } else { p.note.clone().map(Some) },
+        template: if p.clear_template { Some(None) } else { p.template.as_deref().map(clean_template).transpose()? },
     };
     state.with_user(|u| Ok(u.update_combo(id, &patch).map(|_| ())?))?;
     combo_by_id(state, id)

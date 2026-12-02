@@ -542,3 +542,44 @@ fn custom_combo_roles_through_services_carry_codes_and_order() {
     let m = cases::remove_combo_role(&st, m.id, "Numerals").unwrap();
     assert_eq!((m.roles, m.slots.len()), (vec!["Nhãn".to_string()], 1));
 }
+
+#[test]
+fn pairing_v2_template_and_samples_persist_and_merge() {
+    use std::collections::BTreeMap;
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    let c = cases::create_case(&st, Some("P"), None, None).unwrap();
+    assert!(c.samples.is_empty(), "dữ liệu mới/cũ: chưa có chữ mẫu");
+    let combo = cases::create_combo(&st, c.id, None, None).unwrap();
+    assert_eq!(combo.template, None);
+
+    // template: lưu (trim + thường), nhân bản theo Combo nguồn, xoá bằng clear_template; id lạ bị từ chối
+    let t = cases::update_combo(&st, combo.id, &ComboPatchDto { template: Some("  Editorial ".into()), ..Default::default() }).unwrap();
+    assert_eq!(t.template.as_deref(), Some("editorial"));
+    let dup = cases::create_combo(&st, c.id, None, Some(combo.id)).unwrap();
+    assert_eq!(dup.template.as_deref(), Some("editorial"));
+    assert!(cases::update_combo(&st, combo.id, &ComboPatchDto { template: Some("a b".into()), ..Default::default() }).is_err());
+    assert!(cases::update_combo(&st, combo.id, &ComboPatchDto { template: Some("x".repeat(25)), ..Default::default() }).is_err());
+    let cleared = cases::update_combo(&st, combo.id, &ComboPatchDto { clear_template: true, ..Default::default() }).unwrap();
+    assert_eq!(cleared.template, None);
+
+    // samples: gộp theo khoá không phân biệt hoa thường, null = xoá, không ghi đè cả bản đồ
+    let set = |m: &[(&str, Option<&str>)]| CasePatchDto {
+        samples: Some(m.iter().map(|(k, v)| (k.to_string(), v.map(String::from))).collect::<BTreeMap<_, _>>()),
+        ..Default::default()
+    };
+    let s = cases::update_case(&st, c.id, &set(&[("Display", Some("Hà Nội xưa")), ("body", Some("  Đoạn thân\u{7}  "))])).unwrap();
+    assert_eq!(s.samples.get("display").map(String::as_str), Some("Hà Nội xưa"));
+    assert_eq!(s.samples.get("body").map(String::as_str), Some("Đoạn thân"), "bỏ ký tự điều khiển + trim");
+    let s = cases::update_case(&st, c.id, &set(&[("caption", Some("Chú thích"))])).unwrap();
+    assert_eq!(s.samples.len(), 3, "gộp, không ghi đè");
+    let s = cases::update_case(&st, c.id, &set(&[("DISPLAY", None)])).unwrap();
+    assert!(!s.samples.contains_key("display") && s.samples.len() == 2);
+    // đóng/mở lại vẫn còn; dùng chung cho mọi Combo (nằm ở Pairing)
+    assert_eq!(cases::get_case(&st, c.id).unwrap().samples.get("caption").map(String::as_str), Some("Chú thích"));
+    // lỗi: rỗng, quá dài, khoá rỗng → không đổi gì
+    assert!(cases::update_case(&st, c.id, &set(&[("body", Some("   "))])).is_err());
+    assert!(cases::update_case(&st, c.id, &set(&[("body", Some(&"a".repeat(501)))])).is_err());
+    assert!(cases::update_case(&st, c.id, &set(&[(" ", Some("x"))])).is_err());
+    assert_eq!(cases::get_case(&st, c.id).unwrap().samples.len(), 2);
+}

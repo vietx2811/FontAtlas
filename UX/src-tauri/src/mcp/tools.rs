@@ -295,7 +295,7 @@ pub fn specs() -> Vec<Spec> {
                 json!({
                     "roles": strings,
                     "locked": { "type": "array", "items": object(json!({ "role": role, "ref": font }), &["role", "ref"]) },
-                    "k": { "type": "integer", "description": "3 to 6." },
+                    "k": { "type": "integer", "description": "3 to 5." },
                     "seed": { "type": "integer", "minimum": 0 }
                 }),
                 &[],
@@ -1020,7 +1020,7 @@ fn suggest_combos(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     let req = SuggestCombosReqDto {
         roles: if roles.is_empty() { base.roles.clone() } else { roles.iter().map(|n| role(n)).collect() },
         locked,
-        k: a.parsed::<u32>("k")?.unwrap_or(base.k).clamp(3, 6),
+        k: a.parsed::<u32>("k")?.unwrap_or(base.k).clamp(3, 5),
         seed: a.parsed("seed")?.unwrap_or(0),
         ..base
     };
