@@ -154,13 +154,16 @@ pub fn import_files(state: &Arc<AppState>, paths: &[String]) -> Result<LibraryIm
 
 /// Lập chỉ mục các file (nguồn `loose` nếu chưa nằm trong nguồn nào), trả (hash cần chép, số file đã có trong Library).
 /// File mới đăng ký tạm sẽ được bỏ khỏi `loose` khi bản chép xong.
-fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Vec<([u8; 32], Option<PathBuf>)>, u32), CmdError> {
+/// (hash, đường dẫn đăng ký tạm cần bỏ sau khi chép).
+type Indexed = Vec<([u8; 32], Option<PathBuf>)>;
+
+fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Indexed, u32), CmdError> {
     if paths.is_empty() {
         return Ok((vec![], 0));
     }
     let loose = state.with_user(|u| Ok(u.add_source(SourceKind::Loose, LOOSE_NAME, None)?))?;
     let outcomes = state.with_store(|s| Ok(s.import_files(loose, paths)?))?;
-    let mut items: Vec<([u8; 32], Option<PathBuf>)> = Vec::new();
+    let mut items: Indexed = Vec::new();
     let mut already = 0u32;
     for (p, o) in outcomes {
         if !matches!(o, FileImportOutcome::Imported | FileImportOutcome::AlreadyKnown) {
