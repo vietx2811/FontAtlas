@@ -4,13 +4,14 @@
 use std::path::{Path, PathBuf};
 
 use crate::catalog::{FileEntry, Family};
-use crate::http::{self, Got, HttpError};
-use crate::install::file_url;
+use std::sync::atomic::AtomicBool;
+
+use crate::fetch::{FetchError, Fetcher};
+use crate::http;
 
 /// Tối đa tải đồng thời cho xem trước.
 pub const CONCURRENCY: usize = 4;
 pub const MAX_CACHE_BYTES: u64 = 200 * 1024 * 1024;
-const MAX_FILE: usize = 16 * 1024 * 1024;
 
 /// File dùng để xem trước: style `normal` có weight gần 400 nhất, nếu không thì style đầu.
 pub fn pick_regular(fam: &Family) -> Option<&FileEntry> {
@@ -30,11 +31,11 @@ pub fn cached_path(dir: &Path, e: &FileEntry) -> PathBuf {
     dir.join(cache_name(e))
 }
 
-/// Tải (nếu chưa có) và trả đường dẫn file cache. Sai sha256/kích thước → lỗi, không ghi gì.
-pub async fn fetch_one(client: &reqwest::Client, raw_base: &str, local_only: bool, commit: &str, e: &FileEntry, dir: &Path) -> Result<PathBuf, HttpError> {
-    // sha256 làm tên file: phải đúng 64 hex (không đi qua danh mục đã kiểm thì không tin)
+/// Tải (nếu chưa có) và trả đường dẫn file cache. Sai sha256/kích thước ở mọi nguồn → lỗi, không ghi gì.
+pub async fn fetch_one(f: &Fetcher, commit: &str, e: &FileEntry, dir: &Path) -> Result<PathBuf, FetchError> {
+    // sha256 làm tên file: phải đúng 64 hex
     if e.sha256.len() != 64 || !e.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(HttpError::Bad("bad_sha256".into()));
+        return Err(FetchError::Io("bad_sha256".into()));
     }
     let dest = cached_path(dir, e);
     if dest.is_file() {
@@ -42,55 +43,18 @@ pub async fn fetch_one(client: &reqwest::Client, raw_base: &str, local_only: boo
         let _ = std::fs::File::options().append(true).open(&dest).and_then(|f| f.set_modified(std::time::SystemTime::now()));
         return Ok(dest);
     }
-    let url = file_url(raw_base, commit, &e.path);
-    let bytes = match http::get(client, &url, local_only, None, (e.size as usize).min(MAX_FILE).saturating_add(1)).await? {
-        Got::Body { bytes, .. } => bytes,
-        Got::NotModified => return Err(HttpError::Bad("304".into())),
-    };
-    use sha2::{Digest, Sha256};
-    let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
-    if bytes.len() as u64 != e.size || got != e.sha256.to_lowercase() {
-        return Err(HttpError::Bad("sha_mismatch".into()));
-    }
-    std::fs::create_dir_all(dir).map_err(|er| HttpError::Bad(er.to_string()))?;
-    let tmp = dir.join(format!(".{}.part", cache_name(e)));
-    std::fs::write(&tmp, &bytes).and_then(|_| std::fs::rename(&tmp, &dest)).map_err(|er| HttpError::Bad(er.to_string()))?;
+    std::fs::create_dir_all(dir).map_err(|er| FetchError::Io(er.to_string()))?;
+    f.fetch_to(commit, e, &dest, &AtomicBool::new(false)).await?;
     Ok(dest)
 }
 
 /// Nhiều họ cùng lúc (tối đa `CONCURRENCY`). Trả kết quả theo thứ tự đầu vào.
-pub async fn fetch_many(client: &reqwest::Client, raw_base: &str, local_only: bool, commit: &str, items: Vec<FileEntry>, dir: &Path) -> Vec<Result<PathBuf, HttpError>> {
-    type Fetched = Result<PathBuf, HttpError>;
-    let mut out: Vec<Option<Fetched>> = (0..items.len()).map(|_| None).collect();
-    for (chunk_no, chunk) in items.chunks(CONCURRENCY).enumerate() {
-        let futs = chunk.iter().map(|e| fetch_one(client, raw_base, local_only, commit, e, dir));
-        // chạy đồng thời trong một chunk bằng cách thăm dò tuần tự các future trên cùng luồng
-        let results = join_all(futs.collect()).await;
-        for (i, r) in results.into_iter().enumerate() {
-            out[chunk_no * CONCURRENCY + i] = Some(r);
-        }
+pub async fn fetch_many(f: &Fetcher, commit: &str, items: Vec<FileEntry>, dir: &Path) -> Vec<Result<PathBuf, FetchError>> {
+    let mut out = Vec::with_capacity(items.len());
+    for chunk in items.chunks(CONCURRENCY) {
+        out.extend(http::join_all(chunk.iter().map(|e| fetch_one(f, commit, e, dir)).collect()).await);
     }
-    out.into_iter().map(|r| r.unwrap_or(Err(HttpError::Bad("missing".into())))).collect()
-}
-
-async fn join_all<F: std::future::Future>(futs: Vec<F>) -> Vec<F::Output> {
-    use std::pin::Pin;
-    use std::task::Poll;
-    type Slot<F> = (Pin<Box<F>>, Option<<F as std::future::Future>::Output>);
-    let mut slots: Vec<Slot<F>> = futs.into_iter().map(|f| (Box::pin(f), None)).collect();
-    std::future::poll_fn(move |cx| {
-        let mut pending = false;
-        for (f, out) in slots.iter_mut() {
-            if out.is_none() {
-                match f.as_mut().poll(cx) {
-                    Poll::Ready(v) => *out = Some(v),
-                    Poll::Pending => pending = true,
-                }
-            }
-        }
-        if pending { Poll::Pending } else { Poll::Ready(slots.iter_mut().filter_map(|(_, o)| o.take()).collect()) }
-    })
-    .await
+    out
 }
 
 /// Giữ thư mục cache ≤ `max` byte: xoá file cũ nhất (theo mtime) trước. Chỉ đụng file `<sha256>.ttf` và `.part` dở.

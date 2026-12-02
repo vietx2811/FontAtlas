@@ -450,7 +450,10 @@ describe('Online Sources (gf_* / adobe_*)', () => {
   it('gf_catalog_search điền mặc định cho DTO truy vấn (mảng rỗng, null) và giữ mảng category/state + sort', async () => {
     reply = () => ({ total: 1, items: [fam] });
     const r = await createTauriApi().gfCatalogSearch({ query: 'be', category: ['sans-serif', 'serif'], state: ['active'], sort: 'dateAdded', offset: 0, limit: 120 });
-    expect(last()).toEqual({ cmd: 'gf_catalog_search', args: { query: { query: 'be', category: ['sans-serif', 'serif'], subsets: [], vietnamese: false, axes: [], license: null, state: ['active'], sort: 'dateAdded', offset: 0, limit: 120 } } });
+    expect(last()).toEqual({ cmd: 'gf_catalog_search', args: { query: { query: 'be', category: ['sans-serif', 'serif'], subsets: [], vietnamese: false, axes: [], license: null, state: ['active'], updatesOnly: false, sort: 'dateAdded', offset: 0, limit: 120 } } });
+    // 'Có bản mới' → cờ updatesOnly riêng, không còn là một state
+    await createTauriApi().gfCatalogSearch({ state: ['downloaded', 'updateAvailable'], offset: 0, limit: 10 });
+    expect(last().args).toMatchObject({ query: { state: ['downloaded'], updatesOnly: true } });
     expect(r.items[0]).toMatchObject({ family: 'Be Vietnam Pro', styleCount: 9 });
   });
   it('xem trước: tên file → URL fontatlas-font; rỗng giữ rỗng', async () => {

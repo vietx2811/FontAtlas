@@ -7,11 +7,14 @@ pub const ENV_CATALOG_URL: &str = "FONTATLAS_GF_CATALOG_URL";
 pub const ENV_RAW_BASE: &str = "FONTATLAS_GF_RAW_BASE";
 pub const ENV_TTL_SECS: &str = "FONTATLAS_GF_CATALOG_TTL_SECS";
 pub const ENV_LOCAL_ONLY: &str = "FONTATLAS_NET_LOCALONLY";
+pub const ENV_FALLBACK_BASE: &str = "FONTATLAS_GF_FALLBACK_BASE";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetConfig {
     pub catalog_url: String,
     pub raw_base: String,
+    /// Nguồn dự phòng (`<base><commit>/<path>`); mặc định jsDelivr. `None` = không dự phòng.
+    pub fallback_base: Option<String>,
     /// Hạn làm mới danh mục (giây); `None` = mặc định 24 giờ.
     pub ttl_secs: Option<u64>,
     /// Chốt an toàn của QA: từ chối mọi kết nối ngoài loopback.
@@ -20,7 +23,7 @@ pub struct NetConfig {
 
 impl NetConfig {
     pub fn production() -> Self {
-        Self { catalog_url: DEFAULT_CATALOG_URL.into(), raw_base: DEFAULT_RAW_BASE.into(), ttl_secs: None, local_only: false }
+        Self { catalog_url: DEFAULT_CATALOG_URL.into(), raw_base: DEFAULT_RAW_BASE.into(), fallback_base: crate::fetch::FALLBACK_ENABLED.then(|| crate::fetch::DEFAULT_FALLBACK_BASE.into()), ttl_secs: None, local_only: false }
     }
 
     /// `allow_override` = bản debug. Bản release gọi với `false` nên biến môi trường bị bỏ qua hoàn toàn.
@@ -38,6 +41,13 @@ impl NetConfig {
         }
         c.ttl_secs = nonempty(ENV_TTL_SECS).and_then(|v| v.parse().ok());
         c.local_only = nonempty(ENV_LOCAL_ONLY).is_some_and(|v| v == "1");
+        match get(ENV_FALLBACK_BASE).map(|v| v.trim().to_string()) {
+            Some(v) if v.is_empty() || v == "off" => c.fallback_base = None,
+            Some(v) => c.fallback_base = Some(v),
+            // chốt "chỉ loopback" mà không chỉ định dự phòng: bỏ jsDelivr để không bao giờ ra mạng thật
+            None if c.local_only => c.fallback_base = None,
+            None => {}
+        }
         c
     }
 

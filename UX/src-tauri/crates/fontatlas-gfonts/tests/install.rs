@@ -78,7 +78,7 @@ fn family(files: &Files) -> Family {
 }
 
 fn installer(base: &str) -> Installer {
-    Installer { client: fontatlas_gfonts::http::client(true).unwrap(), raw_base: base.into(), local_only: true }
+    Installer::new(fontatlas_gfonts::http::client(true).unwrap(), base, true)
 }
 
 fn rt() -> tokio::runtime::Runtime {
@@ -149,9 +149,12 @@ fn wrong_length_missing_file_and_dead_server_map_to_codes() {
 }
 
 #[test]
-fn cancel_between_files_cleans_up() {
+fn cancel_between_batches_cleans_up() {
     let files: Files = Arc::default();
-    let fam = family(&files);
+    let mut fam = family(&files);
+    // 4 file → hai đợt (3 + 1): huỷ sau đợt đầu thì đợt hai không chạy
+    files.lock().unwrap().insert("ofl/inter/Extra.ttf".into(), b"extra".to_vec());
+    fam.files.push(FileEntry { path: "ofl/inter/Extra.ttf".into(), sha256: sha(b"extra"), size: 5, version: None, blob_id: None });
     let (base, _) = serve(files);
     let managed = tempfile::tempdir().unwrap();
     let cancel = AtomicBool::new(false);
@@ -204,23 +207,23 @@ fn preview_fetches_regular_into_a_sha_named_cache_with_lru_prune() {
     let (base, seen) = serve(files);
     let dir = tempfile::tempdir().unwrap();
     let ins = installer(&base);
-    let r = rt().block_on(preview::fetch_many(&ins.client, &base, true, COMMIT, vec![e.clone(), fam.files[1].clone()], dir.path()));
+    let r = rt().block_on(preview::fetch_many(&ins.fetcher, COMMIT, vec![e.clone(), fam.files[1].clone()], dir.path()));
     let p = r[0].as_ref().unwrap();
     assert_eq!(p.file_name().unwrap().to_string_lossy(), preview::cache_name(&e));
     assert_eq!(std::fs::read(p).unwrap(), b"regular-bytes");
     assert!(r[1].is_ok());
     // lần hai dùng cache, không gọi lại server
     let n = seen.lock().unwrap().len();
-    rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &e, dir.path())).unwrap();
+    rt().block_on(preview::fetch_one(&ins.fetcher, COMMIT, &e, dir.path())).unwrap();
     assert_eq!(seen.lock().unwrap().len(), n);
     // sai sha: không ghi file
     let mut bad = e.clone();
     bad.sha256 = "0".repeat(64);
-    assert!(rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &bad, dir.path())).is_err());
+    assert!(rt().block_on(preview::fetch_one(&ins.fetcher, COMMIT, &bad, dir.path())).is_err());
     assert!(!preview::cached_path(dir.path(), &bad).exists());
     // prune: giữ ≤ 13 byte → chỉ còn file mới dùng nhất
     std::thread::sleep(std::time::Duration::from_millis(20));
-    rt().block_on(preview::fetch_one(&ins.client, &base, true, COMMIT, &e, dir.path())).unwrap();
+    rt().block_on(preview::fetch_one(&ins.fetcher, COMMIT, &e, dir.path())).unwrap();
     preview::prune(dir.path(), 13);
     assert_eq!(entries(dir.path()), [preview::cache_name(&e)]);
     preview::clear(dir.path());
@@ -258,6 +261,6 @@ fn provenance_json_is_reserved_case_insensitively_and_preview_refuses_a_non_hex_
     assert!(matches!(e, InstallError::BadName(_)));
     let ins = installer(&base);
     let bad = FileEntry { path: "ofl/inter/x.ttf".into(), sha256: "../../evil".into(), size: 1, version: None, blob_id: None };
-    assert!(rt().block_on(fontatlas_gfonts::preview::fetch_one(&ins.client, &base, true, COMMIT, &bad, managed.path())).is_err());
+    assert!(rt().block_on(fontatlas_gfonts::preview::fetch_one(&ins.fetcher, COMMIT, &bad, managed.path())).is_err());
     assert!(entries(managed.path()).is_empty());
 }

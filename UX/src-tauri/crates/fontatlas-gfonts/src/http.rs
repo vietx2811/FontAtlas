@@ -24,6 +24,11 @@ pub enum HttpError {
     TooLarge,
     #[error("bad_url")]
     BadUrl,
+    #[error("cancelled")]
+    Cancelled,
+    /// Lỗi ghi đĩa của nơi nhận dữ liệu.
+    #[error("io: {0}")]
+    Io(String),
 }
 
 /// Kết quả một GET có điều kiện.
@@ -61,18 +66,33 @@ pub fn redirect_host_allowed(u: &Url) -> bool {
         return true;
     }
     match u.host_str() {
-        Some(h) => h == "github.com" || h.ends_with(".githubusercontent.com") || h == "githubusercontent.com" || REDIRECT_EXTRA_HOSTS.contains(&h),
+        Some(h) => h == "github.com" || h.ends_with(".githubusercontent.com") || h == "githubusercontent.com" || (crate::fetch::FALLBACK_ENABLED && REDIRECT_EXTRA_HOSTS.contains(&h)),
         None => false,
     }
 }
 
 /// Host dự phòng được phép nhận chuyển hướng (jsDelivr được thêm ở nơi bật dự phòng).
-pub const REDIRECT_EXTRA_HOSTS: &[&str] = &[];
+pub const REDIRECT_EXTRA_HOSTS: &[&str] = &["cdn.jsdelivr.net"];
+
+/// Một client dùng chung cho cả tiến trình (HTTP/2, pool kết nối, keepalive): tạo lại mỗi lần tải làm mất kết nối đã bắt tay.
+pub fn shared_client(local_only: bool) -> Result<Client, HttpError> {
+    static NORMAL: std::sync::OnceLock<Client> = std::sync::OnceLock::new();
+    static LOCAL: std::sync::OnceLock<Client> = std::sync::OnceLock::new();
+    let cell = if local_only { &LOCAL } else { &NORMAL };
+    if let Some(c) = cell.get() {
+        return Ok(c.clone());
+    }
+    let c = client(local_only)?;
+    Ok(cell.get_or_init(|| c).clone())
+}
 
 pub fn client(local_only: bool) -> Result<Client, HttpError> {
     Client::builder()
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(120))
+        // không đặt hạn tổng: file lớn trên mạng chậm vẫn chạy được; chỉ cắt khi không nhận được byte nào trong 20 giây
+        .read_timeout(Duration::from_secs(20))
+        .pool_idle_timeout(Duration::from_secs(60))
+        .tcp_keepalive(Duration::from_secs(30))
         .user_agent(concat!("FontAtlas/", env!("CARGO_PKG_VERSION")))
         // chuyển hướng chỉ tới https (release asset của GitHub chuyển sang objects.githubusercontent.com)
         .redirect(Policy::custom(move |a| {
@@ -111,4 +131,57 @@ pub async fn get(client: &Client, url: &str, local_only: bool, etag: Option<&str
         bytes.extend_from_slice(&chunk);
     }
     Ok(Got::Body { bytes, etag })
+}
+
+/// GET theo luồng: gọi `sink` với từng khúc dữ liệu (không giữ cả file trong RAM). `max` là trần tổng; `cancel` kiểm giữa các khúc.
+pub async fn get_into(client: &Client, url: &str, local_only: bool, max: u64, cancel: &std::sync::atomic::AtomicBool, sink: &mut (dyn FnMut(&[u8]) -> std::io::Result<()> + Send)) -> Result<(), HttpError> {
+    use std::sync::atomic::Ordering;
+    let url = check_url(url, local_only)?;
+    let mut resp = client.get(url).send().await.map_err(|e| HttpError::Offline(e.without_url().to_string()))?;
+    match resp.status() {
+        StatusCode::NOT_FOUND | StatusCode::GONE => return Err(HttpError::NotFound),
+        s if s.is_server_error() || s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::REQUEST_TIMEOUT => return Err(HttpError::Offline(format!("http {}", s.as_u16()))),
+        s if !s.is_success() => return Err(HttpError::Bad(format!("http {}", s.as_u16()))),
+        _ => {}
+    }
+    if resp.content_length().is_some_and(|n| n > max) {
+        return Err(HttpError::TooLarge);
+    }
+    let mut total = 0u64;
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err(HttpError::Cancelled);
+        }
+        match resp.chunk().await.map_err(|e| HttpError::Offline(e.without_url().to_string()))? {
+            Some(chunk) => {
+                total += chunk.len() as u64;
+                if total > max {
+                    return Err(HttpError::TooLarge);
+                }
+                sink(&chunk).map_err(|e| HttpError::Io(e.to_string()))?;
+            }
+            None => return Ok(()),
+        }
+    }
+}
+
+/// Chạy đồng thời các future trên cùng luồng (thăm dò tuần tự), trả kết quả theo thứ tự đầu vào.
+pub async fn join_all<F: std::future::Future>(futs: Vec<F>) -> Vec<F::Output> {
+    use std::pin::Pin;
+    use std::task::Poll;
+    type Slot<F> = (Pin<Box<F>>, Option<<F as std::future::Future>::Output>);
+    let mut slots: Vec<Slot<F>> = futs.into_iter().map(|f| (Box::pin(f), None)).collect();
+    std::future::poll_fn(move |cx| {
+        let mut pending = false;
+        for (f, out) in slots.iter_mut() {
+            if out.is_none() {
+                match f.as_mut().poll(cx) {
+                    Poll::Ready(v) => *out = Some(v),
+                    Poll::Pending => pending = true,
+                }
+            }
+        }
+        if pending { Poll::Pending } else { Poll::Ready(slots.iter_mut().filter_map(|(_, o)| o.take()).collect()) }
+    })
+    .await
 }

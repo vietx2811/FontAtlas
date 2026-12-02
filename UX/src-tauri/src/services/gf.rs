@@ -110,6 +110,51 @@ fn folder_busy(state: &AppState) -> bool {
     state.gf.jobs.lock().unwrap_or_else(|e| e.into_inner()).contains_key(FOLDER_JOB)
 }
 
+/// Số họ tải đồng thời toàn app (mỗi họ lại tải tới 3 file một lúc).
+pub const MAX_FAMILY_JOBS: usize = 6;
+
+/// Cổng đếm có chờ huỷ được.
+pub struct FamilyGate {
+    n: Mutex<usize>,
+    cv: std::sync::Condvar,
+    max: usize,
+}
+
+pub struct FamilyPermit<'a>(&'a FamilyGate);
+
+impl Drop for FamilyPermit<'_> {
+    fn drop(&mut self) {
+        *self.0.n.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
+        self.0.cv.notify_one();
+    }
+}
+
+impl FamilyGate {
+    pub fn new(max: usize) -> Self {
+        Self { n: Mutex::new(0), cv: std::sync::Condvar::new(), max }
+    }
+    /// Chờ chỗ; `None` nếu bị huỷ trong lúc chờ.
+    pub fn acquire(&self, cancel: &AtomicBool) -> Option<FamilyPermit<'_>> {
+        let mut g = self.n.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if cancel.load(Ordering::SeqCst) {
+                return None;
+            }
+            if *g < self.max {
+                *g += 1;
+                return Some(FamilyPermit(self));
+            }
+            g = self.cv.wait_timeout(g, std::time::Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+    }
+}
+
+impl Default for FamilyGate {
+    fn default() -> Self {
+        Self::new(MAX_FAMILY_JOBS)
+    }
+}
+
 struct UndoRec {
     family: String,
     dir: PathBuf,
@@ -135,6 +180,7 @@ pub struct GfState {
     offline: AtomicBool,
     undo: Mutex<HashMap<String, UndoRec>>,
     undo_seq: std::sync::atomic::AtomicU64,
+    gate: FamilyGate,
     /// Một lần xem trước một lúc: tổng đồng thời ≤ 4 dù UI gọi dồn.
     preview_gate: Mutex<()>,
     adobe: RwLock<Vec<AdobeFont>>,
@@ -260,7 +306,7 @@ pub fn catalog_refresh(state: &AppState, force: bool) -> Result<GfCatalogStatusD
     let net = state.gf.net().clone();
     let c = cache(state);
     let r = run_async(async {
-        let client = fontatlas_gfonts::http::client(net.local_only).map_err(http_err)?;
+        let client = fontatlas_gfonts::http::shared_client(net.local_only).map_err(http_err)?;
         c.refresh(&client, &net.catalog_url, net.local_only, now_secs(), force).await.map_err(refresh_err)
     })?;
     match r {
@@ -274,6 +320,12 @@ pub fn catalog_refresh(state: &AppState, force: bool) -> Result<GfCatalogStatusD
         Err(e) => return Err(e),
     }
     Ok(catalog_status(state))
+}
+
+/// Bộ tải dùng chung client của tiến trình: nguồn chính + dự phòng (jsDelivr) theo cấu hình.
+fn fetcher_for(net: &NetConfig) -> Result<fontatlas_gfonts::fetch::Fetcher, GfError> {
+    let client = fontatlas_gfonts::http::shared_client(net.local_only).map_err(http_err)?;
+    Ok(fontatlas_gfonts::fetch::Fetcher::new(client, &net.raw_base, net.fallback_base.as_deref(), net.local_only))
 }
 
 fn http_err(e: HttpError) -> GfError {
@@ -576,7 +628,7 @@ pub fn ensure_family(state: &Arc<AppState>, family: &str, opts: EnsureOpts, on_d
         if opts.auto {
             spec = spec.arg("auto", 1i64);
         }
-        let id = state.tasks.begin(Some(&format!("gf:{key}")), spec, TaskState::Running);
+        let id = state.tasks.begin(Some(&format!("gf:{key}")), spec, TaskState::Queued);
         jobs.insert(key.clone(), Job { task_id: id.clone(), cancel: cancel.clone(), activate: activate.clone(), waiters: on_done.into_iter().collect() });
         id
     };
@@ -607,7 +659,14 @@ const ERR_KEY: &str = "on.err.download";
 
 fn run_download(state: &Arc<AppState>, fam: &Family, commit: &str, task_id: &str, cancel: &AtomicBool, activate: &AtomicBool, opts: EnsureOpts) -> Result<Vec<FaceKey>, GfError> {
     let task = TaskGuard::new(&state.tasks, task_id.to_string(), ERR_KEY);
-    let r = download_and_index(state, fam, commit, &task, cancel, activate, opts);
+    // xếp hàng: tối đa MAX_FAMILY_JOBS họ cùng chạy; huỷ lúc chờ thì dừng ngay
+    let r = match state.gf.gate.acquire(cancel) {
+        Some(_permit) => {
+            state.tasks.running(task_id);
+            download_and_index(state, fam, commit, &task, cancel, activate, opts)
+        }
+        None => Err(GfError::Cancelled),
+    };
     task.end(match &r {
         Ok(_) => TaskOutcome::Done,
         Err(GfError::Cancelled) => TaskOutcome::Cancelled,
@@ -648,7 +707,7 @@ fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &
         return Err(GfError::NotDownloaded);
     }
     let net = state.gf.net().clone();
-    let installer = Installer { client: fontatlas_gfonts::http::client(net.local_only).map_err(http_err)?, raw_base: net.raw_base.clone(), local_only: net.local_only };
+    let installer = Installer { fetcher: fetcher_for(&net)? };
     let tid = task.id.clone();
     let staged = run_async(installer.download(fam, commit, &managed, now_secs(), &|d, t| state.tasks.progress(&tid, d, Some(t)), cancel))??;
     let (keys, was_active) = if target.exists() {
@@ -879,8 +938,7 @@ pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPrev
     let commit = ix.catalog.repo_commit.clone();
     let _gate = state.gf.preview_gate.lock().unwrap_or_else(|e| e.into_inner());
     let results = run_async(async {
-        let client = fontatlas_gfonts::http::client(net.local_only).map_err(http_err)?;
-        Ok::<_, GfError>(gfpreview::fetch_many(&client, &net.raw_base, net.local_only, &commit, items, &dir).await)
+        Ok::<_, GfError>(gfpreview::fetch_many(&fetcher_for(&net)?, &commit, items, &dir).await)
     })??;
     gfpreview::prune(&dir, gfpreview::MAX_CACHE_BYTES);
     let mut it = results.into_iter();
@@ -1164,4 +1222,40 @@ fn do_folder_change(state: &Arc<AppState>, old: &Path, new: &Path, move_existing
     // bật lại: hash không đổi nên khoá cũ vẫn đúng, nay trỏ về đường mới
     reactivate_all(&reactivate);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_gate_never_lets_more_than_max_through_and_cancel_unblocks_waiters() {
+        let gate = Arc::new(FamilyGate::new(2));
+        let (now, peak) = (Arc::new(AtomicBool::new(false)), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        let running = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let hs: Vec<_> = (0..8)
+            .map(|_| {
+                let (g, r, p, c) = (gate.clone(), running.clone(), peak.clone(), now.clone());
+                std::thread::spawn(move || {
+                    let _permit = g.acquire(&c).unwrap();
+                    let n = r.fetch_add(1, Ordering::SeqCst) + 1;
+                    p.fetch_max(n, Ordering::SeqCst);
+                    std::thread::sleep(std::time::Duration::from_millis(30));
+                    r.fetch_sub(1, Ordering::SeqCst);
+                })
+            })
+            .collect();
+        for h in hs {
+            h.join().unwrap();
+        }
+        assert_eq!(peak.load(Ordering::SeqCst), 2);
+        let held: Vec<_> = (0..2).map(|_| gate.acquire(&AtomicBool::new(false)).unwrap()).collect();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let (g2, c2) = (gate.clone(), cancel.clone());
+        let waiter = std::thread::spawn(move || g2.acquire(&c2).is_none());
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        cancel.store(true, Ordering::SeqCst);
+        assert!(waiter.join().unwrap(), "huỷ khi đang chờ chỗ → None");
+        drop(held);
+    }
 }
