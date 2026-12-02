@@ -25,3 +25,27 @@ LB-1i (iCloud dataless, cần chạy tay), LB-1b đo đúng 2 file một lúc v�
 ## Ghi chú harness
 - `files.hash` là BLAKE3 (không phải sha256): `tools/library-qa/b3.py` thuần Python, đã đối chiếu với DB thật.
 - `hdiutil attach` với mount point trên ổ ngoài báo "Permission denied": ảnh đĩa LB-7 đặt trong thư mục tạm hệ thống (`mktemp -d`), đúng 64 MB, tháo bằng đúng thiết bị đã gắn.
+
+---
+# Lượt CHÍNH THỨC: feat/library @9b284b2d (nhánh final/library = 9b284b2d + harness)
+
+Bản debug build từ `final/library`, `FONTATLAS_DATA_DIR`/`FONTATLAS_LIBRARY_DIR` tạm, loopback-only, HOME giả ở pha 4/12, Thùng rác thật không đổi (I5). Gọi thẳng lệnh Tauri (UI/Finder kiểm riêng, xem dưới). Chạy: pha 1–15 một lượt (110 PASS, 2 FAIL), rồi chạy lại pha 2, 3, 11 sau khi sửa 2 lỗi harness (op CoreText bỏ qua `dir`; ca 1c không có việc để tạm dừng): 16 PASS, 0 FAIL. Tổng đạt ca: toàn bộ.
+
+## Các lỗi đã sửa kiểm lại đạt
+- F1 file hỏng: thả `.txt`/`.zip` rỗng/`.ttf` hỏng → `queued 0`, `skipped` có lý do, không có `Library/Unknown`.
+- F2 `.partial` mồ côi sau kill: dọn lúc mở app, I2 sạch ở 1d/1c.
+- F3 bật font ghim vào Library; F4 cảnh báo cloud kiểu cũ (`~/Dropbox`, `OneDrive-*`, `Google Drive`, `iCloud Drive`; `Fonts` không bị cảnh báo).
+- H1 (14a): họ Google trùng tên với file local: cập nhật/gỡ/hoàn tác Google không đụng file local (hash + mtime nguyên).
+- M3 (14c): kill giữa lúc `library_move` → mở lại đủ 40 font ở đúng vị trí cấu hình, không nhân đôi, không file dở.
+- M6/D (14e, 13b): vào thư mục đang theo dõi / `~/Library/Fonts` bị từ chối (`problem: overlaps_source`...), ổ thiếu chỗ bị từ chối, cấu hình cũ giữ nguyên.
+- M7 (14d): khôi phục bản auto cũ nhất khi đủ 5 auto không còn `invalid_pack`.
+- F (13a): Move khác ổ (ảnh đĩa 3 GB) khi có 3 font bật: font vẫn bật, CoreText thấy 3 font ở đường dẫn Library MỚI, chỗ cũ trống, I1–I6 sạch.
+- 14b Move trong lúc hàng đợi đang chép: đủ 40, I1–I6 sạch.
+- 1c tạm dừng thật (không file mới khi tạm dừng) rồi tiếp tục xong; 1d kill giữa chừng khi chép 40 file → mở lại đủ 40.
+- LB-5a migration font lẻ (kind='loose' dựng bằng SQL trên DB mới; không có bản dựng trước-Library): chép một lần, không chép lại; LB-10 sao lưu/khôi phục; LB-11a adopt Organized + hoàn tác.
+
+## Chưa kiểm / hạn chế
+- Test CoreText thật của 02 (`live_coretext_registration_follows_a_library_move`) **bỏ qua**: máy này đã có `LibreBaskerville-Regular` (font thật của chủ máy, test tự bỏ để không đụng). Thay vào đó 13a trên kiểm CoreText thật bằng font fixture đổi tên FALB (đạt).
+- Ca UI của 05 (LB-12b/12c: Sidebar, nút Đồng bộ, dấu "!", Settings → Library, Duplicates "đã đồng bộ" qua giao diện), Onboarding mới (11b/11c), kéo thả Finder thật (12a, 3a/3b/3d): chưa chạy trong lượt này, cần phiên computer-use có owner duyệt.
+- LB-1i iCloud dataless, 1f nhường Google, 4g rút thư mục watched, LB-5b (thư mục Google cũ), 5c, 5d/e, LB-9, đo "đúng 2 file một lúc".
+- Migration (LB-5a) dựng bằng đổi `kind` trong DB mới, không phải DB của bản cũ thật.

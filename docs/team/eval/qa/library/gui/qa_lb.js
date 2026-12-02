@@ -146,7 +146,8 @@
       A('1d-I1–I6-sạch-không-file-dở-không-chép-lặp', v.rc === 0, v);
       A('1d-đúng-40-file-không-nhân-đôi', (await sh('count_lib', {})).files === 40, await sh('count_lib', {}));
       // 1c: tạm dừng/huỷ
-      const imp = await inv('library_copy_folder', { path: bj.fx + '/watched-a' });
+      await sh('add_fonts', { dir: 'pausetest', count: 80 });
+      const imp = await inv('library_copy_folder', { path: bj.fx + '/pausetest' });
       A('1c-copy-thư-mục-xếp-hàng', true, imp);
       await sleep(150);
       const tl = await tasks(); const mine = tl.find(t => (t.key ?? '').startsWith('lib:copy') || t.kind === 'libraryCopy');

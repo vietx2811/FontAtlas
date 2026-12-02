@@ -146,7 +146,7 @@ class Run:
             have = {hashlib.sha256(open(f, "rb").read()).hexdigest() for f in files_under(self.lib_path())}
             return {"both": s[a0] in have and s[twin] in have, "a0": s[a0] in have, "twin": s[twin] in have}
         if o == "coretext":
-            p = sh(["swift", CT, self.lib_path()]); lines = [l for l in p.stdout.splitlines() if l.strip()]; return {"count": len(lines)}
+            p = sh(["swift", CT, os.path.realpath(d["dir"]) if d.get("dir") else self.lib_path()]); lines = [l for l in p.stdout.splitlines() if l.strip()]; return {"count": len(lines)}
         if o == "kill_when":
             t0 = time.time()
             while time.time() - t0 < 120:
