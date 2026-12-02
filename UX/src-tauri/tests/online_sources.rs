@@ -22,6 +22,9 @@ struct Mock {
     base: String,
     raw_hits: Arc<AtomicUsize>,
     delay_ms: Arc<AtomicU64>,
+    /// ≠ 0: nguồn chính (/raw) trả mã này; dự phòng (/cdn@) vẫn phục vụ.
+    raw_fail: Arc<AtomicU64>,
+    cdn_hits: Arc<AtomicUsize>,
     files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     cat: Arc<Mutex<Vec<u8>>>,
 }
@@ -67,14 +70,27 @@ fn mock(repo: &Path) -> Mock {
     let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
     let base = format!("http://127.0.0.1:{}", server.server_addr().to_ip().unwrap().port());
     let (raw_hits, delay_ms) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicU64::new(0)));
-    let (h, d, f, c) = (raw_hits.clone(), delay_ms.clone(), files.clone(), cat.clone());
+    let (raw_fail, cdn_hits) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicUsize::new(0)));
+    let (h, d, f, c, rf, ch) = (raw_hits.clone(), delay_ms.clone(), files.clone(), cat.clone(), raw_fail.clone(), cdn_hits.clone());
     std::thread::spawn(move || {
         for req in server.incoming_requests() {
             let url = req.url().to_string();
             if url == "/cat.gz" {
                 let _ = req.respond(tiny_http::Response::from_data(c.lock().unwrap().clone()));
+            } else if let Some(rest) = url.strip_prefix(&format!("/cdn@{COMMIT}/")) {
+                ch.fetch_add(1, Ordering::SeqCst);
+                let body = f.lock().unwrap().get(&pct_decode(rest)).cloned();
+                let _ = match body {
+                    Some(b) => req.respond(tiny_http::Response::from_data(b)),
+                    None => req.respond(tiny_http::Response::empty(404)),
+                };
             } else if let Some(rest) = url.strip_prefix(&format!("/raw/{COMMIT}/")) {
                 h.fetch_add(1, Ordering::SeqCst);
+                let fail = rf.load(Ordering::SeqCst);
+                if fail != 0 {
+                    let _ = req.respond(tiny_http::Response::empty(fail as u16));
+                    continue;
+                }
                 std::thread::sleep(Duration::from_millis(d.load(Ordering::SeqCst)));
                 let body = f.lock().unwrap().get(&pct_decode(rest)).cloned();
                 let _ = match body {
@@ -86,7 +102,7 @@ fn mock(repo: &Path) -> Mock {
             }
         }
     });
-    Mock { base, raw_hits, delay_ms, files, cat }
+    Mock { base, raw_hits, delay_ms, raw_fail, cdn_hits, files, cat }
 }
 
 fn walk(p: &Path) -> Vec<std::path::PathBuf> {
@@ -114,7 +130,7 @@ fn fx_with(activation: Box<dyn app_lib::services::activation::ActivationApi>) ->
     let m = mock(&repo);
     let st = AppState::new(AppDirs::under(&dir.path().join("data")), activation);
     boot::run_boot(&st);
-    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), ttl_secs: None, local_only: true });
+    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), fallback_base: Some(format!("{}/cdn@", m.base)), ttl_secs: None, local_only: true });
     st.gf.use_trash_dir(dir.path().join("fake-trash"));
     Fx { _dir: dir, repo, st, mock: m }
 }
@@ -536,4 +552,24 @@ fn app_wide_trash_goes_to_the_simulated_folder_in_private_runs() {
     let d2 = app_lib::trash::trash_for(&g.1, &f2).unwrap();
     assert!(d2.starts_with(g.0.path().join("data/trash-sim")), "{d2:?}");
     assert_eq!(real_trash_names(), trash_before);
+}
+
+#[test]
+fn a_dead_primary_source_is_covered_by_the_fallback_and_files_stay_verified() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.raw_fail.store(503, Ordering::SeqCst);
+    let keys = download(st, "Miltonian", EnsureOpts::default());
+    assert!(!keys.is_empty());
+    assert!(f.mock.cdn_hits.load(Ordering::SeqCst) >= 2, "font + giấy phép lấy từ nguồn dự phòng");
+    assert_eq!(state_of(st, "Miltonian"), GfStateDto::Downloaded);
+    let prov = fontatlas_gfonts::install::read_provenance(&st.dirs.data.join("google-fonts/Miltonian")).unwrap();
+    assert!(prov.files.iter().all(|x| x.url.contains("/raw/")), "provenance ghi URL gốc của danh mục");
+    // sai byte ở nguồn dự phòng thì bỏ cả họ dù nguồn chính chết
+    f.mock.files.lock().unwrap().get_mut("ofl/chonburi/Chonburi[wght].ttf").unwrap()[100] ^= 1;
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    assert_eq!(wait(&rx).unwrap_err().code(), "sha_mismatch");
+    assert!(!st.dirs.data.join("google-fonts/Chonburi").exists());
 }

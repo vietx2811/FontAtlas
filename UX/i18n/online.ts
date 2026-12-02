@@ -52,7 +52,7 @@ export const ONLINE_I18N = {
   'on.adobe.disabled': 'Font Adobe do Creative Cloud quản lý nên không bật hay tắt ở đây.',
   // Cài đặt
   'on.set.group': 'Nguồn trực tuyến', 'on.set.use': 'Dùng nguồn trực tuyến',
-  'on.set.use.note': 'Tắt thì Font Atlas không gọi mạng và Google Fonts bị mờ. Khi bật chỉ kết nối GitHub (danh mục và file font); không gửi dữ liệu người dùng.',
+  'on.set.use.note': 'Tắt thì Font Atlas không gọi mạng và Google Fonts bị mờ. Khi bật chỉ kết nối GitHub (và jsDelivr khi GitHub chậm) để lấy danh mục và file font; không gửi dữ liệu người dùng.',
   'on.set.dir': 'Thư mục lưu font tải về', 'on.set.dir.change': 'Đổi…', 'on.set.dir.tip': 'Kho nội bộ của Font Atlas, không hiện trong Thư mục máy. Đổi sang ổ khác nếu máy hết chỗ.',
   'on.set.stats': '{size} · {updates} có bản mới', 'on.set.catalog': 'Danh mục {n} họ · cập nhật {date}',
   'on.set.saveError': 'Không lưu được. Đã giữ giá trị cũ.',

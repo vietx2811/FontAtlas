@@ -26,7 +26,7 @@ Sources come in exactly two types:
 ### Catalogue
 - A build script (`tools/gf-catalog/`) reads a pinned `google/fonts` commit. For each family it records: family, category, designers, licence (OFL/Apache/UFL), axes, subsets (incl. `vietnamese`), styles, file path and sha256 for each file, and the repo commit.
 - Output `gf-catalog.json.gz` (about 1 MB) is published by the Lead as an asset of a GitHub release in this repo. The app fetches the newest catalogue at most once a day, and caches it for offline use.
-- Font files are fetched from `raw.githubusercontent.com/google/fonts/<commit>/<path>`, verified against the sha256 in the catalogue, and discarded on mismatch.
+- Font files are fetched from `raw.githubusercontent.com/google/fonts/<commit>/<path>`, verified against the sha256 in the catalogue, and discarded on mismatch. When GitHub fails or is slow (429/5xx/timeout/wrong bytes), the same file is fetched from the backup `cdn.jsdelivr.net/gh/google/fonts@<commit>/<path>` (https only, same sha256 check), then the main source is retried with backoff. Up to 6 families download at once (3 files each), streamed to `.part` files and renamed after the checksum matches.
 
 ### Sidebar and browsing
 - Online Sources → Google Fonts shows the whole catalogue (about 1,900 families) with the same grid, filters and search as local fonts. Filters include category, axes and "Vietnamese".
@@ -48,7 +48,7 @@ Sources come in exactly two types:
 ### Settings
 - "Dùng nguồn trực tuyến / Use online sources" toggle, default on. When it is off: no network calls, and Online Sources are greyed with a tooltip.
 - Managed folder path + "Change…": the new path must be writable; Font Atlas offers to move the existing downloads (move, not copy+delete), then re-registers them.
-- Network: only GitHub (release asset + raw files). No telemetry, no user data sent.
+- Network: only GitHub (release asset + raw files) and, as a backup for font files, jsDelivr (`cdn.jsdelivr.net`). No telemetry, no user data sent.
 
 ## Adobe Fonts (read-only)
 - List the fonts Creative Cloud has already activated (existing `Owner::AdobeFonts` detection). Read metadata only. **Never copy, move, convert, package or embed these files.**

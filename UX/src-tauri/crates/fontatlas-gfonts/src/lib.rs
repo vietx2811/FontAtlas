@@ -4,6 +4,7 @@
 pub mod build;
 pub mod cache;
 pub mod config;
+pub mod fetch;
 pub mod catalog;
 pub mod http;
 pub mod install;

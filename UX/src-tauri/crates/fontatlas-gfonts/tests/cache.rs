@@ -197,5 +197,9 @@ fn env_overrides_apply_only_when_allowed() {
     };
     let d = NetConfig::from_lookup(true, env);
     assert_eq!((d.catalog_url.as_str(), d.raw_base.as_str(), d.ttl_secs, d.local_only), ("http://127.0.0.1:9/c.gz", "http://127.0.0.1:9/raw", Some(3), true));
+    assert_eq!(d.fallback_base, None, "chốt chỉ-loopback: không dự phòng ra mạng thật nếu không chỉ định");
+    let with_fb = NetConfig::from_lookup(true, |k| if k == "FONTATLAS_GF_FALLBACK_BASE" { Some("http://127.0.0.1:9/cdn@".into()) } else { None });
+    assert_eq!(with_fb.fallback_base.as_deref(), Some("http://127.0.0.1:9/cdn@"));
+    assert_eq!(NetConfig::production().fallback_base.as_deref(), Some("https://cdn.jsdelivr.net/gh/google/fonts@"));
     assert_eq!(NetConfig::from_lookup(false, env), NetConfig::production());
 }

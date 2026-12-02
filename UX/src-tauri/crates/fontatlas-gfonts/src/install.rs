@@ -8,11 +8,10 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::catalog::{FileEntry, Family};
-use crate::http::{self, Got, HttpError};
+use crate::fetch::{FetchError, Fetcher};
+use crate::http;
 
 pub const PROVENANCE: &str = "provenance.json";
-/// Trần một file (font lớn nhất của Google Fonts vài MB).
-const MAX_FILE: usize = 64 * 1024 * 1024;
 const STAGING_PREFIX: &str = ".staging-";
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -75,10 +74,18 @@ pub struct ProvFile {
     pub version: Option<String>,
 }
 
+/// Số file của MỘT họ tải đồng thời.
+pub const FILE_CONCURRENCY: usize = 3;
+
 pub struct Installer {
-    pub client: reqwest::Client,
-    pub raw_base: String,
-    pub local_only: bool,
+    pub fetcher: Fetcher,
+}
+
+impl Installer {
+    /// Không có nguồn dự phòng (test cũ / cấu hình tối giản).
+    pub fn new(client: reqwest::Client, raw_base: &str, local_only: bool) -> Self {
+        Self { fetcher: Fetcher::new(client, raw_base, None, local_only) }
+    }
 }
 
 /// Một họ đã tải xong vào thư mục tạm, chưa vào thư mục quản lý.
@@ -107,7 +114,7 @@ fn base_name(path: &str) -> Result<&str, InstallError> {
 }
 
 /// Mỗi đoạn đường dẫn được mã hoá phần trăm (`[`, `]`, `,` trong tên font Google).
-fn encode_path(path: &str) -> String {
+pub fn encode_path(path: &str) -> String {
     let mut out = String::new();
     for b in path.bytes() {
         if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {
@@ -145,35 +152,58 @@ impl Installer {
 
     async fn fill(&self, fam: &Family, commit: &str, stage: &Path, now: u64, progress: &(dyn Fn(u64, u64) + Sync), cancel: &AtomicBool) -> Result<Provenance, InstallError> {
         let entries: Vec<&FileEntry> = fam.files.iter().chain(fam.license_file.iter()).collect();
+        // kiểm tên trước khi chạm mạng
+        let mut names: Vec<&str> = Vec::new();
+        for e in &entries {
+            let name = base_name(&e.path)?;
+            if names.contains(&name) {
+                return Err(InstallError::BadName(name.to_string()));
+            }
+            names.push(name);
+        }
         let total: u64 = entries.iter().map(|e| e.size).sum();
         let mut done = 0u64;
-        let mut files = Vec::new();
-        for e in entries {
+        for chunk in entries.chunks(FILE_CONCURRENCY).zip(names.chunks(FILE_CONCURRENCY)) {
             if cancel.load(Ordering::SeqCst) {
                 return Err(InstallError::Cancelled);
             }
-            let name = base_name(&e.path)?;
-            if files.iter().any(|f: &ProvFile| f.name == name) {
-                return Err(InstallError::BadName(name.to_string()));
+            let dests: Vec<PathBuf> = chunk.1.iter().map(|n| stage.join(n)).collect();
+            let futs: Vec<_> = chunk.0.iter().zip(&dests).map(|(e, d)| self.fetcher.fetch_to(commit, e, d, cancel)).collect();
+            let results = http::join_all(futs).await;
+            // lỗi đáng nói nhất: hủy > sai sha > còn lại
+            let mut worst: Option<InstallError> = None;
+            for (r, (e, name)) in results.into_iter().zip(chunk.0.iter().zip(chunk.1)) {
+                match r {
+                    Ok(()) => done += e.size,
+                    Err(err) => {
+                        let mapped = match err {
+                            FetchError::Offline(m) => InstallError::Offline(m),
+                            FetchError::NotFound => InstallError::NotFound((*name).to_string()),
+                            FetchError::ShaMismatch => InstallError::ShaMismatch((*name).to_string()),
+                            FetchError::Cancelled => InstallError::Cancelled,
+                            FetchError::Io(m) => InstallError::NotWritable(m),
+                        };
+                        let rank = |x: &InstallError| match x {
+                            InstallError::Cancelled => 0,
+                            InstallError::ShaMismatch(_) => 1,
+                            _ => 2,
+                        };
+                        if worst.as_ref().is_none_or(|w| rank(&mapped) < rank(w)) {
+                            worst = Some(mapped);
+                        }
+                    }
+                }
             }
-            let url = file_url(&self.raw_base, commit, &e.path);
-            let bytes = match http::get(&self.client, &url, self.local_only, None, (e.size as usize).min(MAX_FILE).saturating_add(1)).await {
-                Ok(Got::Body { bytes, .. }) => bytes,
-                Ok(Got::NotModified) => return Err(InstallError::Io("unexpected 304".into())),
-                Err(HttpError::NotFound) => return Err(InstallError::NotFound(name.to_string())),
-                // vượt khai báo = không thể khớp
-                Err(HttpError::TooLarge) => return Err(InstallError::ShaMismatch(name.to_string())),
-                Err(HttpError::Offline(m)) => return Err(InstallError::Offline(m)),
-                Err(other) => return Err(InstallError::Io(other.to_string())),
-            };
-            if bytes.len() as u64 != e.size || hex(&bytes) != e.sha256.to_lowercase() {
-                return Err(InstallError::ShaMismatch(name.to_string()));
+            if let Some(w) = worst {
+                return Err(w);
             }
-            std::fs::write(stage.join(name), &bytes).map_err(|err| InstallError::NotWritable(err.to_string()))?;
-            done += e.size;
             progress(done, total);
-            files.push(ProvFile { name: name.to_string(), url, sha256: e.sha256.to_lowercase(), size: e.size, version: e.version.clone() });
         }
+        let files = entries
+            .iter()
+            .zip(&names)
+            .map(|(e, name)| ProvFile { name: (*name).to_string(), url: file_url(&self.fetcher.primary, commit, &e.path), sha256: e.sha256.to_lowercase(), size: e.size, version: e.version.clone() })
+            .collect();
         let prov = Provenance { schema_version: 1, family: fam.family.clone(), repo_commit: commit.to_string(), dir: fam.dir.clone(), license: fam.license.clone(), downloaded_at: now, files };
         std::fs::write(stage.join(PROVENANCE), serde_json::to_vec_pretty(&prov).expect("provenance serialises")).map_err(|e| InstallError::NotWritable(e.to_string()))?;
         Ok(prov)

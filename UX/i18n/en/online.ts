@@ -48,7 +48,7 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.adobe.find.tip': 'Opens fonts.adobe.com searching for “{family}”. InDesign and Illustrator activate missing Adobe fonts themselves when you are signed in to Creative Cloud.',
   'on.adobe.disabled': 'Adobe fonts are managed by Creative Cloud, so they cannot be activated or deactivated here.',
   'on.set.group': 'Online Sources', 'on.set.use': 'Use online sources',
-  'on.set.use.note': 'Off: Font Atlas makes no network calls and Google Fonts is greyed out. On: it only talks to GitHub (the catalogue and font files) and sends no user data.',
+  'on.set.use.note': 'Off: Font Atlas makes no network calls and Google Fonts is greyed out. On: it only talks to GitHub (and jsDelivr when GitHub is slow) for the catalogue and font files, and sends no user data.',
   'on.set.dir': 'Folder for downloaded fonts', 'on.set.dir.change': 'Change…', 'on.set.dir.tip': 'Font Atlas’s own store; it is not listed under Local Folders. Move it to another disk if this Mac runs low on space.',
   'on.set.stats': '{size} · {updates} with updates', 'on.set.catalog': 'Catalogue of {n} families · updated {date}',
   'on.set.saveError': 'Could not save. Kept the previous value.',
