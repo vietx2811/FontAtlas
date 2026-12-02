@@ -60,16 +60,4 @@ describe('mock Online Sources (hợp đồng 02: gf_*)', () => {
     expect(await api.gfPreviewFetch(['Lato'])).toEqual([{ family: 'Lato', url: 'mock-preview://Lato' }]);
     expect((await api.gfFamilyDetail('Lato')).provenance?.repoCommit).toBe('a1b2c3d');
   });
-
-  it('đổi thư mục là một việc ở khay Tác vụ; không ghi được thì ném not_writable', async () => {
-    const api = createMockApi({ online: { downloaded: ['Lato'], stepMs: 5 } });
-    const ev: TaskEvent[] = [];
-    await api.taskSubscribe(e => ev.push(e));
-    expect(await api.gfManagedFolderChange('/Volumes/X/gf', true)).toMatch(/^gfdir-/);
-    await wait(60);
-    expect(ev.at(-1)).toMatchObject({ outcome: 'done' });
-    expect(await api.gfManagedFolder()).toMatchObject({ path: '/Volumes/X/gf', writable: true });
-    const ro = createMockApi({ online: { dirReadOnly: true } });
-    await expect(ro.gfManagedFolderChange('/x', false)).rejects.toMatchObject({ code: 'not_writable' });
-  });
 });

@@ -469,7 +469,6 @@ describe('Online Sources (gf_* / adobe_*)', () => {
     await api.gfDownload('Lato', true, true);
     expect(last().args).toEqual({ family: 'Lato', activate: true, auto: true });
     await api.gfUpdate('Lato'); expect(last()).toEqual({ cmd: 'gf_update', args: { family: 'Lato' } });
-    await api.gfManagedFolderChange('/Volumes/X', true); expect(last()).toEqual({ cmd: 'gf_managed_folder_change', args: { newPath: '/Volumes/X', moveExisting: true } });
     reply = () => ({ trashed: 2, undoToken: 'u' });
     expect((await api.gfRemoveDownload('Lato')).undoToken).toBe('u');
     await api.gfUndoRemove('u'); expect(last()).toEqual({ cmd: 'gf_undo_remove', args: { undoToken: 'u' } });
@@ -480,5 +479,25 @@ describe('Online Sources (gf_* / adobe_*)', () => {
     expect(await api.gfAutoUndo('Lato')).toEqual({ undone: 2 }); expect(last()).toEqual({ cmd: 'gf_auto_undo', args: { family: 'Lato' } });
     reply = () => [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }] }];
     expect((await api.adobeFamilies())[0]!.styles).toHaveLength(1); expect(last().cmd).toBe('adobe_fonts_list');
+  });
+});
+
+describe('Sao lưu dữ liệu + nhận Organized (M4)', () => {
+  it('backup_status / backup_now / backup_restore gọi đúng lệnh; kind lạ coi là thủ công', async () => {
+    const api = createTauriApi();
+    reply = () => ({ busy: false, backups: [{ id: 'a', createdAt: 5, sizeBytes: 9, kind: 'auto' }, { id: 'b', createdAt: 4, sizeBytes: 8, kind: 'weird' }] });
+    expect((await api.backupStatus()).backups.map(b => b.kind)).toEqual(['auto', 'manual']);
+    reply = () => ({ id: 'c', createdAt: 6, sizeBytes: 7, kind: 'manual' });
+    expect((await api.backupNow()).id).toBe('c'); expect(last().cmd).toBe('backup_now');
+    reply = () => ({ restartRequired: true, safetyId: 's' });
+    expect(await api.backupRestore('c')).toEqual({ restartRequired: true, safetyId: 's' });
+    expect(last()).toEqual({ cmd: 'backup_restore', args: { id: 'c', remap: null } });
+  });
+  it('library_adopt_preview / library_adopt_organized', async () => {
+    const api = createTauriApi();
+    reply = () => ({ available: true, problem: null, libraryDir: '/x', files: 3, moves: 2 });
+    expect((await api.libraryAdoptPreview()).moves).toBe(2); expect(last().cmd).toBe('library_adopt_preview');
+    reply = () => ({ batchId: 4, moved: 2, failed: 0 });
+    expect((await api.libraryAdoptOrganized()).batchId).toBe(4); expect(last().cmd).toBe('library_adopt_organized');
   });
 });

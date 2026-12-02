@@ -13,6 +13,8 @@ import { NamePrompt } from '../ui/NamePrompt';
 import { buildFaceMenu, faceName, projectEntries, type FaceMenuActions } from './faceMenuModel';
 import { fetchFamilyScope } from './familyScope';
 import { t, formatNumber, tn } from '../../i18n';
+import { CopyConfirmDialog } from '../library/CopyConfirmDialog';
+import { libErr } from '../library/SyncDialog';
 
 export type OpenOpts = { keyboard?: boolean; returnFocus?: HTMLElement | null };
 export interface FaceActionsApi {
@@ -23,6 +25,8 @@ export interface FaceActionsApi {
   setFavorite(rows: readonly FaceRow[], on: boolean): Promise<void>;
   setActive(rows: readonly FaceRow[], on: boolean): Promise<void>;
   isFavorite(row: FaceRow): boolean;
+  /** "Chép vào Library": xếp bản chép nền cho các font chưa có (lô > 2 GB hỏi xác nhận một lần). */
+  copyToLibrary(rows: readonly FaceRow[]): Promise<void>;
 }
 
 const Ctx = createContext<FaceActionsApi | null>(null);
@@ -45,6 +49,7 @@ async function copyText(text: string): Promise<void> {
   if (!ok) throw new Error(t('faces.clipboardFail'));
 }
 
+type CopyAsk = { rows: readonly FaceRow[]; bytes: number };
 type MenuState = { kind: 'full' | 'projects'; rows: readonly FaceRow[]; anchor: MenuAnchor; opts: OpenOpts };
 type PromptState = { kind: 'project' | 'tag'; rows: readonly FaceRow[]; anchor: MenuAnchor };
 
@@ -52,6 +57,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
   const flow = useActivationFlow(api);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [prompt, setPrompt] = useState<PromptState | null>(null);
+  const [copyAsk, setCopyAsk] = useState<CopyAsk | null>(null);
   const [data, setData] = useState<{ cols: CollectionDto[]; tags: TagDto[]; cases: CaseSummaryDto[] } | null>(null);
   const active = useUiStore(s => s.active);
   const flowRef = useRef(flow); flowRef.current = flow;
@@ -105,6 +111,18 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     } catch (e) { say('error', t('faces.addFail', { name, msg: errText(e) })); }
   }, [api]);
 
+  /** Chép vào Library: chỉ các font chưa có (`none`) và còn file. `confirmed` = người dùng đã đồng ý lô lớn. */
+  const copyToLibrary = useCallback(async (rows: readonly FaceRow[], confirmed = false): Promise<void> => {
+    const todo = rows.filter(r => r.libraryState === 'none' && !r.missing);
+    if (!todo.length) { say('info', t('lib.copy.nothing')); return; }
+    try {
+      const r = await api.libraryQueueAdd(todo.map(keyOf), confirmed);
+      if (r.needsConfirmBytes !== null) { setCopyAsk({ rows: todo, bytes: r.needsConfirmBytes }); return; }
+      const parts = [r.queued > 0 ? t('lib.copy.queued', { n: formatNumber(r.queued) }) : '', r.already > 0 ? t('lib.copy.already', { n: formatNumber(r.already) }) : '', r.unavailable > 0 ? t('lib.copy.unavailable', { n: formatNumber(r.unavailable) }) : ''].filter(Boolean);
+      say(r.unavailable > 0 && r.queued === 0 ? 'error' : 'info', parts.join(' · ') || t('lib.copy.nothing'));
+    } catch (e) { say('error', libErr(e)); }
+  }, [api]);
+
   const actions: FaceMenuActions = useMemo(() => ({
     openDetail: r => { useUiStore.getState().select(faceKey(r)); },
     viewFamily: r => {
@@ -128,6 +146,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     newTag: rows => setPrompt({ kind: 'tag', rows, anchor: anchorRef.current }),
     setActive: (rows, on) => void setActive(rows, on),
     reveal: r => { api.revealInFinder(keyOf(r)).catch(e => say('error', t('faces.finderFail', { msg: errText(e) }))); },
+    copyToLibrary: rows => void copyToLibrary(rows),
     copyNames: rows => {
       copyText(rows.map(faceName).join('\n')).then(
         () => say('info', rows.length === 1 ? t('faces.copiedOne') : t('faces.copiedN', { n: formatNumber(rows.length) })),
@@ -140,7 +159,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
         e => say('error', t('faces.removeFail', { msg: errText(e) })),
       );
     },
-  }), [api, setFavorite, setActive, addToProject]);
+  }), [api, setFavorite, setActive, addToProject, copyToLibrary]);
 
   const open = useCallback((kind: MenuState['kind'], rows: readonly FaceRow[], anchor: MenuAnchor, opts: OpenOpts = {}) => {
     if (!rows.length) return;
@@ -152,8 +171,8 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
   const value = useMemo<FaceActionsApi>(() => ({
     openMenu: (rows, at, opts) => open('full', rows, at, opts),
     openProjectMenu: (rows, at, opts) => open('projects', rows, at, opts),
-    setFavorite, setActive, isFavorite,
-  }), [open, setFavorite, setActive, isFavorite]);
+    setFavorite, setActive, isFavorite, copyToLibrary,
+  }), [open, setFavorite, setActive, isFavorite, copyToLibrary]);
 
   const submitPrompt = async (name: string) => {
     const p = prompt!; setPrompt(null);
@@ -185,6 +204,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
         <Menu key={`${menu.kind}:${menu.rows.map(rowKey).join('|')}`} anchor={menu.anchor} focusFirst={menu.opts.keyboard} returnFocus={menu.opts.returnFocus}
           label={menu.kind === 'projects' ? t('faces.addToProject') : t('faces.menuFont')} onClose={() => setMenu(null)} entries={entries} />
       )}
+      {copyAsk && <CopyConfirmDialog count={copyAsk.rows.length} bytes={copyAsk.bytes} onClose={() => setCopyAsk(null)} onConfirm={() => { const a = copyAsk; setCopyAsk(null); void copyToLibrary(a.rows, true); }} />}
       {prompt && <NamePrompt label={prompt.kind === 'project' ? t('faces.projectName') : t('faces.tagName')} initial={prompt.kind === 'project' ? t('faces.newProjectName') : ''} anchor={prompt.anchor}
         onSubmit={n => void submitPrompt(n)} onCancel={() => setPrompt(null)} />}
     </Ctx.Provider>

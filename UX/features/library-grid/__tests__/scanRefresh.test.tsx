@@ -152,7 +152,7 @@ describe('Sidebar.refresh độc lập từng nhánh', () => {
     expect(calls).toBe(1);
     await act(async () => { holds.forEach(h => h()); await new Promise(x => setTimeout(x, 30)); });
     expect(calls).toBe(1); // bump sớm không kích lần nạp thứ hai
-    expect(screen.getByRole('button', { name: /Dự án khách/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Dự án khách/ })).toBeInTheDocument();
     // sau khi đã nạp xong: mỗi đợt bump (kể cả nhiều bump cùng một lượt vẽ) cho đúng 1 lần nạp
     calls = 1; holds.length = 0;
     act(() => { useScanStore.getState().bump(); });
@@ -185,7 +185,7 @@ describe('Sidebar.refresh độc lập từng nhánh', () => {
     api.duplicateSummary = async (...a: Parameters<typeof dup>) => { await slow; return dup(...a); };
     render(<Sidebar api={api} pickFolder={async () => null} />);
     await act(async () => { await new Promise(r => setTimeout(r, 20)); });
-    expect(screen.getByRole('button', { name: /Dự án khách/ })).toBeInTheDocument(); // nguồn có ngay
+    expect(screen.getByRole('button', { name: /^Dự án khách/ })).toBeInTheDocument(); // nguồn có ngay
     expect(screen.getAllByText('…').length).toBeGreaterThan(0);
     await act(async () => { release?.(); await new Promise(r => setTimeout(r, 20)); });
     expect(screen.queryByText('…')).toBeNull();
@@ -196,6 +196,6 @@ describe('Sidebar.refresh độc lập từng nhánh', () => {
     api.listCases = async () => { throw new Error('boom'); };
     render(<Sidebar api={api} pickFolder={async () => null} />);
     await act(async () => { await new Promise(r => setTimeout(r, 20)); });
-    expect(screen.getByRole('button', { name: /Dự án khách/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Dự án khách/ })).toBeInTheDocument();
   });
 });

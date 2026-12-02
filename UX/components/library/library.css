@@ -1,0 +1,6 @@
+.fa-lib-choice { display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px; border-radius: 10px; background: var(--surface-2); }
+.fa-lib-choice span { display: flex; flex-direction: column; gap: 2px; }
+.fa-lib-choice small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.fa-lib-choice:hover { background: var(--chrome-active); }
+.fa-lib-choice.primary { background: var(--accent-soft); color: var(--accent-ink); }
+.fa-lib-choice:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }

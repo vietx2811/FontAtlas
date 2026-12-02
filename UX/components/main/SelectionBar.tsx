@@ -33,6 +33,11 @@ export function SelectionBar({ rows }: { rows: readonly FaceRow[] }): React.JSX.
       <Tooltip label={t(usable.length === 0 ? 'sel.missing.tip' : allActive ? 'sel.deactivate.tip' : 'sel.activate.tip')}>
         <button type="button" data-testid="selbar-activate" aria-disabled={usable.length === 0 || undefined} onClick={() => { if (usable.length) void actions.setActive(usable, !allActive); }}><Icon name="power" size={15} />{t(allActive ? 'sel.deactivate' : 'sel.activate')}</button>
       </Tooltip>
+      {rows.some(r => r.libraryState === 'none' && !r.missing) && (
+        <Tooltip label={t('lib.copy.menu.tip')}>
+          <button type="button" data-testid="selbar-library" onClick={() => void actions.copyToLibrary(rows)}><Icon name="book" size={15} />{t('lib.copy.menu')}</button>
+        </Tooltip>
+      )}
       <span className="fa-selbar-sep" aria-hidden />
       <Tooltip label={t('sel.clear')} shortcut="Esc">
         <button type="button" onClick={clearSelection}>{t('sel.clear')}</button>

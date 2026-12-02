@@ -27,7 +27,7 @@ export const shownTasks = (s: State): TaskDto[] => Object.values(s.tasks).filter
 
 export type TaskRow = {
   key: string; kind: TaskDto['kind']; tasks: TaskDto[]; done: number; total: number | null;
-  state: TaskDto['state'] | 'done'; cancellable: boolean; confirmKey?: string; finished: boolean;
+  state: TaskDto['state'] | 'done'; cancellable: boolean; confirmKey?: string; finished: boolean; /** Có nút Tạm dừng/Tiếp tục (task_pause / task_resume). */ pausable: boolean;
 };
 const frac = (x: { done: number; total: number | null }): number | null => (x.total && x.total > 0 ? Math.min(1, x.done / x.total) : null);
 
@@ -38,16 +38,17 @@ export function buildRows(running: TaskDto[], finished: TaskDto[]): TaskRow[] {
   for (const x of running) byKind.set(x.kind, [...(byKind.get(x.kind) ?? []), x]);
   for (const x of running) {
     const same = byKind.get(x.kind)!;
-    if (same.length <= GROUP_OVER) { rows.push({ key: x.id, kind: x.kind, tasks: [x], done: x.done, total: x.total, state: x.state, cancellable: x.cancellable, confirmKey: x.cancelConfirmKey, finished: false }); continue; }
+    if (same.length <= GROUP_OVER) { rows.push({ key: x.id, kind: x.kind, tasks: [x], done: x.done, total: x.total, state: x.state, cancellable: x.cancellable, confirmKey: x.cancelConfirmKey, finished: false, pausable: !!x.pausable }); continue; }
     if (rows.some(r => r.key === `group:${x.kind}`)) continue;
     const known = same.every(y => y.total !== null);
     rows.push({
       key: `group:${x.kind}`, kind: x.kind, tasks: same, done: same.reduce((a, y) => a + y.done, 0), total: known ? same.reduce((a, y) => a + (y.total ?? 0), 0) : null,
-      state: same.every(y => y.state === 'cancelling') ? 'cancelling' : same.some(y => y.state === 'running') ? 'running' : 'queued',
+      state: same.every(y => y.state === 'cancelling') ? 'cancelling' : same.some(y => y.state === 'running') ? 'running' : same.every(y => y.state === 'paused') ? 'paused' : 'queued',
+      pausable: same.some(y => y.pausable),
       cancellable: same.some(y => y.cancellable && y.state !== 'cancelling'), confirmKey: same.find(y => y.cancelConfirmKey)?.cancelConfirmKey, finished: false,
     });
   }
-  for (const x of finished) rows.push({ key: `done:${x.id}`, kind: x.kind, tasks: [x], done: x.total ?? x.done, total: x.total, state: 'done', cancellable: false, finished: true });
+  for (const x of finished) rows.push({ key: `done:${x.id}`, kind: x.kind, tasks: [x], done: x.total ?? x.done, total: x.total, state: 'done', cancellable: false, finished: true, pausable: false });
   return rows;
 }
 
@@ -96,7 +97,9 @@ export async function startTaskHub(api: Api, store: TaskHubStore = useTaskHubSto
     if (e.outcome === 'failed' && e.errorKey) {
       const name = prev ? taskTitle(prev) : t('task.kind.other');
       const detail = hasKey(e.errorKey) ? t(e.errorKey) : undefined;
-      notices.getState().push({ kind: 'error', key: `task:${e.id}`, text: t('task.failed', { name }), detail });
+      // Đĩa sắp đầy: câu rõ nằm ngay trong toast (không chỉ ở dấu "!") — người dùng cần biết phải giải phóng chỗ.
+      if (e.errorKey === 'lib.err.diskLow') notices.getState().push({ kind: 'error', key: `task:${e.id}`, text: t('lib.err.diskLow') });
+      else notices.getState().push({ kind: 'error', key: `task:${e.id}`, text: t('task.failed', { name }), detail });
     }
   };
 

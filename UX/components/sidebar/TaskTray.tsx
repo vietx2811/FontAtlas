@@ -10,7 +10,7 @@ import { useOnlineStore } from '../../store/online';
 import { Icon, type IconName } from './icons';
 import './taskTray.css';
 
-const KIND_ICON: Record<TaskDto['kind'], IconName> = { scan: 'folder', analyze: 'sliders', embed: 'similar', cloudDownload: 'cloud', onlineDownload: 'cloud', libraryCopy: 'copy', libraryMove: 'folder', activation: 'power', resolveDuplicates: 'copy', export: 'download', other: 'more' };
+const KIND_ICON: Record<TaskDto['kind'], IconName> = { scan: 'folder', analyze: 'sliders', embed: 'similar', cloudDownload: 'cloud', onlineDownload: 'cloud', libraryCopy: 'book', libraryMove: 'book', activation: 'power', resolveDuplicates: 'copy', export: 'download', other: 'more' };
 const kindLabel = (k: TaskDto['kind']): string => t(`task.kind.${k}` as I18nKey);
 
 function Ring({ value }: { value: number | null }): React.JSX.Element {
@@ -34,7 +34,7 @@ export function progressText(x: { done: number; total: number | null; unit: Task
 /** Việc tự tải font Google Fonts (file thiết kế cần): xong thì dòng đổi thành "Đã tải từ Google Fonts" kèm Hoàn tác (tắt font; file giữ nguyên). */
 const autoFamily = (x: TaskDto): string | null => (x.groupKey?.startsWith('gf:') && x.titleArgs.auto && typeof x.titleArgs.family === 'string' ? x.titleArgs.family : null);
 
-function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, undoable }: { row: TaskRow; confirming: boolean; onAsk(): void; onCancel(): void; onKeep(): void; onUndo(family: string): void; undoable: ReadonlySet<string> }): React.JSX.Element {
+function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, onPause, undoable }: { row: TaskRow; confirming: boolean; onAsk(): void; onCancel(): void; onKeep(): void; onUndo(family: string): void; onPause(paused: boolean): void; undoable: ReadonlySet<string> }): React.JSX.Element {
   const first = row.tasks[0];
   const grouped = row.tasks.length > 1;
   const autoFam = row.finished && !grouped ? autoFamily(first) : null;
@@ -42,7 +42,8 @@ function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, undoable }: { r
   const doneAuto = autoFam !== null;
   const title = grouped ? t('task.group', { n: row.tasks.length }) : doneAuto ? t('on.job.fromGf', { family: autoFam }) : taskTitle(first);
   const frac = row.total && row.total > 0 ? Math.min(1, row.done / row.total) : null;
-  const text = row.finished ? t('task.done') : row.state === 'queued' && row.done === 0 ? t('task.queued') : row.total === null && row.done === 0 ? t('task.unknownTotal') : progressText({ done: row.done, total: row.total, unit: first.unit });
+  const paused = row.state === 'paused';
+  const text = row.finished ? t('task.done') : paused ? t('task.paused') : row.state === 'queued' && row.done === 0 ? t('task.queued') : row.total === null && row.done === 0 ? t('task.unknownTotal') : progressText({ done: row.done, total: row.total, unit: first.unit });
   const kindTip = first.trigger === 'watcher' ? t('task.watcherHint') : hasKey(`task.kindTip.${row.kind}`) ? t(`task.kindTip.${row.kind}` as I18nKey) : kindLabel(row.kind);
   const cancelLabel = grouped ? t('task.cancelAll') : t('task.cancel');
   return (
@@ -51,6 +52,9 @@ function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, undoable }: { r
       <span className="fa-task-name" title={title}>{grouped ? `${kindLabel(row.kind)} · ${title}` : title}</span>
       <span className="fa-task-num" data-testid="task-num">{text}</span>
       {undoFamily && <Tooltip label={t('on.job.fromGf.tip', { family: undoFamily })}><button type="button" className="fa-task-undo" data-testid="task-undo" aria-label={t('on.undo.tip', { family: undoFamily })} onClick={() => onUndo(undoFamily)}>{t('on.undo')}</button></Tooltip>}
+      {!row.finished && row.pausable && !confirming && row.state !== 'cancelling' && (
+        <Tooltip label={paused ? t('task.paused.tip') : t('task.pause')}><button type="button" className="fa-task-x" data-testid={paused ? 'task-resume' : 'task-pause'} aria-label={`${paused ? t('task.resume') : t('task.pause')}: ${title}`} onClick={() => onPause(paused)}><Icon name={paused ? 'play' : 'pause'} size={13} /></button></Tooltip>
+      )}
       {!row.finished && row.cancellable && !confirming && (
         row.state === 'cancelling'
           ? <span className="fa-task-cancelling">{t('task.cancelling')}</span>
@@ -112,7 +116,7 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   const popover = (
         <div ref={pop} id={id} className={`fa-taskpop${fixedAt ? ' fixed' : ''}`} style={fixedAt ?? undefined} role="dialog" aria-label={t('task.title')} data-testid="task-popover">
           <ul className="fa-task-list">
-            {rows.map(r => <Row key={r.key} row={r} onUndo={f => { void api.gfAutoUndo(f).then(() => { setUndoable(s => { const n = new Set(s); n.delete(f); return n; }); useOnlineStore.getState().bump(); }, () => undefined); }} undoable={undoable} confirming={confirming === r.key} onAsk={() => setConfirming(r.key)} onKeep={() => setConfirming(null)} onCancel={() => cancel(r)} />)}
+            {rows.map(r => <Row key={r.key} row={r} onPause={paused => { r.tasks.filter(x => x.pausable).forEach(x => { void (paused ? api.taskResume(x.id) : api.taskPause(x.id)).catch(() => undefined); }); }} onUndo={f => { void api.gfAutoUndo(f).then(() => { setUndoable(s => { const n = new Set(s); n.delete(f); return n; }); useOnlineStore.getState().bump(); }, () => undefined); }} undoable={undoable} confirming={confirming === r.key} onAsk={() => setConfirming(r.key)} onKeep={() => setConfirming(null)} onCancel={() => cancel(r)} />)}
           </ul>
         </div>
   );

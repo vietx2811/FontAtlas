@@ -36,7 +36,7 @@
 .fa-meta-card dt { font-size: var(--text-2xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .fa-meta-card dd { margin: 0; min-width: 0; font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
 .fa-meta-card dd.soft { color: var(--muted); font-size: var(--text-xs); }
-.fa-meta-card dd.mono { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: var(--text-2xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-meta-card dd.mono, .fa-meta-card dd.mono-lib { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: var(--text-2xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fa-meta-card .meta-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-top: 1px solid var(--border); font-size: var(--text-xs); color: var(--muted); }
 .fa-meta-card .meta-toggle:hover { color: var(--fg); }
 .fa-ctx { position: absolute; right: 8px; z-index: 30; padding: 4px; border-radius: 8px; background: var(--float); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,.18); }

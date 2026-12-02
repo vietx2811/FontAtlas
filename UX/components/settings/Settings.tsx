@@ -1,6 +1,6 @@
 import { defaultSample, isDefaultSample } from '../../i18n/sample';
 import { readSplashEnabled, writeSplashEnabled } from '../splash/splashState';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Api, OnboardingDto, ProblemDto, PreviewCacheInfoDto, ReplacedEntryDto, SettingsDto, SourceDto, VfPolicyDto } from '../../api';
 import { restoreReplaced } from '../activation/restoreReplaced';
 import { openPrivacySettings } from '../../privacy';
@@ -10,7 +10,6 @@ import { CloudDownloadControl } from '../sidebar/CloudDownload';
 import { NoteMark } from '../ui/noteMark';
 import { TermTip } from '../ui/terms';
 import { pushBusyOnly } from '../activation/busyNotice';
-import { OrganizedPanel } from '../library/OrganizedPanel';
 import { chooseLocale, t, useLocale, tn } from '../../i18n';
 import { useModelStore, useModelUi, type ModelStore } from '../../store/model';
 import { useUiStore } from '../../store/ui';
@@ -26,6 +25,8 @@ import { ModelDetails, ModelSpinner } from '../model/ModelFeedback';
 import { AutoActivation } from './AutoActivation';
 import { AiConnect, BetaChip } from './AiConnect';
 import { OnlineSettings } from './OnlineSettings';
+import { LibrarySettings } from './LibrarySettings';
+import { DataBackup } from './DataBackup';
 import { useOnlineStore } from '../../store/online';
 import { takeSettingsGroup } from './groupRequest';
 import { Icon, type IconName } from '../sidebar/icons';
@@ -152,14 +153,17 @@ function General({ api, s, patch }: { api: Api } & SubProps) {
 function Library({ api, s, patch }: { api: Api } & SubProps) {
   const [sources, setSources] = useState<SourceDto[]>([]);
   const [removing, setRemoving] = useState<SourceDto | null>(null);
-  const refresh = useCallback(async () => setSources(await api.listSources()), [api]);
+  // Library (kind 'library') không có trong danh sách nguồn người dùng quản lý: không rescan/gỡ/xếp ưu tiên ở đây (có mục Settings → Library riêng).
+  const [libSource, setLibSource] = useState<SourceDto[]>([]);
+  const refresh = useCallback(async () => { const all = await api.listSources(); setSources(all.filter(s => s.kind !== 'library')); setLibSource(all.filter(s => s.kind === 'library')); }, [api]);
   useEffect(() => { void refresh(); }, [refresh]);
+  const allSources = useMemo(() => [...libSource, ...sources], [libSource, sources]);
   const access = useScanStore(x => x.access);
   const cloud = useScanStore(x => x.cloud);
   const state = (x: SourceDto) => (x.id in access ? t('set.src.access') : !x.available ? t('set.src.unavail') : x.scanning ? t('set.src.scanning') : t('set.src.ready'));
   return (
     <>
-      <OrganizedPanel api={api} />
+      <LibrarySettings api={api} sources={allSources} onChanged={() => void refresh()} />
       <div className="fa-set-bar"><button type="button" onClick={() => useUiStore.getState().requestAddFolder()}>{t('set.src.add')}</button></div>
       <ul className="fa-set-sources">
         {sources.map(x => (
@@ -263,6 +267,8 @@ function Activation({ api, s, patch }: { api: Api } & SubProps) {
 
 function Data({ api }: { api: Api }) {
   const [backup, setBackup] = useState<string | null>(null);
+  // Sao lưu dữ liệu mới (danh sách + Khôi phục) khi backend có lệnh; chưa có thì giữ nút Sao lưu ngay cũ.
+  const [bkNew, setBkNew] = useState<boolean | null>(null);
   const [cache, setCache] = useState<PreviewCacheInfoDto | null>(null);
   const [problems, setProblems] = useState<ProblemDto[]>([]);
   const [ob, setOb] = useState<OnboardingDto | null>(null);
@@ -273,11 +279,12 @@ function Data({ api }: { api: Api }) {
   useEffect(() => { void load(); }, [load]);
   return (
     <>
-      <div className="fa-set-group"><span>{t('set.data.backup')}</span>
+      <DataBackup api={api} onProbe={setBkNew} />
+      {bkNew === false && <div className="fa-set-group"><span>{t('set.data.backup')}</span>
         <button type="button" onClick={async () => setBackup(await api.backupUserDb())}>{t('set.data.backupNow')}</button>
         {backup && <p className="fa-set-note" data-testid="backup-path">{backup}</p>}
         <p className="fa-set-note">{t('set.data.backupNote')}</p>
-      </div>
+      </div>}
       <div className="fa-set-group"><span>{t('set.data.cache')}</span>
         <p className="fa-set-note" data-testid="cache-info">{cache ? tn('set.data.cacheInfo', { mb: Math.round(cache.bytes / MB), n: cache.entries }) : '…'}</p>
         <button type="button" onClick={async () => { await api.clearPreviewCache(); await load(); }}>{t('set.data.clearCache')}</button>

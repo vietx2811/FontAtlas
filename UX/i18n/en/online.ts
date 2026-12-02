@@ -1,7 +1,7 @@
 import type { ONLINE_I18N } from '../online';
 
 export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
-  'on.group': 'Online Sources', 'on.local': 'Local Folders',
+  'on.group': 'Online Sources', 'on.local': 'Watched Folders',
   'on.gf': 'Google Fonts', 'on.adobe': 'Adobe Fonts',
   'on.gf.tip': 'The whole Google Fonts catalogue ({n} families). Activating a font downloads it first, then turns it on.',
   'on.adobe.tip': 'Fonts Creative Cloud has already activated on this Mac. View only: Font Atlas never activates or deactivates Adobe fonts.',
@@ -44,8 +44,7 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.err.busy': 'Busy (moving the folder or another task). Try again in a moment.', 'on.err.active': 'The font is active: turn it off before removing the download', 'on.err.bad_token': 'Cannot undo any more (the session has ended). The files are still in the Trash.', 'on.err.not_downloaded': 'This family has not been downloaded',
   'lib.err.move': 'Could not move the Library; all fonts stay where they were.',
   'lib.err.copy': 'Some fonts could not be copied into the Library; they still work from where they are.',
-  'on.err.moveDir': 'Could not move the download folder; the fonts stay in the old folder',
-  'on.set.folderError': 'Could not read the download folder, so it cannot be changed now. Try again later.', 'on.act.update.also': 'Update available: update',
+  'on.act.update.also': 'Update available: update',
   'on.err.offline': 'You are offline', 'on.err.disabled': 'Online sources are off', 'on.err.sha_mismatch': 'The downloaded file did not match its checksum and was discarded', 'on.err.not_in_catalog': 'That family is not in the catalogue', 'on.err.not_writable': 'That folder is not writable', 'on.err.io_failed': 'Could not write to the download folder', 'on.err.other': 'Online source error ({code})',
   'on.adobe.title': 'Adobe Fonts', 'on.adobe.managed': 'Managed by Adobe Creative Cloud',
   'on.adobe.managed.tip': 'Only Creative Cloud can activate or deactivate Adobe fonts. Font Atlas reads family names only; it never copies, moves, packages or embeds the files.',
@@ -55,12 +54,9 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.adobe.disabled': 'Adobe fonts are managed by Creative Cloud, so they cannot be activated or deactivated here.',
   'on.set.group': 'Online Sources', 'on.set.use': 'Use online sources',
   'on.set.use.note': 'Off: Font Atlas makes no network calls and Google Fonts is greyed out. On: it only talks to GitHub (and jsDelivr when GitHub is slow) for the catalogue and font files, and sends no user data.',
-  'on.set.dir': 'Folder for downloaded fonts', 'on.set.dir.change': 'Change…', 'on.set.dir.tip': 'Font Atlas’s own store; it is not listed under Local Folders. Move it to another disk if this Mac runs low on space.',
+  'on.set.dir': 'Folder for downloaded fonts', 'on.set.dir.tip': 'Font Atlas’s own store; it is not listed under Local Folders. Move it to another disk if this Mac runs low on space.',
   'on.set.stats': '{size} · {updates} with updates', 'on.set.catalog': 'Catalogue of {n} families · updated {date}',
   'on.set.saveError': 'Could not save. Kept the previous value.',
-  'on.dir.title': 'Change the download folder', 'on.dir.to': 'New folder', 'on.dir.pick': 'Choose folder…',
-  'on.dir.move': 'Move the downloaded fonts to the new folder', 'on.dir.keep': 'Do not move (fonts in the old folder stop being available)',
-  'on.dir.move.tip': 'Files are moved (not copied then deleted) and registered again. Active fonts stay active.',
-  'on.dir.ok': 'Change folder', 'on.dir.cancel': 'Cancel',
-  'on.dir.err.not_writable': 'That folder is not writable. Choose another one.',
+  
+  
 };
