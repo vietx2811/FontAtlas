@@ -5,6 +5,7 @@ import { createMockApi } from '../../../api/mock';
 import { useNoticeStore } from '../../../store/notices';
 import { hoverFinderDrop, useFinderDropStore } from '../../../store/finderDrop';
 import { importPathsIntoTarget } from '../importDrop';
+import { setLocale } from '../../../i18n';
 
 const last = () => useNoticeStore.getState().notices.at(-1)!;
 const settle = async () => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
@@ -39,6 +40,19 @@ describe('G8: nhập file từ Finder vào Dự án/Case', () => {
     vi.spyOn(api, 'importPathsInto').mockResolvedValueOnce({ added: [], alreadyThere: 0, skipped: [{ path: '/x/a', reason: 'cloud_not_downloaded' }], cancelled: false });
     await importPathsIntoTarget(api, ['/x/a'], { kind: 'col', id: col.id, name: 'Poster' });
     expect(last().kind).toBe('error'); expect(last().text).toMatch(/chưa tải về máy/);
+  });
+
+  it('font trong thư mục Adobe Fonts của Creative Cloud: lý do adobe_managed có chuỗi vi + en', async () => {
+    const api = createMockApi(); const col = await api.createCollection('Poster', null);
+    const res = { added: [], alreadyThere: 0, skipped: [{ path: '/Users/x/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/a', reason: 'adobe_managed' }, { path: '/b', reason: 'adobe_managed' }], cancelled: false };
+    vi.spyOn(api, 'importPathsInto').mockResolvedValueOnce(res);
+    await importPathsIntoTarget(api, ['/x'], { kind: 'col', id: col.id, name: 'Poster' });
+    expect(last().text).toContain('Bỏ qua: 2 do Creative Cloud quản lý (Adobe Fonts), không nhập.');
+    setLocale('en');
+    vi.spyOn(api, 'importPathsInto').mockResolvedValueOnce(res);
+    await importPathsIntoTarget(api, ['/x'], { kind: 'col', id: col.id, name: 'Poster' });
+    expect(last().text).toContain('Skipped: 2 managed by Creative Cloud (Adobe Fonts), not imported.');
+    setLocale('vi');
   });
 
   it('huỷ, đang bận, đích không còn', async () => {

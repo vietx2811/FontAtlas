@@ -91,7 +91,7 @@ export const EN_FACES: Record<keyof typeof FACES_I18N, string> = {
   'dnd.imp.sources': 'Adding sources for “{name}”…', 'dnd.imp.scan': 'Scanning to import into “{name}”: {done}/{total}', 'dnd.imp.adding': 'Adding to “{name}”: {n} new fonts', 'dnd.imp.cancel': 'Cancel',
   'dnd.imp.cancelled': 'Cancelled importing into “{name}”', 'dnd.imp.added': 'Imported {what} into “{name}”', 'dnd.imp.there': '({k} fonts were already there.)', 'dnd.imp.allThere': 'These fonts are already in “{name}”: nothing added.',
   'dnd.imp.none': 'No fonts to import into “{name}”.', 'dnd.imp.skipped': 'Skipped: {list}.', 'dnd.imp.skip': '{n} {why}', 'dnd.imp.undone': 'Undone: removed {what} from “{name}”',
-  'dnd.imp.why.not_font': 'not fonts', 'dnd.imp.why.cloud_not_downloaded': 'not downloaded yet (cloud drive)', 'dnd.imp.why.unreadable': 'unreadable', 'dnd.imp.why.missing': 'no longer on this Mac',
+  'dnd.imp.why.not_font': 'not fonts', 'dnd.imp.why.cloud_not_downloaded': 'not downloaded yet (cloud drive)', 'dnd.imp.why.unreadable': 'unreadable', 'dnd.imp.why.adobe_managed': 'managed by Creative Cloud (Adobe Fonts), not imported', 'dnd.imp.why.missing': 'no longer on this Mac',
   'dnd.imp.busy': 'Another import is running: try again when it finishes.', 'dnd.imp.gone': '“{name}” no longer exists.', 'dnd.imp.fail': 'Couldn’t import into “{name}”: {msg}', 'side.loose': 'Loose fonts',
   'dnd.addTo': 'Add to…', 'dnd.addTo.tip': 'Add the selected fonts to a project (same as dragging onto the sidebar)',
 };

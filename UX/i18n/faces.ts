@@ -90,7 +90,7 @@ export const FACES_I18N = {
   'dnd.imp.sources': 'Đang thêm nguồn cho «{name}»…', 'dnd.imp.scan': 'Đang quét để nhập vào «{name}»: {done}/{total}', 'dnd.imp.adding': 'Đang thêm vào «{name}»: {n} font mới', 'dnd.imp.cancel': 'Huỷ',
   'dnd.imp.cancelled': 'Đã huỷ nhập vào «{name}»', 'dnd.imp.added': 'Đã nhập {what} vào «{name}»', 'dnd.imp.there': '({k} font đã có sẵn.)', 'dnd.imp.allThere': 'Các font này đã có trong «{name}»: không thêm gì.',
   'dnd.imp.none': 'Không có font nào để nhập vào «{name}».', 'dnd.imp.skipped': 'Bỏ qua: {list}.', 'dnd.imp.skip': '{n} {why}', 'dnd.imp.undone': 'Đã hoàn tác: gỡ {what} khỏi «{name}»',
-  'dnd.imp.why.not_font': 'không phải font', 'dnd.imp.why.cloud_not_downloaded': 'chưa tải về máy (ổ cloud)', 'dnd.imp.why.unreadable': 'không đọc được', 'dnd.imp.why.missing': 'không còn trên máy',
+  'dnd.imp.why.not_font': 'không phải font', 'dnd.imp.why.cloud_not_downloaded': 'chưa tải về máy (ổ cloud)', 'dnd.imp.why.unreadable': 'không đọc được', 'dnd.imp.why.missing': 'không còn trên máy', 'dnd.imp.why.adobe_managed': 'do Creative Cloud quản lý (Adobe Fonts), không nhập',
   'dnd.imp.busy': 'Đang nhập một lượt khác: thử lại khi nó xong.', 'dnd.imp.gone': '«{name}» không còn nữa.', 'dnd.imp.fail': 'Không nhập được vào «{name}»: {msg}', 'side.loose': 'Font lẻ',
   'dnd.addTo': 'Thêm vào…', 'dnd.addTo.tip': 'Thêm font đang chọn vào dự án (như kéo thả vào thanh bên)',
 } as const;
