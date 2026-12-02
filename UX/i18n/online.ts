@@ -58,6 +58,6 @@ export const ONLINE_I18N = {
   'on.dir.title': 'Đổi thư mục lưu font tải về', 'on.dir.to': 'Thư mục mới', 'on.dir.pick': 'Chọn thư mục…',
   'on.dir.move': 'Chuyển các font đã tải sang thư mục mới', 'on.dir.keep': 'Không chuyển (font đã tải ở thư mục cũ sẽ không còn dùng được)',
   'on.dir.move.tip': 'Chuyển file (không chép rồi xoá) rồi đăng ký lại. Font đang bật vẫn bật.',
-  'on.dir.ok': 'Đổi thư mục', 'on.dir.cancel': 'Huỷ', 'on.job.moveDir': 'Chuyển thư mục font tải về',
+  'on.dir.ok': 'Đổi thư mục', 'on.dir.cancel': 'Huỷ',
   'on.dir.err.not_writable': 'Thư mục này không ghi được. Chọn thư mục khác.',
 } as const;

@@ -73,7 +73,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   /** Việc nền giả có `total` bước; `titleArgs.auto` đánh dấu tải tự động (file thiết kế cần). */
   function task(key: string, titleKey: string, titleArgs: Record<string, string | number>, total: number, groupKey: string | undefined, end: () => void, failKey?: string): string {
     const id = `${key}-${++jobSeq}`;
-    const base = { id, kind: (key === 'gf' ? 'onlineDownload' : 'other') as TaskDto['kind'], trigger: 'user' as const, titleKey, titleArgs, total, unit: 'items' as const, cancellable: true, ...(groupKey ? { groupKey } : {}), startedAt: Date.now() };
+    const base = { id, kind: 'onlineDownload' as TaskDto['kind'], trigger: 'user' as const, titleKey, titleArgs, total, unit: 'items' as const, cancellable: true, ...(groupKey ? { groupKey } : {}), startedAt: Date.now() };
     upsert({ ...base, rev: ++rev, done: 0, state: 'queued' });
     let done = 0;
     const step = o.stepMs ?? 120;
@@ -122,6 +122,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
     async gfDeactivate(family: string) { const f = byName.get(family); if (f && f.state === 'active') f.state = 'downloaded'; },
     async gfRemoveDownload(family: string) {
       const f = byName.get(family); if (!f || f.state === 'notDownloaded') throw new CmdError('not_in_catalog', family);
+      if (f.state === 'active') throw new CmdError('active', family);
       const token = `undo-${family}`; trash.set(token, f.state); f.state = 'notDownloaded';
       return { trashed: f.styleCount, undoToken: token };
     },
@@ -134,7 +135,8 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
     async gfManagedFolderChange(newPath: string, move: boolean) {
       need();
       if (o.dirReadOnly) throw new CmdError('not_writable', 'not writable');
-      return task('gfdir', 'on.job.moveDir', { n: move ? downloaded().length : 0 }, Math.max(1, move ? downloaded().length : 1), undefined, () => { folder = { ...folder, path: newPath }; });
+      if (newPath === folder.path) return '';
+      return task('gfdir', 'task.gfMove', {}, Math.max(1, move ? downloaded().length : 1), 'gf:folder', () => { folder = { ...folder, path: newPath }; });
     },
     async adobeFamilies() { return o.adobe ?? [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }, { postScriptName: 'AcuminPro-Bold', style: 'Bold' }] }, { family: 'Proxima Nova', styles: [{ postScriptName: 'ProximaNova-Regular', style: 'Regular' }] }]; },
     async taskList() { return { rev, tasks: [...live.values()] }; },

@@ -54,6 +54,6 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.dir.title': 'Change the download folder', 'on.dir.to': 'New folder', 'on.dir.pick': 'Choose folder…',
   'on.dir.move': 'Move the downloaded fonts to the new folder', 'on.dir.keep': 'Do not move (fonts in the old folder stop being available)',
   'on.dir.move.tip': 'Files are moved (not copied then deleted) and registered again. Active fonts stay active.',
-  'on.dir.ok': 'Change folder', 'on.dir.cancel': 'Cancel', 'on.job.moveDir': 'Move the download folder',
+  'on.dir.ok': 'Change folder', 'on.dir.cancel': 'Cancel',
   'on.dir.err.not_writable': 'That folder is not writable. Choose another one.',
 };

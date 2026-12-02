@@ -32,7 +32,7 @@ export function createPreviewStore(opts: { max?: number; load?: Loader } = {}) {
       // Mới được yêu cầu = đang hiện: làm trước (LIFO), họ đã cuộn qua nằm lại cuối.
       const { family, api } = waiting.pop()!;
       running.add(family); peak = Math.max(peak, running.size);
-      api.gfPreviewFetch([family]).then(r => load(family, r[0]!.url)).then(() => done(family, 'ready'), () => done(family, 'failed'));
+      api.gfPreviewFetch([family]).then(r => { if (!r[0]?.url) throw new Error('no preview'); return load(family, r[0].url); }).then(() => done(family, 'ready'), () => done(family, 'failed'));
     }
   }
   return {

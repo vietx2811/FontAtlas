@@ -161,6 +161,15 @@ describe('Thanh bên: Nguồn trực tuyến / Thư mục máy', () => {
     expect(await tipOf(screen.getByRole('button', { name: /^Google Fonts/ }))).toContain('Nguồn trực tuyến đang tắt');
   });
 
+  it('mở app hỏi danh mục mới đúng một lần (refresh(false)); ngoại tuyến thì bỏ qua êm', async () => {
+    const api = createMockApi({ online: { offline: true } });
+    const spy = vi.spyOn(api, 'gfCatalogRefresh');
+    render(<Sidebar api={api} />);
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(false));
+    await screen.findByRole('button', { name: /^Google Fonts/ });
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('bản chạy chưa có lệnh Nguồn trực tuyến: ẩn nhóm, "Nguồn" như cũ', async () => {
     const api = createMockApi();
     vi.spyOn(api, 'gfCatalogStatus').mockRejectedValue(Object.assign(new Error('x'), { code: 'unsupported' }));

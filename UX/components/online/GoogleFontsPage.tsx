@@ -34,6 +34,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const tasks = useTaskHubStore(s => s.tasks);
   const previews = gfPreview.useStore(s => s.state);
   const push = useNoticeStore(s => s.push);
+  useEffect(() => { void useOnlineStore.getState().refresh(api); }, [api]); // vào Online Sources: hỏi danh mục mới (BE giới hạn một lần/ngày)
 
   const [search, setSearch] = useState('');
   const [cats, setCats] = useState<GfCategoryDto[]>([]);
@@ -90,7 +91,8 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const confirmRemove = () => {
     const f = removing; if (!f) return;
     setRemoving(null);
-    void api.gfRemoveDownload(f.family).then(r => {
+    // BE từ chối gỡ họ đang bật (lỗi `active`): tắt trước, đúng như hộp xác nhận đã nói.
+    void (f.state === 'active' ? api.gfDeactivate(f.family) : Promise.resolve()).then(() => api.gfRemoveDownload(f.family)).then(r => {
       useOnlineStore.getState().bump();
       push({ kind: 'info', key: `gf-rm:${f.family}`, text: t('on.rm.done', { family: f.family }), action: { label: t('on.undo'), run: () => { void api.gfUndoRemove(r.undoToken).then(() => useOnlineStore.getState().bump(), fail); } } });
     }, fail);

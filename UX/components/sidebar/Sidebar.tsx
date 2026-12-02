@@ -92,6 +92,8 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const onlineRev = useOnlineStore(s => s.rev);
   const onlineUpdates = useOnlineStore(s => s.updates);
   useEffect(() => { void useOnlineStore.getState().load(api); }, [api, onlineRev]);
+  // Mở app: hỏi danh mục mới một lần (BE không làm lúc boot). Sau lần load đầu mới biết nhóm có được hỗ trợ/bật không.
+  useEffect(() => { void useOnlineStore.getState().load(api).then(() => useOnlineStore.getState().refresh(api)); }, [api]);
 
   const [sources, setSources] = useState<SourceDto[]>([]);
   const [cols, setCols] = useState<CollectionDto[]>([]);

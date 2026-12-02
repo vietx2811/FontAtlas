@@ -439,25 +439,39 @@ describe('subscribe: tên subscriber cố định theo nơi gọi', () => {
 });
 
 
-describe('Online Sources (M3a: lệnh đã nối thật)', () => {
-  const fam = { family: 'Be Vietnam Pro', category: 'SANS_SERIF', designers: ['X'], license: 'OFL', axes: [{ tag: 'wght', min: 100, max: 900 }], subsets: ['latin'], vietnamese: true, styleCount: 9, state: 'notDownloaded', localCopy: false, localFaces: [] };
-  it('gf_catalog_status: giây → ms, công tắc từ BE', async () => {
-    reply = () => ({ available: true, repoCommit: 'abc', fetchedAt: 1764662400, familyCount: 1900, enabled: true });
-    const s = await createTauriApi().gfCatalogStatus();
-    expect(last().cmd).toBe('gf_catalog_status');
-    expect(s).toMatchObject({ available: true, fetchedAt: 1764662400000, familyCount: 1900, enabled: true, offline: false });
+describe('Online Sources (gf_* / adobe_*)', () => {
+  const fam = { family: 'Be Vietnam Pro', category: 'sans-serif', designers: ['X'], license: 'OFL', axes: ['wght'], subsets: ['latin', 'vietnamese'], styleCount: 9, state: 'notDownloaded', localCopy: false, localFaces: [] };
+  it('gf_catalog_status và gf_catalog_refresh đi thẳng', async () => {
+    reply = () => ({ available: true, repoCommit: 'abc', fetchedAt: 1764662400000, familyCount: 1900, offline: true, enabled: true });
+    expect(await createTauriApi().gfCatalogStatus()).toMatchObject({ fetchedAt: 1764662400000, offline: true, enabled: true });
+    await createTauriApi().gfCatalogRefresh(false);
+    expect(last()).toEqual({ cmd: 'gf_catalog_refresh', args: { force: false } });
   });
-  it('gf_catalog_search: dịch truy vấn (text, SANS_SERIF) và đọc lại item (trục → tag, vietnamese → subsets)', async () => {
+  it('gf_catalog_search điền mặc định cho DTO truy vấn (mảng rỗng, null) và giữ mảng category/state + sort', async () => {
     reply = () => ({ total: 1, items: [fam] });
-    const r = await createTauriApi().gfCatalogSearch({ query: 'be', category: ['sans-serif', 'serif'], axes: ['wght'], vietnamese: true, state: ['active'], offset: 0, limit: 120 });
-    expect(last()).toEqual({ cmd: 'gf_catalog_search', args: { query: { text: 'be', category: 'SANS_SERIF', license: null, subsets: [], vietnamese: true, axes: ['wght'], state: 'active', offset: 0, limit: 120 } } });
-    expect(r.items[0]).toMatchObject({ family: 'Be Vietnam Pro', category: 'sans-serif', axes: ['wght'], styleCount: 9, localCopy: false });
-    expect(r.items[0]!.subsets).toContain('vietnamese');
+    const r = await createTauriApi().gfCatalogSearch({ query: 'be', category: ['sans-serif', 'serif'], state: ['active'], sort: 'dateAdded', offset: 0, limit: 120 });
+    expect(last()).toEqual({ cmd: 'gf_catalog_search', args: { query: { query: 'be', category: ['sans-serif', 'serif'], subsets: [], vietnamese: false, axes: [], license: null, state: ['active'], sort: 'dateAdded', offset: 0, limit: 120 } } });
+    expect(r.items[0]).toMatchObject({ family: 'Be Vietnam Pro', styleCount: 9 });
   });
-  it('gf_download trả taskId; lệnh M3b chưa có thì ném unsupported', async () => {
-    reply = () => ({ taskId: 't-1' });
-    expect(await createTauriApi().gfDownload('Lato', true)).toBe('t-1');
-    expect(last()).toEqual({ cmd: 'gf_download', args: { family: 'Lato' } });
-    await expect(createTauriApi().gfRemoveDownload('Lato')).rejects.toMatchObject({ code: 'unsupported' });
+  it('xem trước: tên file → URL fontatlas-font; rỗng giữ rỗng', async () => {
+    reply = () => [{ family: 'A', url: 'abc_0.font' }, { family: 'B', url: '' }];
+    expect(await createTauriApi().gfPreviewFetch(['A', 'B'])).toEqual([{ family: 'A', url: 'fontatlas-font://localhost/abc_0.font' }, { family: 'B', url: '' }]);
+    expect(last()).toEqual({ cmd: 'gf_preview_fetch', args: { families: ['A', 'B'] } });
+  });
+  it('tải/gỡ/hoàn tác/cập nhật/đổi thư mục/tắt/Adobe gọi đúng lệnh và tham số', async () => {
+    const api = createTauriApi();
+    reply = () => 't-1';
+    expect(await api.gfDownload('Lato', true)).toBe('t-1');
+    expect(last()).toEqual({ cmd: 'gf_download', args: { family: 'Lato', activate: true, auto: null } });
+    await api.gfDownload('Lato', true, true);
+    expect(last().args).toEqual({ family: 'Lato', activate: true, auto: true });
+    await api.gfUpdate('Lato'); expect(last()).toEqual({ cmd: 'gf_update', args: { family: 'Lato' } });
+    await api.gfManagedFolderChange('/Volumes/X', true); expect(last()).toEqual({ cmd: 'gf_managed_folder_change', args: { newPath: '/Volumes/X', moveExisting: true } });
+    reply = () => ({ trashed: 2, undoToken: 'u' });
+    expect((await api.gfRemoveDownload('Lato')).undoToken).toBe('u');
+    await api.gfUndoRemove('u'); expect(last()).toEqual({ cmd: 'gf_undo_remove', args: { undoToken: 'u' } });
+    await api.gfDeactivate('Lato'); expect(last()).toEqual({ cmd: 'gf_deactivate', args: { family: 'Lato' } });
+    reply = () => [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }] }];
+    expect((await api.adobeFamilies())[0]!.styles).toHaveLength(1); expect(last().cmd).toBe('adobe_fonts_list');
   });
 });
