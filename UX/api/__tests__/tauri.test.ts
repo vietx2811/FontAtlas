@@ -438,3 +438,26 @@ describe('subscribe: tên subscriber cố định theo nơi gọi', () => {
   });
 });
 
+
+describe('Online Sources (M3a: lệnh đã nối thật)', () => {
+  const fam = { family: 'Be Vietnam Pro', category: 'SANS_SERIF', designers: ['X'], license: 'OFL', axes: [{ tag: 'wght', min: 100, max: 900 }], subsets: ['latin'], vietnamese: true, styleCount: 9, state: 'notDownloaded', localCopy: false, localFaces: [] };
+  it('gf_catalog_status: giây → ms, công tắc từ BE', async () => {
+    reply = () => ({ available: true, repoCommit: 'abc', fetchedAt: 1764662400, familyCount: 1900, enabled: true });
+    const s = await createTauriApi().gfCatalogStatus();
+    expect(last().cmd).toBe('gf_catalog_status');
+    expect(s).toMatchObject({ available: true, fetchedAt: 1764662400000, familyCount: 1900, enabled: true, offline: false });
+  });
+  it('gf_catalog_search: dịch truy vấn (text, SANS_SERIF) và đọc lại item (trục → tag, vietnamese → subsets)', async () => {
+    reply = () => ({ total: 1, items: [fam] });
+    const r = await createTauriApi().gfCatalogSearch({ query: 'be', category: ['sans-serif', 'serif'], axes: ['wght'], vietnamese: true, state: ['active'], offset: 0, limit: 120 });
+    expect(last()).toEqual({ cmd: 'gf_catalog_search', args: { query: { text: 'be', category: 'SANS_SERIF', license: null, subsets: [], vietnamese: true, axes: ['wght'], state: 'active', offset: 0, limit: 120 } } });
+    expect(r.items[0]).toMatchObject({ family: 'Be Vietnam Pro', category: 'sans-serif', axes: ['wght'], styleCount: 9, localCopy: false });
+    expect(r.items[0]!.subsets).toContain('vietnamese');
+  });
+  it('gf_download trả taskId; lệnh M3b chưa có thì ném unsupported', async () => {
+    reply = () => ({ taskId: 't-1' });
+    expect(await createTauriApi().gfDownload('Lato', true)).toBe('t-1');
+    expect(last()).toEqual({ cmd: 'gf_download', args: { family: 'Lato' } });
+    await expect(createTauriApi().gfRemoveDownload('Lato')).rejects.toMatchObject({ code: 'unsupported' });
+  });
+});

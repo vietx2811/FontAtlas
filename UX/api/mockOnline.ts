@@ -73,7 +73,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
   /** Việc nền giả có `total` bước; `titleArgs.auto` đánh dấu tải tự động (file thiết kế cần). */
   function task(key: string, titleKey: string, titleArgs: Record<string, string | number>, total: number, groupKey: string | undefined, end: () => void, failKey?: string): string {
     const id = `${key}-${++jobSeq}`;
-    const base = { id, kind: 'other' as const, trigger: 'user' as const, titleKey, titleArgs, total, unit: 'items' as const, cancellable: true, ...(groupKey ? { groupKey } : {}), startedAt: Date.now() };
+    const base = { id, kind: (key === 'gf' ? 'onlineDownload' : 'other') as TaskDto['kind'], trigger: 'user' as const, titleKey, titleArgs, total, unit: 'items' as const, cancellable: true, ...(groupKey ? { groupKey } : {}), startedAt: Date.now() };
     upsert({ ...base, rev: ++rev, done: 0, state: 'queued' });
     let done = 0;
     const step = o.stepMs ?? 120;
@@ -92,7 +92,7 @@ export function createMockOnline(o: MockOnlineOptions = {}) {
     const f = byName.get(family);
     if (!f) throw new CmdError('not_in_catalog', family);
     const fail = failOnce === family || o.shaMismatch === family; if (failOnce === family) failOnce = undefined;
-    return task('gf', kind === 'update' ? 'on.job.update' : 'on.job.download', auto ? { family, auto: 1 } : { family }, f.styleCount, `gf:${family}`,
+    return task('gf', kind === 'update' ? 'on.job.update' : 'task.gfDownload', auto ? { family, auto: 1 } : { family }, f.styleCount, `gf:${family}`,
       () => { f.state = activate ? 'active' : 'downloaded'; folder = { ...folder, sizeBytes: folder.sizeBytes + f.styleCount * 180_000 }; }, fail ? 'on.err.download' : undefined);
   }
 

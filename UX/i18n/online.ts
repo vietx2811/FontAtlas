@@ -37,7 +37,7 @@ export const ONLINE_I18N = {
   'on.rm.title': 'Gỡ bản tải của {family}?', 'on.rm.body': 'File chuyển vào Thùng rác, hoàn tác được. Font đang bật sẽ tắt. Họ vẫn còn trong danh mục để tải lại.',
   'on.rm.ok': 'Gỡ bản tải', 'on.rm.cancel': 'Giữ lại',
   'on.rm.done': 'Đã gỡ bản tải của {family}', 'on.undo': 'Hoàn tác', 'on.undo.tip': 'Hoàn tác: {family}',
-  'on.job.download': 'Tải {family}', 'on.job.update': 'Cập nhật {family}',
+  'on.job.update': 'Cập nhật {family}',
   'on.job.fromGf': 'Đã tải từ Google Fonts: {family}', 'on.job.fromGf.tip': 'Font Atlas tải và bật {family} vì file thiết kế cần. Hoàn tác để tắt (file đã tải vẫn giữ).',
   'on.job.updates': 'Google Fonts có bản mới cho {n} font đã tải',
   'on.err.download': 'Không tải được font về', 'on.err.download.tip': 'Mạng đứt hoặc file tải về không khớp mã kiểm (sha256) nên bị bỏ. Thử lại sau.',

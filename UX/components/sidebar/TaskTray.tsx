@@ -32,7 +32,7 @@ export function progressText(x: { done: number; total: number | null; unit: Task
 }
 
 /** Việc tự tải font Google Fonts (file thiết kế cần): xong thì dòng đổi thành "Đã tải từ Google Fonts" kèm Hoàn tác (tắt font; file giữ nguyên). */
-const autoFamily = (x: TaskDto): string | null => (x.groupKey?.startsWith('gf:') && x.titleArgs.auto ? x.groupKey.slice(3) : null);
+const autoFamily = (x: TaskDto): string | null => (x.groupKey?.startsWith('gf:') && x.titleArgs.auto && typeof x.titleArgs.family === 'string' ? x.titleArgs.family : null);
 
 function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo }: { row: TaskRow; confirming: boolean; onAsk(): void; onCancel(): void; onKeep(): void; onUndo(family: string): void }): React.JSX.Element {
   const first = row.tasks[0];

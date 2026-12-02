@@ -35,7 +35,7 @@ export const ONLINE_EN: Record<keyof typeof ONLINE_I18N, string> = {
   'on.rm.title': 'Remove the download of {family}?', 'on.rm.body': 'Files go to the Trash and can be undone. An active font is turned off. The family stays in the catalogue to download again.',
   'on.rm.ok': 'Remove download', 'on.rm.cancel': 'Keep',
   'on.rm.done': 'Removed the download of {family}', 'on.undo': 'Undo', 'on.undo.tip': 'Undo: {family}',
-  'on.job.download': 'Download {family}', 'on.job.update': 'Update {family}',
+  'on.job.update': 'Update {family}',
   'on.job.fromGf': 'Downloaded from Google Fonts: {family}', 'on.job.fromGf.tip': 'Font Atlas downloaded and activated {family} because your design file needs it. Undo turns it off (downloaded files stay).',
   'on.job.updates': 'Google Fonts has newer versions for {n} downloaded fonts',
   'on.err.download': 'Could not download the font', 'on.err.download.tip': 'The network dropped, or the file did not match its checksum (sha256) and was discarded. Try again later.',

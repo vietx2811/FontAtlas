@@ -8,6 +8,8 @@ import { parseFacePage, type FaceQuery } from '../features/library-grid/types';
 import type { Api } from './index';
 import type { TaskEvent } from './taskTypes';
 import { CmdError, type SimilarQuery, type Unsubscribe } from './types';
+import type { GfCatalogStatusDto as GfCatalogStatusWire, GfFamilyDto as GfFamilyWire } from '../bindings';
+import type { GfCategoryDto, GfCatalogStatusDto, GfFamilyDto } from './onlineTypes';
 import { t, getLocale, hasKey } from '../i18n';
 
 /** Đọc Blob thành ArrayBuffer (jsdom và WebView cũ chưa có Blob.arrayBuffer: dùng FileReader). */
@@ -256,6 +258,7 @@ export function createTauriApi(): Api {
     aiConnectApply: token => call('ai_connect_apply', { token }),
     // Online Sources: 02 chưa chốt command → ném 'unsupported' (giao diện ẩn nhóm Nguồn trực tuyến). Thay bằng call(...) khi có.
     ...onlinePending(),
+    ...onlineReal(),
     autoStatus: () => call('auto_status'),
     autoSetEnabled: on => call('auto_set_enabled', { on }),
     autoInstall: target => call('auto_install', { target }),
@@ -295,7 +298,39 @@ export function createTauriApi(): Api {
 }
 
 /** Tạm thời: bản chạy thật chưa có lệnh Online Sources (02 đã đề xuất gf_*; nối call('gf_...') khi lệnh vào bindings). */
-function onlinePending(): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfManagedFolderChange' | 'gfDeactivate' | 'adobeFamilies'> {
+function onlinePending(): Pick<Api, 'gfPreviewFetch' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfManagedFolderChange' | 'gfDeactivate' | 'adobeFamilies'> {
   const no = (): Promise<never> => Promise.reject(new CmdError('unsupported', 'online sources unsupported'));
-  return { gfCatalogStatus: no, gfCatalogRefresh: no, gfCatalogSearch: no, gfFamilyDetail: no, gfPreviewFetch: no, gfDownload: no, gfRemoveDownload: no, gfUndoRemove: no, gfUpdatesList: no, gfUpdate: no, gfManagedFolder: no, gfManagedFolderChange: no, gfDeactivate: no, adobeFamilies: no };
+  return { gfPreviewFetch: no, gfRemoveDownload: no, gfUndoRemove: no, gfUpdatesList: no, gfUpdate: no, gfManagedFolder: no, gfManagedFolderChange: no, gfDeactivate: no, adobeFamilies: no };
+}
+
+const CAT_WIRE: Record<GfCategoryDto, string> = { 'sans-serif': 'SANS_SERIF', serif: 'SERIF', display: 'DISPLAY', handwriting: 'HANDWRITING', monospace: 'MONOSPACE' };
+const catFromWire = (c: string): GfCategoryDto => (Object.entries(CAT_WIRE).find(([, w]) => w === c)?.[0] as GfCategoryDto | undefined) ?? 'display';
+const familyFromWire = (f: GfFamilyWire): GfFamilyDto => ({
+  family: f.family, category: catFromWire(f.category), designers: f.designers, license: f.license, axes: f.axes.map(a => a.tag),
+  subsets: f.vietnamese && !f.subsets.includes('vietnamese') ? [...f.subsets, 'vietnamese'] : f.subsets, styleCount: f.styleCount, state: f.state, localCopy: f.localCopy,
+});
+
+/** Lệnh Online Sources đã có ở 02 (M3a): trạng thái, làm mới, tìm, chi tiết, tải. Phần còn lại (xem trước, gỡ/hoàn tác, cập nhật, thư mục, Adobe, bật/tắt họ,
+ *  mảng category/state, sort) chờ M3b: giữ `onlinePending`. Tới lúc đó lọc nhiều Class/trạng thái chỉ gửi giá trị đầu và sắp xếp chưa có tác dụng. */
+function onlineReal(): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfDownload'> {
+  const status = (d: GfCatalogStatusWire): GfCatalogStatusDto => ({ available: d.available, repoCommit: d.repoCommit, fetchedAt: d.fetchedAt === null ? null : d.fetchedAt * 1000, familyCount: d.familyCount, offline: false, enabled: d.enabled });
+  return {
+    gfCatalogStatus: () => call('gf_catalog_status').then(status),
+    gfCatalogRefresh: force => call('gf_catalog_refresh', { force }).then(status),
+    gfCatalogSearch: async q => {
+      const r = await call('gf_catalog_search', { query: {
+        text: q.query ?? null, category: q.category?.[0] ? CAT_WIRE[q.category[0]] : null, license: q.license ?? null, subsets: q.subsets ?? [],
+        vietnamese: q.vietnamese ?? false, axes: q.axes ?? [], state: q.state?.[0] ?? null, offset: q.offset, limit: q.limit,
+      } });
+      return { total: r.total, items: r.items.map(familyFromWire) };
+    },
+    gfFamilyDetail: async family => {
+      const d = await call('gf_family_detail', { family });
+      return {
+        family, styles: d.styles.map(s => ({ name: s.style, weight: s.weight, italic: /italic/i.test(s.style) })),
+        provenance: d.downloadedCommit ? { repoCommit: d.downloadedCommit, url: '', sha256: '', date: 0 } : null,
+      };
+    },
+    gfDownload: async family => (await call('gf_download', { family })).taskId,
+  };
 }

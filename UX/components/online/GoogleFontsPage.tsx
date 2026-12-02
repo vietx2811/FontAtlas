@@ -72,7 +72,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
 
   const jobOf = useMemo(() => {
     const m = new Map<string, (typeof tasks)[string]>();
-    for (const x of shownTasks({ rev: 0, tasks, done: {} })) if (x.groupKey?.startsWith('gf:')) m.set(x.groupKey.slice(3), x);
+    for (const x of shownTasks({ rev: 0, tasks, done: {} })) if (x.groupKey?.startsWith('gf:') && typeof x.titleArgs.family === 'string') m.set(x.titleArgs.family, x);
     return m;
   }, [tasks]);
 

@@ -179,7 +179,7 @@ describe('Khay Tác vụ', () => {
     render(<TaskTray api={api} store={hub} />);
     await api.gfDownload('Open Sans', true);
     fireEvent.click(await screen.findByTestId('task-button'));
-    await waitFor(() => expect(screen.getByTestId('task-row').textContent).toContain('Tải Open Sans'));
+    await waitFor(() => expect(screen.getByTestId('task-row').textContent).toContain('Tải «Open Sans» từ Google Fonts'));
     await waitFor(() => expect(screen.getByTestId('task-num').textContent).toMatch(/^\d+\/2$/));
     stop();
     void useTaskHubStore;

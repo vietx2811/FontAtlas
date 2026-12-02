@@ -30,7 +30,7 @@ describe('mock Online Sources (hợp đồng 02: gf_*)', () => {
     const id = await api.gfDownload('Open Sans', true);
     expect(id).toMatch(/^gf-/);
     await wait(150);
-    expect(ev.some(e => e.type === 'upsert' && e.task.titleKey === 'on.job.download' && e.task.groupKey === 'gf:Open Sans')).toBe(true);
+    expect(ev.some(e => e.type === 'upsert' && e.task.titleKey === 'task.gfDownload' && e.task.groupKey === 'gf:Open Sans')).toBe(true);
     expect(ev.at(-1)).toMatchObject({ type: 'removed', outcome: 'done' });
     expect((await find(api, 'Open Sans'))?.state).toBe('active');
   });
