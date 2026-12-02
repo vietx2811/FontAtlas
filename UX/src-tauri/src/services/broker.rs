@@ -17,11 +17,23 @@ impl AppBackend {
     }
 }
 
-struct ViaApi<'a>(&'a AppState);
+struct ViaApi<'a>(&'a Arc<AppState>);
 
 impl AutoActivator for ViaApi<'_> {
     fn activate_auto(&self, store: &Mutex<Store>, keys: &[FaceKey], app: AutoApp) -> Result<ActivationReport, ActivationError> {
-        self.0.activation.activate_auto(store, keys, app)
+        self.0.library_copy.note_activity();
+        let r = self.0.activation.activate_auto(store, keys, app)?;
+        // quy tắc ghim: font plugin tự bật cũng được chép vào Thư viện ở nền (không chờ, lỗi bỏ qua)
+        let hashes: Vec<[u8; 32]> = r
+            .results
+            .iter()
+            .filter(|x| matches!(x.outcome, fontatlas_activate::FileOutcome::Activated | fontatlas_activate::FileOutcome::AlreadyActive))
+            .filter_map(|x| blake3::Hash::from_hex(&x.hash_hex).ok().map(|h| *h.as_bytes()))
+            .collect();
+        if !hashes.is_empty() {
+            let _ = crate::services::library_copy::queue(self.0, &hashes, true);
+        }
+        Ok(r)
     }
 }
 

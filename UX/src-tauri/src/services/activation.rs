@@ -388,6 +388,21 @@ fn finish(state: &AppState, r: ActivationReport) -> ActivationReportDto {
     ActivationReportDto::from(&r)
 }
 
+/// Quy tắc ghim: font vừa được bật (hoặc đã bật sẵn) mà chưa có bản trong Thư viện → xếp hàng chép ở nền.
+/// Không chờ, idempotent, lỗi bỏ qua (việc bật đã xong); Adobe không bao giờ tới đây (không `Activated`).
+pub fn queue_library_copies(state: &std::sync::Arc<AppState>, r: &ActivationReportDto) {
+    use crate::dto::activation::FileOutcomeDto as O;
+    let hashes: Vec<[u8; 32]> = r
+        .results
+        .iter()
+        .filter(|x| matches!(x.outcome, O::Activated | O::AlreadyActive))
+        .filter_map(|x| blake3::Hash::from_hex(&x.hash_hex).ok().map(|h| *h.as_bytes()))
+        .collect();
+    if !hashes.is_empty() {
+        let _ = crate::services::library_copy::queue(state, &hashes, true);
+    }
+}
+
 fn policy(proceed: bool) -> ConflictPolicy {
     if proceed { ConflictPolicy::Proceed } else { ConflictPolicy::Ask }
 }
