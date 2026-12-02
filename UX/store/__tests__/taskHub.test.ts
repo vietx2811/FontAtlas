@@ -4,6 +4,7 @@ import type { TaskDto, TaskEvent } from '../../api/taskTypes';
 import { hasKey } from '../../i18n';
 import { buildRows, taskTitle, createTaskHubStore, DONE_LINGER_MS, shownTasks, startTaskHub, summarize } from '../taskHub';
 import { createNoticeStore } from '../notices';
+import { useUiStore } from '../ui';
 
 const task = (id: string, o: Partial<TaskDto> = {}): TaskDto => ({
   id, rev: 1, kind: 'scan', trigger: 'user', titleKey: 'task.kind.scan', titleArgs: {}, done: 0, total: 10, unit: 'items', state: 'running', cancellable: true, startedAt: 1, ...o,
@@ -47,6 +48,20 @@ describe('taskHub store', () => {
     await p;
     expect(store.getState().tasks.a.done).toBe(2);
     expect(store.getState().tasks.b).toBeDefined();
+  });
+
+  it('việc libraryCopy/libraryMove xong → bump libraryRev (thanh bên nạp lại số "chưa vào Library"); việc khác hoặc huỷ thì không', async () => {
+    const { push } = await setup();
+    const rev0 = useUiStore.getState().libraryRev;
+    push({ type: 'upsert', task: task('s', { rev: 1, kind: 'scan' }) });
+    push({ type: 'removed', id: 's', rev: 2, outcome: 'done' });
+    expect(useUiStore.getState().libraryRev).toBe(rev0);
+    push({ type: 'upsert', task: task('c', { rev: 3, kind: 'libraryCopy', groupKey: 'lib:sync' }) });
+    push({ type: 'removed', id: 'c', rev: 4, outcome: 'cancelled' });
+    expect(useUiStore.getState().libraryRev).toBe(rev0);
+    push({ type: 'upsert', task: task('d', { rev: 5, kind: 'libraryCopy', groupKey: 'lib:sync' }) });
+    push({ type: 'removed', id: 'd', rev: 6, outcome: 'done' });
+    expect(useUiStore.getState().libraryRev).toBe(rev0 + 1);
   });
 
   it('removed done: nằm lại 8 s dạng ✓ rồi biến mất; không toast; không lịch sử', async () => {

@@ -265,7 +265,7 @@ describe('Onboarding', () => {
     expect(screen.getByRole('alert').textContent).toContain('offline');
     await click('Thử lại');
     expect(screen.queryByRole('alert')).toBeNull();
-    const source = (await api.listSources())[0];
+    const source = (await api.listSources()).filter(x => x.kind !== 'library')[0];
     await click(`Xoá ${source.name}`);
     expect(screen.getByRole('alert').textContent).toContain('Nguồn đang quét');
     expect((await api.listSources()).some(s => s.id === source.id)).toBe(true);
@@ -286,7 +286,7 @@ describe('Onboarding', () => {
 
   it('does not delete current or queued sources from scan status', async () => {
     const api = createMockApi(); await api.setOnboardingStep('o3');
-    const sources = await api.listSources();
+    const sources = (await api.listSources()).filter(x => x.kind !== 'library');
     vi.spyOn(api, 'scanStatus').mockResolvedValue({ running: true, paused: false, currentSourceId: sources[0].id, queued: [sources[1].id] });
     const remove = vi.spyOn(api, 'removeSource');
     render(<Onboarding api={api} onDone={() => {}} animated={false} />); await settle();
@@ -501,5 +501,23 @@ describe('Outro keys', () => {
     expect(screen.queryByText('Organized Library')).toBeNull();
     expect(screen.getByRole('button', { name: /Thêm thư mục|Thêm/ })).toBeTruthy();
     void tipOf;
+  });
+
+  it('bước thư mục: Library (kind library) không nằm trong danh sách thư mục — không nút Gỡ, không đường dẫn thô', async () => {
+    const api = createMockApi({ firstRun: true });
+    const real = api.listSources.bind(api);
+    vi.spyOn(api, 'listSources').mockImplementation(async () => {
+      const l = await real();
+      return [{ ...l[0], id: 9001, kind: 'library', name: 'Library', path: '/Users/me/Library-QA' }, ...l];
+    });
+    render(<Onboarding api={api} pickFolder={async () => '/Users/me/FontsDemo'} onDone={vi.fn()} animated={false} />);
+    await settle();
+    await click(/Tiếp tục|Bắt đầu|Continue/);
+    await settle();
+    if (heading() !== 'Thư mục font') await click(/Tiếp tục|Continue/);
+    await settle();
+    await screen.findByTestId('onb-library-note');
+    expect(screen.queryByText('/Users/me/Library-QA')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Gỡ.*Library|Remove.*Library/ })).toBeNull();
   });
 });
