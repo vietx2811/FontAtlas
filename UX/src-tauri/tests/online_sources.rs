@@ -709,7 +709,11 @@ fn a_second_request_for_a_running_download_can_ask_to_activate_and_the_folder_lo
 #[test]
 fn moving_to_another_volume_copies_verified_and_sends_the_originals_to_trash() {
     use std::os::unix::fs::MetadataExt;
-    let spare = Path::new("/Volumes/VXData/Users/VietX/fontatlas-tmp-02");
+    // Thư mục trên MỘT Ổ KHÁC thư mục tạm (vd. ổ ngoài), đặt qua biến môi trường; không có thì bỏ qua.
+    let Some(spare) = std::env::var_os("FONTATLAS_TEST_OTHER_VOLUME_DIR").map(std::path::PathBuf::from) else {
+        return;
+    };
+    let spare = spare.as_path();
     if !spare.is_dir() {
         return;
     }
