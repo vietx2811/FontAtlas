@@ -20,7 +20,7 @@ export const COMPARE_MIN = 2;
 export const OVERLAY_MAX = 4;
 export { defaultSample };
 
-export type View = 'all' | 'star' | 'recent' | 'active' | 'dups' | `col:${string}` | `src:${string}`;
+export type View = 'all' | 'star' | 'recent' | 'active' | 'dups' | 'gf' | 'adobe' | `col:${string}` | `src:${string}`;
 export type RecentView = { face: string; at: number };
 export type PanelTab = 'spec' | 'vi' | 'anat' | 'sim' | 'pair';
 export type SectionKey = 'col' | 'src' | 'tag' | 'case';

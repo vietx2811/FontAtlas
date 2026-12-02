@@ -254,6 +254,8 @@ export function createTauriApi(): Api {
     aiAppsStatus: () => call('ai_apps_status'),
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
+    // Online Sources: 02 chưa chốt command → ném 'unsupported' (giao diện ẩn nhóm Nguồn trực tuyến). Thay bằng call(...) khi có.
+    ...onlinePending(),
     autoStatus: () => call('auto_status'),
     autoSetEnabled: on => call('auto_set_enabled', { on }),
     autoInstall: target => call('auto_install', { target }),
@@ -290,4 +292,10 @@ export function createTauriApi(): Api {
     activationAvailability: (faces = []) => call('activation_availability', { faces }),
     activationSubscribe: (onEvent, subscriber) => subscribe('activation_subscribe', onEvent, subscriber),
   };
+}
+
+/** Tạm thời: bản chạy thật chưa có lệnh Online Sources. */
+function onlinePending(): Pick<Api, 'onlineStatus' | 'onlineSetEnabled' | 'gfList' | 'gfPreview' | 'gfDownload' | 'gfUpdate' | 'gfDeactivate' | 'gfRemove' | 'gfUndoRemove' | 'onlineSetDir' | 'adobeFamilies' | 'openAdobeSearch'> {
+  const no = (): Promise<never> => Promise.reject(new CmdError('unsupported', 'online sources unsupported'));
+  return { onlineStatus: no, onlineSetEnabled: no, gfList: no, gfPreview: no, gfDownload: no, gfUpdate: no, gfDeactivate: no, gfRemove: no, gfUndoRemove: no, onlineSetDir: no, adobeFamilies: no, openAdobeSearch: no };
 }
