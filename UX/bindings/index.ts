@@ -158,6 +158,7 @@ export type { LibraryEnqueueDto } from './LibraryEnqueueDto';
 export type { LibraryImportDto } from './LibraryImportDto';
 export type { LibraryLocationCheckDto } from './LibraryLocationCheckDto';
 export type { LibraryQueueDto } from './LibraryQueueDto';
+export type { LibrarySkippedDto } from './LibrarySkippedDto';
 export type { LibraryStateDto } from './LibraryStateDto';
 export type { LibraryStatusDto } from './LibraryStatusDto';
 export type { LibrarySyncPreviewDto } from './LibrarySyncPreviewDto';

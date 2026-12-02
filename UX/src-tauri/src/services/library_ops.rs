@@ -179,7 +179,10 @@ pub fn import_files(state: &Arc<AppState>, paths: &[String]) -> Result<LibraryIm
 /// (hash, đường dẫn đăng ký tạm cần bỏ sau khi chép).
 type Indexed = Vec<([u8; 32], Option<PathBuf>)>;
 
-fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Indexed, u32, Vec<(PathBuf, &'static str)>), CmdError> {
+/// File bị bỏ qua kèm mã lý do.
+type Skipped = Vec<(PathBuf, &'static str)>;
+
+fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Indexed, u32, Skipped), CmdError> {
     if paths.is_empty() {
         return Ok((vec![], 0, vec![]));
     }
