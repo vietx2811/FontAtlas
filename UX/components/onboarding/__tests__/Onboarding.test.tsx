@@ -145,19 +145,19 @@ describe('Onboarding', () => {
     expect(heading()).toBe('Kích hoạt font cho app thiết kế');
   });
 
-  it('O6 exposes checking and collapsed technical errors with cancellation resume', async () => {
+  it('O6 exposes checking and collapsed technical errors with cancellation resume', { timeout: 30_000 }, async () => {
     const api = createMockApi({ firstRun: true, initial: { model: { state: 'downloading', doneBytes: 100, totalBytes: 100 } } });
     await api.setOnboardingStep('o6');
     render(<Onboarding api={api} onDone={() => {}} animated={false} />); await settle();
-    expect(await screen.findByText('Đang kiểm tra tệp…')).toBeTruthy(); // chờ theo điều kiện: model sync xong sau vài lượt khi máy bận
-    expect(screen.getByTestId('model-spinner')).toBeTruthy();
+    expect(await screen.findByText('Đang kiểm tra tệp…', {}, { timeout: 10_000 })).toBeTruthy(); // chờ theo điều kiện: model sync xong sau vài lượt khi máy bận (mặc định 1 s không đủ lúc tải ~30)
+    expect(await screen.findByTestId('model-spinner', {}, { timeout: 10_000 })).toBeTruthy();
     const { useModelStore } = await import('../../../store/model');
     act(() => useModelStore.setState(s => ({ model: { ...s.model!, state: 'paused', lastError: { code: 'tls', message: 'ONBOARD_TLS_DETAIL' } } })));
-    expect(screen.getByRole('alert')).toHaveTextContent('Không xác thực');
+    expect(await screen.findByRole('alert', {}, { timeout: 10_000 })).toHaveTextContent('Không xác thực');
     expect(screen.getByText('ONBOARD_TLS_DETAIL')).not.toBeVisible();
     act(() => useModelStore.setState(s => ({ model: { ...s.model!, lastError: { code: 'cancelled', message: 'user stop' } } })));
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Tiếp tục tải' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), { timeout: 10_000 });
+    expect(await screen.findByRole('button', { name: 'Tiếp tục tải' }, { timeout: 10_000 })).toBeTruthy();
   });
 
   it('O7: default is "turn off with the app"; the choice is saved with activation_set_keep', async () => {
