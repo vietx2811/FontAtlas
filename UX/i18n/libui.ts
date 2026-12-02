@@ -39,6 +39,11 @@ export const LIBUI_I18N = {
   'lib.set.moveDlg.note': 'Chép và kiểm xong mới đưa bản cũ vào Thùng rác. Chạy nền ở khay Tác vụ; font vẫn dùng được trong lúc chuyển.',
   'lib.set.moveDlg.ok': 'Chuyển', 'lib.set.moveDlg.free': 'Còn trống {free}',
   'lib.set.inLibrary': 'Nằm trong Library', 'lib.set.inLibrary.tip': 'Font Google tải về nằm trong Library. Đổi vị trí ở Cài đặt → Thư viện → Library.',
+  // Chép vào Library (menu thẻ / thanh chọn)
+  'lib.copy.menu': 'Chép vào Library', 'lib.copy.menu.tip': 'Chép font vào Library (Thư viện của Font Atlas) ở nền. Font vẫn dùng được từ vị trí gốc trong lúc chờ.',
+  'lib.copy.queued': 'Đã xếp {n} font chép vào Library (xem ở khay Tác vụ)', 'lib.copy.already': '{n} đã có trong Library', 'lib.copy.unavailable': '{n} không chép được (file không còn)',
+  'lib.copy.nothing': 'Các font này đã có trong Library',
+  'lib.copy.confirm.title': 'Chép {n} font vào Library?', 'lib.copy.confirm.body': 'Lô lớn ({size}). Chạy nền ở khay Tác vụ; tạm dừng hoặc huỷ được. Font vẫn dùng từ vị trí gốc trong lúc chờ.', 'lib.copy.confirm.ok': 'Chép',
   // Khay Tác vụ
   'task.libMove': 'Chuyển Library sang vị trí mới',
   'task.kind.libraryMove': 'Chuyển Library',

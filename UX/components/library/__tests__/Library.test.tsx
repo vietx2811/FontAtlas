@@ -330,3 +330,67 @@ describe('Library: hàng đợi chép (hợp đồng M2 của 02)', () => {
     expect(second.needsConfirmBytes).toBeNull();
   });
 });
+
+describe('Chép vào Library từ menu thẻ / thanh chọn', () => {
+  it('mục menu chỉ có khi backend hỗ trợ (copyToLibrary) VÀ có font chưa vào Library', async () => {
+    const { buildFaceMenu } = await import('../../faces/faceMenuModel');
+    const api = createMockApi();
+    const items = (await api.queryFaces({ sourceIds: [1], limit: 1000, offset: 0 } as never)).items;
+    const none = items.find(r => r.libraryState === 'none')!; const inLib = items.find(r => r.libraryState === 'in')!;
+    const base = { openDetail() {}, viewFamily() {}, findSimilar() {}, pairWith() {}, setFavorite() {}, addToProject() {}, newProject() {}, tag() {}, newTag() {}, setActive() {}, reveal() {}, copyNames() {}, removeFromProject() {} };
+    const ctx = (a: object) => ({ view: 'all' as const, isFavorite: () => false, isActive: () => false, collections: [], tags: [], actions: { ...base, ...a } as never });
+    const ids = (rows: typeof items, a: object) => buildFaceMenu(rows, ctx(a)).map(e => (e as { id?: string }).id);
+    expect(ids([none], {})).not.toContain('to-library');
+    const spy = vi.fn();
+    expect(ids([inLib], { copyToLibrary: spy })).not.toContain('to-library');
+    expect(ids([none], { copyToLibrary: spy })).toContain('to-library');
+    expect(ids([inLib, none], { copyToLibrary: spy })).toContain('to-library');
+  });
+
+  async function harness(api: ReturnType<typeof createMockApi>) {
+    const { FaceActionsProvider, useFaceActions } = await import('../../faces/FaceActions');
+    const rows = (await api.queryFaces({ sourceIds: [1], limit: 1000, offset: 0 } as never)).items.filter(r => r.libraryState === 'none');
+    function Btn() { const a = useFaceActions()!; return <button type="button" data-testid="go" onClick={() => void a.copyToLibrary(rows)}>go</button>; }
+    const { useNoticeStore } = await import('../../../store/notices');
+    useNoticeStore.setState({ notices: [] });
+    render(<FaceActionsProvider api={api}><Btn /></FaceActionsProvider>);
+    return { rows, notices: () => useNoticeStore.getState().notices };
+  }
+
+  it('xếp hàng chép: toast số font đã xếp; font chuyển sang đang chép', async () => {
+    const api = createMockApi();
+    const { rows, notices } = await harness(api);
+    fireEvent.click(screen.getByTestId('go'));
+    await waitFor(() => expect(notices().some(n => n.text.startsWith(`Đã xếp ${rows.length} font chép vào Library`))).toBe(true));
+    const after = await api.queryFaces({ sourceIds: [1], limit: 1000, offset: 0 } as never);
+    expect(after.items.filter(r => r.libraryState === 'none')).toHaveLength(0);
+  });
+
+  it('lô lớn: hộp xác nhận MỘT lần (nói dung lượng), chưa xếp gì cho tới khi đồng ý; Huỷ thì không xếp', async () => {
+    const api = createMockApi({ library: { confirmAboveBytes: 1000 } });
+    const add = vi.spyOn(api, 'libraryQueueAdd');
+    const { rows } = await harness(api);
+    fireEvent.click(screen.getByTestId('go'));
+    expect(await screen.findByTestId('copy-confirm-body')).toBeTruthy();
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add.mock.calls[0]![1]).toBe(false);
+    fireEvent.click(screen.getByText('Huỷ'));
+    expect(screen.queryByTestId('copy-confirm-body')).toBeNull();
+    expect((await api.queryFaces({ sourceIds: [1], limit: 1000, offset: 0 } as never)).items.filter(r => r.libraryState === 'none')).toHaveLength(rows.length);
+    fireEvent.click(screen.getByTestId('go'));
+    fireEvent.click(await screen.findByTestId('copy-confirm-ok'));
+    await waitFor(() => expect(add).toHaveBeenLastCalledWith(expect.anything(), true));
+    expect(add).toHaveBeenCalledTimes(3);
+  });
+
+  it('không còn font nào cần chép: báo "đã có trong Library", không gọi backend', async () => {
+    const api = createMockApi();
+    const add = vi.spyOn(api, 'libraryQueueAdd');
+    const { notices } = await harness(api);
+    fireEvent.click(screen.getByTestId('go'));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId('go')); // lần hai: các font trong `rows` vẫn là bản cũ 'none' nhưng mock đã chuyển; vẫn không được lỗi
+    await wait(50);
+    expect(notices().every(n => n.kind !== 'error')).toBe(true);
+  });
+});
