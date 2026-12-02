@@ -21,7 +21,9 @@ export const LIBRARY_SOURCE_ID = 9;
 export function createMockLibrary(o: MockLibraryOptions, d: { rows: FaceRow[]; sourceOf(r: FaceRow): number; sources(): SourceDto[]; tasks: MockTasks }) {
   const id = o.sourceId ?? LIBRARY_SOURCE_ID;
   let path = o.path ?? '~/Library/Application Support/Font Atlas/Library';
-  const state = new Map<number, LibraryStateDto>();
+  const byId = new Map(d.rows.map(r => [r.faceId, r]));
+  // Trạng thái nằm ngay trên FaceRow (queryFaces trả đúng đối tượng này), giống FaceRow.libraryState của BE.
+  const state = { get: (id: number): LibraryStateDto => byId.get(id)?.libraryState ?? 'none', set: (id: number, v: LibraryStateDto) => { const r = byId.get(id); if (r) r.libraryState = v; } };
   const autoSync = new Set<number>();
   // Bố cục giả: nguồn 1 phần lớn đã vào Library, nguồn 2 hơn nửa, nguồn 3 (ổ ngoài, đang ngắt) chỉ vài font.
   for (const r of d.rows) {
