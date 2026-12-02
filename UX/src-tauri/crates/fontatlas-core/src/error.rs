@@ -14,6 +14,9 @@ pub enum CoreError {
     WoffDecode(String),
     #[error("lỗi parse: {0}")]
     Parse(String),
+    /// File của Adobe Creative Cloud: Font Atlas chỉ đọc tên, không mở file.
+    #[error("font do Adobe Creative Cloud quản lý: không mở file")]
+    AdobeManaged,
 }
 
 impl CoreError {
@@ -25,6 +28,7 @@ impl CoreError {
             CoreError::MissingTable(_) => "missing_table",
             CoreError::WoffDecode(_) => "woff_decode",
             CoreError::Parse(_) => "parse",
+            CoreError::AdobeManaged => "adobe_managed",
         }
     }
 }

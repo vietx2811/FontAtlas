@@ -34,6 +34,9 @@ impl std::fmt::Debug for FontFile {
 
 impl FontFile {
     pub fn open(path: &Path) -> Result<Self, CoreError> {
+        if crate::is_adobe_cc_path(path) {
+            return Err(CoreError::AdobeManaged);
+        }
         Self::from_bytes(std::fs::read(path)?)
     }
 

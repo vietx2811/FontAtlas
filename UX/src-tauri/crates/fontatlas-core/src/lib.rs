@@ -1,4 +1,6 @@
 //! fontatlas-core: phân tích font thuần, không I/O DB.
+mod adobe;
+pub use adobe::is_adobe_cc_path;
 mod anatomy;
 pub mod axes;
 mod error;
@@ -66,6 +68,9 @@ pub fn analyze_bytes(raw: Vec<u8>) -> Result<FileReport, CoreError> {
 }
 
 pub fn analyze_path(path: &Path) -> Result<FileReport, CoreError> {
+    if is_adobe_cc_path(path) {
+        return Err(CoreError::AdobeManaged);
+    }
     analyze_bytes(std::fs::read(path)?)
 }
 

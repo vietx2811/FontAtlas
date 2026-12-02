@@ -17,7 +17,8 @@ fn adobe_env() -> Env {
     std::fs::copy(fixture(LIBRE), &path).unwrap();
     let bytes = std::fs::read(&path).unwrap();
     let hash = *blake3::hash(&bytes).as_bytes();
-    let mut r = fontatlas_core::analyze_path(&path).unwrap();
+    // phân tích bản fixture (analyze_path từ chối đường dẫn Adobe); thư viện cũ đã có sẵn dòng này
+    let mut r = fontatlas_core::analyze_path(&fixture(LIBRE)).unwrap();
     r.hash_hex = blake3::hash(&bytes).to_hex().to_string();
     let item = IngestItem {
         source_id: env.source,

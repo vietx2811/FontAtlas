@@ -362,6 +362,9 @@ pub fn import_plan(state: &AppState, scope: &OrganizeScopeDto) -> Result<Organiz
 /// Chép an toàn một file: ghi file tạm cạnh đích, đồng bộ, kiểm BLAKE3 = hash đã biết, rồi đổi tên nguyên tử.
 pub fn copy_verified(src: &Path, dest: &Path, expect: &[u8; 32]) -> Result<(), (String, std::io::Error)> {
     let io = |e: std::io::Error| (if e.kind() == std::io::ErrorKind::StorageFull { "disk_full" } else { "io" }.to_string(), e);
+    if fontatlas_core::is_adobe_cc_path(src) {
+        return Err(("adobe_managed".to_string(), std::io::Error::new(std::io::ErrorKind::PermissionDenied, "font do Adobe Creative Cloud quản lý: không chép")));
+    }
     if let Some(d) = dest.parent() {
         std::fs::create_dir_all(d).map_err(io)?;
     }
@@ -913,5 +916,23 @@ fn prune_empty_dirs(mut d: Option<&Path>, stop: &Path) {
             break; // `remove_dir` chỉ xoá thư mục RỖNG
         }
         d = dir.parent();
+    }
+}
+
+#[cfg(test)]
+mod adobe_guard_tests {
+    use super::copy_verified;
+
+    #[test]
+    fn copy_refuses_adobe_cc_source_without_reading_or_writing() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path().join("Adobe/CoreSync/plugins/livetype/r");
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("a.ttf");
+        std::fs::write(&src, b"x").unwrap();
+        let dest = d.path().join("Library/a.ttf");
+        let (code, _) = copy_verified(&src, &dest, &[0u8; 32]).unwrap_err();
+        assert_eq!(code, "adobe_managed");
+        assert!(!dest.exists() && !d.path().join("Library").exists(), "không tạo thư mục đích, không ghi gì");
     }
 }

@@ -85,15 +85,7 @@ pub struct RescanStats {
     pub unreadable: Vec<(String, String)>,
 }
 
-/// Thư mục font do Adobe Creative Cloud quản lý (`…/Adobe/CoreSync/plugins/livetype`): Font Atlas không quét, không nhập, không đọc, không hash.
-/// Xét cả đường dẫn thô lẫn đã canonical hoá (symlink không lách được); chỉ `stat`, không đọc nội dung.
-pub fn is_adobe_cc_path(p: &Path) -> bool {
-    fn hit(p: &Path) -> bool {
-        let c: Vec<_> = p.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-        c.windows(4).any(|w| w[0] == "Adobe" && w[1] == "CoreSync" && w[2] == "plugins" && w[3] == "livetype")
-    }
-    hit(p) || std::fs::canonicalize(p).is_ok_and(|c| hit(&c))
-}
+pub use fontatlas_core::is_adobe_cc_path;
 
 fn is_font(p: &Path) -> bool {
     p.extension()

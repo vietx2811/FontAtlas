@@ -123,6 +123,9 @@ pub fn derive_renamed_copy(state: &Arc<AppState>, hash: &[u8; 32]) -> Result<(Fa
         .map_err(internal)?
         .ok_or(DeriveError::NotInLibrary)?;
     let src = PathBuf::from(src);
+    if fontatlas_core::is_adobe_cc_path(&src) {
+        return Err(DeriveError::NotInLibrary);
+    }
     if cloud_only || is_dataless(&src) {
         return Err(DeriveError::NotDownloaded);
     }

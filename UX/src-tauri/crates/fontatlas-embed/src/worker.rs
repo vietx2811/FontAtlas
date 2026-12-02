@@ -255,6 +255,9 @@ fn prepare_with(j: &EmbedJob, is_dataless: &dyn Fn(&std::path::Path) -> bool) ->
     if is_dataless(&j.path) {
         return Err(JobResult::Deferred { code: "cloud_only" });
     }
+    if fontatlas_core::is_adobe_cc_path(&j.path) {
+        return Err(fail("adobe_managed", "font do Adobe Creative Cloud quản lý: không đọc file".into()));
+    }
     let bytes = std::fs::read(&j.path).map_err(|e| fail("missing_file", e.to_string()))?;
     if blake3::hash(&bytes).as_bytes() != &j.key.hash {
         return Err(fail("stale_file", "file đã đổi sau khi quét".into()));
@@ -289,6 +292,15 @@ mod cloud_tests {
         // đường dẫn không tồn tại: nếu code mở file thì sẽ ra Failed(missing_file), không phải Deferred
         match prepare_with(&job("/khong/ton/tai.ttf"), &|_| true) {
             Err(JobResult::Deferred { code }) => assert_eq!(code, "cloud_only"),
+            other => panic!("{:?}", other.map(|v| v.len())),
+        }
+    }
+
+    #[test]
+    fn adobe_cc_file_is_refused_before_any_read() {
+        // đường dẫn không tồn tại: nếu code mở file thì sẽ ra Failed(missing_file), không phải adobe_managed
+        match prepare_with(&job("/x/Adobe/CoreSync/plugins/livetype/r/a.ttf"), &|_| false) {
+            Err(JobResult::Failed { code, .. }) => assert_eq!(code, "adobe_managed"),
             other => panic!("{:?}", other.map(|v| v.len())),
         }
     }

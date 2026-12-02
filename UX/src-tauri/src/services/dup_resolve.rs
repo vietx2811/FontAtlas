@@ -85,6 +85,10 @@ fn mtime_ns_of(m: &std::fs::Metadata) -> i64 {
 /// Tệp trên đĩa còn đúng là tệp đã quét? `with_hash` thì đọc cả nội dung (BLAKE3 phải khớp hash của face).
 fn verify_file(path: &str, hash: &[u8; 32], info: &MemberInfo, with_hash: bool) -> Result<(), &'static str> {
     let p = Path::new(path);
+    // Adobe CC chỉ đọc: không mở, không băm, không chuyển vào Thùng rác.
+    if fontatlas_core::is_adobe_cc_path(p) {
+        return Err("adobe_managed");
+    }
     let Ok(m) = std::fs::metadata(p) else { return Err("missing") };
     if m.len() != info.size || mtime_ns_of(&m) != info.mtime_ns {
         return Err("changed");
@@ -904,6 +908,21 @@ mod tests {
         let s = src(SourceKind::Directory, &root);
         let t = check_trash(f.to_str().unwrap(), Some(&s), 1, Some(home));
         assert!(t.allowed && t.needs_explicit);
+    }
+
+    #[test]
+    fn verify_file_never_opens_adobe_cc_files() {
+        // khớp size + mtime + hash nên nếu được mở thì sẽ Ok: phải bị chặn trước (không băm, không cho vào Thùng rác)
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path().join("Adobe/CoreSync/plugins/livetype/r");
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("A.ttf");
+        std::fs::write(&f, b"noi dung").unwrap();
+        let m = std::fs::metadata(&f).unwrap();
+        let hash = *blake3::hash(b"noi dung").as_bytes();
+        let info = MemberInfo { source_id: 1, num_glyphs: None, num_faces: 1, size: m.len(), mtime_ns: mtime_ns_of(&m) };
+        assert_eq!(verify_file(f.to_str().unwrap(), &hash, &info, true), Err("adobe_managed"));
+        assert_eq!(verify_file(f.to_str().unwrap(), &hash, &info, false), Err("adobe_managed"));
     }
 
     #[test]
