@@ -577,3 +577,84 @@ fn a_failure_after_the_commit_keeps_the_batch_id_reports_the_error_and_the_work_
     assert!(u.failed.is_empty(), "{:?}", u.failed);
     assert!(st.tasks.list().tasks.is_empty(), "việc phải gỡ khỏi khay");
 }
+
+/// Hồi quy QA native (duplicates-resolve-hide / duplicates-undo): bản chép nền vào Library KHÔNG được làm đổi nhóm trùng (nó là "đã đồng
+/// bộ"). Trước đây mỗi bản chép xong lại thêm thành viên/nhóm mới nên tổng nhóm nhảy giữa lúc thao tác.
+#[test]
+fn library_copies_never_change_the_duplicate_groups_and_resolving_leaves_them_alone() {
+    let _g = serial();
+    let td = tempfile::tempdir().unwrap();
+    let roboto = std::fs::read(fixture("roboto.ttf")).unwrap();
+    let playfair = std::fs::read(fixture("playfair_display.ttf")).unwrap();
+    let st = state_with(td.path(), &[("a/roboto.ttf", roboto.clone()), ("b/Roboto (1).ttf", roboto), ("playfair.ttf", playfair)]);
+    let hashes: Vec<[u8; 32]> = st
+        .with_store(|s| {
+            let mut q = s.conn().prepare("SELECT hash FROM files").unwrap();
+            Ok(q.query_map([], |r| r.get::<_, Vec<u8>>(0)).unwrap().flatten().filter_map(|h| <[u8; 32]>::try_from(h).ok()).collect())
+        })
+        .unwrap();
+    assert_eq!(hashes.len(), 2);
+    let sum0 = duplicates::duplicate_summary(&st, &all()).unwrap().total;
+    assert_eq!(sum0, 1, "một nhóm: hai bản roboto; playfair chỉ có một bản");
+    let groups0 = duplicates::duplicate_groups(&st, &all()).unwrap();
+    // chép CẢ HAI font vào Library (như ghim khi yêu thích/kích hoạt)
+    app_lib::services::library_copy::queue(&st, &hashes, true).unwrap();
+    let t = std::time::Instant::now();
+    while hashes.iter().any(|h| app_lib::services::library_home::library_location(&st, h).is_none()) || !st.tasks.list().tasks.is_empty() {
+        assert!(t.elapsed() < Duration::from_secs(20), "chờ bản Library");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    duplicates::invalidate_cache();
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+    assert_eq!(duplicates::duplicate_summary(&st, &all()).unwrap().total, sum0, "bản Library không sinh nhóm trùng mới");
+    let groups1 = duplicates::duplicate_groups(&st, &all()).unwrap();
+    assert_eq!(groups1.len(), groups0.len());
+    assert_eq!(groups1[0].faces.len(), 2, "nhóm vẫn chỉ gồm hai bản gốc, không có thành viên Library: {:?}", groups1[0].faces.iter().map(|f| f.path.clone()).collect::<Vec<_>>());
+
+    let plan = dup_resolve::resolve_preview(&st, &ResolveScopeDto::AllSafe, &all()).unwrap();
+    assert_eq!(plan.items.len(), 1);
+    let r = dup_resolve::resolve_apply(&st, &req(&plan, ResolveActionDto::Hide), &no_trash, 1000).unwrap();
+    assert!(r.failed.is_empty(), "{:?}", r.failed);
+    assert_eq!(duplicates::duplicate_summary(&st, &all()).unwrap().total, sum0 - 1, "nhóm biến mất sau khi ẩn");
+    for h in &hashes {
+        assert!(app_lib::services::library_home::library_location(&st, h).is_some_and(|p| p.is_file()), "bản Library còn nguyên");
+    }
+    let u = dup_resolve::resolve_undo(&st, &r.done.iter().map(|d| d.id).collect::<Vec<_>>(), 2000).unwrap();
+    assert!(u.failed.is_empty(), "{:?}", u.failed);
+    assert_eq!(duplicates::duplicate_summary(&st, &all()).unwrap().total, sum0, "hoàn tác: nhóm trở lại");
+}
+
+/// Bản cũ CHỈ còn trong Library (file gốc đã mất): nhóm phiên bản (Library ↔ thư mục) không tự động ẩn gì; bản Library không bao giờ là bản thua.
+#[test]
+fn a_version_that_only_survives_in_the_library_needs_review_and_is_never_listed_as_a_loser() {
+    let _g = serial();
+    let td = tempfile::tempdir().unwrap();
+    let base = std::fs::read(fixture("playfair_display.ttf")).unwrap();
+    let st = state_with(td.path(), &[("v1/playfair.ttf", patch_revision(&base, 1.1)), ("v2/playfair.ttf", patch_revision(&base, 1.3))]);
+    let old: Vec<u8> = st.with_store(|s| Ok(s.conn().query_row("SELECT f.hash FROM files f JOIN file_locations l ON l.file_id=f.file_id WHERE l.path LIKE '%/v1/%'", [], |r| r.get(0)).unwrap())).unwrap();
+    let old: [u8; 32] = old.try_into().unwrap();
+    app_lib::services::library_copy::queue(&st, &[old], true).unwrap();
+    let t = std::time::Instant::now();
+    while app_lib::services::library_home::library_location(&st, &old).is_none() || !st.tasks.list().tasks.is_empty() {
+        assert!(t.elapsed() < Duration::from_secs(20), "chờ bản Library");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    // file gốc của bản cũ biến mất khỏi thư mục theo dõi; chỉ còn bản trong Library
+    let v1 = td.path().join("Fonts/v1/playfair.ttf");
+    std::fs::remove_file(&v1).unwrap();
+    st.with_store(|s| Ok(s.forget_locations(std::slice::from_ref(&v1))?)).unwrap(); // vị trí gốc đã bị gỡ khỏi chỉ mục (như sau khi hết thời hạn giữ file mất)
+    duplicates::invalidate_cache();
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+
+    let all_plan = dup_resolve::resolve_preview(&st, &ResolveScopeDto::All, &all()).unwrap();
+    let safe = dup_resolve::resolve_preview(&st, &ResolveScopeDto::AllSafe, &all()).unwrap();
+    assert_eq!(all_plan.items.len(), 1, "nhóm phiên bản (cũ ở Library, mới ở thư mục)");
+    for it in all_plan.items.iter().chain(safe.items.iter()) {
+        assert!(it.losers.iter().all(|l| l.in_library != Some(true)), "Library không bao giờ là bản thua: {it:?}");
+    }
+    let it = &all_plan.items[0];
+    // hai phiên bản cùng chuỗi version → hoà: không tự động an toàn; bản Library thắng nhờ thứ tự nguồn và không bao giờ là bản thua
+    assert!(!it.auto_safe, "{it:?}");
+    assert_eq!(it.keeper.in_library, Some(true), "{it:?}");
+    assert!(safe.items.is_empty(), "không nằm trong 'giải quyết tất cả an toàn'");
+}

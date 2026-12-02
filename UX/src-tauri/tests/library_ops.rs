@@ -214,12 +214,9 @@ fn face_detail_lists_locations_with_the_library_copy_first_and_duplicates_flag_i
     assert_eq!(locs.len(), 2);
     assert!(locs[0].is_library && locs[0].path.contains("data/Library/") && !locs[1].is_library && !locs[1].missing);
     assert_eq!(page.items.len(), 1);
-    // cùng nội dung ở hai nơi = nhóm same_file; thành viên Library được đánh dấu
+    // cùng nội dung ở thư mục theo dõi + Library = "đã đồng bộ", KHÔNG phải trùng lặp
     let g = app_lib::services::duplicates::duplicate_groups(&st, &FaceQueryDto::default()).unwrap();
-    let same: Vec<_> = g.iter().filter(|x| format!("{:?}", x.kind) == "SameFile").collect();
-    assert_eq!(same.len(), 1);
-    let flags: Vec<Option<bool>> = same[0].faces.iter().map(|m| m.in_library).collect();
-    assert!(flags.contains(&Some(true)) && flags.contains(&Some(false)), "{flags:?}");
+    assert!(g.is_empty(), "bản Library của font còn ở nơi khác không sinh nhóm trùng: {g:?}");
 }
 
 fn move_and_wait(st: &Arc<AppState>, to: &Path) {
@@ -306,23 +303,31 @@ fn loose_fonts_are_copied_into_the_library_once_on_boot_and_originals_stay() {
 }
 
 #[test]
-fn a_library_copy_is_always_the_keeper_and_can_never_be_hidden_or_trashed_as_a_loser() {
+fn a_synced_library_copy_is_not_a_duplicate_and_cannot_be_forced_into_a_resolve_as_a_loser() {
     use app_lib::dto::dup_resolve::{ResolveActionDto, ResolveItemDto, ResolveModeDto, ResolveRequestDto, ResolveScopeDto};
     use app_lib::services::dup_resolve;
     let d = tempfile::tempdir().unwrap();
+    // hai bản trùng trong thư mục theo dõi + một bản Library: nhóm chỉ gồm hai bản gốc
     let (st, sid, h) = watched(d.path());
+    std::fs::create_dir_all(d.path().join("Fonts/copy")).unwrap();
+    std::fs::copy(roboto(), d.path().join("Fonts/copy/roboto.ttf")).unwrap();
+    st.scans.enqueue(&st, &[sid]);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
     library_ops::sync(&st, sid).unwrap();
     wait("chép", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    app_lib::services::duplicates::invalidate_cache();
     assert!(app_lib::index_bundle::wait_rebuilt(&st, Duration::from_secs(60)));
     let q = FaceQueryDto::default();
     let plan = dup_resolve::resolve_preview(&st, &ResolveScopeDto::All, &q).unwrap();
-    assert_eq!(plan.items.len(), 1, "cùng nội dung ở thư mục theo dõi + Library = một nhóm same_file");
+    assert_eq!(plan.items.len(), 1);
     let it = &plan.items[0];
-    assert_eq!((it.keeper.in_library, it.losers[0].in_library), (Some(true), Some(false)), "Library luôn là bản giữ");
-    // ép Library làm bản thua (cả ẩn lẫn gỡ vào Thùng rác): bị chặn
+    let lib_copy = library_home::library_location(&st, &h).unwrap().to_string_lossy().into_owned();
+    assert!(!it.member_paths.contains(&lib_copy), "Library không phải thành viên của nhóm trùng: {:?}", it.member_paths);
+    assert!(it.losers.iter().chain(std::iter::once(&it.keeper)).all(|m| m.in_library != Some(true)));
+    // ép bản Library làm bản thua (cả ẩn lẫn gỡ vào Thùng rác): bị từ chối, không đụng gì
     for action in [ResolveActionDto::Hide, ResolveActionDto::Trash] {
         let req = ResolveRequestDto {
-            items: vec![ResolveItemDto { kind: it.kind, key: it.key.clone(), keeper_path: it.losers[0].path.clone(), loser_paths: vec![it.keeper.path.clone()], member_paths: it.member_paths.clone() }],
+            items: vec![ResolveItemDto { kind: it.kind, key: it.key.clone(), keeper_path: it.keeper.path.clone(), loser_paths: vec![lib_copy.clone()], member_paths: it.member_paths.clone() }],
             action,
             explicit_trash_paths: vec![],
             mode: ResolveModeDto::Chosen,
@@ -330,7 +335,7 @@ fn a_library_copy_is_always_the_keeper_and_can_never_be_hidden_or_trashed_as_a_l
         };
         let r = dup_resolve::resolve_apply(&st, &req, &|_| Err("không được gọi".into()), 1).unwrap();
         assert_eq!(r.failed.len(), 1, "{r:?}");
-        assert_eq!(r.failed[0].code, "not_allowed");
+        assert!(r.done.is_empty());
     }
     assert!(library_home::library_location(&st, &h).is_some_and(|p| p.is_file()), "bản Library còn nguyên");
 }
