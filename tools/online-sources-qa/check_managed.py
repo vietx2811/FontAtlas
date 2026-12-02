@@ -2,7 +2,7 @@
 """Kiểm bất biến của thư mục tải Google Fonts (managed folder) so với một catalogue (gz).
   python3 check_managed.py <managed> <catalogue.json.gz> [--expect "Family A,Family B"] [--empty-ok]
 Mỗi thư mục con <managed>/<Family>/ phải có: file font đúng sha256 trong catalogue và trong provenance.json, giấy phép (OFL/LICENSE),
-provenance.json có commit, date và files[].sha256; không có file dở (.part/.tmp/.download). --expect: đúng tập họ này (không thừa/thiếu).
+provenance.json (định dạng thật của app) có repoCommit, downloadedAt và files[{name, sha256,…}] gồm cả giấy phép; không có file dở (.part/.tmp/.download). --expect: đúng tập họ này (không thừa/thiếu).
 In mỗi vấn đề một dòng; thoát 1 nếu có, 0 nếu sạch."""
 import gzip, hashlib, json, os, re, sys
 
@@ -31,11 +31,13 @@ def main(argv):
         if not os.path.isfile(pp): problems.append("%s: thiếu provenance.json" % fam); continue
         try: prov = json.load(open(pp))
         except ValueError: problems.append("%s: provenance.json hỏng" % fam); continue
-        for k in ("commit", "date"):
+        for k in ("repoCommit", "downloadedAt"):
             if not prov.get(k): problems.append("%s: provenance thiếu %s" % (fam, k))
-        listed = {os.path.basename(x.get("path", "")): x for x in prov.get("files", [])}
+        listed = {x.get("name"): x for x in prov.get("files", [])}
         if not listed: problems.append("%s: provenance không liệt kê file" % fam)
-        want = {os.path.basename(x["path"]): x["sha256"] for x in entry["files"]}   # catalogue: files[{path, sha256, size}]
+        # catalogue: files[{path, sha256, size}] + licenseFile; provenance thật: files[{name, url, sha256, size, version}] gồm cả giấy phép
+        want = {os.path.basename(x["path"]): x["sha256"] for x in entry["files"]}
+        if entry.get("licenseFile"): want[os.path.basename(entry["licenseFile"]["path"])] = entry["licenseFile"]["sha256"]
         for name, sha in want.items():
             fp = os.path.join(d, name)
             if not os.path.isfile(fp): problems.append("%s: thiếu file %s" % (fam, name)); continue

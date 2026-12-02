@@ -92,9 +92,10 @@ mkfam() { # mkfam <slug> <thư mục> : chép file + giấy phép + provenance t
 import json,sys,shutil,os,hashlib
 root,slug,dst,catp=sys.argv[1:]; c=json.load(open(catp)); f=[x for x in c['families'] if x['dir']=='ofl/'+slug][0]; files=[]
 for x in f['files']:
-    shutil.copy(os.path.join(root,'raw',c['repoCommit'],x['path']), dst); files.append({"path":x['path'],"sha256":x['sha256'],"url":"mock"})
+    shutil.copy(os.path.join(root,'raw',c['repoCommit'],x['path']), dst); files.append({"name":os.path.basename(x['path']),"url":"mock","sha256":x['sha256'],"size":x['size'],"version":None})
 shutil.copy(os.path.join(root,'raw',c['repoCommit'],f['licenseFile']['path']), os.path.join(dst,'OFL.txt'))
-json.dump({"commit":c['repoCommit'],"date":"2026-12-02","files":files}, open(os.path.join(dst,'provenance.json'),'w'))
+files.append({"name":os.path.basename(f['licenseFile']['path']),"url":"mock","sha256":f['licenseFile']['sha256'],"size":f['licenseFile']['size'],"version":None})
+json.dump({"schemaVersion":1,"family":f['family'],"repoCommit":c['repoCommit'],"dir":f['dir'],"license":"OFL","downloadedAt":1796201148,"files":files}, open(os.path.join(dst,'provenance.json'),'w'))
 PY
 }
 gz1="$T/m/catalogue.v1.json.gz"
