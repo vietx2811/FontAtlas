@@ -351,7 +351,7 @@
       await log('q9-done', true, null);
     }
     if (PH === 13) {   // 14c: kill giữa lúc chuyển Library
-      await inv('library_copy_folder', { path: bj.fx + '/bulk' }); await sleep(400); await drain(240000);
+      await inv('library_copy_folder', { path: bj.fx + '/bulk' }); await wait(async () => (await status()).fontCount >= 40, 240000, 400); await drain(240000);
       A('14c-chuẩn-bị-40-font', (await status()).fontCount === 40, (await status()).fontCount);
       await inv('library_move', { newPath: bj.q + '/lib13-moved' });
       await sh('kill_when_dir', { dir: bj.q + '/lib13-moved', minFiles: 5 });
