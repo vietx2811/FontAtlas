@@ -81,7 +81,7 @@ fn check(state: &AppState) -> Result<PathBuf, &'static str> {
         return Err("not_configured");
     }
     // Library hiện tại phải trống (chưa có font nào đăng ký, hàng đợi rỗng) — trừ khi đã chính là thư mục này
-    if library_home::root(state) != lib {
+    if !library_home::same_place(&library_home::root(state), &lib) {
         let n = state.with_store(|s| Ok(s.library_source()?.map(|l| s.source_location_count(l.id)).transpose()?.unwrap_or(0))).unwrap_or(1);
         let q = state.with_store(|s| Ok(s.library_queue_stats()?)).map(|q| q.pending + q.copying).unwrap_or(1);
         if n > 0 || q > 0 {

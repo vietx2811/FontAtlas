@@ -10,6 +10,9 @@ use crate::open::{Store, now_ms};
 use crate::user::{Source, SourceKind};
 use serde::Serialize;
 
+/// Khoá cài đặt gốc Library (đường dẫn tuyệt đối; trống = mặc định).
+pub const SETTING_LIBRARY_ROOT: &str = "library_root";
+
 /// Số lần thử tối đa của một mục trong hàng đợi trước khi thành `failed`.
 pub const QUEUE_MAX_TRIES: i64 = 3;
 
@@ -129,6 +132,8 @@ impl Store {
             tx.query_row("SELECT file_id, source_id FROM main.file_locations WHERE path=?1", [p.as_ref()], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
         match existing {
             Some((fid, _)) if fid != file_id => return Err(StoreError::Conflict(format!("đường dẫn đã thuộc file khác: {p}"))),
+            // vị trí đã thuộc nguồn KHÁC (vd thư mục theo dõi): không cướp sang Library
+            Some((_, sid)) if sid != lib.id => return Err(StoreError::Conflict(format!("đường dẫn đã thuộc nguồn khác: {p}"))),
             Some((_, sid)) => {
                 tx.execute(
                     "UPDATE main.file_locations SET source_id=?2, size=?3, mtime_ns=?4, last_seen_at=?5, missing=0, cloud_only=0 WHERE path=?1",
@@ -414,6 +419,8 @@ impl Store {
             params![o, n, lib.id],
         )?;
         tx.execute("UPDATE u.sources SET path=?2 WHERE source_id=?1", params![lib.id, n])?;
+        // gốc Library trong cài đặt đổi CÙNG giao dịch: chỉ mục và cài đặt không bao giờ lệch nhau
+        tx.execute("INSERT OR REPLACE INTO u.settings(key,value) VALUES (?1,?2)", params![SETTING_LIBRARY_ROOT, n])?;
         tx.commit()?;
         Ok(changed)
     }

@@ -202,3 +202,28 @@ fn sync_plan_states_origins_forget_and_relocate() {
     assert_eq!(s.library_location(&h).unwrap().as_deref(), Some(new_root.join("Roboto/roboto.ttf").as_path()));
     assert_eq!(s.library_source().unwrap().unwrap().path.as_deref(), new_root.to_str());
 }
+
+#[test]
+fn relocate_sets_the_root_setting_in_the_same_transaction_and_register_never_steals_a_watched_location() {
+    let d = tmp();
+    let mut s = open_store(&d.path().join("db"));
+    let root = d.path().join("Library");
+    std::fs::create_dir_all(root.join("Roboto")).unwrap();
+    s.ensure_library_source("Library", &root).unwrap();
+    let dir = d.path().join("F");
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = s.add_source(SourceKind::Directory, "F", Some(&dir)).unwrap();
+    let a = dir.join("a.ttf");
+    std::fs::copy(core_fixture("roboto.ttf"), &a).unwrap();
+    s.import_files(src, std::slice::from_ref(&a)).unwrap();
+    let h = hash_at(&s, &a);
+    // L11: file của thư mục theo dõi không bị đăng ký làm bản Library
+    assert!(matches!(s.register_library_copy(&h, &a), Err(StoreError::Conflict(_))));
+    assert_eq!(s.library_location(&h).unwrap(), None);
+    assert_eq!(s.hash_at_path(&a).unwrap(), Some(h), "vị trí vẫn thuộc nguồn cũ");
+
+    let new_root = d.path().join("Lib2");
+    s.relocate_library(&root, &new_root).unwrap();
+    assert_eq!(s.setting("library_root").unwrap().as_deref(), new_root.to_str(), "cài đặt đổi cùng giao dịch với chỉ mục");
+    assert_eq!(s.library_source().unwrap().unwrap().path.as_deref(), new_root.to_str());
+}

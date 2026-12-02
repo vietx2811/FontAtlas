@@ -50,6 +50,10 @@ pub struct LibraryStatusDto {
     pub cloud_warning: Option<String>,
     /// Phần mở rộng cho QA/hiển thị: hàng đợi sao chép nền.
     pub queue: LibraryQueueDto,
+    /// Vị trí Library cũ không dùng được nên đã về mặc định (đường dẫn cũ để hiện cảnh báo); thiếu = bình thường.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub root_reset_from: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -60,6 +64,11 @@ pub struct LibraryLocationCheckDto {
     #[ts(type = "number")]
     pub free_bytes: u64,
     pub cloud_warning: Option<String>,
+    /// Vì sao KHÔNG dùng được làm gốc Library: `not_absolute` | `system_dir` | `nested` | `overlaps_source` | `not_empty` | `not_writable` |
+    /// `not_enough_space`; thiếu = dùng được.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]

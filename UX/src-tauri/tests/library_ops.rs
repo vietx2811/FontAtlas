@@ -238,7 +238,7 @@ fn moving_the_library_keeps_every_file_registered_at_the_new_place_and_the_queue
     // một file lạ trong Library (không phải font đã đăng ký) cũng phải đi theo
     std::fs::write(old.join("ghi-chu.txt"), b"x").unwrap();
 
-    let dest = d.path().join("elsewhere/MyLibrary");
+    let dest = library_home::canonical(&d.path().join("elsewhere/MyLibrary")).unwrap();
     move_and_wait(&st, &dest);
     assert_eq!(library_home::root(&st), dest);
     assert_eq!(library_home::library_location(&st, &h).as_deref(), Some(dest.join("Roboto/roboto.ttf").as_path()));
@@ -438,12 +438,172 @@ fn a_paused_copy_worker_writes_into_the_new_root_after_the_library_was_moved() {
     let d = tempfile::tempdir().unwrap();
     let (st, sid, h) = watched(d.path());
     let old = library_home::root(&st);
+    app_lib::services::library_copy::set_user_paused(&st, true); // worker đứng yên TRƯỚC khi có việc: không có đua
     let id = library_ops::sync(&st, sid).unwrap();
-    assert!(st.tasks.pause(&id)); // worker chờ, mục còn trong hàng đợi
-    let dest = d.path().join("moved/Lib");
+    assert!(!id.is_empty());
+    let dest = library_home::canonical(&d.path().join("moved/Lib")).unwrap();
     move_and_wait(&st, &dest);
-    assert!(st.tasks.resume(&id));
+    app_lib::services::library_copy::set_user_paused(&st, false);
     wait("chép vào gốc mới", || idle(&st) && library_home::library_location(&st, &h).is_some());
     assert!(library_home::library_location(&st, &h).unwrap().starts_with(&dest), "không ghi vào gốc cũ");
     assert!(!old.exists(), "gốc cũ không bị tạo lại");
+}
+
+// ---------- review độc lập: M3–M6, L9–L12 ----------
+
+#[test]
+fn m5_l12_a_trailing_slash_or_dot_segment_or_symlink_is_the_same_place() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let root = library_home::root(&st);
+    let with_slash = format!("{}/", root.to_string_lossy());
+    assert_eq!(app_lib::services::library_move::start(&st, &with_slash).unwrap(), "", "dấu / cuối: cùng chỗ, không làm gì");
+    let dotted = format!("{}/./", root.to_string_lossy());
+    assert_eq!(app_lib::services::library_move::start(&st, &dotted).unwrap(), "");
+    let link = d.path().join("alias");
+    std::os::unix::fs::symlink(&root, &link).unwrap();
+    assert!(library_home::same_place(&link, &root), "symlink về cùng thư mục");
+    assert_eq!(app_lib::services::library_move::start(&st, link.to_str().unwrap()).unwrap(), "");
+    assert!(app_lib::services::library_move::start(&st, "/a/b/../c").is_err(), "có `..` bị từ chối");
+    // đường dẫn đích có `/` cuối khi chuyển thật: cài đặt + chỉ mục lưu dạng chuẩn hoá (không có `/` cuối)
+    let dest = d.path().join("dest/Lib");
+    move_and_wait(&st, Path::new(&format!("{}/", dest.to_string_lossy())));
+    assert_eq!(library_home::root(&st), library_home::canonical(&dest).unwrap());
+    assert!(!library_home::root(&st).to_string_lossy().ends_with('/'));
+}
+
+#[test]
+fn m6_unsuitable_locations_are_refused_with_a_reason_and_check_location_reports_it() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, _sid, _h) = watched(d.path());
+    let p = |s: &str| app_lib::services::library_ops::check_location(&st, s).unwrap().problem;
+    let fonts = d.path().join("Fonts");
+    assert_eq!(p(fonts.to_str().unwrap()).as_deref(), Some("overlaps_source"), "trùng thư mục theo dõi");
+    assert_eq!(p(fonts.join("Lib").to_str().unwrap()).as_deref(), Some("overlaps_source"), "lồng trong thư mục theo dõi");
+    assert_eq!(p("/").as_deref(), Some("system_dir"));
+    assert_eq!(p("/System/Library/Fonts").as_deref(), Some("system_dir"));
+    assert_eq!(p("/Library/Fonts/Mine").as_deref(), Some("system_dir"));
+    assert_eq!(p(library_home::root(&st).join("sub").to_str().unwrap()).as_deref(), Some("nested"));
+    let busy = d.path().join("busy");
+    std::fs::create_dir_all(&busy).unwrap();
+    std::fs::write(busy.join("x"), b"1").unwrap();
+    assert_eq!(p(busy.to_str().unwrap()).as_deref(), Some("not_empty"));
+    assert_eq!(p(d.path().join("ok/Lib").to_str().unwrap()), None);
+    for bad in [fonts.to_str().unwrap(), "/System/Library/Fonts"] {
+        assert_eq!(app_lib::services::library_move::start(&st, bad).unwrap_err().code, "not_writable", "{bad}");
+    }
+}
+
+#[test]
+fn m6_a_cross_volume_move_needs_room_for_the_whole_library_plus_one_gb() {
+    use app_lib::state::Deps;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::os::unix::fs::MetadataExt;
+    let Some(spare) = std::env::var_os("FONTATLAS_TEST_OTHER_VOLUME_DIR").map(PathBuf::from).filter(|p| p.is_dir()) else { return };
+    let d = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir_in(&spare).unwrap();
+    if std::fs::metadata(other.path()).unwrap().dev() == std::fs::metadata(d.path()).unwrap().dev() {
+        return;
+    }
+    let free = Arc::new(AtomicU64::new(100 << 20)); // 100 MB: thiếu
+    let f2 = free.clone();
+    let mut deps = Deps::production();
+    deps.disk_free = Box::new(move |_| Ok(f2.load(Ordering::SeqCst)));
+    let st = AppState::with_deps(AppDirs::under(&d.path().join("data")), Box::new(NoActivation), deps);
+    boot::run_boot(&st);
+    let dest = other.path().join("Lib");
+    let c = app_lib::services::library_ops::check_location(&st, dest.to_str().unwrap()).unwrap();
+    assert_eq!(c.problem.as_deref(), Some("not_enough_space"));
+    free.store(50 << 30, Ordering::SeqCst);
+    assert_eq!(app_lib::services::library_ops::check_location(&st, dest.to_str().unwrap()).unwrap().problem, None);
+}
+
+#[test]
+fn m3_an_interrupted_move_is_rolled_back_or_completed_at_boot() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, sid, h) = watched(d.path());
+    library_ops::sync(&st, sid).unwrap();
+    wait("chép", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    let old = library_home::root(&st);
+    let new = d.path().join("elsewhere/Lib");
+    let journal = |phase: &str| {
+        let j = format!(r#"{{"old":{:?},"new":{:?},"phase":"{phase}"}}"#, old.to_string_lossy(), new.to_string_lossy());
+        st.with_user(|u| Ok(u.set_setting("library_move_journal", &j)?)).unwrap();
+    };
+    // (a) chết giữa pha "copying" (cùng ổ, đã đổi tên một mục sang chỗ mới, chỉ mục CHƯA đổi) → đảo lại
+    std::fs::create_dir_all(&new).unwrap();
+    std::fs::rename(old.join("Roboto"), new.join("Roboto")).unwrap();
+    journal("copying");
+    library_home::on_boot(&st);
+    assert!(old.join("Roboto/roboto.ttf").is_file() && !new.exists(), "mọi thứ về chỗ cũ, chỗ mới dọn");
+    assert_eq!(library_home::library_location(&st, &h).as_deref(), Some(old.join("Roboto/roboto.ttf").as_path()));
+    assert_eq!(st.with_user(|u| Ok(u.setting("library_move_journal")?)).unwrap().unwrap_or_default(), "", "nhật ký đã xoá");
+
+    // (b) chết sau khi chỉ mục đã đổi ("switched"), còn bản cũ chưa dọn → hoàn tất, giữ chỗ mới
+    std::fs::create_dir_all(&new).unwrap();
+    std::fs::rename(old.join("Roboto"), new.join("Roboto")).unwrap();
+    st.with_store(|s| Ok(s.relocate_library(&old, &new)?)).unwrap();
+    std::fs::create_dir_all(&old).unwrap(); // thư mục cũ còn sót (rỗng)
+    journal("switched");
+    library_home::on_boot(&st);
+    assert_eq!(library_home::root(&st), new);
+    assert_eq!(library_home::library_location(&st, &h).as_deref(), Some(new.join("Roboto/roboto.ttf").as_path()));
+    assert!(!old.exists(), "thư mục cũ rỗng đã dọn");
+    assert_eq!(st.with_user(|u| Ok(u.setting("library_move_journal")?)).unwrap().unwrap_or_default(), "");
+}
+
+#[test]
+fn l10_a_library_root_from_another_machine_that_cannot_be_created_falls_back_to_the_default() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    // giả lập gói khôi phục từ máy khác: gốc Library trỏ tới nơi không tạo được (cha là một FILE)
+    let blocker = d.path().join("blocker");
+    std::fs::write(&blocker, b"x").unwrap();
+    let bad = blocker.join("Library");
+    st.with_store(|s| Ok(s.set_library_root(&bad)?)).unwrap();
+    st.with_user(|u| Ok(u.set_setting(library_home::SETTING_ROOT, &bad.to_string_lossy())?)).unwrap();
+    library_home::on_boot(&st);
+    let def = d.path().join("data/Library");
+    assert_eq!(library_home::root(&st), def);
+    assert!(def.is_dir());
+    let s = library_ops::status(&st).unwrap();
+    assert_eq!(s.root_reset_from.as_deref(), bad.to_str(), "báo vị trí cũ không dùng được");
+    assert_eq!(s.path, def.to_string_lossy());
+}
+
+#[test]
+fn l9_copy_verified_never_overwrites_a_different_file_that_appeared_at_the_destination() {
+    use app_lib::services::organized::copy_verified;
+    let d = tempfile::tempdir().unwrap();
+    let src = d.path().join("src.ttf");
+    std::fs::write(&src, b"noi dung A").unwrap();
+    let hash = *blake3::hash(b"noi dung A").as_bytes();
+    let dest = d.path().join("dest.ttf");
+    std::fs::write(&dest, b"file khac cua nguoi dung").unwrap();
+    let e = copy_verified(&src, &dest, &hash).unwrap_err();
+    assert_eq!(e.0, "dest_exists");
+    assert_eq!(std::fs::read(&dest).unwrap(), b"file khac cua nguoi dung", "không đè");
+    assert!(std::fs::read_dir(d.path()).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".partial")), "file tạm đã dọn");
+    // đích đã có đúng bản này: coi như xong
+    std::fs::write(&dest, b"noi dung A").unwrap();
+    assert!(copy_verified(&src, &dest, &hash).is_ok());
+}
+
+#[test]
+fn d_a_move_needs_at_least_one_gb_free_even_on_the_same_volume() {
+    use app_lib::state::Deps;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let d = tempfile::tempdir().unwrap();
+    let free = Arc::new(AtomicU64::new(62 << 20)); // 62 MB trống
+    let f2 = free.clone();
+    let mut deps = Deps::production();
+    deps.disk_free = Box::new(move |_| Ok(f2.load(Ordering::SeqCst)));
+    let st = AppState::with_deps(AppDirs::under(&d.path().join("data")), Box::new(NoActivation), deps);
+    boot::run_boot(&st);
+    let dest = d.path().join("near/Lib");
+    assert_eq!(library_ops::check_location(&st, dest.to_str().unwrap()).unwrap().problem.as_deref(), Some("not_enough_space"));
+    assert_eq!(app_lib::services::library_move::start(&st, dest.to_str().unwrap()).unwrap_err().code, "not_writable");
+    assert!(!dest.exists());
+    free.store(2 << 30, Ordering::SeqCst);
+    assert_eq!(library_ops::check_location(&st, dest.to_str().unwrap()).unwrap().problem, None);
 }

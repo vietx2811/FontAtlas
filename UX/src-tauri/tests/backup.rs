@@ -63,3 +63,26 @@ fn old_organized_snapshots_are_copied_once_and_the_originals_stay() {
     assert_eq!(s.backups.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), vec!["1700000000000"]);
     assert_eq!(backup::migrate_legacy_snapshots(&st), 0, "lần sau không chép lại");
 }
+
+#[test]
+fn m7_restoring_the_oldest_auto_backup_never_prunes_the_pack_being_restored() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let first = backup::now(&st).unwrap();
+    // đầy KEEP bản tự động
+    for _ in 0..backup::KEEP {
+        std::thread::sleep(Duration::from_millis(5));
+        backup::restore(&st, &first.id, &[]).unwrap();
+    }
+    let auto: Vec<_> = backup::status(&st).unwrap().backups.into_iter().filter(|b| b.kind == "auto").collect();
+    assert_eq!(auto.len(), backup::KEEP);
+    let oldest = auto[0].id.clone();
+    std::thread::sleep(Duration::from_millis(5));
+    // khôi phục bản tự động CŨ NHẤT: bản an toàn mới tạo sẽ đẩy bản này ra ngoài KEEP — nhưng nó đang chờ khôi phục nên phải còn
+    let r = backup::restore(&st, &oldest, &[]).unwrap();
+    assert!(r.restart_required);
+    let list = backup::status(&st).unwrap().backups;
+    assert!(list.iter().any(|b| b.id == oldest), "gói đang chờ khôi phục còn nguyên");
+    assert!(organized::pack_restore_pending(&st).unwrap().path.ends_with(&oldest));
+    assert!(std::path::Path::new(&organized::pack_restore_pending(&st).unwrap().path).join(fontatlas_store::MANIFEST_FILE).exists());
+}

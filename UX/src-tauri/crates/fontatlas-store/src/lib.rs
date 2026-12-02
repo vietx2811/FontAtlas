@@ -50,7 +50,7 @@ pub use pack::{ImportReport, MANIFEST_FILE, PACK_FORMAT, PackCounts, PackFile, P
 pub use rescan::{FileImportOutcome, MISSING_RETENTION_MS, RebuildReport, SourceRemovalReport};
 pub use query::{ClassAxis, ClassHistogram, DEFAULT_LIMIT, FacePage, FaceQuery, FaceRow, FamilyGroup, LangFilter, LangHit, MAX_LIMIT, SortKey, ViFilter, WIDTH_PCT, width_pct_span};
 pub use name_clash::NameClash;
-pub use library::{EnqueueReport, LibState, OriginStat, QUEUE_MAX_TRIES, QueueItem, QueueStats, SyncPlan};
+pub use library::{EnqueueReport, SETTING_LIBRARY_ROOT, LibState, OriginStat, QUEUE_MAX_TRIES, QueueItem, QueueStats, SyncPlan};
 pub use langs::{LangCount, LangPending, LangProgress, LangRow};
 pub use open::{BACKUP_DIR, LIBRARY_FILE, OpenReport, Store, USER_FILE};
 pub use overrides::ClassificationOverride;

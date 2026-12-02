@@ -388,6 +388,26 @@ pub fn copy_verified(src: &Path, dest: &Path, expect: &[u8; 32]) -> Result<(), (
         if h.finalize().as_bytes() != expect {
             return Err(("verify_failed".into(), std::io::Error::other("BLAKE3 của bản chép không khớp (file nguồn đổi giữa chừng?)")));
         }
+        // đích có thể vừa xuất hiện (cũng gồm tên chỉ khác hoa/thường trên ổ không phân biệt): không bao giờ đè
+        if dest.exists() {
+            let same = {
+                let mut h = blake3::Hasher::new();
+                let mut f = std::fs::File::open(dest).map_err(io)?;
+                let mut buf = vec![0u8; 1 << 20];
+                loop {
+                    let n = f.read(&mut buf).map_err(io)?;
+                    if n == 0 {
+                        break;
+                    }
+                    h.update(&buf[..n]);
+                }
+                h.finalize().as_bytes() == expect
+            };
+            if same {
+                return Ok(()); // đã có đúng bản này: giữ nguyên, bỏ file tạm
+            }
+            return Err(("dest_exists".to_string(), std::io::Error::new(std::io::ErrorKind::AlreadyExists, "đích đã có file khác nội dung")));
+        }
         std::fs::rename(&tmp, dest).map_err(io)
     };
     let r = run();

@@ -10,7 +10,7 @@ use crate::services::gf;
 use crate::state::AppState;
 
 /// Khoá cài đặt gốc Thư viện (đường dẫn tuyệt đối; trống = mặc định).
-pub const SETTING_ROOT: &str = "library_root";
+pub const SETTING_ROOT: &str = fontatlas_store::SETTING_LIBRARY_ROOT;
 pub const SOURCE_NAME: &str = "Library";
 
 /// Biến môi trường đặt gốc Thư viện khi cài mới (CHỈ bản debug, như `FONTATLAS_DATA_DIR`; bản release bỏ qua).
@@ -37,16 +37,60 @@ pub fn root(state: &AppState) -> PathBuf {
         .unwrap_or_else(|| default_root(state))
 }
 
+/// Đường dẫn chuẩn hoá: bỏ `.` và dấu `/` cuối, phân giải symlink của phần đã có (phần chưa có giữ nguyên); `None` nếu có `..`.
+pub fn canonical(p: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    let mut lexical = PathBuf::new();
+    for c in p.components() {
+        match c {
+            Component::ParentDir => return None,
+            Component::CurDir => {}
+            other => lexical.push(other.as_os_str()),
+        }
+    }
+    let mut existing = lexical.clone();
+    let mut rest: Vec<std::ffi::OsString> = Vec::new();
+    while !existing.exists() {
+        rest.push(existing.file_name()?.to_os_string());
+        existing = existing.parent()?.to_path_buf();
+    }
+    let mut out = std::fs::canonicalize(&existing).ok()?;
+    for r in rest.iter().rev() {
+        out.push(r);
+    }
+    Some(out)
+}
+
+/// Hai đường dẫn cùng một chỗ (so theo dạng chuẩn hoá; không phân giải được thì so nguyên văn).
+pub fn same_place(a: &Path, b: &Path) -> bool {
+    match (canonical(a), canonical(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => a == b,
+    }
+}
+
 /// Tạo thư mục gốc và nguồn Thư viện nếu chưa có; trả id nguồn.
 pub fn ensure(state: &AppState) -> Result<i64, StoreError> {
     // đã có nguồn Library (vd. sau khi khôi phục gói từ máy khác) thì chính nó là gốc: không tạo nguồn thứ hai
     if let Ok(Some(s)) = state.with_store(|st| Ok(st.library_source()?))
         && let Some(p) = s.path.clone()
     {
-        if root(state) != Path::new(&p) {
-            let _ = state.with_user(|u| Ok(u.set_setting(SETTING_ROOT, &p)?));
+        let mut path = PathBuf::from(&p);
+        if std::fs::create_dir_all(&path).is_err() && !path.is_dir() {
+            // gốc của máy khác (hoặc ổ đã rút) không tạo được: về mặc định, nhớ vị trí cũ để báo người dùng
+            let def = default_root(state);
+            if std::fs::create_dir_all(&def).is_ok() {
+                log::warn!("gốc Library không dùng được; về vị trí mặc định");
+                let _ = state.with_user(|u| Ok(u.set_setting(SETTING_ROOT_RESET, &p)?));
+                if state.with_store(|st| Ok(st.set_library_root(&def)?)).is_ok() {
+                    path = def;
+                }
+            }
         }
-        let _ = std::fs::create_dir_all(&p);
+        let want = path.to_string_lossy().into_owned();
+        if root(state).to_string_lossy() != want {
+            let _ = state.with_user(|u| Ok(u.set_setting(SETTING_ROOT, &want)?));
+        }
         return Ok(s.id);
     }
     let root = root(state);
@@ -54,6 +98,9 @@ pub fn ensure(state: &AppState) -> Result<i64, StoreError> {
     let src = state.with_user(|u| Ok(u.add_source(SourceKind::Library, SOURCE_NAME, Some(&root))?)).map_err(|e| StoreError::Invalid(e.code))?;
     Ok(src)
 }
+
+/// Khoá ghi vị trí Library cũ không dùng được (đã về mặc định): giao diện cảnh báo một lần.
+pub const SETTING_ROOT_RESET: &str = "library_root_reset_from";
 
 /// Bản chép trong Thư viện của file `hash` (chưa missing), nếu có.
 pub fn library_location(state: &AppState, hash: &[u8; 32]) -> Option<PathBuf> {
@@ -79,6 +126,8 @@ pub fn font_revision(state: &AppState, key: &FaceKey) -> Option<f64> {
 
 /// Lúc mở app: tạo gốc + nguồn, đưa thư mục tải Google cũ vào Thư viện (một lần, tự bỏ qua khi không còn gì để chuyển).
 pub fn on_boot(state: &Arc<AppState>) {
+    // lần chuyển Library trước bị ngắt giữa chừng: hoàn tất/đảo lại TRƯỚC khi tạo gốc hay đọc cấu hình
+    crate::services::library_move::recover(state);
     if let Err(e) = ensure(state) {
         log::warn!("tạo Thư viện lỗi: {e}");
         return;

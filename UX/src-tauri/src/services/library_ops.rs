@@ -86,6 +86,7 @@ pub fn status(state: &AppState) -> Result<LibraryStatusDto, CmdError> {
         free_bytes: free_bytes(state, &root),
         path: root.to_string_lossy().into_owned(),
         queue: library_copy::queue_status(state)?,
+        root_reset_from: state.with_user(|u| Ok(u.setting(library_home::SETTING_ROOT_RESET)?)).ok().flatten().filter(|s| !s.is_empty()),
     })
 }
 
@@ -94,7 +95,16 @@ pub fn check_location(state: &AppState, path: &str) -> Result<LibraryLocationChe
     if !p.is_absolute() {
         return Err(CmdError::invalid_arg("không phải đường dẫn tuyệt đối"));
     }
-    Ok(LibraryLocationCheckDto { writable: writable_probe(&p), free_bytes: free_bytes(state, &p), cloud_warning: cloud_warning(&p) })
+    let canon = library_home::canonical(&p);
+    let old = library_home::root(state);
+    let old_canon = library_home::canonical(&old).unwrap_or(old);
+    let problem = match &canon {
+        None => Some("not_absolute".to_string()),
+        Some(c) if library_home::same_place(c, &old_canon) => None,
+        Some(c) => crate::services::library_move::location_problem(state, &old_canon, c).map(str::to_string),
+    };
+    let p = canon.unwrap_or(p);
+    Ok(LibraryLocationCheckDto { writable: writable_probe(&p), free_bytes: free_bytes(state, &p), cloud_warning: cloud_warning(&p), problem })
 }
 
 fn watched_source(state: &AppState, id: i64) -> Result<fontatlas_store::Source, CmdError> {
@@ -254,6 +264,15 @@ pub fn copy_folder(state: &Arc<AppState>, path: &str) -> Result<String, CmdError
     let st = Arc::clone(state);
     let lab = label.clone();
     let spawned = std::thread::Builder::new().name("library-copy-folder".into()).spawn(move || {
+        // RAII: dù lỗi/panic giữa chừng, bên nạp luôn được tính là đã xong để dòng khay kết thúc
+        struct Producing<'a>(&'a Arc<AppState>, &'static str);
+        impl Drop for Producing<'_> {
+            fn drop(&mut self) {
+                self.0.library_copy.produce(self.1, false);
+                library_copy::poke(self.0);
+            }
+        }
+        let _guard = Producing(&st, origin);
         for chunk in files.chunks(64) {
             if let Ok((items, _, _)) = index_for_copy(&st, chunk)
                 && !items.is_empty()
@@ -263,8 +282,6 @@ pub fn copy_folder(state: &Arc<AppState>, path: &str) -> Result<String, CmdError
                 let _ = library_copy::queue_origin_with(&st, &hashes, origin, &lab, true, &forget);
             }
         }
-        st.library_copy.produce(origin, false);
-        library_copy::poke(&st);
     });
     if spawned.is_err() {
         state.library_copy.produce(origin, false);

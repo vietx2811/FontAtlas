@@ -49,7 +49,7 @@ pub struct LibCopyState {
     producers: Mutex<HashMap<String, usize>>,
     last_activity: Mutex<Option<Instant>>,
     /// Đích đang được một luồng chép giữ chỗ: hai file cùng họ/cùng tên chép song song không chọn trùng đích.
-    reserved: Mutex<std::collections::HashSet<PathBuf>>,
+    reserved: Mutex<std::collections::HashSet<String>>,
 }
 
 impl LibCopyState {
@@ -400,12 +400,14 @@ fn copy_one(state: &Arc<AppState>, _root: &Path, it: &QueueItem) -> CopyResult {
         first
     } else {
         let mut res = state.library_copy.reserved.lock().unwrap_or_else(|e| e.into_inner());
-        let d = organized::free_dest(&dir, &name, &it.hash, &|p| p.exists() || res.contains(p));
-        res.insert(d.clone());
+        // APFS/NTFS không phân biệt hoa thường: giữ chỗ theo tên hạ chữ thường
+        let key = |p: &Path| p.to_string_lossy().to_lowercase();
+        let d = organized::free_dest(&dir, &name, &it.hash, &|p| p.exists() || res.contains(&key(p)));
+        res.insert(key(&d));
         d
     };
     let release = |d: &Path| {
-        state.library_copy.reserved.lock().unwrap_or_else(|e| e.into_inner()).remove(d);
+        state.library_copy.reserved.lock().unwrap_or_else(|e| e.into_inner()).remove(&d.to_string_lossy().to_lowercase());
     };
     let r = copy_to(state, it, &dest);
     release(&dest);

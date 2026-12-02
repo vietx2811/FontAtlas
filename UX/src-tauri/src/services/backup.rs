@@ -72,6 +72,20 @@ pub fn now(state: &AppState) -> Result<BackupItemDto, CmdError> {
     create(state, "manual")
 }
 
+/// Giữ `KEEP` gói mới nhất của `kind`; KHÔNG BAO GIỜ xoá gói đang chờ khôi phục (lệnh `pending-restore` trỏ vào nó).
+fn prune(state: &AppState, dir: &Path, kind: &str) {
+    let pending = organized::pack_restore_pending(state).map(|i| PathBuf::from(i.path));
+    let same: Vec<(i64, PathBuf)> = packs(dir).into_iter().filter(|(_, p)| kind_of(p) == kind).collect();
+    if same.len() > KEEP {
+        for (_, old) in &same[..same.len() - KEEP] {
+            if pending.as_ref().is_some_and(|p| p == old) {
+                continue;
+            }
+            let _ = std::fs::remove_dir_all(old); // chỉ gói do chính app tạo trong Backups/
+        }
+    }
+}
+
 fn create(state: &AppState, kind: &str) -> Result<BackupItemDto, CmdError> {
     struct Busy<'a>(&'a std::sync::atomic::AtomicBool);
     impl Drop for Busy<'_> {
@@ -92,12 +106,7 @@ fn create(state: &AppState, kind: &str) -> Result<BackupItemDto, CmdError> {
         Ok(())
     })?;
     let _ = std::fs::write(out.join(KIND_FILE), kind);
-    let same: Vec<(i64, PathBuf)> = packs(&d).into_iter().filter(|(_, p)| kind_of(p) == kind).collect();
-    if same.len() > KEEP {
-        for (_, old) in &same[..same.len() - KEEP] {
-            let _ = std::fs::remove_dir_all(old); // chỉ gói do chính app tạo trong Backups/
-        }
-    }
+    prune(state, &d, kind);
     item(id, &out).ok_or_else(|| CmdError::new("invalid_pack", "bản sao lưu vừa tạo không đọc lại được"))
 }
 
@@ -111,8 +120,15 @@ pub fn restore(state: &AppState, id: &str, remap: &[PathRemapDto]) -> Result<Bac
     if !p.join(fontatlas_store::MANIFEST_FILE).exists() {
         return Err(CmdError::new("not_found", "không có bản sao lưu này"));
     }
-    let safety = create(state, "auto")?;
+    // xếp lệnh khôi phục TRƯỚC: gói được chọn thành "đang chờ" nên bản an toàn tạo sau không thể dọn mất nó
     organized::pack_restore_stage(state, &p.to_string_lossy(), remap)?;
+    let safety = match create(state, "auto") {
+        Ok(s) => s,
+        Err(e) => {
+            organized::pack_restore_cancel(state);
+            return Err(e);
+        }
+    };
     Ok(BackupRestoreDto { restart_required: true, safety_id: Some(safety.id) })
 }
 

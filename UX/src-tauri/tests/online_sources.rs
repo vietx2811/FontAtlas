@@ -448,7 +448,8 @@ fn changing_the_managed_folder_moves_downloads_and_re_registers_them() {
     let st = &f.st;
     gf::catalog_refresh(st, false).unwrap();
     let keys = download(st, "Miltonian", EnsureOpts::default());
-    let dest = f._dir.path().join("elsewhere/fonts");
+    // gốc Library lưu dạng chuẩn hoá (symlink /var → /private/var…)
+    let dest = library_home::canonical(&f._dir.path().join("elsewhere/fonts")).unwrap();
     let old = st.dirs.data.join("Library");
 
     // đường tương đối, và thư mục lồng trong/chứa thư mục hiện tại đều bị từ chối

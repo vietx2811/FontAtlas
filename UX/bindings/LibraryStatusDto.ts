@@ -9,4 +9,8 @@ cloudWarning: string | null,
 /**
  * Phần mở rộng cho QA/hiển thị: hàng đợi sao chép nền.
  */
-queue: LibraryQueueDto, };
+queue: LibraryQueueDto, 
+/**
+ * Vị trí Library cũ không dùng được nên đã về mặc định (đường dẫn cũ để hiện cảnh báo); thiếu = bình thường.
+ */
+rootResetFrom?: string, };
