@@ -137,3 +137,37 @@ fn moving_the_library_reactivates_active_fonts_from_the_new_location() {
         })
     });
 }
+
+#[test]
+fn moving_the_library_to_another_volume_copies_verified_trashes_the_old_and_reactivates() {
+    use std::os::unix::fs::MetadataExt;
+    // Thư mục trên MỘT Ổ KHÁC thư mục tạm, đặt qua biến môi trường; không có thì bỏ qua.
+    let Some(spare) = std::env::var_os("FONTATLAS_TEST_OTHER_VOLUME_DIR").map(PathBuf::from).filter(|p| p.is_dir()) else { return };
+    let d = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir_in(&spare).unwrap();
+    if std::fs::metadata(other.path()).unwrap().dev() == std::fs::metadata(d.path()).unwrap().dev() {
+        return; // cùng ổ: không kiểm được đường chép
+    }
+    let (st, h, key, orig) = setup(d.path());
+    let r = activation::activate(&st, std::slice::from_ref(&key), None, false, &mut |_| {}).unwrap();
+    activation::queue_library_copies(&st, &r);
+    wait("bản chép", || library_home::library_location(&st, &h).is_some() && st.tasks.list().tasks.is_empty());
+    let old_root = library_home::root(&st);
+    let old_copy = library_home::library_location(&st, &h).unwrap();
+    let before = std::fs::read(&old_copy).unwrap();
+
+    let dest = other.path().join("Lib");
+    let id = app_lib::services::library_move::start(&st, dest.to_str().unwrap()).unwrap();
+    wait("chuyển xong", || st.tasks.list().tasks.iter().all(|t| t.id != id));
+    let new_copy = dest.join("Roboto/roboto.ttf");
+    assert_eq!(std::fs::read(&new_copy).unwrap(), before, "bản chép khác ổ giống từng byte");
+    assert!(!old_copy.exists(), "bản cũ đã đi vào Thùng rác (giả trong thư mục dữ liệu)");
+    assert!(!old_root.exists() || std::fs::read_dir(&old_root).unwrap().next().is_none());
+    assert!(orig.is_file(), "bản gốc ngoài Library không đụng");
+    assert_eq!(library_home::library_location(&st, &h).as_deref(), Some(new_copy.as_path()));
+    wait("bật lại từ chỗ mới", || {
+        st.with_store(|s| Ok(s.activation_row(&h)?)).unwrap().is_some_and(|a| {
+            format!("{:?}", a.state) == "Active" && a.active_path.as_deref().is_some_and(|p| std::fs::canonicalize(p).ok() == std::fs::canonicalize(&new_copy).ok())
+        })
+    });
+}

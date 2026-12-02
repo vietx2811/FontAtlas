@@ -378,7 +378,6 @@ export interface TauriCommandMap {
   library_queue_add: { args: { faces: FaceKeyDto[]; confirmed: boolean }; result: LibraryEnqueueDto };
   library_queue_resume: { args: Record<string, never>; result: LibraryQueueDto };
   gf_managed_folder: { args: Record<string, never>; result: GfFolderDto };
-  gf_managed_folder_change: { args: { newPath: string; moveExisting: boolean }; result: string };
   adobe_fonts_list: { args: Record<string, never>; result: AdobeFamilyDto[] };
   adobe_fonts_refresh: { args: Record<string, never>; result: AdobeFamilyDto[] };
   gf_auto_recent: { args: Record<string, never>; result: GfAutoFetchedDto[] };

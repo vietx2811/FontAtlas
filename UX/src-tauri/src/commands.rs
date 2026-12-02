@@ -284,7 +284,6 @@ macro_rules! command_list {
             async library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> Result<LibraryEnqueueDto, CmdError>;
             async library_queue_resume() -> Result<LibraryQueueDto, CmdError>;
             async gf_managed_folder() -> Result<GfFolderDto, CmdError>;
-            async gf_managed_folder_change(new_path: String, move_existing: bool) -> Result<String, CmdError>;
             async adobe_fonts_list() -> Result<Vec<AdobeFamilyDto>, CmdError>;
             async adobe_fonts_refresh() -> Result<Vec<AdobeFamilyDto>, CmdError>;
             async gf_auto_recent() -> Result<Vec<GfAutoFetchedDto>, CmdError>;
@@ -489,7 +488,6 @@ cmd!(task_resume(id: String) -> bool => |s| Ok(s.tasks.resume(&id)));
 cmd!(library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> LibraryEnqueueDto => |s| library_copy::queue_faces(s, &faces, confirmed));
 cmd!(library_queue_resume() -> LibraryQueueDto => |s| library_copy::resume(s));
 cmd!(gf_managed_folder() -> GfFolderDto => |s| Ok(gf::managed_folder(s)));
-cmd!(gf_managed_folder_change(new_path: String, move_existing: bool) -> String => |s| gf::managed_folder_change(s, &new_path, move_existing).map_err(CmdError::from));
 cmd!(adobe_fonts_list() -> Vec<AdobeFamilyDto> => |s| Ok(gf::adobe_list(s)));
 cmd!(adobe_fonts_refresh() -> Vec<AdobeFamilyDto> => |s| {
     gf::adobe_refresh(s);
