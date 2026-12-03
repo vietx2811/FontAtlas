@@ -19,6 +19,7 @@ import { COMPOSER_INSET } from './SampleComposer';
 import { useGroupShortcut } from './useGroupShortcut';
 import { faceKey, singleTagId, toGridQuery, useUiStore } from '../../store/ui';
 import { cancelFaceDrag, registerFaceDropHandler } from '../../store/faceDrag';
+import { FamilyGrid } from './FamilyGrid';
 import { DragLayer } from '../dnd/DragLayer';
 import { dropFacesOn } from '../dnd/dropFaces';
 
@@ -165,8 +166,12 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const shared = useMemo(() => sharedFontLoader(api), [api]);
   return (
     <div ref={wrap} className="fa-lib" style={{ position: 'relative', width: width ?? '100%', height: height ?? '100%' }}>
-      <LibraryGrid key={gridRev} refreshKey={scanVersion + libraryRev} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
+      {layout === 'family' && !familyScope
+        ? <FamilyGrid key={gridRev} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
+        : (
+      <LibraryGrid key={gridRev} refreshKey={scanVersion + libraryRev} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
         selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
+        )}
       {showBanner && <CloudBanner api={api} targets={cloudTargets} count={cloudCount} />}
       <DragLayer />
     </div>

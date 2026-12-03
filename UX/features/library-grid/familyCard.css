@@ -35,3 +35,9 @@
 .fa-fam-vi { text-decoration: line-through; }
 .fa-fam-pop { position: absolute; left: 8px; right: 8px; bottom: 34px; max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); z-index: 2; }
 @media (prefers-reduced-motion: reduce) { .fa-fam { transition: none; } .fa-fam:hover .fa-fam-step { opacity: 1; pointer-events: auto; } }
+.fa-fam-grid { position: relative; padding: 0 6px; box-sizing: border-box; }
+.fa-fam-row { position: absolute; left: 0; right: 0; display: grid; gap: 10px; }
+.fa-fam-slot { min-width: 0; border-radius: var(--radius-md); }
+.fa-fam-slot[data-selected] .fa-fam { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fa-fam.skeleton { background: var(--surface-2); border-color: transparent; }
+.fa-fam-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

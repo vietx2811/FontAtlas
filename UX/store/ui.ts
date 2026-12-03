@@ -37,7 +37,7 @@ export interface UiState {
   view: View;
   query: string;
   viOnly: boolean;
-  layout: 'grid' | 'list';
+  layout: 'grid' | 'list' | 'family';
   sample: string;
   sampleSize: number;
   selectedId: string | null; // `${hashHex}:${faceIndex}`
@@ -90,7 +90,7 @@ export interface UiActions {
   setTag(t: string | null): void;
   setQuery(q: string): void;
   setViOnly(on: boolean): void;
-  setLayout(l: 'grid' | 'list'): void;
+  setLayout(l: 'grid' | 'list' | 'family'): void;
   setSample(s: string): void;
   setSampleSize(n: number): void;
   select(id: string | null): void;
@@ -194,7 +194,7 @@ const toDto = (s: UiState): UiStateDto => ({
 const fromDto = (d: UiStateDto): Pick<UiState, 'sidebarCollapsed' | 'openSections' | 'layout' | 'sampleSize' | 'infoExpanded'> => ({
   sidebarCollapsed: d.sidebarCollapsed,
   openSections: { col: d.openSections.includes('col'), src: d.openSections.includes('src'), tag: d.openSections.includes('tag'), case: !(d.closedSections ?? []).includes('case'), online: !(d.closedSections ?? []).includes('online') },
-  layout: d.layout === 'list' ? 'list' : 'grid',
+  layout: d.layout === 'list' || d.layout === 'family' ? d.layout : 'grid',
   sampleSize: Math.min(SAMPLE_MAX, Math.max(SAMPLE_MIN, d.sampleSize)),
   infoExpanded: d.infoExpanded,
 });

@@ -28,6 +28,8 @@ import type { FAMILY_I18N } from '../familyCard';
 export type MainKey = Exclude<I18nKey, keyof typeof ACTIVATION_I18N | keyof typeof CLOUD_I18N | keyof typeof COMPARE_V2 | keyof typeof DESK_I18N | keyof typeof FILTER_I18N | keyof typeof FILTER_I18N_2 | keyof typeof FILTER_I18N_3 | keyof typeof FILTER_I18N_4 | keyof typeof ONBOARDING_I18N | keyof typeof TERM_GLOSS | keyof typeof VIEW_I18N | keyof typeof SIDEBAR_I18N | keyof typeof FACES_I18N | keyof typeof UI_I18N | keyof typeof DETAIL_I18N | keyof typeof SETTINGS_I18N | keyof typeof ERR_I18N | keyof typeof DUP_I18N | keyof typeof REPLACE_I18N | keyof typeof VFPAIR_I18N | keyof typeof AUTO_I18N | keyof typeof AI_I18N | keyof typeof ONLINE_I18N | keyof typeof LIBUI_I18N | keyof typeof BACKUP_I18N | keyof typeof LIBRARY_I18N | keyof typeof FAMILY_I18N>;
 
 export const EN_MAIN: Record<MainKey, string> = {
+  'main.byFamily': 'By family',
+  'main.byFamilyTip': 'By family: one card per family, with all its weights',
   'anat.rawValue': 'Raw value: {v}',
   'anat.failed': 'Couldn’t be measured',
   'anat.unmeasured': 'Not measured',
