@@ -1,10 +1,18 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockApi } from '../../../api/mock';
+import { createMockApi as makeMockApi } from '../../../api/mock';
 import { CmdError } from '../../../api';
 import { Onboarding } from '../Onboarding';
 import { setSplashOpen } from '../../splash/splashState';
 import { setLocale } from '../../../i18n';
+
+// Mock model đang tải của test trước vẫn đẩy tiến độ vào useModelStore (singleton) sau khi unmount → dừng hết khi test xong.
+const liveApis: Array<ReturnType<typeof makeMockApi>> = [];
+const createMockApi: typeof makeMockApi = o => { const a = makeMockApi(o); liveApis.push(a); return a; };
+
+// Máy tải cao (load 30–40): mặc định findBy/waitFor 1 s và test 30 s không đủ → nới cho cả file, không đổi hành vi app.
+configure({ asyncUtilTimeout: 30_000 });
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
 // Chờ nút xuất hiện (máy bận: bước chưa kịp vẽ) rồi mới bấm.
@@ -21,8 +29,13 @@ async function mount(opts: Parameters<typeof createMockApi>[0] = { firstRun: tru
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 describe('Onboarding', () => {
-  beforeEach(() => document.documentElement.removeAttribute('data-theme'));
-  afterEach(() => { vi.useRealTimers(); setLocale('vi'); });
+  // useModelStore là singleton: tiến độ/trạng thái tải của test trước còn đang chạy sẽ rò sang test sau (showDownload=true → mất nút "Không dùng") → dọn trước mỗi test.
+  beforeEach(async () => {
+    document.documentElement.removeAttribute('data-theme');
+    const { useModelStore } = await import('../../../store/model');
+    useModelStore.setState({ model: null, embed: null, embedEnabled: false, justFinished: false, e1Dismissed: false });
+  });
+  afterEach(async () => { vi.useRealTimers(); setLocale('vi'); for (const a of liveApis.splice(0)) await a.modelCancel().catch(() => {}); });
 
   it('choosing English at O1 switches the title and numbers at once, and saves uiLang', async () => {
     const { api } = await mount();
@@ -140,24 +153,41 @@ describe('Onboarding', () => {
     await api.setOnboardingStep('o6');
     render(<Onboarding api={api} onDone={() => {}} animated={false} />);
     await settle();
+    // useModelStore là singleton: refresh trễ của test trước (api cũ, model 'ready') có thể ghi đè sau khi mount → đồng bộ lại từ api của test này tới khi ra nút.
+    const { useModelStore } = await import('../../../store/model');
+    await waitFor(async () => {
+      const [model, embed] = await Promise.all([api.modelStatus(), api.embedStatus()]);
+      act(() => useModelStore.setState({ model, embed }));
+      expect(screen.getByRole('button', { name: 'Không dùng' })).toBeTruthy();
+    });
     await click('Không dùng');
-    expect((await api.getSettings()).embedEnabled).toBe(false);
-    expect(heading()).toBe('Kích hoạt font cho app thiết kế');
+    await waitFor(async () => expect((await api.getSettings()).embedEnabled).toBe(false));
+    await waitFor(() => expect(heading()).toBe('Kích hoạt font cho app thiết kế'));
   });
 
-  it('O6 exposes checking and collapsed technical errors with cancellation resume', { timeout: 30_000 }, async () => {
-    const api = createMockApi({ firstRun: true, initial: { model: { state: 'downloading', doneBytes: 100, totalBytes: 100 } } });
+  it('O6 exposes checking and collapsed technical errors with cancellation resume', { timeout: 120_000 }, async () => {
+    const api = createMockApi({ firstRun: true, tickMs: 3_600_000, initial: { model: { state: 'downloading', doneBytes: 100, totalBytes: 100 } } }); // tickMs rất lớn: mock không đẩy tiến độ đè lên state test ép
     await api.setOnboardingStep('o6');
     render(<Onboarding api={api} onDone={() => {}} animated={false} />); await settle();
-    expect(await screen.findByText('Đang kiểm tra tệp…', {}, { timeout: 10_000 })).toBeTruthy(); // chờ theo điều kiện: model sync xong sau vài lượt khi máy bận (mặc định 1 s không đủ lúc tải ~30)
-    expect(await screen.findByTestId('model-spinner', {}, { timeout: 10_000 })).toBeTruthy();
+    // Trạng thái "đang kiểm tra" chỉ thoáng qua vì mock đẩy tiến độ tải đè lên → ép lại state mỗi lượt chờ thay vì chờ khoảnh khắc ngẫu nhiên.
     const { useModelStore } = await import('../../../store/model');
-    act(() => useModelStore.setState(s => ({ model: { ...s.model!, state: 'paused', lastError: { code: 'tls', message: 'ONBOARD_TLS_DETAIL' } } })));
-    expect(await screen.findByRole('alert', {}, { timeout: 10_000 })).toHaveTextContent('Không xác thực');
-    expect(screen.getByText('ONBOARD_TLS_DETAIL')).not.toBeVisible();
-    act(() => useModelStore.setState(s => ({ model: { ...s.model!, lastError: { code: 'cancelled', message: 'user stop' } } })));
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), { timeout: 10_000 });
-    expect(await screen.findByRole('button', { name: 'Tiếp tục tải' }, { timeout: 10_000 })).toBeTruthy();
+    await waitFor(() => expect(useModelStore.getState().model).not.toBeNull());
+    await waitFor(() => {
+      act(() => useModelStore.setState(s => ({ model: { ...s.model!, state: 'downloading', doneBytes: 100, totalBytes: 100, lastError: null } })));
+      expect(screen.getByText('Đang kiểm tra tệp…')).toBeTruthy();
+      expect(screen.getByTestId('model-spinner')).toBeTruthy();
+    }, { timeout: 30_000 });
+    // Mock còn đẩy tiến độ tải (10%…) đè lên state lúc máy bận → đặt lại lỗi mỗi lượt chờ cho tới khi alert đúng nội dung.
+    await waitFor(() => {
+      act(() => useModelStore.setState(s => ({ model: { ...s.model!, state: 'paused', lastError: { code: 'tls', message: 'ONBOARD_TLS_DETAIL' } } })));
+      expect(screen.getByRole('alert')).toHaveTextContent('Không xác thực');
+      expect(screen.getByText('ONBOARD_TLS_DETAIL')).not.toBeVisible();
+    }, { timeout: 30_000 });
+    await waitFor(() => {
+      act(() => useModelStore.setState(s => ({ model: { ...s.model!, state: 'paused', lastError: { code: 'cancelled', message: 'user stop' } } })));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Tiếp tục tải' })).toBeTruthy();
+    }, { timeout: 30_000 });
   });
 
   it('O7: default is "turn off with the app"; the choice is saved with activation_set_keep', async () => {
@@ -353,7 +383,7 @@ describe('Onboarding', () => {
       expect(save).toHaveBeenLastCalledWith('done');
       expect(screen.getByTestId('onb-outro')).toBeTruthy();
       expect(onDone).not.toHaveBeenCalled();
-      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 8000 });
+      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 30_000 });
     });
 
     it('"Bỏ qua hướng dẫn" skips the outro', async () => {
