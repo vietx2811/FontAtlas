@@ -1,5 +1,6 @@
 // Mọi lệnh backend đi qua một interface; tên phương thức = tên lệnh 6a (camelCase).
 // Cài đặt thật: api/tauri.ts (invoke + Channel). Cài đặt giả: api/mock.ts (dev không có Tauri, Vitest).
+import type { AiActivationApi } from './aiActivation';
 import type { TaskEvent, TaskListDto } from './taskTypes';
 import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
@@ -264,6 +265,11 @@ export interface Api extends LibraryApi {
   aiAppsStatus(): Promise<AiAppStatusDto[]>;
   aiConnectPreview(appId: AiAppIdDto, action: AiActionDto): Promise<AiPreviewDto>;
   aiConnectApply(token: string): Promise<AiApplyDto>;
+  // AI bật/tắt font (MCP v2 M2; CHỜ 02 chốt lệnh): chưa có lệnh thì listAiLog/undoAiActivation/clearAiLog ném CmdError('unsupported').
+  aiActivationSubscribe: AiActivationApi['aiActivationSubscribe'];
+  undoAiActivation: AiActivationApi['undoAiActivation'];
+  listAiLog: AiActivationApi['listAiLog'];
+  clearAiLog: AiActivationApi['clearAiLog'];
   // Online Sources (Google Fonts + Adobe Fonts chỉ đọc). Lệnh chưa có ở bản chạy thật thì ném CmdError('unsupported'): giao diện ẩn nhóm.
   // Lỗi: offline, disabled, sha_mismatch, not_in_catalog, not_writable, io_failed (mỗi mã có chuỗi `on.err.<mã>`).
   gfCatalogStatus(): Promise<GfCatalogStatusDto>;
@@ -361,3 +367,5 @@ export function getApi(): Api {
   if (!current) throw new Error(t('api.notInstalled'));
   return current;
 }
+
+export type { AiActivationEvent, AiLogEntry, AiLogPage, AiActivationAction, AiSkipCode } from './aiActivation';

@@ -18,6 +18,7 @@ import { ShortcutsHelp } from './components/help/ShortcutsHelp';
 import { BootGate } from './components/boot/BootGate';
 import { Splash } from './components/splash/Splash';
 import { readSplashEnabled } from './components/splash/splashState';
+import { AiActivationToasts } from './components/settings/AiActivationToasts';
 import { NoticeStack } from './components/NoticeStack';
 import { FaceActionsProvider } from './components/faces/FaceActions';
 import { ActivationDialogHost } from './components/activation/ActivationDialogHost';
@@ -143,6 +144,7 @@ const App: React.FC = () => {
             {/* Phần dưới inert + ẩn với trình đọc màn hình khi splash hiện: không focus, không phím, không đọc nhầm. */}
             <div style={{ display: 'contents' }} inert={splash} aria-hidden={splash || undefined}>
                 <NoticeStack />
+                <AiActivationToasts api={api} />
                 <SettingsShortcut />
                 <ShortcutsHelp />
                 <BootGate api={api}><Library_ api={api} /></BootGate>
