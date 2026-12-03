@@ -686,3 +686,33 @@ fn a_font_evicted_after_queueing_is_not_downloaded_past_the_threshold() {
     wait("mục bị giữ lại", || st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap().failed == 1);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
 }
+
+/// Bản tải ghi vào ổ của thư mục cloud: ổ đó chật thì cũng giữ lại, dù ổ Library còn rộng.
+#[test]
+fn eviction_checks_also_look_at_the_cloud_volume() {
+    use app_lib::services::library_copy::CloudHooks;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let d = tempfile::tempdir().unwrap();
+    let dir = d.path().join("CloudVolume");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(roboto(), dir.join("roboto.ttf")).unwrap();
+    let mut deps = app_lib::state::Deps::production();
+    deps.disk_free = Box::new(|p| Ok(if p.ends_with("CloudVolume") { (5 << 30) + 1000 } else { 100 << 30 }));
+    let st = AppState::with_deps(AppDirs::under(&d.path().join("data")), Box::new(NoActivation), deps);
+    boot::run_boot(&st);
+    let id = sources::add_source(&st, dir.to_str().unwrap()).unwrap().id;
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let calls = Arc::new(AtomicU32::new(0));
+    let n = calls.clone();
+    st.library_copy.use_cloud_hooks(CloudHooks {
+        is_cloud: Box::new(|_| true),
+        fetch: Box::new(move |_, _| {
+            n.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }),
+    });
+    // xếp lúc còn trên máy rồi "bị evict" trước khi chép
+    library_ops::sync(&st, id).unwrap();
+    wait("mục bị giữ lại", || st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap().failed == 1);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}

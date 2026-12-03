@@ -391,6 +391,14 @@ impl LibCopyState {
         self.approved.lock().unwrap_or_else(|e| e.into_inner()).extend(hashes.iter().copied());
     }
 
+    /// Lời đồng ý chỉ cho một lần chép: chép xong, bỏ cuộc hay bị từ chối thì thu lại (evict lần sau phải xét ngưỡng lại).
+    pub(crate) fn revoke_download(&self, hashes: &[[u8; 32]]) {
+        let mut a = self.approved.lock().unwrap_or_else(|e| e.into_inner());
+        for h in hashes {
+            a.remove(h);
+        }
+    }
+
     fn breaker(&self) -> std::sync::MutexGuard<'_, (u32, u32)> {
         self.breaker.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -418,20 +426,36 @@ enum Download {
 
 /// File còn trên cloud thì tải trọn trước khi chép (chỉ ĐỌC file của người dùng).
 fn ensure_downloaded(state: &AppState, it: &QueueItem) -> Download {
-    use fontatlas_activate::EnsureLocalError as E;
     let cs = &state.library_copy;
     let p = it.src_path.as_path();
     let hooks = cs.cloud_hooks.get();
     if !hooks.map_or_else(|| cloud_download::is_cloud_only(p), |h| (h.is_cloud)(p)) {
         return Download::Ready;
     }
-    if !cs.approved.lock().unwrap_or_else(|e| e.into_inner()).contains(&it.hash) {
+    let counted = !cs.approved.lock().unwrap_or_else(|e| e.into_inner()).contains(&it.hash);
+    if counted {
         let total = cs.unapproved_bytes.fetch_add(it.bytes, Ordering::SeqCst).saturating_add(it.bytes);
-        let free = (state.deps.disk_free)(&library_home::root(state)).unwrap_or(0);
+        // bản tải ghi vào ổ chứa file nguồn, bản chép vào ổ Library
+        let free_at = |d: &Path| (state.deps.disk_free)(d).unwrap_or(0);
+        let free = free_at(&library_home::root(state)).min(p.parent().map_or(0, free_at));
         if cloud_download::too_big_to_copy(total, free) {
+            cs.unapproved_bytes.fetch_sub(it.bytes, Ordering::SeqCst);
             return Download::NeedsConfirm;
         }
     }
+    let result = fetch_cloud(state, it);
+    // chỉ cộng byte thật sự đã tải về
+    if counted && !matches!(result, Download::Ready) {
+        cs.unapproved_bytes.fetch_sub(it.bytes, Ordering::SeqCst);
+    }
+    result
+}
+
+fn fetch_cloud(state: &AppState, it: &QueueItem) -> Download {
+    use fontatlas_activate::EnsureLocalError as E;
+    let cs = &state.library_copy;
+    let p = it.src_path.as_path();
+    let hooks = cs.cloud_hooks.get();
     let cancel = Arc::clone(cs.cancels.lock().unwrap_or_else(|e| e.into_inner()).entry(it.origin.clone()).or_default());
     {
         // không mở quá số lần còn lại của ngắt mạch: offline thì đúng MAX lần thử rồi dừng
@@ -496,6 +520,9 @@ fn copy_one(state: &Arc<AppState>, _root: &Path, it: &QueueItem) -> CopyResult {
     let root = library_home::root(state);
     let root = root.as_path();
     let fail = |code: &'static str, retry: bool| {
+        if !retry {
+            state.library_copy.revoke_download(&[it.hash]);
+        }
         let _ = state.with_store(|s| Ok(s.library_queue_fail(&it.hash, code, retry)?));
         CopyResult::Failed
     };
@@ -506,6 +533,7 @@ fn copy_one(state: &Arc<AppState>, _root: &Path, it: &QueueItem) -> CopyResult {
             return CopyResult::Failed;
         }
         Download::Cancelled => {
+            state.library_copy.revoke_download(&[it.hash]);
             let _ = state.with_store(|s| {
                 s.library_queue_fail(&it.hash, "cancelled", false)?;
                 Ok(s.library_queue_cancel_origin(&it.origin)?)
@@ -572,5 +600,6 @@ fn copy_to(state: &Arc<AppState>, it: &QueueItem, dest: &Path) -> CopyResult {
     }
     let _ = state.with_store(|s| Ok(s.library_queue_done(&it.hash)?));
     state.library_copy.reset_breaker();
+    state.library_copy.revoke_download(&[it.hash]);
     CopyResult::Copied
 }

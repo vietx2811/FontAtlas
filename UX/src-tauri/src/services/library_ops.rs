@@ -140,11 +140,17 @@ pub fn sync(state: &Arc<AppState>, source_id: i64) -> Result<String, CmdError> {
     // Font đã phân tích nhưng bị evict: chép = tải lại, cùng ngưỡng với lần tải đầu (tính cả bản tải về lẫn bản chép)
     let evicted = state.with_store(|s| Ok(s.library_cloud_only(&hashes)?))?;
     let bytes: u64 = evicted.iter().map(|e| e.1).sum();
-    let free = free_bytes(state, &library_home::root(state));
+    // bản tải ghi vào ổ của thư mục cloud, bản chép vào ổ Library: ổ nào chật hơn thì quyết định
+    let mut free = free_bytes(state, &library_home::root(state));
+    if let Some(root) = src.path.as_deref().filter(|p| sources::root_available(p)) {
+        free = free.min(free_bytes(state, Path::new(root)));
+    }
+    let evicted_hashes: Vec<[u8; 32]> = evicted.iter().map(|e| e.0).collect();
     if declined || !state.cloud_jobs.allow_sync_download(source_id, approved, evicted.len() as u32, bytes, free) {
-        hashes.retain(|h| !evicted.iter().any(|e| e.0 == *h));
+        hashes.retain(|h| !evicted_hashes.contains(h));
+        state.library_copy.revoke_download(&evicted_hashes);
     } else {
-        state.library_copy.approve_download(&evicted.iter().map(|e| e.0).collect::<Vec<_>>());
+        state.library_copy.approve_download(&evicted_hashes);
     }
     if hashes.is_empty() {
         return Ok(String::new());
