@@ -1,7 +1,9 @@
 //! Gợi ý đối tác / nguồn cột 2 / combo (G4–G6). Mô hình ở `fontatlas_core::pairing`; ở đây chỉ quét, lọc, xếp hạng tất định.
-//! Xếp hạng lexicographic (không điểm số): cổng Pairs → mức phong cách tốt nhất → mức hợp vai → số phong cách khớp → tên.
+//! Xếp hạng lexicographic (không điểm số): cổng Pairs → mức phong cách → mức hợp vai → số phong cách khớp → ít cảnh báo → băm ổn định
+//! theo (neo, ứng viên) — KHÔNG phá hoà theo tên. Mỗi family chỉ góp một ứng viên.
 use std::collections::{HashMap, HashSet};
 
+use fontatlas_core::classify::Class;
 use fontatlas_core::pairing::{self, Fit, PairCtx, PairStyle, Reason, Role, Traits};
 use fontatlas_index::{FaceKey as IxKey, FaceProfile, Gate, Role as IxRole};
 
@@ -55,6 +57,17 @@ struct Cand<'a> {
     styles: Vec<PairStyle>,
     style_reasons: Vec<Reason>,
     warnings: Vec<Reason>,
+    /// Phá hoà: băm của (seed, neo, ứng viên).
+    tie: u64,
+}
+
+/// Số ứng viên mỗi vai đưa vào bước chọn đa dạng.
+const TOP_N: usize = 8;
+/// Có ít nhất chừng này family hợp vai mức `good` thì bỏ mức `ok`.
+const ENOUGH_GOOD: usize = 3;
+
+fn body_like(r: Role) -> bool {
+    ix_role(r) == IxRole::Body
 }
 
 struct Scan<'a> {
@@ -95,8 +108,9 @@ impl Scan<'_> {
         project_vi: bool,
         allowed: Option<&HashSet<IxKey>>,
         exclude: &HashSet<IxKey>,
-        top1: bool,
+        seed: u64,
     ) -> Vec<Cand<'_>> {
+        let anchor_seed = mix(seed, &anchor.key);
         let at = traits_of(self.b, anchor, self.eff);
         let anchor_latin = !self.b.meta.get(&anchor.key).is_some_and(|m| m.non_latin_primary);
         let mut out = Vec::new();
@@ -105,13 +119,17 @@ impl Scan<'_> {
                 continue;
             }
             let Some(m) = self.b.meta.get(&c.key) else { continue };
-            if m.missing || (anchor_latin && m.non_latin_primary) || (project_vi && c.vi_missing > 0) {
+            // Pairing Latin/Việt: không đưa font mà chữ viết chính không phải Latin
+            if m.missing || ((anchor_latin || project_vi) && m.non_latin_primary) || (project_vi && c.vi_missing > 0) {
                 continue;
             }
             if allowed.is_some_and(|s| !s.contains(&c.key)) {
                 continue;
             }
             let Some(ct) = self.tr.get(&c.key) else { continue };
+            if body_like(target) && target != Role::Mono && matches!(ct.class, Class::Script | Class::Handwriting | Class::Display) {
+                continue;
+            }
             let rf = pairing::role_fit_with(ct, target, vi_policy(project_vi));
             if !matches!(rf.fit, Fit::Good | Fit::Ok) {
                 continue;
@@ -137,16 +155,13 @@ impl Scan<'_> {
             if a.gate == Gate::Blocked {
                 continue;
             }
-            out.push(Cand { p: c, gate: a.gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns });
+            out.push(Cand { p: c, gate: a.gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
         }
-        if top1 {
-            // Chỉ cần ứng viên đầu bảng: chọn min, không sắp xếp cả danh sách.
-            if let Some(i) = (0..out.len()).min_by(|&i, &j| cand_order(&out[i], &out[j])) {
-                out.swap(0, i);
-                out.truncate(1);
-            }
-        } else {
-            out.sort_by(cand_order);
+        out.sort_by(cand_order);
+        let mut seen = HashSet::new();
+        out.retain(|c| seen.insert(c.p.family.to_lowercase()));
+        if out.iter().filter(|c| c.role_fit == Fit::Good).count() >= ENOUGH_GOOD {
+            out.retain(|c| c.role_fit == Fit::Good);
         }
         out
     }
@@ -158,8 +173,8 @@ fn cand_order(x: &Cand<'_>, y: &Cand<'_>) -> std::cmp::Ordering {
         .then(y.style_fit.cmp(&x.style_fit))
         .then(y.role_fit.cmp(&x.role_fit))
         .then(y.styles.len().cmp(&x.styles.len()))
-        .then_with(|| x.p.family.cmp(&y.p.family))
-        .then_with(|| x.p.style.cmp(&y.p.style))
+        .then(x.warnings.len().cmp(&y.warnings.len()))
+        .then(x.tie.cmp(&y.tie))
         .then_with(|| x.p.key.cmp(&y.p.key))
 }
 
@@ -184,7 +199,7 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
     let allowed = req.filter.as_ref().map(|q| matching_keys(state, q)).transpose()?;
     let ap = b.index.profile(&key).ok_or_else(|| CmdError::not_found("face"))?;
     let scan = Scan::new(&b, &eff);
-    let all = scan.partners(ap, ar, tr, &styles, req.project_vi, allowed.as_ref(), &HashSet::new(), false);
+    let all = scan.partners(ap, ar, tr, &styles, req.project_vi, allowed.as_ref(), &HashSet::new(), 0);
     let total = all.len() as u64;
     let page: Vec<&Cand> = all.iter().skip(req.offset as usize).take(req.limit.clamp(1, 100) as usize).collect();
     let keys: Vec<IxKey> = page.iter().map(|c| c.p.key.clone()).collect();
@@ -385,21 +400,28 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
     };
 
     let mut out: Vec<Cand2> = Vec::new();
+    // family đối tác đã dùng ở các bộ trước trong cùng lượt: càng dùng nhiều càng xếp sau
+    let mut usage: HashMap<String, u32> = HashMap::new();
     for a in anchors {
         let mut used: HashSet<IxKey> = locked_keys.clone();
         used.insert(a.key.clone());
-        let mut picks: Vec<(usize, &FaceProfile, Fit, bool)> = vec![(0, a, pairing::role_fit_with(&traits_of(&b, a, &eff), roles[0], vi_policy(req.project_vi)).fit, locked.contains_key(&0))];
+        let anchor_fit = pairing::role_fit_with(&traits_of(&b, a, &eff), roles[0], vi_policy(req.project_vi));
+        let mut picks: Vec<(usize, &FaceProfile, Fit, bool)> = vec![(0, a, anchor_fit.fit, locked.contains_key(&0))];
+        let mut slot_why: Vec<Vec<WhyDto>> = vec![anchor_fit.reasons.iter().take(3).map(reason_dto).collect()];
         let (mut style, mut reasons, mut warnings, mut style_fit) = (None, Vec::<WhyDto>::new(), Vec::<WhyDto>::new(), Fit::Good);
         let mut ok = true;
         for (i, role) in roles.iter().enumerate().skip(1) {
             if let Some(k) = locked.get(&i) {
                 let p = b.index.profile(k).ok_or_else(|| CmdError::not_found("face"))?;
                 used.insert(p.key.clone());
-                picks.push((i, p, pairing::role_fit_with(&traits_of(&b, p, &eff), *role, vi_policy(req.project_vi)).fit, true));
+                let rf = pairing::role_fit_with(&traits_of(&b, p, &eff), *role, vi_policy(req.project_vi));
+                picks.push((i, p, rf.fit, true));
+                slot_why.push(rf.reasons.iter().take(3).map(reason_dto).collect());
                 continue;
             }
             // Đối tác của neo cho vai này; không có thì bỏ cả combo.
-            let c = scan.partners(a, roles[0], *role, &styles, req.project_vi, allowed.as_ref(), &used, true).into_iter().next();
+            let top = scan.partners(a, roles[0], *role, &styles, req.project_vi, allowed.as_ref(), &used, req.seed);
+            let c = top.into_iter().take(TOP_N).enumerate().min_by_key(|(rank, c)| (usage.get(&c.p.family).copied().unwrap_or(0), *rank)).map(|x| x.1);
             let Some(c) = c else {
                 ok = false;
                 break;
@@ -414,17 +436,23 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
                 warnings.push(WhyDto { code: format!("gate_{}", gate_str(c.gate)), params: vec![] });
             }
             used.insert(c.p.key.clone());
+            slot_why.push(c.style_reasons.iter().chain(&c.role_reasons).take(3).map(reason_dto).collect());
             picks.push((i, c.p, c.role_fit, false));
         }
         if !ok {
             continue;
         }
+        for pk in picks.iter().skip(1).filter(|pk| !pk.3) {
+            *usage.entry(pk.1.family.clone()).or_default() += 1;
+        }
         let keys: Vec<IxKey> = picks.iter().map(|p| p.1.key.clone()).collect();
         let rows = rows_of(state, &b, &keys)?;
         let slots: Vec<ComboSlotSuggestionDto> = picks
             .iter()
-            .filter_map(|(i, p, f, lk)| {
-                Some(ComboSlotSuggestionDto { role: req.roles[*i].clone(), face: dto_key(&p.key), row: rows.get(&p.key)?.clone(), fit: fit_dto(*f), locked: *lk })
+            .zip(slot_why)
+            .filter_map(|((i, p, f, lk), why)| {
+                let reasons = with_tnum_note(roles[*i], p, why);
+                Some(ComboSlotSuggestionDto { role: req.roles[*i].clone(), face: dto_key(&p.key), row: rows.get(&p.key)?.clone(), fit: fit_dto(*f), locked: *lk, reasons })
             })
             .collect();
         if slots.len() != picks.len() {
@@ -470,57 +498,71 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
             penalty += 20;
             rules.push(WhyDto { code: "pair_clash".into(), params: vec![WhyParamDto { key: "pairs".into(), value: blocked_pairs }] });
         }
+        // cảnh báo của cặp (thiếu tiếng Việt, cổng…) đứng trước luật cấp bộ để không bị cắt mất
         let pair_warnings = warnings.len();
-        rules.extend(warnings);
-        let mut warnings = rules;
+        warnings.extend(rules);
         warnings.truncate(4);
         let vi_missing: u32 = picks.iter().map(|p| p.1.vi_missing as u32).sum();
-        let score = combo_score(picks.iter().map(|p| p.2), style_fit, picks.len() > 1, pair_warnings).saturating_sub(penalty);
+        let base = combo_score(picks.iter().map(|p| p.2), style_fit, picks.len() > 1, pair_warnings);
+        let score = base.saturating_sub(penalty);
+        // nhiều bộ cùng chạm 0 vẫn giữ thứ tự chất lượng
+        let raw = base as i64 - penalty as i64;
         let fams: Vec<String> = picks.iter().map(|pk| pairing::family_root(&pk.1.family)).collect();
-        out.push(Cand2 { score, tie: mix(req.seed, &a.key), fams, dto: ComboSuggestionDto { slots, style, reasons, warnings, vi_missing, score, seed: req.seed } });
+        out.push(Cand2 { score, raw, tie: mix(req.seed, &a.key), fams, dto: ComboSuggestionDto { slots, style, reasons, warnings, vi_missing, score, seed: req.seed } });
     }
-    out.sort_by(|x, y| y.score.cmp(&x.score).then(x.tie.cmp(&y.tie)));
+    out.sort_by(|x, y| y.raw.cmp(&x.raw).then(x.tie.cmp(&y.tie)));
     let pick = mmr_select(&out.iter().map(|c| (c.score, c.fams.clone())).collect::<Vec<_>>(), k_out, 0.7);
     Ok(pick.into_iter().map(|i| out[i].dto.clone()).collect())
 }
 
 struct Cand2 {
     score: u32,
+    raw: i64,
     tie: u64,
     fams: Vec<String>,
     dto: ComboSuggestionDto,
 }
 
-/// Giống nhau giữa hai bộ: tỉ lệ vị trí vai dùng cùng họ (0..1).
-fn combo_sim(a: &[String], b: &[String]) -> f32 {
-    let n = a.len().max(b.len());
-    if n == 0 {
-        return 0.0;
-    }
-    a.iter().zip(b).filter(|(x, y)| x == y).count() as f32 / n as f32
+/// Family ở các vai đối tác (mọi vai trừ neo); bộ một vai thì là chính nó.
+fn partner_set(f: &[String]) -> HashSet<&str> {
+    f.iter().skip(usize::from(f.len() > 1)).map(String::as_str).collect()
 }
 
-/// Chọn `k` bộ đa dạng (MMR): điểm cao nhưng không giống các bộ đã chọn. `items` đã sắp điểm giảm dần.
-/// Không bao giờ chọn hai bộ giống hệt nhau (sim = 1) khi còn bộ khác; hết bộ khác thì dừng sớm.
+/// Giống nhau giữa hai bộ: Jaccard trên tập family đối tác, không kể vị trí vai (0..1).
+fn combo_sim(a: &[String], b: &[String]) -> f32 {
+    let (x, y) = (partner_set(a), partner_set(b));
+    let all = x.union(&y).count();
+    if all == 0 {
+        return 0.0;
+    }
+    x.intersection(&y).count() as f32 / all as f32
+}
+
+/// Chọn `k` bộ đa dạng (MMR): điểm cao nhưng không giống các bộ đã chọn. `items` = (điểm, family theo vai — neo đứng đầu), điểm giảm dần.
+/// Một family đối tác chỉ có mặt trong tối đa `k/2` bộ (nới ra khi không còn bộ nào khác). Không bao giờ chọn hai bộ giống hệt.
 pub fn mmr_select(items: &[(u32, Vec<String>)], k: usize, lambda: f32) -> Vec<usize> {
+    let cap = (k / 2).max(1);
     let mut chosen: Vec<usize> = Vec::new();
     while chosen.len() < k {
-        let mut best: Option<(f32, usize)> = None;
-        for (i, (sc, fams)) in items.iter().enumerate() {
-            if chosen.contains(&i) {
-                continue;
+        let pick = |capped: bool| {
+            let mut best: Option<(f32, usize)> = None;
+            for (i, (sc, fams)) in items.iter().enumerate() {
+                if chosen.contains(&i) || chosen.iter().any(|c| items[*c].1 == *fams) {
+                    continue;
+                }
+                if capped && partner_set(fams).iter().any(|f| chosen.iter().filter(|c| partner_set(&items[**c].1).contains(f)).count() >= cap) {
+                    continue;
+                }
+                let sim = chosen.iter().map(|c| combo_sim(fams, &items[*c].1)).fold(0.0f32, f32::max);
+                let v = lambda * (*sc as f32 / 100.0) - (1.0 - lambda) * sim;
+                if best.is_none_or(|(bv, _)| v > bv + 1e-6) {
+                    best = Some((v, i));
+                }
             }
-            let sim = chosen.iter().map(|c| combo_sim(fams, &items[*c].1)).fold(0.0f32, f32::max);
-            if sim >= 1.0 {
-                continue;
-            }
-            let v = lambda * (*sc as f32 / 100.0) - (1.0 - lambda) * sim;
-            if best.is_none_or(|(bv, _)| v > bv + 1e-6) {
-                best = Some((v, i));
-            }
-        }
-        match best {
-            Some((_, i)) => chosen.push(i),
+            best.map(|b| b.1)
+        };
+        match pick(true).or_else(|| pick(false)) {
+            Some(i) => chosen.push(i),
             None => break,
         }
     }

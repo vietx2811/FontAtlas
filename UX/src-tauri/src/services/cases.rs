@@ -335,7 +335,8 @@ pub fn create_combos(state: &AppState, case_id: i64, combos: &[NewComboDto]) -> 
             .iter()
             .map(|s| Ok((s.role.clone(), FaceKey::try_from(&s.face)?)))
             .collect::<Result<Vec<_>, CmdError>>()?;
-        new.push(NewCombo { name: c.name.clone(), slots });
+        let template = c.template.as_deref().map(clean_template).transpose()?.flatten();
+        new.push(NewCombo { name: c.name.clone(), template, slots });
     }
     let ids = state.with_user(|u| Ok(u.create_combos(case_id, &new)?))?;
     ids.into_iter().map(|id| combo_by_id(state, id)).collect()

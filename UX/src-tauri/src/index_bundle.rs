@@ -56,7 +56,10 @@ const NON_LATIN_PRIMARY: &[&str] = &[
 const CJK_GLYPHS: u64 = 5000;
 
 pub fn is_non_latin_primary(scripts: &[&str], num_glyphs: Option<u64>) -> bool {
-    scripts.iter().any(|t| NON_LATIN_PRIMARY.contains(t)) || num_glyphs.is_some_and(|n| n > CJK_GLYPHS)
+    let has = |t: &str| scripts.contains(&t);
+    // Ả Rập/Do Thái mà không kèm Cyrillic/Hy Lạp (Noto Naskh Arabic…): không phải font pan-European. Ký âm nhạc cũng vậy.
+    let rtl_first = (has("arab") || has("hebr")) && !has("cyrl") && !has("grek");
+    rtl_first || scripts.iter().any(|t| NON_LATIN_PRIMARY.contains(t) || matches!(*t, "musc" | "byzm")) || num_glyphs.is_some_and(|n| n > CJK_GLYPHS)
 }
 
 #[cfg(test)]
@@ -67,6 +70,8 @@ mod script_tests {
         assert!(f(&["cyrl", "grek", "hani", "kana", "latn"], Some(20339))); // Hiragino Sans
         assert!(f(&["brah", "gran", "latn", "tml2"], Some(1522))); // Tamil Sangam MN
         assert!(f(&[], Some(8535))); // Songti SC (AAT only)
+        assert!(f(&["arab", "latn"], Some(1700))); // Noto Naskh Arabic
+        assert!(f(&["musc"], Some(600))); // Noto Music
         assert!(!f(&["arab", "cyrl", "grek", "hebr", "latn"], Some(3381))); // Arial
         assert!(!f(&["latn"], Some(1134))); // Georgia
         assert!(!f(&[], Some(2252))); // Helvetica (AAT only)

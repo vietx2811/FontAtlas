@@ -481,3 +481,45 @@ fn combos_report_soft_family_rules_without_dropping_the_set() {
         assert_eq!(lvl(c), Some(1.0), "4 họ ở template editorial (≤3) là phạt nhẹ: {:?}", c.warnings);
     }
 }
+
+/// Owner phàn nàn "lặp lại vài font an toàn": đo trên output THẬT với 13 family.
+#[test]
+fn suggested_combos_spread_partners_across_families() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in [
+        "bebas_neue.ttf", "chonburi.ttf", "dancing_script_vf.ttf", "dm_serif_display.ttf", "fira_sans_regular.ttf", "libre_baskerville.ttf",
+        "miltonian.ttf", "open_sans.ttf", "oswald_vf.ttf", "playfair_display.ttf", "public_sans_vf.ttf", "roboto.ttf", "source_code_pro.ttf",
+    ] {
+        std::fs::copy(fixture(name), dir.join(name)).unwrap();
+    }
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(120)));
+    let r = |n: &str| RoleRefDto { name: n.into(), profile: None, size: None };
+    for seed in 1..=5u64 {
+        let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body")], k: 5, seed, ..Default::default() };
+        let out = app_lib::services::suggest_pair::suggest_combos(&st, &req).unwrap();
+        assert!(out.len() >= 4, "seed {seed}: {} bộ", out.len());
+        let partners: Vec<&str> = out.iter().map(|c| c.slots[1].row.family.as_str()).collect();
+        let mut count = std::collections::HashMap::new();
+        for p in &partners {
+            *count.entry(*p).or_insert(0usize) += 1;
+        }
+        assert!(count.len() >= 3, "seed {seed}: {partners:?}");
+        assert!(count.values().all(|n| *n * 2 <= out.len()), "seed {seed}: {partners:?}");
+        for c in &out {
+            assert!(c.slots.iter().all(|s| s.reasons.iter().all(|w| !w.code.contains(' '))));
+            assert!(c.slots[1].row.family != "Dancing Script" && c.slots[1].row.family != "Bebas Neue", "body không nhận script/display: {partners:?}");
+        }
+        assert!(out.iter().any(|c| !c.slots[1].reasons.is_empty()), "mỗi vai có lý do riêng");
+    }
+    // gợi ý đối tác: mỗi family nhiều nhất một ứng viên
+    let a = anchor_of(&st, "Playfair Display");
+    let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
+    let mut seen = std::collections::HashSet::new();
+    assert!(page.items.iter().all(|i| seen.insert(i.row.family.clone())));
+}

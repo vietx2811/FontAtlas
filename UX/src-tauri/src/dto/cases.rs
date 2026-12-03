@@ -258,6 +258,8 @@ pub struct NewSlotDto {
 #[ts(export, rename_all = "camelCase")]
 pub struct NewComboDto {
     pub name: Option<String>,
+    /// Id template của bộ (như `ComboPatch.template`).
+    pub template: Option<String>,
     pub slots: Vec<NewSlotDto>,
 }
 

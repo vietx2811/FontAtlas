@@ -106,6 +106,7 @@ pub struct ComboPatch {
 #[derive(Debug, Clone)]
 pub struct NewCombo {
     pub name: Option<String>,
+    pub template: Option<String>,
     pub slots: Vec<(String, FaceKey)>,
 }
 
@@ -625,7 +626,11 @@ impl Store {
         let tx = Atomic::begin(&self.conn)?;
         let mut ids = Vec::new();
         for c in combos {
-            ids.push(self.create_combo_tx(&tx, case_id, c.name.as_deref(), None, &c.slots)?);
+            let id = self.create_combo_tx(&tx, case_id, c.name.as_deref(), None, &c.slots)?;
+            if let Some(t) = &c.template {
+                tx.execute("UPDATE u.combos SET template=?2 WHERE id=?1", params![id, t])?;
+            }
+            ids.push(id);
         }
         tx.commit()?;
         Ok(ids)

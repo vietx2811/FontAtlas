@@ -277,6 +277,8 @@ pub struct ComboSlotSuggestionDto {
     pub row: FaceRowDto,
     pub fit: FitDto,
     pub locked: bool,
+    /// Mã lý do của riêng vai này (hiện dưới từng vai).
+    pub reasons: Vec<WhyDto>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

@@ -17,4 +17,13 @@ describe('why codes', () => {
     const codes = [...src.matchAll(/code: "([a-z_0-9]+)"\.into\(\)/g)].map((m) => m[1])
     for (const c of codes) expect(EMIT, `mã ${c} chưa có trong EMIT`).toContain(c)
   })
+  it('mọi mã của core pairing.rs có vi + en', () => {
+    const src = readFileSync(join(__dirname, '../../src-tauri/crates/fontatlas-core/src/pairing.rs'), 'utf8')
+    const codes = new Set([...src.matchAll(/Reason::(?:new|with)\("([a-z_0-9]+)"/g)].map((m) => m[1]))
+    expect(codes.size).toBeGreaterThan(10)
+    for (const c of codes) {
+      expect((vi as Record<string, string>)[`why.${c}`], `vi ${c}`).toBeTruthy()
+      expect((en as Record<string, string>)[`why.${c}`], `en ${c}`).toBeTruthy()
+    }
+  })
 })

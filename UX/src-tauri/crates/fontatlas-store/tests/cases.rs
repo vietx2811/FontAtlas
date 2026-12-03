@@ -161,12 +161,12 @@ fn combos_main_order_duplicate_and_slots() {
 fn create_combos_is_atomic_and_limits_apply() {
     let (_d, mut s) = open();
     let c = s.create_case("C", None, None).unwrap();
-    let good = NewCombo { name: Some("OK".into()), slots: vec![("heading".into(), key(1)), ("body".into(), key(2))] };
-    let bad = NewCombo { name: None, slots: vec![("  ".into(), key(3))] }; // tên vai rỗng (vai lạ nay hợp lệ: G3)
+    let good = NewCombo { name: Some("OK".into()), template: None, slots: vec![("heading".into(), key(1)), ("body".into(), key(2))] };
+    let bad = NewCombo { name: None, template: None, slots: vec![("  ".into(), key(3))] }; // tên vai rỗng (vai lạ nay hợp lệ: G3)
     assert!(s.create_combos(c, &[good.clone(), bad]).is_err());
     assert!(s.combos(c).unwrap().is_empty(), "Combo thứ hai lỗi thì Combo thứ nhất cũng không được tạo");
     assert!(s.case_faces(c).unwrap().is_empty());
-    let ids = s.create_combos(c, &[good.clone(), NewCombo { name: None, slots: vec![("heading".into(), key(2))] }]).unwrap();
+    let ids = s.create_combos(c, &[good.clone(), NewCombo { name: None, template: None, slots: vec![("heading".into(), key(2))] }]).unwrap();
     assert_eq!(ids.len(), 2);
     let all = s.combos(c).unwrap();
     assert!(all[0].is_main && !all[1].is_main);
@@ -287,7 +287,7 @@ fn trashed_case_rejects_combo_writes_and_purge_ignores_a_rewound_clock() {
 fn create_combos_rejects_duplicate_roles() {
     let (_d, mut s) = open();
     let c = s.create_case("C", None, None).unwrap();
-    let dup = NewCombo { name: None, slots: vec![("body".into(), key(1)), ("body".into(), key(2))] };
+    let dup = NewCombo { name: None, template: None, slots: vec![("body".into(), key(1)), ("body".into(), key(2))] };
     assert!(s.create_combos(c, &[dup]).is_err());
     assert!(s.combos(c).unwrap().is_empty());
 }

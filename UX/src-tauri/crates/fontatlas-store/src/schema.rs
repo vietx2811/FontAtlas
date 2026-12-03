@@ -871,6 +871,17 @@ ALTER TABLE cases ADD COLUMN samples TEXT NOT NULL DEFAULT '{}';
 
 pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS, USER_AI_LOG, USER_AI_SHARE_LOG, USER_PAIRING_V2];
 
+/// Chỉ cho test: user.db ngay TRƯỚC migration Pairing v2.
+#[doc(hidden)]
+pub fn create_user_pre_pairing_v2_for_test(path: &Path) {
+    let c = Connection::open(path).expect("open user pre-pairing-v2");
+    let n = USER_MIGRATIONS.iter().position(|m| *m == USER_PAIRING_V2).expect("pairing migration in list");
+    for m in &USER_MIGRATIONS[..n] {
+        c.execute_batch(m).expect("USER_Vn");
+    }
+    c.execute_batch(&format!("PRAGMA user_version = {n};")).expect("user_version");
+}
+
 /// Chỉ cho test: user.db ngay TRƯỚC migration taxonomy v2 (mọi migration đứng trước nó trong danh sách).
 #[doc(hidden)]
 pub fn create_user_pre_taxonomy_for_test(path: &Path) {

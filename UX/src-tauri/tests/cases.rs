@@ -72,12 +72,12 @@ fn case_lifecycle_through_services() {
     let made = cases::create_combos(
         &st,
         c.id,
-        &[NewComboDto { name: Some("Lạnh".into()), slots: vec![NewSlotDto { role: "display".to_string(), face: roboto.clone() }] }],
+        &[NewComboDto { name: Some("Lạnh".into()), template: None, slots: vec![NewSlotDto { role: "display".to_string(), face: roboto.clone() }] }],
     )
     .unwrap();
     assert_eq!(made.len(), 1);
     let bad_face = FaceKeyDto { hash_hex: "zz".into(), face_index: 0 };
-    assert!(cases::create_combos(&st, c.id, &[NewComboDto { name: None, slots: vec![NewSlotDto { role: "body".to_string(), face: bad_face }] }]).is_err());
+    assert!(cases::create_combos(&st, c.id, &[NewComboDto { name: None, template: None, slots: vec![NewSlotDto { role: "body".to_string(), face: bad_face }] }]).is_err());
     assert_eq!(cases::get_case(&st, c.id).unwrap().combos.len(), 2);
 
     // cập nhật Case
@@ -144,15 +144,15 @@ fn case_compare_columns_relations_and_limits() {
         c.id,
         &[
             NewComboDto {
-                name: Some("Ba giọng".into()),
+                name: Some("Ba giọng".into()), template: None,
                 slots: vec![
                     NewSlotDto { role: "body".to_string(), face: roboto.clone() },
                     NewSlotDto { role: "heading".to_string(), face: playfair.clone() },
                     NewSlotDto { role: "caption".to_string(), face: sans.clone() },
                 ],
             },
-            NewComboDto { name: Some("Một font".into()), slots: vec![NewSlotDto { role: "heading".to_string(), face: roboto.clone() }, NewSlotDto { role: "body".to_string(), face: roboto.clone() }] },
-            NewComboDto { name: Some("Trống".into()), slots: vec![] },
+            NewComboDto { name: Some("Một font".into()), template: None, slots: vec![NewSlotDto { role: "heading".to_string(), face: roboto.clone() }, NewSlotDto { role: "body".to_string(), face: roboto.clone() }] },
+            NewComboDto { name: Some("Trống".into()), template: None, slots: vec![] },
         ],
     )
     .unwrap();
@@ -434,12 +434,12 @@ fn case_compare_reports_missing_fonts_instead_of_swallowing_them() {
         &st,
         c.id,
         &[
-            NewComboDto { name: Some("Giữa thiếu".into()), slots: vec![
+            NewComboDto { name: Some("Giữa thiếu".into()), template: None, slots: vec![
                 NewSlotDto { role: "heading".to_string(), face: playfair.clone() },
                 NewSlotDto { role: "body".to_string(), face: ghost.clone() },
                 NewSlotDto { role: "caption".to_string(), face: sans.clone() },
             ] },
-            NewComboDto { name: Some("Neo thiếu".into()), slots: vec![
+            NewComboDto { name: Some("Neo thiếu".into()), template: None, slots: vec![
                 NewSlotDto { role: "display".to_string(), face: ghost.clone() },
                 NewSlotDto { role: "body".to_string(), face: roboto.clone() },
                 NewSlotDto { role: "caption".to_string(), face: sans.clone() },
