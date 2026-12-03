@@ -264,6 +264,7 @@ export function createTauriApi(): Api {
     undoAiActivation: logId => call('undo_ai_activation', { logId }),
     listAiLog: (offset, limit) => call('list_ai_log', { offset, limit }),
     clearAiLog: () => none(call('clear_ai_log')),
+    listAiShareLog: limit => call('list_ai_share_log', { limit }),
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
     // Library (02 M1–M3): lệnh thật.
     libraryStatus: () => call('library_status'),

@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CmdError, type Api, type SettingsDto } from '../../api';
+import type { AiShareEntry } from '../../api/aiActivation';
+import { formatDate, formatNumber, hasKey, t } from '../../i18n';
+import { Modal } from '../Modal';
+import { NoteMark } from '../ui/noteMark';
+
+/** Đã đọc cảnh báo giấy phép khi bật gửi đường dẫn/file cho AI (một lần cho cả hai công tắc). */
+export const AI_SHARE_NOTICE_KEY = 'ui.ai.share_notice_ack';
+/** Mã AI nhận khi bị từ chối (tool lỗi): có chuỗi giải thích `ai.share.err.<mã>`. */
+export const AI_SHARE_ERR_CODES = ['font_path_disabled', 'font_file_disabled', 'file_too_large', 'file_missing', 'rate_limited', 'path_unsafe', 'adobe_managed', 'unknown_ref'] as const;
+type Field = 'aiMcpPaths' | 'aiMcpFiles';
+const SWITCHES: ReadonlyArray<{ k: 'paths' | 'files'; field: Field }> = [{ k: 'paths', field: 'aiMcpPaths' }, { k: 'files', field: 'aiMcpFiles' }];
+
+const when = (sec: number): string => formatDate(sec * 1000, { dateStyle: 'medium', timeStyle: 'short' });
+const sizeText = (b: number): string => (b < 1024 ? `${formatNumber(b)} B` : b < 1024 * 1024 ? `${formatNumber(Math.round(b / 1024))} KB` : `${formatNumber(Math.round(b / 104857.6) / 10)} MB`);
+
+/** Settings → Kết nối AI: hai công tắc gửi ĐƯỜNG DẪN / FILE font cho AI (mặc định TẮT; bật lần đầu có cảnh báo giấy phép) + nhật ký gửi 30 ngày. */
+export function AiShareFiles({ api, s, patch }: { api: Api; s: SettingsDto; patch(p: Partial<SettingsDto>): Promise<void> }): React.JSX.Element {
+  const [ask, setAsk] = useState<Field | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [rows, setRows] = useState<AiShareEntry[] | null>(null);
+  const [unsupported, setUnsupported] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const load = useCallback(async () => {
+    try { const r = await api.listAiShareLog(50); if (alive.current) { setRows(r); setUnsupported(false); } }
+    catch (e) { if (alive.current && e instanceof CmdError && e.code === 'unsupported') setUnsupported(true); }
+  }, [api]);
+  useEffect(() => { void load(); }, [load]);
+
+  const save = (field: Field, on: boolean) => { setSaveFailed(false); patch({ [field]: on }).then(() => load()).catch(() => { if (alive.current) setSaveFailed(true); }); };
+  const click = async (field: Field) => {
+    if (s[field]) { save(field, false); return; } // tắt: không cần xác nhận
+    const acked = (await api.getSetting(AI_SHARE_NOTICE_KEY).catch(() => null)) === '1';
+    if (!alive.current) return;
+    if (acked) save(field, true); else setAsk(field);
+  };
+  const confirm = async () => {
+    const f = ask; setAsk(null); if (!f) return;
+    await api.setSetting(AI_SHARE_NOTICE_KEY, '1').catch(() => undefined);
+    save(f, true);
+  };
+
+  return (
+    <fieldset className="fa-ai-share fa-ai-sharefiles" data-testid="ai-sharefiles">
+      <legend>{t('ai.sf')}</legend>
+      {SWITCHES.map(({ k, field }) => (
+        <div className="fa-set-row" key={k}>
+          <span>{t(`ai.sf.${k}`)}<small className="fa-auto-sub" id={`ai-sf-${k}`}>{t(`ai.sf.${k}.note`)}</small></span>
+          <button type="button" role="switch" className="fa-switch" data-testid={`ai-sf-${k}-switch`} aria-checked={s[field]} aria-label={t(`ai.sf.${k}`)} aria-describedby={`ai-sf-${k}`} onClick={() => void click(field)} />
+        </div>
+      ))}
+      {saveFailed && <p className="fa-ai-warn" role="alert" data-testid="ai-sf-error">{t('ai.share.saveFail')}</p>}
+      <details className="fa-ai-sf-limits" data-testid="ai-sf-limits">
+        <summary>{t('ai.sf.limits')}</summary>
+        <ul>{AI_SHARE_ERR_CODES.map(c => <li key={c} data-code={c}>{hasKey(`ai.sf.err.${c}`) ? t(`ai.sf.err.${c}` as 'ai.sf.err.file_too_large') : c}</li>)}</ul>
+      </details>
+      {!unsupported && (
+        <div className="fa-ai-log" data-testid="ai-sf-log">
+          <div className="fa-set-bar"><b>{t('ai.sf.log')}</b><NoteMark inline kind="info" text={t('ai.sf.log.tip')} /></div>
+          {rows && rows.length === 0 && <p className="fa-set-note" data-testid="ai-sf-empty">{t('ai.sf.log.empty')}</p>}
+          {rows && rows.length > 0 && (
+            <table className="fa-ai-logtable">
+              <thead><tr><th>{t('ai.act.col.time')}</th><th>{t('ai.act.col.app')}</th><th>{t('ai.sf.col.kind')}</th><th>{t('ai.sf.col.size')}</th><th>{t('ai.sf.col.license')}</th></tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={`${r.at}-${i}`} data-testid="ai-sf-row" data-kind={r.kind}>
+                    <td>{when(r.at)}</td><td>{r.app}</td>
+                    <td>{t(r.kind === 'file' ? 'ai.sf.kind.file' : 'ai.sf.kind.path')}</td>
+                    <td>{r.kind === 'file' ? sizeText(r.bytes) : '—'}</td>
+                    <td>{r.licenseClass ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+      {ask && (
+        <Modal title={t('ai.sf.warn.title')} onClose={() => setAsk(null)} className="fa-ai-modal">
+          <div className="fa-ai-notice" data-testid="ai-sf-warn">
+            <p>{t('ai.sf.warn.body')}</p>
+            <p>{t('ai.sf.warn.resp')}</p>
+          </div>
+          <div className="fa-modal-actions">
+            <button type="button" data-testid="ai-sf-cancel" onClick={() => setAsk(null)}>{t('ai.cancel')}</button>
+            <button type="button" className="primary" data-testid="ai-sf-confirm" onClick={() => void confirm()}>{t('ai.sf.warn.ok')}</button>
+          </div>
+        </Modal>
+      )}
+    </fieldset>
+  );
+}

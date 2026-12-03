@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../sidebar/icons';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { AiActivationLog } from './AiActivationLog';
+import { AiShareFiles } from './AiShareFiles';
 import { termName, TermTip } from '../ui/terms';
 
 /** Đã đọc thông báo trách nhiệm (lần nối đầu tiên). */
@@ -207,6 +208,7 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
         {saveFailed && <p className="fa-ai-warn" role="alert" data-testid="ai-save-error">{t('ai.share.saveFail')}</p>}
       </fieldset>
       <AiActivationLog api={api} s={s} patch={patch} />
+      <AiShareFiles api={api} s={s} patch={patch} />
       {pending && <Confirm p={pending} busy={busy} onCancel={() => { if (!running.current) setPending(null); }} onConfirm={() => void apply(pending)} />}
     </div>
   );

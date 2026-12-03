@@ -269,6 +269,7 @@ export interface Api extends LibraryApi {
   aiActivationSubscribe: AiActivationApi['aiActivationSubscribe'];
   undoAiActivation: AiActivationApi['undoAiActivation'];
   listAiLog: AiActivationApi['listAiLog'];
+  listAiShareLog: AiActivationApi['listAiShareLog'];
   clearAiLog: AiActivationApi['clearAiLog'];
   // Online Sources (Google Fonts + Adobe Fonts chỉ đọc). Lệnh chưa có ở bản chạy thật thì ném CmdError('unsupported'): giao diện ẩn nhóm.
   // Lỗi: offline, disabled, sha_mismatch, not_in_catalog, not_writable, io_failed (mỗi mã có chuỗi `on.err.<mã>`).
