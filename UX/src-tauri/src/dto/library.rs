@@ -514,7 +514,7 @@ pub struct CollectionDto {
     pub item_count: u32,
 }
 
-/// Kết quả xoá Font List có hoàn tác. Khôi phục giữ cùng id nhưng KHÔNG bật lại font.
+/// Kết quả `delete_font_list`. `restore_font_list(token)` dựng lại cùng id nhưng KHÔNG bật lại font; đóng app thì mất hoàn tác.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
