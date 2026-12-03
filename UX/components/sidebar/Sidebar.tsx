@@ -399,6 +399,18 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           </div>
         )}
 
+        {/* Pairing Studio là nhóm riêng, ngang hàng Font Lists; các Pairing nằm ngay dưới mục này. */}
+        <div className="fa-studio-group" data-testid="studio-group">
+        <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
+          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }} />
+          <div className="fa-studio-sub">
+            {cases.map(c => (
+              <NavItem key={c.id} icon="pair" label={c.name} count={c.faceCount} title={t('side.caseTip', { name: c.name })} navId={`case:${c.id}`} onContextMenu={openCtx('case', c.id, c.name)} context={ctx?.kind === 'case' && ctx.id === c.id}
+                drop={{ kind: 'case', id: c.id, name: c.name, here: useUiStore.getState().desk?.caseId === c.id }} onClick={() => void openCaseInDesk(c.id)} />
+            ))}
+          </div>
+        </div>
+
         <NavSection title={t('side.projects')} tip={t('side.projects.tip')} open={open.col} onToggle={() => toggleSection('col')} addLabel={t('side.addProject')} onAdd={() => { if (!open.col) toggleSection('col'); setAdding(true); }}>
           {adding && <input className="fa-inline-input" aria-label={t('side.projectName')} autoFocus placeholder={t('side.projectName')}
             onKeyDown={e => { if (e.key === 'Enter') void createCollection(e.currentTarget.value); if (e.key === 'Escape') setAdding(false); }} onBlur={() => setAdding(false)} />}
@@ -410,17 +422,6 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
                 more={<Tooltip label={t('side.options', { name: c.name })}><button type="button" className="fa-more" aria-label={t('side.options', { name: c.name })} aria-haspopup="menu" aria-expanded={ctx?.kind === 'collection' && ctx.id === c.id}
                   onClick={e => { const el = e.currentTarget; openCtx('collection', c.id, c.name)({ x: 0, y: 0, keyboard: true, el }); }}><Icon name="more" size={14} /></button></Tooltip>} />)}
         </NavSection>
-
-        <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
-          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }} />
-        {cases.length > 0 && (
-          <NavSection title={t('side.cases')} tip={t('side.cases.tip')} open={open.case} onToggle={() => toggleSection('case')}>
-            {cases.map(c => (
-              <NavItem key={c.id} icon="pair" label={c.name} count={c.faceCount} title={t('side.caseTip', { name: c.name })} navId={`case:${c.id}`} onContextMenu={openCtx('case', c.id, c.name)} context={ctx?.kind === 'case' && ctx.id === c.id}
-                drop={{ kind: 'case', id: c.id, name: c.name, here: useUiStore.getState().desk?.caseId === c.id }} onClick={() => void openCaseInDesk(c.id)} />
-            ))}
-          </NavSection>
-        )}
 
         {onlineSupported && online && (
           <NavSection title={t('on.group')} open={open.online} onToggle={() => toggleSection('online')}>

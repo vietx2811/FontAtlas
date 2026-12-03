@@ -20,7 +20,7 @@ export const SIDEBAR_I18N = {
   'side.active': 'Đang bật',
   'side.dismiss': 'Đóng thông báo',
   'side.studio': 'Pairing Studio',
-  'side.studio.tip': 'Pairing Studio — nơi ghép font. Pairing là bộ font ghép theo vai (Display, Body…). Bấm để mở Pairing gần nhất.',
+  'side.studio.tip': 'Pairing Studio — Bộ ghép font: các font ghép theo vai (Display, Body…). Bấm để mở Pairing gần nhất.',
   'studio.empty': 'Pairing là bộ font ghép theo vai: Display cho tiêu đề, Body cho đoạn văn… Tạo một Pairing để thử và so sánh các cặp font.',
   'studio.create': 'Tạo Pairing',
   'side.projects': 'Font Lists',

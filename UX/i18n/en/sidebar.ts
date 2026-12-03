@@ -21,7 +21,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'side.active': 'Active',
   'side.dismiss': 'Dismiss notice',
   'side.studio': 'Pairing Studio',
-  'side.studio.tip': 'Pairing Studio — where you pair fonts. A Pairing is a set of fonts matched by role (Display, Body…). Opens your most recent Pairing.',
+  'side.studio.tip': 'Pairing Studio — font pairing sets: fonts matched by role (Display, Body…). Opens your most recent Pairing.',
   'studio.empty': 'A Pairing is a set of fonts matched by role: Display for headlines, Body for running text… Create one to try and compare font pairs.',
   'studio.create': 'Create Pairing',
   'side.projects': 'Font Lists',

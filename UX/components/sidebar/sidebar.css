@@ -110,3 +110,6 @@
 .fa-tag-input { width: 140px; margin: 0; }
 /* Library: hàng riêng trên cùng (trên Dự án), ngăn bằng khoảng cách + đường kẻ mảnh. */
 .fa-lib-top { margin: 6px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+.fa-studio-group { margin-top: 8px; }
+.fa-studio-sub { padding-left: 14px; }
