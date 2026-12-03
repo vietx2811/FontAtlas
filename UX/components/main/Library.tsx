@@ -11,8 +11,9 @@ import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore } from '
 import { useFaceActions } from '../faces/FaceActions';
 import { useLibrarySelection } from './useLibrarySelection';
 import { ZeroState } from '../zero/ZeroState';
-import { downloadTargets, libraryEmpty, type Empty } from '../zero/zeroStates';
-import { downloadSourceToMac } from '../../store/cloudDownload';
+import { downloadTargets, libraryEmpty, notDownloadedOf, type Empty } from '../zero/zeroStates';
+import { CloudBanner, copyToLibrary, downloadAll } from '../zero/CloudBanner';
+import { useCloudDownloadStore } from '../../store/cloudDownload';
 import { useFilterBar } from '../../store/filterBar';
 import { COMPOSER_INSET } from './SampleComposer';
 import { useGroupShortcut } from './useGroupShortcut';
@@ -133,17 +134,20 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
 
   const filtered = !!(filters.variable != null || filters.italic != null || filters.rawAxisRanges?.length || familyScope);
   const empty: Empty = libraryEmpty({ view, tag, query, viOnly, sources, scanning, access, cloud, filtered, familyName: familyScope?.name });
+  // Font trên đám mây ở "Tất cả" / Library: đã có font khác → dải nhỏ; chưa có font nào → chính trạng thái trống nói, đang tải thì thay nút bằng tiến độ.
+  const aggregate = view === 'all' || sources.some(x => x.kind === 'library' && view === `src:${x.id}`);
+  const cloudTargets = aggregate ? downloadTargets('all', sources, cloud) : [];
+  const cloudCount = cloudTargets.reduce((n, x) => n + notDownloadedOf(x, cloud), 0);
+  const cloudRunning = useCloudDownloadStore(s => sources.some(x => s.runs[x.id]));
+  const showBanner = aggregate && (sources.some(x => x.faceCount > 0) || cloudRunning);
   const onEmptyAction = (id: string) => {
     const ui = useUiStore.getState();
     if (id === 'add-folder') ui.requestAddFolder();
     else if (id === 'go-all') ui.setView('all');
     else if (id === 'clear-filters') { ui.setQuery(''); ui.setViOnly(false); ui.setTag(null); ui.setFilters({}); useFilterBar.getState().clear(); }
     else if (id === 'grant') void openPrivacySettings();
-    else if (id === 'download') {
-      // Tuần tự (mỗi nguồn tự giới hạn số file tải cùng lúc), không bật mọi nguồn cùng một lúc.
-      const targets = downloadTargets(view, sources, cloud);
-      void (async () => { for (const x of targets) await downloadSourceToMac(api, x); })();
-    }
+    else if (id === 'download') void downloadAll(api, downloadTargets(view, sources, cloud));
+    else if (id === 'lib-copy') void copyToLibrary(api, downloadTargets(view, sources, cloud));
     else if (id === 'rescan') void api.rescanSources(view.startsWith('src:') ? [Number(view.slice(4))] : Object.keys(access).length ? Object.keys(access).map(Number) : undefined);
   };
   // Mở Detail (chọn thẻ) ghi một lần xem cho nguồn "Vừa xem" của Desk; lướt lưới không ghi. Lỗi ghi không ảnh hưởng thao tác.
@@ -156,8 +160,9 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const shared = useMemo(() => sharedFontLoader(api), [api]);
   return (
     <div ref={wrap} className="fa-lib" style={{ position: 'relative', width: width ?? '100%', height: height ?? '100%' }}>
-      <LibraryGrid key={gridRev} refreshKey={scanVersion} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
+      <LibraryGrid key={gridRev} refreshKey={scanVersion} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
         selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
+      {showBanner && <CloudBanner api={api} targets={cloudTargets} count={cloudCount} />}
       <DragLayer />
     </div>
   );

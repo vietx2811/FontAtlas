@@ -1,9 +1,9 @@
 import type { SourceDto } from '../../api';
 import type { AccessProblem } from '../../store/scan';
 import type { View } from '../../store/ui';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 
-export type EmptyAction = { id: 'add-folder' | 'download' | 'rescan' | 'clear-filters' | 'go-all' | 'grant'; label: string };
+export type EmptyAction = { id: 'add-folder' | 'download' | 'rescan' | 'clear-filters' | 'go-all' | 'grant' | 'lib-copy'; label: string };
 export type EmptyKind =
   | 'no-sources' | 'scanning' | 'sources-empty' | 'no-match' | 'no-match-vi' | 'favorites-empty' | 'recent-empty' | 'active-empty'
   | 'project-empty' | 'tag-empty' | 'source-unplugged' | 'source-empty' | 'source-access' | 'source-cloud';
@@ -54,7 +54,8 @@ export function libraryEmpty(c: EmptyCtx): Empty {
   const access = (): Empty => ({ kind: 'source-access', glyph: 'ụ', text: t('zero.access'), action: { id: 'grant', label: t('zero.grant') }, secondary: { id: 'rescan', label: t('zero.retry') } });
   if (c.view.startsWith('src:') && blocked(Number(c.view.slice(4)))) return access();
   if (c.view === 'all' && c.sources.length > 0 && c.sources.every(x => blocked(x.id) && x.faceCount === 0)) return access();
-  const cloud = (): Empty => ({ kind: 'source-cloud', glyph: 'ụ', text: t('zero.cloud'), action: { id: 'download', label: t('cdl.btn') }, secondary: { id: 'rescan', label: t('zero.rescan') } });
+  const pending = downloadTargets(c.view, c.sources, c.cloud).reduce((n, s) => n + notDownloadedOf(s, c.cloud), 0);
+  const cloud = (): Empty => ({ kind: 'source-cloud', glyph: 'ụ', text: pending > 0 ? tn('cloud.pending', { n: pending }) : t('zero.cloud'), action: { id: 'download', label: t('cdl.btn') }, secondary: c.view.startsWith('src:') ? { id: 'rescan', label: t('zero.rescan') } : { id: 'lib-copy', label: t('cloud.copyToLibrary') } });
   if (c.scanning) return { kind: 'scanning', glyph: 'A', text: t('zero.scanning') };
   if (c.view.startsWith('src:')) {
     const s = c.sources.find(x => `src:${x.id}` === c.view);
@@ -63,7 +64,7 @@ export function libraryEmpty(c: EmptyCtx): Empty {
     if (s?.faceCount === 0) return { kind: 'source-empty', glyph: 'a', text: t('zero.srcEmpty'), action: { id: 'rescan', label: t('zero.rescan') } };
   }
   if (c.sources.length === 0) return { kind: 'no-sources', glyph: 'A', text: t('zero.noSources'), action: { id: 'add-folder', label: t('zero.addFolder') } };
-  if (c.sources.length > 0 && c.sources.every(x => x.faceCount === 0 && notDownloadedOf(x, c.cloud) > 0)) return cloud();
+  if (c.sources.every(x => x.faceCount === 0) && c.sources.some(x => notDownloadedOf(x, c.cloud) > 0)) return cloud();
   if (c.sources.every(s => s.faceCount === 0)) return { kind: 'sources-empty', glyph: 'A', text: t('zero.sourcesEmpty'), action: { id: 'rescan', label: t('zero.rescan') } };
   const q = c.query.trim();
   if (q) return { kind: 'no-match', glyph: 'ở', text: t('zero.noMatchQ', { q }), action: { id: 'clear-filters', label: t('zero.clearFilters') } };
