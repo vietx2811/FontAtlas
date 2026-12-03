@@ -91,11 +91,12 @@ function Cell({ m, loading }: { m: CompareMetric | undefined; loading?: boolean 
 }
 
 /** Dải chi tiết dưới trang (06 §2.1): thẻ Đang dùng / Đang thử và bảng Số đo với Δ (mốc = font đang dùng). */
-export function DetailStrip({ api, inUse, trial, collapsed, onToggle, onCompare, compareReason }: {
-  api: Api; inUse: FaceRowDto | null; trial: FaceRowDto | null; collapsed: boolean; onToggle(): void; onCompare?(): void; compareReason?: string | null;
+export function DetailStrip({ api, inUse, trial, faces, collapsed, onToggle, onCompare, compareReason }: {
+  api: Api; inUse: FaceRowDto | null; trial: FaceRowDto | null; /** Số đo đã đọc sẵn ở nơi gọi. */ faces?: ReturnType<typeof useStripFaces>; collapsed: boolean; onToggle(): void; onCompare?(): void; compareReason?: string | null;
 }): React.JSX.Element {
   const same = !!inUse && !!trial && keyOf(inUse) === keyOf(trial);
-  const { a, b, loading, aLoading, bLoading } = useStripFaces(api, inUse, trial && !same ? trial : null);
+  const own = useStripFaces(api, faces ? null : inUse, !faces && trial && !same ? trial : null);
+  const { a, b, loading, aLoading, bLoading } = faces ?? own;
   const showTrial = !!trial && !same;
   return (
     <section className="fa-dstrip" data-testid="detail-strip" data-collapsed={collapsed || undefined} aria-label={t('strip.title')}>

@@ -544,14 +544,14 @@ describe('DetailStrip (slice 2)', () => {
     unmount();
   });
 
-  it('I collapses and reopens the strip', async () => {
+  it('I opens the full measurement panel under the dock, and its toggle closes it', async () => {
     await mounted();
     const desk = screen.getByTestId('pairing-desk');
+    expect(screen.getByTestId('dock-full').hidden).toBe(true);
     fireEvent.keyDown(desk, { key: 'i' });
-    expect(screen.getByTestId('detail-strip').dataset.collapsed).toBe('true');
-    expect(screen.queryByTestId('strip-metrics')).toBeNull();
+    expect(screen.getByTestId('dock-full').hidden).toBe(false);
     fireEvent.click(screen.getByTestId('strip-toggle'));
-    expect(screen.getByTestId('strip-metrics')).toBeTruthy();
+    expect(screen.getByTestId('dock-full').hidden).toBe(true);
   });
 });
 

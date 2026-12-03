@@ -286,3 +286,39 @@
 .fa-tray-pop { position: absolute; z-index: 20; top: 40px; right: 12px; width: min(420px, calc(100% - 24px)); max-height: calc(100% - 48px); overflow: auto; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 28px rgb(0 0 0 / .28); }
 .fa-tray-pop[hidden] { display: none; }
 .fa-tray-pop .fa-tech-filter { margin-top: 8px; }
+
+/* E2: không còn cột vai; combo là tiêu đề khung preview, vai là hàng gọn và vùng thả trên trang. */
+.fa-desk-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 270px; grid-template-areas: "page" "tray"; }
+@container desk (max-width: 860px) { .fa-desk-body { grid-template-columns: minmax(0, 1fr); } }
+.fa-desk-page { overflow: hidden; width: 100%; }
+.fa-desk-page > .fa-desk-combobar, .fa-desk-page > .fa-desk-roles, .fa-desk-page > .fa-desk-sheet, .fa-desk-page > .fa-dock-wrap { box-sizing: border-box; width: min(920px, 100% - 24px); margin-inline: auto; }
+.fa-desk-page > .fa-desk-combobar { flex: none; border: 0; padding: 6px 0 2px; flex-wrap: wrap; }
+.fa-desk-page .fa-combo { margin-left: 0; }
+.fa-desk-page .fa-desk-actions { margin-left: auto; }
+.fa-desk-page > .fa-desk-roles { grid-area: auto; flex: none; border: 0; padding: 0; max-height: 76px; overflow: auto; }
+.fa-desk-page .fa-desk-roles ul { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fa-desk-page .fa-desk-role { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--border); }
+.fa-desk-page .fa-desk-role-font { font-size: var(--text-xs); }
+.fa-desk-page .fa-desk-role-prev, .fa-desk-page .fa-desk-roleact { display: none; }
+.fa-desk-page .fa-desk-roleitem:focus-within .fa-desk-roleact, .fa-desk-page .fa-desk-roleitem:hover .fa-desk-roleact { display: inline-flex; }
+.fa-desk-page > .fa-desk-sheet { flex: 1 1 0; min-height: 90px; margin-block: 6px; padding: 20px 28px; }
+.fa-prev-text[contenteditable]:focus { outline: 1px dashed var(--accent); outline-offset: 4px; }
+button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px dashed var(--accent); border-radius: var(--radius-md); color: var(--accent-ink); background: var(--accent-soft); }
+.fa-prev-role[data-drop-over="ok"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fa-holo { background: linear-gradient(110deg, #7aa2ff55, #c58bff55, #6fe0d255, #7aa2ff55) 0 0 / 300% 100%; animation: fa-holo 6s linear infinite; }
+@keyframes fa-holo { to { background-position: -300% 0; } }
+@media (prefers-reduced-motion: reduce) { .fa-holo { animation: none; } }
+.fa-dock-wrap { flex: none; position: relative; padding-bottom: 8px; }
+.fa-dock { display: flex; align-items: center; gap: 12px; font-size: var(--text-xs); color: var(--muted); white-space: nowrap; min-width: 0; }
+.fa-dock-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--fg); }
+.fa-dock-name[data-tone="try"] b { color: var(--accent-ink); }
+.fa-dock-n { display: inline-flex; align-items: center; gap: 4px; }
+.fa-dock .fa-desk-place { margin-left: auto; display: grid; place-items: center; width: 30px; height: 28px; padding: 0; }
+.fa-dock-full { position: absolute; z-index: 15; bottom: 42px; left: 0; right: 0; max-height: 220px; overflow: auto; box-shadow: 0 8px 28px rgb(0 0 0 / .28); border-radius: var(--radius-md); }
+.fa-dock-full[hidden] { display: none; }
+.fa-dock-full .fa-dstrip { margin: 0; }
+/* Khay: một hàng đầu, thẻ không bị cắt chân, "Xem tất cả" luôn thấy. */
+.fa-tray .fa-tray-main { display: flex; flex-flow: row wrap; align-content: stretch; overflow: hidden; padding: 6px 12px; }
+.fa-tray .fa-tray-main > ul.fa-desk-cands { flex: 1 1 100%; min-height: 0; padding: 12px 4px 4px; }
+.fa-tray ul.fa-desk-cands > li { height: calc(100% - 10px); max-height: 168px; }
+.fa-tray .fa-tray-main > .fa-tech-more { flex: none; margin: 0 auto; }

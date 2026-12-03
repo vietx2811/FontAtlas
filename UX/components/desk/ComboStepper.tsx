@@ -4,8 +4,9 @@ import { t } from '../../i18n';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 import { NamePrompt } from '../ui/NamePrompt';
 import { Tooltip } from '../ui/Tooltip';
+import { TEMPLATES, type TemplateId } from './roleTemplates';
 
-type Ops = { create(): void; duplicate(): void; rename(name: string): void; makeMain(): void; remove(): void; go(id: number): void };
+type Ops = { create(): void; duplicate(): void; rename(name: string): void; makeMain(): void; remove(): void; go(id: number): void; template(id: TemplateId): void };
 
 /** `‹ Combo n/m ▾ ›` (06 §1): bước giữa các Combo của Case, menu tạo/nhân bản/đổi tên/đặt chính/xoá. `[` `]` bước, xử lý ở Desk. */
 export function ComboStepper({ data, combo, ops }: { data: CaseDto; combo: ComboDto; ops: Ops }): React.JSX.Element {
@@ -22,6 +23,9 @@ export function ComboStepper({ data, combo, ops }: { data: CaseDto; combo: Combo
   ] : [];
   const entries: MenuEntry[] = [
     ...pick,
+    { type: 'label', text: t('combo.template') },
+    ...(Object.keys(TEMPLATES) as TemplateId[]).map((id): MenuEntry => ({ id: `tpl-${id}`, label: t(`combo.template.${id}` as 'combo.template.ui'), onSelect: () => ops.template(id) })),
+    { type: 'sep' },
     { id: 'new', label: t('combo.new'), onSelect: ops.create },
     { id: 'dup', label: t('combo.duplicate'), onSelect: ops.duplicate },
     { id: 'rename', label: t('combo.rename'), onSelect: () => setRename({ rect: rect() }) },

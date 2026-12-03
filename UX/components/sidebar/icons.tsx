@@ -1,5 +1,6 @@
 // Bộ icon của prototype (stroke 1.7, viewBox 24).
 const PATHS = {
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
   filter: 'M3 5h18l-7 8v6l-4-2v-4z',
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
