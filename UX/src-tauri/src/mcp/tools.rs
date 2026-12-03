@@ -1345,24 +1345,35 @@ const LICENSE_NOTICE: &str = "Fonts may be copyrighted. Handing a font file to a
 /// Vị trí đọc được đầu tiên của font (bỏ vị trí thiếu). Font Adobe CC / Adobe Fonts: `adobe_managed`, không bao giờ trả.
 fn share_location(c: &Ctx, key: &FaceKeyDto) -> Result<String, ToolError> {
     let hash = blake3::Hash::from_hex(&key.hash_hex).map_err(|_| ToolError::unknown_ref())?;
-    let paths: Vec<String> = c.r.state.with_store(|s| {
+    // (đường dẫn, nguồn là Adobe Fonts?) — cờ nguồn lấy từ chính sổ nguồn, không dựa vào tên đường dẫn
+    let rows: Vec<(String, bool)> = c.r.state.with_store(|s| {
         let mut st = s
             .conn()
-            .prepare("SELECT l.path FROM file_locations l JOIN files f ON f.file_id = l.file_id WHERE f.hash = ?1 AND l.missing = 0 ORDER BY l.last_seen_at DESC")
+            .prepare(
+                "SELECT l.path, COALESCE(src.kind = 'adobe_fonts', 0) FROM file_locations l JOIN files f ON f.file_id = l.file_id \
+                 LEFT JOIN u.sources src ON src.source_id = l.source_id WHERE f.hash = ?1 AND l.missing = 0 ORDER BY l.last_seen_at DESC",
+            )
             .map_err(StoreError::from)?;
-        let rows = st.query_map([hash.as_bytes().to_vec()], |r| r.get::<_, String>(0)).map_err(StoreError::from)?;
+        let rows = st.query_map([hash.as_bytes().to_vec()], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?))).map_err(StoreError::from)?;
         Ok(rows.filter_map(Result::ok).collect())
     })?;
-    if paths.is_empty() {
+    if rows.is_empty() {
         return Err(ToolError::new("file_missing"));
     }
-    let ok: Vec<&String> = paths.iter().filter(|p| !crate::services::ai_control::is_adobe_managed(p)).collect();
-    let Some(path) = ok.first() else { return Err(ToolError::new("adobe_managed")) };
+    // Adobe: kiểm TRƯỚC mọi thao tác mở/đọc/hash. Cùng nhận diện với activation (livetype, cả đường thô lẫn canonical) + core + cờ nguồn.
+    let paths: Vec<&String> = rows.iter().filter(|(p, adobe_src)| !*adobe_src && !is_adobe_path(p)).map(|(p, _)| p).collect();
+    let Some(path) = paths.first() else { return Err(ToolError::new("adobe_managed")) };
     // chuỗi đưa cho AI phải nguyên vẹn: có ký tự điều khiển/đảo chiều hoặc quá dài = từ chối, không "làm sạch" làm sai đường
     if super::out::clean(path) != **path || path.chars().count() > 1024 {
         return Err(ToolError::new("path_unsafe"));
     }
     Ok((*path).clone())
+}
+
+/// Một đường dẫn là của Adobe CC / Adobe Fonts nếu BẤT KỲ nhận diện nào nói vậy (chỉ `stat`/canonicalize, không mở file).
+fn is_adobe_path(p: &str) -> bool {
+    let path = std::path::Path::new(p);
+    crate::services::ai_control::is_adobe_managed(p) || fontatlas_activate::is_adobe_managed(path) || fontatlas_core::is_adobe_cc_path(path)
 }
 
 fn share_font(c: &Ctx, a: &Args, client: &str, kind: crate::services::ai_control::ShareKind) -> Result<Value, ToolError> {
