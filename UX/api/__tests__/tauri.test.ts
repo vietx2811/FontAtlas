@@ -489,6 +489,7 @@ describe('Online Sources (gf_* / adobe_*)', () => {
     reply = () => ({ families: [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }] }], scanning: false });
     expect((await api.adobeFamilies()).families[0]!.styles).toHaveLength(1); expect(last().cmd).toBe('adobe_fonts_list');
     expect((await api.adobeFontsRefresh()).scanning).toBe(false); expect(last().cmd).toBe('adobe_fonts_refresh');
+    await api.adobeOpenCreativeCloud(); expect(last().cmd).toBe('adobe_open_creative_cloud');
   });
 });
 

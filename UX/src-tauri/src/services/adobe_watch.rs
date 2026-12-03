@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::dto::tasks::{TaskKind, TaskState};
+use crate::error::CmdError;
 use crate::state::AppState;
 
 pub const MIN_GAP: Duration = Duration::from_secs(2);
@@ -88,5 +89,37 @@ pub fn request_refresh(state: &Arc<AppState>) {
     });
     if spawned.is_err() {
         state.gf.adobe_sync.req().1 = false;
+    }
+}
+
+/// Bundle id của app Creative Cloud (cố định: không nhận tham số nào từ giao diện).
+pub const CREATIVE_CLOUD_BUNDLE: &str = "com.adobe.acc.AdobeCreativeCloud";
+
+/// Mở app Creative Cloud (macOS: `open -b`). Chỉ mở app; không gửi gì cho nó.
+pub fn open_creative_cloud() -> Result<(), CmdError> {
+    open_with(|args| std::process::Command::new("/usr/bin/open").args(args).status().map(|s| s.success()))
+}
+
+fn open_with(run: impl FnOnce(&[&str]) -> std::io::Result<bool>) -> Result<(), CmdError> {
+    if !cfg!(target_os = "macos") {
+        return Err(CmdError::new("unsupported", "chỉ mở được trên macOS"));
+    }
+    match run(&["-b", CREATIVE_CLOUD_BUNDLE]) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(CmdError::new("creative_cloud_missing", "không mở được Creative Cloud")),
+        Err(e) => Err(CmdError::new("creative_cloud_missing", e.to_string())),
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod open_tests {
+    use super::*;
+
+    #[test]
+    fn opens_only_the_fixed_bundle_and_reports_failure() {
+        let mut seen = vec![];
+        assert!(open_with(|a| { seen = a.iter().map(|s| s.to_string()).collect(); Ok(true) }).is_ok());
+        assert_eq!(seen, ["-b", "com.adobe.acc.AdobeCreativeCloud"]);
+        assert_eq!(open_with(|_| Ok(false)).unwrap_err().code, "creative_cloud_missing");
     }
 }

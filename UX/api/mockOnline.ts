@@ -131,5 +131,6 @@ export function createMockOnline(o: MockOnlineOptions = {}, tasks: MockTasks = c
     },
     async adobeFamilies() { return { families: o.adobe ?? [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }, { postScriptName: 'AcuminPro-Bold', style: 'Bold' }] }, { family: 'Proxima Nova', styles: [{ postScriptName: 'ProximaNova-Regular', style: 'Regular' }] }], scanning: false }; },
     async adobeFontsRefresh() { return this.adobeFamilies(); },
+    async adobeOpenCreativeCloud() {},
   };
 }

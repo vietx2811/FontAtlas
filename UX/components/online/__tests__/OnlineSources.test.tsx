@@ -181,7 +181,7 @@ describe('Adobe Fonts: làm mới', () => {
     expect((await screen.findAllByTestId('adobe-row')).map(r => r.dataset.family)).toEqual(['Acumin']);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(list).not.toHaveBeenCalled(); // mở trang chỉ gọi refresh
-    expect(screen.getByTestId('adobe-scope').textContent).toContain('đang bật trên máy này');
+    expect(screen.getByTestId('adobe-scope').textContent).toContain('Install family');
     cc = [fam('Acumin'), fam('Apotek')];
     act(() => emit({ type: 'adobeChanged' }));
     await waitFor(() => expect(screen.getAllByTestId('adobe-row')).toHaveLength(2));
@@ -203,6 +203,20 @@ describe('Adobe Fonts: làm mới', () => {
     state = { families: [fam('Acumin')], scanning: false };
     await waitFor(() => expect(screen.getAllByTestId('adobe-row')).toHaveLength(1), { timeout: 3000 });
     expect(screen.queryByTestId('adobe-scanning')).toBeNull();
+  });
+});
+
+describe('Adobe Fonts: mở Creative Cloud', () => {
+  it('nút gọi lệnh mở; lỗi thì báo', async () => {
+    const api = createMockApi();
+    const open = vi.fn(async () => {});
+    api.adobeOpenCreativeCloud = open;
+    render(<AdobePage api={api} />);
+    fireEvent.click(await screen.findByTestId('adobe-open-cc'));
+    expect(open).toHaveBeenCalledTimes(1);
+    open.mockRejectedValueOnce(new Error('x'));
+    fireEvent.click(screen.getByTestId('adobe-open-cc'));
+    expect(await screen.findByTestId('adobe-cc-failed')).toBeTruthy();
   });
 });
 

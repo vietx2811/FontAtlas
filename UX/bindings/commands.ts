@@ -403,6 +403,7 @@ export interface TauriCommandMap {
   gf_managed_folder: { args: Record<string, never>; result: GfFolderDto };
   adobe_fonts_list: { args: Record<string, never>; result: AdobeStateDto };
   adobe_fonts_refresh: { args: Record<string, never>; result: AdobeStateDto };
+  adobe_open_creative_cloud: { args: Record<string, never>; result: null };
   gf_auto_recent: { args: Record<string, never>; result: GfAutoFetchedDto[] };
   gf_auto_undo: { args: { family: string }; result: GfUndoDto };
 }

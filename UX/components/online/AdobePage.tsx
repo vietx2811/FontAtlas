@@ -27,6 +27,8 @@ export const ADOBE_POLL_MS = 500;
 export function AdobePage({ api }: { api: Api }): React.JSX.Element {
   const [list, setList] = useState<AdobeFamilyDto[] | null>(null);
   const [scanning, setScanning] = useState(true);
+  const [openFailed, setOpenFailed] = useState(false);
+  const openCc = (): void => { setOpenFailed(false); void api.adobeOpenCreativeCloud().catch(() => setOpenFailed(true)); };
   const alive = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const load = useCallback((read: () => Promise<AdobeStateDto>) => {
@@ -66,7 +68,13 @@ export function AdobePage({ api }: { api: Api }): React.JSX.Element {
         </Tooltip>
         <FindOnAdobe family="" />
       </header>
-      <Tooltip label={t('on.adobe.scope.tip')}><p className="fa-adobe-scope" data-testid="adobe-scope" tabIndex={0}>{t('on.adobe.scope')}</p></Tooltip>
+      <div className="fa-adobe-note">
+        <Tooltip label={t('on.adobe.scope.tip')}><p className="fa-adobe-scope" data-testid="adobe-scope" tabIndex={0}>{t('on.adobe.scope')}</p></Tooltip>
+        <Tooltip label={t('on.adobe.cc.tip')}>
+          <button type="button" className="fa-gf-btn" data-testid="adobe-open-cc" onClick={openCc}><Icon name="link" size={13} /><span>{t('on.adobe.cc')}</span></button>
+        </Tooltip>
+        {openFailed && <span className="fa-adobe-scope" role="alert" data-testid="adobe-cc-failed">{t('on.adobe.cc.failed')}</span>}
+      </div>
       <div className="fa-gf-scroll">
         {list === null ? null : list.length === 0
           ? <div className="fa-gf-center" data-testid="adobe-empty"><p>{t('on.adobe.empty')}</p></div>

@@ -318,6 +318,7 @@ export interface Api extends LibraryApi {
   taskResume(id: string): Promise<void>;
   adobeFamilies(): Promise<AdobeStateDto>; // `adobe_fonts_list`
   adobeFontsRefresh(): Promise<AdobeStateDto>; // `adobe_fonts_refresh`: đọc lại ngay
+  adobeOpenCreativeCloud(): Promise<void>; // `adobe_open_creative_cloud`
   modelStatus(): Promise<ModelStatusDto>;
   /** Trả ngay khi bắt đầu; tiến độ, Ready, Paused, Failed qua `onEvent`. */
   modelDownload(onEvent: (e: ModelEvent) => void): Promise<void>;
