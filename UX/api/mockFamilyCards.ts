@@ -34,7 +34,7 @@ export function createMockFamilyCards(rows: readonly FaceRow[]): FamilyCardsApi 
       const q = familyQuery(partial);
       const text = q.text?.trim().toLowerCase();
       const all = cards()
-        .filter(c => (!text || c.family.toLowerCase().includes(text)) && (!q.favoritesOnly || c.isFavorite) && (!q.sources.length || q.sources.includes(c.key.source)) && q.tagIds.every(t => c.tagIds.includes(t)))
+        .filter(c => (!text || c.family.toLowerCase().includes(text)) && (!q.favoritesOnly || c.isFavorite) && (!q.sources.length || q.sources.includes(c.key.source)) && q.tagIds.every(t => c.tagIds.includes(t)) && (q.measured?.tagIds ?? []).every(t => c.tagIds.includes(t)))
         .sort((a, b) => (q.sort === 'styleCount' ? a.styleCount - b.styleCount : a.family.localeCompare(b.family)) * (q.descending ? -1 : 1));
       return { total: all.length, offset: q.offset, items: all.slice(q.offset, q.offset + (q.limit ?? 100)), excludedUnmeasured: 0 };
     },

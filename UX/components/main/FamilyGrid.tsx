@@ -18,10 +18,14 @@ import { Modal } from '../Modal';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 
 const CARD_MIN = 250; const GAP = 10; const ROW_H = 188; const PAGE = 100; const OVERSCAN = 2;
-/** Có bộ lọc hay mục (nguồn, Font List, Gần đây, Đang bật…) thu hẹp tập face không. Không thì đừng gửi `measured`: backend loại mọi họ chưa đo khi có nó. */
+/**
+ * Có bộ lọc hay mục (nguồn, Font List, thẻ, Gần đây, Đang bật…) thu hẹp tập face không. Chỉ gửi `measured` khi cần: backend khớp một họ
+ * khi có ít nhất một face lọt qua (chỉ bộ lọc ĐO mới loại họ chưa đo).
+ */
 export function restrictsFaces(q: FaceQuery): boolean {
   const some = (a: unknown[] | undefined) => !!a?.length;
   return !!(q.vi || q.variable != null || q.italic != null || q.collectionId != null || q.faceKeys || q.weightClass || q.widthClass || q.minConfidence != null || q.confidentOnly)
+    || some(q.tagIds)
     || [q.license, q.sourceIds, q.rawAxisRanges, q.classes, q.subclasses, q.traits, q.langs].some(some);
 }
 export const familyId = (k: FamilyKeyDto): string => `${k.source}\u0000${k.family}`;
@@ -61,7 +65,8 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   const familyQuery = useMemo((): Partial<FamilyQueryDto> => ({
     sources: ['library'], text: query.text?.trim() || null, favoritesOnly: favoritesView,
     sort: query.sort === 'added' ? 'dateAdded' : 'name', descending: query.descending ?? false,
-    tagIds: query.tagIds ?? [], measured: restrictsFaces(query) ? toFaceQueryDto(query) : null,
+    // Thẻ đi qua `measured` (ít nhất một face mang thẻ); `tagIds` cấp trên đòi MỌI face trong họ có thẻ.
+    tagIds: [], measured: restrictsFaces(query) ? toFaceQueryDto(query) : null,
   }), [query, favoritesView]);
 
   const load = useCallback(async (page: number, g: number) => {

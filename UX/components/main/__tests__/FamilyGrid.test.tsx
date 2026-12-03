@@ -110,7 +110,8 @@ describe('Library: chế độ Theo họ', () => {
     act(() => useUiStore.getState().setView('star')); await settle();
     expect(last().favoritesOnly).toBe(true);
     act(() => { useUiStore.getState().setView('all'); useUiStore.getState().setTag('3'); }); await settle();
-    expect(last().tagIds).toEqual([3]);
+    expect(last().tagIds).toEqual([]);
+    expect(last().measured?.tagIds).toEqual([3]);
   });
 
   it('đổi chế độ face↔họ bỏ vùng chọn ở cả hai chiều', async () => {
@@ -132,5 +133,26 @@ describe('Library: chế độ Theo họ', () => {
     vi.spyOn(api, 'getFamilyCard').mockImplementation(k => (k.family === gone ? Promise.reject(new Error('not_found')) : real(k)));
     act(() => useUiStore.getState().bumpContent()); await settle();
     expect(slots().filter(x => x.dataset.selected)).toHaveLength(1);
+  });
+
+  it('view Thẻ gửi thẻ qua measured (một face mang thẻ là đủ), không đòi cả họ', async () => {
+    const api = createMockApi();
+    const query = vi.spyOn(api, 'queryFamilies');
+    await mount(api);
+    act(() => useUiStore.getState().setTag('1')); await settle();
+    const sent = query.mock.calls.at(-1)![0];
+    expect(sent.tagIds).toEqual([]);
+    expect(sent.measured?.tagIds).toEqual([1]);
+  });
+  it('view nguồn: chỉ lọc thành viên, không kèm bộ lọc đo (họ chưa đo vẫn hiện ở backend)', async () => {
+    const api = createMockApi();
+    const query = vi.spyOn(api, 'queryFamilies');
+    await mount(api);
+    expect(query.mock.calls.at(-1)![0].measured).toBeNull();
+    act(() => useUiStore.setState({ filters: { sourceIds: [1] } })); await settle();
+    const sent = query.mock.calls.at(-1)![0];
+    expect(sent.measured?.sourceIds).toEqual([1]);
+    expect(sent.measured?.rawAxisRanges).toEqual([]);
+    expect(sent.measured?.vi).toBeNull();
   });
 });
