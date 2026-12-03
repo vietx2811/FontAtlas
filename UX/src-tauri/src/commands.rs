@@ -30,7 +30,7 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
-use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeFamilyDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
+use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeStateDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
     ai_connect, gf, online,
@@ -299,8 +299,8 @@ macro_rules! command_list {
             async library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> Result<LibraryEnqueueDto, CmdError>;
             async library_queue_resume() -> Result<LibraryQueueDto, CmdError>;
             async gf_managed_folder() -> Result<GfFolderDto, CmdError>;
-            async adobe_fonts_list() -> Result<Vec<AdobeFamilyDto>, CmdError>;
-            async adobe_fonts_refresh() -> Result<Vec<AdobeFamilyDto>, CmdError>;
+            async adobe_fonts_list() -> Result<AdobeStateDto, CmdError>;
+            async adobe_fonts_refresh() -> Result<AdobeStateDto, CmdError>;
             async gf_auto_recent() -> Result<Vec<GfAutoFetchedDto>, CmdError>;
             async gf_auto_undo(family: String) -> Result<GfUndoDto, CmdError>;
         }
@@ -518,10 +518,10 @@ cmd!(task_resume(id: String) -> bool => |s| Ok(s.tasks.resume(&id)));
 cmd!(library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> LibraryEnqueueDto => |s| library_copy::queue_faces(s, &faces, confirmed));
 cmd!(library_queue_resume() -> LibraryQueueDto => |s| library_copy::resume(s));
 cmd!(gf_managed_folder() -> GfFolderDto => |s| Ok(gf::managed_folder(s)));
-cmd!(adobe_fonts_list() -> Vec<AdobeFamilyDto> => |s| Ok(gf::adobe_list(s)));
-cmd!(adobe_fonts_refresh() -> Vec<AdobeFamilyDto> => |s| {
+cmd!(adobe_fonts_list() -> AdobeStateDto => |s| Ok(gf::adobe_state(s)));
+cmd!(adobe_fonts_refresh() -> AdobeStateDto => |s| {
     gf::adobe_refresh(s);
-    Ok(gf::adobe_list(s))
+    Ok(gf::adobe_state(s))
 });
 cmd!(gf_auto_recent() -> Vec<GfAutoFetchedDto> => |s| Ok(online::recent_dtos(s)));
 cmd!(gf_auto_undo(family: String) -> GfUndoDto => |s| online::undo(s, &family).map(|n| GfUndoDto { undone: n as u32 }));

@@ -130,4 +130,6 @@ pub enum ActivationEvent {
     Changed { hashes: Vec<String> },
     /// B5: font của một Case vừa bật/tắt vì app gắn với Case mở/thoát.
     AppSet { event: crate::dto::activation::AppSetEventDto },
+    /// Danh sách Adobe Fonts Creative Cloud đang bật vừa đổi (UI nạp lại `adobe_fonts_list`).
+    AdobeChanged,
 }

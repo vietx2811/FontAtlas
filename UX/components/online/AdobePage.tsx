@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Api } from '../../api';
-import type { AdobeFamilyDto } from '../../api/onlineTypes';
+import type { AdobeFamilyDto, AdobeStateDto } from '../../api/onlineTypes';
 import { formatNumber, t, tn } from '../../i18n';
 import { Icon } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
@@ -24,16 +24,42 @@ export function FindOnAdobe({ family }: { family: string }): React.JSX.Element {
 /** Adobe Fonts: chỉ đọc. Liệt kê họ Creative Cloud đã bật; không có nút bật/tắt hoạt động, không đụng file. */
 export function AdobePage({ api }: { api: Api }): React.JSX.Element {
   const [list, setList] = useState<AdobeFamilyDto[] | null>(null);
-  useEffect(() => { let on = true; void api.adobeFamilies().then(l => { if (on) setList(l); }, () => { if (on) setList([]); }); return () => { on = false; }; }, [api]);
+  const [scanning, setScanning] = useState(true);
+  const alive = useRef(true);
+  const show = useCallback((s: AdobeStateDto) => {
+    if (!alive.current) return;
+    setScanning(s.scanning);
+    // đang đọc mà chưa có gì: giữ "đang đọc", đừng báo "chưa có font nào"
+    setList(prev => (s.scanning && s.families.length === 0 ? prev : s.families));
+  }, []);
+  const fail = useCallback(() => { if (alive.current) { setScanning(false); setList(prev => prev ?? []); } }, []);
+  const refresh = useCallback(() => { setScanning(true); void api.adobeFontsRefresh().then(show, fail); }, [api, show, fail]);
+
+  useEffect(() => {
+    alive.current = true;
+    let off: (() => void) | undefined;
+    void api.activationSubscribe(e => { if (e.type === 'adobeChanged') void api.adobeFamilies().then(show, fail); }, 'adobe.page')
+      .then(u => { if (alive.current) off = u; else u(); });
+    void api.adobeFamilies().then(show, fail);
+    // mở trang là đọc lại: người dùng có thể vừa bật font trong Creative Cloud
+    void api.adobeFontsRefresh().then(show, fail);
+    return () => { alive.current = false; off?.(); };
+  }, [api, show, fail]);
+
   return (
     <div className="fa-gf-page" data-testid="adobe-page">
       <header className="fa-gf-head">
         <h2><Icon name="eye" size={18} /><span>{t('on.adobe')}</span></h2>
         {list && <span className="fa-gf-count" data-testid="adobe-count">{formatNumber(list.length)}</span>}
         <Tooltip label={t('on.adobe.managed.tip')}><span className="fa-gf-offline" data-testid="adobe-managed" tabIndex={0}><Icon name="lock" size={12} />{t('on.adobe.managed')}</span></Tooltip>
+        {scanning && <span className="fa-gf-count" role="status" data-testid="adobe-scanning">{t('on.adobe.scanning')}</span>}
         <span className="fa-gf-spacer" />
+        <Tooltip label={t('on.adobe.refresh.tip')}>
+          <button type="button" className="fa-gf-btn icon" data-testid="adobe-refresh" aria-label={t('on.adobe.refresh')} aria-disabled={scanning} onClick={() => { if (!scanning) refresh(); }}><Icon name="refresh" size={14} /></button>
+        </Tooltip>
         <FindOnAdobe family="" />
       </header>
+      <Tooltip label={t('on.adobe.scope.tip')}><p className="fa-adobe-scope" data-testid="adobe-scope" tabIndex={0}>{t('on.adobe.scope')}</p></Tooltip>
       <div className="fa-gf-scroll">
         {list === null ? null : list.length === 0
           ? <div className="fa-gf-center" data-testid="adobe-empty"><p>{t('on.adobe.empty')}</p></div>

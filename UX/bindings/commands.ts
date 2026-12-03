@@ -5,7 +5,7 @@ import type { ActivationEvent } from './ActivationEvent';
 import type { ActivationReportDto } from './ActivationReportDto';
 import type { ActivationStateDto } from './ActivationStateDto';
 import type { AddToCaseDto } from './AddToCaseDto';
-import type { AdobeFamilyDto } from './AdobeFamilyDto';
+import type { AdobeStateDto } from './AdobeStateDto';
 import type { AdoptPreviewDto } from './AdoptPreviewDto';
 import type { AdoptResultDto } from './AdoptResultDto';
 import type { AiActionDto } from './AiActionDto';
@@ -401,8 +401,8 @@ export interface TauriCommandMap {
   library_queue_add: { args: { faces: FaceKeyDto[]; confirmed: boolean }; result: LibraryEnqueueDto };
   library_queue_resume: { args: Record<string, never>; result: LibraryQueueDto };
   gf_managed_folder: { args: Record<string, never>; result: GfFolderDto };
-  adobe_fonts_list: { args: Record<string, never>; result: AdobeFamilyDto[] };
-  adobe_fonts_refresh: { args: Record<string, never>; result: AdobeFamilyDto[] };
+  adobe_fonts_list: { args: Record<string, never>; result: AdobeStateDto };
+  adobe_fonts_refresh: { args: Record<string, never>; result: AdobeStateDto };
   gf_auto_recent: { args: Record<string, never>; result: GfAutoFetchedDto[] };
   gf_auto_undo: { args: { family: string }; result: GfUndoDto };
 }

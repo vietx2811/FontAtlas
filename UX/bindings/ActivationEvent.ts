@@ -3,4 +3,4 @@ import type { AppSetEventDto } from "./AppSetEventDto";
 import type { ProgressDto } from "./ProgressDto";
 import type { ReconcileReportDto } from "./ReconcileReportDto";
 
-export type ActivationEvent = { "type": "progress", progress: ProgressDto, } | { "type": "reconciled", report: ReconcileReportDto, } | { "type": "changed", hashes: Array<string>, } | { "type": "appSet", event: AppSetEventDto, };
+export type ActivationEvent = { "type": "progress", progress: ProgressDto, } | { "type": "reconciled", report: ReconcileReportDto, } | { "type": "changed", hashes: Array<string>, } | { "type": "appSet", event: AppSetEventDto, } | { "type": "adobeChanged" };

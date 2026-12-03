@@ -181,6 +181,16 @@ pub struct AdobeFamilyDto {
     pub styles: Vec<AdobeStyleDto>,
 }
 
+/// Danh sách Adobe Fonts và trạng thái đọc.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AdobeStateDto {
+    pub families: Vec<AdobeFamilyDto>,
+    /// Chưa xong lượt đọc đầu hoặc đang đọc lại.
+    pub scanning: bool,
+}
+
 /// Một lần tự tải + bật font từ Google Fonts (do broker khi plugin báo thiếu) còn Hoàn tác được.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

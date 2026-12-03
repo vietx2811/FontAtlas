@@ -15,6 +15,7 @@ mod online;
 mod relocate;
 mod service;
 mod types;
+mod watch;
 mod windows;
 
 pub use engine::{ActivationEngine, RegisteredFont, Scope};
@@ -34,6 +35,7 @@ pub use types::{
     ActivationError, ActivationReport, ActivationStateDto, Conflict, ConfirmedConflict, ConflictPolicy, DeactivatePolicy, ENGINE_VERSION, EngineError, FileOutcome, FileResult,
     Owner, Progress, ReplaceTier, ReplacedFont, RestoreOutcome, SETTING_ACTIVATION_KEEP, SETTING_ACTIVATION_ONBOARDED,
 };
+pub use watch::watch_registered_fonts;
 pub use windows::WindowsGdiEngine;
 
 /// Engine của nền tảng đang chạy: macOS → CoreText; nơi khác → stub Windows (`Unsupported`).

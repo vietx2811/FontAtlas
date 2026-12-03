@@ -4,6 +4,7 @@ pub mod ai_control;
 pub mod ai_socket;
 pub mod access;
 pub mod activation;
+pub mod adobe_watch;
 pub mod instances;
 pub mod analysis;
 pub mod derived;

@@ -51,6 +51,9 @@ export const ONLINE_I18N = {
   // Adobe Fonts
   'on.adobe.title': 'Adobe Fonts', 'on.adobe.managed': 'Quản lý bởi Adobe Creative Cloud',
   'on.adobe.managed.tip': 'Chỉ Creative Cloud bật và tắt được font Adobe. Font Atlas chỉ đọc tên họ; không sao chép, chuyển, đóng gói hay nhúng file.',
+  'on.adobe.scope': 'Chỉ font Creative Cloud đang bật trên máy này.',
+  'on.adobe.scope.tip': 'Font đã thêm vào tài khoản nhưng chưa bật hoặc chưa đồng bộ xuống máy này sẽ không hiện ở đây.',
+  'on.adobe.scanning': 'Đang đọc…', 'on.adobe.refresh': 'Làm mới', 'on.adobe.refresh.tip': 'Đọc lại danh sách font Adobe đang bật trên máy.',
   'on.adobe.empty': 'Creative Cloud chưa bật font Adobe nào trên máy này.',
   'on.adobe.open': 'Mở fonts.adobe.com', 'on.adobe.find': 'Tìm trên Adobe Fonts',
   'on.adobe.find.tip': 'Mở fonts.adobe.com tìm “{family}”. InDesign và Illustrator tự bật font Adobe còn thiếu khi bạn đã đăng nhập Creative Cloud.',

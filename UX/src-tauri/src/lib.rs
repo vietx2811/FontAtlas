@@ -154,6 +154,11 @@ pub fn run() {
                     let _ = h.emit("ai-activation", crate::services::ai_control::AiEventDto::from(o));
                 });
             }
+            // Creative Cloud bật/gỡ font → đọc lại danh sách Adobe Fonts (gộp yêu cầu, xem `adobe_watch`)
+            {
+                let st = state.clone();
+                fontatlas_activate::watch_registered_fonts(move || crate::services::adobe_watch::request_refresh(&st));
+            }
             crate::services::boot::start(state);
             // QA nội bộ (chỉ bản debug): chạy một tệp JS trong webview thật để đi các luồng chính
             // trên IPC thật, cùng FONTATLAS_DATA_DIR tạm. Không có trong bản release.
@@ -178,6 +183,14 @@ pub fn run() {
                 if let Some(w) = _webview.app_handle().get_webview_window("main") {
                     qa::run_if_ready(&w);
                 }
+            }
+        })
+        // cửa sổ lấy lại focus: người dùng có thể vừa bật font trong Creative Cloud (debounce ≥ 2 s trong `adobe_watch`)
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(true) = event
+                && let Some(state) = window.try_state::<std::sync::Arc<AppState>>()
+            {
+                crate::services::adobe_watch::request_refresh(&state);
             }
         })
         .invoke_handler(app_handler!())

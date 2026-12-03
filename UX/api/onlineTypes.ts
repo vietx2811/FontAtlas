@@ -66,3 +66,5 @@ export type GfUndoDto = { undone: number };
 
 /** Một họ Adobe Fonts mà Creative Cloud đã bật (đọc qua CoreText; chỉ siêu dữ liệu). */
 export type AdobeFamilyDto = { family: string; styles: Array<{ postScriptName: string; style: string }> };
+/** `adobe_fonts_list` / `adobe_fonts_refresh`: danh sách + còn đang đọc hay không. */
+export type AdobeStateDto = { families: AdobeFamilyDto[]; scanning: boolean };

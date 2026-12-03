@@ -41,6 +41,7 @@ const PATHS = {
   heart: 'M12 20s-7.5-4.5-7.5-10A4.3 4.3 0 0 1 12 7.5 4.3 4.3 0 0 1 19.5 10c0 5.5-7.5 10-7.5 10z',
   pause: 'M9 5v14M15 5v14',
   play: 'M8 5.5l11 6.5-11 6.5z',
+  refresh: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5',
 } as const;
 export type IconName = keyof typeof PATHS;
 

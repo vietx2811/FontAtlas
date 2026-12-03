@@ -10,6 +10,7 @@ import { createNoticeStore as createNoticeStoreForTest } from '../../../store/no
 import { createTaskHubStore, startTaskHub, useTaskHubStore } from '../../../store/taskHub';
 import { tipOf } from '../../../test/tip';
 import { AdobePage, adobeSearchUrl } from '../AdobePage';
+import type { ActivationEvent } from '../../../api/types';
 import { GoogleFontsPage } from '../GoogleFontsPage';
 import { Sidebar } from '../../sidebar/Sidebar';
 import { TaskTray } from '../../sidebar/TaskTray';
@@ -161,6 +162,43 @@ describe('Adobe Fonts (chỉ đọc)', () => {
     fireEvent.click(screen.getByTestId('adobe-find'));
     expect(open).toHaveBeenCalledWith('https://fonts.adobe.com/search?query=');
     expect(adobeSearchUrl('Proxima Nova')).toBe('https://fonts.adobe.com/search?query=Proxima%20Nova');
+  });
+});
+
+describe('Adobe Fonts: làm mới', () => {
+  const fam = (family: string) => ({ family, styles: [{ postScriptName: `${family}-Regular`, style: 'Regular' }] });
+
+  it('mở trang là gọi refresh; font bật sau đó hiện khi có sự kiện adobeChanged; nút làm mới đọc lại; ghi chú phạm vi', async () => {
+    const api = createMockApi();
+    let cc = [fam('Acumin')];
+    let emit: (e: ActivationEvent) => void = () => {};
+    api.activationSubscribe = async l => { emit = l; return () => {}; };
+    api.adobeFamilies = async () => ({ families: cc, scanning: false });
+    const refresh = vi.fn(async () => ({ families: cc, scanning: false }));
+    api.adobeFontsRefresh = refresh;
+    render(<AdobePage api={api} />);
+    expect((await screen.findAllByTestId('adobe-row')).map(r => r.dataset.family)).toEqual(['Acumin']);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('adobe-scope').textContent).toContain('đang bật trên máy này');
+    cc = [fam('Acumin'), fam('Apotek')];
+    act(() => emit({ type: 'adobeChanged' }));
+    await waitFor(() => expect(screen.getAllByTestId('adobe-row')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByTestId('adobe-scanning')).toBeNull());
+    fireEvent.click(screen.getByTestId('adobe-refresh'));
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('mở trang khi chưa đọc xong: hiện "Đang đọc", không báo rỗng; xong thì cập nhật', async () => {
+    const api = createMockApi();
+    let done: (s: { families: ReturnType<typeof fam>[]; scanning: boolean }) => void = () => {};
+    api.adobeFamilies = async () => ({ families: [], scanning: true });
+    api.adobeFontsRefresh = () => new Promise(r => { done = r; });
+    render(<AdobePage api={api} />);
+    expect(await screen.findByTestId('adobe-scanning')).toBeTruthy();
+    expect(screen.queryByTestId('adobe-empty')).toBeNull();
+    await act(async () => done({ families: [fam('Acumin')], scanning: false }));
+    expect(screen.getAllByTestId('adobe-row')).toHaveLength(1);
+    expect(screen.queryByTestId('adobe-scanning')).toBeNull();
   });
 });
 

@@ -191,6 +191,7 @@ pub struct GfState {
     preview_gate: Mutex<()>,
     adobe: RwLock<Vec<AdobeFont>>,
     adobe_provider: OnceLock<AdobeProvider>,
+    pub(crate) adobe_sync: crate::services::adobe_watch::AdobeSync,
     /// Đang làm mới danh mục nền (lúc khởi động / lần ensure đầu khi chưa có danh mục): chỉ một lần một lúc.
     refreshing: AtomicBool,
     /// Việc làm tiếp sau khi làm mới danh mục xong (vd. tải các họ plugin đã xin khi chưa có danh mục).
@@ -1138,13 +1139,27 @@ pub fn adobe_set(state: &AppState, fonts: Vec<AdobeFont>) {
 }
 
 /// Liệt kê lại qua bộ liệt kê đã nối (không có thì giữ nguyên). Không đọc/băm/chép file nào.
+/// Đồng bộ và tuần tự (một lượt một lúc); danh sách đổi thì phát `ActivationEvent::AdobeChanged`.
 pub fn adobe_refresh(state: &AppState) {
-    // bộ liệt kê tiêm (test) nếu có, không thì CoreText qua engine kích hoạt
-    let fonts = match state.gf.adobe_provider.get() {
-        Some(p) => p(),
-        None => state.activation.adobe_fonts(),
-    };
-    adobe_set(state, fonts);
+    state.gf.adobe_sync.run(|| {
+        // bộ liệt kê tiêm (test) nếu có, không thì CoreText qua engine kích hoạt
+        let fonts = match state.gf.adobe_provider.get() {
+            Some(p) => p(),
+            None => state.activation.adobe_fonts(),
+        };
+        let changed = *state.gf.adobe.read().unwrap_or_else(|e| e.into_inner()) != fonts;
+        if changed {
+            adobe_set(state, fonts);
+        }
+        changed
+    })
+    .then(|| state.hubs.activation.emit(crate::dto::events::ActivationEvent::AdobeChanged));
+}
+
+/// Danh sách hiện có + còn đang đọc hay không (chưa xong lượt đầu, hoặc đang có lượt chạy).
+pub fn adobe_state(state: &AppState) -> crate::dto::gf::AdobeStateDto {
+    let scanning = state.gf.adobe_sync.scanning();
+    crate::dto::gf::AdobeStateDto { families: adobe_list(state), scanning }
 }
 
 pub fn adobe_list(state: &AppState) -> Vec<AdobeFamilyDto> {
