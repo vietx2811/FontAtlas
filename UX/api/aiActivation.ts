@@ -7,7 +7,7 @@ import { CmdError } from './types';
  */
 export type AiActivationAction = 'activate' | 'deactivate';
 /** Lý do một font bị bỏ qua/lỗi: mỗi mã có chuỗi `ai.skip.<mã>` (mã lạ hiện nguyên mã). */
-export type AiSkipCode = 'already_active' | 'already_inactive' | 'already_available' | 'busy' | 'needs_confirmation' | 'held_by_font_list' | 'file_missing' | 'cloud_not_downloaded' | 'rate_limited' | 'failed' | 'adobe_managed';
+export type AiSkipCode = 'already_active' | 'already_inactive' | 'already_available' | 'busy' | 'needs_confirmation' | 'held_by_font_list' | 'file_missing' | 'cloud_not_downloaded' | 'rate_limited' | 'failed' | 'not_available' | 'managed_by_adobe' | 'adobe_managed';
 export type AiActivationEvent = { logId: number; app: string; action: AiActivationAction; done: number; skipped: number; failed: number; /** epoch giây: hết hạn nút Hoàn tác trên toast */ undoUntil: number };
 export type AiLogEntry = AiLogEntryDto;
 export type AiLogPage = { total: number; entries: AiLogEntry[] };

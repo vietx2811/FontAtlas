@@ -3,6 +3,7 @@ import { CmdError, type Api, type SettingsDto } from '../../api';
 import { aiActivateOn, type AiLogEntry, type AiSkipCode } from '../../api/aiActivation';
 import { formatDate, formatNumber, hasKey, t } from '../../i18n';
 import { NoteMark } from '../ui/noteMark';
+import { undoErrorKey } from './AiActivationToasts';
 
 const PAGE = 20;
 const when = (sec: number): string => formatDate(sec * 1000, { dateStyle: 'medium', timeStyle: 'short' });
@@ -38,7 +39,7 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
   const undo = async (id: number) => {
     if (busy !== null) return;
     setBusy(id); setErr(null);
-    try { await api.undoAiActivation(id); await load(); } catch (e) { if (alive.current) setErr(e instanceof CmdError && e.code === 'already_undone' ? 'ai.act.undo.done' : 'ai.act.undo.fail'); } finally { if (alive.current) setBusy(null); }
+    try { await api.undoAiActivation(id); await load(); } catch (e) { if (alive.current) setErr(undoErrorKey(e)); await load(); } finally { if (alive.current) setBusy(null); }
   };
   const clear = async () => {
     if (busy !== null) return;
@@ -61,7 +62,7 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
             <NoteMark inline kind="info" text={t('ai.act.log.tip')} />
             <button type="button" data-testid="ai-log-clear" aria-disabled={!rows?.length || busy !== null || undefined} onClick={() => { if (rows?.length) void clear(); }}>{t('ai.act.log.clear')}</button>
           </div>
-          {err && <p className="fa-ai-warn" role="alert" data-testid="ai-log-error">{t(err as 'ai.act.undo.fail')}</p>}
+          {err && <p className="fa-ai-warn" role="alert" data-testid="ai-log-error">{t(err as ReturnType<typeof undoErrorKey>)}</p>}
           {rows && rows.length === 0 && <p className="fa-set-note" data-testid="ai-log-empty">{t('ai.act.log.empty')}</p>}
           {rows && rows.length > 0 && (
             <table className="fa-ai-logtable">

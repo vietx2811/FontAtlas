@@ -12,6 +12,12 @@ export function aiActivationText(e: Pick<AiActivationEvent, 'app' | 'action' | '
   return more ? `${base} (${more})` : base;
 }
 
+/** Lỗi hoàn tác → khoá chuỗi: đã hoàn tác rồi / hoàn tác được một phần / app đang bận / lỗi chung. */
+export function undoErrorKey(e: unknown): 'ai.act.undo.done' | 'ai.act.undo.partial' | 'ai.act.undo.busy' | 'ai.act.undo.fail' {
+  const code = e instanceof CmdError ? e.code : '';
+  return code === 'already_undone' ? 'ai.act.undo.done' : code === 'undo_partial' ? 'ai.act.undo.partial' : code === 'app_busy' ? 'ai.act.undo.busy' : 'ai.act.undo.fail';
+}
+
 export function AiActivationToasts({ api, store = useNoticeStore, now = () => Date.now() }: { api: Api; store?: NoticeStore; now?: () => number }): null {
   useEffect(() => {
     let off: (() => void) | undefined; let alive = true;
@@ -23,7 +29,7 @@ export function AiActivationToasts({ api, store = useNoticeStore, now = () => Da
       const undo = e.done > 0 && left > 0;
       store.getState().push({
         kind: e.failed > 0 && e.done === 0 ? 'error' : 'info', key, text: aiActivationText(e), ttlMs: undo ? left : undefined,
-        action: undo ? { label: t('ai.act.undo'), run: () => { void api.undoAiActivation(e.logId).catch(err => store.getState().push({ kind: 'error', text: t(err instanceof CmdError && err.code === 'already_undone' ? 'ai.act.undo.done' : 'ai.act.undo.fail') })); } } : undefined,
+        action: undo ? { label: t('ai.act.undo'), run: () => { void api.undoAiActivation(e.logId).catch(err => store.getState().push({ kind: 'error', text: t(undoErrorKey(err)) })); } } : undefined,
       });
       if (undo) timers.add(setTimeout(() => store.getState().dismissKey(key), left));
     };

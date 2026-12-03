@@ -67,5 +67,7 @@ export const AI_I18N = {
   'ai.skip.already_active': 'Font đã bật sẵn.', 'ai.skip.already_inactive': 'Font đã tắt sẵn.', 'ai.skip.already_available': 'Font đã dùng được sẵn trong máy.',
   'ai.skip.busy': 'Font Atlas đang bận việc khác.', 'ai.skip.needs_confirmation': 'Cần bạn xác nhận trong app.', 'ai.skip.held_by_font_list': 'Font List đang giữ font này bật.',
   'ai.skip.failed': 'Không bật/tắt được font.',
+  'ai.skip.not_available': 'Font không còn trong thư viện hoặc không được chia sẻ với AI.', 'ai.skip.managed_by_adobe': 'Font do Adobe quản lý, Font Atlas không bật/tắt được.',
+  'ai.act.undo.partial': 'Hoàn tác được một phần.', 'ai.act.undo.busy': 'Font Atlas đang bận, thử lại sau.',
   'ai.skip.rate_limited': 'Quá giới hạn số font mỗi lần hoặc mỗi giờ.',
 } as const;

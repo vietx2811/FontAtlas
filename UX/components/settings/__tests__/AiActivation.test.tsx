@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMockApi } from '../../../api/mock';
-import type { SettingsDto } from '../../../api';
+import { CmdError, type SettingsDto } from '../../../api';
 import { type AiActivationEvent } from '../../../api/aiActivation';
 import { setLocale, t } from '../../../i18n';
 import { createNoticeStore } from '../../../store/notices';
 import { NoticeStack } from '../../NoticeStack';
 import { AiActivationLog } from '../AiActivationLog';
-import { AiActivationToasts, aiActivationText } from '../AiActivationToasts';
+import { AiActivationToasts, aiActivationText, undoErrorKey } from '../AiActivationToasts';
 
 type Api = ReturnType<typeof createMockApi> & { emit(e: Omit<AiActivationEvent, 'logId'>): AiActivationEvent };
 const mk = (o: Parameters<typeof createMockApi>[0] = {}) => createMockApi(o) as Api;
@@ -88,5 +88,19 @@ describe('AI bật/tắt font — nhật ký', () => {
     render(<Harness api={api} />);
     await waitFor(() => expect(screen.queryByTestId('ai-log')).toBeNull());
     expect(screen.getByTestId('ai-activate-switch')).toBeTruthy();
+  });
+});
+
+describe('AI bật/tắt font — lỗi hoàn tác', () => {
+  it('mã lỗi thành chuỗi đúng; hoàn tác một phần hiện ở nhật ký', async () => {
+    expect(undoErrorKey(new CmdError('already_undone', 'x'))).toBe('ai.act.undo.done');
+    expect(undoErrorKey(new CmdError('undo_partial', 'x'))).toBe('ai.act.undo.partial');
+    expect(undoErrorKey(new CmdError('app_busy', 'x'))).toBe('ai.act.undo.busy');
+    expect(undoErrorKey(new Error('boom'))).toBe('ai.act.undo.fail');
+    const api = mk({ aiActivation: { log: [{ id: 1, at: nowSec(), app: 'Claude', action: 'activate', requested: 2, done: 2, skipped: 0, failed: 0, skipCodes: [], undone: false, canUndo: true }] } });
+    api.undoAiActivation = async () => { throw new CmdError('undo_partial', 'x'); };
+    render(<Harness api={api} />);
+    fireEvent.click(await screen.findByTestId('ai-log-undo'));
+    expect((await screen.findByTestId('ai-log-error')).textContent).toBe('Hoàn tác được một phần.');
   });
 });
