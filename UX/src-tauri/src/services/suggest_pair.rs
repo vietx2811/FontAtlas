@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use fontatlas_core::classify::Class;
 use fontatlas_core::pairing::{self, Fit, PairCtx, PairStyle, Reason, Role, Traits};
 use fontatlas_index::{FaceKey as IxKey, FaceProfile, Gate, Role as IxRole};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::dto::library::FaceKeyDto;
 use crate::dto::suggest::*;
@@ -75,12 +76,21 @@ struct Scan<'a> {
     eff: &'a EffMap,
     /// Traits của mọi face, tính một lần cho cả lượt gợi ý (trước đây tính lại ở mỗi neo × mỗi vai).
     tr: HashMap<IxKey, Traits>,
+    /// Chữ viết chính không phải Latin. Gồm cả font Ả Rập/Do Thái khai thẻ cyrl/grek trong GSUB/GPOS nhưng cmap không có chữ đó.
+    non_latin: HashSet<IxKey>,
 }
 
 impl<'a> Scan<'a> {
-    fn new(b: &'a IndexBundle, eff: &'a EffMap) -> Self {
+    fn new(state: &AppState, b: &'a IndexBundle, eff: &'a EffMap) -> Result<Self, CmdError> {
         let tr = b.index.profiles().iter().map(|p| (p.key.clone(), traits_of(b, p, eff))).collect();
-        Scan { b, eff, tr }
+        let version = fontatlas_core::langdata::langdb().version().to_string();
+        let no_european: HashSet<IxKey> = state
+            .with_store(|s| Ok(s.faces_without_cyrillic_or_greek(&version)?))?
+            .into_iter()
+            .map(|(hash, index)| IxKey { hash, index })
+            .collect();
+        let non_latin = b.meta.iter().filter(|(k, m)| non_latin_for_pairing(m.non_latin_primary, m.rtl_tags, no_european.contains(*k))).map(|(k, _)| k.clone()).collect();
+        Ok(Scan { b, eff, tr, non_latin })
     }
 }
 
@@ -106,13 +116,14 @@ impl Scan<'_> {
         target: Role,
         styles: &[PairStyle],
         project_vi: bool,
+        good_only: bool,
         allowed: Option<&HashSet<IxKey>>,
         exclude: &HashSet<IxKey>,
         seed: u64,
     ) -> Vec<Cand<'_>> {
         let anchor_seed = mix(seed, &anchor.key);
         let at = traits_of(self.b, anchor, self.eff);
-        let anchor_latin = !self.b.meta.get(&anchor.key).is_some_and(|m| m.non_latin_primary);
+        let anchor_latin = !self.non_latin.contains(&anchor.key);
         let mut out = Vec::new();
         for c in self.b.index.profiles() {
             if c.key == anchor.key || exclude.contains(&c.key) {
@@ -120,7 +131,7 @@ impl Scan<'_> {
             }
             let Some(m) = self.b.meta.get(&c.key) else { continue };
             // Pairing Latin/Việt: không đưa font mà chữ viết chính không phải Latin
-            if m.missing || ((anchor_latin || project_vi) && m.non_latin_primary) || (project_vi && c.vi_missing > 0) {
+            if m.missing || ((anchor_latin || project_vi) && self.non_latin.contains(&c.key)) || (project_vi && c.vi_missing > 0) {
                 continue;
             }
             if allowed.is_some_and(|s| !s.contains(&c.key)) {
@@ -159,12 +170,38 @@ impl Scan<'_> {
         }
         out.sort_by(cand_order);
         let mut seen = HashSet::new();
-        out.retain(|c| seen.insert(c.p.family.to_lowercase()));
-        if out.iter().filter(|c| c.role_fit == Fit::Good).count() >= ENOUGH_GOOD {
+        out.retain(|c| seen.insert(family_key(&c.p.family)));
+        // combo chỉ lấy mức `good` khi đã đủ; khay đối tác vẫn giữ `ok`, xếp sau
+        if !good_only {
+            out.sort_by_key(|c| c.role_fit != Fit::Good);
+        } else if out.iter().filter(|c| c.role_fit == Fit::Good).count() >= ENOUGH_GOOD {
             out.retain(|c| c.role_fit == Fit::Good);
         }
         out
     }
+}
+
+/// Khoá gộp "một họ": họ chị em (Roboto / Roboto Slab / Roboto Condensed) là một.
+fn family_key(name: &str) -> String {
+    let n: String = name.trim().nfc().collect();
+    let root = pairing::family_root(&n);
+    if root.is_empty() { n.to_lowercase() } else { root }
+}
+
+fn non_latin_for_pairing(primary: bool, rtl_tags: bool, no_cyrillic_or_greek: bool) -> bool {
+    primary || (rtl_tags && no_cyrillic_or_greek)
+}
+
+/// Chọn trong top-N theo thứ tự đã xếp: đổi sang họ ít dùng hơn chỉ khi KHÔNG kém ứng viên đầu (cổng, phong cách, vai, cảnh báo).
+fn pick_varied<'a>(top: Vec<Cand<'a>>, usage: &HashMap<String, u32>) -> Option<Cand<'a>> {
+    let first = top.first()?;
+    let (gate, style, role, warns) = (gate_rank(first.gate), first.style_fit, first.role_fit, first.warnings.len());
+    top.into_iter()
+        .take(TOP_N)
+        .filter(|c| gate_rank(c.gate) <= gate && c.style_fit >= style && c.role_fit >= role && c.warnings.len() <= warns)
+        .enumerate()
+        .min_by_key(|(rank, c)| (usage.get(&family_key(&c.p.family)).copied().unwrap_or(0), *rank))
+        .map(|x| x.1)
 }
 
 fn cand_order(x: &Cand<'_>, y: &Cand<'_>) -> std::cmp::Ordering {
@@ -198,8 +235,8 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
     let eff = effective_classes(state)?;
     let allowed = req.filter.as_ref().map(|q| matching_keys(state, q)).transpose()?;
     let ap = b.index.profile(&key).ok_or_else(|| CmdError::not_found("face"))?;
-    let scan = Scan::new(&b, &eff);
-    let all = scan.partners(ap, ar, tr, &styles, req.project_vi, allowed.as_ref(), &HashSet::new(), 0);
+    let scan = Scan::new(state, &b, &eff)?;
+    let all = scan.partners(ap, ar, tr, &styles, req.project_vi, false, allowed.as_ref(), &HashSet::new(), 0);
     let total = all.len() as u64;
     let page: Vec<&Cand> = all.iter().skip(req.offset as usize).take(req.limit.clamp(1, 100) as usize).collect();
     let keys: Vec<IxKey> = page.iter().map(|c| c.p.key.clone()).collect();
@@ -347,7 +384,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
     let roles: Vec<Role> = req.roles.iter().map(need_role).collect::<Result<_, _>>()?;
     let b = bundle(state)?;
     let eff = effective_classes(state)?;
-    let scan = Scan::new(&b, &eff);
+    let scan = Scan::new(state, &b, &eff)?;
     let name_of = |r: &RoleRefDto| r.name.trim().to_lowercase();
     let mut locked: HashMap<usize, IxKey> = HashMap::new();
     for l in &req.locked {
@@ -386,7 +423,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         let mut pool: Vec<(Fit, u64, &FaceProfile)> = Vec::new();
         for p in b.index.profiles() {
             let Some(m) = b.meta.get(&p.key) else { continue };
-            if m.missing || m.non_latin_primary || (req.project_vi && p.vi_missing > 0) || allowed.as_ref().is_some_and(|s| !s.contains(&p.key)) || locked_keys.contains(&p.key) {
+            if m.missing || scan.non_latin.contains(&p.key) || (req.project_vi && p.vi_missing > 0) || allowed.as_ref().is_some_and(|s| !s.contains(&p.key)) || locked_keys.contains(&p.key) {
                 continue;
             }
             let f = pairing::role_fit_with(&traits_of(&b, p, &eff), roles[0], vi_policy(req.project_vi)).fit;
@@ -396,7 +433,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         }
         pool.sort_by(|a, c| c.0.cmp(&a.0).then(a.1.cmp(&c.1)).then_with(|| a.2.key.cmp(&c.2.key)));
         let mut seen = HashSet::new();
-        pool.into_iter().filter(|(_, _, p)| seen.insert(p.family.clone())).map(|x| x.2).take(MAX_ANCHORS).collect()
+        pool.into_iter().filter(|(_, _, p)| seen.insert(family_key(&p.family))).map(|x| x.2).take(MAX_ANCHORS).collect()
     };
 
     let mut out: Vec<Cand2> = Vec::new();
@@ -420,8 +457,8 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
                 continue;
             }
             // Đối tác của neo cho vai này; không có thì bỏ cả combo.
-            let top = scan.partners(a, roles[0], *role, &styles, req.project_vi, allowed.as_ref(), &used, req.seed);
-            let c = top.into_iter().take(TOP_N).enumerate().min_by_key(|(rank, c)| (usage.get(&c.p.family).copied().unwrap_or(0), *rank)).map(|x| x.1);
+            let top = scan.partners(a, roles[0], *role, &styles, req.project_vi, true, allowed.as_ref(), &used, req.seed);
+            let c = pick_varied(top, &usage);
             let Some(c) = c else {
                 ok = false;
                 break;
@@ -443,7 +480,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
             continue;
         }
         for pk in picks.iter().skip(1).filter(|pk| !pk.3) {
-            *usage.entry(pk.1.family.clone()).or_default() += 1;
+            *usage.entry(family_key(&pk.1.family)).or_default() += 1;
         }
         let keys: Vec<IxKey> = picks.iter().map(|p| p.1.key.clone()).collect();
         let rows = rows_of(state, &b, &keys)?;
@@ -500,23 +537,30 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         }
         // cảnh báo của cặp (thiếu tiếng Việt, cổng…) đứng trước luật cấp bộ để không bị cắt mất
         let pair_warnings = warnings.len();
+        // không cắt: mỗi mức phạt phải còn lý do đi kèm (chỉ bỏ mục trùng hệt)
         warnings.extend(rules);
-        warnings.truncate(4);
+        let mut kept: Vec<WhyDto> = Vec::new();
+        warnings.retain(|w| {
+            let new = !kept.contains(w);
+            if new {
+                kept.push(w.clone());
+            }
+            new
+        });
         let vi_missing: u32 = picks.iter().map(|p| p.1.vi_missing as u32).sum();
         let base = combo_score(picks.iter().map(|p| p.2), style_fit, picks.len() > 1, pair_warnings);
         let score = base.saturating_sub(penalty);
         // nhiều bộ cùng chạm 0 vẫn giữ thứ tự chất lượng
         let raw = base as i64 - penalty as i64;
-        let fams: Vec<String> = picks.iter().map(|pk| pairing::family_root(&pk.1.family)).collect();
-        out.push(Cand2 { score, raw, tie: mix(req.seed, &a.key), fams, dto: ComboSuggestionDto { slots, style, reasons, warnings, vi_missing, score, seed: req.seed } });
+        let fams: Vec<String> = picks.iter().map(|pk| family_key(&pk.1.family)).collect();
+        out.push(Cand2 { raw, tie: mix(req.seed, &a.key), fams, dto: ComboSuggestionDto { slots, style, reasons, warnings, vi_missing, score, seed: req.seed } });
     }
     out.sort_by(|x, y| y.raw.cmp(&x.raw).then(x.tie.cmp(&y.tie)));
-    let pick = mmr_select(&out.iter().map(|c| (c.score, c.fams.clone())).collect::<Vec<_>>(), k_out, 0.7);
+    let pick = mmr_select(&out.iter().map(|c| (c.raw, c.fams.clone())).collect::<Vec<_>>(), k_out, 0.7);
     Ok(pick.into_iter().map(|i| out[i].dto.clone()).collect())
 }
 
 struct Cand2 {
-    score: u32,
     raw: i64,
     tie: u64,
     fams: Vec<String>,
@@ -540,7 +584,7 @@ fn combo_sim(a: &[String], b: &[String]) -> f32 {
 
 /// Chọn `k` bộ đa dạng (MMR): điểm cao nhưng không giống các bộ đã chọn. `items` = (điểm, family theo vai — neo đứng đầu), điểm giảm dần.
 /// Một family đối tác chỉ có mặt trong tối đa `k/2` bộ (nới ra khi không còn bộ nào khác). Không bao giờ chọn hai bộ giống hệt.
-pub fn mmr_select(items: &[(u32, Vec<String>)], k: usize, lambda: f32) -> Vec<usize> {
+pub fn mmr_select(items: &[(i64, Vec<String>)], k: usize, lambda: f32) -> Vec<usize> {
     let cap = (k / 2).max(1);
     let mut chosen: Vec<usize> = Vec::new();
     while chosen.len() < k {
@@ -567,4 +611,28 @@ pub fn mmr_select(items: &[(u32, Vec<String>)], k: usize, lambda: f32) -> Vec<us
         }
     }
     chosen
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{family_key, non_latin_for_pairing};
+
+    #[test]
+    fn sibling_families_share_one_key() {
+        assert_eq!(family_key("Roboto"), family_key(" roboto Slab "));
+        assert_eq!(family_key("Roboto"), family_key("Roboto Condensed"));
+        assert_ne!(family_key("Roboto"), family_key("Lora"));
+        assert_eq!(family_key("Mono"), "mono");
+    }
+
+    #[test]
+    fn arabic_fonts_declaring_cyrillic_layout_tags_but_lacking_the_letters_are_non_latin() {
+        // thẻ [DFLT, arab, cyrl, grek, latn] khiến phân loại theo thẻ coi là Latin
+        assert!(!crate::index_bundle::is_non_latin_primary(&["DFLT", "arab", "cyrl", "grek", "latn"], Some(1600)));
+        assert!(non_latin_for_pairing(false, true, true));
+        // Arial: có Cyrillic/Hy Lạp thật
+        assert!(!non_latin_for_pairing(false, true, false));
+        // font Latin không có Cyrillic thì không sao
+        assert!(!non_latin_for_pairing(false, false, true));
+    }
 }

@@ -28,6 +28,8 @@ pub struct FaceMeta {
     /// Font built for a major non-Latin script (CJK, Indic, Thai, Arabic…), per OpenType
     /// script tags in the stored metadata. Its Latin subset is secondary.
     pub non_latin_primary: bool,
+    /// Có khai chữ Ả Rập / Do Thái trong GSUB/GPOS hoặc cmap.
+    pub rtl_tags: bool,
     /// Phân loại tự động (snake_case), chưa áp ghi đè của người dùng.
     pub auto_class: String,
     pub auto_subclass: Option<String>,
@@ -129,6 +131,12 @@ impl IndexBundle {
             let Some(p) = FaceProfile::from_json(&hash, a.key.face_index, &m, &v, &an) else { return };
             let status = v.get("status").and_then(Value::as_str).unwrap_or("");
             let auto = fontatlas_core::classify::classify_v2(&fontatlas_core::classify::ClassifyInput::from_json(&m, &an));
+            let scripts: Vec<&str> = ["scripts", "cmap_scripts"]
+                .iter()
+                .filter_map(|k| m.get(*k).and_then(Value::as_array))
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
             meta.insert(
                 p.key.clone(),
                 FaceMeta {
@@ -145,15 +153,8 @@ impl IndexBundle {
                     container: a.container,
                     file_size: a.file_size,
                     vi_supported: matches!(status, "full" | "precomposed_only"),
-                    non_latin_primary: is_non_latin_primary(
-                        &["scripts", "cmap_scripts"]
-                            .iter()
-                            .filter_map(|k| m.get(*k).and_then(Value::as_array))
-                            .flatten()
-                            .filter_map(Value::as_str)
-                            .collect::<Vec<_>>(),
-                        m.get("num_glyphs").and_then(Value::as_u64),
-                    ),
+                    non_latin_primary: is_non_latin_primary(&scripts, m.get("num_glyphs").and_then(Value::as_u64)),
+                    rtl_tags: scripts.iter().any(|t| matches!(*t, "arab" | "hebr")),
                 },
             );
             profiles.push(p);

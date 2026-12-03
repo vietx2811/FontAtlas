@@ -205,6 +205,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
       try {
         return combos.map(nc => {
           const b = newCombo(c, nc.name, null);
+          b.template = nc.template;
           nc.slots.forEach(s => {
             if (b.roles.some(r => sameRole(r.name, s.role.trim()))) throw roleErr('role_duplicate', `vai trùng trong một Combo: ${s.role}`);
             const role = ensureRole(b, s.role);

@@ -49,9 +49,9 @@ describe('mock Case/Combo api (mirrors backend user.db v6)', () => {
     const api = createMockApi();
     const [a, b] = mockRows().slice(0, 2).map(key);
     const c = await api.createCase();
-    await expect(api.createCombos(c.id, [{ name: 'ok', slots: [{ role: 'body', face: a }] }, { name: null, slots: [{ role: '  ', face: b }] }])).rejects.toBeInstanceOf(CmdError);
+    await expect(api.createCombos(c.id, [{ name: 'ok', template: null, slots: [{ role: 'body', face: a }] }, { name: null, template: null, slots: [{ role: '  ', face: b }] }])).rejects.toBeInstanceOf(CmdError);
     expect(await api.getCase(c.id)).toMatchObject({ faces: [], combos: [] });
-    const [m] = await api.createCombos(c.id, [{ name: null, slots: [{ role: 'body', face: a }, { role: 'heading', face: b }] }]);
+    const [m] = await api.createCombos(c.id, [{ name: null, template: null, slots: [{ role: 'body', face: a }, { role: 'heading', face: b }] }]);
     expect(m.isMain).toBe(true);
     expect(await api.removeFromCase(c.id, [b])).toBe(1);
     expect((await api.getCase(c.id)).combos[0].slots.map(s => s.role)).toEqual(['body']);
@@ -118,13 +118,13 @@ describe('mock Case/Combo api (mirrors backend user.db v6)', () => {
     const [a, b] = mockRows().slice(0, 2).map(key);
     const ghost = { hashHex: 'ff'.repeat(32), faceIndex: 0 };
     const c = await api.createCase('X');
-    const [m] = await api.createCombos(c.id, [{ name: null, slots: [{ role: 'heading', face: a }, { role: 'body', face: ghost }, { role: 'caption', face: b }] }]);
+    const [m] = await api.createCombos(c.id, [{ name: null, template: null, slots: [{ role: 'heading', face: a }, { role: 'body', face: ghost }, { role: 'caption', face: b }] }]);
     const col = (await api.caseCompare(c.id, [m.id])).columns[0];
     expect(col.missingCount).toBe(1);
     expect(col.relations.find(r => r.to === 'body')).toMatchObject({ assessment: null, reason: 'missing_font' });
     expect(col.relations.find(r => r.to === 'caption')?.assessment).not.toBeNull();
     await expect(api.createCase('x'.repeat(121))).rejects.toMatchObject({ code: 'invalid_arg' });
-    await expect(api.createCombos(c.id, [{ name: null, slots: [{ role: 'body', face: a }, { role: 'body', face: b }] }])).rejects.toMatchObject({ code: 'role_duplicate' });
+    await expect(api.createCombos(c.id, [{ name: null, template: null, slots: [{ role: 'body', face: a }, { role: 'body', face: b }] }])).rejects.toMatchObject({ code: 'role_duplicate' });
     await api.deleteCase(c.id);
     await expect(api.setComboSlot(m.id, 'accent', a)).rejects.toMatchObject({ code: 'not_found' });
   });
@@ -199,7 +199,7 @@ describe('mock Case/Combo api (mirrors backend user.db v6)', () => {
       await api.addComboRole(m.id, 'Trống');
       const dup = await api.createCombo(c.id, 'Bản sao', m.id);
       expect([dup.roles, dup.slots.length]).toEqual([['Label', 'Trống'], 1]);
-      await expect(api.createCombos(c.id, [{ name: null, slots: [{ role: 'A', face: a }, { role: 'a', face: b }] }])).rejects.toMatchObject({ code: 'role_duplicate' });
+      await expect(api.createCombos(c.id, [{ name: null, template: null, slots: [{ role: 'A', face: a }, { role: 'a', face: b }] }])).rejects.toMatchObject({ code: 'role_duplicate' });
     });
   });
 });
