@@ -6,12 +6,13 @@ import { faceLabel } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
 import { FaceTitle } from '../ui/FaceTitle';
 import { NoteMark } from '../ui/noteMark';
+import { Icon } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
 import type { PickItem, PickSource } from './pickerSources';
 
 /** Thẻ font trong khay: chọn = thử, kéo = thả lên vai, ghim, đặt vào vai. Giữ nguyên test-id và hành vi của hàng ứng viên cũ. */
-export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, onHover, onPick, onPlace, onPin, onAdd }: {
-  api: Api; item: PickItem; selected: boolean; source: PickSource; viOnly: boolean; inUse: boolean; pinned: boolean; roleName: string;
+export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, ticked, onTick, onHover, onPick, onPlace, onPin, onAdd }: {
+  api: Api; item: PickItem; selected: boolean; source: PickSource; viOnly: boolean; inUse: boolean; pinned: boolean; roleName: string; ticked: boolean; onTick(): void;
   onHover(): void; onPick(): void; onPlace(): void; onPin(): void; onAdd(): void;
 }): React.JSX.Element {
   const c = item; const unavailable = c.row.missing;
@@ -19,6 +20,10 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
   return (
     <li role="option" aria-selected={selected} data-testid="desk-cand" data-trial={c.fromPeek ? 'peek' : undefined} data-card="font"
       onPointerEnter={onHover} onPointerDown={e => beginFaceDrag(e, c.row as unknown as FaceRow, { solo: true })} onClick={onPick} onDoubleClick={onPlace}>
+      <Tooltip label={ticked ? t('tray.untick') : t('tray.tick')}>
+        <button type="button" role="checkbox" aria-checked={ticked} className="fa-desk-cand-tick" data-testid="desk-cand-tick" aria-label={ticked ? t('tray.untick') : t('tray.tick')}
+          onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onTick(); }} onDoubleClick={e => e.stopPropagation()}>{ticked && <Icon name="check" size={12} />}</button>
+      </Tooltip>
       <FaceTitle api={api} face={c.row} className="fa-desk-cand-name">{faceLabel(c.row)}</FaceTitle><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
       {inUse && <span className="fa-desk-cand-sum" data-testid="cand-inuse">{t('pick.inUse')}</span>}
       {unavailable && <NoteMark inline text={t('pick.unavailable')} />}

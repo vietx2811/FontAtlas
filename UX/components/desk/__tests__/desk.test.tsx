@@ -250,6 +250,23 @@ describe('PairingDesk', () => {
     expect(screen.getByTestId('pick-empty').textContent).toMatch(/Chưa có font nào được xem/);
   });
 
+  it('tray Compare fonts: no tick = all shown; ticks narrow it; ticking neither tries nor places; button count and tooltip follow', async () => {
+    const { desk } = await pickMount('body');
+    const cards = screen.getAllByTestId('desk-cand');
+    const cmp = screen.getByTestId('tray-compare');
+    expect(cmp.querySelector('i')!.textContent).toBe(String(Math.min(cards.length, 8)));
+    const trialBefore = screen.queryByTestId('desk-trying')?.textContent ?? null;
+    fireEvent.click(cards[1].querySelector('[data-testid=desk-cand-tick]')!); await settle();
+    fireEvent.click(cards[2].querySelector('[data-testid=desk-cand-tick]')!); await settle();
+    expect(cards[1].querySelector('[data-testid=desk-cand-tick]')!.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByTestId('desk-trying')?.textContent ?? null).toEqual(trialBefore); // tick không kích hoạt "đang thử"
+    expect(screen.getByTestId('tray-compare').querySelector('i')!.textContent).toBe('2');
+    fireEvent.keyDown(desk, { key: '3' }); await settle(); fireEvent.keyDown(desk, { key: '1' }); await settle(); // đổi nguồn: tick còn
+    expect(screen.getByTestId('tray-compare').querySelector('i')!.textContent).toBe('2');
+    fireEvent.click(screen.getByTestId('tray-compare')); await settle();
+    expect(useUiStore.getState().compare).toHaveLength(2);
+  });
+
   it('G5: Similar needs a font in the role (disabled otherwise); Pinned lists Pairing fonts; pin and unpin toggle with the in-use guard', async () => {
     const { api, res, desk } = await pickMount('body');
     expect(screen.getByTestId('pick-src-sim').getAttribute('aria-disabled')).toBe('true');

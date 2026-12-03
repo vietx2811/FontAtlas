@@ -3,9 +3,10 @@ import { Modal } from '../Modal';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import type { Api, FaceKeyDto, PairCandidateDto } from '../../api';
 import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto } from '../../bindings';
-import { t, tn } from '../../i18n';
+import { t, tn, formatNumber } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
-import { defaultSample, useUiStore, type DeskState } from '../../store/ui';
+import { COMPARE_MAX, COMPARE_MIN, defaultSample, useUiStore, type DeskState } from '../../store/ui';
+import { Icon } from '../sidebar/icons';
 import { useFontFamily } from '../detail/useFontFamily';
 import { FaceTitle } from '../ui/FaceTitle';
 import { NoteMark } from '../ui/noteMark';
@@ -220,6 +221,11 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const leave = useCallback(() => { closeDesk(); requestAnimationFrame(() => (document.querySelector('[data-testid=open-desk]') as HTMLElement | null)?.focus()); }, [closeDesk]);
   const cmpFaces = trial ? (current && !current.missing && !inUseSame ? [current.key, trial.face] : [trial.face]) : [];
   const compareReason = cmpFaces.length < 2 ? t('desk.compareNeed') : null;
+  // So sánh font (khay): font đã tick; chưa tick = toàn bộ danh sách đang hiện. Tick giữ khi đổi tab; tick/bỏ tick không đổi "đang thử".
+  const [ticked, setTicked] = useState<Map<string, FaceKeyDto>>(() => new Map());
+  const tickFace = (f: FaceKeyDto) => setTicked(m => { const n = new Map(m); const k = keyStr(f); if (n.has(k)) n.delete(k); else n.set(k, f); return n; });
+  const trayFaces: FaceKeyDto[] = ticked.size ? [...ticked.values()] : cands.map(c => c.face);
+  const toTrayCompare = () => { if (trayFaces.length >= COMPARE_MIN) openCompare(trayFaces); };
   const toCompare = () => { if (!compareReason) openCompare(cmpFaces); };
   const onKey = (e: React.KeyboardEvent) => {
     const picking = mode === 'pairing' && scope === 'role'; // khi chọn Combo, phím của danh sách ứng viên (1–5, V, P, ↑↓…) không chạy ngầm
@@ -323,10 +329,18 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           {loading && all.length === 0 && !candError && <div className="fa-pick-loading" data-testid="pick-loading" aria-busy="true" role="status"><span className="fa-pick-skel" /><span className="fa-pick-skel" /><span className="fa-pick-skel" /></div>}
           {!loading && !candError && all.length === 0 && (source !== 'pair' || anchor) && <p className="fa-desk-hint" data-testid="pick-empty">{t(`pick.empty.${source}` as 'pick.empty.pair')}</p>}
           {!loading && !candError && all.length > 0 && cands.length === 0 && <p className="fa-desk-hint" data-testid="pick-filtered">{t('pick.filtered', { n: hiddenN })}</p>}
+          <div className="fa-tray-tools" data-testid="tray-tools">
+            <Tooltip label={trayFaces.length < COMPARE_MIN ? t('tray.compare.need') : t(ticked.size ? 'tray.compare.tipTicked' : 'tray.compare.tipAll', { n: Math.min(trayFaces.length, COMPARE_MAX), max: COMPARE_MAX })}>
+              <button type="button" className="fa-tray-compare" data-testid="tray-compare" aria-disabled={trayFaces.length < COMPARE_MIN || undefined} onClick={toTrayCompare}>
+                <Icon name="compare" size={14} /><span>{t('tray.compare')}</span><i>{formatNumber(Math.min(trayFaces.length, COMPARE_MAX))}</i>
+              </button>
+            </Tooltip>
+            {ticked.size > 0 && <button type="button" className="fa-tray-untick" data-testid="tray-untick-all" onClick={() => setTicked(new Map())}>{t('tray.untickAll', { n: ticked.size })}</button>}
+          </div>
           <ul className="fa-desk-cands" role="listbox" aria-label={t('desk.picker')} data-stale={loading && all.length > 0 ? 'true' : undefined}>
             {cands.map((c, i) => (
               <FontCard key={`${c.face.hashHex}:${c.face.faceIndex}`} api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face)}
-                pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} onHover={() => setIdx(i)} onPick={() => setIdx(i)} onPlace={() => { setIdx(i); void place(); }}
+                pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} ticked={ticked.has(keyStr(c.face))} onTick={() => tickFace(c.face)} onHover={() => setIdx(i)} onPick={() => setIdx(i)} onPlace={() => { setIdx(i); void place(); }}
                 onPin={() => { setIdx(i); void togglePin(c); }} onAdd={() => { setIdx(i); void placeFace(c.face, c.row); }} />
             ))}
           </ul>
