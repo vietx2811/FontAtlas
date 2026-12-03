@@ -938,3 +938,63 @@ fn yielding_happens_before_taking_a_download_slot() {
     let stopped = cloud_download::run_turns(&paths, &gate, 1, &Default::default(), &|_| false, &|_, _, _| panic!("không được tải"), &mut |_| {});
     assert_eq!(stopped.downloaded, 0);
 }
+
+fn library_files(st: &AppState) -> u64 {
+    st.with_store(|s| Ok(s.library_totals()?)).unwrap().0
+}
+
+#[test]
+fn a_cloud_only_folder_set_to_copy_ends_up_in_the_library() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, _, id) = cloud_folder(d.path());
+    app_lib::services::library_ops::install_auto_sync(&st);
+    app_lib::services::library_ops::set_auto_sync(&st, id, true).unwrap();
+    let before = library_files(&st);
+    let p = plan(&st).remove(0);
+    cloud_download::run_auto(&st, p, &|p, _, _| {
+        std::fs::copy(core_fixture("roboto.ttf"), p).unwrap();
+        std::fs::remove_file(p.with_file_name(".roboto.ttf.icloud")).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    wait_until("font vào Library", 30, || library_files(&st) == before + 1);
+}
+
+#[test]
+fn offline_cloud_copy_stops_after_three_failures_and_loses_nothing() {
+    use app_lib::services::library_copy::{self, CloudHooks};
+    let d = tempfile::tempdir().unwrap();
+    let names = ["roboto.ttf", "open_sans.ttf", "bebas_neue.ttf", "chonburi.ttf", "dm_serif_display.ttf", "fira_sans_regular.ttf", "miltonian.ttf", "playfair_display.ttf"];
+    let (st, dir) = scanned(d.path(), &names);
+    let online = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = online.clone();
+    st.library_copy.use_cloud_hooks(CloudHooks {
+        is_cloud: Box::new(|_| true),
+        fetch: Box::new(move |_| {
+            if flag.load(std::sync::atomic::Ordering::SeqCst) { Ok(()) } else { Err(fontatlas_activate::EnsureLocalError::Timeout) }
+        }),
+    });
+    let id = user_sources(&st)[0].id;
+    app_lib::services::library_ops::sync(&st, id).unwrap();
+    let queue = || st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap();
+    wait_until("ngắt mạch", 30, || queue().failed + queue().pending == 8 && queue().copying == 0);
+    std::thread::sleep(Duration::from_millis(500)); // không được tự chạy lại
+    assert_eq!(library_files(&st), 0);
+    assert!(queue().pending > 0, "chưa thử hết thì dừng");
+    online.store(true, std::sync::atomic::Ordering::SeqCst);
+    library_copy::resume(&st).unwrap();
+    wait_until("chép đủ sau khi có mạng", 30, || library_files(&st) == 8);
+    assert!(dir.join("roboto.ttf").exists(), "bản gốc không bị đụng");
+}
+
+#[test]
+fn copying_into_the_library_doubles_the_space_needed_before_auto_downloading() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, _, id) = cloud_folder(d.path());
+    let probe: fontatlas_store::PlaceholderProbe = &fontatlas_store::os_placeholder;
+    let free = |_: &Path| Some(cloud_download::AUTO_MIN_FREE_AFTER + 3 * (1 << 20));
+    assert_eq!(cloud_download::plan_auto_with(&st, probe, &free).unwrap().len(), 1);
+    app_lib::services::library_ops::set_auto_sync(&st, id, true).unwrap();
+    st.cloud_jobs.cancel(id);
+    assert!(cloud_download::plan_auto_with(&st, probe, &free).unwrap().is_empty());
+}

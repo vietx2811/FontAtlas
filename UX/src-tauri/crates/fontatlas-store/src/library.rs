@@ -191,7 +191,11 @@ impl Store {
             let cloud_only = |p: &Path| -> bool {
                 self.conn.query_row("SELECT cloud_only FROM main.file_locations WHERE path=?1", [p.to_string_lossy()], |r| r.get::<_, i64>(0)).unwrap_or(1) != 0
             };
-            let Some(src) = t.locations.iter().find(|l| !l.missing && !l.in_library && !crate::rescan::is_adobe_cc_path(&l.path) && !cloud_only(&l.path)) else {
+            // Đồng bộ thư mục (`sync:`) nhận cả bản còn trên cloud — bộ chép tải về trước; ghim/yêu thích thì không tự tải.
+            let allow_cloud = origin.starts_with("sync:");
+            let usable = |l: &&crate::activation::FileLocation| !l.missing && !l.in_library && !crate::rescan::is_adobe_cc_path(&l.path);
+            let local = t.locations.iter().filter(usable).find(|l| !cloud_only(&l.path));
+            let Some(src) = local.or_else(|| t.locations.iter().filter(usable).find(|_| allow_cloud)) else {
                 rep.unavailable += 1;
                 continue;
             };

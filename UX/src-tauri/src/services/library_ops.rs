@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use fontatlas_store::{FileImportOutcome, SourceKind, walk_fonts};
 
+use crate::services::sources;
 use crate::dto::library_home::{LibraryImportDto, LibraryLocationCheckDto, LibrarySkippedDto, LibraryStatusDto, LibrarySyncPreviewDto};
 use crate::error::CmdError;
 use crate::services::{library_copy, library_home};
@@ -124,6 +125,13 @@ pub fn sync_preview(state: &AppState, source_id: i64) -> Result<LibrarySyncPrevi
 /// Đồng bộ một nguồn vào Library (việc nền trong khay). Trả id việc ("" nếu không có gì để chép).
 pub fn sync(state: &Arc<AppState>, source_id: i64) -> Result<String, CmdError> {
     let src = watched_source(state, source_id)?;
+    // Font mới còn trên cloud chưa có hash nên chưa xếp chép được. Việc tải thuộc về bộ tự tải (có hỏi khi quá lớn) hoặc nút
+    // "Tải về máy"; cờ này (lưu DB, còn sau khi mở lại app) để bộ nghe quét chép tiếp khi chúng về tới.
+    let waiting = match src.path.as_deref().filter(|p| sources::root_available(p)) {
+        Some(root) => !state.with_store(|s| Ok(s.cloud_unseen_files(Path::new(root), &fontatlas_store::os_placeholder)?))?.is_empty(),
+        None => false,
+    };
+    state.with_user(|u| Ok(u.set_setting(&pending_key(source_id), if waiting { "1" } else { "0" })?))?;
     let plan = state.with_store(|s| Ok(s.library_sync_plan(source_id)?))?;
     if plan.hashes.is_empty() {
         return Ok(String::new());
@@ -131,6 +139,15 @@ pub fn sync(state: &Arc<AppState>, source_id: i64) -> Result<String, CmdError> {
     let origin = format!("sync:{source_id}");
     library_copy::queue_origin(state, &plan.hashes, &origin, &src.name, true)?;
     Ok(state.tasks.id_of(&format!("lib:{origin}")).unwrap_or_default())
+}
+
+fn pending_key(source_id: i64) -> String {
+    format!("library_pending_sync:{source_id}")
+}
+
+/// Người dùng đã bấm chép nhưng còn font đang chờ tải từ cloud.
+fn sync_pending(state: &AppState, source_id: i64) -> bool {
+    state.with_user(|u| Ok(u.setting(&pending_key(source_id))?)).ok().flatten().as_deref() == Some("1")
 }
 
 pub fn auto_sync_on(state: &AppState, source_id: i64) -> bool {
@@ -152,7 +169,7 @@ pub fn install_auto_sync(state: &Arc<AppState>) {
     state.hubs.scan.subscribe(Box::new(move |e| {
         if let crate::dto::events::ScanEvent::Finished { source_id, changed: true, .. } = e
             && let Some(st) = weak.upgrade()
-            && auto_sync_on(&st, source_id)
+            && (auto_sync_on(&st, source_id) || sync_pending(&st, source_id))
         {
             let id = source_id;
             // ra khỏi luồng phát sự kiện: kế hoạch đồng bộ đọc DB

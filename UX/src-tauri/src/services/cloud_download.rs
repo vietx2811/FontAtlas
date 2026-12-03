@@ -368,8 +368,10 @@ pub fn plan_auto_with(state: &AppState, probe: fontatlas_store::PlaceholderProbe
             if found.is_empty() {
                 continue;
             }
-            let bytes = found.iter().map(|f| if f.1 == 0 { STUB_ESTIMATE_BYTES } else { f.1 }).sum();
-            if too_big_for_auto(bytes, free(Path::new(root)).unwrap_or(0)) {
+            let bytes: u64 = found.iter().map(|f| if f.1 == 0 { STUB_ESTIMATE_BYTES } else { f.1 }).sum();
+            // thư mục sẽ được chép vào Library: cần chỗ cho cả bản tải về lẫn bản chép
+            let need = if crate::services::library_ops::auto_sync_on(state, src.id) { bytes.saturating_mul(2) } else { bytes };
+            if too_big_for_auto(need, free(Path::new(root)).unwrap_or(0)) {
                 ask.insert(src.id, (found.len() as u32, bytes));
             } else {
                 plans.push(AutoPlan { source_id: src.id, paths: found.into_iter().map(|f| f.0).collect() });

@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 
 use fontatlas_store::{EnqueueReport, FaceKey, QueueItem};
 
+use crate::services::cloud::{CLOUD_QUEUE_WAIT, global_gate};
+use crate::services::cloud_download;
 use crate::dto::library_home::{LibraryEnqueueDto, LibraryQueueDto};
 use crate::dto::tasks::{TaskKind, TaskOutcome, TaskState, TaskUnit};
 use crate::error::CmdError;
@@ -24,6 +26,7 @@ pub const CONFIRM_OVER_BYTES: u64 = 2 << 30;
 /// Sau một lần kích hoạt, nhường chừng này rồi mới chép tiếp.
 const ACTIVITY_QUIET: Duration = Duration::from_secs(2);
 const ERR_KEY_DISK: &str = "lib.err.diskLow";
+const ERR_KEY_CLOUD: &str = "task.error.libCopyCloud";
 const ERR_KEY_COPY: &str = "lib.err.copy";
 const CANCEL_CONFIRM: &str = "lib.cancelConfirm";
 
@@ -36,6 +39,9 @@ struct OriginTask {
 
 #[derive(Default)]
 pub struct LibCopyState {
+    /// Số font cloud tải hỏng liên tiếp (ngắt mạch offline).
+    cloud_streak: std::sync::atomic::AtomicU32,
+    cloud_hooks: std::sync::OnceLock<CloudHooks>,
     running: AtomicBool,
     /// Đang nhường (tải Google / kích hoạt vừa xong).
     paused: AtomicBool,
@@ -283,7 +289,8 @@ fn start(state: &Arc<AppState>) {
         st.library_copy.running.store(false, Ordering::SeqCst);
         // việc mới có thể được xếp đúng lúc luồng đang thoát: kiểm lại một lần
         let more = st.with_store(|s| Ok(s.library_queue_stats()?)).map(|q| q.pending).unwrap_or(0);
-        if more > 0 && !st.library_copy.disk_low.load(Ordering::SeqCst) && r.is_ok() {
+        let offline = st.library_copy.cloud_streak.load(Ordering::SeqCst) >= cloud_download::MAX_CONSECUTIVE_FAILURES;
+        if more > 0 && !offline && !st.library_copy.disk_low.load(Ordering::SeqCst) && r.is_ok() {
             start(&st);
         }
     });
@@ -294,6 +301,7 @@ fn start(state: &Arc<AppState>) {
 
 fn run(state: &Arc<AppState>) {
     let cs = &state.library_copy;
+    cs.cloud_streak.store(0, Ordering::SeqCst);
     let mut idle_rounds = 0;
     loop {
         // nhường: người dùng tạm dừng, đang tải/đổi thư mục Google, hoặc vừa có kích hoạt
@@ -346,7 +354,56 @@ fn run(state: &Arc<AppState>) {
             refresh_progress(state, Some((TaskOutcome::Failed, ERR_KEY_DISK)));
             return;
         }
+        // offline / dịch vụ cloud tắt: dừng cả hàng đợi, mục chưa xong ở lại để "Thử lại" hoặc lần mở app sau
+        if cs.cloud_streak.load(Ordering::SeqCst) >= cloud_download::MAX_CONSECUTIVE_FAILURES {
+            refresh_progress(state, Some((TaskOutcome::Failed, ERR_KEY_CLOUD)));
+            return;
+        }
         refresh_progress(state, None);
+    }
+}
+
+pub type CloudFetch = dyn Fn(&Path) -> Result<(), fontatlas_activate::EnsureLocalError> + Send + Sync;
+
+/// Nhận diện + tải file cloud; thay được trong test (cờ dataless không giả được).
+pub struct CloudHooks {
+    pub is_cloud: Box<dyn Fn(&Path) -> bool + Send + Sync>,
+    pub fetch: Box<CloudFetch>,
+}
+
+impl LibCopyState {
+    #[doc(hidden)]
+    pub fn use_cloud_hooks(&self, hooks: CloudHooks) {
+        let _ = self.cloud_hooks.set(hooks);
+    }
+}
+
+/// File còn trên cloud thì tải trọn trước khi chép (chỉ ĐỌC file của người dùng).
+fn ensure_downloaded(state: &AppState, p: &Path) -> Result<(), ()> {
+    let hooks = state.library_copy.cloud_hooks.get();
+    if !hooks.map_or_else(|| cloud_download::is_cloud_only(p), |h| (h.is_cloud)(p)) {
+        return Ok(());
+    }
+    let r = match hooks {
+        Some(h) => (h.fetch)(p),
+        None => {
+            let never = AtomicBool::new(false);
+            match global_gate().acquire_unless(CLOUD_QUEUE_WAIT, &never) {
+                Some(permit) => cloud_download::materialize(p, cloud_download::BULK_FILE_TIMEOUT, permit, &never),
+                None => Err(fontatlas_activate::EnsureLocalError::Timeout),
+            }
+        }
+    };
+    let streak = &state.library_copy.cloud_streak;
+    match r {
+        Ok(()) => {
+            streak.store(0, Ordering::SeqCst);
+            Ok(())
+        }
+        Err(_) => {
+            streak.fetch_add(1, Ordering::SeqCst);
+            Err(())
+        }
     }
 }
 
@@ -386,6 +443,9 @@ fn copy_one(state: &Arc<AppState>, _root: &Path, it: &QueueItem) -> CopyResult {
         let _ = state.with_store(|s| Ok(s.library_queue_fail(&it.hash, code, retry)?));
         CopyResult::Failed
     };
+    if ensure_downloaded(state, &it.src_path).is_err() {
+        return fail("cloud_not_downloaded", true);
+    }
     if !it.src_path.is_file() {
         return fail("source_missing", false);
     }
