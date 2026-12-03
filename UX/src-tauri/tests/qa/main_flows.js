@@ -354,19 +354,19 @@
     await fontsReady(); await settle(300); await snap('after-settings');
     await log('settings-sidebar-leaves', !!st && !!left, { settingsOpened: !!st, navFound: !!nav, cells: cells().length });
 
-    // ===== TIÊU ĐỀ BẰNG FONT CỦA THẺ · TOOLTIP · ĐA CHỌN · MENU NGỮ CẢNH (sáng) =====
+    // ===== TÊN TRÊN THẺ BẰNG FONT GIAO DIỆN · TOOLTIP · ĐA CHỌN · MENU NGỮ CẢNH (sáng) =====
     document.documentElement.dataset.theme = 'light';
     const key = c => c.querySelector('[data-testid=face-name]');
-    const uiFont = getComputedStyle(document.body).fontFamily;
     const hover = el => el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
     const unhover = el => el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }));
     const tip = () => document.querySelector('[role=tooltip]');
-    const ownNames = () => cells().map(key).filter(n => n && n.dataset.ownFont);
-    await wait(() => cells().length >= 10, 30000);
-    await wait(() => ownNames().length >= 3, 30000);
-    await settle(100); await snap('cards-own-font');
-    const ownFams = ownNames().slice(0, 6).map(n => ({ text: n.textContent, family: getComputedStyle(n).fontFamily.slice(0, 40), differs: getComputedStyle(n).fontFamily !== uiFont, hasFallback: /Inter|var\(--font-ui\)|-apple-system/.test(getComputedStyle(n).fontFamily) || getComputedStyle(n).fontFamily.split(',').length > 1 }));
-    await log('card-names-own-font', ownFams.length >= 3 && ownFams.every(f => f.differs), { loaded: ownNames().length, of: cells().length, ownFams });
+    const names = () => cells().map(key).filter(Boolean);
+    await wait(() => cells().length >= 10 && names().length >= 3, 30000);
+    await fontsReady(); await settle(100); await snap('cards-ui-font-names');
+    // Tên thẻ dùng chung một font giao diện; chỉ phần preview mới dùng font thật của face.
+    const nameFams = [...new Set(names().map(n => getComputedStyle(n).fontFamily))];
+    const ownMarked = names().filter(n => n.dataset.ownFont).length;
+    await log('card-names-ui-font', names().length >= 3 && nameFams.length === 1 && ownMarked === 0, { names: names().length, families: nameFams.slice(0, 3), ownMarked });
     // Tooltip: rê chuột vào chấm tiếng Việt của thẻ đầu, rồi vào nút Cài đặt
     const vi0 = cells()[0].querySelector('[data-testid=vi-mark]');
     hover(vi0);
