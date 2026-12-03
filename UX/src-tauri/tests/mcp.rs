@@ -887,6 +887,45 @@ fn c_paths_and_files_stay_off_until_the_user_switches_them_on_and_every_send_is_
     }
     c.execute("UPDATE file_locations SET path = ?1 WHERE path LIKE '%CoreSync%'", [&orig]).unwrap();
 
+    // cờ nguồn Adobe Fonts, đường dẫn KHÔNG chứa từ khoá và không tồn tại trên đĩa: vẫn adobe_managed (không có lần đọc file nào:
+    // nếu code mở file thì sẽ ra file_missing), và không có dòng nhật ký gửi mới
+    let logs_before = ai_control::list_share_log(&st, 50).unwrap().len();
+    let src: i64 = c.query_row("SELECT source_id FROM file_locations WHERE path = ?1", [&orig], |r| r.get(0)).unwrap();
+    let ghost = "/nonexistent/plain/Inter-Ghost.otf";
+    let u = rusqlite::Connection::open(lib.data.join("user.db")).unwrap();
+    let kind: String = u.query_row("SELECT kind FROM sources WHERE source_id = ?1", [src], |r| r.get(0)).unwrap();
+    u.execute("UPDATE sources SET kind = 'adobe_fonts' WHERE source_id = ?1", [src]).unwrap();
+    c.execute("UPDATE file_locations SET path = ?2 WHERE path = ?1", [&orig, ghost]).unwrap();
+    for tool in ["get_font_path", "get_font_file"] {
+        let v = m.call(tool, json!({ "ref": a }));
+        assert_eq!(v["result"]["structuredContent"]["code"], "adobe_managed", "{v}");
+        assert!(!v.to_string().contains("Ghost"), "{v}");
+    }
+    u.execute("UPDATE sources SET kind = ?2 WHERE source_id = ?1", rusqlite::params![src, kind]).unwrap();
+    // không cờ nguồn → đi tiếp tới bước đọc và báo file_missing (chứng minh phép thử trên thật sự chặn trước khi đọc)
+    assert_eq!(m.call("get_font_file", json!({ "ref": a }))["result"]["structuredContent"]["code"], "file_missing");
+    // symlink trỏ vào thư mục livetype: đường thô sạch từ khoá nhưng canonical thì không
+    let live = lib.root.join("Adobe/CoreSync/plugins/livetype/r");
+    std::fs::create_dir_all(&live).unwrap();
+    std::fs::copy(lib.root.join("SecretFolderName").join(FONTS[0]), live.join("x.ttf")).unwrap();
+    let link = lib.root.join("plainlink.ttf");
+    std::os::unix::fs::symlink(live.join("x.ttf"), &link).unwrap();
+    c.execute("UPDATE file_locations SET path = ?2 WHERE path = ?1", [ghost, link.to_str().unwrap()]).unwrap();
+    for tool in ["get_font_path", "get_font_file"] {
+        assert_eq!(m.call(tool, json!({ "ref": a }))["result"]["structuredContent"]["code"], "adobe_managed");
+    }
+    c.execute("UPDATE file_locations SET path = ?2 WHERE path = ?1", [link.to_str().unwrap(), &orig]).unwrap();
+    assert_eq!(ai_control::list_share_log(&st, 50).unwrap().len(), logs_before, "bị chặn thì không ghi nhật ký gửi");
+    // cùng hash có thêm một vị trí Adobe: bản sao trơn vẫn không được gửi
+    c.execute("CREATE TEMP TABLE dup AS SELECT * FROM file_locations WHERE path = ?1", [&orig]).unwrap();
+    c.execute("UPDATE dup SET location_id = NULL, path = '/Users/x/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/dup.otf'", []).unwrap();
+    c.execute("INSERT INTO file_locations SELECT * FROM dup", []).unwrap();
+    for tool in ["get_font_path", "get_font_file"] {
+        assert_eq!(m.call(tool, json!({ "ref": a }))["result"]["structuredContent"]["code"], "adobe_managed", "{tool}");
+    }
+    c.execute("DELETE FROM file_locations WHERE path LIKE '%dup.otf'", []).unwrap();
+    assert_eq!(ai_control::list_share_log(&st, 50).unwrap().len(), logs_before);
+
     // quá 5 MB
     let big = lib.root.join("big.ttf");
     std::fs::write(&big, vec![0u8; 6 * 1024 * 1024]).unwrap();

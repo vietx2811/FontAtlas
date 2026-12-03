@@ -1361,13 +1361,16 @@ fn share_location(c: &Ctx, key: &FaceKeyDto) -> Result<String, ToolError> {
         return Err(ToolError::new("file_missing"));
     }
     // Adobe: kiểm TRƯỚC mọi thao tác mở/đọc/hash. Cùng nhận diện với activation (livetype, cả đường thô lẫn canonical) + core + cờ nguồn.
-    let paths: Vec<&String> = rows.iter().filter(|(p, adobe_src)| !*adobe_src && !is_adobe_path(p)).map(|(p, _)| p).collect();
-    let Some(path) = paths.first() else { return Err(ToolError::new("adobe_managed")) };
+    // BẤT KỲ vị trí nào là Adobe → từ chối cả hash (bản sao trơn cùng nội dung vẫn là file Adobe)
+    if rows.iter().any(|(p, adobe_src)| *adobe_src || is_adobe_path(p)) {
+        return Err(ToolError::new("adobe_managed"));
+    }
+    let Some((path, _)) = rows.first() else { return Err(ToolError::new("file_missing")) };
     // chuỗi đưa cho AI phải nguyên vẹn: có ký tự điều khiển/đảo chiều hoặc quá dài = từ chối, không "làm sạch" làm sai đường
-    if super::out::clean(path) != **path || path.chars().count() > 1024 {
+    if super::out::clean(path) != *path || path.chars().count() > 1024 {
         return Err(ToolError::new("path_unsafe"));
     }
-    Ok((*path).clone())
+    Ok(path.clone())
 }
 
 /// Một đường dẫn là của Adobe CC / Adobe Fonts nếu BẤT KỲ nhận diện nào nói vậy (chỉ `stat`/canonicalize, không mở file).
