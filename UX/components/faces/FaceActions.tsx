@@ -118,7 +118,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     try {
       const r = await api.libraryQueueAdd(todo.map(keyOf), confirmed);
       if (r.needsConfirmBytes !== null) { setCopyAsk({ rows: todo, bytes: r.needsConfirmBytes }); return; }
-      const parts = [r.queued > 0 ? t('lib.copy.queued', { n: formatNumber(r.queued) }) : '', r.already > 0 ? t('lib.copy.already', { n: formatNumber(r.already) }) : '', r.unavailable > 0 ? t('lib.copy.unavailable', { n: formatNumber(r.unavailable) }) : ''].filter(Boolean);
+      const parts = [r.queued > 0 ? tn('lib.copy.queued', { n: r.queued }) : '', r.already > 0 ? t('lib.copy.already', { n: formatNumber(r.already) }) : '', r.unavailable > 0 ? t('lib.copy.unavailable', { n: formatNumber(r.unavailable) }) : ''].filter(Boolean);
       say(r.unavailable > 0 && r.queued === 0 ? 'error' : 'info', parts.join(' · ') || t('lib.copy.nothing'));
     } catch (e) { say('error', libErr(e)); }
   }, [api]);

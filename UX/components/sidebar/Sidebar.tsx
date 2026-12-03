@@ -211,8 +211,8 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const importFiles = (paths: string[]) => {
     void api.libraryImportFiles(paths.filter(isFontFile)).then(r => {
       const push = useNoticeStore.getState().push;
-      if (r.queued > 0) push({ kind: 'info', text: t('lib.drop.files', { n: formatNumber(r.queued) }) });
-      if (r.alreadyInLibrary > 0) push({ kind: 'info', text: t('lib.drop.alreadyIn', { n: formatNumber(r.alreadyInLibrary) }) });
+      if (r.queued > 0) push({ kind: 'info', text: tn('lib.drop.files', { n: r.queued }) });
+      if (r.alreadyInLibrary > 0) push({ kind: 'info', text: tn('lib.drop.alreadyIn', { n: r.alreadyInLibrary }) });
     }, e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }));
   };
   const onAddFont = async () => { const p = await pickFolder(); if (p) addFolder(p); };

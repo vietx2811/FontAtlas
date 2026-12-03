@@ -217,7 +217,8 @@ describe('Settings', () => {
 
   describe('Phân tích hình ảnh', () => {
     it('the switch, the model line with its actions, and the queue progress', async () => {
-      const api = createMockApi({ initial: { model: { state: 'ready' }, embed: { enabled: true, running: true, pending: 3000, done: 800, device: 'metal', etaMs: 120_000 } } });
+      // tickMs rất lớn: hàng đợi giả không tự chạy xong khi máy chậm (trước đây thành "Sẵn sàng").
+      const api = createMockApi({ tickMs: 3_600_000, initial: { model: { state: 'ready' }, embed: { enabled: true, running: true, pending: 3000, done: 800, device: 'metal', etaMs: 120_000 } } });
       await api.setSettings({ embedEnabled: true });
       await mount({}, api);
       await go('Phân tích hình ảnh');
