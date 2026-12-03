@@ -18,6 +18,7 @@ export const EN_ERR: Record<keyof typeof ERR_I18N, string> = {
   'err.timeout': 'The folder didn’t open within a few seconds (it may be waiting for permission).',
   'err.model_missing': 'The model isn’t available yet.',
   'err.insufficient_disk': 'Not enough free space to download the model.',
+  'err.gf_measure_active': 'Turn off the Google Fonts pre-download before clearing its cache.',
   'err.cloud_busy': 'The cloud drive is busy downloading other fonts. Try again later.',
   'err.style_unknown': 'That pairing style isn’t recognised.',
   'err.role_unknown': 'That role isn’t recognised; pick the closest role profile.',

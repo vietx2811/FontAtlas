@@ -1036,9 +1036,9 @@ fn preview_dir(state: &AppState) -> PathBuf {
 }
 
 /// Tải (nếu chưa có) các file vào `dir`, kiểm sha256; dùng cho "đo trước".
-pub(crate) fn fetch_into(state: &AppState, commit: &str, items: Vec<FileEntry>, dir: &std::path::Path) -> Result<Vec<Result<PathBuf, fontatlas_gfonts::fetch::FetchError>>, GfError> {
+pub(crate) fn fetch_into(state: &AppState, commit: &str, items: Vec<FileEntry>, dir: &std::path::Path, cancel: &AtomicBool) -> Result<Vec<Result<PathBuf, fontatlas_gfonts::fetch::FetchError>>, GfError> {
     let net = state.gf.net().clone();
-    run_async(async { Ok::<_, GfError>(gfpreview::fetch_many(&fetcher_for(&net)?, commit, items, dir).await) })?
+    run_async(async { Ok::<_, GfError>(gfpreview::fetch_many_cancellable(&fetcher_for(&net)?, commit, items, dir, cancel).await) })?
 }
 
 /// Tải file Regular của các họ vào cache xem trước (tối đa 4 một lúc). Họ không có trong danh mục → `url` rỗng.

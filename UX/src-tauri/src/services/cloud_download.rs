@@ -65,6 +65,11 @@ impl CloudJobs {
         sync.or_else(|| self.confirm.lock().unwrap_or_else(|e| e.into_inner()).get(&id).copied())
     }
 
+    /// Có lần "Tải về máy" nào đang chạy, kể cả lượt tự tải (việc nền khác nên nhường mạng).
+    pub fn any_running(&self) -> bool {
+        !self.running.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
+
     pub fn is_running(&self, id: i64) -> bool {
         self.running.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&id)
     }

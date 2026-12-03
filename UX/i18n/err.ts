@@ -17,6 +17,7 @@ export const ERR_I18N = {
   'err.timeout': 'Không mở được thư mục sau vài giây (có thể đang chờ cấp quyền).',
   'err.model_missing': 'Model chưa được phát hành.',
   'err.insufficient_disk': 'Không đủ chỗ trống để tải model.',
+  'err.gf_measure_active': 'Hãy tắt tải trước Google Fonts rồi mới xoá bộ nhớ đệm.',
   'err.cloud_busy': 'Ổ cloud đang bận tải font khác, thử lại sau.',
   'err.style_unknown': 'Phong cách pair không nhận ra.',
   'err.role_unknown': 'Vai này chưa nhận ra; hãy chọn hồ sơ vai gần nhất.',

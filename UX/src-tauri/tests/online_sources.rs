@@ -1192,8 +1192,8 @@ fn gf_pre_measure_gives_up_after_three_failures_in_a_row() {
     assert_eq!((s.families, s.measured), (10, 0));
     // hai lô hai file: lỗi thứ ba nằm ở lô thứ hai, rồi dừng
     let hits = f.mock.raw_hits.load(Ordering::SeqCst) + f.mock.cdn_hits.load(Ordering::SeqCst);
-    // mỗi file tối đa 4 yêu cầu (thử lại + nguồn dự phòng): chỉ 4 trong 10 file được thử
-    assert!((4..=16).contains(&hits), "{hits}");
+    // dừng sau lô thứ hai: đúng 4 trong 10 file được thử, mỗi file 4 yêu cầu (chính + dự phòng, hai vòng)
+    assert_eq!(hits, 16, "{hits}");
 }
 
 #[test]
@@ -1231,4 +1231,69 @@ fn a_manual_catalogue_refresh_starts_measuring_when_consented() {
     st.with_user(|u| Ok(u.set_setting(gf_measure::SETTING, "1")?)).unwrap();
     gf::catalog_refresh_manual(st, true).unwrap();
     assert_eq!(measure_done(st).measured, 2);
+}
+
+/// Chờ lượt đo bắt đầu tải (mock đã nhận yêu cầu đầu).
+fn wait_first_hit(f: &Fx) {
+    let t = std::time::Instant::now();
+    while f.mock.raw_hits.load(Ordering::SeqCst) == 0 {
+        assert!(t.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn slow_catalogue() -> Fx {
+    let f = fx();
+    more_families(&f, 6);
+    gf::catalog_refresh(&f.st, false).unwrap();
+    f.mock.delay_ms.store(300, Ordering::SeqCst);
+    f
+}
+
+#[test]
+fn gf_pre_measure_stops_when_consent_is_withdrawn_and_resumes_when_given_again() {
+    use app_lib::services::gf_measure;
+    let f = slow_catalogue();
+    let st = &f.st;
+    gf_measure::set_consent(st, true).unwrap();
+    wait_first_hit(&f);
+    assert!(gf_measure::clear_cache(st).is_err(), "đang chạy thì không xoá");
+    gf_measure::set_consent(st, false).unwrap();
+    assert!(measure_done(st).measured < 8);
+    let held = f.mock.raw_hits.load(Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), held);
+    // tắt rồi bật ngay khi lượt cũ chưa thoát: vẫn chạy tới xong
+    gf_measure::set_consent(st, true).unwrap();
+    wait_first_hit(&f);
+    gf_measure::set_consent(st, false).unwrap();
+    gf_measure::set_consent(st, true).unwrap();
+    assert_eq!(measure_done(st).measured, 8);
+}
+
+#[test]
+fn gf_pre_measure_cancel_from_the_tray_stops_this_run_only_and_a_restart_keeps_cached_files() {
+    use app_lib::dto::gf::GfMeasureConsentDto;
+    use app_lib::services::gf_measure;
+    let f = slow_catalogue();
+    let st = &f.st;
+    gf_measure::set_consent(st, true).unwrap();
+    // đợi có vài file đã về
+    let t = std::time::Instant::now();
+    while gf_measure::status(st).unwrap().measured < 2 {
+        assert!(t.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let task = measure_task(st).unwrap();
+    assert!(st.tasks.pause(&task.id));
+    assert!(st.tasks.cancel(&task.id));
+    let s = measure_done(st);
+    assert_eq!((s.consent, s.paused), (GfMeasureConsentDto::On, false));
+    assert!(s.measured >= 2 && s.measured < 8, "{}", s.measured);
+    let before = (f.mock.raw_hits.load(Ordering::SeqCst), s.measured);
+    f.mock.delay_ms.store(0, Ordering::SeqCst);
+    assert!(gf_measure::start(st));
+    assert_eq!(measure_done(st).measured, 8);
+    let again = f.mock.raw_hits.load(Ordering::SeqCst) - before.0;
+    assert!(again <= (8 - before.1) as usize, "file đã có không tải lại: {again}");
 }
