@@ -108,3 +108,5 @@
 .fa-onb .fa-ai-actions { grid-column: 2 / -1; }
 .fa-onb .fa-ai-actions:empty { display: none; }
 .fa-onb-ai summary { cursor: pointer; font-size: 13px; padding: 6px 0; color: var(--onb-fg2); }
+/* tiêu đề công tắc có dấu "!" ở góc phải trên */
+.fa-note-title { position: relative; display: inline-block; padding-right: 18px; }

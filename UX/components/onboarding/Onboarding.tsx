@@ -418,7 +418,7 @@ function O8({ api, state, next, finish }: Ctx) {
                 onClick={() => { setSaveFailed(false); patch({ aiMcpPreviews: !s.aiMcpPreviews }).catch(() => setSaveFailed(true)); }} />
             </div>
             <AiShareSwitch api={api} s={s} patch={patch} k="files" label={t('onb.o8.files')} onSaveFailed={setSaveFailed}
-              note={<>{t('onb.o8.files.note')} <NoteMark inline kind="warn" text={t('onb.o8.files.tip')} /></>} />
+              note={t('onb.o8.files.note')} mark={<NoteMark kind="warn" text={t('onb.o8.files.tip')} />} />
             <details>
               <summary>{t('onb.o8.advanced')}</summary>
               <AiShareSwitch api={api} s={s} patch={patch} k="paths" onSaveFailed={setSaveFailed} />

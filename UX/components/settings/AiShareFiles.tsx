@@ -17,11 +17,13 @@ const sizeText = (b: number): string => (b < 1024 ? `${formatNumber(b)} B` : b <
 type SwitchProps = {
   api: Api; s: SettingsDto; patch(p: Partial<SettingsDto>): Promise<void>; k: 'paths' | 'files';
   /** Chữ thay cho mặc định (onboarding). */
-  label?: string; note?: React.ReactNode; onSaved?(): void; onSaveFailed(failed: boolean): void;
+  label?: string; note?: React.ReactNode;
+  /** Dấu "!" ở góc tiêu đề (motif note-mark). */
+  mark?: React.ReactNode; onSaved?(): void; onSaveFailed(failed: boolean): void;
 };
 
 /** Một công tắc gửi đường dẫn / file cho AI, kèm cảnh báo giấy phép một lần (chung cho cả hai công tắc, Settings và onboarding). */
-export function AiShareSwitch({ api, s, patch, k, label = t(`ai.sf.${k}`), note = t(`ai.sf.${k}.note`), onSaved, onSaveFailed }: SwitchProps): React.JSX.Element {
+export function AiShareSwitch({ api, s, patch, k, label = t(`ai.sf.${k}`), note = t(`ai.sf.${k}.note`), mark, onSaved, onSaveFailed }: SwitchProps): React.JSX.Element {
   const field = k === 'paths' ? 'aiMcpPaths' : 'aiMcpFiles';
   const [ask, setAsk] = useState(false);
   const alive = useRef(true);
@@ -43,7 +45,7 @@ export function AiShareSwitch({ api, s, patch, k, label = t(`ai.sf.${k}`), note 
   return (
     <>
       <div className="fa-set-row">
-        <span>{label}<small className="fa-auto-sub" id={`ai-sf-${k}`}>{note}</small></span>
+        <span>{mark ? <span className="fa-note-host fa-note-title">{label}{mark}</span> : label}<small className="fa-auto-sub" id={`ai-sf-${k}`}>{note}</small></span>
         <button type="button" role="switch" className="fa-switch" data-testid={`ai-sf-${k}-switch`} aria-checked={s[field]} aria-label={label} aria-describedby={`ai-sf-${k}`} onClick={() => void click()} />
       </div>
       {ask && (
