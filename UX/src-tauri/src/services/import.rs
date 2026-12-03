@@ -102,6 +102,10 @@ pub fn import_paths_into(
         progress(ImportProgressDto { phase, done, total, added, skipped: skipped.len() as u32 });
     };
 
+    // font lẻ còn trên cloud: tải về trước khi phân loại (thư mục thì quét + tự tải lo)
+    let picked: Vec<PathBuf> = paths.iter().map(|p| PathBuf::from(trim_trailing_sep(p))).collect();
+    crate::services::cloud_download::fetch_selected(state, &picked, &cancel);
+
     // ---- 1. phân loại và thêm nguồn ----
     let roots: Vec<(i64, PathBuf)> = state
         .with_user(|u| Ok(u.sources()?))?

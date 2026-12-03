@@ -166,6 +166,7 @@ pub fn install_auto_sync(state: &Arc<AppState>) {
 /// Thả file font rời: lập chỉ mục từ bản gốc (hiện ngay trong lưới, "đang chép"), xếp chép vào Library; bản gốc không đụng.
 pub fn import_files(state: &Arc<AppState>, paths: &[String]) -> Result<LibraryImportDto, CmdError> {
     let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).filter(|p| p.is_absolute()).collect();
+    crate::services::cloud_download::fetch_selected(state, &paths, &Default::default());
     let (items, already, skipped) = index_for_copy(state, &paths)?;
     let hashes: Vec<[u8; 32]> = items.iter().map(|(h, _)| *h).collect();
     let forget: Vec<([u8; 32], PathBuf)> = items.into_iter().filter_map(|(h, p)| p.map(|p| (h, p))).collect();

@@ -869,3 +869,16 @@ fn a_failed_or_switched_off_auto_download_is_not_retried_by_itself() {
     cloud_download::run_auto(&st, p, &|_, _, _| Err(fontatlas_activate::EnsureLocalError::Timeout)).unwrap();
     assert!(plan(&st).is_empty(), "file lỗi chờ người dùng bấm tải");
 }
+
+#[test]
+fn selected_cloud_fonts_are_downloaded_before_import_and_local_ones_are_left_alone() {
+    let d = tempfile::tempdir().unwrap();
+    let st = booted(d.path());
+    let paths = vec![d.path().join("a.ttf"), d.path().join("b.otf"), d.path().join("c.txt")];
+    let seen = std::sync::Mutex::new(Vec::new());
+    cloud_download::fetch_selected_with(&st, &paths, &Default::default(), &|p| !p.ends_with("b.otf"), &|p, _, _| {
+        seen.lock().unwrap().push(p.to_path_buf());
+        Ok(())
+    });
+    assert_eq!(*seen.lock().unwrap(), vec![paths[0].clone()]);
+}

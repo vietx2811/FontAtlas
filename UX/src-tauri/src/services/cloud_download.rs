@@ -97,16 +97,15 @@ pub fn run(
     let (mut downloaded, mut failed) = (0u32, 0u32);
     let mut first_failure_code: Option<String> = None;
     let next = AtomicUsize::new(0);
-    // cờ dừng nội bộ = huỷ của người gọi HOẶC ngắt mạch (không đụng `cancel` của người gọi)
-    let stop = AtomicBool::new(cancel.load(Ordering::SeqCst));
+    // ngắt mạch chỉ chặn nhận file MỚI; lần đang chạy tự kết thúc theo hạn của nó, `cancel` của người gọi không bị đụng
     // đếm ngay trong worker (trước khi lấy file kế) để lượt dừng đúng lúc dù luồng nhận kết quả chậm
-    let (streak, stopped) = (AtomicUsize::new(0), AtomicBool::new(false));
+    let (streak, stop) = (AtomicUsize::new(0), AtomicBool::new(false));
     let (tx, rx) = mpsc::channel::<FetchResult>();
     std::thread::scope(|sc| {
         for _ in 0..workers.max(1).min(paths.len().max(1)) {
             let tx = tx.clone();
             let next = &next;
-            let (stop, streak, stopped) = (&stop, &streak, &stopped);
+            let (stop, streak) = (&stop, &streak);
             sc.spawn(move || {
                 loop {
                     if cancel.load(Ordering::SeqCst) || stop.load(Ordering::SeqCst) {
@@ -114,10 +113,11 @@ pub fn run(
                     }
                     let i = next.fetch_add(1, Ordering::SeqCst);
                     let Some(path) = paths.get(i) else { break };
-                    let r = match gate.acquire_unless(CLOUD_QUEUE_WAIT, stop) {
-                        None if stop.load(Ordering::SeqCst) => break,
+                    let r = match gate.acquire_unless(CLOUD_QUEUE_WAIT, cancel) {
+                        None if cancel.load(Ordering::SeqCst) => break,
                         None => Err("cloud_busy".to_string()),
-                        Some(permit) => match fetch(path, permit, stop) {
+                        Some(_) if stop.load(Ordering::SeqCst) => break,
+                        Some(permit) => match fetch(path, permit, cancel) {
                             Err(EnsureLocalError::Cancelled) => break, // huỷ giữa chừng: không phải lỗi của font này
                             other => other.map_err(|e| e.code().to_string()),
                         },
@@ -126,8 +126,8 @@ pub fn run(
                         Ok(()) => streak.store(0, Ordering::SeqCst),
                         // hết chỗ trong cổng hay file đã xoá không nói gì về mạng
                         Err(code) if code != "cloud_busy" && code != "missing" => {
-                            if streak.fetch_add(1, Ordering::SeqCst) + 1 >= MAX_CONSECUTIVE_FAILURES as usize && !stop.swap(true, Ordering::SeqCst) {
-                                stopped.store(true, Ordering::SeqCst);
+                            if streak.fetch_add(1, Ordering::SeqCst) + 1 >= MAX_CONSECUTIVE_FAILURES as usize {
+                                stop.store(true, Ordering::SeqCst);
                             }
                         }
                         Err(_) => {}
@@ -140,28 +140,19 @@ pub fn run(
         }
         drop(tx);
         // luồng gọi nhận kết quả tới khi mọi worker xong
-        loop {
-            match rx.recv_timeout(Duration::from_millis(50)) {
-                Ok(r) => {
-                    match r {
-                        Ok(()) => downloaded += 1,
-                        Err(code) => {
-                            failed += 1;
-                            first_failure_code.get_or_insert(code);
-                        }
-                    }
-                    progress(CloudDownloadProgressDto { done: downloaded + failed, total, failed });
+        for r in rx {
+            match r {
+                Ok(()) => downloaded += 1,
+                Err(code) => {
+                    failed += 1;
+                    first_failure_code.get_or_insert(code);
                 }
-                Err(mpsc::RecvTimeoutError::Timeout) => {}
-                Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
-            if cancel.load(Ordering::SeqCst) {
-                stop.store(true, Ordering::SeqCst);
-            }
+            progress(CloudDownloadProgressDto { done: downloaded + failed, total, failed });
         }
     });
     let cancelled = cancel.load(Ordering::SeqCst) && downloaded + failed < total;
-    let stopped = stopped.load(Ordering::SeqCst) && downloaded + failed < total;
+    let stopped = stop.load(Ordering::SeqCst) && downloaded + failed < total;
     CloudDownloadReportDto { total, downloaded, failed, cancelled, stopped, rescan_queued: false, first_failure_code }
 }
 
@@ -404,6 +395,39 @@ pub fn run_auto(state: &Arc<AppState>, plan: AutoPlan, fetch: &Fetch<'_>) -> Res
         state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner()).extend(all);
     }
     Ok(Some(report))
+}
+
+/// Font người dùng vừa chọn/thả mà còn trên cloud: tải về TRƯỚC khi nhập/chép (khay Tác vụ, huỷ được). File không tải được
+/// vẫn là placeholder nên bước nhập báo `cloud_not_downloaded` như cũ.
+pub fn fetch_selected(state: &Arc<AppState>, paths: &[PathBuf], cancel: &Arc<AtomicBool>) {
+    fetch_selected_with(state, paths, cancel, &fontatlas_store::is_dataless, &|p, permit, c| materialize(p, BULK_FILE_TIMEOUT, permit, c));
+}
+
+pub fn fetch_selected_with(state: &Arc<AppState>, paths: &[PathBuf], cancel: &Arc<AtomicBool>, is_cloud: &dyn Fn(&Path) -> bool, fetch: &Fetch<'_>) {
+    let wanted: Vec<PathBuf> = paths
+        .iter()
+        .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| fontatlas_store::FONT_EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(e))))
+        .filter(|p| is_cloud(p))
+        .cloned()
+        .collect();
+    if wanted.is_empty() {
+        return;
+    }
+    let flag = Arc::clone(cancel);
+    let total = wanted.len() as u64;
+    let spec = TaskSpec::new(TaskKind::CloudDownload, "task.cloudDownload")
+        .arg("source", wanted[0].file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+        .total(Some(total))
+        .cancellable(Arc::new(move || flag.store(true, Ordering::SeqCst)));
+    let task = TaskGuard::new(&state.tasks, state.tasks.begin(None, spec, TaskState::Running), "task.error.cloudDownload");
+    let report = run(&wanted, global_gate(), BULK_WORKERS, cancel, fetch, &mut |p| task.progress(p.done as u64, Some(total)));
+    task.end(if report.cancelled {
+        TaskOutcome::Cancelled
+    } else if report.failed > 0 {
+        TaskOutcome::Failed
+    } else {
+        TaskOutcome::Done
+    });
 }
 
 /// Huỷ lần "Tải về máy" của nguồn; false nếu không có lần nào đang chạy.
