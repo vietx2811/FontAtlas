@@ -30,7 +30,7 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
-use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeStateDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
+use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeStateDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfMeasureStatusDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
     ai_connect, gf, online,
@@ -275,6 +275,9 @@ macro_rules! command_list {
             async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
             async gf_family_detail(family: String) -> Result<GfDetailDto, CmdError>;
             async gf_preview_fetch(families: Vec<String>) -> Result<Vec<GfPreviewDto>, CmdError>;
+            async gf_measure_status() -> Result<GfMeasureStatusDto, CmdError>;
+            async gf_measure_set(on: bool) -> Result<GfMeasureStatusDto, CmdError>;
+            async gf_measure_clear_cache() -> Result<(), CmdError>;
             async gf_download(family: String, activate: bool, auto: Option<bool>) -> Result<String, CmdError>;
             async gf_cancel_download(family: String) -> Result<bool, CmdError>;
             async gf_deactivate(family: String) -> Result<(), CmdError>;
@@ -494,6 +497,9 @@ cmd!(undo_ai_activation(log_id: i64) -> AiLogEntryDto => |s| ai_control::undo(s,
 cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32) -> FamilyStylePreviewDto => |s| family_cards::preview_family_style(s, &key, style_index));
 cmd!(gf_catalog_search(query: GfSearchDto) -> GfSearchPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
 cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
+cmd!(gf_measure_status() -> GfMeasureStatusDto => |s| crate::services::gf_measure::status(s));
+cmd!(gf_measure_set(on: bool) -> GfMeasureStatusDto => |s| crate::services::gf_measure::set_consent(s, on));
+cmd!(gf_measure_clear_cache() -> () => |s| crate::services::gf_measure::clear_cache(s));
 cmd!(gf_preview_fetch(families: Vec<String>) -> Vec<GfPreviewDto> => |s| gf::preview_fetch(s, &families).map_err(CmdError::from));
 cmd!(gf_download(family: String, activate: bool, auto: Option<bool>) -> String => |s| gf::gf_download(s, &family, activate, auto.unwrap_or(false)).map_err(CmdError::from));
 cmd!(gf_cancel_download(family: String) -> bool => |s| Ok(gf::cancel_family(s, &family)));

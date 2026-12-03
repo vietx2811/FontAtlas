@@ -208,3 +208,32 @@ pub struct GfUndoDto {
     /// Số face đã xử lý; 0 = không có gì để hoàn tác (đã hoàn tác hoặc không có lần tự tải nào).
     pub undone: u32,
 }
+
+/// Trả lời của người dùng cho câu hỏi "tải trước để đo".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum GfMeasureConsentDto {
+    /// Chưa hỏi: khi Online Sources bật, giao diện hỏi một lần (hiện số họ, dung lượng, ổ còn trống).
+    Ask,
+    On,
+    Off,
+}
+
+/// Trạng thái "đo trước" Google Fonts. `families = 0` khi chưa có danh mục.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct GfMeasureStatusDto {
+    pub consent: GfMeasureConsentDto,
+    pub families: u32,
+    pub measured: u32,
+    #[ts(type = "number")]
+    pub total_bytes: u64,
+    #[ts(type = "number")]
+    pub remaining_bytes: u64,
+    #[ts(type = "number")]
+    pub free_bytes: u64,
+    pub running: bool,
+    pub paused: bool,
+}

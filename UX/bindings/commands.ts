@@ -79,6 +79,7 @@ import type { GfAutoFetchedDto } from './GfAutoFetchedDto';
 import type { GfCatalogStatusDto } from './GfCatalogStatusDto';
 import type { GfDetailDto } from './GfDetailDto';
 import type { GfFolderDto } from './GfFolderDto';
+import type { GfMeasureStatusDto } from './GfMeasureStatusDto';
 import type { GfPreviewDto } from './GfPreviewDto';
 import type { GfRemoveDto } from './GfRemoveDto';
 import type { GfSearchDto } from './GfSearchDto';
@@ -377,6 +378,9 @@ export interface TauriCommandMap {
   gf_catalog_search: { args: { query: GfSearchDto }; result: GfSearchPageDto };
   gf_family_detail: { args: { family: string }; result: GfDetailDto };
   gf_preview_fetch: { args: { families: string[] }; result: GfPreviewDto[] };
+  gf_measure_status: { args: Record<string, never>; result: GfMeasureStatusDto };
+  gf_measure_set: { args: { on: boolean }; result: GfMeasureStatusDto };
+  gf_measure_clear_cache: { args: Record<string, never>; result: null };
   gf_download: { args: { family: string; activate: boolean; auto: boolean | null }; result: string };
   gf_cancel_download: { args: { family: string }; result: boolean };
   gf_deactivate: { args: { family: string }; result: null };

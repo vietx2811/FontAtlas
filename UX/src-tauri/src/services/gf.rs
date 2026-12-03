@@ -190,6 +190,8 @@ pub struct GfState {
     gate: FamilyGate,
     /// Một lần xem trước một lúc: tổng đồng thời ≤ 4 dù UI gọi dồn.
     preview_gate: Mutex<()>,
+    /// Việc "đo trước" danh mục (một lượt một lúc).
+    pub(crate) measure: crate::services::gf_measure::Job,
     adobe: RwLock<Vec<AdobeFont>>,
     adobe_provider: OnceLock<AdobeProvider>,
     pub(crate) adobe_sync: crate::services::adobe_watch::AdobeSync,
@@ -235,6 +237,10 @@ impl GfState {
     /// Có việc tải/đổi thư mục Google đang chạy (sao chép vào Thư viện nhường chỗ).
     pub(crate) fn busy(&self) -> bool {
         !self.jobs.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
+    /// Đang tải file xem trước cho người dùng.
+    pub(crate) fn previewing(&self) -> bool {
+        matches!(self.preview_gate.try_lock(), Err(std::sync::TryLockError::WouldBlock))
     }
     pub(crate) fn trash_override(&self) -> Option<PathBuf> {
         self.trash_dir.get().cloned()
@@ -1022,6 +1028,12 @@ fn preview_dir(state: &AppState) -> PathBuf {
     state.dirs.cache.join("gf-preview")
 }
 
+/// Tải (nếu chưa có) các file vào `dir`, kiểm sha256; dùng cho "đo trước".
+pub(crate) fn fetch_into(state: &AppState, commit: &str, items: Vec<FileEntry>, dir: &std::path::Path) -> Result<Vec<Result<PathBuf, fontatlas_gfonts::fetch::FetchError>>, GfError> {
+    let net = state.gf.net().clone();
+    run_async(async { Ok::<_, GfError>(gfpreview::fetch_many(&fetcher_for(&net)?, commit, items, dir).await) })?
+}
+
 /// Tải file Regular của các họ vào cache xem trước (tối đa 4 một lúc). Họ không có trong danh mục → `url` rỗng.
 pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPreviewDto>, GfError> {
     if !enabled(state) {
@@ -1031,7 +1043,9 @@ pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPrev
     let net = state.gf.net().clone();
     let dir = preview_dir(state);
     let picks: Vec<(String, Option<FileEntry>)> = families.iter().take(64).map(|n| (n.clone(), ix.family(n).and_then(gfpreview::pick_regular).cloned())).collect();
-    let items: Vec<FileEntry> = picks.iter().filter_map(|(_, e)| e.clone()).collect();
+    // file đã "đo trước" có sẵn trong kho riêng: hiện ngay, không tải lại
+    let measured = crate::services::gf_measure::dir(state);
+    let items: Vec<FileEntry> = picks.iter().filter_map(|(_, e)| e.clone()).filter(|e| !gfpreview::cached_path(&measured, e).is_file()).collect();
     let commit = ix.catalog.repo_commit.clone();
     let _gate = state.gf.preview_gate.lock().unwrap_or_else(|e| e.into_inner());
     let results = run_async(async {
@@ -1043,6 +1057,7 @@ pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPrev
         .into_iter()
         .map(|(family, e)| {
             let url = match e {
+                Some(e) if gfpreview::cached_path(&measured, &e).is_file() => format!("{}_0.font", e.sha256.to_lowercase()),
                 Some(e) => match it.next() {
                     Some(Ok(_)) => format!("{}_0.font", e.sha256.to_lowercase()),
                     _ => String::new(),
@@ -1058,7 +1073,7 @@ pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPrev
 pub fn serve_preview_font(state: &AppState, uri: &str, origin: Option<&str>) -> Option<fontatlas_preview::PreviewHttp> {
     let (hash, _) = fontatlas_preview::parse_font_uri(uri).ok()?;
     let path = preview_dir(state).join(format!("{hash}.ttf"));
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = std::fs::read(path).or_else(|_| std::fs::read(crate::services::gf_measure::dir(state).join(format!("{hash}.ttf")))).ok()?;
     Some(fontatlas_preview::PreviewHttp {
         status: 200,
         content_type: "font/ttf",
@@ -1087,6 +1102,8 @@ pub fn refresh_in_background(state: &Arc<AppState>) -> bool {
     let spawned = std::thread::Builder::new().name("gf-catalog".into()).spawn(move || {
         let _ = catalog_refresh(&st, false);
         st.gf.refreshing.store(false, Ordering::SeqCst);
+        // đã đồng ý "đo trước": làm tiếp / đo phần mới của danh mục (không làm gì nếu chưa đồng ý)
+        crate::services::gf_measure::start(&st);
         // việc xếp hàng chờ danh mục chạy tiếp (kể cả khi làm mới lỗi: việc đó tự xử lý "vẫn chưa có danh mục")
         let conts: Vec<AfterRefresh> = std::mem::take(&mut *st.gf.after_refresh.lock().unwrap_or_else(|e| e.into_inner()));
         for c in conts {

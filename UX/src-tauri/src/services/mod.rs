@@ -20,6 +20,7 @@ pub mod broker;
 pub mod cep;
 pub mod fontreq;
 pub mod gf;
+pub mod gf_measure;
 pub mod indesign;
 pub mod brief;
 pub mod cloud;

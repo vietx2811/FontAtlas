@@ -143,6 +143,8 @@ export type { GfDetailDto } from './GfDetailDto';
 export type { GfFamilyDto } from './GfFamilyDto';
 export type { GfFolderDto } from './GfFolderDto';
 export type { GfLocalFaceDto } from './GfLocalFaceDto';
+export type { GfMeasureConsentDto } from './GfMeasureConsentDto';
+export type { GfMeasureStatusDto } from './GfMeasureStatusDto';
 export type { GfPreviewDto } from './GfPreviewDto';
 export type { GfProvenanceDto } from './GfProvenanceDto';
 export type { GfRemoveDto } from './GfRemoveDto';

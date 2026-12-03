@@ -1078,3 +1078,65 @@ fn family_actions_cover_every_face_of_a_big_family() {
     fc::set_family_favorite(st, &c.key, false).unwrap();
     assert!(!fc::get_family_card(st, &c.key).unwrap().is_favorite);
 }
+
+fn measure_done(st: &AppState) -> app_lib::dto::gf::GfMeasureStatusDto {
+    use app_lib::services::gf_measure;
+    let t = std::time::Instant::now();
+    loop {
+        let s = gf_measure::status(st).unwrap();
+        if !s.running {
+            return s;
+        }
+        assert!(t.elapsed() < Duration::from_secs(60), "đo không xong");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+#[test]
+fn gf_pre_measure_asks_first_then_measures_regulars_without_touching_the_library() {
+    use app_lib::dto::gf::GfMeasureConsentDto;
+    use app_lib::services::{gf_measure, library};
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    // chưa trả lời: không tải gì
+    let s = gf_measure::status(st).unwrap();
+    assert_eq!((s.consent, s.families, s.measured), (GfMeasureConsentDto::Ask, 2, 0));
+    assert!(s.total_bytes > 100_000 && s.remaining_bytes == s.total_bytes && s.free_bytes > 0);
+    assert!(!gf_measure::start(st));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 0);
+
+    gf_measure::set_consent(st, true).unwrap();
+    let s = measure_done(st);
+    assert_eq!((s.measured, s.remaining_bytes), (2, 0));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 2);
+    assert_eq!(library::query_faces(st, &Default::default()).unwrap().total, 0, "không vào Library");
+    // xem trước dùng luôn kho đã đo
+    let p = gf::preview_fetch(st, &["Miltonian".into()]).unwrap();
+    assert!(!p[0].url.is_empty());
+    assert_eq!(gf::serve_preview_font(st, &format!("fontatlas-font://localhost/{}", p[0].url), None).unwrap().status, 200);
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 2);
+    // chạy lại: không còn việc
+    assert!(gf_measure::start(st));
+    measure_done(st);
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 2);
+    // xoá cache chỉ khi đã tắt; số đo giữ nguyên
+    assert!(gf_measure::clear_cache(st).is_err());
+    gf_measure::set_consent(st, false).unwrap();
+    gf_measure::clear_cache(st).unwrap();
+    let s = gf_measure::status(st).unwrap();
+    assert_eq!((s.consent, s.measured, s.remaining_bytes), (GfMeasureConsentDto::Off, 2, s.total_bytes));
+}
+
+#[test]
+fn gf_pre_measure_never_downloads_when_online_sources_are_off() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    settings::set_settings(st, SettingsPatchDto { online_sources_enabled: Some(false), ..Default::default() }).unwrap();
+    gf_measure::set_consent(st, true).unwrap();
+    measure_done(st);
+    assert!(!gf_measure::start(st));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 0);
+}
