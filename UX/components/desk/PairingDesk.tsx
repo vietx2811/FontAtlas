@@ -23,7 +23,7 @@ import { PickerBar } from './PickerBar';
 import { TrayFilter } from './TrayFilter';
 import { FontCard } from './FontCard';
 import { VerticalTabs, type TrayTab } from './VerticalTabs';
-import { ComboNameSuggest } from './ComboSuggest';
+import { DraftBar, useSmartDraft } from './smartDraft';
 import { SOURCES, guessProfile, keepClasses, loadSource, type PickItem, type PickSource, type Profile } from './pickerSources';
 import { ComboCompare } from './ComboCompare';
 import { ComboStepper } from './ComboStepper';
@@ -52,8 +52,6 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const openCompare = useUiStore(s => s.openCompare);
   const [mode, setMode] = useState<'pairing' | 'fonts' | 'combos'>('pairing');
   // Đối tượng đang gợi ý: một vai (cột giữa = ứng viên cho vai) hoặc cả Combo (cột giữa = thẻ gợi ý combo).
-  const [scope, setScope] = useState<'role' | 'combo'>('role');
-  const [host, setHost] = useState<HTMLElement | null>(null);
   // Vai ghim "Giữ font này khi gợi ý combo" theo từng Combo (trong phiên Desk). Mặc định không vai nào.
   const [pins, setPins] = useState<Record<number, string[]>>({});
   const [cmpRev, setCmpRev] = useState(0);
@@ -76,7 +74,6 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [passSet, setPassSet] = useState<Set<string> | null>(null);
   const [profiles, setProfiles] = useState<Record<string, Profile | null>>({});
   const root = useRef<HTMLDivElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
   const activation = useActivationFlow(api);
   const [dockOpen, setDockOpen] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
@@ -222,7 +219,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     },
   };
   const step = (d: -1 | 1) => { if (!data || !combo) return; const i = data.combos.findIndex(c => c.id === combo.id); const n = data.combos[i + d]; if (n) goCombo(n.id); };
-  const selectRole = (r: ComboRoleDto) => { setScope('role'); if (combo && r !== role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: r, trial: null }); };
+  const selectRole = (r: ComboRoleDto) => { if (combo && r !== role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: r, trial: null }); };
 
   useEffect(() => { root.current?.focus(); }, []);
   // Nút vừa bị vô hiệu (‹ ở Combo 1, Xoá…) làm focus rơi về body: đưa về Desk để phím tắt còn sống.
@@ -241,17 +238,16 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const toTrayCompare = () => { if (trayFaces.length >= COMPARE_MIN) openCompare(trayFaces); };
   const toCompare = () => { if (!compareReason) openCompare(cmpFaces); };
   const onKey = (e: React.KeyboardEvent) => {
-    const picking = mode === 'pairing' && scope === 'role'; // khi chọn Combo, phím của danh sách ứng viên (1–5, V, P, ↑↓…) không chạy ngầm
+    const picking = mode === 'pairing' && !draftCtl.draft; // khi chọn Combo, phím của danh sách ứng viên (1–5, V, P, ↑↓…) không chạy ngầm
     if (confirmDel) return; // hộp xác nhận mở: không phím tắt nào của Desk chạy
     const tgt = e.target as HTMLElement;
     // Sự kiện nổi bọt từ portal (menu, hộp đổi tên) hoặc từ ô nhập không thuộc phím tắt của Desk.
     if (!root.current?.contains(tgt) || tgt.closest('input, textarea, select, [contenteditable]')) return;
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
-    if (e.key === 'Escape') { e.preventDefault(); leave(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else leave(); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
     else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
     else if (e.key === 'Enter' && onList && !tgt.closest('button') && !e.repeat && picking && trial && !inUseSame) { e.preventDefault(); void place(); }
-    else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'n' || e.key === 'N') && mode !== 'fonts') { e.preventDefault(); nameRef.current?.focus(); }
     else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); const src = SOURCES[Number(e.key) - 1]; if (!disabledSources[src]) chooseSource(src); }
     else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); setViOnly(v => !v); }
     else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'p' || e.key === 'P') && trial) { e.preventDefault(); void togglePin(trial); }
@@ -262,6 +258,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     else if ((e.key === 'c' || e.key === 'C') && e.shiftKey && picking && trial && !compareReason) { e.preventDefault(); toCompare(); }
   };
 
+  const draftCtl = useSmartDraft({ api, data, combo, pinned: (combo && pins[combo.id]) || [], refresh: refreshCase, go: goCombo });
   const runActivateAll = async () => { setConfirmAll(false); setActivating(true); try { await activation.activateCase(desk.caseId); } finally { setActivating(false); } };
   const runDeactivateAll = async () => { setActivating(true); try { const k = await activation.deactivateCase(desk.caseId); setKeptOther(Math.max(0, k)); } finally { setActivating(false); } };
   // Vai theo thứ tự đã lưu; Combo chưa lưu vai nào thì dùng bộ mặc định (các vai đã có font) và luôn có vai đang chọn.
@@ -273,16 +270,12 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     return list;
   })();
 
-  const comboOn = scope === 'combo' && mode === 'pairing';
-  useEffect(() => { if (mode !== 'pairing') setScope('role'); }, [mode]); // đổi sang Fonts/Combos: không để trạng thái "đang chọn Combo" nằm chờ
   const pinnedRoles = (combo && pins[combo.id]) || [];
   const togglePinRole = (r: ComboRoleDto) => { if (combo) setPins(p => { const cur = p[combo.id] ?? []; return { ...p, [combo.id]: cur.includes(r) ? cur.filter(x => x !== r) : [...cur, r] }; }); };
   const comboBar = data && combo ? (
-        <div className="fa-desk-combobar" data-testid="desk-combobar" data-selected={comboOn ? 'true' : undefined}>
-          <Tooltip label={t('desk.combobar.tip')}><button type="button" className="fa-desk-combobar-label fa-desk-ibtn" aria-label={t('desk.combobar')} onClick={e => { e.stopPropagation(); if (mode === 'pairing') setScope('combo'); }}><Icon name="pair" size={15} /></button></Tooltip>
+        <div className="fa-desk-combobar" data-testid="desk-combobar">
           <ComboStepper data={data} combo={combo} ops={comboOps} />
-          <ComboNameSuggest api={api} data={data} combo={combo} nameRef={nameRef} ops={{ refresh: refreshCase, go: goCombo }} pinned={pinnedRoles} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} open={comboOn} onOpenChange={o => { if (o && mode !== 'pairing') return; setScope(o ? 'combo' : 'role'); }} host={host} />
-          <button type="button" className="fa-desk-combo-suggest fa-holo" data-testid="desk-combo-suggest" aria-pressed={comboOn} onClick={e => { e.stopPropagation(); setScope('combo'); setMode('pairing'); }}>✦ {t('cs.smart')}</button>
+          <button type="button" className="fa-desk-combo-suggest fa-holo" data-testid="desk-combo-suggest" aria-pressed={!!draftCtl.draft} onClick={() => { setMode('pairing'); if (draftCtl.draft) draftCtl.close(); else void draftCtl.generate(); }}>✦ {t('cs.smart')}</button>
           <span className="fa-desk-actions" onClick={e => e.stopPropagation()}>
         {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="appwin" size={16} /></button></Tooltip>}
         {data && (
@@ -324,9 +317,6 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
       <div className="fa-desk-body">
-        {/* Luôn dựng khung chứa gợi ý combo (ẩn khi không chọn Combo) để khung vẽ đúng chỗ ngay khung hình đầu. */}
-        <section className="fa-desk-picker fa-desk-combohost" aria-label={t('desk.combobar')} ref={setHost} data-testid="desk-combohost" hidden={!comboOn} />
-        {comboOn ? null : (
         <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')} data-tab={trayTab}>
           <VerticalTabs tab={trayTab} onTab={onTray} counts={{ added: pinnedKeys.size, smart: trayTab === 'smart' && !loading ? cands.length : undefined }} />
           <div className="fa-tray-main" role="tabpanel" aria-labelledby={`tray-tab-${trayTab}`}>
@@ -369,16 +359,17 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           {smart && matching.length > SUGGEST_LIMIT && <button type="button" className="fa-tech-more" data-testid="tech-more" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{showAll ? t('tech.less') : t('tech.more', { n: matching.length })}</button>}
           <p className="fa-desk-keys">{t('pick.keys')}</p>
           </div>
-        </section>)}
+        </section>
         <section className="fa-desk-page" aria-label={t('desk.sampleLabel')}>
           {comboBar}
+          <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
         <section className="fa-desk-roles" aria-label={t('desk.roles')}>
-          {combo && <RoleList api={api} combo={combo} roles={shownRoles} role={role} selected={!comboOn} pinned={pinnedRoles} onTogglePin={togglePinRole} onSelect={selectRole}
+          {combo && <RoleList api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} pinned={pinnedRoles} onTogglePin={togglePinRole} onSelect={selectRole}
             onCombo={(c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel, trial: null }); }}
             onRenamed={(from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to, trial: null }); }} />}
         </section>
           <div className="fa-desk-sheet">
-            <RolePreview api={api} combo={combo} roles={shownRoles} role={role} selected={!comboOn} trial={comboOn ? null : trial?.row ?? null}
+            <RolePreview api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} trial={draftCtl.draft ? null : trial?.row ?? null} draft={draftCtl.current?.slots}
               headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} />
           </div>
           <SpecDock api={api} inUse={current && !current.missing ? current.row : null} trial={trial?.row ?? null} open={dockOpen} onOpen={setDockOpen} canPlace={!!trial && !inUseSame} onPlace={() => void place()} onCompare={toCompare} compareReason={compareReason} />

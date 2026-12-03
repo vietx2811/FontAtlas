@@ -322,3 +322,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray .fa-tray-main > ul.fa-desk-cands { flex: 1 1 100%; min-height: 0; padding: 12px 4px 4px; }
 .fa-tray ul.fa-desk-cands > li { height: calc(100% - 10px); max-height: 168px; }
 .fa-tray .fa-tray-main > .fa-tech-more { flex: none; margin: 0 auto; }
+
+.fa-draft { box-sizing: border-box; flex: none; width: min(920px, 100% - 24px); margin: 2px auto; display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--radius-md); font-size: var(--text-xs); flex-wrap: wrap; }
+.fa-draft .fa-desk-place { margin-left: 0; }
+.fa-draft-why { color: var(--muted); }

@@ -23,19 +23,23 @@ function Slot({ api, row, text, size, testId, label, onEdit }: { api: Api; row: 
  * Xem trước MỌI vai của Combo (Heading, Body, Caption… đúng bộ vai đang có), mỗi vai bằng font của nó.
  * Vai chưa có font hiện ô trống. Bấm một vai = chọn vai đó (cột giữa chuyển sang gợi ý cho vai đó).
  */
-export function RolePreview({ api, combo, roles, role, selected, trial, headline, body, onSelect }: {
+export function RolePreview({ api, combo, roles, role, selected, trial, draft, headline, body, onSelect }: {
   api: Api; combo: ComboDto | undefined; roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** Có đang chọn một vai (không phải Combo). */ selected: boolean;
-  /** Font đang thử cho vai đang chọn (thay font hiện tại). */ trial: FaceRowDto | null; headline: string; body: string; onSelect(r: ComboRoleDto): void;
+  /** Font đang thử cho vai đang chọn (thay font hiện tại). */ trial: FaceRowDto | null; /** Nháp Smart Suggest đang xem: thay font trên trang, chưa lưu. */ draft?: ReadonlyArray<{ role: { name: string }; row: FaceRowDto }>; headline: string; body: string; onSelect(r: ComboRoleDto): void;
 }): React.JSX.Element {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const drag = useFaceDragStore(d => d.drag);
-  const firstHeading = roles.find(isHeadingLike);
-  const firstBody = roles.find(r => !isHeadingLike(r));
+  // Nháp có thể có vai combo chưa có: hiện thêm trên trang.
+  const extra = (draft ?? []).map(d => d.role.name).filter(n => !roles.some(r => (presetKey(r) ?? r).toLowerCase() === (presetKey(n) ?? n).toLowerCase()));
+  const shown = [...roles, ...extra];
+  const firstHeading = shown.find(isHeadingLike);
+  const firstBody = shown.find(r => !isHeadingLike(r));
   return (
     <div className="fa-prev" data-testid="desk-preview">
-      {roles.map(r => {
+      {shown.map(r => {
         const slot = combo?.slots.find(s => s.role === r);
-        const row = (r === role && trial) || (slot && !slot.missing ? slot.row : null);
+        const drafted = draft?.find(d => (presetKey(d.role.name) ?? d.role.name).toLowerCase() === (presetKey(r) ?? r).toLowerCase())?.row;
+        const row = drafted || (r === role && trial) || (slot && !slot.missing ? slot.row : null);
         const heading = isHeadingLike(r);
         const text = r === firstHeading || (heading && presetKey(r) !== 'quote') ? headline : presetKey(r) === 'numerals' ? '0123456789  1,234.56  €$₫%' : presetKey(r) === 'caption' || presetKey(r) === 'label' ? body.slice(0, 90) : body;
         const on = selected && r === role;

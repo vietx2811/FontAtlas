@@ -1388,21 +1388,14 @@
         {
           const snapDesk = () => ({ label: document.querySelector('[data-testid=combo-label]')?.textContent ?? '', filled: filled(), roles: roleNames().join('|') });
           const before = snapDesk();
-          const name = document.querySelector('[data-testid=combo-name]');
-          document.querySelector('[data-testid=desk-combo-suggest]')?.click(); // nút luôn thấy trên thanh Combo (không phải bấm vào ô tên)
-          await settle(150);
-          await log('desk-combo-scope-title', /Gợi ý cho: Combo|Suggestions for: Combo/.test(document.querySelector('[data-testid=cs-title]')?.textContent ?? ''), { title: document.querySelector('[data-testid=cs-title]')?.textContent });
-          name?.focus();
-          const pop = await wait(() => document.querySelector('[data-testid=combo-suggest]'), 8000);
-          if (name) setVal(name, 'Editorial');
-          await wait(() => document.querySelectorAll('[data-testid=cs-card]').length > 0 || document.querySelector('[data-testid=cs-empty], [data-testid=cs-error], [role=alert]'), 25000);
-          const cards = document.querySelectorAll('[data-testid=cs-card]').length;
-          const empty = !!document.querySelector('[data-testid=cs-empty]');
-          if (!pop) await log('combo-suggest-take-all', false, 'popover không mở');
-          else if (!cards) await log('combo-suggest-take-all', empty, { note: 'thư viện fixture chưa đủ để gợi ý combo (cs-empty)', empty });
+          document.querySelector('[data-testid=desk-combo-suggest]')?.click();
+          const bar = await wait(() => document.querySelector('[data-testid=draft-bar]'), 8000);
+          const save = await wait(() => document.querySelector('[data-testid=draft-save]:not([aria-disabled=true])'), 25000);
+          await log('desk-draft-opens', !!bar && !!document.querySelector('[data-testid=tray-tabs]'), { text: document.querySelector('[data-testid=draft-count]')?.textContent });
+          if (!save) await log('combo-suggest-take-all', !!bar, { note: 'thư viện fixture chưa đủ để gợi ý combo', text: document.querySelector('[data-testid=draft-count]')?.textContent });
           else {
-            document.querySelector('[data-testid=cs-take-all]')?.click();
-            const u = await wait(() => toastUndo('Editorial') ?? toastUndo('Combo'), 15000);
+            save.click();
+            const u = await wait(() => toastUndo('Combo'), 15000);
             await wait(() => { const s = snapDesk(); return s.label !== before.label || s.filled !== before.filled || s.roles !== before.roles; }, 15000);
             const after = snapDesk();
             await log('combo-suggest-take-all', !!u && (after.label !== before.label || after.filled !== before.filled || after.roles !== before.roles), { before, after, undo: !!u });
@@ -1411,7 +1404,7 @@
             const undone = snapDesk();
             await log('combo-suggest-undo', undone.label === before.label && undone.filled === before.filled, { before, undone });
           }
-          pressOn(document.querySelector('[data-testid=combo-name]') ?? desk, 'Escape');
+          document.querySelector('[data-testid=draft-discard]')?.click();
         }
         pressOn(deskEl() ?? desk, 'Escape');
         await wait(() => !deskEl(), 8000);
