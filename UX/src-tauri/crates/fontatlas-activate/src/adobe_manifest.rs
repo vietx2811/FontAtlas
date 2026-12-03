@@ -22,6 +22,12 @@ pub struct AdobeAppsOnlyStyle {
     pub family_has_installed: bool,
 }
 
+/// Khoá so khớp tên họ/kiểu giữa CoreText và file siêu dữ liệu: NFC, thường hoá, gộp khoảng trắng.
+pub fn adobe_key(s: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    s.nfc().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
 /// Đường dẫn file siêu dữ liệu của Creative Cloud trong thư mục người dùng `home`.
 pub fn adobe_manifest_path(home: &Path) -> PathBuf {
     home.join("Library/Application Support/Adobe/CoreSync/plugins/livetype/.c/entitlements.xml")
@@ -118,6 +124,12 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
                 if elements > MAX_ELEMENTS || (path.is_empty() && e.name().as_ref() != b"typekitSyncState") {
                     return None;
                 }
+                // `<familyName/>` rỗng vẫn là phần tử đầu: phần tử trùng tên sau đó bị bỏ qua
+                path.push(e.name().as_ref().to_vec());
+                if let Some(i) = field(&path) {
+                    face.seen[i] = true;
+                }
+                path.pop();
             }
             Event::End(_) => {
                 if path.len() == 3 && path[1] == b"fonts" && path[2] == b"font" {
@@ -125,7 +137,7 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
                     let named = !family.is_empty() && family.len() <= MAX_NAME && style.len() <= MAX_NAME;
                     match face.state.as_str() {
                         "OS" => {
-                            installed.insert(family.to_lowercase());
+                            installed.insert(adobe_key(&family));
                         }
                         // thiếu tên: bỏ riêng mục đó
                         "CC" if named => out.push(AdobeAppsOnlyStyle { family, style, family_has_installed: false }),
@@ -170,7 +182,7 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
         return None;
     }
     for s in &mut out {
-        s.family_has_installed = installed.contains(&s.family.to_lowercase());
+        s.family_has_installed = installed.contains(&adobe_key(&s.family));
     }
     out.sort();
     out.dedup();
@@ -224,6 +236,10 @@ mod tests {
         let one = "<font><properties><familyName>Fir\u{202E}st\u{200B}</familyName><familyName>Second</familyName>\
                    <variationName>Re&#7;gular</variationName><installState>CC</installState></properties></font>";
         assert_eq!(names(parse(&doc(one)).unwrap()), [pair("First", "Regular")]);
+        let empty_first = one.replace("<familyName>Fir", "<familyName/><familyName>Fir");
+        assert!(parse(&doc(&empty_first)).unwrap().is_empty(), "tên đầu rỗng → bỏ mục");
+        let mixed = parse(&doc(&[font("Cafe\u{301} Fake", "Regular", "OS"), font("CAF\u{c9}  fake", "Bold", "CC")].concat())).unwrap();
+        assert!(mixed.len() == 1 && mixed[0].family_has_installed, "NFD đã cài khớp NFC");
         let stray = doc(&font("A", "B", "CC")).replace("<state>ok</state>", "<state><font/></state><other><font></font></other>");
         assert_eq!(names(parse(&stray).unwrap()), [pair("A", "B")]);
     }

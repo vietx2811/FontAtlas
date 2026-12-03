@@ -28,7 +28,7 @@ pub use adobe::{find_on_adobe_url, list_adobe_fonts, is_adobe_managed, MANAGED_B
 pub use online::{
     activate_fetched, resolve_missing, LocalIndex, MissingFont, OnlineError, OnlineFace, OnlineFamily, OnlineResolution, OnlineSource, ResolveOptions,
 };
-pub use adobe_manifest::{adobe_manifest_path, read_adobe_apps_only, AdobeAppsOnlyStyle};
+pub use adobe_manifest::{adobe_key, adobe_manifest_path, read_adobe_apps_only, AdobeAppsOnlyStyle};
 pub use app_sets::{AppSetEvent, AppSetEventKind, AppSetTracker, DEFAULT_GRACE};
 pub use relocate::PENDING_KEY as RELOCATE_PENDING_KEY;
 pub use reconcile::{AutoDeactivated, ReconcileMode, OrphanReport, ReconcileReport};

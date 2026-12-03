@@ -188,12 +188,6 @@ struct AdobeData {
     apps_only: Vec<fontatlas_activate::AdobeAppsOnlyStyle>,
 }
 
-/// Khoá so khớp tên họ/kiểu giữa CoreText và file siêu dữ liệu: NFC, thường hoá, gộp khoảng trắng.
-pub(crate) fn adobe_key(s: &str) -> String {
-    use unicode_normalization::UnicodeNormalization;
-    s.nfc().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
-}
-
 #[derive(Default)]
 pub struct GfState {
     index: RwLock<Option<Arc<Index>>>,
@@ -1219,6 +1213,7 @@ pub fn adobe_state(state: &AppState) -> crate::dto::gf::AdobeStateDto {
 pub fn adobe_list(state: &AppState) -> Vec<AdobeFamilyDto> {
     // khoá chuẩn hoá → (tên hiển thị, kiểu đã cài, kiểu chỉ trong app Adobe); tên của bản đã cài được ưu tiên
     let mut map: std::collections::BTreeMap<String, (String, Vec<AdobeStyleDto>, Vec<String>)> = std::collections::BTreeMap::new();
+    use fontatlas_activate::adobe_key;
     let data = state.gf.adobe.read().unwrap_or_else(|e| e.into_inner());
     for f in &data.installed {
         let e = map.entry(adobe_key(&f.family)).or_insert_with(|| (f.family.clone(), Vec::new(), Vec::new()));

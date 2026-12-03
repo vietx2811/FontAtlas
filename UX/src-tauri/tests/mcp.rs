@@ -996,16 +996,24 @@ fn adobe_apps_only_families_are_names_only_listed_last_and_hidden_by_open_only()
         ("Zz Fake Cloud\u{202E}", "Regular", "CC"),
         ("Zz Fake Cloud\u{202E}", "Bold", "CC"),
         ("Playfair Display", "Black", "CC"),
+        ("zz fake  cloud", "bold", "CC"),
+        ("Zz Cafe\u{301} Fake", "Italic", "CC"),
+        ("zz caf\u{e9} fake", "italic", "CC"),
         ("Half Installed Fake", "Bold", "CC"),
         ("Half Installed Fake", "Regular", "OS"),
     ]);
     let mut m = Mcp::start(&lib.data, &lib.root);
     let only = m.ok("search_families", json!({ "source": ["adobe"] }));
-    assert_eq!(only["total"], 1, "{only}");
-    let item = &only["items"][0];
+    assert_eq!(only["total"], 2, "{only}");
+    let cafe = only["items"].as_array().unwrap().iter().find(|i| i["family"].as_str().unwrap().to_lowercase().contains("caf")).unwrap();
+    assert_eq!(cafe["styleCount"], 1, "NFC/NFD + hoa/thường: một thẻ, một kiểu: {only}");
+    assert_eq!(m.ok("search_families", json!({ "source": ["adobe"], "query": "CAF\u{c9}" }))["total"], 1);
+    let item = only["items"].as_array().unwrap().iter().find(|i| i["id"] == "adobe:zzfakecloud").unwrap();
     assert_eq!((item["family"].as_str(), item["availability"].as_str(), item["styleCount"].as_u64()), (Some("Zz Fake Cloud"), Some("adobe_apps_only"), Some(2)));
     assert!(!only.to_string().contains("\"ref\"") && !only.to_string().contains("CoreSync"), "{only}");
     assert_eq!(m.ok("search_families", json!({ "availability": ["adobe_apps_only"] }))["items"], only["items"]);
+    let item = &only["items"][1];
+    assert_eq!(item["id"], "adobe:zzfakecloud", "{only}");
     let local = m.ok("search_families", json!({ "source": ["library"], "limit": 50 }));
     let all = m.ok("search_families", json!({ "limit": 50 }));
     let n = all["total"].as_u64().unwrap() as usize;

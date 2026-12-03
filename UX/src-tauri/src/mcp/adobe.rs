@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use super::session::Ready;
 use super::tools::ToolError;
-use crate::services::gf::adobe_key;
+use fontatlas_activate::adobe_key;
 
 const SOURCE: &str = "adobe";
 const AVAILABILITY: &str = "adobe_apps_only";
@@ -63,19 +63,29 @@ fn families(r: &Ready, query: Option<&str>) -> Result<Vec<Value>, ToolError> {
         };
         Ok(read().map_err(fontatlas_store::StoreError::from)?.into_iter().flatten().map(|f| fontatlas_gfonts::index::norm(&adobe_key(&f))).collect())
     })?;
-    let needle = query.map(str::to_lowercase).unwrap_or_default();
-    let mut by_family: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let needle = query.map(adobe_key).unwrap_or_default();
+    // khoá chuẩn hoá → (tên hiển thị, khoá kiểu → tên kiểu): một họ một thẻ, kiểu không đếm đôi
+    let mut by_family: BTreeMap<String, (String, BTreeMap<String, String>)> = BTreeMap::new();
     for s in list {
-        if !s.family_has_installed && s.family.to_lowercase().contains(&needle) && !local.contains(&fontatlas_gfonts::index::norm(&adobe_key(&s.family))) {
-            by_family.entry(s.family).or_default().push(s.style);
+        let key = adobe_key(&s.family);
+        if !s.family_has_installed && key.contains(&needle) && !local.contains(&fontatlas_gfonts::index::norm(&key)) {
+            by_family.entry(key).or_insert_with(|| (s.family, BTreeMap::new())).1.entry(adobe_key(&s.style)).or_insert(s.style);
         }
     }
-    Ok(by_family
+    // id lấy từ `norm` (bỏ dấu câu): hai tên chỉ khác dấu câu cũng gộp, để id không trùng
+    let mut cards: BTreeMap<String, (String, BTreeMap<String, String>)> = BTreeMap::new();
+    for (key, (family, styles)) in by_family {
+        let card = cards.entry(fontatlas_gfonts::index::norm(&key)).or_insert_with(|| (family, BTreeMap::new()));
+        for (k, v) in styles {
+            card.1.entry(k).or_insert(v);
+        }
+    }
+    Ok(cards
         .into_iter()
-        .map(|(family, styles)| {
-            let styles: Vec<Value> = styles.into_iter().map(|name| json!({ "name": name, "availability": AVAILABILITY })).collect();
+        .map(|(id, (family, styles))| {
+            let styles: Vec<Value> = styles.into_values().map(|name| json!({ "name": name, "availability": AVAILABILITY })).collect();
             json!({
-                "id": format!("{SOURCE}:{}", fontatlas_gfonts::index::norm(&family)),
+                "id": format!("{SOURCE}:{id}"),
                 "source": SOURCE,
                 "family": family,
                 "availability": AVAILABILITY,
