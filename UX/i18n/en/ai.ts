@@ -58,7 +58,7 @@ export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.act.toast.skipped': '{n} skipped', 'ai.act.toast.failed': '{n} failed',
   'ai.act.undo': 'Undo', 'ai.act.undo.done': 'This one was already undone.', 'ai.act.undo.fail': 'Could not undo.',
   'ai.act.log': 'Log (30 days)', 'ai.act.log.tip': 'Only counts, time and AI app are kept. No font names or file paths.',
-  'ai.act.log.clear': 'Clear log', 'ai.act.log.empty': 'AI has not activated or deactivated any fonts yet.', 'ai.act.log.more': 'Show more ({n})',
+  'ai.act.log.clear': 'Clear AI logs…', 'ai.act.log.clear.title': 'Clear the AI logs?', 'ai.act.log.clear.body': 'This clears BOTH the log of AI activating/deactivating fonts and the log of font paths/files sent to AI. Entries from the last hour are kept so rate limits stay correct. It cannot be undone: cleared entries no longer have an Undo button.', 'ai.act.log.clear.ok': 'Clear logs', 'ai.act.log.empty': 'AI has not activated or deactivated any fonts yet.', 'ai.act.log.more': 'Show more ({n})',
   'ai.act.log.loadFail': 'Could not read the log.', 'ai.act.log.clearFail': 'Could not clear the log.',
   'ai.act.col.time': 'Time', 'ai.act.col.app': 'AI app', 'ai.act.col.action': 'Action', 'ai.act.col.count': 'Fonts', 'ai.act.col.result': 'Result',
   'ai.act.on': 'Activate', 'ai.act.off': 'Deactivate', 'ai.act.ok': 'Succeeded', 'ai.act.undone': 'Undone',

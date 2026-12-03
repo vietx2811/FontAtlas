@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CmdError, type Api, type SettingsDto } from '../../api';
 import { aiActivateOn, type AiLogEntry, type AiSkipCode } from '../../api/aiActivation';
 import { formatDate, formatNumber, hasKey, t } from '../../i18n';
+import { Modal } from '../Modal';
 import { NoteMark } from '../ui/noteMark';
 import { undoErrorKey } from './AiActivationToasts';
 
@@ -10,6 +11,9 @@ const when = (sec: number): string => formatDate(sec * 1000, { dateStyle: 'mediu
 const skipText = (c: AiSkipCode | string): string => (hasKey(`ai.skip.${c}`) ? t(`ai.skip.${c}` as 'ai.skip.rate_limited') : c);
 
 /** Settings → Kết nối AI: công tắc "Cho AI bật/tắt font" (mặc định bật) + Nhật ký 30 ngày (chỉ số lượng, không tên font, không đường dẫn). */
+/** Báo cho bảng nhật ký gửi (AiShareFiles) nạp lại sau khi xoá nhật ký. */
+export const AI_LOG_CLEARED = 'fa-ai-log-cleared';
+
 export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; patch(p: Partial<SettingsDto>): Promise<void> }): React.JSX.Element {
   const on = aiActivateOn(s);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -17,6 +21,7 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
   const [total, setTotal] = useState(0);
   const [unsupported, setUnsupported] = useState(false);
   const [busy, setBusy] = useState<number | 'clear' | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -54,8 +59,8 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
   };
   const clear = async () => {
     if (busy !== null) return;
-    setBusy('clear'); setErr(null);
-    try { await api.clearAiLog(); setRows([]); setTotal(0); } catch { if (alive.current) setErr('ai.act.log.clearFail'); } finally { if (alive.current) setBusy(null); }
+    setConfirmClear(false); setBusy('clear'); setErr(null);
+    try { await api.clearAiLog(); await load(); window.dispatchEvent(new Event(AI_LOG_CLEARED)); } catch { if (alive.current) setErr('ai.act.log.clearFail'); } finally { if (alive.current) setBusy(null); }
   };
 
   return (
@@ -71,7 +76,7 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
           <div className="fa-set-bar">
             <b>{t('ai.act.log')}</b>
             <NoteMark inline kind="info" text={t('ai.act.log.tip')} />
-            <button type="button" data-testid="ai-log-clear" aria-disabled={!rows?.length || busy !== null || undefined} onClick={() => { if (rows?.length) void clear(); }}>{t('ai.act.log.clear')}</button>
+            <button type="button" data-testid="ai-log-clear" aria-disabled={!rows?.length || busy !== null || undefined} onClick={() => { if (rows?.length && busy === null) setConfirmClear(true); }}>{t('ai.act.log.clear')}</button>
           </div>
           {err && <p className="fa-ai-warn" role="alert" data-testid="ai-log-error">{t(err as ReturnType<typeof undoErrorKey>)}</p>}
           {rows && rows.length === 0 && <p className="fa-set-note" data-testid="ai-log-empty">{t('ai.act.log.empty')}</p>}
@@ -98,6 +103,15 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
           )}
           {rows && rows.length < total && <button type="button" data-testid="ai-log-more" onClick={() => void load(rows.length)}>{t('ai.act.log.more', { n: total - rows.length })}</button>}
         </div>
+      )}
+      {confirmClear && (
+        <Modal title={t('ai.act.log.clear.title')} onClose={() => setConfirmClear(false)} className="fa-ai-modal">
+          <p data-testid="ai-log-clear-note">{t('ai.act.log.clear.body')}</p>
+          <div className="fa-modal-actions">
+            <button type="button" data-testid="ai-log-clear-cancel" onClick={() => setConfirmClear(false)}>{t('ai.cancel')}</button>
+            <button type="button" className="primary danger" data-testid="ai-log-clear-confirm" onClick={() => void clear()}>{t('ai.act.log.clear.ok')}</button>
+          </div>
+        </Modal>
       )}
     </fieldset>
   );

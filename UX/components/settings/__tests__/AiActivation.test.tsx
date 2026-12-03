@@ -80,6 +80,12 @@ describe('AI bật/tắt font — nhật ký', () => {
     fireEvent.click(screen.getAllByTestId('ai-log-undo')[0]);
     await waitFor(() => expect(screen.getAllByTestId('ai-log-undo')).toHaveLength(1));
     fireEvent.click(screen.getByTestId('ai-log-clear'));
+    expect((await screen.findByTestId('ai-log-clear-note')).textContent).toMatch(/CẢ nhật ký/);
+    fireEvent.click(screen.getByTestId('ai-log-clear-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('ai-log-clear-note')).toBeNull());
+    expect(screen.getAllByTestId('ai-log-row')).toHaveLength(3); // Huỷ: giữ nguyên
+    fireEvent.click(screen.getByTestId('ai-log-clear'));
+    fireEvent.click(await screen.findByTestId('ai-log-clear-confirm'));
     await screen.findByTestId('ai-log-empty');
     expect(screen.queryAllByTestId('ai-log-row')).toHaveLength(0);
   });

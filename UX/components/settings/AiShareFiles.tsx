@@ -3,6 +3,7 @@ import { CmdError, type Api, type SettingsDto } from '../../api';
 import type { AiShareEntry } from '../../api/aiActivation';
 import { formatDate, formatNumber, hasKey, t } from '../../i18n';
 import { Modal } from '../Modal';
+import { AI_LOG_CLEARED } from './AiActivationLog';
 import { NoteMark } from '../ui/noteMark';
 
 /** Đã đọc cảnh báo giấy phép khi bật gửi đường dẫn/file cho AI (một lần cho cả hai công tắc). */
@@ -28,6 +29,7 @@ export function AiShareFiles({ api, s, patch }: { api: Api; s: SettingsDto; patc
     catch (e) { if (alive.current && e instanceof CmdError && e.code === 'unsupported') setUnsupported(true); }
   }, [api]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const f = () => void load(); window.addEventListener(AI_LOG_CLEARED, f); return () => window.removeEventListener(AI_LOG_CLEARED, f); }, [load]);
 
   const save = (field: Field, on: boolean) => { setSaveFailed(false); patch({ [field]: on }).then(() => load()).catch(() => { if (alive.current) setSaveFailed(true); }); };
   const click = async (field: Field) => {

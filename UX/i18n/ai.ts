@@ -57,7 +57,7 @@ export const AI_I18N = {
   'ai.act.toast.skipped': 'bỏ qua {n}', 'ai.act.toast.failed': 'lỗi {n}',
   'ai.act.undo': 'Hoàn tác', 'ai.act.undo.done': 'Lần này đã được hoàn tác.', 'ai.act.undo.fail': 'Không hoàn tác được.',
   'ai.act.log': 'Nhật ký (30 ngày)', 'ai.act.log.tip': 'Chỉ lưu số lượng, thời gian và app AI. Không lưu tên font hay đường dẫn.',
-  'ai.act.log.clear': 'Xoá nhật ký', 'ai.act.log.empty': 'Chưa có lần nào AI bật/tắt font.', 'ai.act.log.more': 'Xem thêm ({n})',
+  'ai.act.log.clear': 'Xoá nhật ký AI…', 'ai.act.log.clear.title': 'Xoá nhật ký AI?', 'ai.act.log.clear.body': 'Xoá CẢ nhật ký AI bật/tắt font và nhật ký gửi đường dẫn/file font. Các dòng trong 1 giờ gần nhất được giữ lại để đảm bảo hạn mức. Không hoàn tác được: nhật ký đã xoá không còn nút Hoàn tác.', 'ai.act.log.clear.ok': 'Xoá nhật ký', 'ai.act.log.empty': 'Chưa có lần nào AI bật/tắt font.', 'ai.act.log.more': 'Xem thêm ({n})',
   'ai.act.log.loadFail': 'Không đọc được nhật ký.', 'ai.act.log.clearFail': 'Không xoá được nhật ký.',
   'ai.act.col.time': 'Thời gian', 'ai.act.col.app': 'App AI', 'ai.act.col.action': 'Hành động', 'ai.act.col.count': 'Font', 'ai.act.col.result': 'Kết quả',
   'ai.act.on': 'Bật', 'ai.act.off': 'Tắt', 'ai.act.ok': 'Thành công', 'ai.act.undone': 'Đã hoàn tác',
