@@ -1,0 +1,37 @@
+/* Thẻ family (mock A2): đầu = tên + số style; thân = preview; chân = tag. Tên/nhãn dùng font giao diện. */
+.fa-fam { position: relative; display: flex; flex-direction: column; height: 178px; box-sizing: border-box; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); user-select: none; -webkit-user-select: none; transition: border-color .15s; }
+.fa-fam:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.fa-fam:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fa-fam-head { padding: 11px 70px 0 14px; min-width: 0; }
+.fa-fam[data-review] .fa-fam-head { padding-left: 20px; }
+.fa-fam .fa-fam-review { position: absolute; top: 3px; left: 3px; }
+.fa-fam-name { display: flex; align-items: center; gap: 8px; font: 600 13px/1.25 var(--font-ui); white-space: nowrap; }
+.fa-fam-name b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.fa-fam-count { flex: none; display: inline-flex; align-items: center; gap: 3px; font-weight: 500; font-size: var(--text-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.fa-fam-count svg { width: 12px; height: 12px; }
+.fa-fam-style { height: 15px; font: 500 var(--text-2xs)/15px var(--font-ui); color: var(--muted); white-space: nowrap; overflow: hidden; }
+.fa-fam-icons { position: absolute; top: 8px; right: 8px; display: flex; gap: 2px; }
+.fa-fam-icons button { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); opacity: 0; }
+.fa-fam-icons svg { width: 15px; height: 15px; }
+.fa-fam:hover .fa-fam-icons button, .fa-fam:focus-within .fa-fam-icons button { opacity: 1; }
+.fa-fam-icons button:hover { background: var(--accent-soft); color: var(--foreground); }
+.fa-fam-icons button[aria-pressed="true"] { opacity: .65; color: var(--accent); }
+.fa-fam-preview { flex: 1; min-height: 0; display: flex; align-items: center; padding: 0 14px; overflow: hidden; white-space: nowrap; font-size: 42px; line-height: 1.15; }
+.fa-fam-err { font: 12px var(--font-ui); color: var(--muted); white-space: normal; }
+.fa-fam-ticks { position: absolute; left: 14px; right: 14px; bottom: 32px; height: 8px; display: flex; align-items: flex-end; gap: 1px; opacity: 0; pointer-events: none; }
+.fa-fam-ticks i { flex: 1; height: 2px; border-radius: 2px; background: var(--border); }
+.fa-fam-ticks i[data-on] { height: 7px; background: var(--accent); }
+.fa-fam:hover .fa-fam-ticks, .fa-fam:focus-within .fa-fam-ticks { opacity: 1; }
+.fa-fam-step { position: absolute; bottom: 42px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); opacity: 0; pointer-events: none; }
+.fa-fam-step.prev { left: 4px; }
+.fa-fam-step.next { right: 4px; }
+.fa-fam:focus-within .fa-fam-step { opacity: 1; pointer-events: auto; }
+.fa-fam-foot { flex: none; height: 32px; display: flex; align-items: center; gap: 5px; padding: 0 12px 4px 14px; min-width: 0; font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); }
+.fa-fam-tag, .fa-fam-more { padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; max-width: 96px; overflow: hidden; text-overflow: ellipsis; font: inherit; color: inherit; background: none; }
+.fa-fam-tag[data-hot] { border-color: var(--accent); color: var(--foreground); }
+.fa-fam-more { border-style: dashed; }
+.fa-fam-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.fa-fam-badge { font-weight: 600; padding: 2px 5px; border: 1px solid var(--border); border-radius: 5px; }
+.fa-fam-vi { text-decoration: line-through; }
+.fa-fam-pop { position: absolute; left: 8px; right: 8px; bottom: 34px; max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .fa-fam { transition: none; } .fa-fam:hover .fa-fam-step { opacity: 1; pointer-events: auto; } }

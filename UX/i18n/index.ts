@@ -9,6 +9,7 @@ import { ONBOARDING_I18N } from './onboarding';
 import { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4 } from './filter';
 import { DESK_I18N } from './desk';
 import { VIEW_I18N } from './view';
+import { FAMILY_I18N } from './familyCard';
 import { DUP_I18N } from './dup';
 import { AUTO_I18N } from './auto';
 import { AI_I18N } from './ai';
@@ -104,6 +105,7 @@ export const vi = {
   ...FILTER_I18N_4,
   ...DESK_I18N,
   ...VIEW_I18N,
+  ...FAMILY_I18N,
   ...ERR_I18N,
   ...SETTINGS_I18N,
   ...DETAIL_I18N,
