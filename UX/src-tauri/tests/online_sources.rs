@@ -918,3 +918,63 @@ fn a_dead_primary_source_is_covered_by_the_fallback_and_files_stay_verified() {
     assert_eq!(wait(&rx).unwrap_err().code(), "sha_mismatch");
     assert!(!st.dirs.data.join("Library/Chonburi").exists());
 }
+
+#[test]
+fn family_cards_unify_catalogue_and_library_with_marks_inherited_on_download() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::dto::library::FaceQueryDto;
+    use app_lib::services::{family_cards as fc, library};
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+
+    let page = fc::query_families(st, &FamilyQueryDto::default()).unwrap();
+    assert_eq!((page.total, page.items.len(), page.excluded_unmeasured), (2, 2, 0));
+    let c = &page.items[0];
+    assert_eq!((c.family.as_str(), c.key.source, c.availability, c.measured, c.category.as_deref(), c.class.clone(), c.vi), ("Chonburi", FamilySourceDto::Google, FamilyAvailabilityDto::NotDownloaded, false, Some("display"), None, FamilyViDto::Full));
+    assert_eq!((c.style_count, c.styles.len(), c.license.as_str(), c.license_review), (1, 1, "OFL", false));
+
+    // yêu thích + tag cho họ CHƯA tải
+    let key = FamilyKeyDto { source: FamilySourceDto::Google, family: "Chonburi".into() };
+    let tag = library::create_tag(st, "dành cho poster").unwrap();
+    fc::set_family_favorite(st, &key, true).unwrap();
+    fc::tag_families(st, tag.id, std::slice::from_ref(&key), true).unwrap();
+    let c = fc::get_family_card(st, &key).unwrap();
+    assert!(c.is_favorite && c.tag_ids == vec![tag.id]);
+    let fav = fc::query_families(st, &FamilyQueryDto { favorites_only: true, ..Default::default() }).unwrap();
+    assert_eq!((fav.total, fav.items[0].family.as_str()), (1, "Chonburi"));
+
+    // facet: nguồn đếm đủ; class cần đo, cả hai họ chưa đo
+    let fx_ = fc::facets_families(st, &FamilyQueryDto::default()).unwrap();
+    let get = |id: &str| fx_.facets.iter().find(|x| x.id == id).unwrap();
+    assert_eq!(get("source").values.iter().map(|v| (v.value.as_str(), v.count)).collect::<Vec<_>>(), vec![("google", 2)]);
+    assert!(get("class").needs_measure && get("class").values.is_empty() && get("class").unmeasured == 2);
+    assert_eq!(get("category").values[0].count, 2);
+
+    // bộ lọc đo loại họ chưa tải và đếm chúng
+    let m = FamilyQueryDto { measured: Some(FaceQueryDto { classes: vec!["display".into()], ..Default::default() }), ..Default::default() };
+    let r = fc::query_families(st, &m).unwrap();
+    assert_eq!((r.total, r.excluded_unmeasured), (0, 2));
+
+    // tải xong: thẻ thành Downloaded, face thật, yêu thích + tag thừa hưởng xuống face
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    let keys = wait(&rx).unwrap();
+    let c = fc::get_family_card(st, &key).unwrap();
+    assert_eq!(c.availability, FamilyAvailabilityDto::Downloaded);
+    assert!(c.styles[0].face.is_some() && c.is_favorite && c.tag_ids == vec![tag.id]);
+    let favs = library::query_faces(st, &FaceQueryDto { favorites_only: true, ..Default::default() }).unwrap();
+    assert_eq!(favs.total as usize, keys.len());
+    let face = app_lib::dto::library::FaceKeyDto::from(&keys[0]);
+    assert_eq!(library::tags_of(st, &face).unwrap().len(), 1);
+    // họ đã tải chỉ hiện MỘT lần (không còn bản Library trùng)
+    let all = fc::query_families(st, &FamilyQueryDto { text: Some("chonburi".into()), ..Default::default() }).unwrap();
+    assert_eq!(all.total, 1);
+
+    // bỏ yêu thích/tag theo họ áp xuống face
+    fc::set_family_favorite(st, &key, false).unwrap();
+    fc::tag_families(st, tag.id, std::slice::from_ref(&key), false).unwrap();
+    let c = fc::get_family_card(st, &key).unwrap();
+    assert!(!c.is_favorite && c.tag_ids.is_empty());
+    assert_eq!(library::tags_of(st, &face).unwrap().len(), 0);
+}

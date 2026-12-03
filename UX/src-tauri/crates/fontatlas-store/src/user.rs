@@ -382,4 +382,62 @@ impl Store {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)
     }
+
+    // ---------- yêu thích / tag theo HỌ (family_key đã chuẩn hoá bởi lớp gọi) ----------
+
+    pub fn set_family_favorite(&mut self, source: &str, family_key: &str, on: bool) -> Result<(), StoreError> {
+        if on {
+            self.conn.execute("INSERT OR IGNORE INTO u.family_favorites(source,family_key,created_at) VALUES (?1,?2,?3)", params![source, family_key, now_ms()])?;
+        } else {
+            self.conn.execute("DELETE FROM u.family_favorites WHERE source=?1 AND family_key=?2", params![source, family_key])?;
+        }
+        Ok(())
+    }
+
+    /// Họ yêu thích của một nguồn (family_key).
+    pub fn family_favorites(&self, source: &str) -> Result<std::collections::HashSet<String>, StoreError> {
+        let mut st = self.conn.prepare("SELECT family_key FROM u.family_favorites WHERE source=?1")?;
+        let v = st.query_map([source], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    pub fn tag_families(&mut self, tag_id: i64, source: &str, family_keys: &[String]) -> Result<usize, StoreError> {
+        let now = now_ms();
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let mut n = 0;
+        for k in family_keys {
+            n += tx.execute("INSERT OR IGNORE INTO u.family_tags(tag_id,source,family_key,added_at) VALUES (?1,?2,?3,?4)", params![tag_id, source, k, now])?;
+        }
+        tx.commit()?;
+        Ok(n)
+    }
+
+    pub fn untag_families(&mut self, tag_id: i64, source: &str, family_keys: &[String]) -> Result<usize, StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let mut n = 0;
+        for k in family_keys {
+            n += tx.execute("DELETE FROM u.family_tags WHERE tag_id=?1 AND source=?2 AND family_key=?3", params![tag_id, source, k])?;
+        }
+        tx.commit()?;
+        Ok(n)
+    }
+
+    /// (family_key, tag_id) của một nguồn.
+    pub fn family_tag_pairs(&self, source: &str) -> Result<Vec<(String, i64)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT family_key, tag_id FROM u.family_tags WHERE source=?1")?;
+        let v = st.query_map([source], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(v)
+    }
+
+    /// Mọi (face, tag_id): để dựng tag theo họ cho thẻ family mà không hỏi từng face.
+    pub fn face_tag_pairs(&self) -> Result<Vec<(FaceKey, i64)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT hash, face_index, tag_id FROM u.face_tags")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?, r.get::<_, i64>(2)?)))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (h, i, t) = r?;
+            out.push((FaceKey { hash: hash_from_blob(h)?, face_index: i }, t));
+        }
+        Ok(out)
+    }
 }

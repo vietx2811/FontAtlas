@@ -21,7 +21,12 @@ class: string | null, designers: Array<string>,
 /**
  * Phân loại giấy phép của ta cho họ Library (OFL/commercial/…); danh mục (OFL | Apache | UFL) với họ Google.
  */
-license: string, axes: Array<CardAxisDto>, subsets: Array<string>, vi: FamilyViDto, 
+license: string, 
+/**
+ * "Cần xem lại giấy phép" theo chuẩn của backend (Library: license_class không phải mở/miễn phí cho thương mại hoặc không rõ;
+ * Google: luôn `false` với OFL/Apache/UFL). Giao diện dùng cờ này, không tự suy từ chuỗi.
+ */
+licenseReview: boolean, axes: Array<CardAxisDto>, subsets: Array<string>, vi: FamilyViDto, 
 /**
  * Số ký tự tiếng Việt thiếu (tối đa trên các style); `null` khi chưa đo.
  */

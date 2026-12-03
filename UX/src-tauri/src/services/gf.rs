@@ -375,7 +375,7 @@ fn refresh_err(e: RefreshError) -> GfError {
 type Installed = HashMap<String, (PathBuf, Provenance)>;
 
 /// Họ đã tải (đọc `provenance.json` từng thư mục con của thư mục quản lý), khoá theo tên đã chuẩn hoá.
-fn installed(state: &AppState) -> Installed {
+pub(crate) fn installed(state: &AppState) -> Installed {
     installed_in(&managed_dir(state))
 }
 
@@ -396,7 +396,7 @@ pub(crate) fn installed_in(dir: &Path) -> Installed {
 }
 
 /// Bản đã tải cũ hơn danh mục: file nào của họ đổi sha256 (hoặc mất) so với danh mục hiện tại.
-fn outdated(fam: &Family, p: &Provenance) -> bool {
+pub(crate) fn outdated(fam: &Family, p: &Provenance) -> bool {
     fam.files.iter().chain(fam.license_file.iter()).any(|e| {
         let name = e.path.rsplit('/').next().unwrap_or_default();
         p.files.iter().find(|f| f.name == name).is_none_or(|f| !f.sha256.eq_ignore_ascii_case(&e.sha256))
@@ -460,7 +460,7 @@ fn local_face_in(state: &AppState, ps: &str, managed: &[i64]) -> Option<FaceKey>
 }
 
 /// Face của họ đã có ở nguồn KHÁC GoogleFonts, khớp PostScript name từng style.
-fn local_faces_for(state: &AppState, fam: &Family) -> Vec<GfLocalFaceDto> {
+pub(crate) fn local_faces_for(state: &AppState, fam: &Family) -> Vec<GfLocalFaceDto> {
     let managed: Vec<i64> = state.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::GoogleFonts).map(|s| s.id).collect())).unwrap_or_default();
     fam.styles
         .iter()
@@ -469,11 +469,11 @@ fn local_faces_for(state: &AppState, fam: &Family) -> Vec<GfLocalFaceDto> {
         .collect()
 }
 
-fn category_name(raw: &str) -> String {
+pub(crate) fn category_name(raw: &str) -> String {
     raw.to_lowercase().replace('_', "-")
 }
 
-fn license_name(raw: &str) -> String {
+pub(crate) fn license_name(raw: &str) -> String {
     match raw {
         "APACHE2" => "Apache".into(),
         other => other.to_string(),
@@ -734,6 +734,7 @@ fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &
             if activate.load(Ordering::SeqCst) {
                 activate_keys(state, &keys);
             }
+            crate::services::family_cards::inherit_marks(state, &fam.family, &keys);
             return Ok(keys);
         }
     } else if opts.update {
@@ -754,6 +755,7 @@ fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &
     if activate.load(Ordering::SeqCst) || was_active {
         activate_keys(state, &keys);
     }
+    crate::services::family_cards::inherit_marks(state, &fam.family, &keys);
     Ok(keys)
 }
 
@@ -792,7 +794,7 @@ fn replace_installed(state: &Arc<AppState>, managed: &Path, target: &Path, stage
 }
 
 /// Face của bản đã tải, theo `provenance.json` (thư mục có thể chứa cả file của người dùng: chỉ file Google ghi trong provenance tính).
-fn old_faces(state: &AppState, dir: &Path) -> Vec<FaceKey> {
+pub(crate) fn old_faces(state: &AppState, dir: &Path) -> Vec<FaceKey> {
     let Some(p) = install::read_provenance(dir) else { return Vec::new() };
     let files: Vec<String> = prov_font_paths(dir, &p).into_iter().map(|p| p.to_string_lossy().into_owned()).collect();
     let mut keys: Vec<FaceKey> = Vec::new();
@@ -1349,6 +1351,32 @@ fn do_folder_change(state: &Arc<AppState>, old: &Path, new: &Path, move_existing
     // bật lại: hash không đổi nên khoá cũ vẫn đúng, nay trỏ về đường mới
     reactivate_all(&reactivate);
     Ok(())
+}
+
+/// Tải (vào cache xem trước, không cài) file font của MỘT style và trả `<sha256>_0.font`. Họ Variable: nhiều style dùng chung một file.
+pub(crate) fn preview_file(state: &AppState, fam: &Family, file_path: &str) -> Result<String, GfError> {
+    if !enabled(state) {
+        return Err(GfError::Disabled);
+    }
+    let ix = index(state).ok_or(GfError::NotInCatalog)?;
+    let entry = fam.files.iter().find(|f| f.path == file_path).cloned().ok_or(GfError::NotInCatalog)?;
+    let net = state.gf.net().clone();
+    let dir = preview_dir(state);
+    let commit = ix.catalog.repo_commit.clone();
+    let _gate = state.gf.preview_gate.lock().unwrap_or_else(|e| e.into_inner());
+    let sha = entry.sha256.to_lowercase();
+    let r = run_async(async { Ok::<_, GfError>(gfpreview::fetch_many(&fetcher_for(&net)?, &commit, vec![entry], &dir).await) })??;
+    gfpreview::prune(&dir, gfpreview::MAX_CACHE_BYTES);
+    match r.into_iter().next() {
+        Some(Ok(_)) => Ok(format!("{sha}_0.font")),
+        _ => Ok(String::new()),
+    }
+}
+
+/// Chỉ cho test/bench: đặt danh mục trong bộ nhớ (không qua mạng/cache).
+#[doc(hidden)]
+pub fn set_catalog_for_test(state: &AppState, cat: fontatlas_gfonts::catalog::Catalog) {
+    *state.gf.index.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(Index::new(cat)));
 }
 
 #[cfg(test)]

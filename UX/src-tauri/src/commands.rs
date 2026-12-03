@@ -16,6 +16,7 @@ use crate::services::library_adopt::{AdoptPreviewDto, AdoptResultDto};
 use crate::dto::analysis::*;
 use crate::dto::cases::*;
 use crate::dto::dup_resolve::*;
+use crate::dto::family_cards::*;
 use crate::dto::events::{ActivationEvent, BootEvent, EmbedEvent, ModelEvent, ScanEvent};
 use crate::dto::tasks::{TaskEvent, TaskListDto};
 use crate::dto::langs::*;
@@ -32,7 +33,7 @@ use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeFamilyDto, GfCatalogStatu
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
     ai_connect, gf, online,
-    app_sets,
+    app_sets, family_cards,
     activation, analysis, auto, backup, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_adopt, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
@@ -254,6 +255,15 @@ macro_rules! command_list {
             async ai_connect_apply(token: String) -> Result<AiApplyDto, CmdError>;
             async gf_catalog_status() -> Result<GfCatalogStatusDto, CmdError>;
             async gf_catalog_refresh(force: bool) -> Result<GfCatalogStatusDto, CmdError>;
+            async query_families(query: FamilyQueryDto) -> Result<FamilyPageDto, CmdError>;
+            async facets_families(query: FamilyQueryDto) -> Result<FamilyFacetsDto, CmdError>;
+            async get_family_card(key: FamilyKeyDto) -> Result<FamilyCardDto, CmdError>;
+            async set_family_favorite(key: FamilyKeyDto, on: bool) -> Result<(), CmdError>;
+            async tag_families(req: FamilyTagReqDto) -> Result<(), CmdError>;
+            async untag_families(req: FamilyTagReqDto) -> Result<(), CmdError>;
+            async activate_family(key: FamilyKeyDto) -> Result<FamilyActivationDto, CmdError>;
+            async deactivate_family(key: FamilyKeyDto) -> Result<FamilyActivationDto, CmdError>;
+            async preview_family_style(key: FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError>;
             async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
             async gf_family_detail(family: String) -> Result<GfDetailDto, CmdError>;
             async gf_preview_fetch(families: Vec<String>) -> Result<Vec<GfPreviewDto>, CmdError>;
@@ -458,6 +468,15 @@ cmd!(auto_forget_key() -> AutoStatusDto => |s| auto::forget_key(s));
 cmd!(auto_probe() -> AutoStatusDto => |s| auto::probe(s));
 cmd!(gf_catalog_status() -> GfCatalogStatusDto => |s| Ok(gf::catalog_status(s)));
 cmd!(gf_catalog_refresh(force: bool) -> GfCatalogStatusDto => |s| gf::catalog_refresh(s, force).map_err(CmdError::from));
+cmd!(query_families(query: FamilyQueryDto) -> FamilyPageDto => |s| family_cards::query_families(s, &query));
+cmd!(facets_families(query: FamilyQueryDto) -> FamilyFacetsDto => |s| family_cards::facets_families(s, &query));
+cmd!(get_family_card(key: FamilyKeyDto) -> FamilyCardDto => |s| family_cards::get_family_card(s, &key));
+cmd!(set_family_favorite(key: FamilyKeyDto, on: bool) -> () => |s| family_cards::set_family_favorite(s, &key, on));
+cmd!(tag_families(req: FamilyTagReqDto) -> () => |s| family_cards::tag_families(s, req.tag_id, &req.keys, true));
+cmd!(untag_families(req: FamilyTagReqDto) -> () => |s| family_cards::tag_families(s, req.tag_id, &req.keys, false));
+cmd!(activate_family(key: FamilyKeyDto) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, true));
+cmd!(deactivate_family(key: FamilyKeyDto) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, false));
+cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32) -> FamilyStylePreviewDto => |s| family_cards::preview_family_style(s, &key, style_index));
 cmd!(gf_catalog_search(query: GfSearchDto) -> GfSearchPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
 cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
 cmd!(gf_preview_fetch(families: Vec<String>) -> Vec<GfPreviewDto> => |s| gf::preview_fetch(s, &families).map_err(CmdError::from));

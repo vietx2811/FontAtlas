@@ -1,0 +1,675 @@
+//! Thẻ family dùng chung cho Library và Online Sources: MỘT danh sách thẻ, MỘT truy vấn/facet (xem `dto::family_cards`).
+//! Nguồn dữ liệu: face trong Library (store) + danh mục Google Fonts (cache, không mạng). Họ Google đã tải CHỈ hiện một lần
+//! (thẻ `google`, có face thật); họ Library là mọi face còn lại. Họ chưa tải không có số đo (`measured = false`, `class = null`).
+//! Yêu thích/tag theo họ: họ Library áp cho mọi face của họ; họ Google/Adobe lưu theo khoá họ (`family_favorites`/`family_tags`)
+//! và face của họ thừa hưởng khi được tải (`inherit_marks`).
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use fontatlas_gfonts::index::norm;
+use fontatlas_store::FaceKey;
+
+use crate::dto::family_cards::*;
+use crate::dto::library::{FaceKeyDto, FaceQueryDto, FaceRowDto};
+use crate::error::CmdError;
+use crate::services::{gf, library};
+use crate::state::AppState;
+
+const MAX_PAGE: u32 = 500;
+const STYLES_IN_CARD: usize = 64;
+
+fn src_str(s: FamilySourceDto) -> &'static str {
+    match s {
+        FamilySourceDto::Library => "library",
+        FamilySourceDto::Google => "google",
+        FamilySourceDto::Adobe => "adobe",
+    }
+}
+
+fn lower(s: &str) -> String {
+    s.trim().to_lowercase()
+}
+
+/// Mọi hàng face không thiếu của Library, theo trang 1000.
+fn all_rows(state: &AppState) -> Result<Vec<FaceRowDto>, CmdError> {
+    let mut out = Vec::new();
+    let mut offset = 0u32;
+    loop {
+        let q = FaceQueryDto { offset, limit: 1000, ..Default::default() };
+        let page = library::query_faces(state, &q)?;
+        let n = page.items.len() as u32;
+        out.extend(page.items);
+        offset += n;
+        if n == 0 || offset as u64 >= page.total {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+fn active_set(state: &AppState) -> HashSet<Vec<u8>> {
+    state
+        .with_store(|s| {
+            let mut st = s.conn().prepare("SELECT hash FROM u.activation_state WHERE state = 'active'").map_err(fontatlas_store::StoreError::from)?;
+            let v = st.query_map([], |r| r.get::<_, Vec<u8>>(0)).map_err(fontatlas_store::StoreError::from)?.filter_map(Result::ok).collect();
+            Ok(v)
+        })
+        .unwrap_or_default()
+}
+
+fn key_of(r: &FaceRowDto) -> Option<FaceKey> {
+    FaceKey::from_hex(&r.hash_hex, r.face_index).ok()
+}
+
+fn vi_of(rows: &[&FaceRowDto]) -> (FamilyViDto, Option<u32>) {
+    let full = rows.iter().filter(|r| r.vi_status == "full").count();
+    let part = rows.iter().filter(|r| r.vi_status == "precomposed_only" || r.vi_status == "marks_only").count();
+    let miss = rows.iter().map(|r| r.vi_missing).max();
+    let vi = if full == rows.len() && !rows.is_empty() {
+        FamilyViDto::Full
+    } else if full + part > 0 {
+        FamilyViDto::Partial
+    } else {
+        FamilyViDto::None
+    };
+    (vi, miss)
+}
+
+fn license_of(rows: &[&FaceRowDto]) -> (String, bool) {
+    let c = rows.first().map(|r| r.license_class.as_str()).unwrap_or("unknown");
+    let name = match c {
+        "ofl" => "OFL",
+        "apache" => "Apache",
+        "other" => "Other",
+        _ => "Unknown",
+    };
+    (name.to_string(), matches!(c, "other" | "unknown"))
+}
+
+fn style_name(r: &FaceRowDto) -> String {
+    r.subfamily.clone().or_else(|| r.full_name.clone()).unwrap_or_else(|| "Regular".into())
+}
+
+struct Marks {
+    google_fav: HashSet<String>,
+    adobe_fav: HashSet<String>,
+    fam_tags: HashMap<(&'static str, String), Vec<i64>>,
+    face_tags: HashMap<FaceKey, Vec<i64>>,
+}
+
+fn marks(state: &AppState) -> Marks {
+    let mut m = Marks { google_fav: HashSet::new(), adobe_fav: HashSet::new(), fam_tags: HashMap::new(), face_tags: HashMap::new() };
+    let _ = state.with_user(|u| {
+        m.google_fav = u.family_favorites("google")?;
+        m.adobe_fav = u.family_favorites("adobe")?;
+        for (src, name) in [("google", "google"), ("adobe", "adobe")] {
+            for (k, t) in u.family_tag_pairs(src)? {
+                m.fam_tags.entry((name, k)).or_default().push(t);
+            }
+        }
+        for (k, t) in u.face_tag_pairs()? {
+            m.face_tags.entry(k).or_default().push(t);
+        }
+        Ok(())
+    });
+    m
+}
+
+fn tags_all_faces(m: &Marks, keys: &[FaceKey]) -> Vec<i64> {
+    let mut it = keys.iter().map(|k| m.face_tags.get(k).cloned().unwrap_or_default());
+    let Some(mut acc) = it.next() else { return Vec::new() };
+    for t in it {
+        acc.retain(|x| t.contains(x));
+    }
+    acc.sort_unstable();
+    acc.dedup();
+    acc
+}
+
+/// Dựng toàn bộ thẻ (Library + danh mục Google). Chưa có bộ nhớ đệm: đo ở `family_cards_bench`.
+fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError> {
+    let rows = all_rows(state)?;
+    let eff = library::effective_classes(state).ok();
+    let active = active_set(state);
+    let mk = marks(state);
+
+    // Họ Google: danh mục + bản đã tải (face thật của chúng nằm trong Library)
+    let cat = if gf::enabled(state) { gf::index(state) } else { None };
+    let inst = gf::installed(state);
+    let mut gf_face_fam: HashMap<FaceKey, String> = HashMap::new();
+    for (famkey, (dir, _)) in &inst {
+        for k in gf::old_faces(state, dir) {
+            gf_face_fam.insert(k, famkey.clone());
+        }
+    }
+
+    // PostScript name (chữ thường) của face có sẵn ở nguồn KHÔNG phải do Google tải: một truy vấn cho cả danh mục
+    let local_ps: HashSet<String> = state
+        .with_store(|st| {
+            let mut q = st
+                .conn()
+                .prepare("SELECT DISTINCT lower(f.postscript_name), fi.hash, f.face_index FROM faces f JOIN files fi ON fi.file_id = f.file_id JOIN file_locations l ON l.file_id = fi.file_id WHERE l.missing = 0 AND f.postscript_name IS NOT NULL")
+                .map_err(fontatlas_store::StoreError::from)?;
+            let rows = q
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, u32>(2)?)))
+                .map_err(fontatlas_store::StoreError::from)?;
+            let mut out = HashSet::new();
+            for (ps, h, i) in rows.flatten() {
+                if let Ok(hash) = <[u8; 32]>::try_from(h)
+                    && !gf_face_fam.contains_key(&FaceKey { hash, face_index: i })
+                {
+                    out.insert(ps);
+                }
+            }
+            Ok(out)
+        })
+        .unwrap_or_default();
+
+    let mut lib_by_fam: HashMap<String, Vec<&FaceRowDto>> = HashMap::new();
+    let mut gf_by_fam: HashMap<String, Vec<&FaceRowDto>> = HashMap::new();
+    for r in &rows {
+        match key_of(r).and_then(|k| gf_face_fam.get(&k)) {
+            Some(f) => gf_by_fam.entry(f.clone()).or_default().push(r),
+            None => lib_by_fam.entry(r.family.clone()).or_default().push(r),
+        }
+    }
+    let class_of = |rs: &[&FaceRowDto]| -> Option<String> {
+        let e = eff.as_ref()?;
+        let mut counts: HashMap<&str, u32> = HashMap::new();
+        for r in rs {
+            if let Some(c) = e.get(&r.face_id) {
+                *counts.entry(c.class.as_str()).or_default() += 1;
+            }
+        }
+        counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0))).map(|(c, _)| c.to_string())
+    };
+    let is_active = |r: &FaceRowDto| key_of(r).is_some_and(|k| active.contains(&k.hash[..]));
+
+    let mut out: Vec<FamilyCardDto> = Vec::with_capacity(lib_by_fam.len() + cat.as_ref().map(|c| c.catalog.families.len()).unwrap_or(0));
+
+    for (family, mut rs) in lib_by_fam {
+        rs.sort_by(|a, b| a.weight_class.cmp(&b.weight_class).then(a.is_italic.cmp(&b.is_italic)).then_with(|| a.subfamily.cmp(&b.subfamily)));
+        let keys: Vec<FaceKey> = rs.iter().filter_map(|r| key_of(r)).collect();
+        let (vi, vi_missing) = vi_of(&rs);
+        let (license, license_review) = license_of(&rs);
+        let class = class_of(&rs);
+        let preview_style = rs.iter().position(|r| !r.is_italic && r.weight_class == Some(400)).or(Some(0)).map(|i| i as u32);
+        let styles: Vec<CardStyleDto> = rs
+            .iter()
+            .take(STYLES_IN_CARD)
+            .map(|r| CardStyleDto {
+                name: style_name(r),
+                weight: r.weight_class,
+                italic: r.is_italic,
+                postscript_name: None,
+                face: Some(FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index }),
+                availability: if is_active(r) { FamilyAvailabilityDto::Active } else { FamilyAvailabilityDto::Local },
+            })
+            .collect();
+        let any_active = rs.iter().any(|r| is_active(r));
+        out.push(FamilyCardDto {
+            key: FamilyKeyDto { source: FamilySourceDto::Library, family: family.clone() },
+            family,
+            availability: if any_active { FamilyAvailabilityDto::Active } else { FamilyAvailabilityDto::Local },
+            measured: class.is_some(),
+            category: None,
+            class,
+            designers: Vec::new(),
+            license,
+            license_review,
+            axes: Vec::new(),
+            subsets: Vec::new(),
+            vi,
+            vi_missing,
+            style_count: rs.len() as u32,
+            styles,
+            preview_style,
+            is_favorite: rs.iter().any(|r| r.is_favorite),
+            tag_ids: tags_all_faces(&mk, &keys),
+            update_available: false,
+            local_copy: false,
+            date_added: None,
+        });
+    }
+
+    if let Some(ix) = &cat {
+        for fam in &ix.catalog.families {
+            let fk = norm(&fam.family);
+            let installed = inst.get(&fk);
+            let mut rs: Vec<&FaceRowDto> = gf_by_fam.remove(&fk).unwrap_or_default();
+            rs.sort_by(|a, b| a.weight_class.cmp(&b.weight_class).then(a.is_italic.cmp(&b.is_italic)));
+            let keys: Vec<FaceKey> = rs.iter().filter_map(|r| key_of(r)).collect();
+            let downloaded = installed.is_some() && !rs.is_empty();
+            let any_active = rs.iter().any(|r| is_active(r));
+            let availability = match (downloaded, any_active) {
+                (false, _) => FamilyAvailabilityDto::NotDownloaded,
+                (true, true) => FamilyAvailabilityDto::Active,
+                (true, false) => FamilyAvailabilityDto::Downloaded,
+            };
+            let class = if downloaded { class_of(&rs) } else { None };
+            let styles_all: Vec<CardStyleDto> = fam
+                .styles
+                .iter()
+                .map(|s| {
+                    let italic = s.style == "italic";
+                    // face đã tải: khớp weight + nghiêng; font Variable (một face cho mọi style) lấy face đầu cùng nghiêng
+                    let face = rs
+                        .iter()
+                        .find(|r| r.is_italic == italic && r.weight_class == Some(s.weight as u16))
+                        .or_else(|| rs.iter().find(|r| r.is_italic == italic && r.is_variable))
+                        .or_else(|| rs.iter().find(|r| r.is_variable))
+                        .map(|r| FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index });
+                    CardStyleDto {
+                        name: s.full_name.clone(),
+                        weight: Some(s.weight as u16),
+                        italic,
+                        postscript_name: Some(s.post_script_name.clone()),
+                        availability: if face.is_some() { availability } else { FamilyAvailabilityDto::NotDownloaded },
+                        face,
+                    }
+                })
+                .collect();
+            let (vi, vi_missing) = if downloaded {
+                vi_of(&rs)
+            } else {
+                (if fam.vietnamese { FamilyViDto::Full } else { FamilyViDto::Unknown }, None)
+            };
+            let preview_style = styles_all.iter().position(|s| !s.italic && s.weight == Some(400)).or(if styles_all.is_empty() { None } else { Some(0) }).map(|i| i as u32);
+            let is_fav = mk.google_fav.contains(&fk) || rs.iter().any(|r| r.is_favorite);
+            let mut tag_ids = mk.fam_tags.get(&("google", fk.clone())).cloned().unwrap_or_default();
+            if downloaded {
+                tag_ids.extend(tags_all_faces(&mk, &keys));
+                tag_ids.sort_unstable();
+                tag_ids.dedup();
+            }
+            out.push(FamilyCardDto {
+                key: FamilyKeyDto { source: FamilySourceDto::Google, family: fam.family.clone() },
+                family: fam.family.clone(),
+                availability,
+                measured: class.is_some(),
+                category: Some(gf::category_name(&fam.category)),
+                class,
+                designers: fam.designers.clone(),
+                license: gf::license_name(&fam.license),
+                license_review: false,
+                axes: fam.axes.iter().map(|a| CardAxisDto { tag: a.tag.clone(), min: a.min, max: a.max }).collect(),
+                subsets: fam.subsets.clone(),
+                vi,
+                vi_missing,
+                style_count: fam.styles.len() as u32,
+                styles: styles_all.into_iter().take(STYLES_IN_CARD).collect(),
+                preview_style,
+                is_favorite: is_fav,
+                tag_ids,
+                update_available: installed.is_some_and(|(_, p)| gf::outdated(fam, p)),
+                local_copy: !fam.styles.is_empty() && fam.styles.iter().all(|st| local_ps.contains(&st.post_script_name.to_lowercase())),
+                date_added: fam.date_added.clone(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+// ---------- bộ nhớ đệm ----------
+
+const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(2);
+type CardCache = Option<(std::path::PathBuf, std::time::Instant, Arc<Vec<FamilyCardDto>>)>;
+static CACHE: std::sync::Mutex<CardCache> = std::sync::Mutex::new(None);
+
+/// Bỏ bộ nhớ đệm (sau mọi thay đổi do chính module này gây ra hoặc tải xong một họ).
+#[doc(hidden)]
+pub fn invalidate() {
+    if let Ok(mut g) = CACHE.lock() {
+        *g = None;
+    }
+}
+
+/// Bỏ đệm ở cả đầu LẪN cuối một thao tác ghi (đọc giữa chừng có thể đã đệm lại trạng thái cũ).
+struct InvalGuard;
+impl InvalGuard {
+    fn new() -> Self {
+        invalidate();
+        InvalGuard
+    }
+}
+impl Drop for InvalGuard {
+    fn drop(&mut self) {
+        invalidate();
+    }
+}
+
+/// Toàn bộ thẻ, đệm 2 giây theo thư mục dữ liệu (trạng thái bật/tắt do nơi khác đổi sẽ hiện trễ tối đa 2 giây).
+pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Vec<FamilyCardDto>>, CmdError> {
+    if let Ok(g) = CACHE.lock()
+        && let Some((d, t, v)) = g.as_ref()
+        && *d == state.dirs.data
+        && t.elapsed() < CACHE_TTL
+    {
+        return Ok(v.clone());
+    }
+    let v = Arc::new(build_cards_uncached(state)?);
+    if let Ok(mut g) = CACHE.lock() {
+        *g = Some((state.dirs.data.clone(), std::time::Instant::now(), v.clone()));
+    }
+    Ok(v)
+}
+
+// ---------- lọc / facet ----------
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Skip {
+    None,
+    Source,
+    Availability,
+    Category,
+    Class,
+    License,
+    Subset,
+    Axis,
+    Vi,
+    Tag,
+    Favorite,
+}
+
+fn contains_ci(hay: &[String], v: &str) -> bool {
+    hay.iter().any(|h| h.eq_ignore_ascii_case(v))
+}
+
+fn text_match(c: &FamilyCardDto, text: &str) -> bool {
+    let t = lower(text);
+    if t.is_empty() {
+        return true;
+    }
+    let tn = norm(&t);
+    lower(&c.family).contains(&t) || (!tn.is_empty() && norm(&c.family).contains(&tn)) || c.designers.iter().any(|d| lower(d).contains(&t))
+}
+
+fn keep(c: &FamilyCardDto, q: &FamilyQueryDto, measured_ok: Option<&HashSet<String>>, skip: Skip) -> bool {
+    if let Some(t) = &q.text
+        && !text_match(c, t)
+    {
+        return false;
+    }
+    if skip != Skip::Source && !q.sources.is_empty() && !q.sources.contains(&c.key.source) {
+        return false;
+    }
+    if skip != Skip::Availability && !q.availability.is_empty() && !q.availability.contains(&c.availability) {
+        return false;
+    }
+    if skip != Skip::Category && !q.categories.is_empty() && !c.category.as_ref().is_some_and(|x| contains_ci(&q.categories, x)) {
+        return false;
+    }
+    if skip != Skip::License && !q.license.is_empty() && !contains_ci(&q.license, &c.license) {
+        return false;
+    }
+    if skip != Skip::Subset && !q.subsets.is_empty() && !q.subsets.iter().all(|s| contains_ci(&c.subsets, s)) {
+        return false;
+    }
+    if skip != Skip::Axis && !q.axes.is_empty() && !q.axes.iter().all(|a| c.axes.iter().any(|x| x.tag.eq_ignore_ascii_case(a))) {
+        return false;
+    }
+    if skip != Skip::Vi && q.vietnamese && c.vi != FamilyViDto::Full {
+        return false;
+    }
+    if skip != Skip::Favorite && q.favorites_only && !c.is_favorite {
+        return false;
+    }
+    if skip != Skip::Tag && !q.tag_ids.is_empty() && !q.tag_ids.iter().all(|t| c.tag_ids.contains(t)) {
+        return false;
+    }
+    if q.updates_only && !c.update_available {
+        return false;
+    }
+    if let Some(ok) = measured_ok
+        && skip != Skip::Class
+        && !(c.measured && ok.contains(&card_id(&c.key)))
+    {
+        return false;
+    }
+    true
+}
+
+fn card_id(k: &FamilyKeyDto) -> String {
+    format!("{}:{}", src_str(k.source), norm(&k.family))
+}
+
+/// Họ (theo thẻ) có ít nhất một face khớp bộ lọc đo `q.measured`. `None` khi không có bộ lọc đo.
+fn measured_set(state: &AppState, q: &FamilyQueryDto, cards: &[FamilyCardDto]) -> Result<Option<HashSet<String>>, CmdError> {
+    let Some(mq) = &q.measured else { return Ok(None) };
+    let mut mq = mq.clone();
+    mq.text = None;
+    mq.sort = Default::default();
+    mq.offset = 0;
+    mq.limit = 1000;
+    mq.group_by_family = false;
+    let mut face_ok: HashSet<String> = HashSet::new();
+    let mut offset = 0u32;
+    loop {
+        mq.offset = offset;
+        let page = library::query_faces(state, &mq)?;
+        let n = page.items.len() as u32;
+        face_ok.extend(page.items.iter().map(|r| format!("{}:{}", r.hash_hex, r.face_index)));
+        offset += n;
+        if n == 0 || offset as u64 >= page.total {
+            break;
+        }
+    }
+    let mut out = HashSet::new();
+    for c in cards {
+        if c.styles.iter().any(|s| s.face.as_ref().is_some_and(|f| face_ok.contains(&format!("{}:{}", f.hash_hex, f.face_index)))) {
+            out.insert(card_id(&c.key));
+        }
+    }
+    Ok(Some(out))
+}
+
+fn sort_cards(v: &mut [&FamilyCardDto], q: &FamilyQueryDto) {
+    v.sort_by(|a, b| {
+        let o = match q.sort {
+            FamilySortDto::Name => lower(&a.family).cmp(&lower(&b.family)),
+            // ngày trống xuống cuối ở cả hai chiều
+            FamilySortDto::DateAdded => match (&a.date_added, &b.date_added) {
+                (Some(x), Some(y)) => x.cmp(y),
+                (Some(_), None) => return std::cmp::Ordering::Less,
+                (None, Some(_)) => return std::cmp::Ordering::Greater,
+                (None, None) => std::cmp::Ordering::Equal,
+            },
+            FamilySortDto::StyleCount => a.style_count.cmp(&b.style_count),
+        };
+        let o = if q.descending { o.reverse() } else { o };
+        o.then_with(|| lower(&a.family).cmp(&lower(&b.family))).then_with(|| src_str(a.key.source).cmp(src_str(b.key.source)))
+    });
+}
+
+pub fn query_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyPageDto, CmdError> {
+    let cards = build_cards(state)?;
+    let ok = measured_set(state, q, &cards)?;
+    let mut hits: Vec<&FamilyCardDto> = cards.iter().filter(|c| keep(c, q, ok.as_ref(), Skip::None)).collect();
+    let excluded_unmeasured = if ok.is_some() {
+        let mut qq = q.clone();
+        qq.measured = None;
+        cards.iter().filter(|c| c.availability == FamilyAvailabilityDto::NotDownloaded && keep(c, &qq, None, Skip::None)).count() as u32
+    } else {
+        0
+    };
+    sort_cards(&mut hits, q);
+    let limit = q.limit.unwrap_or(100).clamp(1, MAX_PAGE) as usize;
+    let total = hits.len() as u32;
+    let items: Vec<FamilyCardDto> = hits.into_iter().skip(q.offset as usize).take(limit).cloned().collect();
+    Ok(FamilyPageDto { total, offset: q.offset, items, excluded_unmeasured })
+}
+
+fn count_by<'a>(cards: impl Iterator<Item = &'a FamilyCardDto>, f: impl Fn(&FamilyCardDto) -> Vec<String>) -> Vec<FacetValueDto> {
+    let mut m: HashMap<String, u32> = HashMap::new();
+    for c in cards {
+        for v in f(c) {
+            *m.entry(v).or_default() += 1;
+        }
+    }
+    let mut v: Vec<FacetValueDto> = m.into_iter().map(|(value, count)| FacetValueDto { value, count }).collect();
+    v.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.value.cmp(&b.value)));
+    v
+}
+
+pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFacetsDto, CmdError> {
+    let cards = build_cards(state)?;
+    let ok = measured_set(state, q, &cards)?;
+    let total = cards.iter().filter(|c| keep(c, q, ok.as_ref(), Skip::None)).count() as u32;
+    let okr = ok.as_ref();
+    let sel = |skip: Skip| cards.iter().filter(move |c| keep(c, q, okr, skip));
+    let src = |c: &FamilyCardDto| vec![src_str(c.key.source).to_string()];
+    let avail = |c: &FamilyCardDto| {
+        vec![match c.availability {
+            FamilyAvailabilityDto::Local => "local",
+            FamilyAvailabilityDto::Downloaded => "downloaded",
+            FamilyAvailabilityDto::Active => "active",
+            FamilyAvailabilityDto::NotDownloaded => "notDownloaded",
+        }
+        .to_string()]
+    };
+    let vi = |c: &FamilyCardDto| {
+        vec![match c.vi {
+            FamilyViDto::Full => "full",
+            FamilyViDto::Partial => "partial",
+            FamilyViDto::None => "none",
+            FamilyViDto::Unknown => "unknown",
+        }
+        .to_string()]
+    };
+    let unmeasured = sel(Skip::Class).filter(|c| c.class.is_none()).count() as u32;
+    let facets = vec![
+        FacetDto { id: "source".into(), needs_measure: false, values: count_by(sel(Skip::Source), src), unmeasured: 0 },
+        FacetDto { id: "availability".into(), needs_measure: false, values: count_by(sel(Skip::Availability), avail), unmeasured: 0 },
+        FacetDto { id: "category".into(), needs_measure: false, values: count_by(sel(Skip::Category), |c| c.category.clone().into_iter().collect()), unmeasured: 0 },
+        FacetDto { id: "class".into(), needs_measure: true, values: count_by(sel(Skip::Class), |c| c.class.clone().into_iter().collect()), unmeasured },
+        FacetDto { id: "license".into(), needs_measure: false, values: count_by(sel(Skip::License), |c| vec![c.license.clone()]), unmeasured: 0 },
+        FacetDto { id: "subset".into(), needs_measure: false, values: count_by(sel(Skip::Subset), |c| c.subsets.clone()), unmeasured: 0 },
+        FacetDto { id: "axis".into(), needs_measure: false, values: count_by(sel(Skip::Axis), |c| c.axes.iter().map(|a| a.tag.clone()).collect()), unmeasured: 0 },
+        FacetDto { id: "vi".into(), needs_measure: false, values: count_by(sel(Skip::Vi), vi), unmeasured: 0 },
+        FacetDto { id: "tag".into(), needs_measure: false, values: count_by(sel(Skip::Tag), |c| c.tag_ids.iter().map(|t| t.to_string()).collect()), unmeasured: 0 },
+        FacetDto { id: "favorite".into(), needs_measure: false, values: count_by(sel(Skip::Favorite), |c| if c.is_favorite { vec!["true".into()] } else { vec![] }), unmeasured: 0 },
+    ];
+    Ok(FamilyFacetsDto { total, facets })
+}
+
+pub fn get_family_card(state: &AppState, key: &FamilyKeyDto) -> Result<FamilyCardDto, CmdError> {
+    let want = card_id(key);
+    let mut c = build_cards(state)?.iter().find(|c| card_id(&c.key) == want).cloned().ok_or_else(|| CmdError::not_found("family"))?;
+    // thẻ trong danh sách giới hạn 64 style; bản đầy đủ chỉ khác khi họ có hơn 64 style (hiếm)
+    if c.styles.len() < c.style_count as usize
+        && c.key.source == FamilySourceDto::Google
+        && let Some(ix) = gf::index(state)
+        && let Some(f) = ix.family(&c.family)
+    {
+        let have: HashSet<String> = c.styles.iter().filter_map(|s| s.postscript_name.clone()).collect();
+        for s in f.styles.iter().filter(|s| !have.contains(&s.post_script_name)) {
+            c.styles.push(CardStyleDto { name: s.full_name.clone(), weight: Some(s.weight as u16), italic: s.style == "italic", postscript_name: Some(s.post_script_name.clone()), face: None, availability: FamilyAvailabilityDto::NotDownloaded });
+        }
+    }
+    Ok(c)
+}
+
+// ---------- yêu thích / tag / bật tắt theo họ ----------
+
+/// Face của họ trong Library (rỗng với họ chưa tải).
+fn faces_of(state: &AppState, key: &FamilyKeyDto) -> Result<Vec<FaceKeyDto>, CmdError> {
+    let want = card_id(key);
+    Ok(build_cards(state)?
+        .iter()
+        .find(|c| card_id(&c.key) == want)
+        .map(|c| {
+            let mut v: Vec<FaceKeyDto> = c.styles.iter().filter_map(|s| s.face.clone()).collect();
+            v.dedup();
+            v
+        })
+        .unwrap_or_default())
+}
+
+pub fn set_family_favorite(state: &Arc<AppState>, key: &FamilyKeyDto, on: bool) -> Result<(), CmdError> {
+    let _inval = InvalGuard::new();
+    let fk = norm(&key.family);
+    if fk.is_empty() {
+        return Err(CmdError::invalid_arg("family"));
+    }
+    if key.source != FamilySourceDto::Library {
+        state.with_user(|u| Ok(u.set_family_favorite(src_str(key.source), &fk, on)?))?;
+    }
+    for f in faces_of(state, key)? {
+        library::set_favorite(state, &f, on)?;
+    }
+    Ok(())
+}
+
+pub fn tag_families(state: &Arc<AppState>, tag_id: i64, keys: &[FamilyKeyDto], on: bool) -> Result<(), CmdError> {
+    let _inval = InvalGuard::new();
+    for key in keys {
+        let fk = norm(&key.family);
+        if fk.is_empty() {
+            return Err(CmdError::invalid_arg("family"));
+        }
+        if key.source != FamilySourceDto::Library {
+            let v = [fk.clone()];
+            state.with_user(|u| Ok(if on { u.tag_families(tag_id, src_str(key.source), &v)? } else { u.untag_families(tag_id, src_str(key.source), &v)? }))?;
+        }
+        let faces = faces_of(state, key)?;
+        if !faces.is_empty() {
+            if on { library::tag_faces(state, tag_id, &faces)? } else { library::untag_faces(state, tag_id, &faces)? }
+        }
+    }
+    Ok(())
+}
+
+/// Sau khi họ Google vừa tải xong: face mới thừa hưởng yêu thích + tag đã gán cho họ.
+pub fn inherit_marks(state: &Arc<AppState>, family: &str, faces: &[FaceKey]) {
+    let _inval = InvalGuard::new();
+    let fk = norm(family);
+    let dtos: Vec<FaceKeyDto> = faces.iter().map(FaceKeyDto::from).collect();
+    let r = state.with_user(|u| {
+        let fav = u.family_favorites("google")?.contains(&fk);
+        let tags: Vec<i64> = u.family_tag_pairs("google")?.into_iter().filter(|(k, _)| *k == fk).map(|(_, t)| t).collect();
+        Ok((fav, tags))
+    });
+    let Ok((fav, tags)) = r else { return };
+    if fav {
+        for f in &dtos {
+            let _ = library::set_favorite(state, f, true);
+        }
+    }
+    for t in tags {
+        let _ = library::tag_faces(state, t, &dtos);
+    }
+}
+
+pub fn activate_family(state: &Arc<AppState>, key: &FamilyKeyDto, on: bool) -> Result<FamilyActivationDto, CmdError> {
+    let faces = faces_of(state, key)?;
+    if on && faces.is_empty() && key.source == FamilySourceDto::Google {
+        let id = gf::ensure_family(state, &key.family, gf::EnsureOpts { activate: true, ..Default::default() }, None).map_err(CmdError::from)?;
+        return Ok(FamilyActivationDto { changed: 0, task_id: Some(id) });
+    }
+    if faces.is_empty() {
+        return Err(CmdError::not_found("family"));
+    }
+    let n = faces.len() as u32;
+    if on {
+        crate::services::activation::activate(state, &faces, None, true, &mut |_| {})?;
+    } else {
+        crate::services::activation::deactivate(state, &faces, false, &mut |_| {})?;
+    }
+    Ok(FamilyActivationDto { changed: n, task_id: None })
+}
+
+pub fn preview_family_style(state: &AppState, key: &FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError> {
+    if key.source != FamilySourceDto::Google {
+        return Err(CmdError::invalid_arg("source"));
+    }
+    let ix = gf::index(state).ok_or_else(|| CmdError::not_found("catalog"))?;
+    let fam = ix.family(&key.family).ok_or_else(|| CmdError::not_found("family"))?;
+    let st = fam.styles.get(style_index as usize).ok_or_else(|| CmdError::invalid_arg("styleIndex"))?;
+    let file = gf::preview_file(state, fam, &st.file).map_err(CmdError::from)?;
+    Ok(FamilyStylePreviewDto {
+        file,
+        axes: fam.axes.iter().map(|a| CardAxisDto { tag: a.tag.clone(), min: a.min, max: a.max }).collect(),
+        weight: Some(st.weight as u16),
+        italic: st.style == "italic",
+    })
+}

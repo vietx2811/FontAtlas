@@ -8,6 +8,7 @@ pub mod derived;
 pub mod describe;
 pub mod dup_pick;
 pub mod dup_resolve;
+pub mod family_cards;
 pub mod duplicates;
 pub mod boot;
 pub mod app_sets;

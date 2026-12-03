@@ -213,18 +213,19 @@ pub struct FamilyTagReqDto {
 }
 
 /// Kết quả `previewFamilyStyle` cho style CHƯA tải: file font xem trước đã nằm trong cache (tên = sha256 nội dung, không đoán được
-/// từ đường dẫn). Giao diện nạp một lần bằng `@font-face` rồi vẽ mọi chữ mẫu/cỡ bằng CSS (rẻ khi hover-scrub, không cần ảnh theo từng chữ).
-/// Style đã tải (`face != null`) dùng bộ nạp font sẵn có của Library.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+/// từ đường dẫn). Giao diện đổi `file` thành URL bằng `convertFileSrc(file, 'fontatlas-font')` (như `gfPreviewFetch`), nạp một lần bằng
+/// `@font-face` rồi vẽ mọi chữ mẫu/cỡ bằng CSS (rẻ khi hover-scrub). Style đã tải (`face != null`) dùng bộ nạp font của Library.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FamilyStylePreviewDto {
-    /// `fontatlas-font://gf/<sha256>`: bất biến, cache được vô hạn.
-    pub font_url: String,
-    /// Họ Variable: dải trục để FE đặt `font-variation-settings` thay vì nạp file khác theo style.
+    /// `<sha256>_0.font`: bất biến, cache được vô hạn. Rỗng nếu style này không xem trước được.
+    pub file: String,
+    /// Dải trục của họ Variable: đặt `font-variation-settings` thay vì nạp file khác theo style.
     pub axes: Vec<CardAxisDto>,
-    /// `true` nếu vừa tải mới (lần đầu); `false` nếu đã có trong cache.
-    pub fetched: bool,
+    /// Trọng lượng/nghiêng của style để đặt `font-weight`/`font-style` khi file là Variable.
+    pub weight: Option<u16>,
+    pub italic: bool,
 }
 
 /// Bật/tắt theo họ: Library = mọi face của họ; Google chưa tải = tải (việc nền trong khay) rồi bật.

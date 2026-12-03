@@ -812,7 +812,26 @@ CREATE TABLE library_queue (
 CREATE INDEX library_queue_state ON library_queue(state, created_at);
 "#;
 
-pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE];
+/// Yêu thích/tag theo HỌ (thẻ family dùng chung Library + Online Sources): họ chưa tải không có face để gán.
+/// `family_key` đã chuẩn hoá (chữ thường, trim); face của họ thừa hưởng khi được tải. Số phiên bản do vị trí trong `USER_MIGRATIONS` quyết định.
+pub(crate) const USER_FAMILY_MARKS: &str = r#"
+CREATE TABLE family_favorites (
+  source     TEXT NOT NULL,
+  family_key TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (source, family_key)
+) WITHOUT ROWID;
+CREATE TABLE family_tags (
+  tag_id     INTEGER NOT NULL REFERENCES tags ON DELETE CASCADE,
+  source     TEXT NOT NULL,
+  family_key TEXT NOT NULL,
+  added_at   INTEGER NOT NULL,
+  PRIMARY KEY (tag_id, source, family_key)
+) WITHOUT ROWID;
+CREATE INDEX family_tags_family ON family_tags(source, family_key);
+"#;
+
+pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS];
 
 /// Chỉ cho test: user.db ngay TRƯỚC migration taxonomy v2 (mọi migration đứng trước nó trong danh sách).
 #[doc(hidden)]
