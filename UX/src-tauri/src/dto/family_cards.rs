@@ -1,0 +1,210 @@
+//! Thẻ family dùng chung cho Library và Online Sources (Google Fonts, sau này Adobe Fonts): MỘT cấu trúc, MỘT API truy vấn/facet.
+//! Chỉ khác nguồn (`source`) và trạng thái có file (`availability`). Họ chưa tải không có số đo: các trường/facet đo được
+//! (`class`, `measured`, `viMissing`…) là `null`/`false` và facet tương ứng báo `measured = true` để giao diện xám + tooltip "tải để đo".
+//! Đặc tả: docs/team/research (đề xuất hợp nhất, 2026-12-03). Không có đường dẫn/URL tải trong DTO.
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::dto::library::{FaceKeyDto, FaceQueryDto};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum FamilySourceDto {
+    /// Face đã có ở Local Folder / Library (kể cả họ Google đã tải: nguồn hiển thị vẫn là `google` nếu do GF quản lý).
+    Library,
+    Google,
+    Adobe,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum FamilyAvailabilityDto {
+    /// File có sẵn ở Local Folder (không do app tải).
+    Local,
+    /// Đã tải về thư mục quản lý, chưa bật.
+    Downloaded,
+    /// Đang bật (kích hoạt).
+    Active,
+    /// Chỉ có trong danh mục trực tuyến, chưa có file.
+    NotDownloaded,
+}
+
+/// Khoá họ: dùng cho tag/yêu thích và mọi lệnh theo họ. `family` so khớp không phân biệt hoa thường khi lưu (chuẩn hoá ở backend).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FamilyKeyDto {
+    pub source: FamilySourceDto,
+    pub family: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct CardAxisDto {
+    pub tag: String,
+    pub min: f64,
+    pub max: f64,
+}
+
+/// Một kiểu (style) trong thẻ: đủ để vẽ danh sách style và hover-scrub.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct CardStyleDto {
+    /// "Bold Italic"…
+    pub name: String,
+    pub weight: Option<u16>,
+    pub italic: bool,
+    pub postscript_name: Option<String>,
+    /// Có khi face đã nằm trong Library; `null` với style chưa tải (xem trước qua `previewFamilyStyle`).
+    pub face: Option<FaceKeyDto>,
+    pub availability: FamilyAvailabilityDto,
+}
+
+/// Độ phủ tiếng Việt: Library đo thật (`viMissing`); họ chưa tải chỉ biết cờ của danh mục.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum FamilyViDto {
+    /// Đủ (đo hoặc danh mục báo có `vietnamese`).
+    Full,
+    /// Đo được và thiếu một phần.
+    Partial,
+    None,
+    /// Chưa biết (họ chưa tải và danh mục không báo).
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FamilyCardDto {
+    pub key: FamilyKeyDto,
+    pub family: String,
+    pub availability: FamilyAvailabilityDto,
+    /// `true` khi mọi trường đo được có thật (đã có file + hồ sơ phân tích). Họ chưa tải luôn `false`.
+    pub measured: bool,
+    /// Danh mục nguồn: sans-serif | serif | display | handwriting | monospace (Google); `null` với họ Library không có.
+    pub category: Option<String>,
+    /// Class hiệu lực của ta (serif|sans|…); `null` khi `measured = false`. Giao diện hiện `category` làm nhãn tạm kèm "nguồn: Google".
+    pub class: Option<String>,
+    pub designers: Vec<String>,
+    /// Phân loại giấy phép của ta cho họ Library (OFL/commercial/…); danh mục (OFL | Apache | UFL) với họ Google.
+    pub license: String,
+    pub axes: Vec<CardAxisDto>,
+    pub subsets: Vec<String>,
+    pub vi: FamilyViDto,
+    /// Số ký tự tiếng Việt thiếu (tối đa trên các style); `null` khi chưa đo.
+    pub vi_missing: Option<u32>,
+    pub style_count: u32,
+    /// Style đầy đủ (≤ 64; còn lại ở `getFamilyCard`).
+    pub styles: Vec<CardStyleDto>,
+    /// Style dùng làm chữ mẫu mặc định (Regular gần 400): chỉ số trong `styles`.
+    pub preview_style: Option<u32>,
+    pub is_favorite: bool,
+    /// Tag gán cho họ (id TagDto). Với họ Library: tag gán cho MỌI face của họ.
+    #[ts(type = "Array<number>")]
+    pub tag_ids: Vec<i64>,
+    /// Danh mục có bản mới hơn bản đã tải.
+    pub update_available: bool,
+    /// Họ Google mà mọi face đã có ở Local Folder (dùng bản đó khi bật).
+    pub local_copy: bool,
+    /// Ngày thêm vào danh mục/Library (ISO `YYYY-MM-DD`), để sắp xếp "mới nhất".
+    pub date_added: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum FamilySortDto {
+    #[default]
+    Name,
+    DateAdded,
+    StyleCount,
+}
+
+/// Truy vấn họ chung. Bộ lọc "metadata" áp cho mọi nguồn; `measured` (FaceQueryDto) chỉ áp cho họ Library đã đo —
+/// khi nó có bộ lọc đo, họ chưa tải bị loại và được đếm ở `excludedUnmeasured` (giao diện nhắc "tải để đo").
+#[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export, rename_all = "camelCase")]
+pub struct FamilyQueryDto {
+    pub text: Option<String>,
+    /// Rỗng = mọi nguồn.
+    pub sources: Vec<FamilySourceDto>,
+    pub availability: Vec<FamilyAvailabilityDto>,
+    /// Danh mục Google (OR).
+    pub categories: Vec<String>,
+    pub subsets: Vec<String>,
+    /// Phải có đủ các trục (AND).
+    pub axes: Vec<String>,
+    pub license: Vec<String>,
+    /// Cần hỗ trợ tiếng Việt đầy đủ (Library: đo; Google: cờ danh mục).
+    pub vietnamese: bool,
+    pub favorites_only: bool,
+    #[ts(type = "Array<number>")]
+    pub tag_ids: Vec<i64>,
+    /// Chỉ họ đã tải mà danh mục có bản mới.
+    pub updates_only: bool,
+    pub sort: FamilySortDto,
+    pub descending: bool,
+    pub offset: u32,
+    /// Mặc định 100, tối đa 500.
+    pub limit: Option<u32>,
+    /// Bộ lọc đo (class, trục đo, ngôn ngữ, weight…): dùng lại FaceQueryDto của Library; `text`/`offset`/`limit`/`sort` của nó bị bỏ qua.
+    pub measured: Option<FaceQueryDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FamilyPageDto {
+    pub total: u32,
+    pub offset: u32,
+    pub items: Vec<FamilyCardDto>,
+    /// Số họ chưa tải bị loại chỉ vì không đo được (bộ lọc `measured` đang bật).
+    pub excluded_unmeasured: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FacetValueDto {
+    pub value: String,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FacetDto {
+    /// source | availability | category | class | license | subset | axis | vi | tag | favorite
+    pub id: String,
+    /// `true`: facet dựa trên số đo; họ chưa tải không đếm vào (giao diện xám + tooltip "tải để đo" khi có họ chưa tải).
+    pub needs_measure: bool,
+    pub values: Vec<FacetValueDto>,
+    /// Số họ không có giá trị cho facet này vì chưa đo (chỉ khi `needsMeasure`).
+    pub unmeasured: u32,
+}
+
+/// Facet theo cùng bộ lọc với `queryFamilies`, nhưng bỏ chính bộ lọc của facet đó (đếm kiểu faceted search).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FamilyFacetsDto {
+    pub total: u32,
+    pub facets: Vec<FacetDto>,
+}
+
+/// Tag/yêu thích theo họ. Họ chưa tải lưu theo khoá; khi họ được tải, face mới thừa hưởng. Họ Library áp cho mọi face của họ.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FamilyTagReqDto {
+    #[ts(type = "number")]
+    pub tag_id: i64,
+    pub keys: Vec<FamilyKeyDto>,
+}

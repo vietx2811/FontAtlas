@@ -8,6 +8,7 @@ pub mod auto;
 pub mod cases;
 pub mod dup_resolve;
 pub mod events;
+pub mod family_cards;
 pub mod langs;
 pub mod library;
 pub mod library_home;
