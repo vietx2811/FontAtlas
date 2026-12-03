@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FamilyCardDto } from '../../bindings';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { NoteMark } from '../../components/ui/noteMark';
@@ -9,15 +9,17 @@ import type { PreviewFont, PreviewSource } from './familyPreview';
 import './familyCard.css';
 
 export const FAMILY_TAGS_SHOWN = 2;
+/** Rê nhanh qua nhiều style: chỉ nạp style con trỏ đã dừng lại. */
+export const SCRUB_LOAD_MS = 60;
 
-export type CardTag = { label: string; hot: boolean };
+export type CardTag = { label: string; hot: boolean; isClass?: boolean };
 
 /** Ưu tiên: tag đang lọc → tag của người dùng → class (hoặc danh mục nguồn khi chưa đo). */
 export function cardTags(card: Pick<FamilyCardDto, 'tagIds' | 'class' | 'category'>, tagNames: ReadonlyMap<number, string>, filtered: ReadonlySet<number>): CardTag[] {
   const mine = card.tagIds.filter(id => tagNames.has(id)).sort((a, b) => Number(filtered.has(b)) - Number(filtered.has(a)));
-  const out = mine.map(id => ({ label: tagNames.get(id)!, hot: filtered.has(id) }));
+  const out: CardTag[] = mine.map(id => ({ label: tagNames.get(id)!, hot: filtered.has(id) }));
   const cls = card.class ?? card.category;
-  if (cls) out.push({ label: cls.charAt(0).toUpperCase() + cls.slice(1), hot: false });
+  if (cls) out.push({ label: cls.charAt(0).toUpperCase() + cls.slice(1), hot: false, isClass: true });
   return out;
 }
 
@@ -45,18 +47,28 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const [open, setOpen] = useState(false);
   const keyId = `${card.key.source}\u0000${card.key.family}`;
 
-  useEffect(() => () => { setFont(null); }, [keyId]);
+  const shownKey = useRef('');
   useEffect(() => {
-    let alive = true; let got: PreviewFont | null = null;
-    setError(null);
-    // Giữ font cũ cho tới khi font mới sẵn sàng (không chớp khi lướt).
-    preview(card, scrub.index).then(
-      f => { got = f; if (!alive) { f?.release?.(); return; } if (f) setFont(f); else setError('none'); },
-      e => { if (alive) setError(e instanceof CmdError && e.code === 'offline' ? 'offline' : 'none'); },
-    );
-    return () => { alive = false; got?.release?.(); };
+    let alive = true;
+    const load = () => {
+      // Giữ font cũ (và quyền giữ nó) cho tới khi font mới sẵn sàng: không chớp khi lướt.
+      preview(card, scrub.index).then(
+        f => {
+          if (!alive) { f?.release?.(); return; }
+          if (f) { setFont(f); setError(null); } else if (f === null) setError('none');
+        },
+        e => { if (alive) setError(e instanceof CmdError && e.code === 'offline' ? 'offline' : 'none'); },
+      );
+    };
+    const sameCard = shownKey.current === keyId;
+    shownKey.current = keyId;
+    const timer = sameCard && scrub.scrubbing ? setTimeout(load, SCRUB_LOAD_MS) : null;
+    if (timer === null) load();
+    return () => { alive = false; if (timer !== null) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyId, scrub.index, preview]);
+  // Trả font CŨ chỉ sau khi font mới đã lên màn hình (hoặc khi thẻ bị gỡ).
+  useEffect(() => () => font?.release?.(), [font]);
 
   const tags = cardTags(card, tagNames, filteredTags);
   const shown = tags.slice(0, FAMILY_TAGS_SHOWN);
@@ -64,7 +76,10 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const cloud = card.availability === 'notDownloaded';
   const viMissing = card.vi === 'partial' || card.vi === 'none';
   const activeLabel = t(cloud ? 'fam.get' : active ? 'fam.off' : 'fam.on');
-  const chip = (x: CardTag) => <span key={x.label} className="fa-fam-tag" data-hot={x.hot || undefined}>{x.label}</span>;
+  const chip = (x: CardTag, focusable = false) => {
+    const el = <span key={x.label} className="fa-fam-tag" data-hot={x.hot || undefined} tabIndex={focusable || x.isClass ? 0 : undefined}>{x.label}</span>;
+    return x.isClass ? <Tooltip key={x.label} label={t('fam.class.tip', { name: x.label })}>{el}</Tooltip> : el;
+  };
   const stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
 
   return (
@@ -89,7 +104,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
             </span>
           </Tooltip>
         </div>
-        <div className="fa-fam-style" data-testid="family-style">{style?.name}</div>
+        <div className="fa-fam-style" data-testid="family-style" aria-live="polite">{style?.name}</div>
       </div>
       <div className="fa-fam-icons">
         {onToggleActive && (
@@ -121,15 +136,15 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         </>
       )}
       <div className="fa-fam-foot">
-        {shown.map(chip)}
+        {shown.map(x => chip(x))}
         {rest > 0 && <button type="button" className="fa-fam-more" data-testid="family-more" aria-expanded={open} aria-label={t('fam.more', { n: rest })} onClick={stop(() => setOpen(o => !o))}>+{formatNumber(rest)}</button>}
         <span className="fa-fam-right">
-          {showLicense && <span className="fa-fam-badge" data-testid="family-license">{card.license}</span>}
+          {showLicense && <Tooltip label={t('fam.license.tip', { license: card.license })}><span className="fa-fam-badge" data-testid="family-license" tabIndex={0}>{card.license}</span></Tooltip>}
           {viMissing && <Tooltip label={t('fam.viNo')}><span className="fa-fam-vi">{t('fam.vi')}</span></Tooltip>}
           {card.key.source !== 'library' && <Tooltip label={t(card.key.source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fam-badge" data-testid="family-source">{card.key.source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
         </span>
       </div>
-      {open && <div className="fa-fam-pop" data-testid="family-tags-pop" onClick={e => e.stopPropagation()}>{tags.map(chip)}</div>}
+      {open && <div className="fa-fam-pop" data-testid="family-tags-pop" onClick={e => e.stopPropagation()}>{tags.map(x => chip(x, true))}</div>}
     </div>
   );
 }

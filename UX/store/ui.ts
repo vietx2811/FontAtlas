@@ -81,6 +81,8 @@ export interface UiState {
   libraryRev: number;
   /** Tăng khi lưới phải nạp lại (bỏ yêu thích trong view Yêu thích, gỡ khỏi dự án…). */
   gridRev: number;
+  /** Tăng khi DANH SÁCH font đổi mà không có sự kiện quét (chép/di chuyển/nhập vào Library). Yêu thích, tag… không tăng. */
+  contentRev: number;
 }
 
 export interface UiActions {
@@ -134,6 +136,7 @@ export interface UiActions {
   /** Tính lại "Có sẵn trên máy" từ hệ điều hành (mở app, đối soát, quay lại cửa sổ, sau mỗi lần bật/tắt). */
   refreshAvailable(api: Api): Promise<void>;
   bumpLibrary(reloadGrid?: boolean): void;
+  bumpContent(): void;
 }
 
 export const faceKey = (k: FaceKeyDto): string => `${k.hashHex}:${k.faceIndex}`;
@@ -209,7 +212,7 @@ export function createUiStore(): UiStore {
   let stop: (() => void) | undefined;
   const store: UiStore = create<UiState & UiActions>()((set, get) => ({
     filters: {}, familyScope: null, view: 'all', query: '', viOnly: false, sample: defaultSample(), sort: { ...DEFAULT_SORT }, groupCollapsed: new Set(), groupScope: '',
-    selectedId: null, style: null, panelTab: 'spec', active: new Map<string, readonly number[]>(), activeScope: new Map<string, 'session' | 'persistent'>(), activeReasons: new Map<string, readonly ReasonDto[]>(), activeReasonNames: new Map<string, readonly ReasonNamesDto[]>(), available: new Map<string, { owner: OwnerDto; path: string }>(), recentViews: [], addFolderRequest: 0, settingsOpen: false, compare: null, compareSession: null, pairThese: null, desk: null, deskReturn: null, libraryRev: 0, gridRev: 0, ...initial,
+    selectedId: null, style: null, panelTab: 'spec', active: new Map<string, readonly number[]>(), activeScope: new Map<string, 'session' | 'persistent'>(), activeReasons: new Map<string, readonly ReasonDto[]>(), activeReasonNames: new Map<string, readonly ReasonNamesDto[]>(), available: new Map<string, { owner: OwnerDto; path: string }>(), recentViews: [], addFolderRequest: 0, settingsOpen: false, compare: null, compareSession: null, pairThese: null, desk: null, deskReturn: null, libraryRev: 0, gridRev: 0, contentRev: 0, ...initial,
 
     setFilters: filters => set({ filters, viOnly: filters.vi === 'full' }),
     openFamily: familyScope => set(s => ({ filters: dropTags(s.filters), familyScope, view: 'all', query: '', selectedId: null, style: null, panelTab: 'spec', settingsOpen: false, compare: null, pairThese: null, desk: null })),
@@ -295,6 +298,7 @@ export function createUiStore(): UiStore {
     toggleSettings: () => set(s => ({ settingsOpen: !s.settingsOpen })),
     requestAddFolder: () => set(s => ({ addFolderRequest: s.addFolderRequest + 1 })),
     toggleInfo: () => set(s => ({ infoExpanded: !s.infoExpanded })),
+    bumpContent: () => set(s => ({ contentRev: s.contentRev + 1 })),
     bumpLibrary: (reloadGrid = false) => set(s => ({ libraryRev: s.libraryRev + 1, gridRev: reloadGrid ? s.gridRev + 1 : s.gridRev })),
 
     async refreshActive(api) {

@@ -18,6 +18,12 @@ import { Modal } from '../Modal';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 
 const CARD_MIN = 250; const GAP = 10; const ROW_H = 188; const PAGE = 100; const OVERSCAN = 2;
+/** Có bộ lọc hay mục (nguồn, Font List, Gần đây, Đang bật…) thu hẹp tập face không. Không thì đừng gửi `measured`: backend loại mọi họ chưa đo khi có nó. */
+export function restrictsFaces(q: FaceQuery): boolean {
+  const some = (a: unknown[] | undefined) => !!a?.length;
+  return !!(q.vi || q.variable != null || q.italic != null || q.collectionId != null || q.faceKeys || q.weightClass || q.widthClass || q.minConfidence != null || q.confidentOnly)
+    || [q.license, q.sourceIds, q.rawAxisRanges, q.classes, q.subclasses, q.traits, q.langs].some(some);
+}
 export const familyId = (k: FamilyKeyDto): string => `${k.source}\u0000${k.family}`;
 
 type Props = {
@@ -28,6 +34,7 @@ type Props = {
 export function FamilyGrid({ api, loader, query, sample, emptyState, width, height, bottomInset = 0 }: Props): React.JSX.Element {
   const scanVersion = useScanStore(s => s.version);
   const libraryRev = useUiStore(s => s.libraryRev);
+  const contentRev = useUiStore(s => s.contentRev);
   const favoritesView = useUiStore(s => s.view === 'star');
   const filteredTags = useUiStore(s => s.filters.tagIds);
   const [cards, setCards] = useState<(FamilyCardDto | undefined)[] | null>(null);
@@ -54,7 +61,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   const familyQuery = useMemo((): Partial<FamilyQueryDto> => ({
     sources: ['library'], text: query.text?.trim() || null, favoritesOnly: favoritesView,
     sort: query.sort === 'added' ? 'dateAdded' : 'name', descending: query.descending ?? false,
-    measured: toFaceQueryDto(query),
+    tagIds: query.tagIds ?? [], measured: restrictsFaces(query) ? toFaceQueryDto(query) : null,
   }), [query, favoritesView]);
 
   const load = useCallback(async (page: number, g: number) => {
@@ -87,8 +94,19 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
     setScrollTop(0);
     reload();
   }, [reload]);
-  const seen = useRef(`${scanVersion}:${libraryRev}`);
-  useEffect(() => { const now = `${scanVersion}:${libraryRev}`; if (seen.current !== now) { seen.current = now; reload(); } }, [scanVersion, libraryRev, reload]);
+  const dataRev = `${scanVersion}:${libraryRev}:${contentRev}`;
+  const seen = useRef(dataRev);
+  const selectedRef = useRef(selected); selectedRef.current = selected;
+  useEffect(() => {
+    if (seen.current === dataRev) return;
+    seen.current = dataRev;
+    reload();
+    // Họ đã bị gỡ thì bỏ khỏi vùng chọn; họ còn lại lấy dữ liệu mới.
+    void Promise.all([...selectedRef.current].map(([id, c]) => api.getFamilyCard(c.key).then(x => [id, x] as const, () => [id, null] as const))).then(r => {
+      if (!r.length) return;
+      setSelected(prev => { const next = new Map(prev); for (const [id, x] of r) if (next.has(id)) { if (x) next.set(id, x); else next.delete(id); } return next; });
+    });
+  }, [dataRev, reload, api]);
   useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
 
   const total = cards?.length ?? 0;
@@ -107,29 +125,43 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   const tagNames = useMemo(() => new Map(tags.map(x => [x.id, x.name])), [tags]);
   const filtered = useMemo(() => new Set(filteredTags ?? []), [filteredTags]);
 
-  const fail = (e: unknown) => useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: e instanceof Error ? e.message : String(e) }) });
-  const run = useCallback(async (job: () => Promise<unknown>) => {
-    try { await job(); } catch (e) { fail(e); }
+  const busy = useRef(false);
+  const confirming = useRef(false); confirming.current = !!confirm;
+  /** Một thao tác một lúc (bấm đúp không gọi hai lần); lỗi gom theo từng họ, không bỏ dở các họ còn lại. */
+  const run = useCallback(async (targets: FamilyCardDto[], job: (c: FamilyCardDto) => Promise<unknown>, after?: () => Promise<unknown>) => {
+    if (busy.current) return;
+    busy.current = true;
+    const errors: string[] = [];
+    try {
+      for (const c of targets) {
+        try { await job(c); } catch (e) { errors.push(`${c.family}: ${e instanceof Error ? e.message : String(e)}`); }
+      }
+      await after?.();
+    } catch (e) { errors.push(e instanceof Error ? e.message : String(e)); } finally { busy.current = false; }
+    if (errors.length) useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: errors.join(' · ') }) });
     useUiStore.getState().bumpLibrary(false); // thanh bên + lưới này đọc lại
   }, []);
+  const refreshActive = () => useUiStore.getState().refreshActive(api);
 
   /** Bật nhiều họ: họ nào có xung đột tên thì gom lại hỏi một lần, rồi mới gọi lại với proceed. */
-  const activate = (targets: FamilyCardDto[], proceed?: boolean) => run(async () => {
+  const activate = (targets: FamilyCardDto[], proceed?: boolean) => {
+    if (confirming.current && !proceed) return Promise.resolve(); // đang chờ trả lời hộp xác nhận
     const need: FamilyCardDto[] = []; let files = 0; let failed = 0;
-    for (const c of targets) {
+    return run(targets, async c => {
       const r = await api.activateFamily(c.key, proceed);
       if (r.needsConfirmation > 0) { need.push(c); files += r.needsConfirmation; }
       failed += r.failed + r.busy;
-    }
-    if (need.length) setConfirm({ cards: need, files });
-    if (failed) useNoticeStore.getState().push({ kind: 'error', text: tn('fam.someFailed', { n: failed }) });
-    await useUiStore.getState().refreshActive(api);
-  });
-  const deactivate = (targets: FamilyCardDto[]) => run(async () => { for (const c of targets) await api.deactivateFamily(c.key); await useUiStore.getState().refreshActive(api); });
-  const favorite = (targets: FamilyCardDto[], on: boolean) => run(async () => { for (const c of targets) await api.setFamilyFavorite(c.key, on); });
-  const tag = (targets: FamilyCardDto[], tagId: number, on: boolean) => run(() => api.tagFamilies(tagId, targets.map(c => c.key), on));
-  const reveal = (targets: FamilyCardDto[]) => run(async () => {
-    const face = targets[0]?.styles.find(s => s.face)?.face;
+    }, async () => {
+      if (need.length) setConfirm({ cards: need, files });
+      if (failed) useNoticeStore.getState().push({ kind: 'error', text: tn('fam.someFailed', { n: failed }) });
+      await refreshActive();
+    });
+  };
+  const deactivate = (targets: FamilyCardDto[]) => run(targets, c => api.deactivateFamily(c.key), refreshActive);
+  const favorite = (targets: FamilyCardDto[], on: boolean) => run(targets, c => api.setFamilyFavorite(c.key, on));
+  const tag = (targets: FamilyCardDto[], tagId: number, on: boolean) => run(targets, c => api.tagFamilies(tagId, [c.key], on));
+  const reveal = (targets: FamilyCardDto[]) => run(targets.slice(0, 1), async c => {
+    const face = c.styles.find(s => s.face)?.face;
     if (face) await api.revealInFinder(face);
   });
 
@@ -215,7 +247,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
           <p data-testid="family-confirm">{t('fam.confirm.body', { n: confirm.files, name: confirm.cards.map(c => c.family).join(', ') })}</p>
           <div className="fa-fam-confirm-actions">
             <button type="button" onClick={() => setConfirm(null)}>{t('fam.confirm.cancel')}</button>
-            <button type="button" className="primary" data-testid="family-confirm-ok" onClick={() => { const c = confirm.cards; setConfirm(null); void activate(c, true); }}>{t('fam.confirm.ok')}</button>
+            <button type="button" className="primary" data-testid="family-confirm-ok" onClick={() => { const c = confirm.cards; setConfirm(null); confirming.current = false; void activate(c, true); }}>{t('fam.confirm.ok')}</button>
           </div>
         </Modal>
       )}

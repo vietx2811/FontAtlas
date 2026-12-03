@@ -49,7 +49,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const layout = useUiStore(s => s.layout);
   const active = useUiStore(s => s.active);
   const scanVersion = useScanStore(s => s.version);
-  const libraryRev = useUiStore(s => s.libraryRev); // chép vào Library xong không có sự kiện quét → lưới làm tươi tại chỗ
+  const contentRev = useUiStore(s => s.contentRev); // chép vào Library xong không có sự kiện quét → lưới làm tươi tại chỗ
   const sourcesRev = useScanStore(s => s.sourcesRev);
   const scanning = useScanStore(s => s.scanning);
   const access = useScanStore(s => s.access);
@@ -60,6 +60,9 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const favs = useFavoriteStore(s => s.overrides);
   const actions = useFaceActions();
   const wrap = useRef<HTMLDivElement>(null);
+  // Đổi giữa lưới face và lưới họ: vùng chọn của chế độ kia không còn nhìn thấy → bỏ (lưới họ giữ vùng chọn riêng, mất khi gỡ).
+  const byFamily = layout === 'family' && !familyScope;
+  useEffect(() => { if (byFamily) { useSelectionStore.getState().clear(); useUiStore.setState({ selectedId: null }); } }, [byFamily]);
   useEffect(() => { void refreshActivation(api); }, [api]);
   const isActive = useCallback((r: FaceRow) => active.has(r.hashHex), [active]);
   const activeScope = useUiStore(s => s.activeScope);
@@ -169,7 +172,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
       {layout === 'family' && !familyScope
         ? <FamilyGrid key={gridRev} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
         : (
-      <LibraryGrid key={gridRev} refreshKey={scanVersion + libraryRev} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
+      <LibraryGrid key={gridRev} refreshKey={scanVersion + contentRev} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
         selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
         )}
       {showBanner && <CloudBanner api={api} targets={cloudTargets} count={cloudCount} />}

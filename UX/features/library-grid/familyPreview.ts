@@ -6,19 +6,44 @@ import type { FontFaceLoader } from './fontFaceLoader';
 export type PreviewFont = { family: string; weight: number | null; italic: boolean; release?(): void };
 export type PreviewSource = (card: FamilyCardDto, styleIndex: number) => Promise<PreviewFont | null>;
 
+/** Số font xem trước (file cache) giữ trong `document.fonts` khi không thẻ nào dùng. */
+export const PREVIEW_FILES_MAX = 48;
+type Entry = { ready: Promise<string>; face?: FontFace; refs: number };
+// Dùng chung mọi lưới: Map giữ thứ tự dùng gần nhất (LRU).
+const files = new Map<string, Entry>();
+
+function evict(): void {
+  for (const [file, e] of files) {
+    if (files.size <= PREVIEW_FILES_MAX) return;
+    if (e.refs > 0) continue;
+    files.delete(file);
+    if (e.face) document.fonts.delete(e.face);
+  }
+}
+
+async function loadFile(file: string, url: string): Promise<{ family: string; release(): void }> {
+  let e = files.get(file);
+  if (e) files.delete(file);
+  else {
+    const family = `fa-fam-${file.replace(/[^a-z0-9]/gi, '')}`;
+    const made: Entry = { refs: 0, ready: Promise.resolve('') };
+    made.ready = new FontFace(family, `url("${url}")`).load().then(f => { made.face = f; document.fonts.add(f); return family; });
+    made.ready.catch(() => { if (files.get(file) === made) files.delete(file); });
+    e = made;
+  }
+  files.set(file, e);
+  const entry = e;
+  entry.refs += 1;
+  let done = false;
+  const release = () => { if (done) return; done = true; entry.refs -= 1; evict(); };
+  try {
+    const family = await entry.ready;
+    evict();
+    return { family, release };
+  } catch (err) { release(); throw err; }
+}
+
 export function createPreviewSource(api: Pick<FamilyCardsApi, 'previewFamilyStyle'>, loader: FontFaceLoader | null): PreviewSource {
-  const files = new Map<string, Promise<string>>();
-  const loadFile = (file: string, url: string): Promise<string> => {
-    let p = files.get(file);
-    if (!p) {
-      const family = `fa-fam-${file.replace(/[^a-z0-9]/gi, '')}`;
-      const face = new FontFace(family, `url("${url}")`);
-      p = face.load().then(f => { document.fonts.add(f); return family; });
-      p.catch(() => files.delete(file));
-      files.set(file, p);
-    }
-    return p;
-  };
   return async (card, i) => {
     const st = card.styles[i];
     if (!st) return null;
@@ -31,6 +56,7 @@ export function createPreviewSource(api: Pick<FamilyCardsApi, 'previewFamilyStyl
     }
     const r = await api.previewFamilyStyle(card.key, i);
     if (!r.file) return null;
-    return { family: await loadFile(r.file, r.url), weight: r.weight, italic: r.italic };
+    const got = await loadFile(r.file, r.url);
+    return { ...got, weight: r.weight, italic: r.italic };
   };
 }

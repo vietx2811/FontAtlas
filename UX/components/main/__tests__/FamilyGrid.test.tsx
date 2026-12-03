@@ -36,7 +36,7 @@ describe('Library: chế độ Theo họ', () => {
     expect(useUiStore.getState().familyScope?.name).toBe(name);
     expect(screen.queryByTestId('family-grid')).toBeNull();
     expect(screen.getAllByRole('gridcell').length).toBeGreaterThan(0);
-    act(() => useUiStore.getState().setView('all'));
+    fireEvent.click(document.querySelector('.fa-family-chip')!); // chip "Họ: … ×"
     await settle();
     expect(screen.getByTestId('family-grid')).toBeTruthy();
   });
@@ -67,5 +67,49 @@ describe('Library: chế độ Theo họ', () => {
     fireEvent.click(screen.getByTestId('family-confirm-ok'));
     await settle();
     expect(act1.mock.calls[1][1]).toBe(true);
+  });
+
+  it('bấm đúp nút bật khi đang chờ: chỉ gọi một lần; một họ lỗi không làm mất hộp xác nhận của họ khác', async () => {
+    const api = createMockApi();
+    let release!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    const spy = vi.spyOn(api, 'activateFamily').mockImplementation(async () => { await gate; return { changed: 0, needsConfirmation: 1, failed: 0, busy: 0, taskId: null }; });
+    await mount(api);
+    const btn = screen.getAllByTestId('family-active')[0];
+    fireEvent.click(btn); fireEvent.click(btn);
+    expect(spy).toHaveBeenCalledTimes(1);
+    await act(async () => { release(); });
+    await settle();
+    fireEvent.click(screen.getAllByTestId('family-active')[1]); // đang chờ xác nhận: không gọi, không ghi đè
+    expect(spy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Huỷ' }));
+    spy.mockReset();
+    spy.mockRejectedValueOnce(new Error('hỏng')).mockResolvedValue({ changed: 0, needsConfirmation: 1, failed: 0, busy: 0, taskId: null });
+    fireEvent.click(cards()[0], { metaKey: true }); fireEvent.click(cards()[1], { metaKey: true });
+    fireEvent.contextMenu(slots()[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Bật cả họ' }));
+    await settle();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('family-confirm')).toBeTruthy();
+  });
+
+  it('mục thanh bên và bộ lọc đi theo vào truy vấn họ; "All" không gửi measured', async () => {
+    const api = createMockApi();
+    const q = vi.spyOn(api, 'queryFamilies');
+    await mount(api);
+    expect(q.mock.calls.at(-1)![0].measured).toBeNull();
+    const last = () => q.mock.calls.at(-1)![0];
+    act(() => useUiStore.getState().setView('src:1')); await settle();
+    expect(last().measured?.sourceIds).toEqual([1]);
+    act(() => useUiStore.getState().setView('col:2')); await settle();
+    expect(last().measured?.collectionId).toBe(2);
+    act(() => useUiStore.getState().setView('recent')); await settle();
+    expect(last().measured?.faceKeys).toEqual([]);
+    act(() => useUiStore.getState().setView('active')); await settle();
+    expect(last().measured?.faceKeys).toBeTruthy();
+    act(() => useUiStore.getState().setView('star')); await settle();
+    expect(last().favoritesOnly).toBe(true);
+    act(() => { useUiStore.getState().setView('all'); useUiStore.getState().setTag('3'); }); await settle();
+    expect(last().tagIds).toEqual([3]);
   });
 });

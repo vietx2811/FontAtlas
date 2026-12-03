@@ -38,7 +38,7 @@ export async function importPathsIntoTarget(api: Api, paths: string[], target: {
   try {
     const res = await api.importPathsInto(paths, { kind: isCase ? 'case' : 'collection', id: target.id }, update);
     useNoticeStore.getState().dismiss(progressId);
-    useUiStore.getState().bumpLibrary(false); // font lẻ đổi thư viện mà không có sự kiện quét
+    useUiStore.getState().bumpLibrary(false); useUiStore.getState().bumpContent(); // font lẻ đổi thư viện mà không có sự kiện quét
     onDone?.();
     if (res.cancelled) { say('info', t('dnd.imp.cancelled', { name })); return; }
     const n = res.added.length;

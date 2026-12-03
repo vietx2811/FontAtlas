@@ -11,13 +11,16 @@ afterEach(() => setLocale('vi'));
 
 describe('sau khi chép vào Library', () => {
   // taskHub chỉ bumpLibrary(false) khi chép xong (không có sự kiện quét) → lưới đang mở (All) phải tự đọc lại.
-  it('lưới nạp lại truy vấn khi libraryRev tăng', async () => {
+  it('lưới nạp lại truy vấn khi contentRev tăng', async () => {
     const api = createMockApi();
     const query = vi.spyOn(api, 'queryFaces');
     render(<FaceActionsProvider api={api}><Library api={api} width={1300} height={800} /></FaceActionsProvider>);
     await settle();
     const before = query.mock.calls.length;
-    act(() => useUiStore.getState().bumpLibrary(false));
+    act(() => useUiStore.getState().bumpLibrary(false)); // yêu thích/tag: không tải lại cả lưới
+    await settle();
+    expect(query.mock.calls.length).toBe(before);
+    act(() => useUiStore.getState().bumpContent());
     await settle();
     expect(query.mock.calls.length).toBeGreaterThan(before);
   });
