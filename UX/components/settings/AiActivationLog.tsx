@@ -19,6 +19,7 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
   const [saveFailed, setSaveFailed] = useState(false);
   const [rows, setRows] = useState<AiLogEntry[] | null>(null);
   const [total, setTotal] = useState(0);
+  const [shareRows, setShareRows] = useState(0);
   const [unsupported, setUnsupported] = useState(false);
   const [busy, setBusy] = useState<number | 'clear' | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -29,7 +30,9 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
   const load = useCallback(async (offset = 0) => {
     try {
       const p = await api.listAiLog(offset, PAGE);
+      const sh = await api.listAiShareLog(1).then(r => r.length, () => 0);
       if (!alive.current) return;
+      setShareRows(sh);
       setUnsupported(false); setTotal(p.total); setRows(prev => (offset === 0 || !prev ? p.entries : [...prev, ...p.entries]));
     } catch (e) { if (alive.current) { if (e instanceof CmdError && e.code === 'unsupported') setUnsupported(true); else setErr('ai.act.log.loadFail'); } }
   }, [api]);
@@ -76,7 +79,7 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
           <div className="fa-set-bar">
             <b>{t('ai.act.log')}</b>
             <NoteMark inline kind="info" text={t('ai.act.log.tip')} />
-            <button type="button" data-testid="ai-log-clear" aria-disabled={!rows?.length || busy !== null || undefined} onClick={() => { if (rows?.length && busy === null) setConfirmClear(true); }}>{t('ai.act.log.clear')}</button>
+            <button type="button" data-testid="ai-log-clear" aria-disabled={!(rows?.length || shareRows) || busy !== null || undefined} onClick={() => { if ((rows?.length || shareRows) && busy === null) setConfirmClear(true); }}>{t('ai.act.log.clear')}</button>
           </div>
           {err && <p className="fa-ai-warn" role="alert" data-testid="ai-log-error">{t(err as ReturnType<typeof undoErrorKey>)}</p>}
           {rows && rows.length === 0 && <p className="fa-set-note" data-testid="ai-log-empty">{t('ai.act.log.empty')}</p>}

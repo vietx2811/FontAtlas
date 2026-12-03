@@ -89,6 +89,16 @@ describe('AI bật/tắt font — nhật ký', () => {
     await screen.findByTestId('ai-log-empty');
     expect(screen.queryAllByTestId('ai-log-row')).toHaveLength(0);
   });
+  it('nút xoá bật khi CHỈ nhật ký gửi có dòng; tắt khi cả hai trống', async () => {
+    const api = mk({ aiActivation: { shareLog: [{ at: nowSec() - 60, app: 'Claude Code', kind: 'path', bytes: 0, licenseClass: 'unknown' }] } });
+    render(<Harness api={api} />);
+    await screen.findByTestId('ai-log-empty');
+    await waitFor(() => expect(screen.getByTestId('ai-log-clear').getAttribute('aria-disabled')).toBeNull());
+    cleanup();
+    render(<Harness api={mk()} />);
+    await screen.findByTestId('ai-log-empty');
+    expect(screen.getByTestId('ai-log-clear').getAttribute('aria-disabled')).toBe('true');
+  });
   it('đang mở mà AI vừa bật/tắt: bảng tự có dòng mới; nhiều sự kiện dồn không nạp chồng; huỷ đăng ký khi đóng', async () => {
     const api = mk();
     const spy = vi.spyOn(api, 'listAiLog');
