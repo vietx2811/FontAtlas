@@ -12,7 +12,7 @@ export function PairingStudioEmpty({ api }: { api: Api }): React.JSX.Element {
   const create = async () => {
     setBusy(true); setError(null);
     try {
-      const c = await api.createCase();
+      const c = await api.createCase('Pairing 1'); // tên riêng của Pairing, giống nhau ở vi và en
       await openPairing(api, c.id);
       useUiStore.getState().bumpLibrary(false); // thanh bên đếm lại
     } catch (e) {

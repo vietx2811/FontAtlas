@@ -365,7 +365,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     setDark(!dark);
   };
 
-  const cur = (v: string) => view === v;
+  const cur = (v: string) => !studioOpen && view === v; // đang ở Pairing Studio thì chỉ mục Studio được tô
   /** Icon + số "n chưa vào Library" (chỉ khi n > 0; chi tiết ở tooltip). */
   const libMark = (s: SourceDto) => ((s.notInLibrary ?? 0) > 0
     ? <Tooltip label={t('lib.notIn.tip', { n: formatNumber(s.notInLibrary!) })}><span className="fa-status" data-testid="src-notin" role="img" tabIndex={0} aria-label={t('lib.notIn', { n: formatNumber(s.notInLibrary!) })}><Icon name="book" size={12} />{s.notInLibrary}</span></Tooltip>
