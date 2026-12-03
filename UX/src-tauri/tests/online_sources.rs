@@ -1297,3 +1297,40 @@ fn gf_pre_measure_cancel_from_the_tray_stops_this_run_only_and_a_restart_keeps_c
     let again = f.mock.raw_hits.load(Ordering::SeqCst) - before.0;
     assert!(again <= (8 - before.1) as usize, "file đã có không tải lại: {again}");
 }
+
+/// Font vừa chép vào Library, chưa phân tích: vẫn phải hiện ở các view "thành viên" (nguồn, Gần đây, Tag…) của chế độ Theo họ.
+#[test]
+fn unmeasured_families_stay_in_membership_views_and_leave_only_measuring_filters() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::dto::library::FaceQueryDto;
+    use app_lib::services::{family_cards as fc, library};
+    let f = fx();
+    let st = &f.st;
+    let dir = f._dir.path().join("Local");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(Path::new(FIXTURES).join("roboto.ttf"), dir.join("roboto.ttf")).unwrap();
+    sources::add_source(st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    assert!(app_lib::index_bundle::wait_rebuilt(st, Duration::from_secs(120)));
+    let row = library::query_faces(st, &FaceQueryDto { limit: 10, ..Default::default() }).unwrap().items.remove(0);
+    // chưa có hồ sơ phân loại: bỏ Index
+    *st.index.write().unwrap() = None;
+    fc::invalidate();
+
+    let face = app_lib::dto::library::FaceKeyDto { hash_hex: row.hash_hex.clone(), face_index: row.face_index };
+    let views = [
+        FaceQueryDto { source_ids: vec![sources::list_sources(st).unwrap().iter().find(|s| s.path.as_deref().is_some_and(|p| p.ends_with("Local"))).unwrap().id], ..Default::default() },
+        FaceQueryDto { face_keys: Some(vec![face]), ..Default::default() },
+        FaceQueryDto::default(),
+    ];
+    for v in views {
+        let r = fc::query_families(st, &FamilyQueryDto { measured: Some(v.clone()), ..Default::default() }).unwrap();
+        assert!(r.items.iter().any(|c| c.family.contains("Roboto") && !c.measured), "{v:?}");
+        assert_eq!(r.excluded_unmeasured, 0, "{v:?}");
+    }
+    // bộ lọc ĐO: loại họ chưa đo và đếm
+    let m = FaceQueryDto { weight_class: Some([100, 900]), ..Default::default() };
+    let r = fc::query_families(st, &FamilyQueryDto { measured: Some(m), ..Default::default() }).unwrap();
+    assert!(!r.items.iter().any(|c| c.family.contains("Roboto")));
+    assert!(r.excluded_unmeasured >= 1);
+}

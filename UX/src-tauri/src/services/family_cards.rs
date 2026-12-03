@@ -478,7 +478,7 @@ fn text_match(c: &FamilyCardDto, text: &str) -> bool {
     lower(&c.family).contains(&t) || (!tn.is_empty() && norm(&c.family).contains(&tn)) || c.designers.iter().any(|d| lower(d).contains(&t))
 }
 
-fn keep(c: &FamilyCardDto, q: &FamilyQueryDto, measured_ok: Option<&HashSet<String>>, skip: Skip) -> bool {
+fn keep(c: &FamilyCardDto, q: &FamilyQueryDto, measured_ok: Option<&Measured>, skip: Skip) -> bool {
     if let Some(t) = &q.text
         && !text_match(c, t)
     {
@@ -514,9 +514,10 @@ fn keep(c: &FamilyCardDto, q: &FamilyQueryDto, measured_ok: Option<&HashSet<Stri
     if q.updates_only && !c.update_available {
         return false;
     }
-    if let Some(ok) = measured_ok
-        && skip != Skip::Class
-        && !(c.measured && ok.contains(&card_id(&c.key)))
+    // facet class bỏ chính bộ lọc đo của nó, nhưng vẫn giữ phạm vi thành viên
+    if let Some(m) = measured_ok
+        && !(skip == Skip::Class && m.needs_measure)
+        && !((c.measured || !m.needs_measure) && m.ok.contains(&card_id(&c.key)))
     {
         return false;
     }
@@ -527,9 +528,47 @@ fn card_id(k: &FamilyKeyDto) -> String {
     format!("{}:{}", src_str(k.source), norm(&k.family))
 }
 
-/// Họ (theo thẻ) có ít nhất một face khớp bộ lọc đo `q.measured`. `None` khi không có bộ lọc đo.
-fn measured_set(state: &AppState, q: &FamilyQueryDto, cards: &[FamilyCardDto]) -> Result<Option<HashSet<String>>, CmdError> {
+/// Bộ lọc cần SỐ ĐO (class/trục/ngôn ngữ/weight…): chỉ khi có chúng, họ chưa đo mới bị loại.
+fn needs_measure(m: &FaceQueryDto) -> bool {
+    m.vi.is_some()
+        || !m.classes.is_empty() && !m.classes.iter().any(|c| c == "unclassified")
+        || !m.subclasses.is_empty()
+        || m.confident_only
+        || m.min_confidence.is_some()
+        || !m.traits.is_empty()
+        || !m.langs.is_empty()
+        || m.weight_class.is_some()
+        || m.width_class.is_some()
+        || !m.axis_filters.is_empty()
+        || !m.raw_axis_ranges.is_empty()
+        || !m.hard.is_empty()
+}
+
+/// Bộ lọc "thành viên" (nguồn, Gần đây, Active, Font List, Tag, yêu thích…): tập face, kể cả chưa đo.
+fn filters_membership(m: &FaceQueryDto) -> bool {
+    !m.source_ids.is_empty()
+        || m.face_keys.is_some()
+        || m.collection_id.is_some()
+        || !m.tag_ids.is_empty()
+        || m.favorites_only
+        || !m.license.is_empty()
+        || m.variable.is_some()
+        || m.italic.is_some()
+        || !m.classes.is_empty()
+}
+
+struct Measured {
+    ok: HashSet<String>,
+    needs_measure: bool,
+}
+
+/// Họ (theo thẻ) có ít nhất một face khớp `q.measured`. `None` khi nó không lọc gì.
+fn measured_set(state: &AppState, q: &FamilyQueryDto, built: &Built) -> Result<Option<Measured>, CmdError> {
     let Some(mq) = &q.measured else { return Ok(None) };
+    let needs = needs_measure(mq);
+    if !needs && !filters_membership(mq) {
+        return Ok(None);
+    }
     let mut mq = mq.clone();
     mq.text = None;
     mq.sort = Default::default();
@@ -549,12 +588,14 @@ fn measured_set(state: &AppState, q: &FamilyQueryDto, cards: &[FamilyCardDto]) -
         }
     }
     let mut out = HashSet::new();
-    for c in cards {
-        if c.styles.iter().any(|s| s.face.as_ref().is_some_and(|f| face_ok.contains(&format!("{}:{}", f.hash_hex, f.face_index)))) {
-            out.insert(card_id(&c.key));
+    // danh sách face ĐẦY ĐỦ (thẻ chỉ mang 64 style)
+    for c in &built.cards {
+        let id = card_id(&c.key);
+        if built.faces.get(&id).is_some_and(|v| v.iter().any(|f| face_ok.contains(&format!("{}:{}", f.hash_hex, f.face_index)))) {
+            out.insert(id);
         }
     }
-    Ok(Some(out))
+    Ok(Some(Measured { ok: out, needs_measure: needs }))
 }
 
 fn sort_cards(v: &mut [&FamilyCardDto], q: &FamilyQueryDto) {
@@ -578,9 +619,9 @@ fn sort_cards(v: &mut [&FamilyCardDto], q: &FamilyQueryDto) {
 pub fn query_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyPageDto, CmdError> {
     let built = build_cards(state)?;
     let cards = &built.cards;
-    let ok = measured_set(state, q, cards)?;
+    let ok = measured_set(state, q, &built)?;
     let mut hits: Vec<&FamilyCardDto> = cards.iter().filter(|c| keep(c, q, ok.as_ref(), Skip::None)).collect();
-    let excluded_unmeasured = if ok.is_some() {
+    let excluded_unmeasured = if ok.as_ref().is_some_and(|m| m.needs_measure) {
         let mut qq = q.clone();
         qq.measured = None;
         cards.iter().filter(|c| !c.measured && keep(c, &qq, None, Skip::None)).count() as u32
@@ -609,7 +650,7 @@ fn count_by<'a>(cards: impl Iterator<Item = &'a FamilyCardDto>, f: impl Fn(&Fami
 pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFacetsDto, CmdError> {
     let built = build_cards(state)?;
     let cards = &built.cards;
-    let ok = measured_set(state, q, cards)?;
+    let ok = measured_set(state, q, &built)?;
     let total = cards.iter().filter(|c| keep(c, q, ok.as_ref(), Skip::None)).count() as u32;
     let okr = ok.as_ref();
     let sel = |skip: Skip| cards.iter().filter(move |c| keep(c, q, okr, skip));
