@@ -994,6 +994,9 @@ fn disabled_share_errors_tell_the_user_how_to_turn_them_on() {
 fn app_with_socket(lib: &Lib) -> std::sync::Arc<AppState> {
     let st = AppState::new(AppDirs::under(&lib.data), Box::new(NoActivation));
     boot::run_boot(&st);
+    // lượt quét lúc khởi động phải xong trước khi test sửa tay `file_locations`, nếu không nó chèn lại đường dẫn gốc
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
     app_lib::services::ai_socket::start(st.clone(), |_| {}).expect("socket");
     st
 }
