@@ -577,6 +577,17 @@ describe('ComboStepper (slice 3)', () => {
     expect(screen.getByTestId('combo-prev')).toBeDisabled(); expect(screen.getByTestId('combo-next')).toBeDisabled();
   });
 
+  it('with several Combos the menu lists them to jump straight to one', async () => {
+    const { api, res } = await open();
+    await pick(/Nhân bản/); await pick(/Nhân bản/); // 3 Combo, đang ở Combo 3
+    expect((await api.getCase(res.case.id)).combos).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('combo-label')); await settle();
+    const items = screen.getAllByRole('menuitem');
+    const first = items.find(i => /Combo 1/.test(i.textContent ?? ''))!;
+    fireEvent.click(first); await settle();
+    expect(screen.getByTestId('combo-label').textContent).toMatch(/Combo 1\/3/);
+  });
+
   it('with the delete confirm open no Desk key runs and focus is not stolen from the dialog', async () => {
     const { api, res } = await open();
     await pick(/Nhân bản/);

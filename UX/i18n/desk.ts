@@ -22,6 +22,7 @@ export const DESK_I18N = {
   'fc.pinned':'Đã ghim','fc.dupe.file':'Tệp','fc.readFail':'Không đọc được số đo của font này','fc.cloudOnly':'Font chưa tải về: chưa hiện chữ mẫu.',
   'desk.opFail': 'Không thực hiện được: {msg}', 'desk.compareNeed': 'Cần hai font khác nhau để so sánh: hãy đặt hoặc thử một font khác vai đang dùng',
   'strip.deltaTip': 'Chênh lệch của font đang thử so với font đang dùng (mốc). + lớn hơn, − nhỏ hơn.',
+  'combo.pickList': 'Chuyển tới Combo',
   'combo.label': 'Combo', 'combo.cancel': 'Huỷ', 'combo.delete.title': 'Xoá Combo {n}?', 'combo.delete.body': 'Combo này có {n} vai. Xoá không hoàn tác được; các font vẫn còn trong Pairing.',
   'desk.pageHeading': 'Nghệ thuật dàn trang', 'desk.pageBody': 'Một trang in tốt cân bằng nhịp điệu, khoảng trắng và độ tương phản giữa tiêu đề với đoạn văn. Chữ không chỉ để đọc: nó dẫn mắt người xem từ dòng đầu đến dòng cuối.', 'desk.sampleLabel': 'Trang mẫu',
   'role.display': 'Display', 'role.heading': 'Heading', 'role.subheading': 'Subheading', 'role.body': 'Body', 'role.caption': 'Caption', 'role.accent': 'Accent', 'role.quote': 'Quote', 'role.label': 'Label', 'role.numerals': 'Numerals',

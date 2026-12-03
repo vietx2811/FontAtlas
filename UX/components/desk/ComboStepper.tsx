@@ -14,7 +14,14 @@ export function ComboStepper({ data, combo, ops }: { data: CaseDto; combo: Combo
   const [rename, setRename] = useState<MenuAnchor | null>(null);
   const list = data.combos; const i = list.findIndex(c => c.id === combo.id);
   const rect = () => btn.current!.getBoundingClientRect();
+  // Nhiều Combo: chọn thẳng một Combo trong danh sách (dropdown), không phải bước từng cái bằng ‹ ›.
+  const pick: MenuEntry[] = list.length > 1 ? [
+    { type: 'label', text: t('combo.pickList') },
+    ...list.map((c, n): MenuEntry => ({ id: `go-${c.id}`, label: `${c.isMain ? '★ ' : ''}${c.name && c.name !== `Combo ${c.idx}` ? c.name : `${t('combo.label')} ${n + 1}`}`, checked: c.id === combo.id, onSelect: () => ops.go(c.id) })),
+    { type: 'sep' },
+  ] : [];
   const entries: MenuEntry[] = [
+    ...pick,
     { id: 'new', label: t('combo.new'), onSelect: ops.create },
     { id: 'dup', label: t('combo.duplicate'), onSelect: ops.duplicate },
     { id: 'rename', label: t('combo.rename'), onSelect: () => setRename({ rect: rect() }) },
