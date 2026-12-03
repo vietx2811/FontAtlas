@@ -1049,7 +1049,7 @@
         document.querySelector('[data-testid=mode-combos]')?.click();
         await wait(() => document.querySelectorAll('[data-testid=cc-col]').length >= 2, 10000);
         const ccCols = document.querySelectorAll('[data-testid=cc-col]').length;
-        await log('desk-compare-combos', ccCols === 2 && document.querySelector('[data-testid=cc-col]')?.dataset.base === 'true' && document.querySelectorAll('[data-testid=cc-rel]').length === 2, { ccCols });
+        await log('desk-compare-combos', ccCols === 2 && document.querySelectorAll('[data-testid=cc-col][data-base]').length === 1 && document.querySelectorAll('[data-testid=cc-rel]').length === 2, { ccCols });
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('font-desk-compare-combos-' + th); }
         document.querySelector('[data-testid=mode-fonts]')?.click();
         await wait(() => document.querySelectorAll('[data-testid=fc-col]').length > 0, 20000); // cột nạp sau khi khung hiện

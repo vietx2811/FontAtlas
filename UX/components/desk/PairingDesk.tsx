@@ -54,6 +54,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   // Vai ghim "Giữ font này khi gợi ý combo" theo từng Combo (trong phiên Desk). Mặc định không vai nào.
   const [pins, setPins] = useState<Record<number, string[]>>({});
   const [cmpRev, setCmpRev] = useState(0);
+  const [edits, setEdits] = useState<Record<string, string>>({}); // chữ mẫu sửa tại chỗ, theo vai, trong phiên
   const sample = useUiStore(s => s.sample);
   const [data, setData] = useState<CaseDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -197,6 +198,17 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       useNoticeStore.getState().push({ kind: 'info', text: t(pinned ? 'pick.unpin.done' : 'pick.pin.done', { font: nameOf(c.row) }) });
     } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('pick.fail.pin', { msg: e instanceof Error ? e.message : String(e) }) }); }
   };
+  /** "Lưu thành Font List": một danh sách mới gồm các font của Combo (Font List không liên kết ngược với Pairing). */
+  const saveAsList = async (c: ComboDto) => {
+    const seen = new Map(c.slots.filter(x => !x.missing).map(x => [`${x.key.hashHex}:${x.key.faceIndex}`, x.key]));
+    const name = `${data?.name ?? ''} · ${c.name ?? `${t('combo.label')} ${c.idx}`}`.slice(0, 80);
+    try {
+      const list = await api.createCollection(name, null);
+      await api.addToCollection(list.id, [...seen.values()]);
+      useUiStore.getState().bumpLibrary(false);
+      useNoticeStore.getState().push({ kind: 'info', text: t('cc.savedList', { name }) });
+    } catch (e) { fail(e); }
+  };
   const comboOps = {
     go: goCombo,
     create: () => { void api.createCombo(desk.caseId).then(async c => { await refreshCase(); goCombo(c.id); }).catch(fail); },
@@ -313,7 +325,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           onPlace={f => placeFace(f.face, f.row)}
           onTry={f => { setMode('pairing'); openDesk({ caseId: desk.caseId, comboId: combo.id, role, trial: f.face }); }} />
       ) : mode === 'combos' && data && combo ? (
-        <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
+        <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} edits={edits} onMove={ids => { void api.reorderCombos(desk.caseId, ids).then(async () => { await refreshCase(); }).catch(fail); }} onSaveList={c => void saveAsList(c)} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
       <div className="fa-desk-body">
         <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')} data-tab={trayTab}>
@@ -363,7 +375,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           {comboBar}
           <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
           <div className="fa-desk-sheet">
-            <RolePreview api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} trial={draftCtl.draft ? null : trial?.row ?? null} draft={draftCtl.current?.slots}
+            <RolePreview edits={edits} setEdits={setEdits} api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} trial={draftCtl.draft ? null : trial?.row ?? null} draft={draftCtl.current?.slots}
               headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} list={{ pinned: pinnedRoles, onTogglePin: togglePinRole, onCombo: (c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel, trial: null }); }, onRenamed: (from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to, trial: null }); } }} />
           </div>
           <SpecDock api={api} inUse={current && !current.missing ? current.row : null} trial={trial?.row ?? null} open={dockOpen} onOpen={setDockOpen} canPlace={!!trial && !inUseSame} onPlace={() => void place()} onCompare={toCompare} compareReason={compareReason} />

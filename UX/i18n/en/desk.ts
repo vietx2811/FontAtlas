@@ -43,6 +43,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'combo.prev': 'Previous Combo',
   'combo.next': 'Next Combo',
   'combo.save': 'Save',
+  'cc.moveLeft':'Move left','cc.moveRight':'Move right','cc.saveList':'Save as Font List','cc.savedList':'Font List “{name}” saved',
   'cc.open': 'Open in Pairing Desk',
   'cc.useThis': 'Use this Combo',
   'cc.specimen': 'Specimen',

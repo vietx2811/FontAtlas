@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { RoleList } from './RoleList';
 import type { Api } from '../../api';
 import type { ComboDto, ComboRoleDto, FaceRowDto } from '../../bindings';
@@ -21,11 +20,10 @@ function Slot({ api, row, text, size, testId, label, onEdit }: { api: Api; row: 
  * Xem trước MỌI vai của Combo (Heading, Body, Caption… đúng bộ vai đang có), mỗi vai bằng font của nó.
  * Vai chưa có font hiện ô trống. Bấm một vai = chọn vai đó (cột giữa chuyển sang gợi ý cho vai đó).
  */
-export function RolePreview({ api, combo, roles, role, selected, trial, draft, headline, body, onSelect, list }: {
+export function RolePreview({ api, combo, roles, role, selected, trial, draft, headline, body, onSelect, list, edits, setEdits }: {
   api: Api; combo: ComboDto | undefined; roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** Có đang chọn một vai (không phải Combo). */ selected: boolean;
-  /** Font đang thử cho vai đang chọn (thay font hiện tại). */ list: Omit<React.ComponentProps<typeof RoleList>, 'api' | 'combo' | 'roles' | 'role' | 'selected' | 'onSelect' | 'renderBody' | 'emptyRoles' | 'drafted'>; trial: FaceRowDto | null; /** Nháp Smart Suggest đang xem: thay font trên trang, chưa lưu. */ draft?: ReadonlyArray<{ role: { name: string }; row: FaceRowDto }>; headline: string; body: string; onSelect(r: ComboRoleDto): void;
+  /** Font đang thử cho vai đang chọn (thay font hiện tại). */ list: Omit<React.ComponentProps<typeof RoleList>, 'api' | 'combo' | 'roles' | 'role' | 'selected' | 'onSelect' | 'renderBody' | 'emptyRoles' | 'drafted'>; trial: FaceRowDto | null; /** Nháp Smart Suggest đang xem: thay font trên trang, chưa lưu. */ draft?: ReadonlyArray<{ role: { name: string }; row: FaceRowDto }>; headline: string; body: string; onSelect(r: ComboRoleDto): void; /** Chữ mẫu đã sửa theo vai (giữ ở Desk để Compare cùng hiện). */ edits: Readonly<Record<string, string>>; setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }): React.JSX.Element {
-  const [edits, setEdits] = useState<Record<string, string>>({});
   // Nháp có thể có vai combo chưa có: hiện thêm trên trang.
   const extra = (draft ?? []).map(d => d.role.name).filter(n => !roles.some(r => (presetKey(r) ?? r).toLowerCase() === (presetKey(n) ?? n).toLowerCase()));
   const shown = [...roles, ...extra];

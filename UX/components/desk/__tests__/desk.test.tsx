@@ -749,24 +749,28 @@ describe('Compare Combo (slice 4)', () => {
     return { api, res, c2 };
   }
 
-  it('lists a column per Combo with the current one first as the base; rows for fonts, relations, VI, license', async () => {
-    const { c2 } = await twoCombos();
+  it('một cột cho mỗi Combo theo thứ tự trong dropdown, đánh dấu Combo đang mở; đổi thứ tự và lưu thành Font List', async () => {
+    const { api, c2 } = await twoCombos();
     fireEvent.click(screen.getByTestId('mode-combos')); await settle();
     const cols = screen.getAllByTestId('cc-col');
     expect(cols.length).toBe(2);
-    expect(cols[0].dataset.base).toBe('true'); expect(cols[0].textContent).toMatch(new RegExp(`Combo ${2}`));
+    expect(cols[1].dataset.base).toBe('true'); expect(cols[1].textContent).toMatch(/Combo 2/);
     expect(screen.getAllByTestId('cc-rel').length).toBe(2);
     expect(screen.getAllByTestId('cc-vi').length).toBe(2);
     expect(screen.getAllByTestId('cc-page').length).toBe(2);
-    void c2;
+    fireEvent.click(screen.getAllByTestId('cc-save-list')[0]); await settle();
+    expect((await api.listCollections()).some(c => c.itemCount === 2)).toBe(true);
+    const reorder = vi.spyOn(api, 'reorderCombos');
+    fireEvent.click(screen.getAllByTestId('cc-right')[0]); await settle();
+    expect(reorder.mock.calls[0][1][0]).toBe(c2.id);
   });
 
   it('Dùng combo này makes it main; Mở trong Pairing returns to the desk on that Combo', async () => {
     const { api, res, c2 } = await twoCombos();
     fireEvent.click(screen.getByTestId('mode-combos')); await settle();
-    fireEvent.click(screen.getAllByTestId('cc-main')[0]); await settle();
+    fireEvent.click(screen.getAllByTestId('cc-main')[1]); await settle();
     expect((await api.getCase(res.case.id)).combos.find(c => c.id === c2.id)!.isMain).toBe(true);
-    fireEvent.click(screen.getAllByTestId('cc-open')[1]); await settle();
+    fireEvent.click(screen.getAllByTestId('cc-open')[0]); await settle();
     expect(screen.queryByTestId('combo-compare')).toBeNull();
     expect(useUiStore.getState().desk!.comboId).toBe(res.comboId);
   });

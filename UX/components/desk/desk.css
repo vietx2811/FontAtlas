@@ -347,3 +347,19 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-draft-basis { flex: 1 1 100%; margin: 0; color: var(--fg); }
 .fa-draft ul.fa-draft-roles { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); }
 .fa-draft-roles b { color: var(--fg); font-weight: 600; }
+
+/* Compare: các Combo đặt cạnh nhau */
+.fa-cc.fa-cc-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(280px, 1fr); gap: 14px; overflow: auto; padding: 4px 14px 16px; align-content: start; }
+.fa-cc-cols > section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fa-cc-cols header { display: flex; align-items: center; gap: 6px; }
+.fa-cc-cols header small { color: var(--muted); }
+.fa-cc-cols .fa-cc-actions { margin-left: auto; display: flex; gap: 2px; }
+.fa-cc-cols .fa-cc-actions button { width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: var(--radius-md); }
+.fa-cc-cols .fa-cc-actions button[aria-disabled=true] { opacity: .35; }
+.fa-cc-cols .fa-cc-page { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+.fa-cc-role small { display: block; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.fa-cc-role[data-empty] .fa-cc-na { border: 1px dashed currentColor; border-radius: var(--radius-md); padding: 6px 8px; }
+.fa-cc-fonts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+.fa-cc-fonts li { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 2px 8px; }
+.fa-cc-facts { margin: 0; font-size: 12px; display: grid; gap: 4px; }
+.fa-cc-facts > div { display: flex; gap: 8px; } .fa-cc-facts dt { color: var(--muted); min-width: 64px; } .fa-cc-facts dd { margin: 0; }
