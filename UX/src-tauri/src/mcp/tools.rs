@@ -203,6 +203,18 @@ pub fn specs() -> Vec<Spec> {
             output: returns(&[("id", "string"), ("family", "string"), ("source", "string"), ("styles", "array")]),
         },
         Spec {
+            name: "activate_fonts",
+            description: "Turn fonts on in the user's design apps, right now and without asking. Needs FontAtlas to be running. At most 50 fonts per call and 200 per hour; the user can undo it. Fonts that cannot be changed are reported in skipped with a code.",
+            schema: object(json!({ "refs": { "type": "array", "items": font, "minItems": 1, "maxItems": 50 }, "pairingId": integer, "scope": { "type": "string", "enum": ["session", "permanent"], "description": "session (default) lasts until restart." } }), &[]),
+            output: returns(&[("done", "integer"), ("skipped", "array"), ("failed", "array"), ("undoUntil", "integer")]),
+        },
+        Spec {
+            name: "deactivate_fonts",
+            description: "Turn fonts off again. Needs FontAtlas to be running. At most 50 fonts per call and 200 per hour; the user can undo it. No font file is deleted.",
+            schema: object(json!({ "refs": { "type": "array", "items": font, "minItems": 1, "maxItems": 50 }, "pairingId": integer }), &[]),
+            output: returns(&[("done", "integer"), ("skipped", "array"), ("failed", "array"), ("undoUntil", "integer")]),
+        },
+        Spec {
             name: "list_facets",
             description: "Counts of classes, languages and licenses in the library (and tags when sharing is on). With groupBy (up to 3 of class, language, license, viStatus) and the same optional filters as search_fonts, returns cross-counts instead: cells of {keys, count}.",
             schema: object(
@@ -1261,7 +1273,50 @@ fn get_family(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     Ok(family_json(c, &card))
 }
 
-pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, ToolError> {
+/// Tool ghi: không phải chỉ đọc (mô tả cho client).
+pub fn is_write(name: &str) -> bool {
+    matches!(name, "activate_fonts" | "deactivate_fonts")
+}
+
+fn set_fonts(c: &Ctx, a: &Args, client: &str, action: crate::services::ai_control::AiAction) -> Result<Value, ToolError> {
+    use crate::services::ai_control::{AiAction, AiRequest};
+    let refs: Vec<String> = a.parsed("refs")?.unwrap_or_default();
+    let mut faces: Vec<FaceKeyDto> = Vec::new();
+    for r in refs {
+        faces.push(c.font(Some(r))?);
+    }
+    if let Some(id) = a.parsed::<i64>("pairingId")? {
+        c.require_sharing()?;
+        let case = cases::get_case(&c.r.state, id)?;
+        if case.deleted_at.is_some() {
+            return Err(ToolError::new("not_found"));
+        }
+        faces.extend(case.faces.iter().map(|f| f.key.clone()).chain(case.combos.iter().flat_map(|x| x.slots.iter().map(|s| s.key.clone()))).filter(|k| c.visible(k)));
+    }
+    faces.sort_by(|x, y| (&x.hash_hex, x.face_index).cmp(&(&y.hash_hex, y.face_index)));
+    faces.dedup();
+    if faces.is_empty() || faces.len() > crate::services::ai_control::MAX_PER_CALL {
+        return Err(ToolError::invalid());
+    }
+    let scope = match a.parsed::<String>("scope")?.as_deref() {
+        None | Some("session") => None,
+        Some("permanent") if action == AiAction::Activate => Some(crate::dto::activation::ScopeDto::Persistent),
+        _ => return Err(ToolError::invalid()),
+    };
+    let out = crate::services::ai_socket::send(&c.r.state.dirs.data, AiRequest { action, app: client.to_string(), faces, scope }).map_err(|e| ToolError::new(match e.as_str() {
+        c @ ("app_not_running" | "ai_activate_disabled" | "invalid_arg") => c,
+        _ => "internal",
+    }))?;
+    let item = |i: &crate::services::ai_control::AiItem| json!({ "ref": super::out::ref_of(&i.face), "code": i.code });
+    Ok(json!({
+        "done": out.done.len(),
+        "skipped": out.skipped.iter().map(item).collect::<Vec<_>>(),
+        "failed": out.failed.iter().map(item).collect::<Vec<_>>(),
+        "undoUntil": out.undo_until,
+    }))
+}
+
+pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> Result<Value, ToolError> {
     // công tắc chia sẻ kiểm trước khi dựng ngữ cảnh: tool bị tắt không đọc gì thêm
     if matches!(name, "list_font_lists" | "list_tags" | "list_pairings" | "get_pairing" | "list_sources") && !r.share_cases {
         return Err(ToolError::new("ai_cases_disabled"));
@@ -1272,6 +1327,8 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, T
         "search_fonts" => search_fonts(&c, &a),
         "list_facets" => list_facets(&c, &a),
         "get_fonts" => get_fonts(&c, &a),
+        "activate_fonts" => set_fonts(&c, &a, client, crate::services::ai_control::AiAction::Activate),
+        "deactivate_fonts" => set_fonts(&c, &a, client, crate::services::ai_control::AiAction::Deactivate),
         "search_families" => search_families(&c, &a),
         "get_family" => get_family(&c, &a),
         "list_sources" => list_sources(&c),

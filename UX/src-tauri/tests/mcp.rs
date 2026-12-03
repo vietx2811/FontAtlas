@@ -188,8 +188,8 @@ impl Drop for Mcp {
     }
 }
 
-const TOOLS: [&str; 19] = [
-    "search_fonts", "search_families", "get_family", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
+const TOOLS: [&str; 21] = [
+    "search_fonts", "search_families", "get_family", "activate_fonts", "deactivate_fonts", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
     "list_active_fonts", "get_library_health", "list_font_lists", "list_tags", "list_pairings", "get_pairing",
 ];
 
@@ -213,7 +213,9 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
     assert_eq!(names, TOOLS);
     let mut required = std::collections::HashMap::new();
     for t in tools {
-        assert_eq!(t["annotations"]["readOnlyHint"], json!(true), "{t}");
+        let writes = matches!(t["name"].as_str().unwrap(), "activate_fonts" | "deactivate_fonts");
+        assert_eq!(t["annotations"]["readOnlyHint"], json!(!writes), "{t}");
+        assert_eq!(t["annotations"]["destructiveHint"] == json!(false), writes, "{t}");
         assert_eq!(t["annotations"]["openWorldHint"], json!(false), "{t}");
         assert_eq!(t["outputSchema"]["type"], "object", "{t}");
         required.insert(t["name"].as_str().unwrap().to_string(), t["outputSchema"]["required"].as_array().unwrap().clone());
@@ -767,4 +769,61 @@ fn a1_family_cards_share_the_app_query_and_never_leak_paths_or_hidden_licenses()
     assert!(!open.to_string().contains("Playfair"), "{open}");
     let hidden = items.iter().find(|i| i["family"] == "Playfair Display").unwrap()["id"].as_str().unwrap().to_string();
     assert_eq!(m.call("get_family", json!({ "id": hidden }))["error"]["data"]["code"], "unknown_ref");
+}
+
+#[test]
+fn m2_ai_turns_fonts_on_and_off_through_the_running_app_only() {
+    use app_lib::services::{ai_control, ai_socket};
+    use fontatlas_activate::{ActivationService, FakeEngine};
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let items = m.ok("search_fonts", json!({ "limit": 50 }));
+    let a = items["items"].as_array().unwrap().iter().find(|i| i["active"] == false).unwrap()["ref"].as_str().unwrap().to_string();
+    let was_active = m.ok("list_active_fonts", json!({}))["total"].as_u64().unwrap();
+
+    // app không chạy: mã rõ ràng, không đổi gì
+    let before = db_bytes(&lib.data);
+    assert_eq!(m.error_code("activate_fonts", json!({ "refs": [a] })), "app_not_running");
+    assert_eq!(db_bytes(&lib.data), before);
+    // đầu vào sai: không chạm app
+    assert_eq!(m.call("activate_fonts", json!({}))["error"]["data"]["code"], "invalid_arg");
+    assert_eq!(m.call("activate_fonts", json!({ "refs": ["f_zz_0"] }))["error"]["data"]["code"], "unknown_ref");
+    // không có tool xoá / hoàn tác cho AI
+    let tools = m.request("tools/list", json!({}));
+    let names: Vec<&str> = tools["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(!names.iter().any(|n| n.contains("delete") || n.contains("undo") || n.contains("remove")), "{names:?}");
+    let act = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == "activate_fonts").unwrap();
+    assert_eq!(act["annotations"]["readOnlyHint"], false);
+
+    // app chạy (cùng thư mục dữ liệu, engine giả)
+    let st = AppState::new(AppDirs::under(&lib.data), Box::new(ActivationService::new(FakeEngine::new())));
+    boot::run_boot(&st);
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let s2 = seen.clone();
+    ai_socket::start(st.clone(), move |o| s2.lock().unwrap().push((o.app.clone(), o.done.len()))).expect("socket");
+    let on = m.ok("activate_fonts", json!({ "refs": [a] }));
+    assert_eq!((on["done"].as_u64(), on["skipped"].as_array().map(Vec::len), on["failed"].as_array().map(Vec::len)), (Some(1), Some(0), Some(0)), "{on}");
+    assert!(on["undoUntil"].as_i64().unwrap() > 0);
+    assert_eq!(*seen.lock().unwrap(), vec![("test".to_string(), 1)], "app thấy tên app AI để hiện toast");
+    assert!(!on.to_string().contains(&lib.root.to_string_lossy().to_string()), "không đường dẫn: {on}");
+    assert_eq!(m.ok("list_active_fonts", json!({}))["total"].as_u64().unwrap(), was_active + 1);
+    assert_eq!(m.ok("activate_fonts", json!({ "refs": [a] }))["skipped"][0]["code"], "already_active");
+    assert_eq!(m.ok("deactivate_fonts", json!({ "refs": [a] }))["done"], 1);
+    assert_eq!(m.ok("list_active_fonts", json!({}))["total"].as_u64().unwrap(), was_active);
+    assert_eq!(ai_control::list_log(&st, 0, 10).unwrap().len(), 3);
+
+    // công tắc tắt trong app → mã riêng
+    ai_control::set_enabled(&st, false).unwrap();
+    assert_eq!(m.error_code("activate_fonts", json!({ "refs": [a] })), "ai_activate_disabled");
+    // chế độ chỉ-giấy-phép-mở: font ngoài tập thấy được = unknown_ref
+    ai_control::set_enabled(&st, true).unwrap();
+    st.with_store(|s| {
+        s.set_setting(SETTING_OPEN_ONLY, "1").unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let c = rusqlite::Connection::open(lib.data.join("library.db")).unwrap();
+    c.execute("UPDATE faces SET license_class = 'other'", []).unwrap();
+    drop(c);
+    assert_eq!(m.call("activate_fonts", json!({ "refs": [a] }))["error"]["data"]["code"], "unknown_ref");
 }
