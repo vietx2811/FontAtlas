@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CmdError, type Api, type CollectionDto, type SourceDto, type TagDto } from '../../api';
 import type { CaseSummaryDto } from '../../bindings';
 import type { ActivationReportDto } from '../../bindings';
-import { applyTheme, savedTheme, syncNativeTheme } from '../../theme';
+import { savedTheme, syncNativeTheme, toggleDark } from '../../theme';
 import { useScanStore } from '../../store/scan';
 import { CloudDownloadControl } from './CloudDownload';
 import { cancelSourceDownload, downloadSourceToMac, useCloudDownloadStore } from '../../store/cloudDownload';
@@ -360,10 +360,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     syncNativeTheme(saved);
     setDark(saved === 'dark' || (saved === 'system' && prefersDark()));
   }, []);
-  const toggleTheme = () => {
-    applyTheme(dark ? 'light' : 'dark');
-    setDark(!dark);
-  };
+  const toggleTheme = () => setDark(toggleDark());
 
   const cur = (v: string) => !studioOpen && view === v; // đang ở Pairing Studio thì chỉ mục Studio được tô
   /** Icon + số "n chưa vào Library" (chỉ khi n > 0; chi tiết ở tooltip). */

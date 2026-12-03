@@ -241,15 +241,12 @@
 .fa-tech-filter button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 .fa-desk-cands li.fa-tech-group { cursor: default; padding: 8px 8px 2px; color: var(--muted); font-size: var(--text-2xs); text-transform: uppercase; }
 .fa-tech-more { align-self: start; font-size: var(--text-2xs); color: var(--accent-ink); padding: 4px 8px; }
-/* Thanh trên không bao giờ gãy chữ: tên Pairing co bằng ellipsis; hẹp thì ẩn tiêu đề rồi thu ba nút lệnh thành icon (tên ở tooltip). */
-.fa-desk-head { container-type: inline-size; white-space: nowrap; }
-.fa-desk-head > h1, .fa-desk-head .fa-desk-case { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fa-desk-head .fa-desk-case { min-width: 8ch; }
 .fa-desk-combobar button { white-space: nowrap; }
-.fa-desk-head > button, .fa-desk-head .fa-desk-mode, .fa-desk-back { flex: none; }
-.fa-desk-openwith svg, .fa-desk-activate svg { display: none; }
-@container (max-width: 900px) {
-  .fa-desk-head > h1 { display: none; }
-  .fa-desk-openwith svg, .fa-desk-activate svg { display: block; }
-  .fa-desk-openwith > span, .fa-desk-activate > span { display: none; }
-}
+/* E2: thanh trên mỏng, chỉ icon + tooltip. */
+.fa-desk-head { padding: 5px 10px; gap: 8px; }
+.fa-desk-head .fa-desk-mode { margin-left: 0; }
+.fa-desk-spacer { flex: 1; }
+.fa-desk-ibtn, .fa-desk-mode button, .fa-desk-actions button { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border-radius: var(--radius-md); color: var(--muted); }
+.fa-desk-ibtn:hover, .fa-desk-actions button:hover { background: var(--chrome-active); color: var(--fg); }
+.fa-desk-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.fa-desk-actions button[aria-disabled="true"] { opacity: .4; }

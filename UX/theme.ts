@@ -27,3 +27,11 @@ export function syncNativeTheme(mode: ThemeMode): void {
     .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(mode === 'system' ? null : mode))
     .catch(() => { /* không đổi được thì CSS vẫn đúng, chỉ lớp kính lệch */ });
 }
+
+/** Đảo sáng/tối theo giao diện ĐANG hiện (không theo state riêng của một nút nào). Trả true nếu sau đó là tối. */
+export function toggleDark(): boolean {
+  const now = document.documentElement.dataset.theme;
+  const dark = now ? now === 'dark' : !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  applyTheme(dark ? 'light' : 'dark');
+  return !dark;
+}

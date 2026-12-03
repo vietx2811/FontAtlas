@@ -3,10 +3,11 @@ import { Modal } from '../Modal';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import type { Api, FaceKeyDto, PairCandidateDto } from '../../api';
 import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto } from '../../bindings';
-import { t, tn, formatNumber } from '../../i18n';
+import { t, tn, formatNumber, chooseLocale, getLocale } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
 import { COMPARE_MAX, COMPARE_MIN, defaultSample, useUiStore, type DeskState } from '../../store/ui';
 import { Icon } from '../sidebar/icons';
+import { toggleDark } from '../../theme';
 import { useFontFamily } from '../detail/useFontFamily';
 import { FaceTitle } from '../ui/FaceTitle';
 import { SUGGEST_LIMIT, TECHNIQUES, groupByTechnique, techniqueOfItem, type Technique } from './techniques';
@@ -276,28 +277,14 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   return (
     <div ref={root} className="fa-desk" data-testid="pairing-desk" tabIndex={-1} onKeyDown={onKey}>
       <header className="fa-desk-head">
-        <Tooltip label={t('desk.backTip')} shortcut="Esc"><button type="button" className="fa-desk-back" data-testid="desk-back" onClick={leave}>← {t('desk.back')}</button></Tooltip>
-        <h1>{t('desk.title')}</h1>
-        {data && <span className="fa-desk-case" data-testid="desk-case">{t('desk.case')}: {data.name}</span>}
-        {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="grid" size={14} /><span>{t('case.openWith')}</span></button></Tooltip>}
-        {data && (
-          <Tooltip label={t('desk.activateAll.tip')}>
-            <button type="button" className="fa-desk-activate" data-testid="desk-activate-all" aria-label={t('desk.activateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
-              onClick={() => { if (activating || data.faces.length === 0) return; if (data.faces.length > CONFIRM_ACTIVATE_FROM) setConfirmAll(true); else void runActivateAll(); }}><Icon name="power" size={14} /><span>{t('desk.activateAll')}</span></button>
-          </Tooltip>
-        )}
-        {data && (
-          <Tooltip label={t('desk.deactivateAll.tip')}>
-            <button type="button" className="fa-desk-activate" data-testid="desk-deactivate-all" aria-label={t('desk.deactivateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
-              onClick={() => { if (activating || data.faces.length === 0) return; setKeptOther(0); void runDeactivateAll(); }}><Icon name="minus" size={14} /><span>{t('desk.deactivateAll')}</span></button>
-          </Tooltip>
-        )}
-        {keptOther > 0 && <NoteMark kind="info" testId="desk-kept-other" text={tn('desk.deactivateAll.kept', { n: keptOther })} />}
+        <Tooltip label={t('desk.backTip')} shortcut="Esc"><button type="button" className="fa-desk-ibtn" data-testid="desk-back" aria-label={t('desk.back')} onClick={leave}><Icon name="back" size={16} /></button></Tooltip>
         <span className="fa-desk-mode" role="group" aria-label={t('desk.mode.tip')}>
-          <button type="button" data-testid="mode-pairing" aria-pressed={mode === 'pairing'} onClick={() => setMode('pairing')}>{t('desk.mode.pairing')}</button>
-          <button type="button" data-testid="mode-fonts" aria-pressed={mode === 'fonts'} onClick={() => setMode('fonts')}>{t('desk.mode.fonts')}</button>
-          <button type="button" data-testid="mode-combos" aria-pressed={mode === 'combos'} onClick={() => setMode('combos')}>{t('desk.mode.combos')}</button>
+          <Tooltip label={t('desk.mode.edit.tip')}><button type="button" data-testid="mode-pairing" aria-label={t('desk.mode.edit')} aria-pressed={mode === 'pairing'} onClick={() => setMode('pairing')}><Icon name="edit" size={15} /></button></Tooltip>
+          <Tooltip label={t('desk.mode.compare.tip')}><button type="button" data-testid="mode-combos" aria-label={t('desk.mode.combos')} aria-pressed={mode === 'combos'} onClick={() => setMode('combos')}><Icon name="compare" size={15} /></button></Tooltip>
         </span>
+        <span className="fa-desk-spacer" />
+        <Tooltip label={t('side.themeToggle')}><button type="button" className="fa-desk-ibtn" data-testid="desk-theme" aria-label={t('side.themeToggle')} onClick={() => { toggleDark(); }}><Icon name="sun" size={16} /></button></Tooltip>
+        <Tooltip label={t('desk.lang')}><button type="button" className="fa-desk-ibtn" data-testid="desk-lang" aria-label={t('desk.lang')} onClick={() => { const next = getLocale() === 'vi' ? 'en' : 'vi'; chooseLocale(next); void api.setSettings({ uiLang: next }); }}><Icon name="lang" size={16} /></button></Tooltip>
       </header>
       {data && combo && (
         <div className="fa-desk-combobar" data-testid="desk-combobar" data-selected={comboOn ? 'true' : undefined}>
@@ -305,6 +292,22 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <ComboStepper data={data} combo={combo} ops={comboOps} />
           <ComboNameSuggest api={api} data={data} combo={combo} nameRef={nameRef} ops={{ refresh: refreshCase, go: goCombo }} pinned={pinnedRoles} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} open={comboOn} onOpenChange={o => { if (o && mode !== 'pairing') return; setScope(o ? 'combo' : 'role'); }} host={host} />
           <button type="button" className="fa-desk-combo-suggest" data-testid="desk-combo-suggest" aria-pressed={comboOn} onClick={e => { e.stopPropagation(); setScope('combo'); setMode('pairing'); }}>✦ {t('cs.open')}</button>
+          <span className="fa-desk-actions" onClick={e => e.stopPropagation()}>
+        {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="appwin" size={16} /></button></Tooltip>}
+        {data && (
+          <Tooltip label={t('desk.activateAll.tip')}>
+            <button type="button" className="fa-desk-activate" data-testid="desk-activate-all" aria-label={t('desk.activateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
+              onClick={() => { if (activating || data.faces.length === 0) return; if (data.faces.length > CONFIRM_ACTIVATE_FROM) setConfirmAll(true); else void runActivateAll(); }}><Icon name="power" size={16} /></button>
+          </Tooltip>
+        )}
+        {data && (
+          <Tooltip label={t('desk.deactivateAll.tip')}>
+            <button type="button" className="fa-desk-activate" data-testid="desk-deactivate-all" aria-label={t('desk.deactivateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
+              onClick={() => { if (activating || data.faces.length === 0) return; setKeptOther(0); void runDeactivateAll(); }}><Icon name="minus" size={16} /></button>
+          </Tooltip>
+        )}
+        {keptOther > 0 && <NoteMark kind="info" testId="desk-kept-other" text={tn('desk.deactivateAll.kept', { n: keptOther })} />}
+          </span>
         </div>)}
       {error && <p role="alert" className="fa-desk-err">{t('desk.loadFail', { msg: error })}</p>}
       {mode === 'fonts' && data && combo ? (
@@ -339,6 +342,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           {!loading && !candError && all.length === 0 && (source !== 'pair' || anchor) && <p className="fa-desk-hint" data-testid="pick-empty">{t(`pick.empty.${source}` as 'pick.empty.pair')}</p>}
           {!loading && !candError && all.length > 0 && cands.length === 0 && <p className="fa-desk-hint" data-testid="pick-filtered">{t('pick.filtered', { n: hiddenN })}</p>}
           <div className="fa-tray-tools" data-testid="tray-tools">
+            <Tooltip label={t('desk.mode.fonts')}><button type="button" className="fa-desk-ibtn" data-testid="mode-fonts" aria-label={t('desk.mode.fonts')} onClick={() => setMode('fonts')}><Icon name="pair" size={15} /></button></Tooltip>
             <Tooltip label={trayFaces.length < COMPARE_MIN ? t('tray.compare.need') : t(ticked.size ? 'tray.compare.tipTicked' : 'tray.compare.tipAll', { n: Math.min(trayFaces.length, COMPARE_MAX), max: COMPARE_MAX })}>
               <button type="button" className="fa-tray-compare" data-testid="tray-compare" aria-disabled={trayFaces.length < COMPARE_MIN || undefined} onClick={toTrayCompare}>
                 <Icon name="compare" size={14} /><span>{t('tray.compare')}</span><i>{formatNumber(Math.min(trayFaces.length, COMPARE_MAX))}</i>
