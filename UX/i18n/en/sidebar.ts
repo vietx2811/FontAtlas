@@ -27,6 +27,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'fl.all': 'Font List overview',
   'fl.empty': 'No Font Lists yet. Add one in the sidebar, or use “Save as Font List” on a Combo.',
   'fl.fonts': '{n} fonts',
+  'fl.removed': 'Font List “{name}” deleted',
   'fl.on': 'Activate list “{name}”',
   'fl.off': 'Deactivate list “{name}”',
   'side.projects': 'Font Lists',

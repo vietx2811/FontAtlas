@@ -9,6 +9,9 @@ import { CONFIRM_ACTIVATE_FROM } from '../sidebar/sidebarMenu';
 import { Icon } from '../sidebar/icons';
 import { FaceTitle } from '../ui/FaceTitle';
 import { Tooltip } from '../ui/Tooltip';
+import { Menu } from '../ui/Menu';
+import { NamePrompt } from '../ui/NamePrompt';
+import { useNoticeStore } from '../../store/notices';
 import './fontlists.css';
 
 const SHOWN = 6;
@@ -20,6 +23,19 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
   const activation = useActivationFlow(api);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ list: CollectionDto; el: HTMLElement } | null>(null);
+  const [renaming, setRenaming] = useState<{ list: CollectionDto; el: HTMLElement } | null>(null);
+  const bump = () => useUiStore.getState().bumpLibrary(false);
+  const fail = (e: unknown) => setErr((e as Error)?.message ?? String(e));
+  const rename = (c: CollectionDto, name: string) => { if (name.trim() && name.trim() !== c.name) void api.renameCollection(c.id, name.trim()).then(bump, fail); };
+  /** Xoá có Hoàn tác: nhớ tên, màu và font rồi tạo lại (danh sách mới có id khác). */
+  const remove = async (c: CollectionDto) => {
+    try {
+      const faces = (await api.queryFaces({ collectionId: c.id, limit: 20000 })).items.map(f => ({ hashHex: f.hashHex, faceIndex: f.faceIndex }));
+      await api.deleteCollection(c.id); bump();
+      useNoticeStore.getState().push({ kind: 'info', text: t('fl.removed', { name: c.name }), action: { label: t('role.undo'), run: () => void api.createCollection(c.name, c.color).then(async n => { await api.addToCollection(n.id, faces); bump(); }).catch(fail) } });
+    } catch (e) { fail(e); }
+  };
   const [arm, setArm] = useState<number | null>(null); // danh sách lớn: bấm lần hai mới bật
   useEffect(() => {
     let alive = true;
@@ -51,9 +67,15 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
               ? <button type="button" className="fa-fl-confirm" data-testid="fl-confirm" autoFocus onClick={() => on(list)} onBlur={() => setArm(null)}>{t('act.all.title', { n: list.itemCount })}</button>
               : btn('fl-activate', t('fl.on', { name: list.name }), 'play', () => on(list), list.itemCount === 0)}
             {btn('fl-deactivate', t('fl.off', { name: list.name }), 'pause', () => { void api.activationDeactivateCollection(list.id).then(() => useUiStore.getState().bumpLibrary(false), e => setErr(e?.message ?? String(e))); }, list.itemCount === 0)}
+            <Tooltip label={t('side.options', { name: list.name })}><button type="button" data-testid="fl-more" aria-label={t('side.options', { name: list.name })} aria-haspopup="menu" onClick={e => setMenu({ list, el: e.currentTarget })}><Icon name="more" size={14} /></button></Tooltip>
           </li>
         ))}
       </ul>
+      {menu && <Menu label={menu.list.name} anchor={{ rect: menu.el.getBoundingClientRect() }} returnFocus={menu.el} onClose={() => setMenu(null)} entries={[
+        { id: 'rename', label: t('side.renameProject'), onSelect: () => setRenaming(menu) },
+        { id: 'delete', label: t('smenu.deleteCollection'), danger: true, onSelect: () => void remove(menu.list) },
+      ]} />}
+      {renaming && <NamePrompt label={t('side.renameProject')} initial={renaming.list.name} submitLabel={t('combo.save')} cancelLabel={t('combo.cancel')} anchor={{ rect: renaming.el.getBoundingClientRect() }} onCancel={() => setRenaming(null)} onSubmit={n => { const c = renaming.list; setRenaming(null); rename(c, n); }} />}
     </div>
   );
 }

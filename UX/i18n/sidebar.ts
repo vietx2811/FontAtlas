@@ -26,6 +26,7 @@ export const SIDEBAR_I18N = {
   'fl.all': 'Tổng quan Font List',
   'fl.empty': 'Chưa có Font List nào. Thêm ở thanh bên, hoặc “Lưu thành Font List” từ một Combo.',
   'fl.fonts': '{n} font',
+  'fl.removed': 'Đã xoá Font List «{name}»',
   'fl.on': 'Bật cả danh sách «{name}»',
   'fl.off': 'Tắt cả danh sách «{name}»',
   'side.projects': 'Font Lists',
