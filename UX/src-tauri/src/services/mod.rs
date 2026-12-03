@@ -1,5 +1,6 @@
 //! Logic của lệnh: mỗi hàm nhận `&Arc<AppState>` và test được không cần webview.
 pub mod ai_connect;
+pub mod ai_control;
 pub mod access;
 pub mod activation;
 pub mod instances;
