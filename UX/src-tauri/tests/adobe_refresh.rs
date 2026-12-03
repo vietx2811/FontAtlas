@@ -185,7 +185,7 @@ fn added_list_marks_apps_only_families_merges_installed_ones_and_fails_closed() 
     use app_lib::dto::gf::AdobeAvailabilityDto::{AdobeAppsOnly, Installed};
     let (_d, st, events) = setup();
     st.gf.set_adobe_provider(Box::new(|| Some(vec![font("Fake Sans")])));
-    let only = |f: &str, s: &str| fontatlas_activate::AdobeAppsOnlyStyle { family: f.into(), style: s.into() };
+    let only = |f: &str, s: &str| fontatlas_activate::AdobeAppsOnlyStyle { family: f.into(), style: s.into(), family_has_installed: false };
     let added = Arc::new(Mutex::new(Some(vec![only("Fake Sans", "Bold"), only("Fake Serif", "Italic"), only("Fake Serif", "Regular")])));
     let src = added.clone();
     st.gf.set_adobe_added_provider(Box::new(move || src.lock().unwrap().clone()));

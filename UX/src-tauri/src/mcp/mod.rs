@@ -1,6 +1,7 @@
 //! `app --mcp`: server MCP CHỈ ĐỌC qua stdio cho AI app trên máy. Không khởi tạo Tauri (không cửa sổ, không icon Dock), stdout chỉ
 //! có JSON-RPC, log ra stderr. Plan: docs/team/plans/2026-12-01-ai-mcp-connector.md §2.
 
+mod adobe;
 pub mod out;
 mod prompts;
 mod session;

@@ -18,6 +18,8 @@ const MAX_NAME: usize = 256;
 pub struct AdobeAppsOnlyStyle {
     pub family: String,
     pub style: String,
+    /// Họ này còn có kiểu khác đã cài vào máy (`installState` = `OS`).
+    pub family_has_installed: bool,
 }
 
 /// Đường dẫn file siêu dữ liệu của Creative Cloud trong thư mục người dùng `home`.
@@ -62,6 +64,7 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
     let mut path: Vec<Vec<u8>> = Vec::new();
     let mut face = Face::default();
     let mut out = Vec::new();
+    let mut installed = std::collections::HashSet::new();
     let (mut elements, mut closed_root) = (0usize, false);
     let field = |path: &[Vec<u8>]| -> Option<usize> {
         let head: [&[u8]; 4] = [b"typekitSyncState", b"fonts", b"font", b"properties"];
@@ -93,11 +96,14 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
                 }
             }
             Event::End(_) => {
+                if path.len() == 3 && path[1] == b"fonts" && path[2] == b"font" && face.state == "OS" {
+                    installed.insert(face.family.trim().to_string());
+                }
                 if path.len() == 3 && path[1] == b"fonts" && path[2] == b"font" && face.state == "CC" {
                     // thiếu tên hoặc trạng thái lạ: bỏ riêng mục đó
                     let (family, style) = (face.family.trim(), face.style.trim());
                     if !family.is_empty() && family.len() <= MAX_NAME && style.len() <= MAX_NAME {
-                        out.push(AdobeAppsOnlyStyle { family: family.to_string(), style: style.to_string() });
+                        out.push(AdobeAppsOnlyStyle { family: family.to_string(), style: style.to_string(), family_has_installed: false });
                     }
                 }
                 path.pop()?;
@@ -133,6 +139,9 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
     }
     if !closed_root || !path.is_empty() {
         return None;
+    }
+    for s in &mut out {
+        s.family_has_installed = installed.contains(&s.family);
     }
     out.sort();
     out.dedup();
@@ -176,6 +185,9 @@ mod tests {
         ]
         .concat());
         assert_eq!(names(parse(&x).unwrap()), [pair("Alpha & Co é", "Regular"), pair("Zeta Fake", "Bold")]);
+        assert!(parse(&x).unwrap().iter().all(|s| !s.family_has_installed));
+        let mixed = parse(&doc(&[font("Mixed Fake", "Bold", "CC"), font("Mixed Fake", "Regular", "OS")].concat())).unwrap();
+        assert!(mixed.len() == 1 && mixed[0].family_has_installed);
         assert_eq!(parse(&doc("")), Some(vec![]));
     }
 

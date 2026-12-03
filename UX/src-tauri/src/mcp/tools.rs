@@ -179,12 +179,12 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "search_families",
-            description: "Search font families as cards, covering both the local library and the online catalog (not-yet-downloaded Google Fonts families have no measurements). Returns metadata only. All filters are optional and combine with AND.",
+            description: "Search font families as cards, covering both the local library and the online catalog (not-yet-downloaded Google Fonts families have no measurements). Returns metadata only. All filters are optional and combine with AND. Adobe Fonts the user added but has not installed are listed last with source adobe and availability adobe_apps_only: names only, usable inside Adobe apps only, no font ref.",
             schema: object(
                 paging(json!({
                     "query": { "type": "string", "description": "Family or designer name." },
-                    "source": { "type": "array", "items": { "type": "string", "enum": ["library", "google"] } },
-                    "availability": { "type": "array", "items": { "type": "string", "enum": ["local", "downloaded", "active", "notDownloaded"] } },
+                    "source": { "type": "array", "items": { "type": "string", "enum": ["library", "google", "adobe"] } },
+                    "availability": { "type": "array", "items": { "type": "string", "enum": ["local", "downloaded", "active", "notDownloaded", "adobe_apps_only"] } },
                     "category": { "type": "array", "items": { "type": "string" }, "description": "serif, sans-serif, display, handwriting, monospace." },
                     "subset": { "type": "array", "items": { "type": "string" }, "description": "Script subsets such as latin, vietnamese." },
                     "variable": boolean,
@@ -1217,6 +1217,10 @@ fn family_json(c: &Ctx, card: &crate::dto::family_cards::FamilyCardDto) -> Value
 }
 
 fn search_families(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    super::adobe::with_apps_only(c.r, a.0, |rest| search_cards(c, &Args(rest)))
+}
+
+fn search_cards(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     use crate::dto::family_cards::{FamilyQueryDto, FamilySortDto};
     let (limit, offset) = a.page()?;
     let sort = match a.parsed::<String>("sort")?.as_deref() {

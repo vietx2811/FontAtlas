@@ -977,3 +977,46 @@ fn the_find_font_from_image_prompt_is_listed_and_names_only_real_tools() {
     }
     assert!(m.request("prompts/get", json!({ "name": "nope" }))["error"].is_object());
 }
+
+/// Manifest giả dưới HOME tạm (không bao giờ đọc file thật của Creative Cloud).
+fn fake_adobe_manifest(home: &Path, faces: &[(&str, &str, &str)]) {
+    let p = fontatlas_activate::adobe_manifest_path(home);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    let fonts: String = faces
+        .iter()
+        .map(|(f, s, st)| format!("<font><properties><familyName>{f}</familyName><variationName>{s}</variationName><installState>{st}</installState></properties></font>"))
+        .collect();
+    std::fs::write(p, format!("<typekitSyncState><fonts type=\"array\">{fonts}</fonts></typekitSyncState>")).unwrap();
+}
+
+#[test]
+fn adobe_apps_only_families_are_names_only_listed_last_and_hidden_by_open_only() {
+    let lib = library_fixture();
+    fake_adobe_manifest(&lib.root, &[
+        ("Zz Fake Cloud\u{202E}", "Regular", "CC"),
+        ("Zz Fake Cloud\u{202E}", "Bold", "CC"),
+        ("Playfair Display", "Black", "CC"),
+        ("Half Installed Fake", "Bold", "CC"),
+        ("Half Installed Fake", "Regular", "OS"),
+    ]);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let only = m.ok("search_families", json!({ "source": ["adobe"] }));
+    assert_eq!(only["total"], 1, "{only}");
+    let item = &only["items"][0];
+    assert_eq!((item["family"].as_str(), item["availability"].as_str(), item["styleCount"].as_u64()), (Some("Zz Fake Cloud"), Some("adobe_apps_only"), Some(2)));
+    assert!(!only.to_string().contains("\"ref\"") && !only.to_string().contains("CoreSync"), "{only}");
+    assert_eq!(m.ok("search_families", json!({ "availability": ["adobe_apps_only"] }))["items"], only["items"]);
+    let local = m.ok("search_families", json!({ "source": ["library"], "limit": 50 }));
+    let all = m.ok("search_families", json!({ "limit": 50 }));
+    let n = all["total"].as_u64().unwrap() as usize;
+    assert_eq!(all["items"][n - 1], *item, "xếp cuối: {all}");
+    let page = m.ok("search_families", json!({ "limit": 1, "offset": n - 1 }));
+    assert_eq!((page["total"].as_u64(), &page["items"][0]), (Some(n as u64), item));
+    assert!(!local.to_string().contains("Zz Fake"));
+    for filtered in [json!({ "vietnamese": true }), json!({ "license": ["ofl"] }), json!({ "availability": ["local"] }), json!({ "query": "khong co" })] {
+        assert!(!m.ok("search_families", filtered.clone()).to_string().contains("Zz Fake"), "{filtered}");
+    }
+    assert_eq!(m.call("get_family", json!({ "id": item["id"] }))["error"]["data"]["code"], "unknown_ref");
+    setting(&lib, SETTING_OPEN_ONLY, "1");
+    assert_eq!(m.ok("search_families", json!({ "source": ["adobe"] }))["total"], 0);
+}
