@@ -67,3 +67,23 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
     expect(spy.mock.calls.at(-1)![0].locked).toEqual([]);
   });
 });
+
+describe('Sửa chữ mẫu tại chỗ (§9)', () => {
+  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('chỉ chữ thuần; Enter thoát; phím gõ trong ô không chạy phím tắt; chữ đã sửa giữ theo vai', async () => {
+    await mount();
+    const h = screen.getByTestId('desk-heading');
+    expect(h.getAttribute('contenteditable')).toBe('plaintext-only');
+    const blur = vi.spyOn(h, 'blur');
+    h.textContent = 'Phở ngọt';
+    fireEvent.keyDown(h, { key: 'v' });
+    expect((screen.getByTestId('pick-vi') as HTMLInputElement).checked).toBe(true);
+    const enter = fireEvent.keyDown(h, { key: 'Enter' });
+    expect(enter).toBe(false); // không chèn dòng mới
+    expect(blur).toHaveBeenCalled();
+    fireEvent.blur(h); await settle();
+    expect(screen.getByTestId('desk-heading').textContent).toBe('Phở ngọt');
+  });
+});
