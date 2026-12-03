@@ -553,6 +553,8 @@ fn partners_keep_siblings_of_the_anchors_own_superfamily() {
     std::fs::copy(fixture("roboto.ttf"), dir.join("roboto.ttf")).unwrap();
     renamed("libre_baskerville.ttf", "Libre Baskerville", "Roboto Serif Text", &dir.join("serif.ttf"));
     renamed("open_sans.ttf", "Open Sans", "Roboto UI", &dir.join("ui.ttf"));
+    // hai face khác phân loại cùng mang một tên family
+    renamed("miltonian.ttf", "Miltonian", "Roboto UI", &dir.join("ui_display.ttf"));
     sources::add_source(&st, dir.to_str().unwrap()).unwrap();
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert!(wait_rebuilt(&st, Duration::from_secs(60)));
@@ -560,4 +562,10 @@ fn partners_keep_siblings_of_the_anchors_own_superfamily() {
     let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
     let got: Vec<&str> = page.items.iter().map(|i| i.row.family.as_str()).collect();
     assert!(got.contains(&"Roboto Serif Text") && got.contains(&"Roboto UI"), "{got:?}");
+    // vai heading: cả hai face "Roboto UI" đều đủ điều kiện, danh sách chỉ được giữ một
+    let req = SuggestPartnersReqDto { limit: 100, target_role: role("heading"), ..Default::default() };
+    let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &req).unwrap();
+    let got: Vec<&str> = page.items.iter().map(|i| i.row.family.as_str()).collect();
+    let mut seen = std::collections::HashSet::new();
+    assert!(got.contains(&"Roboto UI") && got.iter().all(|f| seen.insert(*f)), "không family nào xuất hiện hai lần: {got:?}");
 }
