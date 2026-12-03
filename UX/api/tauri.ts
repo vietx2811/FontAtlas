@@ -4,6 +4,7 @@ import { fromWire } from './compareWire';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { AiActivationEvent } from './aiActivation';
+import { familyQuery } from './familyCards';
 import type { CommandName, FaceQueryDto, SettingsPatchDto, TauriCommandMap } from '../bindings';
 import { makeFontUrl, makePreviewUrl } from '../features/library-grid/api';
 import { parseFacePage, type FaceQuery } from '../features/library-grid/types';
@@ -265,6 +266,17 @@ export function createTauriApi(): Api {
     listAiLog: (offset, limit) => call('list_ai_log', { offset, limit }),
     clearAiLog: () => none(call('clear_ai_log')),
     listAiShareLog: limit => call('list_ai_share_log', { limit }),
+    // Thẻ family (dùng chung Library và Google Fonts).
+    queryFamilies: q => call('query_families', { query: familyQuery(q) }),
+    getFamilyCard: key => call('get_family_card', { key }),
+    setFamilyFavorite: (key, on) => none(call('set_family_favorite', { key, on })),
+    tagFamilies: (tagId, keys, on) => none(call(on ? 'tag_families' : 'untag_families', { req: { tagId, keys } })),
+    activateFamily: (key, proceed) => call('activate_family', { key, proceed: proceed ?? null }),
+    deactivateFamily: key => call('deactivate_family', { key }),
+    previewFamilyStyle: async (key, styleIndex) => {
+      const r = await call('preview_family_style', { key, styleIndex });
+      return { ...r, url: r.file ? convertFileSrc(r.file, 'fontatlas-font') : '' };
+    },
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
     // Library (02 M1–M3): lệnh thật.
     libraryStatus: () => call('library_status'),

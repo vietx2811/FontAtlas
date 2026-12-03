@@ -72,6 +72,7 @@ import { createMockSuggest } from './mockSuggest';
 import { createMockAuto, type MockAutoOptions } from './mockAuto';
 import { createMockAiActivation, type MockAiActivationOptions } from './aiActivation';
 import { createMockAi, type MockAiOptions } from './mockAi';
+import { createMockFamilyCards } from './mockFamilyCards';
 import { createMockOnline, type MockOnlineOptions } from './mockOnline';
 import { createMockLibrary, LIBRARY_SOURCE_ID, type MockLibraryOptions } from './mockLibrary';
 import { createMockTasks } from './mockTasks';
@@ -603,6 +604,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     ...auto,
     ...ai,
     ...aiAct,
+    ...createMockFamilyCards(rows),
     ...online,
     ...tasks.api,
     ...library.api,

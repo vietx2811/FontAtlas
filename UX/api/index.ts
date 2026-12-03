@@ -1,6 +1,7 @@
 // Mọi lệnh backend đi qua một interface; tên phương thức = tên lệnh 6a (camelCase).
 // Cài đặt thật: api/tauri.ts (invoke + Channel). Cài đặt giả: api/mock.ts (dev không có Tauri, Vitest).
 import type { AiActivationApi } from './aiActivation';
+import type { FamilyCardsApi } from './familyCards';
 import type { TaskEvent, TaskListDto } from './taskTypes';
 import type { CompareDto } from './compare';
 import type { LibraryApi } from '../features/library-grid/api';
@@ -21,7 +22,7 @@ export * from './types';
 export type ActivateOptions = { scope?: ScopeDto | null; proceed?: boolean; onProgress?(p: ProgressDto): void };
 export type DeactivateOptions = { force?: boolean; onProgress?(p: ProgressDto): void };
 
-export interface Api extends LibraryApi {
+export interface Api extends LibraryApi, FamilyCardsApi {
   // Khởi động và onboarding
   startupStatus(): Promise<BootStatusDto>;
   bootSubscribe(onEvent: (e: BootEvent) => void, subscriber?: string): Promise<Unsubscribe>;
