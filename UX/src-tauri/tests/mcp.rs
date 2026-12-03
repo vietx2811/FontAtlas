@@ -954,3 +954,26 @@ fn c_paths_and_files_stay_off_until_the_user_switches_them_on_and_every_send_is_
     drop(c);
     assert_eq!(m.call("get_font_path", json!({ "ref": a }))["error"]["data"]["code"], "unknown_ref");
 }
+
+#[test]
+fn the_find_font_from_image_prompt_is_listed_and_names_only_real_tools() {
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let listed = m.request("prompts/list", json!({}));
+    let prompts = listed["result"]["prompts"].as_array().unwrap();
+    assert_eq!(prompts.len(), 1, "{listed}");
+    assert_eq!(prompts[0]["name"], "find-font-from-image");
+
+    let got = m.request("prompts/get", json!({ "name": "find-font-from-image", "arguments": { "notes": "logo quán cà phê" } }));
+    let text = got["result"]["messages"][0]["content"]["text"].as_str().unwrap().to_string();
+    assert!(text.contains("logo quán cà phê") && text.contains("crop"), "{text}");
+    // mọi tool được nhắc phải có thật
+    let tools = m.request("tools/list", json!({}));
+    let names: Vec<&str> = tools["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    let used: Vec<&str> = text.split('`').skip(1).step_by(2).collect();
+    assert!(used.len() >= 4, "{used:?}");
+    for t in used {
+        assert!(names.contains(&t), "không có tool {t}");
+    }
+    assert!(m.request("prompts/get", json!({ "name": "nope" }))["error"].is_object());
+}
