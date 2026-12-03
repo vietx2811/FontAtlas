@@ -86,6 +86,68 @@ fn license_of(rows: &[&FaceRowDto]) -> (String, bool) {
     (name.to_string(), matches!(c, "other" | "unknown"))
 }
 
+/// Trục fvar và nhà thiết kế (name ID 9) của từng face, theo `face_id`: một truy vấn cho cả Library.
+type Extras = HashMap<i64, (Option<String>, Vec<CardAxisDto>)>;
+
+fn extras(state: &AppState) -> Extras {
+    state
+        .with_store(|st| {
+            let mut q = st
+                .conn()
+                .prepare(
+                    "SELECT f.face_id, f.designer,
+                            CASE WHEN f.is_variable = 1 THEN (SELECT json_extract(a.metadata_json, '$.axes') FROM analyses a
+                                 WHERE a.hash = fi.hash AND a.face_index = f.face_index AND json_valid(a.metadata_json)
+                                 ORDER BY a.analyzed_at DESC, a.rowid DESC LIMIT 1) END
+                     FROM faces f JOIN files fi ON fi.file_id = f.file_id
+                     WHERE f.is_variable = 1 OR f.designer IS NOT NULL",
+                )
+                .map_err(fontatlas_store::StoreError::from)?;
+            let rows = q
+                .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?)))
+                .map_err(fontatlas_store::StoreError::from)?;
+            let mut out = Extras::new();
+            for (id, designer, axes) in rows.flatten() {
+                let ax: Vec<CardAxisDto> = axes
+                    .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
+                    .map(|v| {
+                        v.iter()
+                            .filter_map(|a| Some(CardAxisDto { tag: a.get("tag")?.as_str()?.to_string(), min: a.get("min")?.as_f64()?, max: a.get("max")?.as_f64()? }))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                out.insert(id, (designer.map(|d| d.trim().to_string()).filter(|d| !d.is_empty()), ax));
+            }
+            Ok(out)
+        })
+        .unwrap_or_default()
+}
+
+/// Gộp trục của các face (hợp theo tag, khoảng rộng nhất) và nhà thiết kế khác nhau.
+fn merge_extras(rows: &[&FaceRowDto], ex: &Extras) -> (Vec<String>, Vec<CardAxisDto>) {
+    let mut designers: Vec<String> = Vec::new();
+    let mut axes: Vec<CardAxisDto> = Vec::new();
+    for r in rows {
+        let Some((d, ax)) = ex.get(&r.face_id) else { continue };
+        if let Some(d) = d
+            && !designers.iter().any(|x| x.eq_ignore_ascii_case(d))
+        {
+            designers.push(d.clone());
+        }
+        for a in ax {
+            match axes.iter_mut().find(|x| x.tag == a.tag) {
+                Some(x) => {
+                    x.min = x.min.min(a.min);
+                    x.max = x.max.max(a.max);
+                }
+                None => axes.push(a.clone()),
+            }
+        }
+    }
+    axes.sort_by(|a, b| a.tag.cmp(&b.tag));
+    (designers, axes)
+}
+
 fn style_name(r: &FaceRowDto) -> String {
     r.subfamily.clone().or_else(|| r.full_name.clone()).unwrap_or_else(|| "Regular".into())
 }
@@ -132,6 +194,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
     let eff = library::effective_classes(state).ok();
     let active = active_set(state);
     let mk = marks(state);
+    let ex = extras(state);
 
     // Họ Google: danh mục + bản đã tải (face thật của chúng nằm trong Library)
     let cat = if gf::enabled(state) { gf::index(state) } else { None };
@@ -193,6 +256,12 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
         let (vi, vi_missing) = vi_of(&rs);
         let (license, license_review) = license_of(&rs);
         let class = class_of(&rs);
+        let (designers, axes) = merge_extras(&rs, &ex);
+        // "subset" của Library chỉ khẳng định điều đã đo (vietnamese khi đủ); các script khác chưa đo → không khai
+        let mut subsets: Vec<String> = Vec::new();
+        if vi == FamilyViDto::Full {
+            subsets.push("vietnamese".into());
+        }
         let preview_style = rs.iter().position(|r| !r.is_italic && r.weight_class == Some(400)).or(Some(0)).map(|i| i as u32);
         let styles: Vec<CardStyleDto> = rs
             .iter()
@@ -214,11 +283,11 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
             measured: class.is_some(),
             category: None,
             class,
-            designers: Vec::new(),
+            designers,
             license,
             license_review,
-            axes: Vec::new(),
-            subsets: Vec::new(),
+            axes,
+            subsets,
             vi,
             vi_missing,
             style_count: rs.len() as u32,

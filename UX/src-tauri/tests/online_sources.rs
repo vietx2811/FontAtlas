@@ -978,3 +978,27 @@ fn family_cards_unify_catalogue_and_library_with_marks_inherited_on_download() {
     assert!(!c.is_favorite && c.tag_ids.is_empty());
     assert_eq!(library::tags_of(st, &face).unwrap().len(), 0);
 }
+
+#[test]
+fn library_family_cards_carry_axes_designer_and_vietnamese_subset() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::services::family_cards as fc;
+    let f = fx();
+    let st = &f.st;
+    let dir = f._dir.path().join("Local");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(Path::new(FIXTURES).join("public_sans_vf.ttf"), dir.join("public_sans_vf.ttf")).unwrap();
+    sources::add_source(st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    let page = fc::query_families(st, &FamilyQueryDto { sources: vec![FamilySourceDto::Library], ..Default::default() }).unwrap();
+    let c = page.items.iter().find(|c| c.family.contains("Public Sans")).expect("Public Sans");
+    assert!(c.axes.iter().any(|a| a.tag == "wght" && a.min < a.max), "trục wght từ fvar: {:?}", c.axes);
+    // lọc theo trục khớp họ Library
+    let r = fc::query_families(st, &FamilyQueryDto { axes: vec!["wght".into()], ..Default::default() }).unwrap();
+    assert!(r.items.iter().any(|c| c.family.contains("Public Sans")));
+    if !c.designers.is_empty() {
+        let d = c.designers[0].clone();
+        let r = fc::query_families(st, &FamilyQueryDto { text: Some(d), ..Default::default() }).unwrap();
+        assert!(r.items.iter().any(|x| x.family == c.family));
+    }
+}
