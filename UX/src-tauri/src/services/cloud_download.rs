@@ -1,6 +1,6 @@
 //! "Tải về máy": đưa các font còn là placeholder trên ổ cloud của MỘT nguồn về máy, có tiến độ, huỷ được, giới hạn đồng thời
 //! (dùng lại `CloudGate` của xem trước), xong thì quét lại nguồn để font hiện ra. Việc đọc thật nằm ở `fontatlas_activate`
-//! (đọc 1 byte để hệ điều hành tải; stub iCloud kiểu cũ thì xin `startDownloadingUbiquitousItemAtURL`).
+//! (đọc hết file để hệ điều hành tải; stub iCloud kiểu cũ thì xin `startDownloadingUbiquitousItemAtURL`).
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -65,6 +65,9 @@ impl Drop for JobGuard<'_> {
     }
 }
 
+/// Ngần này font lỗi LIÊN TIẾP (offline, dịch vụ cloud tắt…) thì dừng cả lượt: mỗi font chờ tới 120 s, không ngắt thì thư viện lớn mất hàng giờ.
+pub const MAX_CONSECUTIVE_FAILURES: u32 = 3;
+
 /// Một font: `Ok` hoặc mã lỗi ổn định.
 type FetchResult = Result<(), String>;
 /// Tải một font, giữ `Permit` tới hết lần đọc thật; dừng sớm với `Cancelled` khi cờ huỷ bật.
@@ -83,26 +86,41 @@ pub fn run(
     let (mut downloaded, mut failed) = (0u32, 0u32);
     let mut first_failure_code: Option<String> = None;
     let next = AtomicUsize::new(0);
+    // cờ dừng nội bộ = huỷ của người gọi HOẶC ngắt mạch (không đụng `cancel` của người gọi)
+    let stop = AtomicBool::new(cancel.load(Ordering::SeqCst));
+    // đếm ngay trong worker (trước khi lấy file kế) để lượt dừng đúng lúc dù luồng nhận kết quả chậm
+    let (streak, stopped) = (AtomicUsize::new(0), AtomicBool::new(false));
     let (tx, rx) = mpsc::channel::<FetchResult>();
     std::thread::scope(|sc| {
         for _ in 0..workers.max(1).min(paths.len().max(1)) {
             let tx = tx.clone();
             let next = &next;
+            let (stop, streak, stopped) = (&stop, &streak, &stopped);
             sc.spawn(move || {
                 loop {
-                    if cancel.load(Ordering::SeqCst) {
+                    if cancel.load(Ordering::SeqCst) || stop.load(Ordering::SeqCst) {
                         break;
                     }
                     let i = next.fetch_add(1, Ordering::SeqCst);
                     let Some(path) = paths.get(i) else { break };
-                    let r = match gate.acquire_unless(CLOUD_QUEUE_WAIT, cancel) {
-                        None if cancel.load(Ordering::SeqCst) => break,
+                    let r = match gate.acquire_unless(CLOUD_QUEUE_WAIT, stop) {
+                        None if stop.load(Ordering::SeqCst) => break,
                         None => Err("cloud_busy".to_string()),
-                        Some(permit) => match fetch(path, permit, cancel) {
+                        Some(permit) => match fetch(path, permit, stop) {
                             Err(EnsureLocalError::Cancelled) => break, // huỷ giữa chừng: không phải lỗi của font này
                             other => other.map_err(|e| e.code().to_string()),
                         },
                     };
+                    match &r {
+                        Ok(()) => streak.store(0, Ordering::SeqCst),
+                        // hết chỗ trong cổng hay file đã xoá không nói gì về mạng
+                        Err(code) if code != "cloud_busy" && code != "missing" => {
+                            if streak.fetch_add(1, Ordering::SeqCst) + 1 >= MAX_CONSECUTIVE_FAILURES as usize && !stop.swap(true, Ordering::SeqCst) {
+                                stopped.store(true, Ordering::SeqCst);
+                            }
+                        }
+                        Err(_) => {}
+                    }
                     if tx.send(r).is_err() {
                         break;
                     }
@@ -111,18 +129,29 @@ pub fn run(
         }
         drop(tx);
         // luồng gọi nhận kết quả tới khi mọi worker xong
-        for r in rx {
-            match r {
-                Ok(()) => downloaded += 1,
-                Err(code) => {
-                    failed += 1;
-                    first_failure_code.get_or_insert(code);
+        loop {
+            match rx.recv_timeout(Duration::from_millis(50)) {
+                Ok(r) => {
+                    match r {
+                        Ok(()) => downloaded += 1,
+                        Err(code) => {
+                            failed += 1;
+                            first_failure_code.get_or_insert(code);
+                        }
+                    }
+                    progress(CloudDownloadProgressDto { done: downloaded + failed, total, failed });
                 }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
-            progress(CloudDownloadProgressDto { done: downloaded + failed, total, failed });
+            if cancel.load(Ordering::SeqCst) {
+                stop.store(true, Ordering::SeqCst);
+            }
         }
     });
-    CloudDownloadReportDto { total, downloaded, failed, cancelled: cancel.load(Ordering::SeqCst) && downloaded + failed < total, rescan_queued: false, first_failure_code }
+    let cancelled = cancel.load(Ordering::SeqCst) && downloaded + failed < total;
+    let stopped = stopped.load(Ordering::SeqCst) && downloaded + failed < total;
+    CloudDownloadReportDto { total, downloaded, failed, cancelled, stopped, rescan_queued: false, first_failure_code }
 }
 
 /// Tải thật một font: file dataless → đọc để kích tải; stub iCloud kiểu cũ → xin hệ thống tải rồi chờ stub biến thành file.
@@ -222,7 +251,7 @@ pub fn download_source_with(
     progress(CloudDownloadProgressDto { done: 0, total: paths.len() as u32, failed: 0 });
     // không còn file nào cần tải: trả 0 ngay, KHÔNG tạo việc (khay không nháy "Tải từ cloud — Xong" cho một việc rỗng)
     if paths.is_empty() {
-        return Ok(CloudDownloadReportDto { total: 0, downloaded: 0, failed: 0, cancelled: false, rescan_queued: false, first_failure_code: None });
+        return Ok(CloudDownloadReportDto { total: 0, downloaded: 0, failed: 0, cancelled: false, stopped: false, rescan_queued: false, first_failure_code: None });
     }
     // khay "Tác vụ": huỷ chỉ đặt cờ; file đang tải dở dừng theo `cancel`, file đã về giữ nguyên (không mất gì → huỷ ngay, không xác nhận)
     let name = state.with_user(|u| Ok(u.source(source_id)?)).map(|s| s.name).unwrap_or_default();
@@ -239,7 +268,13 @@ pub fn download_source_with(
         task.progress(p.done as u64, Some(total));
         progress(p);
     });
-    task.end(if report.cancelled { TaskOutcome::Cancelled } else { TaskOutcome::Done });
+    task.end(if report.cancelled {
+        TaskOutcome::Cancelled
+    } else if report.stopped {
+        TaskOutcome::Failed
+    } else {
+        TaskOutcome::Done
+    });
     // có font mới về máy (kể cả khi huỷ giữa chừng) → quét lại đúng nguồn này để chúng hiện ra; nguồn đang quét thì xếp
     // thêm một lượt sau lượt hiện tại (lượt đó có thể đã đi qua chỗ vừa đổi). `rescan_queued` chỉ true khi thật sự đã xếp.
     if report.downloaded > 0 {
@@ -483,5 +518,28 @@ mod tests {
         assert_eq!(io, Err(EnsureLocalError::Io("not signed in".into())));
         let other = materialize_by(Path::new("/x.ttf"), Duration::from_secs(1), permit(), &no, |_, _, _, _| Err(EnsureLocalError::Timeout), |_| panic!("không xin tải"), |_| FileProbe::Ready);
         assert_eq!(other, Err(EnsureLocalError::Timeout), "lỗi khác giữ nguyên");
+    }
+
+    #[test]
+    fn three_failures_in_a_row_stop_the_run() {
+        let p = paths(40);
+        let calls = AtomicUsize::new(0);
+        let r = run(&p, &CloudGate::new(1), 1, &AtomicBool::new(false), &|_, _, _| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Err(EnsureLocalError::Timeout)
+        }, &mut |_| {});
+        assert!(r.stopped && !r.cancelled);
+        assert!(r.failed >= MAX_CONSECUTIVE_FAILURES && calls.load(Ordering::SeqCst) < 10, "{r:?}");
+    }
+
+    #[test]
+    fn a_success_resets_the_failure_streak() {
+        let p = paths(12);
+        let n = AtomicUsize::new(0);
+        let r = run(&p, &CloudGate::new(1), 1, &AtomicBool::new(false), &|_, _, _| {
+            if n.fetch_add(1, Ordering::SeqCst) % 3 == 2 { Ok(()) } else { Err(EnsureLocalError::Timeout) }
+        }, &mut |_| {});
+        assert!(!r.stopped);
+        assert_eq!((r.downloaded, r.failed), (4, 8));
     }
 }

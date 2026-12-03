@@ -11,7 +11,7 @@ import { Sidebar } from '../Sidebar';
 
 const initial = useUiStore.getState();
 const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
-const report = (o: Partial<CloudDownloadReportDto> = {}): CloudDownloadReportDto => ({ total: 12, downloaded: 12, failed: 0, cancelled: false, rescanQueued: true, firstFailureCode: null, ...o });
+const report = (o: Partial<CloudDownloadReportDto> = {}): CloudDownloadReportDto => ({ total: 12, downloaded: 12, failed: 0, cancelled: false, stopped: false, rescanQueued: true, firstFailureCode: null, ...o });
 
 /** Mock api có "Tải về máy" treo tới khi test cho xong. */
 function hangingApi() {

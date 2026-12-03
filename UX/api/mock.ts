@@ -371,7 +371,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       const cancelled = done < total;
       cloudRuns.delete(id);
       if (!cancelled && total > 0) cloudFetched.add(id);
-      return { total, downloaded: done, failed: 0, cancelled, rescanQueued: done > 0, firstFailureCode: null };
+      return { total, downloaded: done, failed: 0, cancelled, stopped: false, rescanQueued: done > 0, firstFailureCode: null };
     },
     async sourceDownloadCancel(id) { if (!cloudRuns.has(id)) return false; cloudRuns.set(id, true); return true; },
 
