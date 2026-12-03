@@ -146,6 +146,10 @@ pub fn apply(state: &Arc<AppState>) -> Result<AdoptResultDto, CmdError> {
             moved += 1;
         }
         organized::relocate_active(state, &hashes, &lib);
+        // một lượt quét đang chạy/chờ có thể đã liệt kê đường CŨ (font vừa chép chưa kịp lập chỉ mục): quét lại sau khi đổi chỗ
+        if let Some(id) = state.with_store(|s| Ok(s.library_source()?.map(|l| l.id)))? {
+            state.scans.enqueue_follow_up(state, &[id]);
+        }
         let _ = crate::services::preview::bump_generation(state);
         crate::index_bundle::request_rebuild(state, crate::index_bundle::RebuildWhy::ScanIdle);
         Ok(AdoptResultDto { batch_id: batch, moved, failed })

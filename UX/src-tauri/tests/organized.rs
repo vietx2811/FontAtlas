@@ -520,12 +520,15 @@ fn an_organized_library_can_be_adopted_as_the_library_flattened_to_family_folder
     assert_eq!(library_adopt::preview(&st).unwrap().problem.as_deref(), Some("not_configured"));
     let root = make_library(&st, d.path());
     organized::import(&st, &OrganizeScopeDto::default(), &mut |_| {}).unwrap();
+    // `import` xếp một lượt quét nền cho thư mục đích: chờ yên rồi mới kiểm số liệu
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let lib = root.join("Library");
     let pv = library_adopt::preview(&st).unwrap();
     assert_eq!((pv.available, pv.files, pv.moves), (true, 2, 2), "{pv:?}");
 
     let r = library_adopt::apply(&st).unwrap();
     assert_eq!((r.moved, r.failed), (2, 0));
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let rels: Vec<String> = walk(&lib).iter().filter(|p| p.file_name().unwrap() != ".fontatlas-library").map(|p| nz(p.strip_prefix(&lib).unwrap().to_string_lossy())).collect();
     assert!(rels.iter().all(|f| f.split('/').count() == 2), "Họ/file, không còn tầng class: {rels:?}");
     // gốc Library = thư mục này; một nguồn Library duy nhất; font nay "trong Library"
@@ -540,4 +543,22 @@ fn an_organized_library_can_be_adopted_as_the_library_flattened_to_family_folder
     let u = organized::resort_undo(&st, r.batch_id).unwrap();
     assert_eq!((u.moved, u.failed), (2, 0));
     assert!(walk(&lib).iter().filter(|p| p.file_name().unwrap() != ".fontatlas-library").all(|p| nz(p.strip_prefix(&lib).unwrap().to_string_lossy()).split('/').count() == 3));
+}
+
+/// Nhận Organized Library khi lượt quét thư mục đó CHƯA xong: sau khi quét yên, Library vẫn đủ font ở đường mới.
+#[test]
+fn adopting_while_the_folder_scan_is_still_pending_ends_with_every_font_indexed() {
+    use app_lib::services::library_adopt;
+    let d = tempfile::tempdir().unwrap();
+    let (st, _fonts) = scanned(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    make_library(&st, d.path());
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    st.scans.pause(&st);
+    organized::import(&st, &OrganizeScopeDto::default(), &mut |_| {}).unwrap();
+    let r = library_adopt::apply(&st).unwrap();
+    assert_eq!((r.moved, r.failed), (2, 0));
+    st.scans.resume(&st);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let libs: Vec<_> = sources::list_sources(&st).unwrap().into_iter().filter(|s| s.kind == "library").collect();
+    assert_eq!((libs.len(), libs[0].face_count), (1, 2));
 }
