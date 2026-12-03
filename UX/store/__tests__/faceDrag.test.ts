@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginFaceDrag, cancelFaceDrag, registerFaceDropHandler, targetAt, useFaceDragStore } from '../faceDrag';
+import { BOUNCE_MS, beginFaceDrag, cancelFaceDrag, registerFaceDropHandler, targetAt, useFaceDragStore } from '../faceDrag';
 import { useSelectionStore } from '../selection';
 import { createMockApi } from '../../api/mock';
 import { dropFacesInto, dropFacesIntoCollection } from '../../components/dnd/dropFaces';
@@ -57,6 +57,23 @@ describe('G1 faceDrag', () => {
     expect(h).not.toHaveBeenCalled();
     delete target.dataset.dropHere; at = null;
     down(a); ptr('pointermove', 40, 40); ptr('pointerup', 40, 40); expect(h).not.toHaveBeenCalled(); off();
+  });
+
+  it('thả hụt: thẻ bật về chỗ bấm rồi tự mất; thả trúng đích thì không bật; giảm chuyển động thì bỏ qua', async () => {
+    vi.useFakeTimers();
+    try {
+      const [r] = await rowsOf(createMockApi()); const h = vi.fn(); const off = registerFaceDropHandler(h);
+      down(r, 10, 12); ptr('pointermove', 40, 40); at = null; ptr('pointerup', 80, 90);
+      const b = useFaceDragStore.getState().bounce;
+      expect(b).toMatchObject({ x0: 80, y0: 90, x1: 10, y1: 12 }); expect(h).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(BOUNCE_MS + 50); expect(useFaceDragStore.getState().bounce).toBeNull();
+      at = target; down(r, 10, 12); ptr('pointermove', 40, 40); ptr('pointerup', 40, 40);
+      expect(useFaceDragStore.getState().bounce).toBeNull(); expect(h).toHaveBeenCalled();
+      const mm = window.matchMedia; (window as unknown as { matchMedia: unknown }).matchMedia = () => ({ matches: true });
+      at = null; down(r, 10, 12); ptr('pointermove', 40, 40); ptr('pointerup', 80, 90);
+      expect(useFaceDragStore.getState().bounce).toBeNull();
+      (window as unknown as { matchMedia: unknown }).matchMedia = mm; off();
+    } finally { vi.useRealTimers(); }
   });
 
   it('bấm vào nút con của thẻ (chấm bật, sao) không bắt đầu kéo', async () => {
