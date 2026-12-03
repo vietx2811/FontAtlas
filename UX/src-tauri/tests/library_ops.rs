@@ -642,8 +642,47 @@ fn evicted_fonts_over_the_space_threshold_are_asked_before_being_downloaded_agai
     cloud_download::plan_auto(&st).unwrap();
     assert!(st.cloud_jobs.needs_confirm(id).is_some());
 
+    // từ chối: không hỏi lại khi tập file chưa đổi
+    cloud_download::decline(&st, id).unwrap();
+    assert!(st.cloud_jobs.needs_confirm(id).is_none());
+    assert_eq!(library_ops::sync(&st, id).unwrap(), "");
+    assert!(st.cloud_jobs.needs_confirm(id).is_none());
+    std::fs::write(dir.join(".new.ttf.icloud"), b"").unwrap();
+    library_ops::sync(&st, id).unwrap();
+    assert!(st.cloud_jobs.needs_confirm(id).is_some(), "tập file đổi thì hỏi lại");
+    std::fs::remove_file(dir.join(".new.ttf.icloud")).unwrap();
+
     // người dùng đồng ý ("Tải về máy")
     cloud_download::download_source_with(&st, id, &|_, _, _| Ok(()), &mut |_| {}).unwrap();
     wait("chép sau khi đồng ý", || idle(&st) && library_home::library_location(&st, &h).is_some());
     assert!(st.cloud_jobs.needs_confirm(id).is_none());
+}
+
+/// Mục xếp lúc còn trên máy rồi bị evict trước khi chép: vẫn phải theo ngưỡng, không tải lén.
+#[test]
+fn a_font_evicted_after_queueing_is_not_downloaded_past_the_threshold() {
+    use app_lib::services::library_copy::CloudHooks;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let d = tempfile::tempdir().unwrap();
+    let mut deps = app_lib::state::Deps::production();
+    deps.disk_free = Box::new(|_| Ok(3 << 30));
+    let st = AppState::with_deps(AppDirs::under(&d.path().join("data")), Box::new(NoActivation), deps);
+    boot::run_boot(&st);
+    let dir = d.path().join("Cloud");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(roboto(), dir.join("roboto.ttf")).unwrap();
+    let id = sources::add_source(&st, dir.to_str().unwrap()).unwrap().id;
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let calls = Arc::new(AtomicU32::new(0));
+    let n = calls.clone();
+    st.library_copy.use_cloud_hooks(CloudHooks {
+        is_cloud: Box::new(|_| true),
+        fetch: Box::new(move |_, _| {
+            n.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }),
+    });
+    library_ops::sync(&st, id).unwrap();
+    wait("mục bị giữ lại", || st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap().failed == 1);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
 }

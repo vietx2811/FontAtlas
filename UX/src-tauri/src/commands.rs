@@ -78,6 +78,7 @@ macro_rules! command_list {
             async rebuild_library() -> Result<RebuildLibraryReportDto, CmdError>;
             async source_download_cloud(source_id: i64, on_progress: Channel<CloudDownloadProgressDto>) -> Result<CloudDownloadReportDto, CmdError>;
             async source_download_cancel(source_id: i64) -> Result<bool, CmdError>;
+            async source_decline_cloud(source_id: i64) -> Result<(), CmdError>;
             async import_paths_into(paths: Vec<String>, target: ImportTargetDto, on_progress: Channel<ImportProgressDto>) -> Result<ImportResultDto, CmdError>;
             async import_paths_cancel() -> Result<bool, CmdError>;
             async derive_renamed_copy(face: FaceKeyDto) -> Result<DerivedCopyDto, CmdError>;
@@ -557,6 +558,7 @@ cmd!(reveal_location(path: String) -> () => |s| system::reveal_location(s, &path
 cmd!(reveal_source(source_id: i64) -> () => |s| system::reveal_source(s, source_id, &|p| {
     tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| e.to_string())
 }));
+cmd!(source_decline_cloud(source_id: i64) -> () => |s| cloud_download::decline(s, source_id));
 cmd!(source_download_cloud(source_id: i64, on_progress: Channel<CloudDownloadProgressDto>) -> CloudDownloadReportDto => |s| {
     cloud_download::download_source(s, source_id, &mut |p| {
         let _ = on_progress.send(p);

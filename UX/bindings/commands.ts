@@ -180,6 +180,7 @@ export interface TauriCommandMap {
   rebuild_library: { args: Record<string, never>; result: RebuildLibraryReportDto };
   source_download_cloud: { args: { sourceId: number; onProgress: Channel<CloudDownloadProgressDto> }; result: CloudDownloadReportDto };
   source_download_cancel: { args: { sourceId: number }; result: boolean };
+  source_decline_cloud: { args: { sourceId: number }; result: null };
   import_paths_into: { args: { paths: string[]; target: ImportTargetDto; onProgress: Channel<ImportProgressDto> }; result: ImportResultDto };
   import_paths_cancel: { args: Record<string, never>; result: boolean };
   derive_renamed_copy: { args: { face: FaceKeyDto }; result: DerivedCopyDto };

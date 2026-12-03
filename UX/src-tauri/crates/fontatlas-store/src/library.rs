@@ -179,6 +179,18 @@ impl Store {
         Ok(out)
     }
 
+    /// Trả mục đang chép về `pending` mà không tính một lần thử (chưa hề thử tải).
+    pub fn library_queue_release(&mut self, hash: &[u8; 32]) -> Result<(), StoreError> {
+        self.conn.execute("UPDATE u.library_queue SET state='pending' WHERE hash=?1 AND state='copying'", [&hash[..]])?;
+        Ok(())
+    }
+
+    /// Đường dẫn của nguồn đang chỉ còn trên cloud.
+    pub fn cloud_only_paths(&self, source_id: i64) -> Result<Vec<String>, StoreError> {
+        let mut st = self.conn.prepare("SELECT path FROM main.file_locations WHERE source_id=?1 AND missing=0 AND cloud_only=1")?;
+        Ok(st.query_map([source_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Xếp các font (theo hash) vào hàng đợi sao chép vào Thư viện. Bỏ qua hash đã có bản Thư viện (`already`); không có nguồn đọc được
     /// (cloud chưa tải, mất, Adobe CC) → `unavailable`. Hash đã nằm trong hàng đợi: `failed` được đặt lại `pending` (thử lại có chủ ý), còn lại giữ.
     /// Tổng dung lượng mới > `confirm_over` → không xếp gì, trả `needs_confirm_bytes`. Idempotent.

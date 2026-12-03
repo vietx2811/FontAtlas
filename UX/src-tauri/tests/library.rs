@@ -968,9 +968,12 @@ fn offline_cloud_copy_stops_after_three_failures_and_loses_nothing() {
     let (st, dir) = scanned(d.path(), &names);
     let online = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let flag = online.clone();
+    let calls = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let n = calls.clone();
     st.library_copy.use_cloud_hooks(CloudHooks {
         is_cloud: Box::new(|_| true),
-        fetch: Box::new(move |_| {
+        fetch: Box::new(move |_, _| {
+            n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if flag.load(std::sync::atomic::Ordering::SeqCst) { Ok(()) } else { Err(fontatlas_activate::EnsureLocalError::Timeout) }
         }),
     });
@@ -980,6 +983,7 @@ fn offline_cloud_copy_stops_after_three_failures_and_loses_nothing() {
     wait_until("ngắt mạch", 30, || queue().failed + queue().pending == 8 && queue().copying == 0);
     std::thread::sleep(Duration::from_millis(500)); // không được tự chạy lại
     assert_eq!(library_files(&st), 0);
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 3, "đúng ba lần thử rồi dừng");
     assert!(queue().pending > 0, "chưa thử hết thì dừng");
     online.store(true, std::sync::atomic::Ordering::SeqCst);
     library_copy::resume(&st).unwrap();
@@ -1036,4 +1040,105 @@ fn an_unreadable_cloud_font_is_not_retried_automatically() {
     let p = plan(&st).remove(0);
     cloud_download::run_auto(&st, p, &|_, _, _| Err(fontatlas_activate::EnsureLocalError::Io("x".into()))).unwrap();
     assert!(plan(&st).is_empty());
+}
+
+#[test]
+fn every_font_of_a_cloud_only_folder_reaches_the_library_with_the_same_content() {
+    let d = tempfile::tempdir().unwrap();
+    let st = booted(d.path());
+    st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "0")?)).unwrap();
+    let dir = d.path().join("Cloud");
+    std::fs::create_dir_all(&dir).unwrap();
+    let names = ["roboto.ttf", "open_sans.ttf", "chonburi.ttf"];
+    for n in names {
+        std::fs::write(dir.join(format!(".{n}.icloud")), b"").unwrap();
+    }
+    let id = sources::add_source(&st, dir.to_str().unwrap()).unwrap().id;
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "1")?)).unwrap();
+    app_lib::services::library_ops::install_auto_sync(&st);
+    app_lib::services::library_ops::set_auto_sync(&st, id, true).unwrap();
+    let p = plan(&st).remove(0);
+    cloud_download::run_auto(&st, p, &|p, _, _| {
+        let name = p.file_name().unwrap().to_str().unwrap().to_string();
+        std::fs::copy(core_fixture(&name), p).unwrap();
+        std::fs::remove_file(p.with_file_name(format!(".{name}.icloud"))).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    wait_until("đủ ba font vào Library", 30, || library_files(&st) == 3);
+    let root = app_lib::services::library_home::root(&st);
+    let mut copied = Vec::new();
+    let mut stack = vec![root];
+    while let Some(x) = stack.pop() {
+        for e in std::fs::read_dir(x).into_iter().flatten().flatten() {
+            if e.path().is_dir() {
+                stack.push(e.path())
+            } else if e.path().extension().is_some_and(|x| x == "ttf") {
+                copied.push(blake3::hash(&std::fs::read(e.path()).unwrap()));
+            }
+        }
+    }
+    for n in names {
+        assert!(copied.contains(&blake3::hash(&std::fs::read(core_fixture(n)).unwrap())), "{n}");
+    }
+}
+
+type Fetched = Result<(), fontatlas_activate::EnsureLocalError>;
+
+fn hooked(st: &AppState, fetch: impl Fn(&Path, &std::sync::atomic::AtomicBool) -> Fetched + Send + Sync + 'static) {
+    st.library_copy.use_cloud_hooks(app_lib::services::library_copy::CloudHooks { is_cloud: Box::new(|_| true), fetch: Box::new(fetch) });
+}
+
+#[test]
+fn files_that_vanished_do_not_trip_the_offline_breaker() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let d = tempfile::tempdir().unwrap();
+    let (st, _) = scanned(d.path(), &["roboto.ttf", "open_sans.ttf", "bebas_neue.ttf", "chonburi.ttf", "miltonian.ttf"]);
+    let calls = Arc::new(AtomicU32::new(0));
+    let n = calls.clone();
+    hooked(&st, move |_, _| {
+        n.fetch_add(1, Ordering::SeqCst);
+        Err(fontatlas_activate::EnsureLocalError::Missing)
+    });
+    app_lib::services::library_ops::sync(&st, user_sources(&st)[0].id).unwrap();
+    wait_until("thử hết mọi font", 30, || st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap().failed == 5);
+    assert!(calls.load(Ordering::SeqCst) >= 5);
+}
+
+#[test]
+fn cancelling_the_copy_task_interrupts_the_download_in_progress() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let d = tempfile::tempdir().unwrap();
+    let (st, _) = scanned(d.path(), &["roboto.ttf"]);
+    let started = Arc::new(AtomicU32::new(0));
+    let n = started.clone();
+    hooked(&st, move |_, cancel| {
+        n.fetch_add(1, Ordering::SeqCst);
+        let t = std::time::Instant::now();
+        while !cancel.load(Ordering::SeqCst) {
+            if t.elapsed() > Duration::from_secs(20) {
+                return Ok(());
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Err(fontatlas_activate::EnsureLocalError::Cancelled)
+    });
+    let id = user_sources(&st)[0].id;
+    app_lib::services::library_ops::sync(&st, id).unwrap();
+    wait_until("đang tải", 10, || started.load(Ordering::SeqCst) == 1);
+    app_lib::services::library_copy::cancel_origin(&st, &format!("sync:{id}"));
+    wait_until("hàng đợi rỗng", 5, || {
+        let q = st.with_store(|s| Ok(s.library_queue_stats()?)).unwrap();
+        q.pending + q.copying + q.failed == 0
+    });
+    assert_eq!(library_files(&st), 0);
+}
+
+#[test]
+fn copy_thresholds_count_the_download_once_and_the_disk_twice() {
+    let gb = 1u64 << 30;
+    assert!(!cloud_download::too_big_to_copy(gb * 3 / 4, 100 * gb));
+    assert!(cloud_download::too_big_to_copy(gb + 1, 100 * gb));
+    assert!(cloud_download::too_big_to_copy(gb / 2, 5 * gb + gb * 3 / 4));
 }

@@ -33,8 +33,8 @@ pub struct CloudJobs {
     confirm: Mutex<HashMap<i64, (u32, u64)>>,
     /// Đồng bộ vào Library cần tải LẠI font đã bị evict và vượt ngưỡng (giữ riêng: `plan_auto` thay cả `confirm`).
     sync_ask: Mutex<HashMap<i64, (u32, u64)>>,
-    /// Người dùng đã đồng ý: lượt đồng bộ kế tiếp được tải lại.
-    sync_ok: Mutex<HashSet<i64>>,
+    /// Người dùng đã đồng ý (số byte đã duyệt): dùng cho đúng MỘT lượt đồng bộ.
+    sync_ok: Mutex<HashMap<i64, u64>>,
 }
 
 impl CloudJobs {
@@ -285,20 +285,66 @@ pub fn download_source_with(
         let wanted: HashSet<&PathBuf> = paths.iter().collect();
         move |p| !wanted.contains(p)
     });
-    let asked = state.cloud_jobs.sync_ask.lock().unwrap_or_else(|e| e.into_inner()).remove(&source_id).is_some();
+    let asked = state.cloud_jobs.sync_ask.lock().unwrap_or_else(|e| e.into_inner()).remove(&source_id).map(|a| a.1);
+    // đồng ý tải = bỏ lựa chọn từ chối trước đó
+    state.with_user(|u| Ok(u.set_setting(&declined_key(source_id), "")?))?;
     let report = download_paths(state, source_id, paths, &cancel, &|_, _| true, fetch, progress)?;
-    if asked && !cancel.load(Ordering::SeqCst) {
-        state.cloud_jobs.sync_ok.lock().unwrap_or_else(|e| e.into_inner()).insert(source_id);
+    if let Some(bytes) = asked
+        && !cancel.load(Ordering::SeqCst)
+    {
+        state.cloud_jobs.sync_ok.lock().unwrap_or_else(|e| e.into_inner()).insert(source_id, bytes);
         let _ = crate::services::library_ops::sync(state, source_id);
     }
     Ok(report)
 }
 
+/// Tải rồi chép vào Library: ngưỡng 1 GB tính phần TẢI, phần ổ trống tính cả bản tải lẫn bản chép.
+pub fn too_big_to_copy(bytes: u64, free: u64) -> bool {
+    too_big_for_auto(bytes, free.saturating_sub(bytes))
+}
+
+fn declined_key(source_id: i64) -> String {
+    format!("cloud_declined:{source_id}")
+}
+
+/// Dấu của tập file đang nằm trên cloud: đổi tập thì lựa chọn "không tải" hết hiệu lực.
+fn cloud_signature(state: &AppState, source_id: i64, probe: fontatlas_store::PlaceholderProbe) -> Result<String, CmdError> {
+    let src = state.with_user(|u| Ok(u.source(source_id)?))?;
+    let mut paths = state.with_store(|s| Ok(s.cloud_only_paths(source_id)?))?;
+    if let Some(root) = src.path.as_deref().filter(|p| crate::services::sources::root_available(p)) {
+        let unseen = state.with_store(|s| Ok(s.cloud_unseen_files(Path::new(root), probe)?))?;
+        paths.extend(unseen.into_iter().map(|f| f.0.to_string_lossy().into_owned()));
+    }
+    paths.sort();
+    paths.dedup();
+    Ok(blake3::hash(paths.join("\n").as_bytes()).to_hex().to_string())
+}
+
+pub(crate) fn is_declined(state: &AppState, source_id: i64, probe: fontatlas_store::PlaceholderProbe) -> Result<bool, CmdError> {
+    let saved = state.with_user(|u| Ok(u.setting(&declined_key(source_id))?))?.filter(|s| !s.is_empty());
+    Ok(match saved {
+        Some(s) => s == cloud_signature(state, source_id, probe)?,
+        None => false,
+    })
+}
+
+/// Người dùng trả lời "không tải": không hỏi lại cho tới khi tập file trên cloud của nguồn đổi.
+pub fn decline(state: &AppState, source_id: i64) -> Result<(), CmdError> {
+    let sig = cloud_signature(state, source_id, &fontatlas_store::os_placeholder)?;
+    state.with_user(|u| Ok(u.set_setting(&declined_key(source_id), &sig)?))?;
+    state.cloud_jobs.confirm.lock().unwrap_or_else(|e| e.into_inner()).remove(&source_id);
+    state.cloud_jobs.sync_ask.lock().unwrap_or_else(|e| e.into_inner()).remove(&source_id);
+    Ok(())
+}
+
 impl CloudJobs {
+    pub(crate) fn take_sync_ok(&self, id: i64) -> Option<u64> {
+        self.sync_ok.lock().unwrap_or_else(|e| e.into_inner()).remove(&id)
+    }
+
     /// Đồng bộ muốn tải lại `count` font (`bytes`): `true` = được phép (đã đồng ý, hoặc dưới ngưỡng); `false` = ghi câu hỏi.
-    pub(crate) fn allow_sync_download(&self, id: i64, count: u32, bytes: u64, free: u64) -> bool {
-        let approved = self.sync_ok.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
-        let ok = approved || count == 0 || !too_big_for_auto(bytes, free.saturating_sub(bytes));
+    pub(crate) fn allow_sync_download(&self, id: i64, approved: Option<u64>, count: u32, bytes: u64, free: u64) -> bool {
+        let ok = approved.is_some_and(|a| bytes <= a) || count == 0 || !too_big_to_copy(bytes, free);
         let mut ask = self.sync_ask.lock().unwrap_or_else(|e| e.into_inner());
         if ok {
             ask.remove(&id);
@@ -390,7 +436,7 @@ pub fn plan_auto_with(state: &AppState, probe: fontatlas_store::PlaceholderProbe
             }
             let Some(root) = src.path.as_deref().filter(|p| crate::services::sources::root_available(p)) else { continue };
             // `cloud_only_count` = 0 ⇒ lần quét gần nhất không thấy placeholder: khỏi đi cây lần nữa
-            if state.with_store(|s| Ok(s.cloud_only_count(src.id)?))? == 0 {
+            if state.with_store(|s| Ok(s.cloud_only_count(src.id)?))? == 0 || is_declined(state, src.id, probe)? {
                 continue;
             }
             let found = state.with_store(|s| Ok(s.cloud_unseen_files(Path::new(root), probe)?))?;
@@ -402,8 +448,15 @@ pub fn plan_auto_with(state: &AppState, probe: fontatlas_store::PlaceholderProbe
             }
             let bytes: u64 = found.iter().map(|f| if f.1 == 0 { STUB_ESTIMATE_BYTES } else { f.1 }).sum();
             // thư mục sẽ được chép vào Library: cần chỗ cho cả bản tải về lẫn bản chép
-            let need = if crate::services::library_ops::auto_sync_on(state, src.id) { bytes.saturating_mul(2) } else { bytes };
-            if too_big_for_auto(need, free(Path::new(root)).unwrap_or(0)) {
+            let root_free = free(Path::new(root)).unwrap_or(0);
+            let too_big = if crate::services::library_ops::auto_sync_on(state, src.id) {
+                // bản chép nằm ở ổ của Library, bản tải về ở ổ của thư mục cloud: ổ nào chật hơn thì quyết định
+                let lib = crate::services::library_home::root(state);
+                too_big_to_copy(bytes, root_free.min(free(&lib).unwrap_or(0)))
+            } else {
+                too_big_for_auto(bytes, root_free)
+            };
+            if too_big {
                 ask.insert(src.id, (found.len() as u32, bytes));
             } else {
                 plans.push(AutoPlan { source_id: src.id, paths: found.into_iter().map(|f| f.0).collect() });

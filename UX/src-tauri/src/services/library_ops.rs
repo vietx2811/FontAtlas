@@ -124,6 +124,8 @@ pub fn sync_preview(state: &AppState, source_id: i64) -> Result<LibrarySyncPrevi
 
 /// Đồng bộ một nguồn vào Library (việc nền trong khay). Trả id việc ("" nếu không có gì để chép).
 pub fn sync(state: &Arc<AppState>, source_id: i64) -> Result<String, CmdError> {
+    // lời đồng ý chỉ dùng cho đúng lượt này, kể cả khi lượt này lỗi hay không có gì để chép
+    let approved = state.cloud_jobs.take_sync_ok(source_id);
     let src = watched_source(state, source_id)?;
     // Font mới còn trên cloud chưa có hash nên chưa xếp chép được. Việc tải thuộc về bộ tự tải (có hỏi khi quá lớn) hoặc nút
     // "Tải về máy"; cờ này (lưu DB, còn sau khi mở lại app) để bộ nghe quét chép tiếp khi chúng về tới.
@@ -131,15 +133,18 @@ pub fn sync(state: &Arc<AppState>, source_id: i64) -> Result<String, CmdError> {
         Some(root) => !state.with_store(|s| Ok(s.cloud_unseen_files(Path::new(root), &fontatlas_store::os_placeholder)?))?.is_empty(),
         None => false,
     };
-    state.with_user(|u| Ok(u.set_setting(&pending_key(source_id), if waiting { "1" } else { "0" })?))?;
+    let declined = crate::services::cloud_download::is_declined(state, source_id, &fontatlas_store::os_placeholder)?;
+    state.with_user(|u| Ok(u.set_setting(&pending_key(source_id), if waiting && !declined { "1" } else { "0" })?))?;
     let plan = state.with_store(|s| Ok(s.library_sync_plan(source_id)?))?;
     let mut hashes = plan.hashes;
     // Font đã phân tích nhưng bị evict: chép = tải lại, cùng ngưỡng với lần tải đầu (tính cả bản tải về lẫn bản chép)
     let evicted = state.with_store(|s| Ok(s.library_cloud_only(&hashes)?))?;
     let bytes: u64 = evicted.iter().map(|e| e.1).sum();
     let free = free_bytes(state, &library_home::root(state));
-    if !state.cloud_jobs.allow_sync_download(source_id, evicted.len() as u32, bytes, free) {
+    if declined || !state.cloud_jobs.allow_sync_download(source_id, approved, evicted.len() as u32, bytes, free) {
         hashes.retain(|h| !evicted.iter().any(|e| e.0 == *h));
+    } else {
+        state.library_copy.approve_download(&evicted.iter().map(|e| e.0).collect::<Vec<_>>());
     }
     if hashes.is_empty() {
         return Ok(String::new());
