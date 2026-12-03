@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { FamilyCardDto } from '../../../bindings';
 import { CmdError } from '../../../api/types';
-import { FamilyCard, cardTags } from '../FamilyCard';
+import { FamilyCard, SCRUB_LOAD_MS, cardTags } from '../FamilyCard';
 import { defaultStyleIndex } from '../useHoverScrub';
-import type { PreviewSource } from '../familyPreview';
+import { PREVIEW_FILES_MAX, createPreviewSource, type PreviewSource } from '../familyPreview';
 
 const style = (name: string, weight: number, italic = false) => ({ name, weight, italic, postscriptName: null, face: null, availability: 'local' as const });
 const card = (o: Partial<FamilyCardDto> = {}): FamilyCardDto => ({
@@ -58,5 +58,52 @@ describe('FamilyCard', () => {
     expect(screen.getByTestId('family-source').textContent).toBe('G');
     expect(screen.getByTestId('family-active').getAttribute('aria-label')).toBe('Tải và bật');
     expect((await screen.findByTestId('family-error')).textContent).toMatch(/ngoại tuyến/);
+  });
+
+  it('tái sử dụng cho họ khác: không hiện font họ cũ trong lúc chờ', async () => {
+    const slow: PreviewSource = async c => (c.family === 'Lora' ? { family: 'lora', weight: null, italic: false } : new Promise(() => {}));
+    const { rerender } = render(<FamilyCard card={card()} preview={slow} />);
+    await waitFor(() => expect(screen.getByTestId('family-preview').dataset.loaded).toBe('lora'));
+    rerender(<FamilyCard card={card({ key: { source: 'library', family: 'Inter' }, family: 'Inter' })} preview={slow} />);
+    expect(screen.getByTestId('family-preview').dataset.loaded).toBe('');
+    expect(screen.getByTestId('family-preview').getAttribute('style') ?? '').toBe('');
+  });
+  it('lướt nhanh: chỉ nạp style con trỏ dừng lại, và font cũ chỉ được trả sau khi font mới lên', async () => {
+    vi.useFakeTimers();
+    try {
+      const released: number[] = [];
+      const spy = vi.fn(async (_c: FamilyCardDto, i: number) => ({ family: `f${i}`, weight: null, italic: false, release: () => { released.push(i); } }));
+      render(<FamilyCard card={card()} preview={spy} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      const el = screen.getByTestId('family-card');
+      fireEvent.keyDown(el, { key: 'ArrowRight' });
+      await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+      fireEvent.keyDown(el, { key: 'ArrowLeft' });
+      fireEvent.keyDown(el, { key: 'ArrowLeft' });
+      expect(released).toEqual([]);
+      await act(async () => { await vi.advanceTimersByTimeAsync(SCRUB_LOAD_MS + 5); });
+      expect(spy.mock.calls.map(c => c[1])).toEqual([1, 0]);
+      expect(released).toEqual([1]);
+    } finally { vi.useRealTimers(); }
+  });
+  it('LRU font xem trước không gỡ font đang được dùng', async () => {
+    const gone: string[] = [];
+    class Face { constructor(public family: string) {} async load() { return this; } }
+    vi.stubGlobal('FontFace', Face);
+    const had = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { add() {}, delete: (f: Face) => { gone.push(f.family); return true; } } });
+    try {
+      let n = 0;
+      const source = createPreviewSource({ previewFamilyStyle: async () => ({ file: `file${n++}`, url: 'u', axes: [], weight: null, italic: false }) }, null);
+      const c = card({ styles: [style('Regular', 400)].map(x => ({ ...x })) });
+      const cloud = { ...c, styles: [{ ...c.styles[0]!, face: null }] };
+      const held = await source(cloud, 0);
+      for (let i = 0; i < PREVIEW_FILES_MAX + 10; i += 1) (await source(cloud, 0))!.release!();
+      expect(gone.length).toBeGreaterThan(0);
+      expect(gone).not.toContain(held!.family);
+    } finally {
+      vi.unstubAllGlobals();
+      if (had) Object.defineProperty(document, 'fonts', had); else delete (document as unknown as { fonts?: unknown }).fonts;
+    }
   });
 });

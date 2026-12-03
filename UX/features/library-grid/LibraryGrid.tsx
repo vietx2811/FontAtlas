@@ -62,7 +62,7 @@ type RowProps = {
 function Row({ index, style, rows, cols, total, paged, applied, api, px, text, mode, selectedFaceId, selectedKey, selectedKeys, blobs, loader, onSelect, onPick, onContextMenu, onStale, fontSize, layout, boxHeight, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, gl, groups, collapsed, onToggleGroup, headFamily, onHeadFocus, onHeadNav }: RowComponentProps<RowProps>) {
   if (index >= rows) return <div role="presentation" style={style} />; // hàng đệm đáy
   const lr: LayoutRow | null = gl ? gl[index] ?? null : null;
-  if (lr && lr.kind === 'head') return <GroupHeader group={groups![lr.g]} rep={paged?.rowAt(groups![lr.g].start)} loader={loader} collapsed={collapsed.has(groups![lr.g].family)} onToggle={onToggleGroup} tabStop={headFamily === groups![lr.g].family} onFocusHead={onHeadFocus} onNavigate={d => onHeadNav(lr.g, d)} style={style} />;
+  if (lr && lr.kind === 'head') return <GroupHeader group={groups![lr.g]} collapsed={collapsed.has(groups![lr.g].family)} onToggle={onToggleGroup} tabStop={headFamily === groups![lr.g].family} onFocusHead={onHeadFocus} onNavigate={d => onHeadNav(lr.g, d)} style={style} />;
   const cardsRow = lr && lr.kind === 'cards' ? lr : null;
   const base = cardsRow ? cardsRow.first : index * cols; const end = cardsRow ? cardsRow.first + cardsRow.n : total;
   const cells = [];

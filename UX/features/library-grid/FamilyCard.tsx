@@ -42,10 +42,13 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const def = defaultStyleIndex(card.styles, card.previewStyle);
   const scrub = useHoverScrub(card.styles.length, def);
   const style = card.styles[scrub.index];
-  const [font, setFont] = useState<PreviewFont | null>(null);
-  const [error, setError] = useState<'offline' | 'none' | null>(null);
+  // Font và lỗi gắn với khoá họ: thẻ được tái sử dụng cho họ khác không bao giờ hiện font của họ cũ.
+  const [loaded, setLoaded] = useState<{ key: string; font: PreviewFont } | null>(null);
+  const [failed, setFailed] = useState<{ key: string; why: 'offline' | 'none' } | null>(null);
   const [open, setOpen] = useState(false);
   const keyId = `${card.key.source}\u0000${card.key.family}`;
+  const font = loaded?.key === keyId ? loaded.font : null;
+  const error = failed?.key === keyId ? failed.why : null;
 
   const shownKey = useRef('');
   useEffect(() => {
@@ -55,9 +58,9 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
       preview(card, scrub.index).then(
         f => {
           if (!alive) { f?.release?.(); return; }
-          if (f) { setFont(f); setError(null); } else if (f === null) setError('none');
+          if (f) { setLoaded({ key: keyId, font: f }); setFailed(null); } else if (f === null) setFailed({ key: keyId, why: 'none' });
         },
-        e => { if (alive) setError(e instanceof CmdError && e.code === 'offline' ? 'offline' : 'none'); },
+        e => { if (alive) setFailed({ key: keyId, why: e instanceof CmdError && e.code === 'offline' ? 'offline' : 'none' }); },
       );
     };
     const sameCard = shownKey.current === keyId;
@@ -68,7 +71,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyId, scrub.index, preview]);
   // Trả font CŨ chỉ sau khi font mới đã lên màn hình (hoặc khi thẻ bị gỡ).
-  useEffect(() => () => font?.release?.(), [font]);
+  useEffect(() => () => loaded?.font.release?.(), [loaded]);
 
   const tags = cardTags(card, tagNames, filteredTags);
   const shown = tags.slice(0, FAMILY_TAGS_SHOWN);

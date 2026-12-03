@@ -112,4 +112,25 @@ describe('Library: chế độ Theo họ', () => {
     act(() => { useUiStore.getState().setView('all'); useUiStore.getState().setTag('3'); }); await settle();
     expect(last().tagIds).toEqual([3]);
   });
+
+  it('đổi chế độ face↔họ bỏ vùng chọn ở cả hai chiều', async () => {
+    await mount();
+    const pickOne = () => act(() => { useUiStore.setState({ selectedId: 'x:0' }); });
+    pickOne();
+    act(() => useUiStore.getState().setLayout('grid')); await settle();
+    expect(useUiStore.getState().selectedId).toBeNull();
+    pickOne();
+    act(() => useUiStore.getState().setLayout('family')); await settle();
+    expect(useUiStore.getState().selectedId).toBeNull();
+  });
+  it('dữ liệu nạp lại: họ không còn thì rời vùng chọn', async () => {
+    const api = createMockApi();
+    await mount(api);
+    fireEvent.click(cards()[0], { metaKey: true }); fireEvent.click(cards()[1], { metaKey: true });
+    const gone = cards()[0].getAttribute('aria-label');
+    const real = api.getFamilyCard.bind(api);
+    vi.spyOn(api, 'getFamilyCard').mockImplementation(k => (k.family === gone ? Promise.reject(new Error('not_found')) : real(k)));
+    act(() => useUiStore.getState().bumpContent()); await settle();
+    expect(slots().filter(x => x.dataset.selected)).toHaveLength(1);
+  });
 });

@@ -24,6 +24,18 @@ describe('sau khi chép vào Library', () => {
     await settle();
     expect(query.mock.calls.length).toBeGreaterThan(before);
   });
+  it('view lọc theo tag: bỏ tag (bumpLibrary) phải nạp lại lưới', async () => {
+    const api = createMockApi();
+    const query = vi.spyOn(api, 'queryFaces');
+    useUiStore.getState().setTag('1');
+    render(<FaceActionsProvider api={api}><Library api={api} width={1300} height={800} /></FaceActionsProvider>);
+    await settle();
+    const before = query.mock.calls.length;
+    act(() => useUiStore.getState().bumpLibrary(false));
+    await settle();
+    expect(query.mock.calls.length).toBeGreaterThan(before);
+    act(() => useUiStore.getState().setTag(null));
+  });
   it('toast đếm font chia số ít/nhiều ở tiếng Anh', () => {
     setLocale('en');
     expect(tn('lib.drop.files', { n: 1 })).toBe('Copying 1 font into the Library');

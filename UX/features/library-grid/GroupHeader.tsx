@@ -1,10 +1,8 @@
 import { t } from '../../i18n';
 import { Tooltip } from '../../components/ui/Tooltip';
-import type { FontFaceLoader } from './fontFaceLoader';
 import { styleCountParts, type FamilyGroup } from './groupLayout';
-import type { FaceRow } from './types';
 
-type Props = { group: FamilyGroup; rep: FaceRow | undefined; loader: FontFaceLoader | null; collapsed: boolean; onToggle(group: FamilyGroup, collapse: boolean): void; tabStop: boolean; onFocusHead(family: string): void; onNavigate(delta: number): void; style: React.CSSProperties };
+type Props = { group: FamilyGroup; collapsed: boolean; onToggle(group: FamilyGroup, collapse: boolean): void; tabStop: boolean; onFocusHead(family: string): void; onNavigate(delta: number): void; style: React.CSSProperties };
 
 /** Tiêu đề nhóm Family (R3): nút thu gọn (`aria-expanded`), tên dùng font giao diện, "N kiểu" hoặc "m/N kiểu" khi đang lọc. ←/→ đóng/mở, ↑/↓ sang tiêu đề kế; cả dải tiêu đề là một tab-stop (roving tabindex). */
 export function GroupHeader({ group, collapsed, onToggle, tabStop, onFocusHead, onNavigate, style }: Props): React.JSX.Element {
