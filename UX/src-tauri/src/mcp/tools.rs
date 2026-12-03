@@ -176,6 +176,33 @@ pub fn specs() -> Vec<Spec> {
             output: page_schema(),
         },
         Spec {
+            name: "search_families",
+            description: "Search font families as cards, covering both the local library and the online catalog (not-yet-downloaded Google Fonts families have no measurements). Returns metadata only. All filters are optional and combine with AND.",
+            schema: object(
+                paging(json!({
+                    "query": { "type": "string", "description": "Family or designer name." },
+                    "source": { "type": "array", "items": { "type": "string", "enum": ["library", "google"] } },
+                    "availability": { "type": "array", "items": { "type": "string", "enum": ["local", "downloaded", "active", "notDownloaded"] } },
+                    "category": { "type": "array", "items": { "type": "string" }, "description": "serif, sans-serif, display, handwriting, monospace." },
+                    "subset": { "type": "array", "items": { "type": "string" }, "description": "Script subsets such as latin, vietnamese." },
+                    "variable": boolean,
+                    "license": { "type": "array", "items": { "type": "string" }, "description": "ofl, apache, other, unknown." },
+                    "vietnamese": boolean,
+                    "favorite": boolean,
+                    "sort": { "type": "string", "enum": ["name", "added", "styleCount"] },
+                    "descending": boolean
+                })),
+                &[],
+            ),
+            output: page_schema(),
+        },
+        Spec {
+            name: "get_family",
+            description: "One family card: metadata, license, variable axes, subsets, Vietnamese coverage and its styles with a ref for each style that is in the library.",
+            schema: object(json!({ "id": { "type": "string", "description": "A family id returned by search_families, e.g. library:inter." } }), &["id"]),
+            output: returns(&[("id", "string"), ("family", "string"), ("source", "string"), ("styles", "array")]),
+        },
+        Spec {
             name: "list_facets",
             description: "Counts of classes, languages and licenses in the library (and tags when sharing is on). With groupBy (up to 3 of class, language, license, viStatus) and the same optional filters as search_fonts, returns cross-counts instead: cells of {keys, count}.",
             schema: object(
@@ -1116,6 +1143,124 @@ fn get_pairing(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     Ok(json!({ "id": case.id, "name": case.name, "faceTotal": face_total, "faces": faces, "combos": combos }))
 }
 
+// ---- thẻ family (query_families dùng chung với app) ----
+
+fn card_id_of(k: &crate::dto::family_cards::FamilyKeyDto) -> String {
+    let v = serde_json::to_value(k).unwrap_or_default();
+    format!("{}:{}", v["source"].as_str().unwrap_or(""), fontatlas_gfonts::index::norm(&k.family))
+}
+
+/// Thẻ cho AI: danh sách trắng; không `local_copy`, không đường dẫn; tag chỉ khi công tắc chia sẻ bật; ref chỉ cho style có trong phần thư viện được thấy.
+fn family_json(c: &Ctx, card: &crate::dto::family_cards::FamilyCardDto) -> Value {
+    let styles: Vec<Value> = card
+        .styles
+        .iter()
+        .map(|s| {
+            let mut v = json!({ "name": s.name, "weight": s.weight, "italic": s.italic, "availability": s.availability });
+            if let Some(k) = s.face.as_ref().filter(|k| c.visible(k)) {
+                v["ref"] = json!(super::out::ref_of(k));
+            }
+            v
+        })
+        .collect();
+    let mut v = json!({
+        "id": card_id_of(&card.key),
+        "source": serde_json::to_value(card.key.source).unwrap_or_default(),
+        "family": card.family,
+        "availability": card.availability,
+        "measured": card.measured,
+        "category": card.category,
+        "class": card.class,
+        "designers": card.designers,
+        "license": card.license,
+        "licenseReview": card.license_review,
+        "axes": card.axes.iter().map(|a| json!({ "tag": a.tag, "min": a.min, "max": a.max })).collect::<Vec<_>>(),
+        "subsets": card.subsets,
+        "vietnamese": card.vi,
+        "viMissing": card.vi_missing,
+        "styleCount": card.style_count,
+        "styles": styles,
+        "favorite": card.is_favorite,
+        "updateAvailable": card.update_available,
+        "dateAdded": card.date_added,
+    });
+    if c.r.share_cases {
+        v["tagIds"] = json!(card.tag_ids);
+    }
+    v
+}
+
+fn search_families(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    use crate::dto::family_cards::{FamilyQueryDto, FamilySortDto};
+    let (limit, offset) = a.page()?;
+    let sort = match a.parsed::<String>("sort")?.as_deref() {
+        None | Some("name") => FamilySortDto::Name,
+        Some("added") => FamilySortDto::DateAdded,
+        Some("styleCount") => FamilySortDto::StyleCount,
+        _ => return Err(ToolError::invalid()),
+    };
+    let mut license: Vec<String> = a.parsed("license")?.unwrap_or_default();
+    if c.r.open_only {
+        license = if license.is_empty() { OPEN_LICENSES.iter().map(|s| s.to_string()).collect() } else { license.into_iter().filter(|l| OPEN_LICENSES.contains(&l.as_str())).collect() };
+        if license.is_empty() {
+            return Ok(page(0, limit, offset, Vec::<Value>::new()));
+        }
+    }
+    let q = FamilyQueryDto {
+        text: a.parsed("query")?,
+        sources: a.parsed("source")?.unwrap_or_default(),
+        availability: a.parsed("availability")?.unwrap_or_default(),
+        categories: a.parsed("category")?.unwrap_or_default(),
+        subsets: a.parsed("subset")?.unwrap_or_default(),
+        license,
+        vietnamese: a.flag("vietnamese")?,
+        favorites_only: a.flag("favorite")?,
+        sort,
+        descending: a.flag("descending")?,
+        ..Default::default()
+    };
+    // lọc phụ (biến thiên, phần thấy được) làm sau truy vấn nên lấy hết các trang rồi mới cắt: tổng và phân trang vẫn đúng
+    let mut cards = Vec::new();
+    loop {
+        let page = crate::services::family_cards::query_families(&c.r.state, &FamilyQueryDto { offset: cards.len() as u32, limit: Some(500), ..q.clone() })?;
+        let n = page.items.len();
+        cards.extend(page.items);
+        if n == 0 || cards.len() as u64 >= u64::from(page.total) {
+            break;
+        }
+    }
+    if a.flag("variable")? {
+        cards.retain(|x| !x.axes.is_empty());
+    }
+    if c.r.open_only {
+        // Library: chỉ họ có ít nhất một face được thấy
+        cards.retain(|x| x.key.source != crate::dto::family_cards::FamilySourceDto::Library || x.styles.iter().any(|s| s.face.as_ref().is_some_and(|k| c.visible(k))));
+    }
+    let total = cards.len() as u64;
+    let items: Vec<Value> = slice(cards, limit, offset).iter().map(|x| family_json(c, x)).collect();
+    Ok(page(total, limit, offset, items))
+}
+
+fn get_family(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    use crate::dto::family_cards::{FamilyKeyDto, FamilySourceDto};
+    let id: String = a.need("id")?;
+    let (src, fam) = id.split_once(':').ok_or_else(ToolError::unknown_ref)?;
+    let source = match src {
+        "library" => FamilySourceDto::Library,
+        "google" => FamilySourceDto::Google,
+        _ => return Err(ToolError::unknown_ref()),
+    };
+    let key = FamilyKeyDto { source, family: fam.to_string() };
+    let card = crate::services::family_cards::get_family_card(&c.r.state, &key).map_err(|_| ToolError::unknown_ref())?;
+    // open_only: ngoài giấy phép mở hoặc họ Library không còn face nào được thấy = không tồn tại
+    let hidden = c.r.open_only
+        && (!OPEN_LICENSES.contains(&card.license.as_str()) || (source == FamilySourceDto::Library && !card.styles.iter().any(|s| s.face.as_ref().is_some_and(|k| c.visible(k)))));
+    if hidden {
+        return Err(ToolError::unknown_ref());
+    }
+    Ok(family_json(c, &card))
+}
+
 pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, ToolError> {
     // công tắc chia sẻ kiểm trước khi dựng ngữ cảnh: tool bị tắt không đọc gì thêm
     if matches!(name, "list_font_lists" | "list_tags" | "list_pairings" | "get_pairing" | "list_sources") && !r.share_cases {
@@ -1127,6 +1272,8 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, T
         "search_fonts" => search_fonts(&c, &a),
         "list_facets" => list_facets(&c, &a),
         "get_fonts" => get_fonts(&c, &a),
+        "search_families" => search_families(&c, &a),
+        "get_family" => get_family(&c, &a),
         "list_sources" => list_sources(&c),
         "resolve_term" => resolve_term(&c, &a),
         "get_font" => get_font(&c, &a),

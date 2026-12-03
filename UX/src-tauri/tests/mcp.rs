@@ -188,8 +188,8 @@ impl Drop for Mcp {
     }
 }
 
-const TOOLS: [&str; 17] = [
-    "search_fonts", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
+const TOOLS: [&str; 19] = [
+    "search_fonts", "search_families", "get_family", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
     "list_active_fonts", "get_library_health", "list_font_lists", "list_tags", "list_pairings", "get_pairing",
 ];
 
@@ -262,6 +262,7 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
         ("list_font_lists", json!({})),
         ("list_tags", json!({})),
         ("list_pairings", json!({})),
+        ("search_families", json!({})),
     ];
     for (tool, args) in calls {
         let out = m.ok(tool, args);
@@ -732,4 +733,38 @@ fn m1_open_only_makes_non_open_fonts_indistinguishable_from_unknown_in_get_fonts
     assert_eq!(r["items"].as_array().unwrap().len(), 1, "{r}");
     assert_eq!(r["notFound"], json!([hidden, unknown]), "font không mở ra y hệt ref không tồn tại");
     assert!(!r.to_string().contains("Playfair"));
+}
+
+#[test]
+fn a1_family_cards_share_the_app_query_and_never_leak_paths_or_hidden_licenses() {
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let all = m.ok("search_families", json!({ "source": ["library"], "limit": 50 }));
+    let items = all["items"].as_array().unwrap();
+    assert!(!items.is_empty() && all["total"].as_u64().unwrap() as usize >= items.len(), "{all}");
+    assert!(!all.to_string().contains("localCopy") && !all.to_string().contains(&lib.root.to_string_lossy().to_string()), "{all}");
+    assert!(items.iter().all(|i| i["source"] == "library" && i["id"].as_str().unwrap().starts_with("library:")), "{all}");
+    assert!(items.iter().all(|i| i.get("tagIds").is_none()), "tag chỉ khi bật chia sẻ: {all}");
+    let id = items[0]["id"].as_str().unwrap().to_string();
+    let one = m.ok("get_family", json!({ "id": id }));
+    assert_eq!(one["id"], json!(id));
+    assert!(one["styles"].as_array().unwrap().iter().any(|s| s["ref"].is_string()), "{one}");
+    for bad in ["nope", "adobe:x", "library:khong-co-ho-nay"] {
+        assert_eq!(m.call("get_family", json!({ "id": bad }))["error"]["data"]["code"], "unknown_ref", "{bad}");
+    }
+    // sắp xếp/phân trang/lọc theo cùng service với app
+    let paged = m.ok("search_families", json!({ "source": ["library"], "limit": 1, "offset": 1, "sort": "name" }));
+    assert_eq!(paged["total"], all["total"]);
+    assert_eq!(paged["items"][0]["id"], items[1]["id"]);
+    assert_eq!(m.ok("search_families", json!({ "query": "zzzz-không-có" }))["total"], 0);
+
+    // open_only: họ không còn face giấy phép mở thì biến mất, kể cả khi hỏi thẳng id
+    let c = rusqlite::Connection::open(lib.data.join("library.db")).unwrap();
+    c.execute("UPDATE faces SET license_class = 'other' WHERE family_name = 'Playfair Display'", []).unwrap();
+    drop(c);
+    setting(&lib, SETTING_OPEN_ONLY, "1");
+    let open = m.ok("search_families", json!({ "source": ["library"], "limit": 50 }));
+    assert!(!open.to_string().contains("Playfair"), "{open}");
+    let hidden = items.iter().find(|i| i["family"] == "Playfair Display").unwrap()["id"].as_str().unwrap().to_string();
+    assert_eq!(m.call("get_family", json!({ "id": hidden }))["error"]["data"]["code"], "unknown_ref");
 }
