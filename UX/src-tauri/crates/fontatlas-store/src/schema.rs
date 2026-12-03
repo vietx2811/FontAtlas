@@ -862,7 +862,23 @@ CREATE TABLE ai_share_log (
 CREATE INDEX ai_share_log_ts ON ai_share_log(ts);
 "#;
 
-pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS, USER_AI_LOG, USER_AI_SHARE_LOG];
+/// Thêm loại 'specimen' (ảnh mẫu chữ gửi cho AI). SQLite không sửa được CHECK: dựng lại bảng, giữ nguyên dòng cũ.
+pub(crate) const USER_AI_SHARE_SPECIMEN: &str = r#"
+CREATE TABLE ai_share_log_new (
+  id            INTEGER PRIMARY KEY,
+  ts            INTEGER NOT NULL,
+  app           TEXT NOT NULL,
+  kind          TEXT NOT NULL CHECK (kind IN ('path','file','specimen')),
+  bytes         INTEGER NOT NULL DEFAULT 0,
+  license_class TEXT
+);
+INSERT INTO ai_share_log_new SELECT id, ts, app, kind, bytes, license_class FROM ai_share_log;
+DROP TABLE ai_share_log;
+ALTER TABLE ai_share_log_new RENAME TO ai_share_log;
+CREATE INDEX ai_share_log_ts ON ai_share_log(ts);
+"#;
+
+pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS, USER_AI_LOG, USER_AI_SHARE_LOG, USER_AI_SHARE_SPECIMEN];
 
 /// Chỉ cho test: user.db ngay TRƯỚC migration taxonomy v2 (mọi migration đứng trước nó trong danh sách).
 #[doc(hidden)]
@@ -1067,6 +1083,26 @@ pub(crate) fn prune_backups(dir: &Path, db: &str, keep: usize) -> std::io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn share_specimen_migration_keeps_old_log_rows_and_kinds() {
+        let d = tempfile::tempdir().unwrap();
+        let c = Connection::open(d.path().join("user.db")).unwrap();
+        let at = USER_MIGRATIONS.iter().position(|m| *m == USER_AI_SHARE_SPECIMEN).unwrap();
+        migrate(&c, "user", &USER_MIGRATIONS[..at], None).unwrap();
+        c.execute_batch(
+            "INSERT INTO ai_share_log (id, ts, app, kind, bytes, license_class) VALUES (3, 10, 'a', 'path', 0, 'ofl'), (7, 11, 'b', 'file', 500, NULL);",
+        )
+        .unwrap();
+        assert!(c.execute("INSERT INTO ai_share_log (ts, app, kind) VALUES (1, 'x', 'specimen')", []).is_err());
+        migrate(&c, "user", USER_MIGRATIONS, Some(d.path())).unwrap();
+        let mut st = c.prepare("SELECT id, ts, app, kind, bytes, license_class FROM ai_share_log ORDER BY id").unwrap();
+        let rows: Vec<(i64, i64, String, String, i64, Option<String>)> =
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(rows, [(3, 10, "a".into(), "path".into(), 0, Some("ofl".into())), (7, 11, "b".into(), "file".into(), 500, None)]);
+        c.execute("INSERT INTO ai_share_log (ts, app, kind) VALUES (12, 'c', 'specimen')", []).unwrap();
+        assert!(c.execute("INSERT INTO ai_share_log (ts, app, kind) VALUES (13, 'c', 'other')", []).is_err());
+    }
 
     const M1: &str = "CREATE TABLE a(x); INSERT INTO a VALUES (1);";
     const M2_BAD: &str = "CREATE TABLE b(y); INSERT INTO khong_co VALUES (1);";

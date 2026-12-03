@@ -123,8 +123,10 @@ pub fn render_specimen(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> 
     let (w, h) = ((13 * px).min(1600), canvas_size(px).1);
     let font = face.font();
     let cmap = font.charmap();
-    let text: String = text.nfc().collect();
-    if text.chars().any(|c| !c.is_whitespace() && cmap.map(c).is_none()) {
+    // ký tự định dạng / bộ chọn biến thể mà font không có trong cmap: bỏ, không tính là thiếu chữ
+    let invisible = |c: char| matches!(c, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}');
+    let text: String = text.nfc().filter(|c| !invisible(*c) || cmap.map(*c).is_some()).collect();
+    if text.trim().is_empty() || text.chars().any(|c| !c.is_whitespace() && cmap.map(c).is_none()) {
         return Err(PreviewError::MissingGlyphs);
     }
     let (pm, text, truncated) = draw(font, text, px, w, h)?;

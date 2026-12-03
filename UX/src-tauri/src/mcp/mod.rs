@@ -35,7 +35,8 @@ fn respond(session: &Mutex<session::Session>, name: &str, args: &serde_json::Map
     let mut s = session.lock().unwrap_or_else(|e| e.into_inner());
     let ready = s.ready()?;
     // lệnh ghi có thể chờ app tới 25 s: không giữ khoá phiên, để các tool đọc khác không bị chặn
-    let held = if tools::is_write(name) {
+    // đọc + hash + vẽ file font cũng không giữ khoá
+    let held = if tools::is_write(name) || name == "render_specimen" {
         drop(s);
         None
     } else {
