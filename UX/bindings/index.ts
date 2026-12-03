@@ -67,6 +67,7 @@ export type { ClassSecondaryDto } from './ClassSecondaryDto';
 export type { ClassSignalDto } from './ClassSignalDto';
 export type { ClassificationDto } from './ClassificationDto';
 export type { ClassificationOverrideDto } from './ClassificationOverrideDto';
+export type { CloudConfirmDto } from './CloudConfirmDto';
 export type { CloudDownloadProgressDto } from './CloudDownloadProgressDto';
 export type { CloudDownloadReportDto } from './CloudDownloadReportDto';
 export type { CmdError } from './CmdError';

@@ -94,6 +94,8 @@ pub struct SettingsDto {
     pub cloud_preview_download: bool,
     /// Tự phát hiện font thêm/xoá/đổi trong MỌI thư mục nguồn (cloud, ổ ngoài, cục bộ): theo dõi rồi quét lại nguồn đó. Tên khoá `cloudWatch` giữ từ 0.4.0 cho tương thích. Tắt: dừng mọi watcher ngay.
     pub cloud_watch: bool,
+    /// Tự tải font mới còn trên cloud sau khi quét (mặc định bật).
+    pub cloud_auto_download: bool,
     /// AI app trên máy được đọc thư viện qua `app --mcp` (mặc định bật).
     pub ai_mcp_read: bool,
     /// Cho đọc thêm collection, tag và Case (mặc định tắt).
@@ -125,6 +127,8 @@ pub struct SettingsPatchDto {
     pub rescan_on_launch: Option<bool>,
     pub cloud_preview_download: Option<bool>,
     pub cloud_watch: Option<bool>,
+    #[serde(default)]
+    pub cloud_auto_download: Option<bool>,
     pub ai_mcp_read: Option<bool>,
     pub ai_mcp_cases: Option<bool>,
     pub ai_mcp_open_only: Option<bool>,

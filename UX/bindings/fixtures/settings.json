@@ -5,6 +5,7 @@
   "aiMcpOpenOnly": false,
   "aiMcpPaths": false,
   "aiMcpRead": true,
+  "cloudAutoDownload": true,
   "cloudPreviewDownload": true,
   "cloudWatch": true,
   "embedEnabled": true,

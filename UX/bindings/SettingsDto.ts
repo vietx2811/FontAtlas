@@ -14,6 +14,10 @@ cloudPreviewDownload: boolean,
  */
 cloudWatch: boolean, 
 /**
+ * Tự tải font mới còn trên cloud sau khi quét (mặc định bật).
+ */
+cloudAutoDownload: boolean, 
+/**
  * AI app trên máy được đọc thư viện qua `app --mcp` (mặc định bật).
  */
 aiMcpRead: boolean, 

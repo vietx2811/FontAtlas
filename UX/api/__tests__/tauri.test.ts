@@ -153,7 +153,7 @@ describe('command arguments (camelCase keys of the 6a table)', () => {
   it('set_settings sends a full patch with null for what did not change', async () => {
     reply = () => ({});
     await createTauriApi().setSettings({ embedEnabled: true });
-    expect(last().args).toEqual({ patch: { embedEnabled: true, licenseNoticeAck: null, uiLang: null, sampleText: null, projectViDefault: null, keepActiveOnExit: null, rescanOnLaunch: null, cloudPreviewDownload: null, cloudWatch: null, aiMcpRead: null, aiMcpCases: null, aiMcpOpenOnly: null, aiMcpActivate: null, aiMcpPaths: null, aiMcpFiles: null, onlineSourcesEnabled: null } });
+    expect(last().args).toEqual({ patch: { embedEnabled: true, licenseNoticeAck: null, uiLang: null, sampleText: null, projectViDefault: null, keepActiveOnExit: null, rescanOnLaunch: null, cloudPreviewDownload: null, cloudWatch: null, cloudAutoDownload: null, aiMcpRead: null, aiMcpCases: null, aiMcpOpenOnly: null, aiMcpActivate: null, aiMcpPaths: null, aiMcpFiles: null, onlineSourcesEnabled: null } });
   });
 
   it('AI bật/tắt font: lệnh và tên đối số đúng; lỗi already_undone thành CmdError', async () => {

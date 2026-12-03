@@ -57,7 +57,7 @@ impl LibCopyState {
     pub fn note_activity(&self) {
         *self.last_activity.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
     }
-    fn quiet(&self) -> bool {
+    pub(crate) fn quiet(&self) -> bool {
         self.last_activity.lock().unwrap_or_else(|e| e.into_inner()).is_none_or(|t| t.elapsed() >= ACTIVITY_QUIET)
     }
     fn producing(&self, origin: &str) -> bool {

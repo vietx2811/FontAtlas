@@ -819,3 +819,53 @@ fn import_paths_is_a_cancellable_task_while_it_runs_and_gone_afterwards() {
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert!(st.tasks.list().tasks.is_empty());
 }
+
+/// Thư mục cloud toàn font chưa tải (stub `.icloud`), công tắc tự tải tắt khi thêm để test tự điều khiển.
+fn cloud_folder(root: &Path) -> (Arc<AppState>, PathBuf, i64) {
+    let st = booted(root);
+    st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "0")?)).unwrap();
+    let dir = root.join("Cloud");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(".roboto.ttf.icloud"), b"").unwrap();
+    let id = sources::add_source(&st, dir.to_str().unwrap()).unwrap().id;
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "1")?)).unwrap();
+    (st, dir, id)
+}
+
+fn plan(st: &AppState) -> Vec<cloud_download::AutoPlan> {
+    cloud_download::plan_auto_with(st, &fontatlas_store::os_placeholder).unwrap()
+}
+
+#[test]
+fn new_cloud_fonts_are_planned_downloaded_and_appear() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, dir, id) = cloud_folder(d.path());
+    let mut plans = plan(&st);
+    assert_eq!(plans.len(), 1);
+    assert_eq!((plans[0].source_id, plans[0].paths.len()), (id, 1));
+    let report = cloud_download::run_auto(&st, plans.remove(0), &|p, _, _| {
+        std::fs::copy(core_fixture("roboto.ttf"), p).unwrap();
+        std::fs::remove_file(p.with_file_name(".roboto.ttf.icloud")).unwrap();
+        Ok(())
+    })
+    .unwrap()
+    .unwrap();
+    assert_eq!((report.downloaded, report.failed), (1, 0));
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(dir.join("roboto.ttf").exists());
+    assert_eq!(all(&st).total, 1);
+    assert!(plan(&st).is_empty(), "đã tải xong thì không còn gì để tự tải");
+}
+
+#[test]
+fn a_failed_or_switched_off_auto_download_is_not_retried_by_itself() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, _, _) = cloud_folder(d.path());
+    st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "0")?)).unwrap();
+    assert!(plan(&st).is_empty());
+    st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "1")?)).unwrap();
+    let p = plan(&st).remove(0);
+    cloud_download::run_auto(&st, p, &|_, _, _| Err(fontatlas_activate::EnsureLocalError::Timeout)).unwrap();
+    assert!(plan(&st).is_empty(), "file lỗi chờ người dùng bấm tải");
+}

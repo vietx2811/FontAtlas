@@ -1,13 +1,14 @@
 //! "Tải về máy": đưa các font còn là placeholder trên ổ cloud của MỘT nguồn về máy, có tiến độ, huỷ được, giới hạn đồng thời
 //! (dùng lại `CloudGate` của xem trước), xong thì quét lại nguồn để font hiện ra. Việc đọc thật nằm ở `fontatlas_activate`
 //! (đọc hết file để hệ điều hành tải; stub iCloud kiểu cũ thì xin `startDownloadingUbiquitousItemAtURL`).
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use fontatlas_activate::{EnsureLocalError, FileProbe};
+use fontatlas_store::SourceKind;
 
 use crate::dto::library::{CloudDownloadProgressDto, CloudDownloadReportDto};
 use crate::dto::tasks::{TaskKind, TaskOutcome, TaskState};
@@ -24,12 +25,18 @@ pub const BULK_WORKERS: usize = MAX_CLOUD_DOWNLOADS - 1;
 
 /// Cờ huỷ của các lần tải đang chạy, theo `source_id`.
 #[derive(Default)]
-pub struct CloudJobs(Mutex<HashMap<i64, Arc<AtomicBool>>>);
+pub struct CloudJobs {
+    running: Mutex<HashMap<i64, Arc<AtomicBool>>>,
+    /// File mà lượt TỰ tải đã lỗi hoặc người dùng đã huỷ: không tự thử lại trong phiên này (bấm "Tải về máy" thì thử lại hết).
+    skip: Mutex<HashSet<PathBuf>>,
+    /// Nguồn quá lớn để tự tải: chờ người dùng đồng ý (số font, byte).
+    confirm: Mutex<HashMap<i64, (u32, u64)>>,
+}
 
 impl CloudJobs {
     /// Đăng ký lần tải cho nguồn; `None` nếu nguồn đã có lần tải đang chạy.
     fn begin(&self, id: i64) -> Option<(Arc<AtomicBool>, JobGuard<'_>)> {
-        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut m = self.running.lock().unwrap_or_else(|e| e.into_inner());
         if m.contains_key(&id) {
             return None;
         }
@@ -40,7 +47,7 @@ impl CloudJobs {
 
     /// Huỷ lần tải của nguồn; true nếu có lần đang chạy.
     pub fn cancel(&self, id: i64) -> bool {
-        match self.0.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+        match self.running.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
             Some(f) => {
                 f.store(true, Ordering::SeqCst);
                 true
@@ -49,8 +56,12 @@ impl CloudJobs {
         }
     }
 
+    pub fn needs_confirm(&self, id: i64) -> Option<(u32, u64)> {
+        self.confirm.lock().unwrap_or_else(|e| e.into_inner()).get(&id).copied()
+    }
+
     pub fn is_running(&self, id: i64) -> bool {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&id)
+        self.running.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&id)
     }
 }
 
@@ -61,7 +72,7 @@ struct JobGuard<'a> {
 
 impl Drop for JobGuard<'_> {
     fn drop(&mut self) {
-        self.jobs.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.id);
+        self.jobs.running.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.id);
     }
 }
 
@@ -248,6 +259,20 @@ pub fn download_source_with(
         return Err(CmdError::busy("nguồn này đang tải về máy"));
     };
     let paths = pending(state, source_id)?;
+    // người dùng chủ động tải: đồng ý luôn phần đang chờ và thử lại cả file từng lỗi
+    state.cloud_jobs.confirm.lock().unwrap_or_else(|e| e.into_inner()).remove(&source_id);
+    state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| !paths.contains(p));
+    download_paths(state, source_id, paths, &cancel, fetch, progress)
+}
+
+fn download_paths(
+    state: &Arc<AppState>,
+    source_id: i64,
+    paths: Vec<PathBuf>,
+    cancel: &Arc<AtomicBool>,
+    fetch: &Fetch<'_>,
+    progress: &mut dyn FnMut(CloudDownloadProgressDto),
+) -> Result<CloudDownloadReportDto, CmdError> {
     progress(CloudDownloadProgressDto { done: 0, total: paths.len() as u32, failed: 0 });
     // không còn file nào cần tải: trả 0 ngay, KHÔNG tạo việc (khay không nháy "Tải từ cloud — Xong" cho một việc rỗng)
     if paths.is_empty() {
@@ -255,7 +280,7 @@ pub fn download_source_with(
     }
     // khay "Tác vụ": huỷ chỉ đặt cờ; file đang tải dở dừng theo `cancel`, file đã về giữ nguyên (không mất gì → huỷ ngay, không xác nhận)
     let name = state.with_user(|u| Ok(u.source(source_id)?)).map(|s| s.name).unwrap_or_default();
-    let flag = Arc::clone(&cancel);
+    let flag = Arc::clone(cancel);
     let spec = TaskSpec::new(TaskKind::CloudDownload, "task.cloudDownload")
         .arg("source", name)
         .group(&format!("cloudDownload:{source_id}"))
@@ -264,7 +289,7 @@ pub fn download_source_with(
     let task = TaskGuard::new(&state.tasks, state.tasks.begin(None, spec, TaskState::Running), "task.error.cloudDownload");
     // cổng CHUNG của cả app: nhiều nguồn tải cùng lúc hay đang xem trước cũng không vượt MAX_CLOUD_DOWNLOADS lần tải thật
     let total = paths.len() as u64;
-    let mut report = run(&paths, global_gate(), BULK_WORKERS, &cancel, fetch, &mut |p| {
+    let mut report = run(&paths, global_gate(), BULK_WORKERS, cancel, fetch, &mut |p| {
         task.progress(p.done as u64, Some(total));
         progress(p);
     });
@@ -281,6 +306,104 @@ pub fn download_source_with(
         report.rescan_queued = state.scans.enqueue_follow_up(state, &[source_id]);
     }
     Ok(report)
+}
+
+/// Công tắc "Tự tải font từ cloud" (mặc định BẬT).
+pub const SETTING_AUTO: &str = "cloud_auto_download";
+/// Tổng dự kiến lớn hơn ngần này thì hỏi trước.
+pub const AUTO_CONFIRM_BYTES: u64 = 1 << 30;
+/// Dung lượng trống còn lại sau khi tải thấp hơn ngần này thì hỏi trước.
+pub const AUTO_MIN_FREE_AFTER: u64 = 5 << 30;
+
+pub fn too_big_for_auto(bytes: u64, free: u64) -> bool {
+    bytes > AUTO_CONFIRM_BYTES || free.saturating_sub(bytes) < AUTO_MIN_FREE_AFTER
+}
+
+/// Việc tự tải của một nguồn.
+pub struct AutoPlan {
+    pub source_id: i64,
+    pub paths: Vec<PathBuf>,
+}
+
+/// Nguồn nào có font mới còn trên cloud thì tải (sau mỗi lượt quét). Chỉ stat; nguồn quá lớn chỉ được ghi vào `confirm`.
+pub fn plan_auto(state: &AppState) -> Result<Vec<AutoPlan>, CmdError> {
+    plan_auto_with(state, &fontatlas_store::os_placeholder)
+}
+
+pub fn plan_auto_with(state: &AppState, probe: fontatlas_store::PlaceholderProbe) -> Result<Vec<AutoPlan>, CmdError> {
+    let on = state.with_user(|u| Ok(u.setting(SETTING_AUTO)?.as_deref() != Some("0")))?;
+    let mut plans = Vec::new();
+    let mut ask = HashMap::new();
+    if on {
+        for src in state.with_user(|u| Ok(u.sources()?))? {
+            if !src.enabled || !matches!(src.kind, SourceKind::Directory | SourceKind::Library) {
+                continue;
+            }
+            let Some(root) = src.path.as_deref().filter(|p| crate::services::sources::root_available(p)) else { continue };
+            // `cloud_only_count` = 0 ⇒ lần quét gần nhất không thấy placeholder: khỏi đi cây lần nữa
+            if state.with_store(|s| Ok(s.cloud_only_count(src.id)?))? == 0 {
+                continue;
+            }
+            let found = state.with_store(|s| Ok(s.cloud_unseen_files(Path::new(root), probe)?))?;
+            let skip = state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner());
+            let found: Vec<(PathBuf, u64)> = found.into_iter().filter(|(p, _)| !skip.contains(p)).collect();
+            drop(skip);
+            if found.is_empty() {
+                continue;
+            }
+            let bytes = found.iter().map(|f| f.1).sum();
+            let free = (state.deps.disk_free)(Path::new(root)).unwrap_or(u64::MAX);
+            if too_big_for_auto(bytes, free) {
+                ask.insert(src.id, (found.len() as u32, bytes));
+            } else {
+                plans.push(AutoPlan { source_id: src.id, paths: found.into_iter().map(|f| f.0).collect() });
+            }
+        }
+    }
+    *state.cloud_jobs.confirm.lock().unwrap_or_else(|e| e.into_inner()) = ask;
+    Ok(plans)
+}
+
+/// Tải theo kế hoạch trên một luồng nền, lần lượt từng nguồn; nhường khi đang tải Google hoặc vừa kích hoạt (như chép vào Library).
+pub fn start_auto(state: &Arc<AppState>, plans: Vec<AutoPlan>) {
+    if plans.is_empty() {
+        return;
+    }
+    let state = Arc::clone(state);
+    let _ = std::thread::Builder::new().name("fontatlas-cloud-auto".into()).spawn(move || {
+        for plan in plans {
+            if state.scans.is_shutting_down() {
+                break;
+            }
+            let st = Arc::clone(&state);
+            let fetch = move |p: &Path, permit: Permit, cancel: &AtomicBool| {
+                while (st.gf.busy() || !st.library_copy.quiet()) && !cancel.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                materialize(p, BULK_FILE_TIMEOUT, permit, cancel)
+            };
+            let _ = run_auto(&state, plan, &fetch);
+        }
+    });
+}
+
+/// Một kế hoạch; `None` nếu nguồn đang tải sẵn.
+pub fn run_auto(state: &Arc<AppState>, plan: AutoPlan, fetch: &Fetch<'_>) -> Result<Option<CloudDownloadReportDto>, CmdError> {
+    let Some((cancel, _guard)) = state.cloud_jobs.begin(plan.source_id) else { return Ok(None) };
+    let wrapped = |p: &Path, permit: Permit, c: &AtomicBool| {
+        let r = fetch(p, permit, c);
+        if matches!(&r, Err(e) if !matches!(e, EnsureLocalError::Cancelled)) {
+            state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner()).insert(p.to_path_buf());
+        }
+        r
+    };
+    let all = plan.paths.clone();
+    let report = download_paths(state, plan.source_id, plan.paths, &cancel, &wrapped, &mut |_| {})?;
+    // người dùng huỷ: lượt quét sau không được tự tải lại ngay
+    if cancel.load(Ordering::SeqCst) {
+        state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner()).extend(all);
+    }
+    Ok(Some(report))
 }
 
 /// Huỷ lần "Tải về máy" của nguồn; false nếu không có lần nào đang chạy.
@@ -541,5 +664,14 @@ mod tests {
         }, &mut |_| {});
         assert!(!r.stopped);
         assert_eq!((r.downloaded, r.failed), (4, 8));
+    }
+
+    #[test]
+    fn auto_asks_first_when_over_1_gb_or_less_than_5_gb_would_remain() {
+        let gb = 1u64 << 30;
+        assert!(!too_big_for_auto(gb, 100 * gb));
+        assert!(too_big_for_auto(gb + 1, 100 * gb));
+        assert!(!too_big_for_auto(100, 5 * gb + 100));
+        assert!(too_big_for_auto(101, 5 * gb + 100));
     }
 }

@@ -144,6 +144,16 @@ pub struct RebuildLibraryReportDto {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
+pub struct CloudConfirmDto {
+    /// Số font mới còn trên cloud.
+    pub count: u32,
+    #[ts(type = "number")]
+    pub bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
 pub struct SourceDto {
     #[ts(type = "number")]
     pub id: i64,
@@ -167,6 +177,10 @@ pub struct SourceDto {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_sync: Option<bool>,
+    /// Quá lớn để tự tải (> 1 GB hoặc ổ còn < 5 GB sau khi tải): hỏi người dùng; đồng ý = gọi "Tải về máy".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cloud_confirm: Option<CloudConfirmDto>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
