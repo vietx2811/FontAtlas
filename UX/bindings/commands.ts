@@ -15,6 +15,7 @@ import type { AiApplyDto } from './AiApplyDto';
 import type { AiLogEntryDto } from './AiLogEntryDto';
 import type { AiLogPageDto } from './AiLogPageDto';
 import type { AiPreviewDto } from './AiPreviewDto';
+import type { AiShareEntryDto } from './AiShareEntryDto';
 import type { AutoLogDto } from './AutoLogDto';
 import type { AutoStatusDto } from './AutoStatusDto';
 import type { AutoTargetDto } from './AutoTargetDto';
@@ -369,6 +370,7 @@ export interface TauriCommandMap {
   set_ai_activate: { args: { on: boolean }; result: null };
   list_ai_log: { args: { offset: number; limit: number }; result: AiLogPageDto };
   clear_ai_log: { args: Record<string, never>; result: null };
+  list_ai_share_log: { args: { limit: number }; result: AiShareEntryDto[] };
   undo_ai_activation: { args: { logId: number }; result: AiLogEntryDto };
   preview_family_style: { args: { key: FamilyKeyDto; styleIndex: number }; result: FamilyStylePreviewDto };
   gf_catalog_search: { args: { query: GfSearchDto }; result: GfSearchPageDto };

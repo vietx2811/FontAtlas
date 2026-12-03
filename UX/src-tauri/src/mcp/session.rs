@@ -39,6 +39,9 @@ pub struct Ready {
     /// Case/Collection/Tag được chia sẻ.
     pub share_cases: bool,
     pub open_only: bool,
+    /// Hai công tắc gửi đường dẫn / file font (mặc định tắt).
+    pub share_paths: bool,
+    pub share_files: bool,
 }
 
 impl Session {
@@ -57,6 +60,8 @@ impl Session {
         }
         let share_cases = store.setting(SETTING_CASES)?.as_deref() == Some("1");
         let open_only = store.setting(SETTING_OPEN_ONLY)?.as_deref() == Some("1");
+        let share_paths = store.setting(crate::services::ai_control::SETTING_PATHS)?.as_deref() == Some("1");
+        let share_files = store.setting(crate::services::ai_control::SETTING_FILES)?.as_deref() == Some("1");
         let user = Store::open_reader_strict(&dir)?;
         let state = match &self.state {
             Some(state) => {
@@ -85,6 +90,6 @@ impl Session {
             crate::services::duplicates::invalidate_cache();
             self.built_at = Some(now);
         }
-        Ok(Ready { state, share_cases, open_only })
+        Ok(Ready { state, share_cases, open_only, share_paths, share_files })
     }
 }

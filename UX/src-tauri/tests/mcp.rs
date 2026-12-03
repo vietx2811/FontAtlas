@@ -188,8 +188,8 @@ impl Drop for Mcp {
     }
 }
 
-const TOOLS: [&str; 21] = [
-    "search_fonts", "search_families", "get_family", "activate_fonts", "deactivate_fonts", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
+const TOOLS: [&str; 23] = [
+    "search_fonts", "search_families", "get_family", "activate_fonts", "deactivate_fonts", "get_font_path", "get_font_file", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
     "list_active_fonts", "get_library_health", "list_font_lists", "list_tags", "list_pairings", "get_pairing",
 ];
 
@@ -216,7 +216,8 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
         let writes = matches!(t["name"].as_str().unwrap(), "activate_fonts" | "deactivate_fonts");
         assert_eq!(t["annotations"]["readOnlyHint"], json!(!writes), "{t}");
         assert_eq!(t["annotations"]["destructiveHint"] == json!(false), writes, "{t}");
-        assert_eq!(t["annotations"]["openWorldHint"], json!(false), "{t}");
+        let leaves = matches!(t["name"].as_str().unwrap(), "get_font_path" | "get_font_file");
+        assert_eq!(t["annotations"]["openWorldHint"], json!(leaves), "dữ liệu rời máy phải khai openWorld: {t}");
         assert_eq!(t["outputSchema"]["type"], "object", "{t}");
         required.insert(t["name"].as_str().unwrap().to_string(), t["outputSchema"]["required"].as_array().unwrap().clone());
     }
@@ -826,4 +827,86 @@ fn m2_ai_turns_fonts_on_and_off_through_the_running_app_only() {
     c.execute("UPDATE faces SET license_class = 'other'", []).unwrap();
     drop(c);
     assert_eq!(m.call("activate_fonts", json!({ "refs": [a] }))["error"]["data"]["code"], "unknown_ref");
+}
+
+#[test]
+fn c_paths_and_files_stay_off_until_the_user_switches_them_on_and_every_send_is_logged() {
+    use app_lib::services::{ai_control, ai_socket};
+    use fontatlas_activate::{ActivationService, FakeEngine};
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let items = m.ok("search_fonts", json!({ "limit": 50 }));
+    let a = items["items"][0]["ref"].as_str().unwrap().to_string();
+    let hash = a.strip_prefix("f_").unwrap().split_once('_').unwrap().0.to_string();
+
+    // mặc định TẮT: mã riêng, không rò đường dẫn
+    for (tool, code) in [("get_font_path", "font_path_disabled"), ("get_font_file", "font_file_disabled")] {
+        let v = m.call(tool, json!({ "ref": a }));
+        assert_eq!(v["result"]["structuredContent"]["code"], code, "{v}");
+        assert!(!v.to_string().contains(&lib.root.to_string_lossy().to_string()), "{v}");
+    }
+    // công tắc là của người dùng: bật trong DB, nhưng app không chạy → không ghi được nhật ký → không gửi
+    setting(&lib, ai_control::SETTING_PATHS, "1");
+    setting(&lib, ai_control::SETTING_FILES, "1");
+    let v = m.call("get_font_path", json!({ "ref": a }));
+    assert_eq!(v["result"]["structuredContent"]["code"], "app_not_running", "{v}");
+    assert!(!v.to_string().contains(&lib.root.to_string_lossy().to_string()), "{v}");
+
+    // app chạy
+    let st = AppState::new(AppDirs::under(&lib.data), Box::new(ActivationService::new(FakeEngine::new())));
+    boot::run_boot(&st);
+    ai_socket::start(st.clone(), |_| {}).expect("socket");
+    let p = m.ok("get_font_path", json!({ "ref": a }));
+    let path = p["path"].as_str().unwrap();
+    assert!(path.starts_with(lib.root.to_str().unwrap()) && Path::new(path).is_file(), "{p}");
+    let f = m.call("get_font_file", json!({ "ref": a }));
+    let content = f["result"]["content"].as_array().unwrap();
+    let blob = content.iter().find(|c| c["type"] == "resource").unwrap_or_else(|| panic!("{f}"));
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(blob["resource"]["blob"].as_str().unwrap()).unwrap();
+    assert_eq!(blake3::hash(&bytes).to_hex().as_str(), hash, "file đúng nội dung thư viện");
+    assert!(f["result"]["structuredContent"]["licenseNotice"].as_str().unwrap().contains("responsibility"));
+    assert!(f["result"]["structuredContent"].get("_file").is_none() && !f["result"]["structuredContent"].to_string().contains(&lib.root.to_string_lossy().to_string()));
+    let log = ai_control::list_share_log(&st, 10).unwrap();
+    assert_eq!(log.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["file", "path"], "mỗi lần gửi một dòng nhật ký: {log:?}");
+    assert_eq!(log[0].app, "test");
+
+    // công tắc tắt trong app → app từ chối dù DB MCP đọc được cũ (kiểm kép)
+    setting(&lib, ai_control::SETTING_FILES, "0");
+    assert_eq!(m.call("get_font_file", json!({ "ref": a }))["result"]["structuredContent"]["code"], "font_file_disabled");
+    setting(&lib, ai_control::SETTING_FILES, "1");
+
+    // font Adobe CC: không bao giờ gửi, kể cả khi hai công tắc bật
+    let c = rusqlite::Connection::open(lib.data.join("library.db")).unwrap();
+    let orig: String = c.query_row("SELECT l.path FROM file_locations l JOIN files f USING(file_id) WHERE hex(f.hash) = upper(?1) LIMIT 1", [&hash], |r| r.get(0)).unwrap();
+    c.execute("UPDATE file_locations SET path = '/Users/x/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/x.otf' WHERE path = ?1", [&orig]).unwrap();
+    for tool in ["get_font_path", "get_font_file"] {
+        let v = m.call(tool, json!({ "ref": a }));
+        assert_eq!(v["result"]["structuredContent"]["code"], "adobe_managed", "{v}");
+        assert!(!v.to_string().contains("CoreSync"), "{v}");
+    }
+    c.execute("UPDATE file_locations SET path = ?1 WHERE path LIKE '%CoreSync%'", [&orig]).unwrap();
+
+    // quá 5 MB
+    let big = lib.root.join("big.ttf");
+    std::fs::write(&big, vec![0u8; 6 * 1024 * 1024]).unwrap();
+    c.execute("UPDATE file_locations SET path = ?2 WHERE path = ?1", [&orig, big.to_str().unwrap()]).unwrap();
+    assert_eq!(m.call("get_font_file", json!({ "ref": a }))["result"]["structuredContent"]["code"], "file_too_large");
+    // file bị thay đổi nội dung so với thư viện → không gửi
+    std::fs::write(&big, b"not the same font").unwrap();
+    assert_eq!(m.call("get_font_file", json!({ "ref": a }))["result"]["structuredContent"]["code"], "file_missing");
+    c.execute("UPDATE file_locations SET path = ?1 WHERE path = ?2", [&orig, big.to_str().unwrap()]).unwrap();
+    drop(c);
+
+    // ref lạ / ngoài tập mở → unknown_ref
+    assert_eq!(m.call("get_font_path", json!({ "ref": "f_zz_0" }))["error"]["data"]["code"], "unknown_ref");
+    st.with_store(|s| {
+        s.set_setting("ai_mcp_open_only", "1").unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let c = rusqlite::Connection::open(lib.data.join("library.db")).unwrap();
+    c.execute("UPDATE faces SET license_class = 'other'", []).unwrap();
+    drop(c);
+    assert_eq!(m.call("get_font_path", json!({ "ref": a }))["error"]["data"]["code"], "unknown_ref");
 }

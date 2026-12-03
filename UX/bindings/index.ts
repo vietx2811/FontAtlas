@@ -22,6 +22,7 @@ export type { AiLogPageDto } from './AiLogPageDto';
 export type { AiMethodDto } from './AiMethodDto';
 export type { AiOutcome } from './AiOutcome';
 export type { AiPreviewDto } from './AiPreviewDto';
+export type { AiShareEntryDto } from './AiShareEntryDto';
 export type { AiStatusDto } from './AiStatusDto';
 export type { AppSetEventDto } from './AppSetEventDto';
 export type { AppSetEventKindDto } from './AppSetEventKindDto';

@@ -1,7 +1,9 @@
 {
   "aiMcpActivate": true,
   "aiMcpCases": false,
+  "aiMcpFiles": false,
   "aiMcpOpenOnly": false,
+  "aiMcpPaths": false,
   "aiMcpRead": true,
   "cloudPreviewDownload": true,
   "cloudWatch": true,

@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::ai_control::{self, AiOutcome, AiRequest};
+use super::ai_control::{self, AiOutcome, AiRequest, ShareRequest};
 use crate::state::AppState;
 
 pub const SOCKET_FILE: &str = "mcp.sock";
@@ -71,6 +71,7 @@ fn check_parent(path: &Path) -> std::io::Result<()> {
 #[serde(tag = "op", rename_all = "snake_case")]
 enum Wire {
     Ai { req: AiRequest },
+    Share { req: ShareRequest },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -149,6 +150,10 @@ fn serve_one(state: &Arc<AppState>, on_outcome: &(dyn Fn(&AiOutcome) + Send + Sy
                 }
                 Err(e) => Reply { ok: false, code: Some(e.code), outcome: None },
             },
+            Ok(Wire::Share { req }) => match ai_control::share_record(state, req) {
+                Ok(()) => Reply { ok: true, code: None, outcome: None },
+                Err(e) => Reply { ok: false, code: Some(e.code), outcome: None },
+            },
             Err(_) => Reply { ok: false, code: Some("invalid_arg".into()), outcome: None },
         },
         _ => Reply { ok: false, code: Some("invalid_arg".into()), outcome: None },
@@ -187,6 +192,18 @@ pub fn start(state: Arc<AppState>, on_outcome: impl Fn(&AiOutcome) + Send + Sync
 
 /// Phía `app --mcp`: gửi một lệnh tới app đang chạy. Lỗi là mã: `app_not_running`, hoặc mã của lệnh (`ai_activate_disabled`, …).
 pub fn send(data: &Path, req: AiRequest) -> Result<AiOutcome, String> {
+    match roundtrip(data, &Wire::Ai { req })? {
+        Some(o) => Ok(o),
+        None => Err("internal".into()),
+    }
+}
+
+/// Xin app kiểm công tắc + ghi nhật ký TRƯỚC khi MCP đọc/gửi đường dẫn hoặc file. Lỗi = mã; Ok = được gửi.
+pub fn record_share(data: &Path, req: ShareRequest) -> Result<(), String> {
+    roundtrip(data, &Wire::Share { req }).map(|_| ())
+}
+
+fn roundtrip(data: &Path, wire: &Wire) -> Result<Option<AiOutcome>, String> {
     let path = socket_path(data);
     // chỉ nối vào socket của chính ta
     match std::fs::symlink_metadata(&path) {
@@ -201,13 +218,10 @@ pub fn send(data: &Path, req: AiRequest) -> Result<AiOutcome, String> {
         _ => "app_not_running".to_string(),
     };
     let mut w = &stream;
-    serde_json::to_writer(&mut w, &Wire::Ai { req }).map_err(|_| "internal".to_string())?;
+    serde_json::to_writer(&mut w, wire).map_err(|_| "internal".to_string())?;
     w.write_all(b"\n").map_err(io_code)?;
     let mut line = String::new();
     BufReader::new(&stream).take(4 * MAX_LINE as u64).read_line(&mut line).map_err(io_code)?;
     let reply: Reply = serde_json::from_str(&line).map_err(|_| "internal".to_string())?;
-    match (reply.ok, reply.outcome) {
-        (true, Some(o)) => Ok(o),
-        _ => Err(reply.code.unwrap_or_else(|| "internal".into())),
-    }
+    if reply.ok { Ok(reply.outcome) } else { Err(reply.code.unwrap_or_else(|| "internal".into())) }
 }

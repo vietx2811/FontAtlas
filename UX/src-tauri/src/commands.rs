@@ -10,7 +10,7 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::dto::activation::*;
-use crate::services::ai_control::{AiLogEntryDto, AiLogPageDto};
+use crate::services::ai_control::{AiLogEntryDto, AiLogPageDto, AiShareEntryDto};
 use crate::dto::auto::*;
 use crate::dto::backup::{BackupItemDto, BackupRestoreDto, BackupStatusDto};
 use crate::services::library_adopt::{AdoptPreviewDto, AdoptResultDto};
@@ -268,6 +268,7 @@ macro_rules! command_list {
             async set_ai_activate(on: bool) -> Result<(), CmdError>;
             async list_ai_log(offset: u32, limit: u32) -> Result<AiLogPageDto, CmdError>;
             async clear_ai_log() -> Result<(), CmdError>;
+            async list_ai_share_log(limit: u32) -> Result<Vec<AiShareEntryDto>, CmdError>;
             async undo_ai_activation(log_id: i64) -> Result<AiLogEntryDto, CmdError>;
             async preview_family_style(key: FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError>;
             async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
@@ -485,6 +486,7 @@ cmd!(deactivate_family(key: FamilyKeyDto) -> FamilyActivationDto => |s| family_c
 cmd!(get_ai_activate() -> bool => |s| ai_control::enabled(s));
 cmd!(set_ai_activate(on: bool) -> () => |s| ai_control::set_enabled(s, on));
 cmd!(list_ai_log(offset: u32, limit: u32) -> AiLogPageDto => |s| ai_control::list_log(s, offset, limit));
+cmd!(list_ai_share_log(limit: u32) -> Vec<AiShareEntryDto> => |s| ai_control::list_share_log(s, limit));
 cmd!(clear_ai_log() -> () => |s| ai_control::clear_log(s));
 cmd!(undo_ai_activation(log_id: i64) -> AiLogEntryDto => |s| ai_control::undo(s, log_id));
 cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32) -> FamilyStylePreviewDto => |s| family_cards::preview_family_style(s, &key, style_index));

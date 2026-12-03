@@ -15,6 +15,12 @@ use crate::state::AppState;
 
 /// Công tắc trong `user.db`: thiếu = BẬT (owner 2026-12-03); "0" = tắt.
 pub const SETTING_ACTIVATE: &str = "ai_mcp_activate";
+/// Hai công tắc riêng, mặc định TẮT: chỉ người dùng đổi trong app (không có tool nào đổi được).
+pub const SETTING_PATHS: &str = "ai_mcp_paths";
+pub const SETTING_FILES: &str = "ai_mcp_files";
+/// Trần file font AI nhận: 5 MB/file, 20 file/phút.
+pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+pub const MAX_FILES_PER_MIN: i64 = 20;
 pub const MAX_PER_CALL: usize = 50;
 pub const MAX_PER_HOUR: i64 = 200;
 /// Thời gian toast "Hoàn tác" (giây); sau đó hoàn tác từ Nhật ký.
@@ -463,6 +469,7 @@ pub fn clear_log(state: &AppState) -> Result<(), CmdError> {
         s.conn()
             .execute("DELETE FROM u.ai_log WHERE ts <= ?1 OR codes LIKE 'rate_limited%'", [now() - 3600])
             .map_err(fontatlas_store::StoreError::from)?;
+        s.conn().execute("DELETE FROM u.ai_share_log WHERE ts <= ?1", [now() - 3600]).map_err(fontatlas_store::StoreError::from)?;
         Ok(())
     })
 }
@@ -478,4 +485,112 @@ mod tests {
         let o = FileOutcomeDto::Failed { code: "io".into(), message: String::new() };
         assert_eq!(code_of(&o), Some(("failed", true)));
     }
+}
+
+// ---- gửi đường dẫn / file font cho AI (MCP v2 §0.1-0.2, §2.9) ----
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShareKind {
+    Path,
+    File,
+}
+
+impl ShareKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            ShareKind::Path => "path",
+            ShareKind::File => "file",
+        }
+    }
+    fn setting(self) -> &'static str {
+        match self {
+            ShareKind::Path => SETTING_PATHS,
+            ShareKind::File => SETTING_FILES,
+        }
+    }
+    fn disabled_code(self) -> &'static str {
+        match self {
+            ShareKind::Path => "font_path_disabled",
+            ShareKind::File => "font_file_disabled",
+        }
+    }
+}
+
+/// Đường dẫn do Adobe Creative Cloud / Adobe Fonts quản: không bao giờ gửi file hay đường dẫn (điều khoản Adobe).
+pub fn is_adobe_managed(path: &str) -> bool {
+    let p = path.to_lowercase();
+    p.contains("/adobe/coresync") || p.contains("/adobe/user data/coresync") || p.contains("/typekit/") || p.contains("/adobe fonts/") || p.contains("/livetype/")
+}
+
+pub fn share_enabled(state: &AppState, kind: ShareKind) -> Result<bool, CmdError> {
+    state.with_store(|s| Ok(s.setting(kind.setting())?.as_deref() == Some("1")))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ShareRequest {
+    pub kind: ShareKind,
+    pub app: String,
+    pub bytes: u64,
+    pub license_class: Option<String>,
+}
+
+/// Phía app: công tắc là quyền quyết định cuối cùng (kiểm lại dù tiến trình MCP đã kiểm), hạn tốc độ file, rồi GHI nhật ký.
+/// MCP chỉ đọc/gửi nội dung SAU khi lệnh này trả Ok: không ghi được nhật ký = không gửi.
+pub fn share_record(state: &Arc<AppState>, mut req: ShareRequest) -> Result<(), CmdError> {
+    if !share_enabled(state, req.kind)? {
+        return Err(CmdError::new(req.kind.disabled_code(), "công tắc gửi cho AI đang tắt"));
+    }
+    req.app = clean_app(&req.app);
+    if req.kind == ShareKind::File && req.bytes > MAX_FILE_BYTES {
+        return Err(CmdError::new("file_too_large", "file quá lớn"));
+    }
+    let _gate = gate();
+    prune(state);
+    state.with_store(|s| {
+        if req.kind == ShareKind::File {
+            let n: i64 = s
+                .conn()
+                .query_row("SELECT COUNT(*) FROM u.ai_share_log WHERE kind = 'file' AND ts > ?1", [now() - 60], |r| r.get(0))
+                .map_err(fontatlas_store::StoreError::from)?;
+            if n >= MAX_FILES_PER_MIN {
+                return Err(CmdError::new("rate_limited", "quá nhiều file trong một phút"));
+            }
+        }
+        s.conn()
+            .execute(
+                "INSERT INTO u.ai_share_log (ts, app, kind, bytes, license_class) VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![now(), req.app, req.kind.as_str(), req.bytes as i64, req.license_class],
+            )
+            .map_err(fontatlas_store::StoreError::from)?;
+        Ok(())
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AiShareEntryDto {
+    #[ts(type = "number")]
+    pub at: i64,
+    pub app: String,
+    /// `path` | `file`
+    pub kind: String,
+    #[ts(type = "number")]
+    pub bytes: i64,
+    pub license_class: Option<String>,
+}
+
+pub fn list_share_log(state: &AppState, limit: u32) -> Result<Vec<AiShareEntryDto>, CmdError> {
+    prune(state);
+    state.with_store(|s| {
+        let mut st = s
+            .conn()
+            .prepare("SELECT ts, app, kind, bytes, license_class FROM u.ai_share_log ORDER BY id DESC LIMIT ?1")
+            .map_err(fontatlas_store::StoreError::from)?;
+        let rows = st
+            .query_map([i64::from(limit.min(1000))], |r| Ok(AiShareEntryDto { at: r.get(0)?, app: r.get(1)?, kind: r.get(2)?, bytes: r.get(3)?, license_class: r.get(4)? }))
+            .map_err(fontatlas_store::StoreError::from)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>().map_err(fontatlas_store::StoreError::from)?)
+    })
 }

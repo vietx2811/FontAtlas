@@ -30,6 +30,14 @@ aiMcpOpenOnly: boolean,
  */
 aiMcpActivate: boolean, 
 /**
+ * AI được nhận đường dẫn font (mặc định TẮT; chỉ người dùng bật, có cảnh báo giấy phép một lần ở giao diện).
+ */
+aiMcpPaths: boolean, 
+/**
+ * AI được nhận file font (mặc định TẮT; như trên).
+ */
+aiMcpFiles: boolean, 
+/**
  * "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
  */
 onlineSourcesEnabled: boolean, 

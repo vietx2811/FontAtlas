@@ -217,6 +217,18 @@ pub fn specs() -> Vec<Spec> {
             output: returns(&[("done", "integer"), ("skipped", "array"), ("failed", "array"), ("undoUntil", "integer")]),
         },
         Spec {
+            name: "get_font_path",
+            description: "Absolute path of a font file on the user's computer. Only works while the user has switched on sharing font paths with AI in FontAtlas; Adobe fonts are never shared. Every call is logged for the user.",
+            schema: object(json!({ "ref": font }), &["ref"]),
+            output: returns(&[("ref", "string"), ("path", "string"), ("licenseClass", "string")]),
+        },
+        Spec {
+            name: "get_font_file",
+            description: "The font file itself (at most 5 MB), returned as an embedded resource. Only works while the user has switched on sharing font files with AI in FontAtlas; Adobe fonts are never shared. Fonts may be copyrighted: sharing is the user's decision. Every call is logged for the user.",
+            schema: object(json!({ "ref": font }), &["ref"]),
+            output: returns(&[("ref", "string"), ("bytes", "integer"), ("licenseClass", "string"), ("licenseNotice", "string")]),
+        },
+        Spec {
             name: "list_facets",
             description: "Counts of classes, languages and licenses in the library (and tags when sharing is on). With groupBy (up to 3 of class, language, license, viStatus) and the same optional filters as search_fonts, returns cross-counts instead: cells of {keys, count}.",
             schema: object(
@@ -1323,6 +1335,80 @@ fn set_fonts(c: &Ctx, a: &Args, client: &str, action: crate::services::ai_contro
     }))
 }
 
+/// Chỉ đọc cũng đi ra ngoài máy: `openWorldHint = true` (spec §2.9).
+pub fn is_open_world(name: &str) -> bool {
+    matches!(name, "get_font_path" | "get_font_file")
+}
+
+const LICENSE_NOTICE: &str = "Fonts may be copyrighted. Handing a font file to an AI service is the user's decision and responsibility.";
+
+/// Vị trí đọc được đầu tiên của font (bỏ vị trí thiếu). Font Adobe CC / Adobe Fonts: `adobe_managed`, không bao giờ trả.
+fn share_location(c: &Ctx, key: &FaceKeyDto) -> Result<String, ToolError> {
+    let hash = blake3::Hash::from_hex(&key.hash_hex).map_err(|_| ToolError::unknown_ref())?;
+    let paths: Vec<String> = c.r.state.with_store(|s| {
+        let mut st = s
+            .conn()
+            .prepare("SELECT l.path FROM file_locations l JOIN files f ON f.file_id = l.file_id WHERE f.hash = ?1 AND l.missing = 0 ORDER BY l.last_seen_at DESC")
+            .map_err(StoreError::from)?;
+        let rows = st.query_map([hash.as_bytes().to_vec()], |r| r.get::<_, String>(0)).map_err(StoreError::from)?;
+        Ok(rows.filter_map(Result::ok).collect())
+    })?;
+    if paths.is_empty() {
+        return Err(ToolError::new("file_missing"));
+    }
+    let ok: Vec<&String> = paths.iter().filter(|p| !crate::services::ai_control::is_adobe_managed(p)).collect();
+    let Some(path) = ok.first() else { return Err(ToolError::new("adobe_managed")) };
+    // chuỗi đưa cho AI phải nguyên vẹn: có ký tự điều khiển/đảo chiều hoặc quá dài = từ chối, không "làm sạch" làm sai đường
+    if super::out::clean(path) != **path || path.chars().count() > 1024 {
+        return Err(ToolError::new("path_unsafe"));
+    }
+    Ok((*path).clone())
+}
+
+fn share_font(c: &Ctx, a: &Args, client: &str, kind: crate::services::ai_control::ShareKind) -> Result<Value, ToolError> {
+    use crate::services::ai_control::{MAX_FILE_BYTES, ShareKind, ShareRequest};
+    let enabled = if kind == ShareKind::Path { c.r.share_paths } else { c.r.share_files };
+    if !enabled {
+        return Err(ToolError::new(if kind == ShareKind::Path { "font_path_disabled" } else { "font_file_disabled" }));
+    }
+    let key = c.font(a.parsed("ref")?)?;
+    let class = c.rows(std::slice::from_ref(&key))?.get(&(key.hash_hex.clone(), key.face_index)).map(|r| r.license_class.clone()).unwrap_or_default();
+    let path = share_location(c, &key)?;
+    let size = if kind == ShareKind::File {
+        let m = std::fs::metadata(&path).map_err(|_| ToolError::new("file_missing"))?;
+        if !m.is_file() {
+            return Err(ToolError::new("file_missing"));
+        }
+        if m.len() > MAX_FILE_BYTES {
+            return Err(ToolError::new("file_too_large"));
+        }
+        m.len()
+    } else {
+        0
+    };
+    // app kiểm công tắc lần nữa + GHI nhật ký trước; không ghi được thì không gửi gì
+    crate::services::ai_socket::record_share(&c.r.state.dirs.data, ShareRequest { kind, app: client.to_string(), bytes: size, license_class: Some(class.clone()) }).map_err(|e| {
+        ToolError::new(match e.as_str() {
+            k @ ("app_not_running" | "app_busy" | "font_path_disabled" | "font_file_disabled" | "file_too_large" | "rate_limited") => k,
+            _ => "internal",
+        })
+    })?;
+    let r = super::out::ref_of(&key);
+    if kind == ShareKind::Path {
+        return Ok(json!({ "ref": r, "path": path, "licenseClass": class }));
+    }
+    let bytes = std::fs::read(&path).map_err(|_| ToolError::new("file_missing"))?;
+    // phải đúng file thư viện đã ghi (không bị thay giữa chừng) và không vượt trần sau khi đọc
+    if bytes.len() as u64 > MAX_FILE_BYTES || blake3::hash(&bytes).to_hex().as_str() != key.hash_hex {
+        return Err(ToolError::new("file_missing"));
+    }
+    use base64::Engine as _;
+    Ok(json!({
+        "ref": r, "bytes": bytes.len(), "licenseClass": class, "licenseNotice": LICENSE_NOTICE,
+        "_file": base64::engine::general_purpose::STANDARD.encode(&bytes),
+    }))
+}
+
 pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> Result<Value, ToolError> {
     // công tắc chia sẻ kiểm trước khi dựng ngữ cảnh: tool bị tắt không đọc gì thêm
     if matches!(name, "list_font_lists" | "list_tags" | "list_pairings" | "get_pairing" | "list_sources") && !r.share_cases {
@@ -1334,6 +1420,8 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> R
         "search_fonts" => search_fonts(&c, &a),
         "list_facets" => list_facets(&c, &a),
         "get_fonts" => get_fonts(&c, &a),
+        "get_font_path" => share_font(&c, &a, client, crate::services::ai_control::ShareKind::Path),
+        "get_font_file" => share_font(&c, &a, client, crate::services::ai_control::ShareKind::File),
         "activate_fonts" => set_fonts(&c, &a, client, crate::services::ai_control::AiAction::Activate),
         "deactivate_fonts" => set_fonts(&c, &a, client, crate::services::ai_control::AiAction::Deactivate),
         "search_families" => search_families(&c, &a),

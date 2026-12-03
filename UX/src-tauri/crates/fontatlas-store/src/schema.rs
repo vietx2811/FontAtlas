@@ -849,7 +849,20 @@ CREATE TABLE ai_log (
 CREATE INDEX ai_log_ts ON ai_log(ts);
 "#;
 
-pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS, USER_AI_LOG];
+/// Nhật ký mỗi lần AI nhận đường dẫn hoặc file font (MCP v2 §0.2), giữ 30 ngày. Không tên font, không đường dẫn: chỉ loại, cỡ, giấy phép.
+pub(crate) const USER_AI_SHARE_LOG: &str = r#"
+CREATE TABLE ai_share_log (
+  id            INTEGER PRIMARY KEY,
+  ts            INTEGER NOT NULL,
+  app           TEXT NOT NULL,
+  kind          TEXT NOT NULL CHECK (kind IN ('path','file')),
+  bytes         INTEGER NOT NULL DEFAULT 0,
+  license_class TEXT
+);
+CREATE INDEX ai_share_log_ts ON ai_share_log(ts);
+"#;
+
+pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS, USER_AI_LOG, USER_AI_SHARE_LOG];
 
 /// Chỉ cho test: user.db ngay TRƯỚC migration taxonomy v2 (mọi migration đứng trước nó trong danh sách).
 #[doc(hidden)]

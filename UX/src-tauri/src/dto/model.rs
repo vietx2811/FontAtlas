@@ -102,6 +102,10 @@ pub struct SettingsDto {
     pub ai_mcp_open_only: bool,
     /// AI được bật/tắt font qua MCP (mặc định BẬT; khoá `ai_mcp_activate`).
     pub ai_mcp_activate: bool,
+    /// AI được nhận đường dẫn font (mặc định TẮT; chỉ người dùng bật, có cảnh báo giấy phép một lần ở giao diện).
+    pub ai_mcp_paths: bool,
+    /// AI được nhận file font (mặc định TẮT; như trên).
+    pub ai_mcp_files: bool,
     /// "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
     pub online_sources_enabled: bool,
     /// Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `library_move`, không qua patch (đây là gốc Library).
@@ -125,5 +129,7 @@ pub struct SettingsPatchDto {
     pub ai_mcp_cases: Option<bool>,
     pub ai_mcp_open_only: Option<bool>,
     pub ai_mcp_activate: Option<bool>,
+    pub ai_mcp_paths: Option<bool>,
+    pub ai_mcp_files: Option<bool>,
     pub online_sources_enabled: Option<bool>,
 }

@@ -29,7 +29,7 @@ struct Server {
     session: Arc<Mutex<session::Session>>,
 }
 
-fn respond(session: &Mutex<session::Session>, name: &str, args: &serde_json::Map<String, Value>, client: &str) -> Result<Value, tools::ToolError> {
+fn respond(session: &Mutex<session::Session>, name: &str, args: &serde_json::Map<String, Value>, client: &str) -> Result<(Value, Option<String>), tools::ToolError> {
     // một lần gọi một lúc; lỗi/panic ở lần trước không khoá vĩnh viễn
     let mut s = session.lock().unwrap_or_else(|e| e.into_inner());
     let ready = s.ready()?;
@@ -42,11 +42,17 @@ fn respond(session: &Mutex<session::Session>, name: &str, args: &serde_json::Map
     };
     let mut v = tools::call(&ready, name, args, client)?;
     drop(held);
+    // nội dung file (base64) và đường dẫn đi riêng: không qua bộ lọc chuỗi (sẽ cắt 200 ký tự), nhưng tool đã kiểm chuỗi nguyên vẹn
+    let file = v.as_object_mut().and_then(|o| o.remove("_file")).and_then(|f| f.as_str().map(String::from));
+    let path = v.as_object_mut().and_then(|o| o.remove("path"));
     out::sanitize(&mut v);
+    if let (Some(p), Some(o)) = (path, v.as_object_mut()) {
+        o.insert("path".into(), p);
+    }
     if v.to_string().len() > MAX_RESPONSE_BYTES {
         return Err(tools::ToolError::new("response_too_large"));
     }
-    Ok(v)
+    Ok((v, file))
 }
 
 impl ServerHandler for Server {
@@ -64,7 +70,7 @@ impl ServerHandler for Server {
             .into_iter()
             .map(|s| {
                 let schema = s.schema.as_object().cloned().unwrap_or_default();
-                let ann = if tools::is_write(s.name) { ToolAnnotations::new().read_only(false).destructive(false).idempotent(true).open_world(false) } else { ToolAnnotations::new().read_only(true).open_world(false) };
+                let ann = if tools::is_write(s.name) { ToolAnnotations::new().read_only(false).destructive(false).idempotent(true).open_world(false) } else { ToolAnnotations::new().read_only(true).open_world(tools::is_open_world(s.name)) };
                 let mut tool = Tool::new(s.name, s.description, Arc::new(schema)).with_annotations(ann);
                 tool.output_schema = Some(Arc::new(s.output.as_object().cloned().unwrap_or_default()));
                 tool
@@ -88,7 +94,14 @@ impl ServerHandler for Server {
             .await
             .unwrap_or_else(|_| Err(tools::ToolError::new("internal")));
         match result {
-            Ok(v) => Ok(CallToolResult::structured(v).into()),
+            Ok((v, file)) => {
+                let uri = format!("fontatlas://file/{}", v["ref"].as_str().unwrap_or("font"));
+                let mut r = CallToolResult::structured(v);
+                if let Some(b64) = file {
+                    r.content.push(rmcp::model::ContentBlock::resource(rmcp::model::ResourceContents::blob(b64, uri)));
+                }
+                Ok(r.into())
+            }
             // chỉ mã, không thông điệp: lỗi nội bộ có thể chứa đường dẫn hoặc chuỗi lấy từ dữ liệu
             Err(e) if e.protocol => Err(ErrorData::invalid_params(e.code.clone(), Some(json!({ "code": e.code })))),
             Err(e) => Ok(CallToolResult::structured_error(json!({ "code": e.code })).into()),
