@@ -1,7 +1,6 @@
 import { LangBadge, viBadgeFromMissing } from './LangBadge';
 import { memo, useEffect, useRef, useState } from 'react';
 import './libraryGrid.css';
-import '../../components/ui/faceTitle.css';
 import type { FontFaceLoader } from './fontFaceLoader';
 import { PreviewHttpError, type PreviewBlobs } from './previewBlobs';
 import { Tooltip } from '../../components/ui/Tooltip';
@@ -16,7 +15,6 @@ import { useUiStore } from '../../store/ui';
 import { beginFaceDrag } from '../../store/faceDrag';
 import { useCardFields } from '../../store/cardFields';
 import { cssSize, previewBox, type FaceRow, type PxBucket } from './types';
-import { ownFontStack, useLoadedFamily } from './useLoadedFamily';
 
 export const HOVER_DELAY_MS = 150;
 /** Chiều cao thêm của hàng thông tin thứ 2 (giấy phép, Variable) ở dạng lưới. */
@@ -75,8 +73,6 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
   const hovering = useRef(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const acquired = useRef(false);
-  // Tên thẻ vẽ bằng chính font của thẻ; cuộn nhanh thì loader chưa nạp (ScrollVelocity), TTC face ≥ 1 giữ font giao diện.
-  const nameFamily = useLoadedFamily(loader, row ? { hashHex: row.hashHex, faceIndex: row.faceIndex, fileSize: row.fileSize } : null, true);
 
   // mask: tải một lần → blob URL; giữ ảnh cũ cho tới khi ảnh mới sẵn sàng.
   useEffect(() => {
@@ -231,7 +227,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
       <div className="fa-meta">
         {stateDot}
         <Tooltip label={name} onlyIfTruncated>
-          <span className={`fa-name${nameFamily ? ' fa-own-font' : ''}`} data-testid="face-name" data-own-font={nameFamily ?? undefined} style={nameFamily ? { fontFamily: ownFontStack(nameFamily) } : undefined}>{name}</span>
+          <span className="fa-name" data-testid="face-name">{name}</span>
         </Tooltip>
         {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
         {fields.includes('lang') && <LangBadge badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}

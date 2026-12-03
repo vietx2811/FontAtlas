@@ -221,14 +221,16 @@ describe('Library multi-select', () => {
     expect(screen.getByTestId('selection-count')).toHaveTextContent('2 đã chọn');
   });
 
-  it('all cards and the panel share ONE font loader; card names ask for it as soft refs', async () => {
+  it('all cards and the panel share ONE font loader; card names stay in the UI font and ask for no font', async () => {
     const api = createMockApi();
     const shared = sharedFontLoader(api);
     const spy = vi.spyOn(shared.loader, 'acquire');
     await mount(api);
     expect(sharedFontLoader(api)).toBe(shared);
-    expect(spy).toHaveBeenCalled();
-    expect(spy.mock.calls.every(([, o]) => o?.soft === true)).toBe(true); // lưới chỉ xin tên (mock không có URL font nên không tải thật)
+    expect(spy).not.toHaveBeenCalled(); // tên thẻ dùng font giao diện: lưới đứng yên không nạp font nào
+    fireEvent.click(cells()[0]);
+    await settle();
+    expect(spy).toHaveBeenCalled(); // thẻ đang chọn nạp preview qua loader chung
   });
 
   describe('Gần đây keeps its order while you work in it', () => {

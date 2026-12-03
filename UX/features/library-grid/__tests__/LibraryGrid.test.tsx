@@ -130,7 +130,7 @@ describe('LibraryGrid', () => {
     const { loader } = await mount();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const c = cells()[0];
-    const [acq, rel] = [loader.acquire.mock.calls.length, loader.release.mock.calls.length]; // tên thẻ đã nạp font của chính nó khi hiện
+    const [acq, rel] = [loader.acquire.mock.calls.length, loader.release.mock.calls.length];
     fireEvent.pointerEnter(c);
     expect(loader.acquire).toHaveBeenCalledTimes(acq);
     await act(async () => { await vi.advanceTimersByTimeAsync(HOVER_DELAY_MS); });

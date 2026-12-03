@@ -28,33 +28,13 @@ async function mount(rows = [makeRow(0, { family: 'Playfair Display', subfamily:
 }
 const names = () => screen.getAllByTestId('face-name');
 
-describe('card title in its own font', () => {
-  it('uses the UI font until the face is loaded, then the face family with the UI font as fallback', async () => {
-    const { waiting } = await mount();
-    expect(names()[0].style.fontFamily).toBe('');
-    expect(names()[0]).not.toHaveAttribute('data-own-font');
-    await act(async () => { waiting.find(w => w.index === 0)!.resolve(`fa-${'0'.repeat(64)}-0`); });
-    const fam = names()[0].style.fontFamily;
-    expect(fam).toContain(`fa-${'0'.repeat(64)}-0`);
-    expect(fam).toContain('var(--font-ui)'); // glyph thiếu (font ký hiệu/không có Latin) rơi về font giao diện
+describe('card title in the UI font', () => {
+  // Owner: tên trên mọi thẻ dùng font giao diện; chỉ vùng preview dùng font thật.
+  it('never draws the name in the card font and loads no font just for it', async () => {
+    const { loader } = await mount();
     expect(names()[0].textContent).toBe('Playfair Display Bold');
-    expect(names()[0].className).toContain('fa-own-font'); // weight/style về gốc, không in đậm giả
-  });
-
-  it('keeps the UI font for TTC faces ≥ 1 and when the loader gives nothing (fast scroll, load error)', async () => {
-    const { waiting } = await mount();
-    await act(async () => { waiting.forEach(w => w.resolve(null)); });
-    names().forEach(n => expect(n.style.fontFamily).toBe(''));
-  });
-
-  it('acquires on show and releases on unmount (only visible cards hold fonts)', async () => {
-    const dl = deferredLoader();
-    const { unmount } = render(<LibraryGrid api={createMockLibraryApi([makeRow(0)])} query={{}} width={1300} height={800} loader={dl.loader} blobs={blobs()} fontSize={34} />);
-    await settle();
-    expect(dl.loader.acquire).toHaveBeenCalledWith(expect.objectContaining({ hashHex: '0'.repeat(64), faceIndex: 0 }), { soft: true }); // tên = ref mềm
-    expect(dl.loader.release).not.toHaveBeenCalled();
-    unmount();
-    expect(dl.loader.release).toHaveBeenCalledWith(expect.objectContaining({ hashHex: '0'.repeat(64) }), { soft: true });
+    expect(names()[0].style.fontFamily).toBe('');
+    expect(loader.acquire).not.toHaveBeenCalled();
   });
 
   it('a name that is cut gets a tooltip with the full name; a name that fits does not', async () => {
