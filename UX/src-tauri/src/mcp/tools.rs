@@ -166,7 +166,7 @@ pub fn specs() -> Vec<Spec> {
                     "vietnamese": { "type": "string", "enum": ["full", "supported"] },
                     "license": { "type": "array", "items": { "type": "string" }, "description": "ofl, apache, other, unknown." },
                     "italic": boolean, "variable": boolean, "favorite": boolean, "active": boolean, "cloudOnly": boolean,
-                    "tagId": integer, "collectionId": integer,
+                    "tagId": integer, "fontListId": integer,
                     "sort": { "type": "string", "enum": ["auto", "family", "weight", "added", "released", "file_created"] },
                     "measures": measures_schema(),
                     "fields": fields_schema()
@@ -262,19 +262,43 @@ pub fn specs() -> Vec<Spec> {
             schema: object(json!({}), &[]),
             output: returns(&[("duplicateGroups", "integer"), ("missingFiles", "integer"), ("nameClashes", "array"), ("problems", "integer")]),
         },
-        Spec { name: "list_collections", description: "Collections (only when sharing Cases and Collections is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
+        Spec { name: "list_font_lists", description: "Font Lists (only when sharing Pairings and Font Lists is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec { name: "list_tags", description: "Tags (only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
-        Spec { name: "list_cases", description: "Cases (client or project font sets; only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
+        Spec { name: "list_pairings", description: "Pairings (client or project font sets; only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec {
-            name: "get_case",
-            description: "Fonts and combos of one Case (only when sharing is turned on). Free-text notes are never returned.",
-            schema: object(json!({ "id": integer }), &["id"]),
+            name: "get_pairing",
+            description: "Fonts and combos of one Pairing (only when sharing is turned on). Free-text notes are never returned.",
+            schema: object(json!({ "pairingId": integer }), &["pairingId"]),
             output: returns(&[("id", "integer"), ("name", "string"), ("faceTotal", "integer"), ("faces", "array"), ("combos", "array")]),
         },
     ]
 }
 
 // ---- đọc tham số ----
+
+/// Tên/tham số cũ (Case, Collection) vẫn gọi được, trả đúng như tên mới, nhưng không liệt kê trong `tools/list` (spec MCP v2 §2.0).
+pub fn canonical(name: &str, args: &Map<String, Value>) -> (String, Map<String, Value>) {
+    let name = match name {
+        "list_cases" => "list_pairings",
+        "get_case" => "get_pairing",
+        "list_collections" => "list_font_lists",
+        n => n,
+    };
+    let mut args = args.clone();
+    let rename = |args: &mut Map<String, Value>, from: &str, to: &str| {
+        if !args.contains_key(to)
+            && let Some(v) = args.remove(from)
+        {
+            args.insert(to.to_string(), v);
+        }
+    };
+    rename(&mut args, "collectionId", "fontListId");
+    if name == "get_pairing" {
+        rename(&mut args, "caseId", "pairingId");
+        rename(&mut args, "id", "pairingId");
+    }
+    (name.to_string(), args)
+}
 
 /// Kiểm đầu vào trước khi đọc bất cứ gì: đối số lạ bị từ chối (schema khai `additionalProperties: false`), chuỗi và mảng có trần.
 pub fn check_args(name: &str, args: &Map<String, Value>) -> Result<(), ToolError> {
@@ -485,7 +509,7 @@ fn slice<T>(all: Vec<T>, limit: u32, offset: u32) -> Vec<T> {
 
 /// Bộ lọc dùng chung của `search_fonts` và `list_facets` (không gồm phân trang/sắp xếp theo trang): trả truy vấn + tập face được giao (nếu có).
 fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>), ToolError> {
-    let (tag, collection) = (a.parsed::<i64>("tagId")?, a.parsed::<i64>("collectionId")?);
+    let (tag, collection) = (a.parsed::<i64>("tagId")?, a.parsed::<i64>("fontListId")?);
     if tag.is_some() || collection.is_some() {
         c.require_sharing()?;
     }
@@ -1057,9 +1081,9 @@ fn list_cases(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     Ok(page(total, limit, offset, items))
 }
 
-fn get_case(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+fn get_pairing(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     c.require_sharing()?;
-    let id: i64 = a.need("id")?;
+    let id: i64 = a.need("pairingId")?;
     let case = cases::get_case(&c.r.state, id)?;
     if case.deleted_at.is_some() {
         return Err(ToolError::new("not_found"));
@@ -1094,7 +1118,7 @@ fn get_case(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
 
 pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, ToolError> {
     // công tắc chia sẻ kiểm trước khi dựng ngữ cảnh: tool bị tắt không đọc gì thêm
-    if matches!(name, "list_collections" | "list_tags" | "list_cases" | "get_case" | "list_sources") && !r.share_cases {
+    if matches!(name, "list_font_lists" | "list_tags" | "list_pairings" | "get_pairing" | "list_sources") && !r.share_cases {
         return Err(ToolError::new("ai_cases_disabled"));
     }
     let c = Ctx::new(r)?;
@@ -1113,10 +1137,10 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>) -> Result<Value, T
         "compare_fonts" => compare_fonts(&c, &a),
         "list_active_fonts" => list_active_fonts(&c, &a),
         "get_library_health" => get_library_health(&c),
-        "list_collections" => list_collections(&c, &a),
+        "list_font_lists" => list_collections(&c, &a),
         "list_tags" => list_tags(&c, &a),
-        "list_cases" => list_cases(&c, &a),
-        "get_case" => get_case(&c, &a),
+        "list_pairings" => list_cases(&c, &a),
+        "get_pairing" => get_pairing(&c, &a),
         _ => Err(ToolError::invalid()),
     }
 }

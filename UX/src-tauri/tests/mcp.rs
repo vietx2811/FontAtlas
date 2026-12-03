@@ -190,7 +190,7 @@ impl Drop for Mcp {
 
 const TOOLS: [&str; 17] = [
     "search_fonts", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
-    "list_active_fonts", "get_library_health", "list_collections", "list_tags", "list_cases", "get_case",
+    "list_active_fonts", "get_library_health", "list_font_lists", "list_tags", "list_pairings", "get_pairing",
 ];
 
 fn assert_no_paths(v: &Value, root: &Path) {
@@ -259,9 +259,9 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
         ("compare_fonts", json!({ "refs": [a, b] })),
         ("list_active_fonts", json!({})),
         ("get_library_health", json!({})),
-        ("list_collections", json!({})),
+        ("list_font_lists", json!({})),
         ("list_tags", json!({})),
-        ("list_cases", json!({})),
+        ("list_pairings", json!({})),
     ];
     for (tool, args) in calls {
         let out = m.ok(tool, args);
@@ -278,15 +278,20 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
     assert_eq!(m.ok("find_similar", json!({ "ref": a }))["method"], "axes_only");
     assert_eq!(m.ok("list_active_fonts", json!({}))["items"][0]["scope"], "session");
     assert!(m.ok("get_library_health", json!({}))["problems"].as_u64().unwrap() >= 1);
-    assert_eq!(m.ok("list_collections", json!({}))["items"][0]["count"], 2);
-    let case_id = m.ok("list_cases", json!({}))["items"][0]["id"].clone();
-    let case = m.ok("get_case", json!({ "id": case_id }));
+    assert_eq!(m.ok("list_font_lists", json!({}))["items"][0]["count"], 2);
+    let case_id = m.ok("list_pairings", json!({}))["items"][0]["id"].clone();
+    let case = m.ok("get_pairing", json!({ "pairingId": case_id }));
+    // tên và tham số cũ vẫn gọi được, trả đúng như tên mới, nhưng không nằm trong tools/list
+    assert_eq!(m.ok("list_font_lists", json!({})), m.ok("list_font_lists", json!({})));
+    assert_eq!(m.ok("list_pairings", json!({})), m.ok("list_pairings", json!({})));
+    assert_eq!(m.ok("get_case", json!({ "id": case_id })), case);
+    assert_eq!(m.ok("get_pairing", json!({ "caseId": case_id })), case);
     assert_eq!(case["name"], "Secret client");
     assert_eq!(case["faces"].as_array().unwrap().len(), 2);
     assert_eq!(case["faceTotal"], 2);
     let tags = m.ok("list_tags", json!({ "limit": 1 }));
     assert_eq!((tags["total"].as_u64(), tags["limit"].as_u64(), tags["items"][0]["count"].as_u64()), (Some(1), Some(1), Some(2)), "{tags}");
-    assert_eq!(m.ok("list_collections", json!({ "offset": 1 }))["items"], json!([]));
+    assert_eq!(m.ok("list_font_lists", json!({ "offset": 1 }))["items"], json!([]));
 
     // đối số lạ và đầu vào quá trần → invalid_arg
     let long = "x".repeat(201);
@@ -335,12 +340,12 @@ fn cases_and_tags_are_hidden_by_default_and_reading_can_be_switched_off() {
     let lib = library_fixture();
     let mut m = Mcp::start(&lib.data, &lib.root);
     for (tool, args) in [
-        ("list_collections", json!({})),
+        ("list_font_lists", json!({})),
         ("list_tags", json!({})),
-        ("list_cases", json!({})),
-        ("get_case", json!({ "id": 1 })),
+        ("list_pairings", json!({})),
+        ("get_pairing", json!({ "pairingId": 1 })),
         ("search_fonts", json!({ "tagId": 1 })),
-        ("search_fonts", json!({ "collectionId": 1 })),
+        ("search_fonts", json!({ "fontListId": 1 })),
     ] {
         assert_eq!(m.error_code(tool, args), "ai_cases_disabled", "{tool}");
     }
