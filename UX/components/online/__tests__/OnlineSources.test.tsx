@@ -154,7 +154,7 @@ describe('Adobe Fonts (chỉ đọc)', () => {
     setUrlOpener(open);
     render(<AdobePage api={api} />);
     const rows = await screen.findAllByTestId('adobe-row');
-    expect(rows.map(r => r.dataset.family)).toEqual(['Acumin Pro', 'Proxima Nova']);
+    expect(rows.map(r => r.dataset.family)).toEqual(['Acumin Pro', 'Proxima Nova', 'Sample Serif']);
     const btn = within(rows[0]!).getByTestId('adobe-activate');
     expect(btn.getAttribute('aria-disabled')).toBe('true');
     expect(await tipOf(btn)).toContain('Creative Cloud');
@@ -166,7 +166,7 @@ describe('Adobe Fonts (chỉ đọc)', () => {
 });
 
 describe('Adobe Fonts: làm mới', () => {
-  const fam = (family: string) => ({ family, styles: [{ postScriptName: `${family}-Regular`, style: 'Regular' }] });
+  const fam = (family: string) => ({ family, availability: 'installed' as const, appsOnlyStyles: [] as string[], styles: [{ postScriptName: `${family}-Regular`, style: 'Regular' }] });
 
   it('mở trang là gọi refresh; font bật sau đó hiện khi có sự kiện adobeChanged; nút làm mới đọc lại; ghi chú phạm vi', async () => {
     const api = createMockApi();
@@ -203,6 +203,26 @@ describe('Adobe Fonts: làm mới', () => {
     state = { families: [fam('Acumin')], scanning: false };
     await waitFor(() => expect(screen.getAllByTestId('adobe-row')).toHaveLength(1), { timeout: 3000 });
     expect(screen.queryByTestId('adobe-scanning')).toBeNull();
+  });
+});
+
+describe('Adobe Fonts: chỉ trong app Adobe', () => {
+  it('đếm theo họ; họ chưa cài có dấu "!" + nút mở Creative Cloud, không có nút bật; số kiểu nằm ở tooltip', async () => {
+    const api = createMockApi();
+    const open = vi.fn(async () => {});
+    api.adobeOpenCreativeCloud = open;
+    render(<AdobePage api={api} />);
+    const rows = await screen.findAllByTestId('adobe-row');
+    expect(screen.getByTestId('adobe-count').textContent).toBe('2 đã cài · 1 chỉ trong app Adobe');
+    const only = within(rows[2]!);
+    expect(rows[2]!.dataset.availability).toBe('adobeAppsOnly');
+    expect(only.queryByTestId('adobe-activate')).toBeNull();
+    expect(only.getByTestId('adobe-apps-only').getAttribute('aria-label')).toContain('Chỉ trong app Adobe');
+    expect(within(rows[0]!).queryByTestId('adobe-apps-only')).toBeNull();
+    expect(within(rows[0]!).getByLabelText('3 kiểu')).toBeTruthy();
+    expect(await tipOf(within(rows[0]!).getByLabelText('3 kiểu'))).toContain('2 kiểu đã cài · 1 kiểu chỉ trong app Adobe');
+    fireEvent.click(only.getByTestId('adobe-install-cc'));
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });
 

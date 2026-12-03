@@ -6,6 +6,7 @@ export type { ActivationReportDto } from './ActivationReportDto';
 export type { ActivationStateDto } from './ActivationStateDto';
 export type { ActivationStatusDto } from './ActivationStatusDto';
 export type { AddToCaseDto } from './AddToCaseDto';
+export type { AdobeAvailabilityDto } from './AdobeAvailabilityDto';
 export type { AdobeFamilyDto } from './AdobeFamilyDto';
 export type { AdobeStateDto } from './AdobeStateDto';
 export type { AdobeStyleDto } from './AdobeStyleDto';

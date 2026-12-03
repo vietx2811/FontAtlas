@@ -172,13 +172,26 @@ pub struct AdobeStyleDto {
     pub style: String,
 }
 
-/// Một họ Adobe Fonts mà Creative Cloud đã bật (chỉ siêu dữ liệu; không bao giờ đọc/chép file).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum AdobeAvailabilityDto {
+    Installed,
+    /// Đã thêm trong Creative Cloud nhưng chỉ app Adobe dùng được: không file, không bật được từ đây.
+    AdobeAppsOnly,
+}
+
+/// Một họ Adobe Fonts đã thêm trong Creative Cloud (chỉ siêu dữ liệu; không bao giờ đọc/chép file font).
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct AdobeFamilyDto {
     pub family: String,
+    pub availability: AdobeAvailabilityDto,
+    /// Kiểu đã cài vào máy.
     pub styles: Vec<AdobeStyleDto>,
+    /// Tên các kiểu chỉ dùng trong app Adobe.
+    pub apps_only_styles: Vec<String>,
 }
 
 /// Danh sách Adobe Fonts và trạng thái đọc.

@@ -160,6 +160,10 @@ pub fn run() {
                 let st = state.clone();
                 fontatlas_activate::watch_registered_fonts(move || crate::services::adobe_watch::request_refresh(&st));
             }
+            // Danh sách "chỉ trong app Adobe": chỉ đọc MỘT file siêu dữ liệu của Creative Cloud (xem `adobe_manifest`)
+            state.gf.set_adobe_added_provider(Box::new(|| {
+                fontatlas_activate::read_adobe_apps_only(&fontatlas_activate::adobe_manifest_path(&dirs::home_dir()?))
+            }));
             crate::services::boot::start(state);
             // QA nội bộ (chỉ bản debug): chạy một tệp JS trong webview thật để đi các luồng chính
             // trên IPC thật, cùng FONTATLAS_DATA_DIR tạm. Không có trong bản release.

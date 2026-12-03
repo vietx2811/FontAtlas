@@ -179,3 +179,24 @@ fn requests_wait_while_the_app_is_activating_fonts_then_read_once() {
     st.tasks.finish(&task, TaskOutcome::Done, None);
     wait("đọc sau khi xong", || n.load(Ordering::SeqCst) == 1);
 }
+
+#[test]
+fn added_list_marks_apps_only_families_merges_installed_ones_and_fails_closed() {
+    use app_lib::dto::gf::AdobeAvailabilityDto::{AdobeAppsOnly, Installed};
+    let (_d, st, events) = setup();
+    st.gf.set_adobe_provider(Box::new(|| Some(vec![font("Fake Sans")])));
+    let only = |f: &str, s: &str| fontatlas_activate::AdobeAppsOnlyStyle { family: f.into(), style: s.into() };
+    let added = Arc::new(Mutex::new(Some(vec![only("Fake Sans", "Bold"), only("Fake Serif", "Italic"), only("Fake Serif", "Regular")])));
+    let src = added.clone();
+    st.gf.set_adobe_added_provider(Box::new(move || src.lock().unwrap().clone()));
+    gf::adobe_refresh(&st);
+    let got: Vec<_> = gf::adobe_state(&st).families.into_iter().map(|f| (f.family, f.availability, f.styles.len(), f.apps_only_styles.len())).collect();
+    assert_eq!(got, [("Fake Sans".to_string(), Installed, 1, 1), ("Fake Serif".to_string(), AdobeAppsOnly, 0, 2)]);
+    assert_eq!(events.load(Ordering::SeqCst), 1);
+    gf::adobe_refresh(&st);
+    assert_eq!(events.load(Ordering::SeqCst), 1);
+    *added.lock().unwrap() = None; // file lạ/mất: chỉ còn font đã cài
+    gf::adobe_refresh(&st);
+    assert_eq!(families(&st), ["Fake Sans"]);
+    assert_eq!(events.load(Ordering::SeqCst), 2);
+}
