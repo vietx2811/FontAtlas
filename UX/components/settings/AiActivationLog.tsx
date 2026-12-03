@@ -31,6 +31,17 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
   useEffect(() => {
     void load();
   }, [api, load]);
+  // AI bật/tắt font trong lúc Cài đặt đang mở: nạp lại trang đầu (không nạp chồng: đang nạp thì chỉ đánh dấu nạp lại một lần sau).
+  useEffect(() => {
+    let live = true; let off: (() => void) | undefined; let running = false; let again = false;
+    const refresh = async (): Promise<void> => {
+      if (running) { again = true; return; }
+      running = true;
+      try { do { again = false; await load(); } while (again && live); } finally { running = false; }
+    };
+    void api.aiActivationSubscribe(() => { if (live) void refresh(); }).then(u => { if (live) off = u; else u(); }).catch(() => undefined);
+    return () => { live = false; off?.(); };
+  }, [api, load]);
 
   const toggle = () => {
     setSaveFailed(false);

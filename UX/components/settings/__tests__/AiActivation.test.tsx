@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { CmdError, type SettingsDto } from '../../../api';
 import { type AiActivationEvent } from '../../../api/aiActivation';
@@ -82,6 +82,22 @@ describe('AI bật/tắt font — nhật ký', () => {
     fireEvent.click(screen.getByTestId('ai-log-clear'));
     await screen.findByTestId('ai-log-empty');
     expect(screen.queryAllByTestId('ai-log-row')).toHaveLength(0);
+  });
+  it('đang mở mà AI vừa bật/tắt: bảng tự có dòng mới; nhiều sự kiện dồn không nạp chồng; huỷ đăng ký khi đóng', async () => {
+    const api = mk();
+    const spy = vi.spyOn(api, 'listAiLog');
+    const { unmount } = render(<Harness api={api} />);
+    await screen.findByTestId('ai-log-empty');
+    const n0 = spy.mock.calls.length;
+    await act(async () => { api.emit({ app: 'Claude Code', action: 'activate', done: 3, skipped: 0, failed: 0, undoUntil: nowSec() + 30 }); });
+    await waitFor(() => expect(screen.getAllByTestId('ai-log-row')).toHaveLength(1));
+    await act(async () => { for (let i = 0; i < 5; i++) api.emit({ app: 'Cursor', action: 'deactivate', done: 1, skipped: 0, failed: 0, undoUntil: nowSec() + 30 }); });
+    await waitFor(() => expect(screen.getAllByTestId('ai-log-row')).toHaveLength(6));
+    expect(spy.mock.calls.length - n0).toBeLessThan(8); // 6 sự kiện → không quá một lượt nạp mỗi sự kiện, dồn khi đang nạp
+    unmount();
+    const after = spy.mock.calls.length;
+    await act(async () => { api.emit({ app: 'Cursor', action: 'activate', done: 1, skipped: 0, failed: 0, undoUntil: nowSec() + 30 }); });
+    expect(spy.mock.calls.length).toBe(after);
   });
   it('bản chạy thật chưa có lệnh: ẩn nhật ký, công tắc vẫn dùng được', async () => {
     const api = mk({ aiActivation: { unsupported: true } });
