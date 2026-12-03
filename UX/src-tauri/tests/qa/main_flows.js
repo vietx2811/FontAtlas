@@ -1033,11 +1033,13 @@
         for (let k = 0; k < 3 && !deltaOk(); k++) { pressOn(desk, 'ArrowDown'); await wait(deltaOk, 8000); } // phím có thể rơi khi Desk đang vẽ lại: bấm lại tối đa 3 lần
         const deltas = [...document.querySelectorAll('[data-testid=strip-delta]')].map(d => d.textContent);
         await log('desk-strip-delta', deltas.length === 8 && (nCand < 2 || deltas.some(x => /^[+−]|±0/.test(x))), { nCand, deltas });
-        pressOn(desk, 'i');
-        await wait(() => document.querySelector('[data-testid=detail-strip]')?.dataset.collapsed === 'true', 8000);
-        const collapsed = document.querySelector('[data-testid=detail-strip]')?.dataset.collapsed === 'true'; pressOn(desk, 'i');
-        await wait(() => document.querySelector('[data-testid=detail-strip]')?.dataset.collapsed !== 'true', 8000);
-        await log('desk-strip-collapses', collapsed && !!document.querySelector('[data-testid=strip-metrics]'), { collapsed });
+        // Dải thông số một hàng (SpecDock): phím I mở bảng số đo đầy đủ rồi đóng lại.
+        const dockFull = () => document.querySelector('[data-testid=dock-full]');
+        pressOn(desk, 'i'); await wait(() => dockFull() && !dockFull().hidden, 8000);
+        const opened = !!dockFull() && !dockFull().hidden && !!dockFull().querySelector('[data-testid=strip-metrics]');
+        pressOn(desk, 'i'); await wait(() => dockFull()?.hidden === true, 8000);
+        const closed = dockFull()?.hidden === true;
+        await log('desk-strip-collapses', opened && closed, { opened, closed });
         document.querySelector('[data-testid=combo-label]')?.click();
         (await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => /Combo mới/.test(i.textContent)), 5000))?.click();
         await wait(() => /Combo 2\/2/.test(document.querySelector('[data-testid=combo-label]')?.textContent ?? ''), 8000);
@@ -1053,7 +1055,9 @@
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('font-desk-compare-combos-' + th); }
         document.querySelector('[data-testid=cc-save-list]')?.click();
         await log('desk-compare-save-list', !!(await wait(() => [...document.querySelectorAll('.fa-toast')].some(x => /Font List/.test(x.textContent)), 8000)), {});
-        document.querySelector('[data-testid=mode-fonts]')?.click();
+        // Nút So sánh Font nằm ở khay, chỉ có trong chế độ Edit: rời Compare trước.
+        document.querySelector('[data-testid=mode-pairing]')?.click();
+        (await wait(() => document.querySelector('[data-testid=mode-fonts]'), 10000))?.click();
         await wait(() => document.querySelectorAll('[data-testid=fc-col]').length > 0, 20000); // cột nạp sau khi khung hiện
         await wait(() => document.querySelectorAll('tr[data-metric]').length >= 4, 10000);
         await log('desk-compare-fonts', !!document.querySelector('[data-testid=font-compare]') && document.querySelectorAll('tr[data-metric]').length >= 4 && !!document.querySelector('[data-testid=fc-sort]'), { cols: document.querySelectorAll('[data-testid=fc-col]').length });
