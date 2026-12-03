@@ -412,7 +412,11 @@ function O8({ api, state, next, finish }: Ctx) {
               <button type="button" role="switch" className="fa-switch" data-testid="ai-activate-switch" aria-checked={aiActivateOn(s)} aria-label={t('ai.act.switch')} aria-describedby="onb-ai-act"
                 onClick={() => { setSaveFailed(false); patch({ aiMcpActivate: !aiActivateOn(s) }).catch(() => setSaveFailed(true)); }} />
             </div>
-            {/* TODO(feat/mcp-file-ux): công tắc ảnh xem trước (`aiMcpPreviews`, mặc định BẬT) đặt ở đây. */}
+            <div className="fa-set-row">
+              <span>{t('ai.share.preview')}<small className="fa-auto-sub" id="onb-ai-preview">{t('ai.share.preview.note')}</small></span>
+              <button type="button" role="switch" className="fa-switch" data-testid="ai-preview-switch" aria-checked={s.aiMcpPreviews} aria-label={t('ai.share.preview')} aria-describedby="onb-ai-preview"
+                onClick={() => { setSaveFailed(false); patch({ aiMcpPreviews: !s.aiMcpPreviews }).catch(() => setSaveFailed(true)); }} />
+            </div>
             <AiShareSwitch api={api} s={s} patch={patch} k="files" label={t('onb.o8.files')} onSaveFailed={setSaveFailed}
               note={<>{t('onb.o8.files.note')} <NoteMark inline kind="warn" text={t('onb.o8.files.tip')} /></>} />
             <details>

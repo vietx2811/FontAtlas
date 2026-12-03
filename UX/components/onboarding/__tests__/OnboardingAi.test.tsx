@@ -61,11 +61,14 @@ describe('Onboarding o8: Connect AI', () => {
     const { api } = await mount();
     const sw = (id: string) => screen.getByTestId(id);
     expect(sw('ai-activate-switch').getAttribute('aria-checked')).toBe('true');
+    expect(sw('ai-preview-switch').getAttribute('aria-checked')).toBe('true');
     expect(sw('ai-sf-files-switch').getAttribute('aria-checked')).toBe('false');
     expect(sw('ai-sf-paths-switch').getAttribute('aria-checked')).toBe('false');
     expect(sw('ai-sf-paths-switch').closest('details')?.open).toBe(false);
     expect(await api.getSettings()).toMatchObject({ aiMcpActivate: true, aiMcpFiles: false, aiMcpPaths: false });
 
+    await click(sw('ai-preview-switch'));
+    expect((await api.getSettings()).aiMcpPreviews).toBe(false);
     await click(sw('ai-activate-switch'));
     await click(sw('ai-sf-files-switch'));
     expect((await api.getSettings()).aiMcpFiles).toBe(false); // chưa xác nhận cảnh báo
