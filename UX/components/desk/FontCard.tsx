@@ -10,6 +10,7 @@ import { NoteMark } from '../ui/noteMark';
 import { Icon } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
 import type { PickItem, PickSource } from './pickerSources';
+import { TechniqueMark } from './TechniqueMark';
 
 /** Thẻ font trong khay: chọn = thử, kéo = thả lên vai, ghim, đặt vào vai. Giữ nguyên test-id và hành vi của hàng ứng viên cũ. */
 export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, ticked, onTick, onHover, onPick, onPlace, onPin, onAdd }: {
@@ -32,13 +33,13 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
       {(c.viMissing || (c.row.supportsVi === false && c.row.viMissing > 0)) && !weakVi && <NoteMark inline kind="warn" testId="cand-vi-note" text={t('pick.viMissing.note')} />}
       {(c.styles?.length || c.fit || c.gate) && source === 'pair' && (
         <span className="fa-desk-cand-tags" data-testid="cand-tags">
-          {c.styles?.[0] && <span data-testid="cand-style">{t(`style.${c.styles[0]}` as 'style.contrast')}</span>}
           {c.fit && c.fit !== 'unknown' && (weakVi
             ? <Tooltip label={t('pick.fit.weakVi')}><span data-testid="cand-fit" data-fit={c.fit} data-why="vi" tabIndex={0}>{t('pick.fit.weak')}</span></Tooltip>
             : <span data-testid="cand-fit" data-fit={c.fit}>{t(`pick.fit.${c.fit}` as 'pick.fit.good')}</span>)}
           {c.gate && c.gate !== 'safe' && <span data-testid="cand-gate">{t(`pick.gate.${c.gate}` as 'pick.gate.controlled')}</span>}
         </span>)}
       <FaceTitle api={api} face={c.row} className="fa-desk-cand-prev" data-testid="cand-preview">{sample || faceLabel(c.row)}</FaceTitle>
+      {source !== 'pin' && source !== 'recent' && <TechniqueMark reasons={c.reasons ?? []} style={c.styles?.[0]} testId="cand-style" />}
       {c.summary && <Tooltip label={c.summary}><span className="fa-desk-cand-why" data-testid="cand-why">{c.summary}</span></Tooltip>}
       <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
         <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}

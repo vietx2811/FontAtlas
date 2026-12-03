@@ -232,3 +232,12 @@
 .fa-studio-empty button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: inherit; cursor: pointer; }
 .fa-desk-cand-prev, .fa-desk-role-prev { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; line-height: 1.35; }
 .fa-desk-cand-prev { flex-basis: 100%; }
+.fa-tech { display: flex; align-items: center; gap: 6px; font-size: var(--text-2xs); font-family: var(--font-ui); }
+.fa-tech-name { padding: 0 6px; border: 1px solid var(--border); border-radius: 99px; }
+.fa-tech-count[data-kind="match"] { color: var(--muted); }
+.fa-tech-count[data-kind="off"] { color: var(--danger, #d33); font-weight: 700; }
+.fa-tech-filter { display: flex; flex-wrap: wrap; gap: 4px; }
+.fa-tech-filter button { font-size: var(--text-2xs); padding: 1px 8px; border-radius: 99px; border: 1px solid var(--border); }
+.fa-tech-filter button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.fa-desk-cands li.fa-tech-group { cursor: default; padding: 8px 8px 2px; color: var(--muted); font-size: var(--text-2xs); text-transform: uppercase; }
+.fa-tech-more { align-self: start; font-size: var(--text-2xs); color: var(--accent-ink); padding: 4px 8px; }

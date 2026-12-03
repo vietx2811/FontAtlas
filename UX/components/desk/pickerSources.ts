@@ -6,7 +6,7 @@ import { anchorPairRole } from './deskRoles';
 
 export const SOURCES = ['pair', 'role', 'sim', 'pin', 'recent'] as const;
 export type PickSource = typeof SOURCES[number];
-export type PickItem = { face: FaceKeyDto; row: FaceRowDto; /** Câu "vì sao" đã dịch (≤ 1 dòng). */ summary: string; fit?: FitDto | null; pinned?: boolean; fromPeek?: boolean;
+export type PickItem = { face: FaceKeyDto; row: FaceRowDto; /** Câu "vì sao" đã dịch (≤ 1 dòng). */ summary: string; /** Mã lý do + cảnh báo thô (nhãn kỹ thuật, khớp/lệch). */ reasons?: WhyDto[]; fit?: FitDto | null; pinned?: boolean; fromPeek?: boolean;
   /** Backend báo font thiếu ký tự tiếng Việt (mã lý do `missing_vietnamese`). Hiện dấu "!" thay vì chữ. */ viMissing?: boolean;
   /** Nguồn Ghép (G4): phong cách pair của dòng, mức hợp phong cách, cổng (safe/controlled/experimental). Chỉ nhãn, không số. */ styles?: string[]; styleFit?: FitDto; gate?: string };
 export const PROFILES = ['body', 'caption', 'heading', 'display', 'quote', 'label', 'numerals'] as const;
@@ -43,7 +43,7 @@ export async function loadSource(api: Api, src: PickSource, c: LoadCtx): Promise
       // Ghép theo vai + phong cách pair (G4). Cổng theo chế độ của Case: safe = chỉ an toàn; controlled = + có kiểm soát; còn lại mọi cổng.
       const page = await api.suggestPartners(c.anchor, { anchorRole: aRef, targetRole: tRef, styles: c.style ? [c.style] : [], projectVi: c.projectVi, limit: CLAMP, offset: 0, filter: null });
       const allow = c.mode === 'safe' ? ['safe'] : c.mode === 'controlled' ? ['safe', 'controlled'] : ['safe', 'controlled', 'experimental'];
-      return page.items.filter(p => allow.includes(p.gate)).map(p => ({ face: p.face, row: p.row, fit: p.roleFit, styles: p.styles, styleFit: p.styleFit, gate: p.gate, summary: summaryOf([...p.reasons, ...p.warnings]), viMissing: hasViMissing([...p.reasons, ...p.warnings]) }));
+      return page.items.filter(p => allow.includes(p.gate)).map(p => ({ face: p.face, row: p.row, fit: p.roleFit, styles: p.styles, styleFit: p.styleFit, gate: p.gate, reasons: [...p.reasons, ...p.warnings], summary: summaryOf([...p.reasons, ...p.warnings]), viMissing: hasViMissing([...p.reasons, ...p.warnings]) }));
     }
     const r = await api.pairCandidates(c.anchor, { role: anchorPairRole(c.role), mode: c.mode as never, projectVi: c.projectVi, k: 20, collectionId: null, lang: getLocale() });
     return r.filter(x => !(x.face.hashHex === c.anchor!.hashHex && x.face.faceIndex === c.anchor!.faceIndex)).map(x => ({ face: x.face, row: x.row, summary: x.summary }));
@@ -54,7 +54,7 @@ export async function loadSource(api: Api, src: PickSource, c: LoadCtx): Promise
   }
   const page = await api.deskSuggest({ source: src === 'role' ? 'fits_role' : src === 'sim' ? 'similar' : 'pinned', anchor: src === 'sim' ? c.current : src === 'role' ? c.anchor : null, // Role fit loại chính font ở vai đối diện (không tự ghép với chính nó)
      caseId: src === 'pin' ? c.caseId : null, targetRole: target, filter: null, projectVi: c.projectVi, limit: CLAMP, offset: 0 });
-  return page.items.map(i => ({ face: i.face, row: i.row, fit: i.fit, pinned: i.pinned, summary: summaryOf(i.reasons), viMissing: hasViMissing(i.reasons) }));
+  return page.items.map(i => ({ face: i.face, row: i.row, fit: i.fit, pinned: i.pinned, reasons: i.reasons, summary: summaryOf(i.reasons), viMissing: hasViMissing(i.reasons) }));
 }
 
 /** Giữ các font thuộc `classes` (OR). Lọc phía backend bằng query_faces({faceKeys, classes}) vì dòng không mang class. */

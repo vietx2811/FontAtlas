@@ -1,0 +1,41 @@
+// Khung "kỹ thuật pairing" trong Studio. DỮ LIỆU TẠM: suy ra từ mã lý do hiện có của backend, cho tới khi 08 chốt spec kỹ thuật
+// và 02 trả thẳng mã kỹ thuật + metric.
+import type { WhyDto } from '../../bindings';
+
+/** Trùng với id phong cách pair của backend (`style.*`); `other` = chưa xếp được. */
+export const TECHNIQUES = ['contrast', 'superfamily', 'same_structure', 'same_era', 'display_vs_neutral', 'harmony', 'other'] as const;
+export type Technique = typeof TECHNIQUES[number];
+/** Số gợi ý mỗi vai ở khay Smart trước khi bấm "Xem tất cả". */
+export const SUGGEST_LIMIT = 8;
+
+const BY_CODE: Array<[Technique, readonly string[]]> = [
+  ['superfamily', ['same_superfamily', 'same_designer']],
+  ['contrast', ['serif_vs_sans']],
+  ['display_vs_neutral', ['display_vs_neutral']],
+  ['same_structure', ['same_structure']],
+  ['same_era', ['same_era']],
+  ['harmony', ['image_close']],
+];
+/** Phong cách backend gửi kèm được ưu tiên; không có thì suy từ mã lý do. */
+export function techniqueOf(ws: readonly WhyDto[] = [], style?: string | null): Technique {
+  const known = TECHNIQUES.find(x => x === style);
+  return known ?? BY_CODE.find(([, codes]) => ws.some(w => codes.includes(w.code) || (codes.includes('image_close') && w.code.startsWith('similar_'))))?.[0] ?? 'other';
+}
+const of = (i: { reasons?: WhyDto[]; styles?: string[] }) => techniqueOf(i.reasons, i.styles?.[0]);
+export { of as techniqueOfItem };
+
+const AGAINST = /^(class_unfit|class_not_contrasting|missing_|vi_missing|measure_doubtful|distinctiveness_low|tnum_|family_incomplete|no_|two_display|license_mixed|pair_clash|role_unknown|gate_|xheight_mismatch|too_close|both_expressive)|^(x_height|aperture|contrast)_(low|high)$/;
+/** Chia mã lý do thành "khớp" và "lệch". `aperture_high`, `x_height_high` là điểm tốt. */
+export function splitReasons(ws: readonly WhyDto[] = []): { match: WhyDto[]; off: WhyDto[] } {
+  const good = new Set(['aperture_high', 'x_height_high']);
+  const match: WhyDto[] = [], off: WhyDto[] = [];
+  for (const w of ws) (AGAINST.test(w.code) && !good.has(w.code) ? off : match).push(w);
+  return { match, off };
+}
+
+/** Lấy `limit` gợi ý đầu theo thứ hạng rồi gom theo kỹ thuật (nhóm xuất hiện trước đứng trước). */
+export function groupByTechnique<T extends { reasons?: WhyDto[]; styles?: string[]; fromPeek?: boolean }>(items: readonly T[], limit: number): T[] {
+  const top = items.slice(0, limit);
+  const order = [...new Set(top.filter(i => !i.fromPeek).map(of))];
+  return [...top.filter(i => i.fromPeek), ...order.flatMap(tq => top.filter(i => !i.fromPeek && of(i) === tq))];
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../Modal';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import type { Api, FaceKeyDto, PairCandidateDto } from '../../api';
@@ -9,6 +9,7 @@ import { COMPARE_MAX, COMPARE_MIN, defaultSample, useUiStore, type DeskState } f
 import { Icon } from '../sidebar/icons';
 import { useFontFamily } from '../detail/useFontFamily';
 import { FaceTitle } from '../ui/FaceTitle';
+import { SUGGEST_LIMIT, TECHNIQUES, groupByTechnique, techniqueOfItem, type Technique } from './techniques';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { ROLE_ORDER, anchorRoles, isHeadingLike, presetKey, roleLabel } from './deskRoles';
@@ -139,8 +140,16 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, ready, mode0, viEff, anchorKey, role, trialKey, source, profile, classes, retry, currentKey, pairStyle]);
 
-  const cands = useMemo(() => all.filter(c => c.fromPeek || ((!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face))))), [all, viOnly, passSet]);
-  const hiddenN = all.length - cands.length;
+  // Khay Smart: ít gợi ý, gom theo kỹ thuật, lọc theo kỹ thuật. Ghim và Gần đây giữ nguyên danh sách đầy đủ.
+  const smart = source !== 'pin' && source !== 'recent';
+  const [technique, setTechnique] = useState<Technique | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => { setTechnique(null); setShowAll(false); }, [role, source]);
+  const passed = useMemo(() => all.filter(c => c.fromPeek || ((!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face))))), [all, viOnly, passSet]);
+  const techniques = useMemo(() => (smart ? TECHNIQUES.filter((tq): tq is Exclude<Technique, 'other'> => tq !== 'other' && passed.some(c => techniqueOfItem(c) === tq)) : []), [smart, passed]);
+  const matching = useMemo(() => (technique ? passed.filter(c => c.fromPeek || techniqueOfItem(c) === technique) : passed), [passed, technique]);
+  const cands = useMemo(() => (smart ? groupByTechnique(matching, showAll ? matching.length : SUGGEST_LIMIT) : matching), [smart, matching, showAll]);
+  const hiddenN = all.length - passed.length;
   // Danh sách đổi do lọc: giữ font đang chọn theo khoá nếu còn, không thì về đầu.
   useEffect(() => {
     setIdx(i => { const k = selRef.current && selRef.current.role === role ? cands.findIndex(x => keyStr(x.face) === selRef.current!.key) : -1; return k >= 0 ? k : cands.length ? Math.min(Math.max(i, 0), cands.length - 1) : -1; });
@@ -337,13 +346,23 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
             </Tooltip>
             {ticked.size > 0 && <button type="button" className="fa-tray-untick" data-testid="tray-untick-all" onClick={() => setTicked(new Map())}>{t('tray.untickAll', { n: ticked.size })}</button>}
           </div>
+          {techniques.length > 0 && (
+            <div className="fa-tech-filter" role="group" aria-label={t('tech.filter')} data-testid="tech-filter">
+              {techniques.map(tq => <Tooltip key={tq} label={t(`tech.${tq}.tip`)}><button type="button" aria-pressed={technique === tq} onClick={() => setTechnique(v => (v === tq ? null : tq))}>{t(`style.${tq}`)}</button></Tooltip>)}
+            </div>)}
           <ul className="fa-desk-cands" role="listbox" aria-label={t('desk.picker')} data-stale={loading && all.length > 0 ? 'true' : undefined}>
-            {cands.map((c, i) => (
-              <FontCard key={`${c.face.hashHex}:${c.face.faceIndex}`} api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face)}
+            {cands.map((c, i) => {
+              const tq = smart && techniques.length > 0 && !c.fromPeek ? techniqueOfItem(c) : null;
+              const head = tq && (i === 0 || cands[i - 1].fromPeek || techniqueOfItem(cands[i - 1]) !== tq);
+              return (<Fragment key={`${c.face.hashHex}:${c.face.faceIndex}`}>
+              {head && <li role="presentation" className="fa-tech-group" data-testid="tech-group">{t(tq === 'other' ? 'tech.other' : `style.${tq}`)}</li>}
+              <FontCard api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face)}
                 pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} ticked={ticked.has(keyStr(c.face))} onTick={() => tickFace(c.face)} onHover={() => setIdx(i)} onPick={() => setIdx(i)} onPlace={() => { setIdx(i); void place(); }}
                 onPin={() => { setIdx(i); void togglePin(c); }} onAdd={() => { setIdx(i); void placeFace(c.face, c.row); }} />
-            ))}
+              </Fragment>);
+            })}
           </ul>
+          {smart && matching.length > SUGGEST_LIMIT && <button type="button" className="fa-tech-more" data-testid="tech-more" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{showAll ? t('tech.less') : t('tech.more', { n: matching.length })}</button>}
           <p className="fa-desk-keys">{t('pick.keys')}</p>
           </div>
         </section>)}

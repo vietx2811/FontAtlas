@@ -6,6 +6,7 @@ import { t, tn } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
 import { defaultSample, useUiStore } from '../../store/ui';
 import { useFontFamily } from '../detail/useFontFamily';
+import { TechniqueMark } from './TechniqueMark';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { ROLE_ORDER, isHeadingLike, presetKey, roleLabel } from './deskRoles';
@@ -170,6 +171,7 @@ export function ComboNameSuggest({ api, data, combo, ops, nameRef, open, onOpenC
                       {!sl.locked && <Tooltip label={t('cs.takeRole', { role: roleLabel(sl.role.name) })}><button type="button" data-testid="cs-take-role" aria-label={t('cs.takeRole', { role: roleLabel(sl.role.name) })} onClick={e => { e.stopPropagation(); void takeRole(s, k); }}>＋</button></Tooltip>}</div>
                   </div>
                 ))}
+                <TechniqueMark reasons={[...s.reasons, ...s.warnings]} style={s.style} />
                 <div className="fa-cs-why">{s.style ? t(`style.${s.style}` as 'style.contrast') : ''}{s.reasons.map(whyText).filter(Boolean).slice(0, 2).map(x => ` · ${x}`).join('')}
                   {' · '}{s.viMissing === 0 ? t('cs.vi.ok') : <>{t('cs.vi.miss', { n: s.viMissing })} <NoteMark inline kind="warn" text={tn('strip.viMissing', { n: s.viMissing })} /></>}</div>
                 <button type="button" className="fa-cs-take" data-testid="cs-take-all" onClick={e => { e.stopPropagation(); void takeAll(s); }}>{t('cs.takeAll')}</button>

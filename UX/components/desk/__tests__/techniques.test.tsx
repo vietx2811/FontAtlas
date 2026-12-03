@@ -1,0 +1,30 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { TechniqueMark } from '../TechniqueMark';
+import { groupByTechnique, splitReasons, techniqueOf } from '../techniques';
+
+const w = (code: string) => ({ code, params: [] });
+
+describe('kỹ thuật pairing (khung tạm từ mã lý do)', () => {
+  it('suy kỹ thuật và chia khớp/lệch', () => {
+    expect(techniqueOf([w('x_height_ok'), w('serif_vs_sans')])).toBe('contrast');
+    expect(techniqueOf([w('same_designer'), w('serif_vs_sans')])).toBe('superfamily');
+    expect(techniqueOf([w('similar_stem')])).toBe('harmony');
+    expect(techniqueOf([w('x_height_ok')])).toBe('other');
+    expect(techniqueOf([w('x_height_ok')], 'same_era')).toBe('same_era');
+    const { match, off } = splitReasons([w('aperture_high'), w('x_height_low'), w('two_display'), w('serif_vs_sans')]);
+    expect(match.map(x => x.code)).toEqual(['aperture_high', 'serif_vs_sans']);
+    expect(off.map(x => x.code)).toEqual(['x_height_low', 'two_display']);
+  });
+  it('giới hạn theo thứ hạng rồi gom nhóm; font đang xem trước đứng đầu', () => {
+    const items = [{ id: 1, reasons: [w('serif_vs_sans')] }, { id: 2, reasons: [w('same_era')] }, { id: 3, reasons: [w('serif_vs_sans')] }, { id: 4, reasons: [w('same_era')] }];
+    expect(groupByTechnique(items, 3).map(i => i.id)).toEqual([1, 3, 2]);
+    expect(groupByTechnique([{ id: 0, fromPeek: true, reasons: [] }, ...items], 3).map(i => i.id)).toEqual([0, 1, 2]);
+  });
+  it('nhãn có thuật ngữ + số khớp/lệch', () => {
+    render(<TechniqueMark reasons={[w('serif_vs_sans'), w('x_height_low')]} />);
+    expect(screen.getByTestId('tech-mark').dataset.tech).toBe('contrast');
+    expect(screen.getByTestId('tech-match').textContent).toBe('✓1');
+    expect(screen.getByTestId('tech-off').textContent).toBe('!1');
+  });
+});
