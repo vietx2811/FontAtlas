@@ -4,10 +4,10 @@ import type { ONBOARDING_I18N } from '../onboarding';
 
 export const EN_ONBOARDING: Record<keyof typeof ONBOARDING_I18N, string> = {
   'onb.o8.title': 'Connect AI',
-  'onb.o8.intro': 'AI apps (Claude, ChatGPT…) can read the font library through MCP.',
+  'onb.o8.intro': 'AI apps (Claude, Cursor, Codex…) can read the font library through MCP.',
   'onb.o8.find': 'Find AI apps',
   'onb.o8.connect': 'Connect', 'onb.o8.connect.aria': 'Connect {app}',
-  'onb.o8.none': 'No AI app found. Copy the configuration below into the MCP settings of the AI app.',
+  'onb.o8.noneBare': 'No AI app found.', 'onb.o8.none': 'No AI app found. Copy the configuration below into the MCP settings of the AI app.',
   'onb.o8.copy': 'Copy configuration', 'onb.o8.copied': 'Copied.', 'onb.o8.copyFail': 'Couldn’t copy. Select the text above and copy it.',
   'onb.o8.files': 'Let AI get font files',
   'onb.o8.files.note': 'Off by default. Complying with each font’s licence is the user’s responsibility.',

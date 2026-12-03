@@ -1,10 +1,10 @@
 /** Chuỗi của màn Onboarding (layout phòng lab): điều hướng, intro/outro, mô tả hình minh hoạ. Nội dung các bước vẫn nằm trong Onboarding.tsx. */
 export const ONBOARDING_I18N = {
   'onb.o8.title': 'Kết nối AI',
-  'onb.o8.intro': 'App AI (Claude, ChatGPT…) có thể đọc thư viện font qua MCP.',
+  'onb.o8.intro': 'App AI (Claude, Cursor, Codex…) có thể đọc thư viện font qua MCP.',
   'onb.o8.find': 'Tìm ứng dụng AI',
   'onb.o8.connect': 'Kết nối', 'onb.o8.connect.aria': 'Kết nối {app}',
-  'onb.o8.none': 'Chưa thấy app AI nào. Sao chép cấu hình dưới đây vào phần cài đặt MCP của app AI.',
+  'onb.o8.noneBare': 'Chưa thấy app AI nào.', 'onb.o8.none': 'Chưa thấy app AI nào. Sao chép cấu hình dưới đây vào phần cài đặt MCP của app AI.',
   'onb.o8.copy': 'Sao chép cấu hình', 'onb.o8.copied': 'Đã sao chép.', 'onb.o8.copyFail': 'Không sao chép được. Hãy chọn đoạn trên rồi sao chép.',
   'onb.o8.files': 'Cho AI lấy file font',
   'onb.o8.files.note': 'Mặc định tắt. Tuân thủ giấy phép của từng font là trách nhiệm của người dùng.',

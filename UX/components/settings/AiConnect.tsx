@@ -237,7 +237,7 @@ function CopyConfig({ api }: { api: Api }): React.JSX.Element {
   };
   return (
     <div data-testid="ai-copy">
-      <p className="fa-set-note">{t('onb.o8.none')}</p>
+      <p className="fa-set-note">{t(error ? 'onb.o8.noneBare' : 'onb.o8.none')}</p>
       {error && <p className="fa-set-note" role="alert" data-testid="ai-copy-error">{errLabel(error)}</p>}
       {text && (
         <>
