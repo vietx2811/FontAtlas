@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Api, OnboardingDto, ScanEvent, SourceDto } from '../../api';
+import type { Api, OnboardingDto, ScanEvent, SettingsDto, SourceDto } from '../../api';
+import { aiActivateOn } from '../../api/aiActivation';
+import { AiConnect } from '../settings/AiConnect';
+import { AiShareSwitch } from '../settings/AiShareFiles';
+import '../settings/settings.css';
 import { CmdError } from '../../api';
-import { DONE, estimateAnalysisMinutes, nextStep, prevStep, startStep, visibleSteps, type Step } from '../../store/onboarding';
+import { DONE, estimateAnalysisMinutes, isAiStepOnly, nextStep, prevStep, startStep, visibleSteps, type Step } from '../../store/onboarding';
 import { applyTheme, type ThemeMode } from '../../theme';
 import { Illustration } from './Illustrations';
 import { ScanBlocks } from './ScanBlocks';
@@ -53,8 +57,10 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
       if (!alive) return;
       setState(s);
       const dev = import.meta.env.DEV ? new URLSearchParams(location.hash.replace(/^#/, '')).get('ob') : null; // chỉ cho QA
-      setStep(dev && (['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'end'] as string[]).includes(dev) ? (dev as Step) : startStep(s));
+      setStep(dev && (['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8', 'end'] as string[]).includes(dev) ? (dev as Step) : startStep(s));
       if (dev === 'outro') setPhase('outro'); // chỉ cho QA/ảnh chụp (#ob=outro&hold=1)
+      // Người nâng cấp chỉ thấy o8 một lần: đánh dấu ngay khi hiện (thoát app giữa chừng cũng không hiện lại).
+      else if (!dev && isAiStepOnly(s)) void api.setOnboardingStep(DONE).catch(() => undefined);
     }).catch(e => { if (alive) setLoadError(String(e)); });
     return () => { alive = false; };
   }, [api]);
@@ -101,9 +107,9 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
       <section className="fa-onb-left">
         <header className="fa-onb-top">
           {back ? <button type="button" className="fa-onb-back" disabled={working} onClick={() => go(back)}>{t('onb.back')}</button> : <span />}
-          <div className="fa-onb-dots" role="group" aria-label={t('onb.step', { n: Math.min(idx + 1, dots.length), total: dots.length })}>
+          {isAiStepOnly(state) ? <span /> : <div className="fa-onb-dots" role="group" aria-label={t('onb.step', { n: Math.min(idx + 1, dots.length), total: dots.length })}>
             {dots.map((d, i) => <i key={d} data-on={i <= idx} data-now={i === idx} aria-hidden />)}
-          </div>
+          </div>}
           <span />
         </header>
         <span id="onb-keys-desc" className="sr-only">{t('onb.keys.aria')}</span>
@@ -116,6 +122,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
             {step === 'o5' && <O5 {...ctx} />}
             {step === 'o6' && <O6 {...ctx} />}
             {step === 'o7' && <O7 {...ctx} />}
+            {step === 'o8' && <O8 {...ctx} />}
             {step === 'end' && <End {...ctx} />}
           </div>
         </main>
@@ -372,6 +379,51 @@ function O7({ api, state, next }: Ctx) {
       {managers.length > 0 && (
         <p className="fa-onb-warn">{t('onb.o7.warn', { names: managers.map(m => m.name).join(', ') })}</p>)}
       <Actions><button type="button" onClick={() => void next()}>{t('onb.later')}</button><Primary onClick={async () => { await api.activationSetKeep(keep); await next(); }}>{t('onb.o7.enable')}</Primary></Actions>
+    </>
+  );
+}
+
+function O8({ api, state, next, finish }: Ctx) {
+  const [s, setS] = useState<SettingsDto | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.getSettings().then(v => { if (alive) setS(v); }, () => { if (alive) setLoadFailed(true); });
+    return () => { alive = false; };
+  }, [api]);
+  const patch = useCallback(async (p: Partial<SettingsDto>) => {
+    try { await api.setSettings(p); }
+    catch (e) { const real = await api.getSettings().catch(() => null); if (real) setS(real); throw e; } // không lưu được: không hiện giá trị mới
+    setS(v => (v ? { ...v, ...p } : v));
+  }, [api]);
+  const leave = () => void (isAiStepOnly(state) ? finish(true) : next()); // người nâng cấp: không có bước nào sau
+  return (
+    <>
+      <h1>{t('onb.o8.title')}</h1>
+      <p>{t('onb.o8.intro')}</p>
+      {loadFailed && <p role="alert">{t('ai.loadFail')}</p>}
+      {s && (
+        <>
+          <AiConnect api={api} s={s} patch={patch} onboarding />
+          <div className="fa-onb-ai">
+            <div className="fa-set-row">
+              <span>{t('ai.act.switch')}<small className="fa-auto-sub" id="onb-ai-act">{t('ai.act.note', { n: 50, m: 200 })}</small></span>
+              <button type="button" role="switch" className="fa-switch" data-testid="ai-activate-switch" aria-checked={aiActivateOn(s)} aria-label={t('ai.act.switch')} aria-describedby="onb-ai-act"
+                onClick={() => { setSaveFailed(false); patch({ aiMcpActivate: !aiActivateOn(s) }).catch(() => setSaveFailed(true)); }} />
+            </div>
+            {/* TODO(feat/mcp-file-ux): công tắc ảnh xem trước (`aiMcpPreviews`, mặc định BẬT) đặt ở đây. */}
+            <AiShareSwitch api={api} s={s} patch={patch} k="files" label={t('onb.o8.files')} onSaveFailed={setSaveFailed}
+              note={<>{t('onb.o8.files.note')} <NoteMark inline kind="warn" text={t('onb.o8.files.tip')} /></>} />
+            <details>
+              <summary>{t('onb.o8.advanced')}</summary>
+              <AiShareSwitch api={api} s={s} patch={patch} k="paths" onSaveFailed={setSaveFailed} />
+            </details>
+            {saveFailed && <p role="alert">{t('ai.share.saveFail')}</p>}
+          </div>
+        </>
+      )}
+      <Actions><button type="button" onClick={leave}>{t('onb.later')}</button><Primary onClick={leave}>{t('onb.continue')}</Primary></Actions>
     </>
   );
 }

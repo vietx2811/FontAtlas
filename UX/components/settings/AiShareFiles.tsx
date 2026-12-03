@@ -10,15 +10,60 @@ import { NoteMark } from '../ui/noteMark';
 export const AI_SHARE_NOTICE_KEY = 'ui.ai.share_notice_ack';
 /** Mã AI nhận khi bị từ chối (tool lỗi): có chuỗi giải thích `ai.share.err.<mã>`. */
 export const AI_SHARE_ERR_CODES = ['font_path_disabled', 'font_file_disabled', 'file_too_large', 'file_missing', 'rate_limited', 'path_unsafe', 'adobe_managed', 'unknown_ref'] as const;
-type Field = 'aiMcpPaths' | 'aiMcpFiles';
-const SWITCHES: ReadonlyArray<{ k: 'paths' | 'files'; field: Field }> = [{ k: 'paths', field: 'aiMcpPaths' }, { k: 'files', field: 'aiMcpFiles' }];
 
 const when = (sec: number): string => formatDate(sec * 1000, { dateStyle: 'medium', timeStyle: 'short' });
 const sizeText = (b: number): string => (b < 1024 ? `${formatNumber(b)} B` : b < 1024 * 1024 ? `${formatNumber(Math.round(b / 1024))} KB` : `${formatNumber(Math.round(b / 104857.6) / 10)} MB`);
 
+type SwitchProps = {
+  api: Api; s: SettingsDto; patch(p: Partial<SettingsDto>): Promise<void>; k: 'paths' | 'files';
+  /** Chữ thay cho mặc định (onboarding). */
+  label?: string; note?: React.ReactNode; onSaved?(): void; onSaveFailed(failed: boolean): void;
+};
+
+/** Một công tắc gửi đường dẫn / file cho AI, kèm cảnh báo giấy phép một lần (chung cho cả hai công tắc, Settings và onboarding). */
+export function AiShareSwitch({ api, s, patch, k, label = t(`ai.sf.${k}`), note = t(`ai.sf.${k}.note`), onSaved, onSaveFailed }: SwitchProps): React.JSX.Element {
+  const field = k === 'paths' ? 'aiMcpPaths' : 'aiMcpFiles';
+  const [ask, setAsk] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  const save = (on: boolean) => { onSaveFailed(false); patch({ [field]: on }).then(() => onSaved?.()).catch(() => { if (alive.current) onSaveFailed(true); }); };
+  const click = async () => {
+    if (s[field]) { save(false); return; } // tắt: không cần xác nhận
+    const acked = (await api.getSetting(AI_SHARE_NOTICE_KEY).catch(() => null)) === '1';
+    if (!alive.current) return;
+    if (acked) save(true); else setAsk(true);
+  };
+  const confirm = async () => {
+    setAsk(false);
+    await api.setSetting(AI_SHARE_NOTICE_KEY, '1').catch(() => undefined);
+    save(true);
+  };
+
+  return (
+    <>
+      <div className="fa-set-row">
+        <span>{label}<small className="fa-auto-sub" id={`ai-sf-${k}`}>{note}</small></span>
+        <button type="button" role="switch" className="fa-switch" data-testid={`ai-sf-${k}-switch`} aria-checked={s[field]} aria-label={label} aria-describedby={`ai-sf-${k}`} onClick={() => void click()} />
+      </div>
+      {ask && (
+        <Modal title={t('ai.sf.warn.title')} onClose={() => setAsk(false)} className="fa-ai-modal">
+          <div className="fa-ai-notice" data-testid="ai-sf-warn">
+            <p>{t('ai.sf.warn.body')}</p>
+            <p>{t('ai.sf.warn.resp')}</p>
+          </div>
+          <div className="fa-modal-actions">
+            <button type="button" data-testid="ai-sf-cancel" onClick={() => setAsk(false)}>{t('ai.cancel')}</button>
+            <button type="button" className="primary" data-testid="ai-sf-confirm" onClick={() => void confirm()}>{t('ai.sf.warn.ok')}</button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 /** Settings → Kết nối AI: hai công tắc gửi ĐƯỜNG DẪN / FILE font cho AI (mặc định TẮT; bật lần đầu có cảnh báo giấy phép) + nhật ký gửi 30 ngày. */
 export function AiShareFiles({ api, s, patch }: { api: Api; s: SettingsDto; patch(p: Partial<SettingsDto>): Promise<void> }): React.JSX.Element {
-  const [ask, setAsk] = useState<Field | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [rows, setRows] = useState<AiShareEntry[] | null>(null);
   const [unsupported, setUnsupported] = useState(false);
@@ -31,28 +76,10 @@ export function AiShareFiles({ api, s, patch }: { api: Api; s: SettingsDto; patc
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { const f = () => void load(); window.addEventListener(AI_LOG_CLEARED, f); return () => window.removeEventListener(AI_LOG_CLEARED, f); }, [load]);
 
-  const save = (field: Field, on: boolean) => { setSaveFailed(false); patch({ [field]: on }).then(() => load()).catch(() => { if (alive.current) setSaveFailed(true); }); };
-  const click = async (field: Field) => {
-    if (s[field]) { save(field, false); return; } // tắt: không cần xác nhận
-    const acked = (await api.getSetting(AI_SHARE_NOTICE_KEY).catch(() => null)) === '1';
-    if (!alive.current) return;
-    if (acked) save(field, true); else setAsk(field);
-  };
-  const confirm = async () => {
-    const f = ask; setAsk(null); if (!f) return;
-    await api.setSetting(AI_SHARE_NOTICE_KEY, '1').catch(() => undefined);
-    save(f, true);
-  };
-
   return (
     <fieldset className="fa-ai-share fa-ai-sharefiles" data-testid="ai-sharefiles">
       <legend>{t('ai.sf')}</legend>
-      {SWITCHES.map(({ k, field }) => (
-        <div className="fa-set-row" key={k}>
-          <span>{t(`ai.sf.${k}`)}<small className="fa-auto-sub" id={`ai-sf-${k}`}>{t(`ai.sf.${k}.note`)}</small></span>
-          <button type="button" role="switch" className="fa-switch" data-testid={`ai-sf-${k}-switch`} aria-checked={s[field]} aria-label={t(`ai.sf.${k}`)} aria-describedby={`ai-sf-${k}`} onClick={() => void click(field)} />
-        </div>
-      ))}
+      {(['paths', 'files'] as const).map(k => <AiShareSwitch key={k} api={api} s={s} patch={patch} k={k} onSaved={() => void load()} onSaveFailed={setSaveFailed} />)}
       <p className="fa-set-note" data-testid="ai-sf-adobe">{t('ai.sf.adobe')}</p>
       {saveFailed && <p className="fa-ai-warn" role="alert" data-testid="ai-sf-error">{t('ai.share.saveFail')}</p>}
       <details className="fa-ai-sf-limits" data-testid="ai-sf-limits">
@@ -79,18 +106,6 @@ export function AiShareFiles({ api, s, patch }: { api: Api; s: SettingsDto; patc
             </table>
           )}
         </div>
-      )}
-      {ask && (
-        <Modal title={t('ai.sf.warn.title')} onClose={() => setAsk(null)} className="fa-ai-modal">
-          <div className="fa-ai-notice" data-testid="ai-sf-warn">
-            <p>{t('ai.sf.warn.body')}</p>
-            <p>{t('ai.sf.warn.resp')}</p>
-          </div>
-          <div className="fa-modal-actions">
-            <button type="button" data-testid="ai-sf-cancel" onClick={() => setAsk(null)}>{t('ai.cancel')}</button>
-            <button type="button" className="primary" data-testid="ai-sf-confirm" onClick={() => void confirm()}>{t('ai.sf.warn.ok')}</button>
-          </div>
-        </Modal>
       )}
     </fieldset>
   );

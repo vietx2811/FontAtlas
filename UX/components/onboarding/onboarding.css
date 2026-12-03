@@ -101,3 +101,10 @@
 .fa-onb-field input[type="radio"]:checked::before { transform: scale(1); }
 .fa-onb-field input[type="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .fa-onb-field input[type="radio"]::before { transition: none; } }
+
+/* o8: mảng trái hẹp hơn Cài đặt nên nút của mỗi app xuống dòng riêng. */
+.fa-onb .fa-ai { gap: 8px; }
+.fa-onb .fa-ai-apps li { grid-template-columns: 30px minmax(0, 1fr) auto; }
+.fa-onb .fa-ai-actions { grid-column: 2 / -1; }
+.fa-onb .fa-ai-actions:empty { display: none; }
+.fa-onb-ai summary { cursor: pointer; font-size: 13px; padding: 6px 0; color: var(--onb-fg2); }

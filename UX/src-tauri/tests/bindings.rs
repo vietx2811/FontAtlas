@@ -626,6 +626,7 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                     installed: true,
                     active_count: None,
                 }],
+                ai_step_seen: false,
             }),
         ),
         ("model_status_paused", v(&model)),

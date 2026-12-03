@@ -7,7 +7,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/u;
 
 describe('onboarding illustrations (blueprint lab)', () => {
   it('has one for every step except the scan (which has its own tray)', () => {
-    expect(ILLUSTRATED_STEPS).toEqual(['o1', 'o2', 'o3', 'o5', 'o6', 'o7', 'end']);
+    expect(ILLUSTRATED_STEPS).toEqual(['o1', 'o2', 'o3', 'o5', 'o6', 'o7', 'o8', 'end']);
   });
 
   for (const step of ILLUSTRATED_STEPS) {

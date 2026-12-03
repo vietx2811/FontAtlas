@@ -111,6 +111,12 @@ fn onboarding_step_roundtrip() {
     assert_eq!(onboarding::onboarding_state(&st).unwrap().step.as_deref(), Some("o3"));
     onboarding::set_onboarding_step(&st, None).unwrap();
     assert!(onboarding::onboarding_state(&st).unwrap().step.is_none());
+    // bước "Kết nối AI": chỉ "done" mới đánh dấu đã qua
+    assert!(!onboarding::onboarding_state(&st).unwrap().ai_step_seen);
+    onboarding::set_onboarding_step(&st, Some("done".into())).unwrap();
+    assert!(onboarding::onboarding_state(&st).unwrap().ai_step_seen);
+    onboarding::set_onboarding_step(&st, Some("o1".into())).unwrap();
+    assert!(onboarding::onboarding_state(&st).unwrap().ai_step_seen);
 }
 
 fn fixture(name: &str) -> std::path::PathBuf {
