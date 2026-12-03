@@ -1669,6 +1669,95 @@
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     } catch (e) { await log('khối-lỗi: AI bật/tắt font', false, String(e && e.stack || e).slice(0, 400)); }
 
+    // AI NHẬN ĐƯỜNG DẪN / FILE FONT (MCP v2 feat/mcp-share): hai công tắc ai_mcp_paths / ai_mcp_files (mặc định TẮT), cảnh báo giấy phép một lần, nhật ký gửi,
+    // font nguồn Adobe không bao giờ gửi, hộp xác nhận xoá nhật ký. AI thật = `app --mcp` (stdio) của chính bản debug QA, chạy bởi cầu nối ai_watch.py → ai_mcp.py.
+    // Font "Adobe" là nguồn adobe_fonts GIẢ gắn tạm vào dòng vị trí của fixture trong dữ liệu QA (trả lại ngay sau lệnh). Chỉ dữ liệu QA tạm + fixture A.
+    try {
+      const sfDir = '__QA_DIR__';
+      let sfSeq = 0;
+      const sfReq = async spec => { const id = 'sf' + (++sfSeq); await inv('set_setting', { key: 'ui.qareq.ai.' + id, value: JSON.stringify(spec) }); let r = null; for (let i = 0; i < 480 && !r; i++) { r = await inv('get_setting', { key: 'ui.qaack.ai.' + id }); if (!r) await sleep(250); } return r ? JSON.parse(r) : { ok: false, code: 'no-ack (ai_watch không chạy?)' }; };
+      const shareLog = async () => await inv('list_ai_share_log', { limit: 50 });
+      const sfGo = async () => { document.querySelector('[data-testid=settings]') || document.querySelector('button[aria-label="Cài đặt"]')?.click(); await wait(() => document.querySelector('[data-testid=settings]')); [...document.querySelectorAll('.fa-set-nav button')].find(b => b.textContent.trim() === 'Dữ liệu')?.click(); await sleep(300); [...document.querySelectorAll('.fa-set-nav button')].find(b => b.textContent.trim().startsWith('Kết nối AI'))?.click(); return await wait(() => document.querySelector('[data-testid=ai-sharefiles]'), 10000); };
+      const swP = () => document.querySelector('[data-testid=ai-sf-paths-switch]'), swF = () => document.querySelector('[data-testid=ai-sf-files-switch]');
+      const aria = el => el?.getAttribute('aria-checked');
+      const waitSet = async (k, v) => { let s = await inv('get_settings', {}); for (let i = 0; i < 40 && s[k] !== v; i++) { await sleep(250); s = await inv('get_settings', {}); } return s; };
+      const FIX = sfDir + '/A/roboto.ttf', FIX2 = sfDir + '/A/open_sans.ttf';
+      await inv('set_setting', { key: 'ui.ai.share_notice_ack', value: '0' });
+      await inv('clear_ai_log', {});
+      await sfGo();
+
+      // 1. Mặc định TẮT cả hai; có ghi chú Adobe, mục giới hạn, nhật ký gửi trống.
+      const s0 = await inv('get_settings', {});
+      await log('ai-sf-default-off', aria(swP()) === 'false' && aria(swF()) === 'false' && s0.aiMcpPaths === false && s0.aiMcpFiles === false && !!document.querySelector('[data-testid=ai-sf-adobe]') && !!document.querySelector('[data-testid=ai-sf-limits]') && !!document.querySelector('[data-testid=ai-sf-log]') && (await shareLog()).length === 0, { paths: aria(swP()), files: aria(swF()), s: [s0.aiMcpPaths, s0.aiMcpFiles], adobeNote: !!document.querySelector('[data-testid=ai-sf-adobe]'), limits: !!document.querySelector('[data-testid=ai-sf-limits]') });
+      await snap('ai-sf-settings');
+
+      // 2. Đang tắt: AI gọi get_font_path / get_font_file đều bị từ chối, nhật ký không đổi.
+      const o1 = await sfReq({ mcp: 'get_font_path', app: 'QA AI', file: FIX });
+      const o2 = await sfReq({ mcp: 'get_font_file', app: 'QA AI', file: FIX });
+      await log('ai-sf-refused-when-off', o1.ok === false && o1.code === 'font_path_disabled' && o2.ok === false && o2.code === 'font_file_disabled' && (await shareLog()).length === 0, { path: o1, file: o2 });
+
+      // 3. Bật lần đầu: hộp cảnh báo giấy phép. Huỷ → vẫn tắt, chưa ghi "đã đọc". Bật lại + xác nhận → bật, ghi "đã đọc"; công tắc thứ hai bật không hỏi lại.
+      swP().click();
+      const warn1 = await wait(() => document.querySelector('[data-testid=ai-sf-warn]'), 5000);
+      await snap('ai-sf-warn');
+      document.querySelector('[data-testid=ai-sf-cancel]')?.click(); await sleep(400);
+      const sCancel = await inv('get_settings', {}); const ackCancel = await inv('get_setting', { key: 'ui.ai.share_notice_ack' });
+      swP().click();
+      const warn2 = await wait(() => document.querySelector('[data-testid=ai-sf-warn]'), 5000);
+      document.querySelector('[data-testid=ai-sf-confirm]')?.click();
+      const sOn = await waitSet('aiMcpPaths', true); const ackOn = await inv('get_setting', { key: 'ui.ai.share_notice_ack' });
+      swF().click(); await sleep(500);
+      const warn3 = document.querySelector('[data-testid=ai-sf-warn]');
+      const sBoth = await waitSet('aiMcpFiles', true);
+      await log('ai-sf-warn-once', !!warn1 && !!warn2 && !warn3 && sCancel.aiMcpPaths === false && ackCancel !== '1' && sOn.aiMcpPaths === true && ackOn === '1' && sBoth.aiMcpFiles === true && aria(swP()) === 'true' && aria(swF()) === 'true', { warn1: !!warn1, warn2: !!warn2, warn3: !!warn3, afterCancel: sCancel.aiMcpPaths, ackCancel, ackOn, files: sBoth.aiMcpFiles });
+
+      // 4. Gửi ĐƯỜNG DẪN fixture: AI nhận đúng đường dẫn, nhật ký +1 (loại path).
+      const p1 = await sfReq({ mcp: 'get_font_path', app: 'QA AI', file: FIX });
+      const l1 = await shareLog();
+      await log('ai-sf-path-send', p1.ok === true && typeof p1.path === 'string' && p1.path.endsWith('/A/roboto.ttf') && l1.length === 1 && l1[0].kind === 'path' && l1[0].app === 'QA AI', { p1, log: l1.map(x => [x.kind, x.app, x.bytes, x.licenseClass]) });
+
+      // 5. Gửi FILE fixture: nội dung nhận được đúng từng byte, nhật ký +1 (loại file, cỡ khớp). Bảng trong Cài đặt có hai dòng (mở lại bảng nếu không tự cập nhật).
+      const f1 = await sfReq({ mcp: 'get_font_file', app: 'QA AI', file: FIX2 });
+      const l2 = await shareLog();
+      let rowsNow = document.querySelectorAll('[data-testid=ai-sf-row]').length;
+      const liveRows = rowsNow;
+      if (rowsNow < 2) { await sfGo(); rowsNow = (await wait(() => document.querySelectorAll('[data-testid=ai-sf-row]').length >= 2 && document.querySelectorAll('[data-testid=ai-sf-row]'), 8000) || []).length; }
+      await snap('ai-sf-log');
+      await log('ai-sf-file-send', f1.ok === true && f1.fileOk === true && f1.bytes > 0 && l2.length === 2 && l2[0].kind === 'file' && l2[0].bytes === f1.bytes && rowsNow === 2 && !!document.querySelector('[data-testid=ai-sf-row][data-kind=file]') && !!document.querySelector('[data-testid=ai-sf-row][data-kind=path]'), { f1, log: l2.map(x => [x.kind, x.bytes]), rows: rowsNow, rowsBeforeReopen: liveRows });
+
+      // 6. Font nguồn Adobe Fonts (giả) → adobe_managed ở cả hai công cụ, nhật ký không đổi.
+      const a1 = await sfReq({ mcp: 'get_font_path', app: 'QA AI', file: FIX, adobe: true });
+      const a2 = await sfReq({ mcp: 'get_font_file', app: 'QA AI', file: FIX, adobe: true });
+      await log('ai-sf-adobe-refused', a1.ok === false && a1.code === 'adobe_managed' && a2.ok === false && a2.code === 'adobe_managed' && (await shareLog()).length === 2, { a1, a2, total: (await shareLog()).length });
+
+      // 7. Xoá nhật ký có xác nhận: lùi giờ dòng gửi CŨ NHẤT (>1 giờ) rồi xoá; Huỷ không đổi gì; Xác nhận xoá dòng cũ, giữ dòng <1 giờ (hạn mức).
+      await sfReq({ action: 'activate', app: 'QA AI', files: [FIX], scope: 'session' }).catch(() => null);
+      const age = await sfReq({ mcp: 'age_share_log', seconds: 7200 });
+      await sfGo(); await wait(() => document.querySelectorAll('[data-testid=ai-sf-row]').length === 2, 8000);
+      const clearBtn = document.querySelector('[data-testid=ai-log-clear]');
+      const clearEnabled = !!clearBtn && clearBtn.getAttribute('aria-disabled') !== 'true';
+      clearBtn?.click();
+      const note = await wait(() => document.querySelector('[data-testid=ai-log-clear-note]'), 5000);
+      await snap('ai-sf-clear-confirm');
+      document.querySelector('[data-testid=ai-log-clear-cancel]')?.click(); await sleep(500);
+      const afterCancel = await shareLog();
+      document.querySelector('[data-testid=ai-log-clear]')?.click();
+      await wait(() => document.querySelector('[data-testid=ai-log-clear-note]'), 5000);
+      document.querySelector('[data-testid=ai-log-clear-confirm]')?.click();
+      let afterClear = afterCancel; for (let i = 0; i < 40 && afterClear.length === afterCancel.length; i++) { await sleep(250); afterClear = await shareLog(); }
+      await sleep(500);
+      await log('ai-sf-clear-confirm', age.ok === true && clearEnabled && !!note && /1 giờ/.test(note.textContent) && afterCancel.length === 2 && afterClear.length === 1 && afterClear[0].kind === 'file' && document.querySelectorAll('[data-testid=ai-sf-row]').length === 1 && !document.querySelector('[data-testid=ai-log-clear-note]'), { aged: age, clearEnabled, note: note?.textContent.slice(0, 60), afterCancel: afterCancel.length, afterClear: afterClear.map(x => x.kind), rows: document.querySelectorAll('[data-testid=ai-sf-row]').length });
+
+      // 8. Dọn: tắt hai công tắc (không cần xác nhận), bỏ cờ "đã đọc", tắt font, xoá nhật ký.
+      swP()?.click(); swF()?.click();
+      const sEnd = await (async () => { let s = await inv('get_settings', {}); for (let i = 0; i < 40 && (s.aiMcpPaths || s.aiMcpFiles); i++) { await sleep(250); s = await inv('get_settings', {}); } return s; })();
+      await inv('set_setting', { key: 'ui.ai.share_notice_ack', value: '0' });
+      await inv('activation_deactivate_all', { onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) });
+      await inv('clear_ai_log', {});
+      await log('ai-sf-clean', sEnd.aiMcpPaths === false && sEnd.aiMcpFiles === false, { paths: sEnd.aiMcpPaths, files: sEnd.aiMcpFiles });
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    } catch (e) { await log('khối-lỗi: AI nhận đường dẫn/file', false, String(e && e.stack || e).slice(0, 400)); }
+
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
 })();

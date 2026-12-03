@@ -93,7 +93,7 @@ if command -v node >/dev/null; then node --check "$QA/qa.js" || { echo "qa.js l�
 FONTATLAS_DATA_DIR="$QA/data" FONTATLAS_QA_SCRIPT="$QA/qa.js" "$APP" > "$QA/app.log" 2>&1 &
 PID=$!
 # Cầu nối cho bước QA "AI bật/tắt font": client thử gửi lệnh tới mcp.sock của app QA (dữ liệu tạm), xem ai_watch.py. Dừng khi app thoát.
-python3 -I "$HERE/ai_watch.py" "$QA/data" "$QA" "$PID" > "$QA/ai_watch.log" 2>&1 &
+python3 -I "$HERE/ai_watch.py" "$QA/data" "$QA" "$PID" "$APP" > "$QA/ai_watch.log" 2>&1 &
 WATCH=$!
 trap 'kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; kill "$WATCH" 2>/dev/null || true; sweep_qa_fonts; release_lock' EXIT   # chỉ PID của chính mình
 q() { sqlite3 "file:$QA/data/user.db?mode=ro" "$1" 2>/dev/null || true; }
