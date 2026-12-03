@@ -156,6 +156,7 @@ pub fn run() {
             }
             // Creative Cloud bật/gỡ font → đọc lại danh sách Adobe Fonts (gộp yêu cầu, xem `adobe_watch`)
             {
+                // Observer đăng ký một lần cho cả tiến trình và không bao giờ gỡ, nên `Arc<AppState>` này cố ý sống tới khi thoát.
                 let st = state.clone();
                 fontatlas_activate::watch_registered_fonts(move || crate::services::adobe_watch::request_refresh(&st));
             }

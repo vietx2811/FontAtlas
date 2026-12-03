@@ -21,30 +21,37 @@ export function FindOnAdobe({ family }: { family: string }): React.JSX.Element {
   );
 }
 
+export const ADOBE_POLL_MS = 500;
+
 /** Adobe Fonts: chỉ đọc. Liệt kê họ Creative Cloud đã bật; không có nút bật/tắt hoạt động, không đụng file. */
 export function AdobePage({ api }: { api: Api }): React.JSX.Element {
   const [list, setList] = useState<AdobeFamilyDto[] | null>(null);
   const [scanning, setScanning] = useState(true);
   const alive = useRef(true);
-  const show = useCallback((s: AdobeStateDto) => {
-    if (!alive.current) return;
-    setScanning(s.scanning);
-    // đang đọc mà chưa có gì: giữ "đang đọc", đừng báo "chưa có font nào"
-    setList(prev => (s.scanning && s.families.length === 0 ? prev : s.families));
-  }, []);
-  const fail = useCallback(() => { if (alive.current) { setScanning(false); setList(prev => prev ?? []); } }, []);
-  const refresh = useCallback(() => { setScanning(true); void api.adobeFontsRefresh().then(show, fail); }, [api, show, fail]);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const load = useCallback((read: () => Promise<AdobeStateDto>) => {
+    const show = (s: AdobeStateDto): void => {
+      if (!alive.current) return;
+      setScanning(s.scanning);
+      // đang đọc mà chưa có gì: giữ "đang đọc", đừng báo "chưa có font nào"
+      setList(prev => (s.scanning && s.families.length === 0 ? prev : s.families));
+      clearTimeout(timer.current);
+      // lượt đọc khác không đổi gì thì không có sự kiện: hỏi lại tới khi đọc xong
+      if (s.scanning) timer.current = setTimeout(() => load(() => api.adobeFamilies()), ADOBE_POLL_MS);
+    };
+    void read().then(show, () => { if (alive.current) { setScanning(false); setList(prev => prev ?? []); } });
+  }, [api]);
+  const refresh = useCallback(() => { setScanning(true); load(() => api.adobeFontsRefresh()); }, [api, load]);
 
   useEffect(() => {
     alive.current = true;
     let off: (() => void) | undefined;
-    void api.activationSubscribe(e => { if (e.type === 'adobeChanged') void api.adobeFamilies().then(show, fail); }, 'adobe.page')
+    void api.activationSubscribe(e => { if (e.type === 'adobeChanged') load(() => api.adobeFamilies()); }, 'adobe.page')
       .then(u => { if (alive.current) off = u; else u(); });
-    void api.adobeFamilies().then(show, fail);
     // mở trang là đọc lại: người dùng có thể vừa bật font trong Creative Cloud
-    void api.adobeFontsRefresh().then(show, fail);
-    return () => { alive.current = false; off?.(); };
-  }, [api, show, fail]);
+    load(() => api.adobeFontsRefresh());
+    return () => { alive.current = false; clearTimeout(timer.current); off?.(); };
+  }, [api, load]);
 
   return (
     <div className="fa-gf-page" data-testid="adobe-page">

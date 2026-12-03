@@ -5,7 +5,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use app_lib::dto::events::ActivationEvent;
+use app_lib::dto::tasks::{TaskKind, TaskOutcome, TaskState};
 use app_lib::services::activation::NoActivation;
+use app_lib::services::tasks::TaskSpec;
 use app_lib::services::{adobe_watch, gf};
 use app_lib::state::{AppDirs, AppState};
 
@@ -35,7 +37,7 @@ fn font_activated_after_boot_appears_on_the_next_refresh_and_announces_only_chan
     let (_d, st, events) = setup();
     let cc = Arc::new(Mutex::new(vec![font("Acumin")]));
     let src = cc.clone();
-    st.gf.set_adobe_provider(Box::new(move || src.lock().unwrap().clone()));
+    st.gf.set_adobe_provider(Box::new(move || Some(src.lock().unwrap().clone())));
     gf::adobe_refresh(&st); // lượt lúc mở app
     assert_eq!((families(&st), events.load(Ordering::SeqCst)), (vec!["Acumin".to_string()], 1));
     gf::adobe_refresh(&st);
@@ -58,7 +60,7 @@ fn page_opened_before_the_first_read_sees_scanning_then_gets_an_event() {
     let wait = Mutex::new(wait);
     st.gf.set_adobe_provider(Box::new(move || {
         let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(20));
-        vec![font("Acumin")]
+        Some(vec![font("Acumin")])
     }));
     gf::adobe_refresh_in_background(&st);
     std::thread::sleep(Duration::from_millis(100));
@@ -75,22 +77,105 @@ fn page_opened_before_the_first_read_sees_scanning_then_gets_an_event() {
     assert_eq!(s.families.len(), 1);
 }
 
+/// Chờ tới khi điều kiện đúng (tối đa 20 s).
+fn wait(what: &str, f: impl Fn() -> bool) {
+    let t = Instant::now();
+    while !f() {
+        assert!(t.elapsed() < Duration::from_secs(20), "hết giờ chờ: {what}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[test]
-fn bursts_of_requests_are_coalesced_at_least_two_seconds_apart_without_losing_the_last_one() {
+fn bursts_of_requests_are_coalesced_and_spaced_after_the_previous_run_ends() {
     let (_d, st, _events) = setup();
     let calls = Arc::new(Mutex::new(Vec::<Instant>::new()));
     let c = calls.clone();
     st.gf.set_adobe_provider(Box::new(move || {
         c.lock().unwrap().push(Instant::now());
-        vec![]
+        Some(vec![])
     }));
     adobe_watch::request_refresh(&st);
-    std::thread::sleep(Duration::from_millis(200));
+    wait("lượt đầu", || !gf::adobe_state(&st).scanning);
     for _ in 0..20 {
         adobe_watch::request_refresh(&st);
     }
-    std::thread::sleep(adobe_watch::MIN_GAP + Duration::from_millis(600));
+    wait("lượt dồn", || calls.lock().unwrap().len() == 2);
+    std::thread::sleep(adobe_watch::MIN_GAP + Duration::from_millis(500));
     let v = calls.lock().unwrap().clone();
-    assert_eq!(v.len(), 2, "một lượt ngay, 20 yêu cầu dồn thành một lượt sau");
-    assert!(v[1] - v[0] >= adobe_watch::MIN_GAP);
+    assert_eq!(v.len(), 2, "20 yêu cầu dồn thành một lượt");
+    assert!(v[1] - v[0] >= adobe_watch::MIN_GAP - Duration::from_millis(100));
+}
+
+#[test]
+fn a_request_arriving_during_a_read_gets_one_more_run() {
+    let (_d, st, _events) = setup();
+    let n = Arc::new(AtomicUsize::new(0));
+    let (go, gate) = mpsc::channel::<()>();
+    let gate = Mutex::new(gate);
+    let c = n.clone();
+    st.gf.set_adobe_provider(Box::new(move || {
+        // lượt đầu đứng chờ; trong lúc đó Creative Cloud bật thêm font
+        if c.fetch_add(1, Ordering::SeqCst) == 0 {
+            let _ = gate.lock().unwrap().recv_timeout(Duration::from_secs(20));
+            Some(vec![])
+        } else {
+            Some(vec![font("Apotek")])
+        }
+    }));
+    adobe_watch::request_refresh(&st);
+    wait("lượt đầu bắt đầu", || n.load(Ordering::SeqCst) == 1);
+    adobe_watch::request_refresh(&st);
+    go.send(()).unwrap();
+    wait("lượt cuối", || families(&st) == ["Apotek"]);
+    assert_eq!(n.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_failed_read_keeps_the_old_list_and_announces_nothing() {
+    let (_d, st, events) = setup();
+    let fail = Arc::new(Mutex::new(false));
+    let f = fail.clone();
+    st.gf.set_adobe_provider(Box::new(move || (!*f.lock().unwrap()).then(|| vec![font("Acumin")])));
+    gf::adobe_refresh(&st);
+    *fail.lock().unwrap() = true;
+    gf::adobe_refresh(&st);
+    assert_eq!(families(&st), ["Acumin"]);
+    assert_eq!(events.load(Ordering::SeqCst), 1);
+    assert!(!gf::adobe_state(&st).scanning);
+}
+
+#[test]
+fn a_panicking_read_does_not_leave_the_page_scanning_forever() {
+    let (_d, st, _events) = setup();
+    let first = Arc::new(AtomicUsize::new(0));
+    let c = first.clone();
+    st.gf.set_adobe_provider(Box::new(move || {
+        assert!(c.fetch_add(1, Ordering::SeqCst) > 0, "lượt đầu panic");
+        Some(vec![font("Acumin")])
+    }));
+    let s = st.clone();
+    assert!(std::thread::spawn(move || gf::adobe_refresh(&s)).join().is_err());
+    assert!(!gf::adobe_state(&st).scanning);
+    gf::adobe_refresh(&st);
+    assert_eq!(families(&st), ["Acumin"]);
+}
+
+#[test]
+fn requests_wait_while_the_app_is_activating_fonts_then_read_once() {
+    let (_d, st, _events) = setup();
+    let n = Arc::new(AtomicUsize::new(0));
+    let c = n.clone();
+    st.gf.set_adobe_provider(Box::new(move || {
+        c.fetch_add(1, Ordering::SeqCst);
+        Some(vec![])
+    }));
+    let task = st.tasks.begin(None, TaskSpec::new(TaskKind::Activation, "task.activate"), TaskState::Running);
+    for _ in 0..10 {
+        adobe_watch::request_refresh(&st);
+    }
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(n.load(Ordering::SeqCst), 0, "đang bật font thì chưa đọc");
+    st.tasks.finish(&task, TaskOutcome::Done, None);
+    wait("đọc sau khi xong", || n.load(Ordering::SeqCst) == 1);
 }

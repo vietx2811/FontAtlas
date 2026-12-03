@@ -110,9 +110,10 @@ pub trait ActivationApi: Send + Sync {
     ) -> Result<ActivationReport, ActivationError>;
     /// Broker: bật font vì app thiết kế vừa hỏi (lý do `auto:<app>`, scope session).
     fn activate_auto(&self, s: &Mutex<Store>, keys: &[FaceKey], app: fontatlas_store::AutoApp) -> Result<ActivationReport, ActivationError>;
-    /// Adobe Fonts mà Creative Cloud đã bật (chỉ siêu dữ liệu, không đọc file). Engine không liệt kê được → rỗng.
-    fn adobe_fonts(&self) -> Vec<crate::services::gf::AdobeFont> {
-        Vec::new()
+    /// Adobe Fonts mà Creative Cloud đã bật (chỉ siêu dữ liệu, không đọc file). `None` = lần này không liệt kê được
+    /// (lỗi CoreText tạm thời): người gọi giữ danh sách cũ.
+    fn adobe_fonts(&self) -> Option<Vec<crate::services::gf::AdobeFont>> {
+        Some(Vec::new())
     }
 }
 
@@ -242,12 +243,14 @@ impl<E: ActivationEngine + 'static> ActivationApi for ActivationService<E> {
     fn activate_auto(&self, s: &Mutex<Store>, keys: &[FaceKey], app: fontatlas_store::AutoApp) -> Result<ActivationReport, ActivationError> {
         ActivationService::activate_auto(self, s, keys, app)
     }
-    fn adobe_fonts(&self) -> Vec<crate::services::gf::AdobeFont> {
-        fontatlas_activate::list_adobe_fonts(self.engine())
-            .unwrap_or_default()
-            .into_iter()
-            .map(|f| crate::services::gf::AdobeFont { postscript_name: f.postscript_name, family: f.family, style: f.style })
-            .collect()
+    fn adobe_fonts(&self) -> Option<Vec<crate::services::gf::AdobeFont>> {
+        match fontatlas_activate::list_adobe_fonts(self.engine()) {
+            Ok(v) => Some(v.into_iter().map(|f| crate::services::gf::AdobeFont { postscript_name: f.postscript_name, family: f.family, style: f.style }).collect()),
+            Err(e) => {
+                log::warn!("không liệt kê được Adobe Fonts: {e}");
+                None
+            }
+        }
     }
 }
 

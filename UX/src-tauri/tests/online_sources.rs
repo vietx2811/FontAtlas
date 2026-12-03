@@ -282,7 +282,7 @@ fn search_filters_sorting_lookup_adobe_and_folder_info() {
     assert!(gf::adobe_list(st).is_empty());
     st.gf.set_adobe_provider(Box::new(|| {
         let font = |ps: &str, fam: &str, style: &str| gf::AdobeFont { postscript_name: ps.into(), family: fam.into(), style: style.into() };
-        vec![font("Acumin-Bold", "Acumin", "Bold"), font("Acumin-Regular", "Acumin", "Regular"), font("Adobe-Caslon", "Adobe Caslon", "Regular")]
+        Some(vec![font("Acumin-Bold", "Acumin", "Bold"), font("Acumin-Regular", "Acumin", "Regular"), font("Adobe-Caslon", "Adobe Caslon", "Regular")])
     }));
     gf::adobe_refresh(st);
     let a = gf::adobe_list(st);

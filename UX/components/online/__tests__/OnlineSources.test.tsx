@@ -173,12 +173,14 @@ describe('Adobe Fonts: làm mới', () => {
     let cc = [fam('Acumin')];
     let emit: (e: ActivationEvent) => void = () => {};
     api.activationSubscribe = async l => { emit = l; return () => {}; };
-    api.adobeFamilies = async () => ({ families: cc, scanning: false });
+    const list = vi.fn(async () => ({ families: cc, scanning: false }));
+    api.adobeFamilies = list;
     const refresh = vi.fn(async () => ({ families: cc, scanning: false }));
     api.adobeFontsRefresh = refresh;
     render(<AdobePage api={api} />);
     expect((await screen.findAllByTestId('adobe-row')).map(r => r.dataset.family)).toEqual(['Acumin']);
     expect(refresh).toHaveBeenCalledTimes(1);
+    expect(list).not.toHaveBeenCalled(); // mở trang chỉ gọi refresh
     expect(screen.getByTestId('adobe-scope').textContent).toContain('đang bật trên máy này');
     cc = [fam('Acumin'), fam('Apotek')];
     act(() => emit({ type: 'adobeChanged' }));
@@ -188,16 +190,18 @@ describe('Adobe Fonts: làm mới', () => {
     expect(refresh).toHaveBeenCalledTimes(2);
   });
 
-  it('mở trang khi chưa đọc xong: hiện "Đang đọc", không báo rỗng; xong thì cập nhật', async () => {
+  it('mở trang khi chưa đọc xong: hiện "Đang đọc", không báo rỗng; hỏi lại tới khi xong dù không có sự kiện', async () => {
     const api = createMockApi();
-    let done: (s: { families: ReturnType<typeof fam>[]; scanning: boolean }) => void = () => {};
-    api.adobeFamilies = async () => ({ families: [], scanning: true });
-    api.adobeFontsRefresh = () => new Promise(r => { done = r; });
+    let state = { families: [] as ReturnType<typeof fam>[], scanning: true };
+    api.adobeFontsRefresh = vi.fn(async () => state);
+    const list = vi.fn(async () => state);
+    api.adobeFamilies = list;
     render(<AdobePage api={api} />);
     expect(await screen.findByTestId('adobe-scanning')).toBeTruthy();
     expect(screen.queryByTestId('adobe-empty')).toBeNull();
-    await act(async () => done({ families: [fam('Acumin')], scanning: false }));
-    expect(screen.getAllByTestId('adobe-row')).toHaveLength(1);
+    await waitFor(() => expect(list).toHaveBeenCalled(), { timeout: 3000 });
+    state = { families: [fam('Acumin')], scanning: false };
+    await waitFor(() => expect(screen.getAllByTestId('adobe-row')).toHaveLength(1), { timeout: 3000 });
     expect(screen.queryByTestId('adobe-scanning')).toBeNull();
   });
 });

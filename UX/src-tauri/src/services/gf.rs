@@ -176,7 +176,8 @@ pub struct AdobeFont {
     pub style: String,
 }
 
-pub type AdobeProvider = Box<dyn Fn() -> Vec<AdobeFont> + Send + Sync>;
+/// `None` = lần này không liệt kê được: giữ danh sách cũ.
+pub type AdobeProvider = Box<dyn Fn() -> Option<Vec<AdobeFont>> + Send + Sync>;
 
 #[derive(Default)]
 pub struct GfState {
@@ -1147,6 +1148,8 @@ pub fn adobe_refresh(state: &AppState) {
             Some(p) => p(),
             None => state.activation.adobe_fonts(),
         };
+        // lỗi liệt kê: giữ danh sách cũ, không phát sự kiện
+        let Some(fonts) = fonts else { return false };
         let changed = *state.gf.adobe.read().unwrap_or_else(|e| e.into_inner()) != fonts;
         if changed {
             adobe_set(state, fonts);
