@@ -1142,3 +1142,21 @@ fn copy_thresholds_count_the_download_once_and_the_disk_twice() {
     assert!(cloud_download::too_big_to_copy(gb + 1, 100 * gb));
     assert!(cloud_download::too_big_to_copy(gb / 2, 5 * gb + gb * 3 / 4));
 }
+
+#[test]
+fn auto_sync_asks_when_either_the_library_or_the_cloud_volume_is_short_of_space() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, dir, id) = cloud_folder(d.path());
+    app_lib::services::library_ops::set_auto_sync(&st, id, true).unwrap();
+    let lib = app_lib::services::library_home::root(&st);
+    let probe: fontatlas_store::PlaceholderProbe = &fontatlas_store::os_placeholder;
+    let tight = cloud_download::AUTO_MIN_FREE_AFTER + (1 << 20);
+    let planned = |short: &Path| {
+        st.cloud_jobs.cancel(id);
+        cloud_download::plan_auto_with(&st, probe, &|p| Some(if p == short { tight } else { 100 << 30 })).unwrap().len()
+    };
+    assert_eq!(planned(Path::new("/nowhere")), 1, "cả hai ổ rộng");
+    assert_eq!(planned(&lib), 0, "ổ Library chật");
+    assert!(st.cloud_jobs.needs_confirm(id).is_some());
+    assert_eq!(planned(&dir), 0, "ổ cloud chật");
+}

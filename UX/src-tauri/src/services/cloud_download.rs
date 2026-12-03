@@ -575,6 +575,29 @@ pub fn cancel_download(state: &AppState, source_id: i64) -> bool {
 }
 
 #[cfg(test)]
+mod consent_tests {
+    use super::*;
+
+    #[test]
+    fn a_sync_consent_is_used_once_and_only_up_to_the_approved_bytes() {
+        let jobs = CloudJobs::default();
+        let big = 2u64 << 30;
+        let free = 100u64 << 30;
+        jobs.sync_ok.lock().unwrap().insert(1, big);
+        let first = jobs.take_sync_ok(1);
+        assert!(jobs.allow_sync_download(1, first, 3, big, free));
+        // lần hai: hết lời đồng ý
+        let second = jobs.take_sync_ok(1);
+        assert!(second.is_none() && !jobs.allow_sync_download(1, second, 3, big, free));
+        // tập file đã lớn hơn số byte được duyệt
+        assert!(!jobs.allow_sync_download(1, Some(big), 4, big + 1, free));
+        // đồng ý cho nguồn khác không dùng được
+        jobs.sync_ok.lock().unwrap().insert(2, big);
+        assert!(jobs.take_sync_ok(1).is_none());
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
