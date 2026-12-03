@@ -1,8 +1,9 @@
 // Cài đặt thật của Api: invoke + Channel của Tauri, kiểu từ UX/bindings (ts-rs). Tên lệnh và khoá đối số do TauriCommandMap kiểm lúc biên dịch.
-import { unsupportedAiActivation } from './aiActivation';
 import { COMPARE_MAX, COMPARE_MIN } from './compare';
 import { fromWire } from './compareWire';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import type { AiActivationEvent } from './aiActivation';
 import type { CommandName, FaceQueryDto, SettingsPatchDto, TauriCommandMap } from '../bindings';
 import { makeFontUrl, makePreviewUrl } from '../features/library-grid/api';
 import { parseFacePage, type FaceQuery } from '../features/library-grid/types';
@@ -258,7 +259,11 @@ export function createTauriApi(): Api {
     aiAppsStatus: () => call('ai_apps_status'),
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
-    ...unsupportedAiActivation, // CHỜ 02: lệnh + sự kiện `ai-activation` chưa có
+    // AI bật/tắt font (MCP v2 M2): sự kiện Tauri `ai-activation`; mã lỗi 'already_undone' đi thẳng qua CmdError.
+    aiActivationSubscribe: async onEvent => listen<AiActivationEvent>('ai-activation', e => onEvent(e.payload)),
+    undoAiActivation: logId => call('undo_ai_activation', { logId }),
+    listAiLog: (offset, limit) => call('list_ai_log', { offset, limit }),
+    clearAiLog: () => none(call('clear_ai_log')),
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
     // Library (02 M1–M3): lệnh thật.
     libraryStatus: () => call('library_status'),

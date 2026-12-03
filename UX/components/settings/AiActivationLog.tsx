@@ -78,7 +78,7 @@ export function AiActivationLog({ api, s, patch }: { api: Api; s: SettingsDto; p
                       {r.failed > 0 && <span data-testid="ai-log-failed"> {t('ai.act.toast.failed', { n: r.failed })}</span>}
                       {r.skipped === 0 && r.failed === 0 && <span aria-label={t('ai.act.ok')}>✓</span>}
                     </td>
-                    <td>{r.undone ? <small data-testid="ai-log-undone">{t('ai.act.undone')}</small> : r.done > 0 && <button type="button" data-testid="ai-log-undo" aria-disabled={busy !== null || undefined} onClick={() => void undo(r.id)}>{t('ai.act.undo')}</button>}</td>
+                    <td>{r.undone ? <small data-testid="ai-log-undone">{t('ai.act.undone')}</small> : r.canUndo && <button type="button" data-testid="ai-log-undo" aria-disabled={busy !== null || undefined} onClick={() => void undo(r.id)}>{t('ai.act.undo')}</button>}</td>
                   </tr>
                 ))}
               </tbody>

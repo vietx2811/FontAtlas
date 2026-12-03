@@ -65,5 +65,8 @@ export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.skip.adobe_managed': 'Managed by Adobe: Font Atlas cannot activate or deactivate it.',
   'ai.skip.file_missing': 'The font file was not found.',
   'ai.skip.cloud_not_downloaded': 'This cloud font is not downloaded yet.',
+  'ai.skip.already_active': 'The font was already active.', 'ai.skip.already_inactive': 'The font was already inactive.', 'ai.skip.already_available': 'The font was already available on this Mac.',
+  'ai.skip.busy': 'Font Atlas was busy with something else.', 'ai.skip.needs_confirmation': 'Needs your confirmation in the app.', 'ai.skip.held_by_font_list': 'A Font List is keeping this font active.',
+  'ai.skip.failed': 'Could not activate or deactivate the font.',
   'ai.skip.rate_limited': 'Over the per-request or per-hour limit.',
 };

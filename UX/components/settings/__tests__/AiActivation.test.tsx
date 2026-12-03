@@ -69,9 +69,9 @@ describe('AI bật/tắt font — toast', () => {
 });
 
 describe('AI bật/tắt font — nhật ký', () => {
-  const entry = (id: number, o: object = {}) => ({ id, at: nowSec() - id * 60, app: 'Claude Code', action: 'activate' as const, done: 3, skipped: 0, failed: 0, skipCodes: [], undone: false, ...o });
+  const entry = (id: number, o: object = {}) => ({ id, at: nowSec() - id * 60, app: 'Claude Code', action: 'activate' as const, done: 3, skipped: 0, failed: 0, requested: 3, skipCodes: [], undone: false, canUndo: true, ...o });
   it('liệt kê, hoàn tác từ nhật ký, xoá nhật ký', async () => {
-    const api = mk({ aiActivation: { log: [entry(1), entry(2, { skipped: 2, skipCodes: ['rate_limited', 'file_missing'] }), entry(3, { undone: true })] } });
+    const api = mk({ aiActivation: { log: [entry(1), entry(2, { skipped: 2, skipCodes: ['rate_limited', 'busy'] }), entry(3, { undone: true, canUndo: false })] } });
     render(<Harness api={api} />);
     expect(await screen.findAllByTestId('ai-log-row')).toHaveLength(3);
     expect(screen.getAllByTestId('ai-log-undo')).toHaveLength(2);

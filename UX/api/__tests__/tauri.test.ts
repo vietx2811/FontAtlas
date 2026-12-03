@@ -156,6 +156,15 @@ describe('command arguments (camelCase keys of the 6a table)', () => {
     expect(last().args).toEqual({ patch: { embedEnabled: true, licenseNoticeAck: null, uiLang: null, sampleText: null, projectViDefault: null, keepActiveOnExit: null, rescanOnLaunch: null, cloudPreviewDownload: null, cloudWatch: null, aiMcpRead: null, aiMcpCases: null, aiMcpOpenOnly: null, aiMcpActivate: null, onlineSourcesEnabled: null } });
   });
 
+  it('AI bật/tắt font: lệnh và tên đối số đúng; lỗi already_undone thành CmdError', async () => {
+    reply = () => ({ total: 0, entries: [] });
+    await createTauriApi().listAiLog(20, 40); expect(last()).toEqual({ cmd: 'list_ai_log', args: { offset: 20, limit: 40 } });
+    reply = () => null; await createTauriApi().clearAiLog(); expect(last().cmd).toBe('clear_ai_log');
+    reply = () => ({ id: 9 }); await createTauriApi().undoAiActivation(9); expect(last()).toEqual({ cmd: 'undo_ai_activation', args: { logId: 9 } });
+    reply = () => { throw { code: 'already_undone', message: 'x' }; };
+    await expect(createTauriApi().undoAiActivation(9)).rejects.toMatchObject({ code: 'already_undone' });
+  });
+
   it('similar fills the 6a defaults', async () => {
     await createTauriApi().similar({ hashHex: 'h', faceIndex: 0 });
     expect(last().args.opts).toEqual({ weights: { proportion: 1, weight: 1, structure: 1, detail: 1 }, useImage: true, k: 12, viOnly: false, sourceIds: [], weightRange: null });

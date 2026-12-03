@@ -64,5 +64,8 @@ export const AI_I18N = {
   'ai.skip.adobe_managed': 'Font do Adobe quản lý, Font Atlas không bật/tắt được.',
   'ai.skip.file_missing': 'Không tìm thấy tệp font.',
   'ai.skip.cloud_not_downloaded': 'Font trên cloud chưa tải về máy.',
+  'ai.skip.already_active': 'Font đã bật sẵn.', 'ai.skip.already_inactive': 'Font đã tắt sẵn.', 'ai.skip.already_available': 'Font đã dùng được sẵn trong máy.',
+  'ai.skip.busy': 'Font Atlas đang bận việc khác.', 'ai.skip.needs_confirmation': 'Cần bạn xác nhận trong app.', 'ai.skip.held_by_font_list': 'Font List đang giữ font này bật.',
+  'ai.skip.failed': 'Không bật/tắt được font.',
   'ai.skip.rate_limited': 'Quá giới hạn số font mỗi lần hoặc mỗi giờ.',
 } as const;
