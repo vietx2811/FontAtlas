@@ -1616,7 +1616,7 @@
 
       // 3. Nhật ký trong Cài đặt có dòng đó; Hoàn tác trên toast → font tắt, dòng thành "đã hoàn tác".
       // Nhật ký đang mở phải tự làm mới khi AI vừa bật font (sự kiện ai-activation); nếu không, các bước sau mở lại bảng để vẫn kiểm được phần còn lại.
-      const reopenAi = async () => { [...document.querySelectorAll('.fa-set-nav button')].find(b => b.textContent.trim() === 'Dữ liệu')?.click(); await sleep(300); return await goAi(); };
+      const reopenAi = async () => { [...document.querySelectorAll('.fa-set-nav button')].find(b => b.textContent.trim() === 'Dữ liệu')?.click(); await sleep(300); [...document.querySelectorAll('.fa-set-nav button')].find(b => b.textContent.trim().startsWith('Kết nối AI'))?.click(); return await wait(() => document.querySelector('[data-testid=ai-activate]'), 10000); };
       let row1 = await wait(() => document.querySelector('[data-testid=ai-log-row]'), 5000);
       await log('ai-act-log-live-refresh', !!row1, { note: 'Nhật ký đang mở không tự cập nhật khi có lần bật mới (chỉ nạp khi mở bảng)' });
       if (!row1) { await reopenAi(); row1 = await wait(() => document.querySelector('[data-testid=ai-log-row]'), 8000); }
