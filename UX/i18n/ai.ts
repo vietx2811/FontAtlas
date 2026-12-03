@@ -49,6 +49,7 @@ export const AI_I18N = {
   'ai.share.saveFail': 'Không lưu được. Công tắc giữ như cũ.',
   'ai.share.read': 'Cho AI đọc thư viện', 'ai.share.read.note': 'Tắt thì mọi yêu cầu bị từ chối, kể cả app đã nối.',
   'ai.share.cases': 'Case, Collection và tag', 'ai.share.cases.note': 'Tên và danh sách font trong đó. Tên dự án hay khách hàng cũng đi theo.',
+  'ai.share.preview': 'Cho AI xem ảnh mẫu chữ', 'ai.share.preview.note': 'Mặc định bật. AI nhận ảnh một dòng chữ vẽ bằng font (không nhận tệp font); ảnh đi tới nhà cung cấp AI.',
   'ai.share.open': 'Chỉ font giấy phép mở', 'ai.share.open.kinds': 'Giấy phép mở gồm:', 'ai.share.open.note': 'AI chỉ thấy font giấy phép mở. Font thương mại và font chưa rõ giấy phép bị ẩn hết.',
   // AI bật/tắt font (MCP v2 M2)
   'ai.act': 'AI bật/tắt font', 'ai.act.switch': 'Cho AI bật/tắt font',

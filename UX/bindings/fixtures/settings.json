@@ -4,6 +4,7 @@
   "aiMcpFiles": false,
   "aiMcpOpenOnly": false,
   "aiMcpPaths": false,
+  "aiMcpPreviews": true,
   "aiMcpRead": true,
   "cloudAutoDownload": true,
   "cloudPreviewDownload": true,

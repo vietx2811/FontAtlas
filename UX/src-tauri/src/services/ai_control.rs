@@ -18,6 +18,8 @@ pub const SETTING_ACTIVATE: &str = "ai_mcp_activate";
 /// Hai công tắc riêng, mặc định TẮT: chỉ người dùng đổi trong app (không có tool nào đổi được).
 pub const SETTING_PATHS: &str = "ai_mcp_paths";
 pub const SETTING_FILES: &str = "ai_mcp_files";
+/// Ảnh mẫu chữ cho AI (`render_specimen`): thiếu = BẬT; "0" = tắt.
+pub const SETTING_PREVIEWS: &str = "ai_mcp_previews";
 /// Trần file font AI nhận: 5 MB/file, 20 file/phút.
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 pub const MAX_FILES_PER_MIN: i64 = 20;
