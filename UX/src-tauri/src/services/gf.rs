@@ -183,6 +183,18 @@ pub type AdobeProvider = Box<dyn Fn() -> Option<Vec<AdobeFont>> + Send + Sync>;
 pub type AdobeAddedProvider = Box<dyn Fn() -> Option<Vec<fontatlas_activate::AdobeAppsOnlyStyle>> + Send + Sync>;
 
 #[derive(Default)]
+struct AdobeData {
+    installed: Vec<AdobeFont>,
+    apps_only: Vec<fontatlas_activate::AdobeAppsOnlyStyle>,
+}
+
+/// Khoá so khớp tên họ/kiểu giữa CoreText và file siêu dữ liệu: NFC, thường hoá, gộp khoảng trắng.
+pub(crate) fn adobe_key(s: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    s.nfc().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+#[derive(Default)]
 pub struct GfState {
     index: RwLock<Option<Arc<Index>>>,
     jobs: Mutex<HashMap<String, Job>>,
@@ -195,9 +207,9 @@ pub struct GfState {
     preview_gate: Mutex<()>,
     /// Việc "đo trước" danh mục (một lượt một lúc).
     pub(crate) measure: crate::services::gf_measure::Job,
-    adobe: RwLock<Vec<AdobeFont>>,
+    /// Một khoá cho cả hai danh sách: người đọc không bao giờ thấy nửa cũ nửa mới.
+    adobe: RwLock<AdobeData>,
     adobe_provider: OnceLock<AdobeProvider>,
-    adobe_apps_only: RwLock<Vec<fontatlas_activate::AdobeAppsOnlyStyle>>,
     adobe_added_provider: OnceLock<AdobeAddedProvider>,
     pub(crate) adobe_sync: crate::services::adobe_watch::AdobeSync,
     /// Đang làm mới danh mục nền (lúc khởi động / lần ensure đầu khi chưa có danh mục): chỉ một lần một lúc.
@@ -1169,29 +1181,28 @@ pub fn adobe_refresh_in_background(state: &Arc<AppState>) {
 
 /// Thay danh sách Adobe Fonts bằng kết quả liệt kê mới (nguồn sự thật: Creative Cloud bật/gỡ bất cứ lúc nào).
 pub fn adobe_set(state: &AppState, fonts: Vec<AdobeFont>) {
-    *state.gf.adobe.write().unwrap_or_else(|e| e.into_inner()) = fonts;
+    state.gf.adobe.write().unwrap_or_else(|e| e.into_inner()).installed = fonts;
 }
 
-/// Liệt kê lại qua bộ liệt kê đã nối (không có thì giữ nguyên). Không đọc/băm/chép file nào.
+/// Liệt kê lại qua bộ liệt kê đã nối (không có thì giữ nguyên). Không đọc/băm/chép file font nào.
 /// Đồng bộ và tuần tự (một lượt một lúc); danh sách đổi thì phát `ActivationEvent::AdobeChanged`.
 pub fn adobe_refresh(state: &AppState) {
     state.gf.adobe_sync.run(|| {
-        // bộ liệt kê tiêm (test) nếu có, không thì CoreText qua engine kích hoạt
+        // bộ liệt kê tiêm (test) nếu có, không thì CoreText qua engine kích hoạt; lỗi liệt kê: giữ danh sách đã cài cũ
         let fonts = match state.gf.adobe_provider.get() {
             Some(p) => p(),
             None => state.activation.adobe_fonts(),
         };
-        // lỗi liệt kê: giữ danh sách cũ, không phát sự kiện
-        let Some(fonts) = fonts else { return false };
-        let mut changed = *state.gf.adobe.read().unwrap_or_else(|e| e.into_inner()) != fonts;
-        if changed {
-            adobe_set(state, fonts);
-        }
         // file thiếu / lạ → rỗng (fail-closed: chỉ còn font đã cài), không giữ danh sách cũ
-        let added = state.gf.adobe_added_provider.get().and_then(|p| p()).unwrap_or_default();
-        let mut cur = state.gf.adobe_apps_only.write().unwrap_or_else(|e| e.into_inner());
-        if *cur != added {
-            *cur = added;
+        let apps_only = state.gf.adobe_added_provider.get().and_then(|p| p()).unwrap_or_default();
+        let mut cur = state.gf.adobe.write().unwrap_or_else(|e| e.into_inner());
+        let mut changed = false;
+        if let Some(fonts) = fonts.filter(|f| *f != cur.installed) {
+            cur.installed = fonts;
+            changed = true;
+        }
+        if cur.apps_only != apps_only {
+            cur.apps_only = apps_only;
             changed = true;
         }
         changed
@@ -1206,19 +1217,29 @@ pub fn adobe_state(state: &AppState) -> crate::dto::gf::AdobeStateDto {
 }
 
 pub fn adobe_list(state: &AppState) -> Vec<AdobeFamilyDto> {
-    let mut map: std::collections::BTreeMap<String, (Vec<AdobeStyleDto>, Vec<String>)> = std::collections::BTreeMap::new();
-    for f in state.gf.adobe.read().unwrap_or_else(|e| e.into_inner()).iter() {
-        map.entry(f.family.clone()).or_default().0.push(AdobeStyleDto { post_script_name: f.postscript_name.clone(), style: f.style.clone() });
+    // khoá chuẩn hoá → (tên hiển thị, kiểu đã cài, kiểu chỉ trong app Adobe); tên của bản đã cài được ưu tiên
+    let mut map: std::collections::BTreeMap<String, (String, Vec<AdobeStyleDto>, Vec<String>)> = std::collections::BTreeMap::new();
+    let data = state.gf.adobe.read().unwrap_or_else(|e| e.into_inner());
+    for f in &data.installed {
+        let e = map.entry(adobe_key(&f.family)).or_insert_with(|| (f.family.clone(), Vec::new(), Vec::new()));
+        e.1.push(AdobeStyleDto { post_script_name: f.postscript_name.clone(), style: f.style.clone() });
     }
-    for f in state.gf.adobe_apps_only.read().unwrap_or_else(|e| e.into_inner()).iter() {
-        map.entry(f.family.clone()).or_default().1.push(f.style.clone());
+    for f in &data.apps_only {
+        let e = map.entry(adobe_key(&f.family)).or_insert_with(|| (f.family.clone(), Vec::new(), Vec::new()));
+        let key = adobe_key(&f.style);
+        // kiểu đã cài (hoặc đã đếm) không đếm lần nữa
+        if !e.1.iter().any(|s| adobe_key(&s.style) == key) && !e.2.iter().any(|s| adobe_key(s) == key) {
+            e.2.push(f.style.clone());
+        }
     }
-    map.into_iter().map(|(family, (mut styles, apps_only_styles))| {
+    let mut out: Vec<AdobeFamilyDto> = map.into_values().map(|(family, mut styles, apps_only_styles)| {
         styles.sort_by(|a, b| a.post_script_name.cmp(&b.post_script_name));
         // họ có ít nhất một kiểu đã cài vào máy thì tính là đã cài
         let availability = if styles.is_empty() { AdobeAvailabilityDto::AdobeAppsOnly } else { AdobeAvailabilityDto::Installed };
         AdobeFamilyDto { family, availability, styles, apps_only_styles }
-    }).collect()
+    }).collect();
+    out.sort_by(|a, b| a.family.cmp(&b.family));
+    out
 }
 
 // ---------- thư mục quản lý ----------

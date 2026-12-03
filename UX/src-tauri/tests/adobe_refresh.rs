@@ -200,3 +200,27 @@ fn added_list_marks_apps_only_families_merges_installed_ones_and_fails_closed() 
     assert_eq!(families(&st), ["Fake Sans"]);
     assert_eq!(events.load(Ordering::SeqCst), 2);
 }
+
+#[test]
+fn names_differing_only_in_case_spacing_or_unicode_form_merge_and_installed_styles_are_not_counted_twice() {
+    let (_d, st, _) = setup();
+    // "é" dạng tổ hợp ở CoreText, dạng dựng sẵn trong file
+    st.gf.set_adobe_provider(Box::new(|| Some(vec![font("Cafe\u{301} Fake")])));
+    let only = |f: &str, s: &str| fontatlas_activate::AdobeAppsOnlyStyle { family: f.into(), style: s.into(), family_has_installed: false };
+    st.gf.set_adobe_added_provider(Box::new(move || Some(vec![only(" caf\u{e9}  FAKE ", "regular"), only("CAF\u{c9} Fake", "Bold")])));
+    gf::adobe_refresh(&st);
+    let got = gf::adobe_state(&st).families;
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert_eq!((got[0].family.as_str(), got[0].styles.len(), got[0].apps_only_styles.as_slice()), ("Cafe\u{301} Fake", 1, &["Bold".to_string()][..]));
+}
+
+#[test]
+fn apps_only_list_is_still_read_when_the_installed_listing_fails() {
+    let (_d, st, events) = setup();
+    st.gf.set_adobe_provider(Box::new(|| None));
+    st.gf.set_adobe_added_provider(Box::new(|| Some(vec![fontatlas_activate::AdobeAppsOnlyStyle { family: "Fake Serif".into(), style: "Italic".into(), family_has_installed: false }])));
+    gf::adobe_set(&st, vec![font("Kept Fake")]);
+    gf::adobe_refresh(&st);
+    assert_eq!(families(&st), ["Fake Serif", "Kept Fake"]);
+    assert_eq!(events.load(Ordering::SeqCst), 1);
+}

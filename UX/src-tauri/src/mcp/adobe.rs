@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 
 use super::session::Ready;
 use super::tools::ToolError;
+use crate::services::gf::adobe_key;
 
 const SOURCE: &str = "adobe";
 const AVAILABILITY: &str = "adobe_apps_only";
@@ -60,12 +61,12 @@ fn families(r: &Ready, query: Option<&str>) -> Result<Vec<Value>, ToolError> {
             let rows = st.query_map([], |x| x.get(0))?;
             rows.collect()
         };
-        Ok(read().map_err(fontatlas_store::StoreError::from)?.into_iter().flatten().map(|f| fontatlas_gfonts::index::norm(&f)).collect())
+        Ok(read().map_err(fontatlas_store::StoreError::from)?.into_iter().flatten().map(|f| fontatlas_gfonts::index::norm(&adobe_key(&f))).collect())
     })?;
     let needle = query.map(str::to_lowercase).unwrap_or_default();
     let mut by_family: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for s in list {
-        if !s.family_has_installed && s.family.to_lowercase().contains(&needle) && !local.contains(&fontatlas_gfonts::index::norm(&s.family)) {
+        if !s.family_has_installed && s.family.to_lowercase().contains(&needle) && !local.contains(&fontatlas_gfonts::index::norm(&adobe_key(&s.family))) {
             by_family.entry(s.family).or_default().push(s.style);
         }
     }

@@ -35,10 +35,12 @@ pub fn read_adobe_apps_only(manifest: &Path) -> Option<Vec<AdobeAppsOnlyStyle>> 
 
 #[cfg(unix)]
 fn read_regular(path: &Path) -> Option<String> {
-    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     let f = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(path).ok()?;
     let m = f.metadata().ok()?;
-    if !m.is_file() || m.len() > MAX_BYTES {
+    // chỉ file thường của chính người dùng đang chạy app
+    // SAFETY: getuid không có điều kiện tiên quyết.
+    if !m.is_file() || m.uid() != unsafe { libc::getuid() } || m.len() > MAX_BYTES {
         return None;
     }
     let mut s = String::new();
@@ -56,6 +58,23 @@ struct Face {
     family: String,
     style: String,
     state: String,
+    /// Trường đã gặp: phần tử trùng tên sau đó bị bỏ qua (không nối chuỗi).
+    seen: [bool; 3],
+}
+
+impl Face {
+    fn field(&mut self, i: usize) -> &mut String {
+        [&mut self.family, &mut self.style, &mut self.state][i]
+    }
+}
+
+/// Bỏ ký tự điều khiển / đảo chiều / rộng bằng không khỏi tên.
+fn clean_name(s: &str) -> String {
+    s.chars()
+        .filter(|c| !c.is_control() && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}'))
+        .collect::<String>()
+        .trim()
+        .to_string()
 }
 
 /// Chỉ ba trường ở đúng đường `typekitSyncState/fonts/font/properties/*` (tên trong `i18n` nằm sâu hơn, bị bỏ qua).
@@ -64,6 +83,8 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
     let mut path: Vec<Vec<u8>> = Vec::new();
     let mut face = Face::default();
     let mut out = Vec::new();
+    // chỉ số trường đang được ghi
+    let mut capture: Option<usize> = None;
     let mut installed = std::collections::HashSet::new();
     let (mut elements, mut closed_root) = (0usize, false);
     let field = |path: &[Vec<u8>]| -> Option<usize> {
@@ -85,8 +106,11 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
                 if path.len() > MAX_DEPTH || elements > MAX_ELEMENTS {
                     return None;
                 }
-                if path.len() == 3 && path[2] == b"font" {
+                if path.len() == 3 && path[1] == b"fonts" && path[2] == b"font" {
                     face = Face::default();
+                }
+                if let Some(i) = field(&path) {
+                    capture = (!std::mem::replace(&mut face.seen[i], true)).then_some(i);
                 }
             }
             Event::Empty(e) => {
@@ -96,23 +120,28 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
                 }
             }
             Event::End(_) => {
-                if path.len() == 3 && path[1] == b"fonts" && path[2] == b"font" && face.state == "OS" {
-                    installed.insert(face.family.trim().to_string());
-                }
-                if path.len() == 3 && path[1] == b"fonts" && path[2] == b"font" && face.state == "CC" {
-                    // thiếu tên hoặc trạng thái lạ: bỏ riêng mục đó
-                    let (family, style) = (face.family.trim(), face.style.trim());
-                    if !family.is_empty() && family.len() <= MAX_NAME && style.len() <= MAX_NAME {
-                        out.push(AdobeAppsOnlyStyle { family: family.to_string(), style: style.to_string(), family_has_installed: false });
+                if path.len() == 3 && path[1] == b"fonts" && path[2] == b"font" {
+                    let (family, style) = (clean_name(&face.family), clean_name(&face.style));
+                    let named = !family.is_empty() && family.len() <= MAX_NAME && style.len() <= MAX_NAME;
+                    match face.state.as_str() {
+                        "OS" => {
+                            installed.insert(family.to_lowercase());
+                        }
+                        // thiếu tên: bỏ riêng mục đó
+                        "CC" if named => out.push(AdobeAppsOnlyStyle { family, style, family_has_installed: false }),
+                        "CC" => {}
+                        // trạng thái lạ hoặc thiếu: định dạng không còn như ta biết → bỏ cả file
+                        _ => return None,
                     }
                 }
+                capture = None;
                 path.pop()?;
                 closed_root |= path.is_empty();
             }
             Event::Text(t) => {
-                if let Some(i) = field(&path) {
+                if let Some(i) = capture.filter(|_| path.len() == 5) {
                     let text = t.decode().ok()?;
-                    [&mut face.family, &mut face.style, &mut face.state][i].push_str(&text);
+                    face.field(i).push_str(&text);
                 }
             }
             // chỉ nhận thực thể dựng sẵn và tham chiếu ký tự; không có DTD nên không có thực thể tự định nghĩa
@@ -128,8 +157,8 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
                         _ => return None,
                     },
                 };
-                if let Some(i) = field(&path) {
-                    [&mut face.family, &mut face.style, &mut face.state][i].push(c);
+                if let Some(i) = capture.filter(|_| path.len() == 5) {
+                    face.field(i).push(c);
                 }
             }
             Event::DocType(_) => return None,
@@ -141,7 +170,7 @@ fn parse(xml: &str) -> Option<Vec<AdobeAppsOnlyStyle>> {
         return None;
     }
     for s in &mut out {
-        s.family_has_installed = installed.contains(&s.family);
+        s.family_has_installed = installed.contains(&s.family.to_lowercase());
     }
     out.sort();
     out.dedup();
@@ -179,7 +208,6 @@ mod tests {
             font("Zeta Fake", "Bold", "CC"),
             font("Alpha &amp; Co &#233;", "Regular", "CC"),
             font("Installed Fake", "Regular", "OS"),
-            font("Future Fake", "Regular", "XX"),
             font("", "Regular", "CC"),
             font("Zeta Fake", "Bold", "CC"),
         ]
@@ -192,6 +220,15 @@ mod tests {
     }
 
     #[test]
+    fn repeated_fields_keep_the_first_control_characters_are_dropped_and_stray_font_elements_do_not_reset() {
+        let one = "<font><properties><familyName>Fir\u{202E}st\u{200B}</familyName><familyName>Second</familyName>\
+                   <variationName>Re&#7;gular</variationName><installState>CC</installState></properties></font>";
+        assert_eq!(names(parse(&doc(one)).unwrap()), [pair("First", "Regular")]);
+        let stray = doc(&font("A", "B", "CC")).replace("<state>ok</state>", "<state><font/></state><other><font></font></other>");
+        assert_eq!(names(parse(&stray).unwrap()), [pair("A", "B")]);
+    }
+
+    #[test]
     fn strange_formats_fail_closed() {
         let ok = font("A", "B", "CC");
         let bad = [
@@ -201,6 +238,10 @@ mod tests {
             doc(&ok).replace("</typekitSyncState>", ""),
             format!("<!DOCTYPE t [<!ENTITY a \"aaaa\">]>{}", doc(&ok)),
             doc(&font("&custom;", "B", "CC")),
+            // một mục có trạng thái lạ hoặc thiếu làm cả file bị bỏ
+            doc(&format!("{ok}{}", font("Future", "Regular", "XX"))),
+            doc(&format!("{ok}{}", font("NoState", "Regular", ""))),
+            doc(&format!("{ok}<font><properties><familyName>X</familyName></properties></font>")),
             doc(&format!("{}{}", "<a>".repeat(20), "</a>".repeat(20))),
             doc(&"<a/>".repeat(MAX_ELEMENTS)),
         ];
