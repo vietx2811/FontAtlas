@@ -19,6 +19,8 @@ use super::session::Ready;
 pub const DEFAULT_LIMIT: u32 = 20;
 pub const MAX_LIMIT: u32 = 50;
 /// `license_class` được coi là giấy phép mở (công tắc `ai_mcp_open_only`).
+/// Trần số thẻ duyệt cho một lần `search_families` có lọc phụ (thư viện thật vài nghìn họ).
+const MAX_FAMILY_SCAN: u32 = 5000;
 const OPEN_LICENSES: [&str; 2] = ["ofl", "apache"];
 const MAX_VI_MISSING: usize = 60;
 /// Trần đầu vào (hợp đồng §2): chuỗi, mảng lọc, `roles`/`locked`/`refs`.
@@ -1231,22 +1233,27 @@ fn search_families(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         descending: a.flag("descending")?,
         ..Default::default()
     };
-    // lọc phụ (biến thiên, phần thấy được) làm sau truy vấn nên lấy hết các trang rồi mới cắt: tổng và phân trang vẫn đúng
+    let variable = a.flag("variable")?;
+    let post = variable || c.r.open_only; // lọc phụ làm sau truy vấn
+    let visible_lib = |x: &crate::dto::family_cards::FamilyCardDto| x.key.source != crate::dto::family_cards::FamilySourceDto::Library || x.styles.iter().any(|s| s.face.as_ref().is_some_and(|k| c.visible(k)));
+    let keep = |x: &crate::dto::family_cards::FamilyCardDto| (!variable || !x.axes.is_empty()) && (!c.r.open_only || visible_lib(x));
+    if !post {
+        // không lọc phụ: để service cắt trang (rẻ, tổng đúng)
+        let page_ = crate::services::family_cards::query_families(&c.r.state, &FamilyQueryDto { offset, limit: Some(limit), ..q.clone() })?;
+        let items: Vec<Value> = page_.items.iter().map(|x| family_json(c, x)).collect();
+        return Ok(page(u64::from(page_.total), limit, offset, items));
+    }
+    // có lọc phụ: duyệt từng trang 500 thẻ, tối đa MAX_FAMILY_SCAN thẻ; dừng khi đã đủ trang + một phần để biết tổng (tổng là cận dưới khi bị cắt)
     let mut cards = Vec::new();
+    let mut scanned = 0u32;
     loop {
-        let page = crate::services::family_cards::query_families(&c.r.state, &FamilyQueryDto { offset: cards.len() as u32, limit: Some(500), ..q.clone() })?;
-        let n = page.items.len();
-        cards.extend(page.items);
-        if n == 0 || cards.len() as u64 >= u64::from(page.total) {
+        let pg = crate::services::family_cards::query_families(&c.r.state, &FamilyQueryDto { offset: scanned, limit: Some(500), ..q.clone() })?;
+        let n = pg.items.len() as u32;
+        scanned += n;
+        cards.extend(pg.items.into_iter().filter(|x| keep(x)));
+        if n == 0 || scanned >= pg.total || scanned >= MAX_FAMILY_SCAN {
             break;
         }
-    }
-    if a.flag("variable")? {
-        cards.retain(|x| !x.axes.is_empty());
-    }
-    if c.r.open_only {
-        // Library: chỉ họ có ít nhất một face được thấy
-        cards.retain(|x| x.key.source != crate::dto::family_cards::FamilySourceDto::Library || x.styles.iter().any(|s| s.face.as_ref().is_some_and(|k| c.visible(k))));
     }
     let total = cards.len() as u64;
     let items: Vec<Value> = slice(cards, limit, offset).iter().map(|x| family_json(c, x)).collect();
@@ -1304,7 +1311,7 @@ fn set_fonts(c: &Ctx, a: &Args, client: &str, action: crate::services::ai_contro
         _ => return Err(ToolError::invalid()),
     };
     let out = crate::services::ai_socket::send(&c.r.state.dirs.data, AiRequest { action, app: client.to_string(), faces, scope }).map_err(|e| ToolError::new(match e.as_str() {
-        c @ ("app_not_running" | "ai_activate_disabled" | "invalid_arg") => c,
+        c @ ("app_not_running" | "app_busy" | "ai_activate_disabled" | "invalid_arg") => c,
         _ => "internal",
     }))?;
     let item = |i: &crate::services::ai_control::AiItem| json!({ "ref": super::out::ref_of(&i.face), "code": i.code });

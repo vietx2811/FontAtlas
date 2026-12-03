@@ -20,6 +20,9 @@ pub const SOCKET_FILE: &str = "mcp.sock";
 const MAX_PATH_BYTES: usize = 100;
 const MAX_LINE: usize = 64 * 1024;
 const IO_TIMEOUT: Duration = Duration::from_secs(60);
+/// Phía MCP chờ ngắn hơn: quá thời gian = app bận (khác "không chạy"), AI không nên thử lại ngay vì lệnh có thể vẫn đang chạy.
+const CLIENT_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+const CLIENT_READ_TIMEOUT: Duration = Duration::from_secs(25);
 
 /// Socket mà tiến trình này đã mở (để chỉ xoá đúng của mình khi thoát; app thứ hai không bind được thì không đụng).
 static OWNED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
@@ -35,8 +38,33 @@ pub fn stop(data: &Path) {
     }
 }
 
+/// Thư mục dự phòng khi đường dẫn thư mục dữ liệu quá dài cho `sun_path`: cố định (không theo `$TMPDIR`, vì app AI và app có thể
+/// khác môi trường), riêng từng người dùng, tên file theo băm của thư mục dữ liệu để nhiều thư mục dữ liệu không đụng nhau.
+fn fallback_path(data: &Path) -> PathBuf {
+    let h = blake3::hash(data.as_os_str().as_encoded_bytes()).to_hex();
+    PathBuf::from(format!("/tmp/fontatlas-{}", euid())).join(format!("{}.sock", &h.as_str()[..16]))
+}
+
+/// Cả app và `app --mcp` tính cùng một đường từ thư mục dữ liệu.
 pub fn socket_path(data: &Path) -> PathBuf {
-    data.join(SOCKET_FILE)
+    let p = data.join(SOCKET_FILE);
+    if p.as_os_str().len() <= MAX_PATH_BYTES { p } else { fallback_path(data) }
+}
+
+/// Thư mục chứa socket phải của ta và đóng với người khác: thư mục dữ liệu không được ghi bởi nhóm/người khác; thư mục dự phòng
+/// được tạo 0700 và kiểm bằng lstat (không theo symlink).
+fn check_parent(path: &Path) -> std::io::Result<()> {
+    let dir = path.parent().ok_or_else(|| std::io::Error::other("socket_no_parent"))?;
+    let fallback = dir.parent() == Some(Path::new("/tmp")) && dir.file_name().is_some_and(|n| n.to_string_lossy().starts_with("fontatlas-"));
+    if fallback && std::fs::symlink_metadata(dir).is_err() {
+        std::fs::create_dir(dir)?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+    }
+    let m = std::fs::symlink_metadata(dir)?;
+    if !m.file_type().is_dir() || m.uid() != euid() || m.mode() & 0o022 != 0 {
+        return Err(std::io::Error::other("socket_dir_not_private"));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -75,8 +103,11 @@ fn clear_stale(path: &Path) -> std::io::Result<bool> {
     if !meta.file_type().is_socket() || meta.uid() != euid() {
         return Ok(false); // không phải của ta: không đụng
     }
-    if UnixStream::connect(path).is_ok() {
-        return Ok(false); // một app khác đang chạy
+    match UnixStream::connect(path) {
+        Ok(_) => return Ok(false), // một app khác đang chạy
+        // chỉ "không ai nghe" mới chứng minh socket đã chết; lỗi khác (hàng đợi đầy, hết thời gian) = có thể đang sống
+        Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {}
+        Err(_) => return Ok(false),
     }
     std::fs::remove_file(path)?;
     Ok(true)
@@ -86,6 +117,7 @@ fn bind(path: &Path) -> std::io::Result<UnixListener> {
     if path.as_os_str().len() > MAX_PATH_BYTES {
         return Err(std::io::Error::other("socket_path_too_long"));
     }
+    check_parent(path)?;
     if !clear_stale(path)? {
         return Err(std::io::Error::other("socket_in_use"));
     }
@@ -162,13 +194,17 @@ pub fn send(data: &Path, req: AiRequest) -> Result<AiOutcome, String> {
         _ => return Err("app_not_running".into()),
     }
     let stream = UnixStream::connect(&path).map_err(|_| "app_not_running".to_string())?;
-    let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
-    let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
+    let _ = stream.set_read_timeout(Some(CLIENT_READ_TIMEOUT));
+    let _ = stream.set_write_timeout(Some(CLIENT_WRITE_TIMEOUT));
+    let io_code = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => "app_busy".to_string(),
+        _ => "app_not_running".to_string(),
+    };
     let mut w = &stream;
     serde_json::to_writer(&mut w, &Wire::Ai { req }).map_err(|_| "internal".to_string())?;
-    w.write_all(b"\n").map_err(|_| "app_not_running".to_string())?;
+    w.write_all(b"\n").map_err(io_code)?;
     let mut line = String::new();
-    BufReader::new(&stream).take(4 * MAX_LINE as u64).read_line(&mut line).map_err(|_| "app_not_running".to_string())?;
+    BufReader::new(&stream).take(4 * MAX_LINE as u64).read_line(&mut line).map_err(io_code)?;
     let reply: Reply = serde_json::from_str(&line).map_err(|_| "internal".to_string())?;
     match (reply.ok, reply.outcome) {
         (true, Some(o)) => Ok(o),

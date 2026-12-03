@@ -358,17 +358,18 @@ fn index_build_does_not_hold_main_store_lock() {
     let d = tempfile::tempdir().unwrap();
     let st = lib6(d.path());
     let guard = st.store().unwrap().lock().unwrap(); // giữ khoá Store chính
-    let t = std::time::Instant::now();
     let st2 = st.clone();
-    let h = std::thread::spawn(move || app_lib::index_bundle::rebuild_index(&st2));
-    std::thread::sleep(Duration::from_millis(300));
-    assert!(
-        h.is_finished(),
-        "rebuild_index bị chặn bởi khoá Store chính"
-    );
-    h.join().unwrap().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let h = std::thread::spawn(move || {
+        let r = app_lib::index_bundle::rebuild_index(&st2);
+        let _ = tx.send(());
+        r
+    });
+    // Nếu dựng chỉ xong khi khoá được nhả thì sẽ KHÔNG bao giờ xong lúc ta còn giữ khoá: chờ rộng (máy tải) nhưng không dựa vào độ nhanh.
+    let finished = rx.recv_timeout(Duration::from_secs(60)).is_ok();
     drop(guard);
-    assert!(t.elapsed() < Duration::from_secs(60)); // is_finished() ở trên mới là điều kiện thật
+    assert!(finished, "rebuild_index bị chặn bởi khoá Store chính");
+    h.join().unwrap().unwrap();
 }
 
 #[test]

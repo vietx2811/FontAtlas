@@ -33,7 +33,15 @@ fn respond(session: &Mutex<session::Session>, name: &str, args: &serde_json::Map
     // một lần gọi một lúc; lỗi/panic ở lần trước không khoá vĩnh viễn
     let mut s = session.lock().unwrap_or_else(|e| e.into_inner());
     let ready = s.ready()?;
+    // lệnh ghi có thể chờ app tới 25 s: không giữ khoá phiên, để các tool đọc khác không bị chặn
+    let held = if tools::is_write(name) {
+        drop(s);
+        None
+    } else {
+        Some(s)
+    };
     let mut v = tools::call(&ready, name, args, client)?;
+    drop(held);
     out::sanitize(&mut v);
     if v.to_string().len() > MAX_RESPONSE_BYTES {
         return Err(tools::ToolError::new("response_too_large"));

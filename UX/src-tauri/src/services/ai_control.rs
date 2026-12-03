@@ -149,9 +149,20 @@ pub fn set_enabled(state: &AppState, on: bool) -> Result<(), CmdError> {
     state.with_store(|s| Ok(s.set_setting(SETTING_ACTIVATE, if on { "1" } else { "0" })?))
 }
 
+/// Mọi lệnh từ AI đi qua một cổng: kiểm hạn mức → làm → ghi nhật ký là MỘT bước, nên các kết nối song song không cộng dồn vượt trần.
+static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn gate() -> std::sync::MutexGuard<'static, ()> {
+    GATE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Số face đã thật sự được xét trong 1 giờ qua. Lệnh bị từ chối vì hạn mức (`rate_limited`) không tính: AI thử lại không tự khoá mình.
 fn used_last_hour(state: &AppState) -> Result<i64, CmdError> {
     state.with_store(|s| {
-        let n: i64 = s.conn().query_row("SELECT COALESCE(SUM(requested), 0) FROM u.ai_log WHERE ts > ?1", [now() - 3600], |r| r.get(0)).map_err(fontatlas_store::StoreError::from)?;
+        let n: i64 = s
+            .conn()
+            .query_row("SELECT COALESCE(SUM(done + skipped + failed), 0) FROM u.ai_log WHERE ts > ?1 AND codes NOT LIKE 'rate_limited%'", [now() - 3600], |r| r.get(0))
+            .map_err(fontatlas_store::StoreError::from)?;
         Ok(n)
     })
 }
@@ -174,8 +185,8 @@ fn scopes_by_hash(state: &AppState) -> Result<HashMap<String, String>, CmdError>
     })
 }
 
+/// (mã, là lỗi?) — `None` = đã làm xong.
 fn code_of(o: &FileOutcomeDto) -> Option<(&'static str, bool)> {
-    // (mã, là lỗi?) — None = đã làm xong
     Some(match o {
         FileOutcomeDto::Activated | FileOutcomeDto::Deactivated => return None,
         FileOutcomeDto::AlreadyActive => ("already_active", false),
@@ -187,12 +198,37 @@ fn code_of(o: &FileOutcomeDto) -> Option<(&'static str, bool)> {
         FileOutcomeDto::HeldByCollections { .. } | FileOutcomeDto::KeptActive { .. } => ("held_by_font_list", false),
         FileOutcomeDto::MissingFile => ("file_missing", false),
         FileOutcomeDto::NotDownloaded => ("cloud_not_downloaded", false),
+        // font do Adobe quản: bỏ qua có mã (không phải lỗi), theo spec §2.6
+        FileOutcomeDto::Failed { code, .. } if code == "managed_by_adobe" => ("managed_by_adobe", false),
         FileOutcomeDto::Failed { .. } => ("failed", true),
     })
 }
 
 fn all_refused(req: &AiRequest, code: &str) -> Vec<AiItem> {
     req.faces.iter().map(|f| AiItem { face: f.clone(), code: code.to_string() }).collect()
+}
+
+fn open_only(state: &AppState) -> Result<bool, CmdError> {
+    state.with_store(|s| Ok(s.setting("ai_mcp_open_only")?.as_deref() == Some("1")))
+}
+
+/// Công tắc "chỉ giấy phép mở" kiểm lại ở phía app (không tin riêng tiến trình MCP): face ngoài tập mở = không có.
+fn license_open(state: &AppState, f: &FaceKeyDto) -> bool {
+    let Ok(h) = blake3::Hash::from_hex(&f.hash_hex) else { return false };
+    state
+        .with_store(|s| {
+            let class: Option<String> = s
+                .conn()
+                .query_row(
+                    "SELECT f.license_class FROM faces f JOIN files fi ON fi.file_id = f.file_id WHERE fi.hash = ?1 AND f.face_index = ?2",
+                    rusqlite::params![h.as_bytes().to_vec(), f.face_index],
+                    |r| r.get(0),
+                )
+                .ok()
+                .flatten();
+            Ok(matches!(class.as_deref(), Some("ofl" | "apache")))
+        })
+        .unwrap_or(false)
 }
 
 fn write_log(state: &AppState, req: &AiRequest, done: usize, skipped: usize, failed: usize, codes: &[&str], undo: &[UndoFace]) -> Result<i64, CmdError> {
@@ -209,22 +245,64 @@ fn write_log(state: &AppState, req: &AiRequest, done: usize, skipped: usize, fai
     })
 }
 
+/// Lệnh bị từ chối vì hạn mức: gộp vào dòng từ chối ngay trước (cùng app, cùng loại, < 5 phút, không có dòng thật xen giữa) để AI thử lại liên tục không làm đầy nhật ký.
+fn log_rejected(state: &AppState, req: &AiRequest) -> Result<i64, CmdError> {
+    let n = req.faces.len() as i64;
+    let merged = state.with_store(|s| {
+        let last: Option<(i64, String, String, i64)> = s
+            .conn()
+            .query_row("SELECT id, app, action, ts FROM u.ai_log ORDER BY id DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .ok();
+        let Some((id, app, action, ts)) = last else { return Ok(None) };
+        let same = app == req.app && action == req.action.as_str() && ts > now() - 300;
+        let rejected: bool = s.conn().query_row("SELECT codes LIKE 'rate_limited%' FROM u.ai_log WHERE id = ?1", [id], |r| r.get(0)).unwrap_or(false);
+        if !(same && rejected) {
+            return Ok(None);
+        }
+        s.conn()
+            .execute("UPDATE u.ai_log SET ts = ?2, requested = requested + ?3, skipped = skipped + ?3 WHERE id = ?1", rusqlite::params![id, now(), n])
+            .map_err(fontatlas_store::StoreError::from)?;
+        Ok(Some(id))
+    })?;
+    match merged {
+        Some(id) => Ok(id),
+        None => write_log(state, req, 0, req.faces.len(), 0, &["rate_limited"], &[]),
+    }
+}
+
 /// Thực hiện một lệnh bật/tắt từ AI. Mọi lỗi thuộc tham số trả `Err` (mã); việc từng face không làm được nằm trong kết quả.
 pub fn handle(state: &Arc<AppState>, mut req: AiRequest) -> Result<AiOutcome, CmdError> {
     if !enabled(state)? {
         return Err(CmdError::new("ai_activate_disabled", "AI bật/tắt font đang tắt"));
     }
     req.app = clean_app(&req.app);
+    for f in &mut req.faces {
+        f.hash_hex.make_ascii_lowercase();
+    }
     req.faces.sort_by(|a, b| (&a.hash_hex, a.face_index).cmp(&(&b.hash_hex, b.face_index)));
     req.faces.dedup();
     if req.faces.is_empty() || req.faces.len() > MAX_PER_CALL {
         return Err(CmdError::invalid_arg("faces"));
     }
+    let _gate = gate();
     prune(state);
     let undo_until = now() + UNDO_WINDOW_SECS;
+
+    // công tắc giấy phép mở: kiểm lại ở đây; face ngoài tập mở không bao giờ tới engine
+    let mut skipped: Vec<AiItem> = Vec::new();
+    if open_only(state)? {
+        let (ok, hidden): (Vec<_>, Vec<_>) = req.faces.drain(..).partition(|f| license_open(state, f));
+        skipped.extend(hidden.into_iter().map(|face| AiItem { face, code: "not_available".into() }));
+        req.faces = ok;
+    }
+    if req.faces.is_empty() {
+        let log_id = write_log(state, &req, 0, skipped.len(), 0, &vec!["not_available"; skipped.len()], &[])?;
+        return Ok(AiOutcome { log_id, action: req.action, app: req.app, done: vec![], skipped, failed: vec![], undo_until });
+    }
+
     if used_last_hour(state)? + req.faces.len() as i64 > MAX_PER_HOUR {
-        let skipped = all_refused(&req, "rate_limited");
-        let log_id = write_log(state, &req, 0, skipped.len(), 0, &vec!["rate_limited"; skipped.len()], &[])?;
+        skipped.extend(all_refused(&req, "rate_limited"));
+        let log_id = log_rejected(state, &req)?;
         return Ok(AiOutcome { log_id, action: req.action, app: req.app, done: vec![], skipped, failed: vec![], undo_until });
     }
 
@@ -236,7 +314,6 @@ pub fn handle(state: &Arc<AppState>, mut req: AiRequest) -> Result<AiOutcome, Cm
 
     // kết quả theo file → theo face được yêu cầu
     let mut done = Vec::new();
-    let mut skipped = Vec::new();
     let mut failed = Vec::new();
     let mut undo = Vec::new();
     let mut seen: std::collections::HashSet<(String, u32)> = Default::default();
@@ -253,12 +330,8 @@ pub fn handle(state: &Arc<AppState>, mut req: AiRequest) -> Result<AiOutcome, Cm
             }
             match code_of(&r.outcome) {
                 None => {
-                    if req.action == AiAction::Deactivate {
-                        let scope = before.get(&f.hash_hex).cloned().unwrap_or_else(|| "session".into());
-                        undo.push(UndoFace { face: f.clone(), scope });
-                    } else {
-                        undo.push(UndoFace { face: f.clone(), scope: String::new() });
-                    }
+                    let scope = if req.action == AiAction::Deactivate { before.get(&f.hash_hex).cloned().unwrap_or_else(|| "session".into()) } else { String::new() };
+                    undo.push(UndoFace { face: f.clone(), scope });
                     done.push(f);
                 }
                 Some((code, true)) => failed.push(AiItem { face: f, code: code.into() }),
@@ -277,36 +350,96 @@ pub fn handle(state: &Arc<AppState>, mut req: AiRequest) -> Result<AiOutcome, Cm
     Ok(AiOutcome { log_id, action: req.action, app: req.app, done, skipped, failed, undo_until })
 }
 
-/// Hoàn tác một lệnh: đảo đúng các face đã đổi (bật → tắt; tắt → bật lại đúng phạm vi cũ). Không xoá file nào.
+fn hashes_where(report: &crate::dto::activation::ActivationReportDto, ok: impl Fn(&FileOutcomeDto) -> bool) -> std::collections::HashSet<String> {
+    report.results.iter().filter(|r| !ok(&r.outcome)).map(|r| r.hash_hex.clone()).collect()
+}
+
+/// Hoàn tác một lệnh: chỉ đảo face còn đúng trạng thái AI đã đặt (font người dùng tự đổi sau đó thì để nguyên), báo đủ kết quả, và chỉ
+/// đánh dấu "đã hoàn tác" khi đảo hết. Không xoá file nào. Chiếm lệnh bằng UPDATE nguyên tử nên hai lần hoàn tác song song không chạy đôi.
 pub fn undo(state: &Arc<AppState>, log_id: i64) -> Result<AiLogEntryDto, CmdError> {
-    let (action, undo_json, undone): (String, String, Option<i64>) = state.with_store(|s| {
-        s.conn()
-            .query_row("SELECT action, undo, undone_at FROM u.ai_log WHERE id = ?1", [log_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-            .map_err(|_| CmdError::not_found("ai_log"))
+    let _gate = gate();
+    let claimed = state.with_store(|s| {
+        Ok(s.conn()
+            .execute("UPDATE u.ai_log SET undone_at = ?2 WHERE id = ?1 AND undone_at IS NULL", rusqlite::params![log_id, now()])
+            .map_err(fontatlas_store::StoreError::from)?)
     })?;
-    if undone.is_some() {
-        return Err(CmdError::new("already_undone", "lệnh này đã được hoàn tác"));
+    if claimed == 0 {
+        return Err(if get_entry(state, log_id).is_ok() { CmdError::new("already_undone", "lệnh này đã được hoàn tác") } else { CmdError::not_found("ai_log") });
     }
+    let release = |remaining: &[UndoFace]| {
+        let json = serde_json::to_string(remaining).unwrap_or_else(|_| "[]".into());
+        let _ = state.with_store(|s| {
+            s.conn().execute("UPDATE u.ai_log SET undone_at = NULL, undo = ?2 WHERE id = ?1", rusqlite::params![log_id, json]).map_err(fontatlas_store::StoreError::from)?;
+            Ok(())
+        });
+    };
+    let (action, undo_json): (String, String) = state.with_store(|s| {
+        s.conn().query_row("SELECT action, undo FROM u.ai_log WHERE id = ?1", [log_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|_| CmdError::not_found("ai_log"))
+    })?;
     let faces: Vec<UndoFace> = serde_json::from_str(&undo_json).unwrap_or_default();
-    if action == "activate" {
-        let keys: Vec<FaceKeyDto> = faces.iter().map(|u| u.face.clone()).collect();
-        if !keys.is_empty() {
-            super::activation::deactivate_quiet(state, &keys, false)?;
-        }
-    } else {
-        for scope in ["session", "persistent"] {
-            let keys: Vec<FaceKeyDto> = faces.iter().filter(|u| u.scope == scope || (scope == "session" && u.scope.is_empty())).map(|u| u.face.clone()).collect();
-            if !keys.is_empty() {
+    let active = scopes_by_hash(state)?;
+    let mut remaining: Vec<UndoFace> = Vec::new();
+    let result = (|| -> Result<(), CmdError> {
+        if action == "activate" {
+            // chỉ tắt những face vẫn đang bật
+            let todo: Vec<&UndoFace> = faces.iter().filter(|u| active.contains_key(&u.face.hash_hex)).collect();
+            if !todo.is_empty() {
+                let keys: Vec<FaceKeyDto> = todo.iter().map(|u| u.face.clone()).collect();
+                let report = super::activation::deactivate_quiet(state, &keys, false)?;
+                let bad = hashes_where(&report, |o| matches!(o, FileOutcomeDto::Deactivated | FileOutcomeDto::AlreadyInactive));
+                remaining.extend(todo.into_iter().filter(|u| bad.contains(&u.face.hash_hex)).cloned());
+            }
+        } else {
+            // chỉ bật lại những face hiện đang tắt (người dùng đã tự bật thì thôi)
+            for scope in ["session", "persistent"] {
+                let todo: Vec<&UndoFace> = faces.iter().filter(|u| !active.contains_key(&u.face.hash_hex) && (u.scope == scope || (scope == "session" && u.scope.is_empty()))).collect();
+                if todo.is_empty() {
+                    continue;
+                }
+                let keys: Vec<FaceKeyDto> = todo.iter().map(|u| u.face.clone()).collect();
                 let sc = if scope == "persistent" { ScopeDto::Persistent } else { ScopeDto::Session };
-                super::activation::activate(state, &keys, Some(sc), false, &mut |_| {})?;
+                let report = super::activation::activate(state, &keys, Some(sc), false, &mut |_| {})?;
+                let bad = hashes_where(&report, |o| matches!(o, FileOutcomeDto::Activated | FileOutcomeDto::AlreadyActive | FileOutcomeDto::AlreadyAvailable { .. }));
+                remaining.extend(todo.into_iter().filter(|u| bad.contains(&u.face.hash_hex)).cloned());
             }
         }
-    }
-    state.with_store(|s| {
-        s.conn().execute("UPDATE u.ai_log SET undone_at = ?2 WHERE id = ?1", rusqlite::params![log_id, now()]).map_err(fontatlas_store::StoreError::from)?;
         Ok(())
-    })?;
-    list_log(state, 0, 1000)?.entries.into_iter().find(|e| e.id == log_id).ok_or_else(|| CmdError::not_found("ai_log"))
+    })();
+    if let Err(e) = result {
+        release(&faces);
+        return Err(e);
+    }
+    if !remaining.is_empty() {
+        release(&remaining);
+        return Err(CmdError::new("undo_partial", "một số font chưa hoàn tác được"));
+    }
+    get_entry(state, log_id)
+}
+
+fn row_to_entry(r: &rusqlite::Row<'_>) -> rusqlite::Result<AiLogEntryDto> {
+    let action: String = r.get(3)?;
+    let undone: Option<i64> = r.get(8)?;
+    let undo: String = r.get(9)?;
+    let codes: String = r.get(10)?;
+    Ok(AiLogEntryDto {
+        id: r.get(0)?,
+        at: r.get(1)?,
+        app: r.get(2)?,
+        action: if action == "activate" { AiAction::Activate } else { AiAction::Deactivate },
+        requested: r.get::<_, i64>(4)? as u32,
+        done: r.get::<_, i64>(5)? as u32,
+        skipped: r.get::<_, i64>(6)? as u32,
+        failed: r.get::<_, i64>(7)? as u32,
+        skip_codes: codes.split(',').filter(|c| !c.is_empty()).map(String::from).collect(),
+        undone: undone.is_some(),
+        can_undo: undone.is_none() && undo != "[]",
+    })
+}
+
+const LOG_COLS: &str = "id, ts, app, action, requested, done, skipped, failed, undone_at, undo, codes";
+
+fn get_entry(state: &AppState, id: i64) -> Result<AiLogEntryDto, CmdError> {
+    state.with_store(|s| s.conn().query_row(&format!("SELECT {LOG_COLS} FROM u.ai_log WHERE id = ?1"), [id], row_to_entry).map_err(|_| CmdError::not_found("ai_log")))
 }
 
 pub fn list_log(state: &AppState, offset: u32, limit: u32) -> Result<AiLogPageDto, CmdError> {
@@ -315,37 +448,34 @@ pub fn list_log(state: &AppState, offset: u32, limit: u32) -> Result<AiLogPageDt
         let total: i64 = s.conn().query_row("SELECT COUNT(*) FROM u.ai_log", [], |r| r.get(0)).map_err(fontatlas_store::StoreError::from)?;
         let mut st = s
             .conn()
-            .prepare("SELECT id, ts, app, action, requested, done, skipped, failed, undone_at, undo, codes FROM u.ai_log ORDER BY id DESC LIMIT ?1 OFFSET ?2")
+            .prepare(&format!("SELECT {LOG_COLS} FROM u.ai_log ORDER BY id DESC LIMIT ?1 OFFSET ?2"))
             .map_err(fontatlas_store::StoreError::from)?;
-        let rows = st
-            .query_map([i64::from(limit.min(1000)), i64::from(offset)], |r| {
-                let action: String = r.get(3)?;
-                let undone: Option<i64> = r.get(8)?;
-                let undo: String = r.get(9)?;
-                let codes: String = r.get(10)?;
-                Ok(AiLogEntryDto {
-                    id: r.get(0)?,
-                    at: r.get(1)?,
-                    app: r.get(2)?,
-                    action: if action == "activate" { AiAction::Activate } else { AiAction::Deactivate },
-                    requested: r.get::<_, i64>(4)? as u32,
-                    done: r.get::<_, i64>(5)? as u32,
-                    skipped: r.get::<_, i64>(6)? as u32,
-                    failed: r.get::<_, i64>(7)? as u32,
-                    skip_codes: codes.split(',').filter(|c| !c.is_empty()).map(String::from).collect(),
-                    undone: undone.is_some(),
-                    can_undo: undone.is_none() && undo != "[]",
-                })
-            })
-            .map_err(fontatlas_store::StoreError::from)?;
+        let rows = st.query_map([i64::from(limit.min(1000)), i64::from(offset)], row_to_entry).map_err(fontatlas_store::StoreError::from)?;
         let entries = rows.collect::<rusqlite::Result<Vec<_>>>().map_err(fontatlas_store::StoreError::from)?;
         Ok(AiLogPageDto { total: total as u32, entries })
     })
 }
 
+/// Xoá nhật ký, nhưng giữ các dòng thật trong 1 giờ qua: chúng là bộ đếm hạn mức (xoá để "mở khoá" hạn mức là lỗ hổng).
 pub fn clear_log(state: &AppState) -> Result<(), CmdError> {
+    let _gate = gate();
     state.with_store(|s| {
-        s.conn().execute("DELETE FROM u.ai_log", []).map_err(fontatlas_store::StoreError::from)?;
+        s.conn()
+            .execute("DELETE FROM u.ai_log WHERE ts <= ?1 OR codes LIKE 'rate_limited%'", [now() - 3600])
+            .map_err(fontatlas_store::StoreError::from)?;
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adobe_managed_is_a_skip_not_a_failure() {
+        let o = FileOutcomeDto::Failed { code: "managed_by_adobe".into(), message: String::new() };
+        assert_eq!(code_of(&o), Some(("managed_by_adobe", false)));
+        let o = FileOutcomeDto::Failed { code: "io".into(), message: String::new() };
+        assert_eq!(code_of(&o), Some(("failed", true)));
+    }
 }

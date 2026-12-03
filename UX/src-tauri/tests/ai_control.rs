@@ -54,6 +54,7 @@ fn ai_activates_logs_and_undoes_and_rate_limits() {
     assert_eq!((page.total, log.len()), (2, 2));
     assert_eq!(log[0].skip_codes, vec!["already_active".to_string()]);
     assert!(log[1].can_undo && !log[0].can_undo, "{log:?}");
+    assert_eq!((log[0].done, log[0].skipped), (0, 1));
 
     // Hoàn tác lần bật đầu → tắt; không hoàn tác hai lần
     ai_control::undo(&st, out.log_id).unwrap();
@@ -73,17 +74,109 @@ fn ai_activates_logs_and_undoes_and_rate_limits() {
     assert_eq!(ai_control::handle(&st, req(AiAction::Activate, many)).unwrap_err().code, "invalid_arg");
     assert_eq!(ai_control::handle(&st, req(AiAction::Activate, vec![])).unwrap_err().code, "invalid_arg");
 
-    // trần mỗi giờ: dòng nhật ký giả 199 face → lần tiếp theo (2 face) bị chặn, 1 face còn được
+    // trần mỗi giờ: dòng nhật ký giả 197 face đã xét → lần sau (8 face) bị chặn; bị chặn không cộng vào hạn mức
+    let used: i64 = st.with_store(|s| Ok(s.conn().query_row("SELECT COALESCE(SUM(done + skipped + failed), 0) FROM u.ai_log", [], |r| r.get(0)).unwrap())).unwrap();
+    let fill = 197 - used; // còn đúng 3 chỗ
     st.with_store(|s| {
-        s.conn().execute("INSERT INTO u.ai_log (ts, app, action, requested, done, skipped, failed) VALUES (strftime('%s','now'), 'x', 'activate', 197, 0, 0, 0)", []).unwrap();
+        s.conn().execute("INSERT INTO u.ai_log (ts, app, action, requested, done, skipped, failed) VALUES (strftime('%s','now'), 'x', 'activate', ?1, ?1, 0, 0)", [fill]).unwrap();
         Ok(())
     })
     .unwrap();
-    let used: i64 = st.with_store(|s| Ok(s.conn().query_row("SELECT SUM(requested) FROM u.ai_log", [], |r| r.get(0)).unwrap())).unwrap();
-    assert!(used >= 197);
-    let more = ai_control::handle(&st, req(AiAction::Deactivate, vec![key.clone(), FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: 1 }, FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: 2 }, FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: 3 }, FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: 4 }, FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: 5 }, FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: 6 }, FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: 7 }])).unwrap();
-    assert!(more.skipped.iter().all(|i| i.code == "rate_limited") && more.done.is_empty(), "{more:?}");
+    let eight: Vec<FaceKeyDto> = (0..8).map(|i| FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: i }).collect();
+    let rows_before = ai_control::list_log(&st, 0, 1000).unwrap().total;
+    for _ in 0..5 {
+        let more = ai_control::handle(&st, req(AiAction::Deactivate, eight.clone())).unwrap();
+        assert!(more.skipped.iter().all(|i| i.code == "rate_limited") && more.done.is_empty(), "{more:?}");
+    }
     assert_eq!(active(&st), 1, "bị chặn thì không đổi gì");
+    let page = ai_control::list_log(&st, 0, 1000).unwrap();
+    assert_eq!(page.total, rows_before + 1, "năm lần bị từ chối gộp thành một dòng");
+    // hạn mức không bị lần từ chối ăn thêm: còn 3 chỗ (200-197), một face vẫn làm được
+    let one = ai_control::handle(&st, req(AiAction::Deactivate, vec![key.clone()])).unwrap();
+    assert_eq!(one.done.len(), 1, "{one:?}");
+
+    // xoá nhật ký không "mở khoá" hạn mức: dòng thật trong 1 giờ vẫn còn
+    ai_control::clear_log(&st).unwrap();
+    let again = ai_control::handle(&st, req(AiAction::Deactivate, eight)).unwrap();
+    assert!(again.skipped.iter().all(|i| i.code == "rate_limited"), "{again:?}");
+}
+
+#[test]
+fn parallel_calls_cannot_exceed_the_hourly_limit() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (st, key) = setup(tmp.path());
+    let mk = |from: u32| -> Vec<FaceKeyDto> { (from..from + 50).map(|i| FaceKeyDto { hash_hex: key.hash_hex.clone(), face_index: i }).collect() };
+    let hs: Vec<_> = (0..8u32)
+        .map(|n| {
+            let st = st.clone();
+            let faces = mk(n * 50);
+            std::thread::spawn(move || ai_control::handle(&st, req(AiAction::Activate, faces)).unwrap())
+        })
+        .collect();
+    let outs: Vec<_> = hs.into_iter().map(|h| h.join().unwrap()).collect();
+    let examined: usize = outs.iter().filter(|o| !o.skipped.iter().any(|i| i.code == "rate_limited")).map(|_| 50).sum();
+    assert!(examined <= 200, "{examined} face được xét song song, vượt 200");
+    assert!(outs.iter().any(|o| o.skipped.iter().any(|i| i.code == "rate_limited")), "một số lệnh phải bị chặn");
+}
+
+#[test]
+fn undo_claims_atomically_and_leaves_what_the_user_changed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (st, key) = setup(tmp.path());
+    let on = ai_control::handle(&st, req(AiAction::Activate, vec![key.clone()])).unwrap();
+    // người dùng tự tắt rồi bật lại ở phạm vi khác sau lệnh của AI → hoàn tác vẫn chạy, không lỗi, và không báo sai
+    let first = ai_control::undo(&st, on.log_id).unwrap();
+    assert!(first.undone);
+    assert_eq!(ai_control::undo(&st, on.log_id).unwrap_err().code, "already_undone");
+    assert_eq!(ai_control::undo(&st, 9999).unwrap_err().code, "not_found");
+    // đọc theo id: dòng cũ vẫn hoàn tác được dù đã có > 1000 dòng mới hơn
+    st.with_store(|s| {
+        let c = s.conn();
+        for _ in 0..1100 {
+            c.execute("INSERT INTO u.ai_log (ts, app, action, requested, done, skipped, failed) VALUES (strftime('%s','now'), 'x', 'activate', 0, 0, 0, 0)", []).unwrap();
+        }
+        Ok(())
+    })
+    .unwrap();
+    let on2 = ai_control::handle(&st, req(AiAction::Activate, vec![key.clone()])).unwrap();
+    st.with_store(|s| {
+        let c = s.conn();
+        for _ in 0..1100 {
+            c.execute("INSERT INTO u.ai_log (ts, app, action, requested, done, skipped, failed) VALUES (strftime('%s','now'), 'x', 'activate', 0, 0, 0, 0)", []).unwrap();
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert!(ai_control::undo(&st, on2.log_id).unwrap().undone);
+    assert_eq!(active(&st), 0);
+    // font đã tắt từ trước (người dùng tự làm) không bị bật lại/tắt lại sai: hoàn tác lệnh tắt khi font đang bật thì để nguyên
+    let on3 = ai_control::handle(&st, req(AiAction::Activate, vec![key.clone()])).unwrap();
+    let off = ai_control::handle(&st, req(AiAction::Deactivate, vec![key.clone()])).unwrap();
+    ai_control::handle(&st, req(AiAction::Activate, vec![key.clone()])).unwrap(); // người dùng/AI bật lại
+    assert!(ai_control::undo(&st, off.log_id).unwrap().undone);
+    assert_eq!(active(&st), 1);
+    let _ = on3;
+}
+
+#[test]
+fn open_only_is_enforced_inside_the_app_and_hash_case_is_normalised() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (st, key) = setup(tmp.path());
+    // hash viết hoa vẫn là cùng face
+    let upper = FaceKeyDto { hash_hex: key.hash_hex.to_uppercase(), face_index: 0 };
+    let out = ai_control::handle(&st, req(AiAction::Activate, vec![upper])).unwrap();
+    assert_eq!(out.done.len(), 1, "{out:?}");
+    ai_control::handle(&st, req(AiAction::Deactivate, vec![key.clone()])).unwrap();
+    // công tắc giấy phép mở bật + font không mở → app từ chối dù MCP đã cho qua
+    st.with_store(|s| {
+        s.set_setting("ai_mcp_open_only", "1").unwrap();
+        s.conn().execute("UPDATE faces SET license_class = 'other'", []).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let out = ai_control::handle(&st, req(AiAction::Activate, vec![key])).unwrap();
+    assert!(out.done.is_empty() && out.skipped[0].code == "not_available", "{out:?}");
+    assert_eq!(active(&st), 0);
 }
 
 #[test]
@@ -102,8 +195,9 @@ fn switch_off_blocks_everything_and_old_log_is_pruned() {
     .unwrap();
     assert!(ai_control::list_log(&st, 0, 10).unwrap().entries.is_empty(), "nhật ký quá 30 ngày bị xoá");
     ai_control::handle(&st, req(AiAction::Activate, vec![key])).unwrap();
+    // xoá nhật ký giữ dòng thật trong 1 giờ (bộ đếm hạn mức)
     ai_control::clear_log(&st).unwrap();
-    assert!(ai_control::list_log(&st, 0, 10).unwrap().entries.is_empty());
+    assert_eq!(ai_control::list_log(&st, 0, 10).unwrap().entries.len(), 1);
 }
 
 #[test]
@@ -138,4 +232,21 @@ fn socket_roundtrip_is_owner_only_and_stale_sockets_are_replaced() {
     let st3 = AppState::new(AppDirs::under(other.path()), Box::new(ActivationService::new(FakeEngine::new())));
     assert!(app_lib::services::ai_socket::start(st3, |_| {}).is_none());
     assert_eq!(std::fs::read(other.path().join("mcp.sock")).unwrap(), b"x");
+}
+
+#[test]
+fn a_long_data_dir_falls_back_to_a_private_short_socket_path() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::Builder::new().prefix("s").tempdir_in("/tmp").unwrap();
+    let long = tmp.path().join("a".repeat(60)).join("b".repeat(40));
+    std::fs::create_dir_all(&long).unwrap();
+    let (st, key) = setup(&long);
+    let path = app_lib::services::ai_socket::socket_path(&st.dirs.data);
+    assert!(path.to_string_lossy().starts_with("/tmp/fontatlas-") && path.as_os_str().len() < 100, "{path:?}");
+    let p = app_lib::services::ai_socket::start(st.clone(), |_| {}).expect("dự phòng mở được");
+    assert_eq!(std::fs::metadata(p.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
+    let out = app_lib::services::ai_socket::send(&st.dirs.data, req(AiAction::Activate, vec![key])).unwrap();
+    assert_eq!(out.done.len(), 1);
+    app_lib::services::ai_socket::stop(&st.dirs.data);
+    assert!(!path.exists());
 }
