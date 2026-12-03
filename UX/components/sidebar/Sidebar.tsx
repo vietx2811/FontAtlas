@@ -18,6 +18,7 @@ import { TaskTray } from './TaskTray';
 import { NestedSourceDialog, type Nesting } from './NestedSourceDialog';
 import { CloudAsk } from './CloudAsk';
 import { NavItem } from './NavItem';
+import { openPairing } from '../desk/openPairing';
 import { t, tn } from '../../i18n';
 import { NavSection } from './NavSection';
 import { Icon } from './icons';
@@ -110,6 +111,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const [cols, setCols] = useState<CollectionDto[]>([]);
   const [tags, setTags] = useState<TagDto[]>([]);
   const [cases, setCases] = useState<CaseSummaryDto[]>([]);
+  const studioOpen = useUiStore(s => s.studio || s.desk !== null);
   const [counts, setCounts] = useState<Counts>({ all: null, star: null, dups: null });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [nested, setNested] = useState<Nested | null>(null);
@@ -234,10 +236,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   /** Bấm Case: mở trong Pairing Desk ở Combo chính (không có Combo chính thì Combo đầu). */
   const openCaseInDesk = async (id: number) => {
     try {
-      const c = await api.openCase(id);
-      const combo = c.combos.find(x => x.isMain) ?? c.combos[0];
-      if (!combo) { setNotice({ text: t('side.caseEmpty') }); return; }
-      useUiStore.getState().openDesk({ caseId: c.id, comboId: combo.id, role: combo.slots[0]?.role ?? 'display', trial: null });
+      await openPairing(api, id);
     } catch (e) { warn(e); }
   };
   const createCollection = async (name: string) => {
@@ -412,6 +411,8 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
                   onClick={e => { const el = e.currentTarget; openCtx('collection', c.id, c.name)({ x: 0, y: 0, keyboard: true, el }); }}><Icon name="more" size={14} /></button></Tooltip>} />)}
         </NavSection>
 
+        <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
+          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }} />
         {cases.length > 0 && (
           <NavSection title={t('side.cases')} tip={t('side.cases.tip')} open={open.case} onToggle={() => toggleSection('case')}>
             {cases.map(c => (

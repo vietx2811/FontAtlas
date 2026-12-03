@@ -7,6 +7,7 @@ import type { ComboDto, ComboRoleDto } from '../../bindings';
 import { t } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
 import { FaceTitle } from '../ui/FaceTitle';
+import { useUiStore } from '../../store/ui';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { SUGGESTED_ROLES, presetKey, roleGloss, roleLabel } from './deskRoles';
@@ -35,6 +36,7 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
   api: Api; combo: ComboDto; /** Vai hiển thị theo thứ tự (gồm vai chỉ có ở giao diện khi Combo chưa lưu vai nào). */ roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** false khi đang chọn Combo (không vai nào được tô chọn). */ selected?: boolean; /** Vai đã ghim giữ font khi gợi ý combo + bật/tắt ghim (chỉ vai đã có font mới ghim được). */ pinned?: readonly string[]; onTogglePin?(r: ComboRoleDto): void;
   onSelect(r: ComboRoleDto): void; onCombo(c: ComboDto, selectRole?: ComboRoleDto): void; onRenamed(from: ComboRoleDto, to: ComboRoleDto): void;
 }): React.JSX.Element {
+  const sample = useUiStore(st => st.sample);
   useNameClashes();
   const drag = useFaceDragStore(d => d.drag);
   const [adding, setAdding] = useState(false);
@@ -152,7 +154,7 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
                     ? <Tooltip label={gloss}><span className="fa-desk-role-name" data-term={`role.${presetKey(r)}`}>{roleLabel(r)}</span></Tooltip>
                     : <span className="fa-desk-role-name fa-desk-role-custom">{r}</span>}
                   {s
-                    ? <><FaceTitle api={api} face={s.row} className="fa-desk-role-font">{nameOf(s.row)}</FaceTitle><ClashNote faceId={s.row.faceId} inline face={{ hashHex: s.row.hashHex, faceIndex: s.row.faceIndex }} /></>
+                    ? <><span className="fa-desk-role-font">{nameOf(s.row)}</span><FaceTitle api={api} face={s.row} className="fa-desk-role-prev" data-testid="role-preview-line">{sample || nameOf(s.row)}</FaceTitle><ClashNote faceId={s.row.faceId} inline face={{ hashHex: s.row.hashHex, faceIndex: s.row.faceIndex }} /></>
                     : <span className="fa-desk-role-empty">{t('desk.roleEmpty')}</span>}
                   {s?.missing && <NoteMark inline text={t('desk.missing')} />}
                 </button>}

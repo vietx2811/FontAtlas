@@ -3,6 +3,7 @@ import type { FaceRow } from '../../features/library-grid/types';
 import { t } from '../../i18n';
 import { beginFaceDrag } from '../../store/faceDrag';
 import { faceLabel } from '../../store/nameClash';
+import { useUiStore } from '../../store/ui';
 import { ClashNote } from '../ui/ClashNote';
 import { FaceTitle } from '../ui/FaceTitle';
 import { NoteMark } from '../ui/noteMark';
@@ -15,6 +16,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
   api: Api; item: PickItem; selected: boolean; source: PickSource; viOnly: boolean; inUse: boolean; pinned: boolean; roleName: string; ticked: boolean; onTick(): void;
   onHover(): void; onPick(): void; onPlace(): void; onPin(): void; onAdd(): void;
 }): React.JSX.Element {
+  const sample = useUiStore(s => s.sample);
   const c = item; const unavailable = c.row.missing;
   const weakVi = !!c.viMissing && viOnly && c.fit === 'weak' && source === 'pair'; // nhãn Yếu có tooltip lý do thay cho dấu "!"
   return (
@@ -24,7 +26,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
         <button type="button" role="checkbox" aria-checked={ticked} className="fa-desk-cand-tick" data-testid="desk-cand-tick" aria-label={ticked ? t('tray.untick') : t('tray.tick')}
           onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onTick(); }} onDoubleClick={e => e.stopPropagation()}>{ticked && <Icon name="check" size={12} />}</button>
       </Tooltip>
-      <FaceTitle api={api} face={c.row} className="fa-desk-cand-name">{faceLabel(c.row)}</FaceTitle><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
+      <span className="fa-desk-cand-name">{faceLabel(c.row)}</span><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
       {inUse && <span className="fa-desk-cand-sum" data-testid="cand-inuse">{t('pick.inUse')}</span>}
       {unavailable && <NoteMark inline text={t('pick.unavailable')} />}
       {(c.viMissing || (c.row.supportsVi === false && c.row.viMissing > 0)) && !weakVi && <NoteMark inline kind="warn" testId="cand-vi-note" text={t('pick.viMissing.note')} />}
@@ -36,6 +38,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
             : <span data-testid="cand-fit" data-fit={c.fit}>{t(`pick.fit.${c.fit}` as 'pick.fit.good')}</span>)}
           {c.gate && c.gate !== 'safe' && <span data-testid="cand-gate">{t(`pick.gate.${c.gate}` as 'pick.gate.controlled')}</span>}
         </span>)}
+      <FaceTitle api={api} face={c.row} className="fa-desk-cand-prev" data-testid="cand-preview">{sample || faceLabel(c.row)}</FaceTitle>
       {c.summary && <Tooltip label={c.summary}><span className="fa-desk-cand-why" data-testid="cand-why">{c.summary}</span></Tooltip>}
       <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
         <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}
