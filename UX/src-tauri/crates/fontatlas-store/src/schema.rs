@@ -843,7 +843,8 @@ CREATE TABLE ai_log (
   skipped   INTEGER NOT NULL,
   failed    INTEGER NOT NULL,
   undo      TEXT NOT NULL DEFAULT '[]',
-  undone_at INTEGER
+  undone_at INTEGER,
+  codes     TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX ai_log_ts ON ai_log(ts);
 "#;

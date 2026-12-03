@@ -151,7 +151,7 @@ pub fn run() {
                 use tauri::Emitter;
                 let h = app.handle().clone();
                 crate::services::ai_socket::start(state.clone(), move |o| {
-                    let _ = h.emit("ai-activation", o);
+                    let _ = h.emit("ai-activation", crate::services::ai_control::AiEventDto::from(o));
                 });
             }
             crate::services::boot::start(state);

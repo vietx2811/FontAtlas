@@ -78,20 +78,53 @@ struct UndoFace {
     scope: String,
 }
 
+/// Sự kiện `ai-activation` cho giao diện (toast "Claude vừa bật 3 font"): chỉ số lượng, không khoá font.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AiEventDto {
+    #[ts(type = "number")]
+    pub log_id: i64,
+    pub app: String,
+    pub action: AiAction,
+    pub done: u32,
+    pub skipped: u32,
+    pub failed: u32,
+    #[ts(type = "number")]
+    pub undo_until: i64,
+}
+
+impl From<&AiOutcome> for AiEventDto {
+    fn from(o: &AiOutcome) -> Self {
+        AiEventDto { log_id: o.log_id, app: o.app.clone(), action: o.action, done: o.done.len() as u32, skipped: o.skipped.len() as u32, failed: o.failed.len() as u32, undo_until: o.undo_until }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AiLogPageDto {
+    pub total: u32,
+    pub entries: Vec<AiLogEntryDto>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct AiLogEntryDto {
     #[ts(type = "number")]
     pub id: i64,
+    /// Epoch giây.
     #[ts(type = "number")]
-    pub ts: i64,
+    pub at: i64,
     pub app: String,
     pub action: AiAction,
     pub requested: u32,
     pub done: u32,
     pub skipped: u32,
     pub failed: u32,
+    /// Mã bỏ qua/lỗi (có thể lặp): giao diện hiện lý do; không tên font, không đường dẫn.
+    pub skip_codes: Vec<String>,
     pub undone: bool,
     /// Còn hoàn tác được (chưa hoàn tác, có việc để đảo).
     pub can_undo: bool,
@@ -162,13 +195,14 @@ fn all_refused(req: &AiRequest, code: &str) -> Vec<AiItem> {
     req.faces.iter().map(|f| AiItem { face: f.clone(), code: code.to_string() }).collect()
 }
 
-fn write_log(state: &AppState, req: &AiRequest, done: usize, skipped: usize, failed: usize, undo: &[UndoFace]) -> Result<i64, CmdError> {
+fn write_log(state: &AppState, req: &AiRequest, done: usize, skipped: usize, failed: usize, codes: &[&str], undo: &[UndoFace]) -> Result<i64, CmdError> {
     let undo = serde_json::to_string(undo).unwrap_or_else(|_| "[]".into());
+    let codes = codes.join(",");
     state.with_store(|s| {
         s.conn()
             .execute(
-                "INSERT INTO u.ai_log (ts, app, action, requested, done, skipped, failed, undo) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                rusqlite::params![now(), req.app, req.action.as_str(), req.faces.len() as i64, done as i64, skipped as i64, failed as i64, undo],
+                "INSERT INTO u.ai_log (ts, app, action, requested, done, skipped, failed, undo, codes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                rusqlite::params![now(), req.app, req.action.as_str(), req.faces.len() as i64, done as i64, skipped as i64, failed as i64, undo, codes],
             )
             .map_err(fontatlas_store::StoreError::from)?;
         Ok(s.conn().last_insert_rowid())
@@ -190,7 +224,7 @@ pub fn handle(state: &Arc<AppState>, mut req: AiRequest) -> Result<AiOutcome, Cm
     let undo_until = now() + UNDO_WINDOW_SECS;
     if used_last_hour(state)? + req.faces.len() as i64 > MAX_PER_HOUR {
         let skipped = all_refused(&req, "rate_limited");
-        let log_id = write_log(state, &req, 0, skipped.len(), 0, &[])?;
+        let log_id = write_log(state, &req, 0, skipped.len(), 0, &vec!["rate_limited"; skipped.len()], &[])?;
         return Ok(AiOutcome { log_id, action: req.action, app: req.app, done: vec![], skipped, failed: vec![], undo_until });
     }
 
@@ -238,7 +272,8 @@ pub fn handle(state: &Arc<AppState>, mut req: AiRequest) -> Result<AiOutcome, Cm
             skipped.push(AiItem { face: f.clone(), code: "file_missing".into() });
         }
     }
-    let log_id = write_log(state, &req, done.len(), skipped.len(), failed.len(), &undo)?;
+    let codes: Vec<&str> = skipped.iter().chain(failed.iter()).map(|i| i.code.as_str()).collect();
+    let log_id = write_log(state, &req, done.len(), skipped.len(), failed.len(), &codes, &undo)?;
     Ok(AiOutcome { log_id, action: req.action, app: req.app, done, skipped, failed, undo_until })
 }
 
@@ -271,36 +306,40 @@ pub fn undo(state: &Arc<AppState>, log_id: i64) -> Result<AiLogEntryDto, CmdErro
         s.conn().execute("UPDATE u.ai_log SET undone_at = ?2 WHERE id = ?1", rusqlite::params![log_id, now()]).map_err(fontatlas_store::StoreError::from)?;
         Ok(())
     })?;
-    list_log(state, 0, 1000)?.into_iter().find(|e| e.id == log_id).ok_or_else(|| CmdError::not_found("ai_log"))
+    list_log(state, 0, 1000)?.entries.into_iter().find(|e| e.id == log_id).ok_or_else(|| CmdError::not_found("ai_log"))
 }
 
-pub fn list_log(state: &AppState, offset: u32, limit: u32) -> Result<Vec<AiLogEntryDto>, CmdError> {
+pub fn list_log(state: &AppState, offset: u32, limit: u32) -> Result<AiLogPageDto, CmdError> {
     prune(state);
     state.with_store(|s| {
+        let total: i64 = s.conn().query_row("SELECT COUNT(*) FROM u.ai_log", [], |r| r.get(0)).map_err(fontatlas_store::StoreError::from)?;
         let mut st = s
             .conn()
-            .prepare("SELECT id, ts, app, action, requested, done, skipped, failed, undone_at, undo FROM u.ai_log ORDER BY id DESC LIMIT ?1 OFFSET ?2")
+            .prepare("SELECT id, ts, app, action, requested, done, skipped, failed, undone_at, undo, codes FROM u.ai_log ORDER BY id DESC LIMIT ?1 OFFSET ?2")
             .map_err(fontatlas_store::StoreError::from)?;
         let rows = st
             .query_map([i64::from(limit.min(1000)), i64::from(offset)], |r| {
                 let action: String = r.get(3)?;
                 let undone: Option<i64> = r.get(8)?;
                 let undo: String = r.get(9)?;
+                let codes: String = r.get(10)?;
                 Ok(AiLogEntryDto {
                     id: r.get(0)?,
-                    ts: r.get(1)?,
+                    at: r.get(1)?,
                     app: r.get(2)?,
                     action: if action == "activate" { AiAction::Activate } else { AiAction::Deactivate },
                     requested: r.get::<_, i64>(4)? as u32,
                     done: r.get::<_, i64>(5)? as u32,
                     skipped: r.get::<_, i64>(6)? as u32,
                     failed: r.get::<_, i64>(7)? as u32,
+                    skip_codes: codes.split(',').filter(|c| !c.is_empty()).map(String::from).collect(),
                     undone: undone.is_some(),
                     can_undo: undone.is_none() && undo != "[]",
                 })
             })
             .map_err(fontatlas_store::StoreError::from)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>().map_err(fontatlas_store::StoreError::from)?)
+        let entries = rows.collect::<rusqlite::Result<Vec<_>>>().map_err(fontatlas_store::StoreError::from)?;
+        Ok(AiLogPageDto { total: total as u32, entries })
     })
 }
 

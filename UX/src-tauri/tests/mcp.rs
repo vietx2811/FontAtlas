@@ -810,7 +810,7 @@ fn m2_ai_turns_fonts_on_and_off_through_the_running_app_only() {
     assert_eq!(m.ok("activate_fonts", json!({ "refs": [a] }))["skipped"][0]["code"], "already_active");
     assert_eq!(m.ok("deactivate_fonts", json!({ "refs": [a] }))["done"], 1);
     assert_eq!(m.ok("list_active_fonts", json!({}))["total"].as_u64().unwrap(), was_active);
-    assert_eq!(ai_control::list_log(&st, 0, 10).unwrap().len(), 3);
+    assert_eq!(ai_control::list_log(&st, 0, 10).unwrap().total, 3);
 
     // công tắc tắt trong app → mã riêng
     ai_control::set_enabled(&st, false).unwrap();

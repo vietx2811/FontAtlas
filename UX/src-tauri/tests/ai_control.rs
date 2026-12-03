@@ -49,8 +49,10 @@ fn ai_activates_logs_and_undoes_and_rate_limits() {
     assert_eq!(again.skipped[0].code, "already_active");
 
     // nhật ký: hai dòng, chỉ số lượng
-    let log = ai_control::list_log(&st, 0, 10).unwrap();
-    assert_eq!(log.len(), 2);
+    let page = ai_control::list_log(&st, 0, 10).unwrap();
+    let log = page.entries;
+    assert_eq!((page.total, log.len()), (2, 2));
+    assert_eq!(log[0].skip_codes, vec!["already_active".to_string()]);
     assert!(log[1].can_undo && !log[0].can_undo, "{log:?}");
 
     // Hoàn tác lần bật đầu → tắt; không hoàn tác hai lần
@@ -98,10 +100,10 @@ fn switch_off_blocks_everything_and_old_log_is_pruned() {
         Ok(())
     })
     .unwrap();
-    assert!(ai_control::list_log(&st, 0, 10).unwrap().is_empty(), "nhật ký quá 30 ngày bị xoá");
+    assert!(ai_control::list_log(&st, 0, 10).unwrap().entries.is_empty(), "nhật ký quá 30 ngày bị xoá");
     ai_control::handle(&st, req(AiAction::Activate, vec![key])).unwrap();
     ai_control::clear_log(&st).unwrap();
-    assert!(ai_control::list_log(&st, 0, 10).unwrap().is_empty());
+    assert!(ai_control::list_log(&st, 0, 10).unwrap().entries.is_empty());
 }
 
 #[test]

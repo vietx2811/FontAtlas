@@ -26,6 +26,10 @@ aiMcpCases: boolean,
  */
 aiMcpOpenOnly: boolean, 
 /**
+ * AI được bật/tắt font qua MCP (mặc định BẬT; khoá `ai_mcp_activate`).
+ */
+aiMcpActivate: boolean, 
+/**
  * "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
  */
 onlineSourcesEnabled: boolean, 

@@ -1,4 +1,5 @@
 {
+  "aiMcpActivate": true,
   "aiMcpCases": false,
   "aiMcpOpenOnly": false,
   "aiMcpRead": true,

@@ -12,6 +12,8 @@ import type { AiActionDto } from './AiActionDto';
 import type { AiAppIdDto } from './AiAppIdDto';
 import type { AiAppStatusDto } from './AiAppStatusDto';
 import type { AiApplyDto } from './AiApplyDto';
+import type { AiLogEntryDto } from './AiLogEntryDto';
+import type { AiLogPageDto } from './AiLogPageDto';
 import type { AiPreviewDto } from './AiPreviewDto';
 import type { AutoLogDto } from './AutoLogDto';
 import type { AutoStatusDto } from './AutoStatusDto';
@@ -160,7 +162,6 @@ import type { TaskEvent } from './TaskEvent';
 import type { TaskListDto } from './TaskListDto';
 import type { UiStateDto } from './UiStateDto';
 import type { VfPolicyDto } from './VfPolicyDto';
-import type { ai_control::AiLogEntryDto } from './ai_control::AiLogEntryDto';
 
 /** Tên lệnh snake_case; khoá đối số camelCase; `Channel` nhận sự kiện đẩy. */
 export interface TauriCommandMap {
@@ -366,9 +367,9 @@ export interface TauriCommandMap {
   deactivate_family: { args: { key: FamilyKeyDto }; result: FamilyActivationDto };
   get_ai_activate: { args: Record<string, never>; result: boolean };
   set_ai_activate: { args: { on: boolean }; result: null };
-  list_ai_log: { args: { offset: number; limit: number }; result: ai_control::AiLogEntryDto[] };
+  list_ai_log: { args: { offset: number; limit: number }; result: AiLogPageDto };
   clear_ai_log: { args: Record<string, never>; result: null };
-  undo_ai_activation: { args: { logId: number }; result: ai_control::AiLogEntryDto };
+  undo_ai_activation: { args: { logId: number }; result: AiLogEntryDto };
   preview_family_style: { args: { key: FamilyKeyDto; styleIndex: number }; result: FamilyStylePreviewDto };
   gf_catalog_search: { args: { query: GfSearchDto }; result: GfSearchPageDto };
   gf_family_detail: { args: { family: string }; result: GfDetailDto };
