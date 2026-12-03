@@ -1711,10 +1711,10 @@
       const sBoth = await waitSet('aiMcpFiles', true);
       await log('ai-sf-warn-once', !!warn1 && !!warn2 && !warn3 && sCancel.aiMcpPaths === false && ackCancel !== '1' && sOn.aiMcpPaths === true && ackOn === '1' && sBoth.aiMcpFiles === true && aria(swP()) === 'true' && aria(swF()) === 'true', { warn1: !!warn1, warn2: !!warn2, warn3: !!warn3, afterCancel: sCancel.aiMcpPaths, ackCancel, ackOn, files: sBoth.aiMcpFiles });
 
-      // 4. Gửi ĐƯỜNG DẪN fixture: AI nhận đúng đường dẫn, nhật ký +1 (loại path).
+      // 4. Gửi ĐƯỜNG DẪN fixture (roboto.ttf có bản sao cùng nội dung C/roboto_copy.ttf: AI nhận một trong hai vị trí): AI nhận đúng đường dẫn, nhật ký +1 (loại path).
       const p1 = await sfReq({ mcp: 'get_font_path', app: 'QA AI', file: FIX });
       const l1 = await shareLog();
-      await log('ai-sf-path-send', p1.ok === true && typeof p1.path === 'string' && p1.path.endsWith('/A/roboto.ttf') && l1.length === 1 && l1[0].kind === 'path' && l1[0].app === 'QA AI', { p1, log: l1.map(x => [x.kind, x.app, x.bytes, x.licenseClass]) });
+      await log('ai-sf-path-send', p1.ok === true && typeof p1.path === 'string' && /\/(A\/roboto|C\/roboto_copy)\.ttf$/.test(p1.path) && l1.length === 1 && l1[0].kind === 'path' && l1[0].app === 'QA AI', { p1, log: l1.map(x => [x.kind, x.app, x.bytes, x.licenseClass]) });
 
       // 5. Gửi FILE fixture: nội dung nhận được đúng từng byte, nhật ký +1 (loại file, cỡ khớp). Bảng trong Cài đặt có hai dòng (mở lại bảng nếu không tự cập nhật).
       const f1 = await sfReq({ mcp: 'get_font_file', app: 'QA AI', file: FIX2 });
