@@ -230,7 +230,7 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "render_specimen",
-            description: "See a font: a PNG of your text (one line, at most 80 characters) set in that font, black on white. Use this to judge how a font looks; it needs no font file and no filesystem access. Text that does not fit is cut and reported as truncated. At most 60 per minute. Adobe fonts are not rendered.",
+            description: "See a font: a PNG of your text (one line, at most 80 characters) set in that font, black on white. Use this to judge how a font looks; it needs no font file and no filesystem access. Text that does not fit is cut and reported as truncated. At most 60 per minute. Adobe fonts are not rendered. FontAtlas must be open: every picture sent is logged for the user.",
             schema: object(json!({ "ref": font, "text": { "type": "string" }, "size": { "type": "integer", "enum": SPECIMEN_SIZES, "description": "Pixel size, default 96." } }), &["ref", "text"]),
             output: returns(&[("ref", "string"), ("width", "integer"), ("height", "integer"), ("truncated", "boolean"), ("text", "string")]),
         },
@@ -1470,7 +1470,7 @@ fn share_font(c: &Ctx, a: &Args, client: &str, kind: crate::services::ai_control
 const SPECIMEN_SIZES: [u32; 4] = [48, 64, 96, 128];
 const SPECIMEN_TEXT_MAX: usize = 80;
 /// Font lớn hơn (CJK) vẫn vẽ được: chỉ ảnh đi ra, file không.
-const SPECIMEN_FILE_MAX: u64 = 64 * 1024 * 1024;
+const SPECIMEN_FILE_MAX: u64 = 20 * 1024 * 1024;
 const SPECIMEN_PER_MINUTE: usize = 60;
 const SPECIMEN_MAX_PNG: usize = 1024 * 1024;
 
@@ -1489,7 +1489,8 @@ fn specimen_slot() -> Result<(), ToolError> {
     Ok(())
 }
 
-fn render_specimen(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+fn render_specimen(c: &Ctx, a: &Args, client: &str) -> Result<Value, ToolError> {
+    use crate::services::ai_control::{ShareKind, ShareRequest};
     if !c.r.share_previews {
         return Err(ToolError::new("font_preview_disabled"));
     }
@@ -1521,6 +1522,14 @@ fn render_specimen(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     if img.png.len() > SPECIMEN_MAX_PNG {
         return Err(ToolError::new("response_too_large"));
     }
+    // như đường dẫn / file: app kiểm công tắc + ghi nhật ký TRƯỚC khi gửi; không ghi được thì không gửi
+    let class = c.rows(std::slice::from_ref(&key))?.get(&(key.hash_hex.clone(), key.face_index)).map(|r| r.license_class.clone()).filter(|c| !c.is_empty()).unwrap_or_else(|| "unknown".to_string());
+    crate::services::ai_socket::record_share(&c.r.state.dirs.data, ShareRequest { kind: ShareKind::Specimen, app: client.to_string(), bytes: img.png.len() as u64, license_class: Some(class) }).map_err(|e| {
+        ToolError::new(match e.as_str() {
+            k @ ("app_not_running" | "app_busy" | "font_preview_disabled" | "rate_limited") => k,
+            _ => "internal",
+        })
+    })?;
     use base64::Engine as _;
     Ok(json!({
         "ref": super::out::ref_of(&key), "width": img.width, "height": img.height, "truncated": img.truncated, "text": img.text,
@@ -1541,7 +1550,7 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> R
         "get_fonts" => get_fonts(&c, &a),
         "get_font_path" => share_font(&c, &a, client, crate::services::ai_control::ShareKind::Path),
         "get_font_file" => share_font(&c, &a, client, crate::services::ai_control::ShareKind::File),
-        "render_specimen" => render_specimen(&c, &a),
+        "render_specimen" => render_specimen(&c, &a, client),
         "activate_fonts" => set_fonts(&c, &a, client, crate::services::ai_control::AiAction::Activate),
         "deactivate_fonts" => set_fonts(&c, &a, client, crate::services::ai_control::AiAction::Deactivate),
         "search_families" => search_families(&c, &a),

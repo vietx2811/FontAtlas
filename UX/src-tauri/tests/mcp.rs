@@ -1042,13 +1042,24 @@ fn disabled_share_errors_tell_the_user_how_to_turn_them_on() {
     }
 }
 
+fn app_with_socket(lib: &Lib) -> std::sync::Arc<AppState> {
+    let st = AppState::new(AppDirs::under(&lib.data), Box::new(NoActivation));
+    boot::run_boot(&st);
+    app_lib::services::ai_socket::start(st.clone(), |_| {}).expect("socket");
+    st
+}
+
 #[test]
-fn render_specimen_returns_a_png_and_can_be_switched_off() {
+fn render_specimen_returns_a_png_logs_it_and_can_be_switched_off() {
     use app_lib::services::ai_control;
     let lib = library_fixture();
     let mut m = Mcp::start(&lib.data, &lib.root);
     let a = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
-    let v = m.call("render_specimen", json!({ "ref": a, "text": "Hamburg 123" }));
+    // app không chạy → không ghi được nhật ký → không gửi ảnh
+    assert_eq!(m.error_code("render_specimen", json!({ "ref": a, "text": "Ag" })), "app_not_running");
+    let st = app_with_socket(&lib);
+    // ký tự zero-width không có trong font không làm hỏng ảnh
+    let v = m.call("render_specimen", json!({ "ref": a, "text": "Hamburg\u{200C}\u{FE0F} 123" }));
     let r = &v["result"];
     assert_ne!(r["isError"], json!(true), "{v}");
     let img = r["content"].as_array().unwrap().iter().find(|c| c["type"] == "image").expect("ảnh");
@@ -1056,13 +1067,53 @@ fn render_specimen_returns_a_png_and_can_be_switched_off() {
     let b64 = img["data"].as_str().unwrap();
     assert!(b64.starts_with("iVBOR") && b64.len() < 1_400_000);
     assert!(!r["structuredContent"].to_string().contains(lib.root.to_str().unwrap()));
+    let log = ai_control::list_share_log(&st, 10).unwrap();
+    assert_eq!(log.iter().map(|e| (e.kind.as_str(), e.app.as_str())).collect::<Vec<_>>(), [("specimen", "test")], "{log:?}");
+    assert!(log[0].bytes > 0);
     // thiếu ký tự: báo, không thay chữ
     assert_eq!(m.error_code("render_specimen", json!({ "ref": a, "text": "\u{4e00}\u{4e8c}" })), "missing_glyphs");
-    let long = "x".repeat(81);
-    let bad = m.call("render_specimen", json!({ "ref": a, "text": long }));
-    assert!(bad["error"]["data"]["code"] == "invalid_arg" || bad["result"]["structuredContent"]["code"] == "invalid_arg", "{bad}");
+    // quá 80 ký tự: lỗi giao thức invalid_params, mã invalid_arg
+    let bad = m.call("render_specimen", json!({ "ref": a, "text": "x".repeat(81) }));
+    assert_eq!(bad["error"]["data"]["code"], "invalid_arg", "{bad}");
+    // lượt thứ 61 trong một phút
+    for i in 0..59 {
+        let v = m.call("render_specimen", json!({ "ref": a, "text": "Ag" }));
+        if v["result"]["structuredContent"]["code"] == "rate_limited" {
+            assert!(i >= 57, "bị chặn quá sớm ở lượt {i}");
+        }
+    }
+    assert_eq!(m.error_code("render_specimen", json!({ "ref": a, "text": "Ag" })), "rate_limited");
     setting(&lib, ai_control::SETTING_PREVIEWS, "0");
-    assert_eq!(m.error_code("render_specimen", json!({ "ref": a, "text": "Ag" })), "font_preview_disabled");
+    let off = m.call("render_specimen", json!({ "ref": a, "text": "Ag" }));
+    assert_eq!(off["result"]["structuredContent"]["code"], "font_preview_disabled", "{off}");
+    let msg = off["result"]["structuredContent"]["message"].as_str().unwrap();
+    assert!(msg.contains("Let AI see type specimens") && msg.contains("Cho AI xem ảnh mẫu chữ"), "{msg}");
+}
+
+#[test]
+fn render_specimen_never_renders_adobe_fonts() {
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let a = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
+    let hash = a.strip_prefix("f_").unwrap().split_once('_').unwrap().0.to_string();
+    let st = app_with_socket(&lib);
+    let c = rusqlite::Connection::open(lib.data.join("library.db")).unwrap();
+    let (orig, src): (String, i64) = c.query_row("SELECT l.path, l.source_id FROM file_locations l JOIN files f USING(file_id) WHERE hex(f.hash) = upper(?1) LIMIT 1", [&hash], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let refused = |m: &mut Mcp| {
+        let v = m.call("render_specimen", json!({ "ref": a, "text": "Ag" }));
+        assert_eq!(v["result"]["structuredContent"]["code"], "adobe_managed", "{v}");
+        assert!(v["result"]["structuredContent"]["message"].as_str().unwrap().contains("never shared"), "{v}");
+        assert!(!v.to_string().contains("iVBOR") && !v.to_string().contains("CoreSync"), "{v}");
+    };
+    // đường dẫn kiểu Adobe CC (giả, không đụng CoreSync thật)
+    c.execute("UPDATE file_locations SET path = '/Users/x/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/x.otf' WHERE path = ?1", [&orig]).unwrap();
+    refused(&mut m);
+    c.execute("UPDATE file_locations SET path = ?1 WHERE path LIKE '%CoreSync%'", [&orig]).unwrap();
+    // nguồn Adobe Fonts
+    let u = rusqlite::Connection::open(lib.data.join("user.db")).unwrap();
+    u.execute("UPDATE sources SET kind = 'adobe_fonts' WHERE source_id = ?1", [src]).unwrap();
+    refused(&mut m);
+    assert!(app_lib::services::ai_control::list_share_log(&st, 10).unwrap().is_empty());
 }
 
 #[test]

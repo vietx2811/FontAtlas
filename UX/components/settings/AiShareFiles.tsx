@@ -70,8 +70,8 @@ export function AiShareFiles({ api, s, patch }: { api: Api; s: SettingsDto; patc
                 {rows.map((r, i) => (
                   <tr key={`${r.at}-${i}`} data-testid="ai-sf-row" data-kind={r.kind}>
                     <td>{when(r.at)}</td><td>{r.app}</td>
-                    <td>{t(r.kind === 'file' ? 'ai.sf.kind.file' : 'ai.sf.kind.path')}</td>
-                    <td>{r.kind === 'file' ? sizeText(r.bytes) : '—'}</td>
+                    <td>{t(r.kind === 'file' ? 'ai.sf.kind.file' : r.kind === 'specimen' ? 'ai.sf.kind.specimen' : 'ai.sf.kind.path')}</td>
+                    <td>{r.kind === 'path' ? '—' : sizeText(r.bytes)}</td>
                     <td>{r.licenseClass ?? '—'}</td>
                   </tr>
                 ))}
