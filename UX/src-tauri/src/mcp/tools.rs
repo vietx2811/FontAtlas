@@ -1345,27 +1345,24 @@ const LICENSE_NOTICE: &str = "Fonts may be copyrighted. Handing a font file to a
 /// Vị trí đọc được đầu tiên của font (bỏ vị trí thiếu). Font Adobe CC / Adobe Fonts: `adobe_managed`, không bao giờ trả.
 fn share_location(c: &Ctx, key: &FaceKeyDto) -> Result<String, ToolError> {
     let hash = blake3::Hash::from_hex(&key.hash_hex).map_err(|_| ToolError::unknown_ref())?;
-    // (đường dẫn, nguồn là Adobe Fonts?) — cờ nguồn lấy từ chính sổ nguồn, không dựa vào tên đường dẫn
-    let rows: Vec<(String, bool)> = c.r.state.with_store(|s| {
+    // (đường dẫn, nguồn là Adobe Fonts?, đã mất?) — lấy MỌI vị trí kể cả đã mất; lỗi đọc dòng = lỗi (fail closed, dòng đó có thể là Adobe)
+    let rows: Vec<(String, bool, bool)> = c.r.state.with_store(|s| {
         let mut st = s
             .conn()
             .prepare(
-                "SELECT l.path, COALESCE(src.kind = 'adobe_fonts', 0) FROM file_locations l JOIN files f ON f.file_id = l.file_id \
-                 LEFT JOIN u.sources src ON src.source_id = l.source_id WHERE f.hash = ?1 AND l.missing = 0 ORDER BY l.last_seen_at DESC",
+                "SELECT l.path, COALESCE(src.kind = 'adobe_fonts', 0), l.missing FROM file_locations l JOIN files f ON f.file_id = l.file_id \
+                 LEFT JOIN u.sources src ON src.source_id = l.source_id WHERE f.hash = ?1 ORDER BY l.last_seen_at DESC",
             )
             .map_err(StoreError::from)?;
-        let rows = st.query_map([hash.as_bytes().to_vec()], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?))).map_err(StoreError::from)?;
-        Ok(rows.filter_map(Result::ok).collect())
+        let rows = st.query_map([hash.as_bytes().to_vec()], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?, r.get::<_, bool>(2)?))).map_err(StoreError::from)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>().map_err(StoreError::from)?)
     })?;
-    if rows.is_empty() {
-        return Err(ToolError::new("file_missing"));
-    }
-    // Adobe: kiểm TRƯỚC mọi thao tác mở/đọc/hash. Cùng nhận diện với activation (livetype, cả đường thô lẫn canonical) + core + cờ nguồn.
-    // BẤT KỲ vị trí nào là Adobe → từ chối cả hash (bản sao trơn cùng nội dung vẫn là file Adobe)
-    if rows.iter().any(|(p, adobe_src)| *adobe_src || is_adobe_path(p)) {
+    // Adobe: kiểm TRƯỚC mọi thao tác mở/đọc/hash, trên MỌI vị trí (kể cả đã mất). Cùng nhận diện với activation + core + cờ nguồn.
+    // BẤT KỲ vị trí Adobe → từ chối cả hash (bản sao trơn cùng nội dung vẫn là file Adobe)
+    if rows.iter().any(|(p, adobe_src, _)| *adobe_src || is_adobe_path(p)) {
         return Err(ToolError::new("adobe_managed"));
     }
-    let Some((path, _)) = rows.first() else { return Err(ToolError::new("file_missing")) };
+    let Some((path, _, _)) = rows.iter().find(|r| !r.2) else { return Err(ToolError::new("file_missing")) };
     // chuỗi đưa cho AI phải nguyên vẹn: có ký tự điều khiển/đảo chiều hoặc quá dài = từ chối, không "làm sạch" làm sai đường
     if super::out::clean(path) != *path || path.chars().count() > 1024 {
         return Err(ToolError::new("path_unsafe"));
@@ -1379,6 +1376,48 @@ fn is_adobe_path(p: &str) -> bool {
     crate::services::ai_control::is_adobe_managed(p) || fontatlas_activate::is_adobe_managed(path) || fontatlas_core::is_adobe_cc_path(path)
 }
 
+/// Mở file MỘT lần để gửi: không theo symlink ở thành phần cuối, không chặn trên FIFO, chỉ nhận file thường; rồi lấy đường THẬT
+/// của fd (F_GETPATH) và chạy lại kiểm Adobe TRƯỚC khi đọc byte nào. Mọi đọc sau đó đi qua đúng fd này (không mở lại theo tên).
+fn open_for_share(path: &str) -> Result<(std::fs::File, u64), ToolError> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let f = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .map_err(|_| ToolError::new("file_missing"))?;
+    let real = fd_path(&f).ok_or_else(|| ToolError::new("file_missing"))?;
+    if is_adobe_path(&real) {
+        return Err(ToolError::new("adobe_managed"));
+    }
+    let m = f.metadata().map_err(|_| ToolError::new("file_missing"))?;
+    if !m.is_file() {
+        return Err(ToolError::new("file_missing"));
+    }
+    if m.len() > crate::services::ai_control::MAX_FILE_BYTES {
+        return Err(ToolError::new("file_too_large"));
+    }
+    Ok((f, m.len()))
+}
+
+#[cfg(target_os = "macos")]
+fn fd_path(f: &std::fs::File) -> Option<String> {
+    use std::os::fd::AsRawFd;
+    let mut buf = vec![0u8; libc::PATH_MAX as usize + 1];
+    // SAFETY: fd hợp lệ trong lời gọi; F_GETPATH ghi tối đa PATH_MAX byte vào buf.
+    let r = unsafe { libc::fcntl(f.as_raw_fd(), libc::F_GETPATH, buf.as_mut_ptr()) };
+    if r == -1 {
+        return None;
+    }
+    let n = buf.iter().position(|b| *b == 0)?;
+    String::from_utf8(buf[..n].to_vec()).ok()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn fd_path(f: &std::fs::File) -> Option<String> {
+    use std::os::fd::AsRawFd;
+    std::fs::read_link(format!("/proc/self/fd/{}", f.as_raw_fd())).ok()?.to_str().map(String::from)
+}
+
 fn share_font(c: &Ctx, a: &Args, client: &str, kind: crate::services::ai_control::ShareKind) -> Result<Value, ToolError> {
     use crate::services::ai_control::{MAX_FILE_BYTES, ShareKind, ShareRequest};
     let enabled = if kind == ShareKind::Path { c.r.share_paths } else { c.r.share_files };
@@ -1387,19 +1426,11 @@ fn share_font(c: &Ctx, a: &Args, client: &str, kind: crate::services::ai_control
     }
     let key = c.font(a.parsed("ref")?)?;
     let class = c.rows(std::slice::from_ref(&key))?.get(&(key.hash_hex.clone(), key.face_index)).map(|r| r.license_class.clone()).unwrap_or_default();
+    let class = if class.is_empty() { "unknown".to_string() } else { class };
     let path = share_location(c, &key)?;
-    let size = if kind == ShareKind::File {
-        let m = std::fs::metadata(&path).map_err(|_| ToolError::new("file_missing"))?;
-        if !m.is_file() {
-            return Err(ToolError::new("file_missing"));
-        }
-        if m.len() > MAX_FILE_BYTES {
-            return Err(ToolError::new("file_too_large"));
-        }
-        m.len()
-    } else {
-        0
-    };
+    // File: mở một lần, kiểm đường thật + loại + kích thước trên fd TRƯỚC khi ghi nhật ký và trước khi đọc
+    let opened = if kind == ShareKind::File { Some(open_for_share(&path)?) } else { None };
+    let size = opened.as_ref().map_or(0, |o| o.1);
     // app kiểm công tắc lần nữa + GHI nhật ký trước; không ghi được thì không gửi gì
     crate::services::ai_socket::record_share(&c.r.state.dirs.data, ShareRequest { kind, app: client.to_string(), bytes: size, license_class: Some(class.clone()) }).map_err(|e| {
         ToolError::new(match e.as_str() {
@@ -1411,8 +1442,11 @@ fn share_font(c: &Ctx, a: &Args, client: &str, kind: crate::services::ai_control
     if kind == ShareKind::Path {
         return Ok(json!({ "ref": r, "path": path, "licenseClass": class }));
     }
-    let bytes = std::fs::read(&path).map_err(|_| ToolError::new("file_missing"))?;
-    // phải đúng file thư viện đã ghi (không bị thay giữa chừng) và không vượt trần sau khi đọc
+    let (file, _) = opened.ok_or_else(|| ToolError::new("internal"))?;
+    // đọc qua đúng fd đã kiểm, có trần: file lớn lên sau lúc stat không đọc quá MAX+1 byte
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, MAX_FILE_BYTES + 1), &mut bytes).map_err(|_| ToolError::new("file_missing"))?;
+    // phải đúng file thư viện đã ghi (không bị thay giữa chừng) và không vượt trần
     if bytes.len() as u64 > MAX_FILE_BYTES || blake3::hash(&bytes).to_hex().as_str() != key.hash_hex {
         return Err(ToolError::new("file_missing"));
     }
@@ -1455,5 +1489,42 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> R
         "list_pairings" => list_cases(&c, &a),
         "get_pairing" => get_pairing(&c, &a),
         _ => Err(ToolError::invalid()),
+    }
+}
+
+#[cfg(test)]
+mod share_open_tests {
+    use super::*;
+
+    fn code(e: ToolError) -> String {
+        format!("{e:?}")
+    }
+
+    #[test]
+    fn open_for_share_checks_the_real_path_of_the_fd_before_reading() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().canonicalize().unwrap();
+        let live = root.join("Adobe/CoreSync/plugins/livetype/r");
+        std::fs::create_dir_all(&live).unwrap();
+        std::fs::write(live.join("x.ttf"), b"adobe bytes").unwrap();
+        // symlink ở thành phần cuối: không theo
+        let link = root.join("plain.ttf");
+        std::os::unix::fs::symlink(live.join("x.ttf"), &link).unwrap();
+        assert!(open_for_share(link.to_str().unwrap()).is_err());
+        // symlink ở thư mục cha (đổi sau lúc kiểm): đường chữ sạch từ khoá nhưng đường thật của fd là livetype → adobe_managed
+        let dirlink = root.join("plaindir");
+        std::os::unix::fs::symlink(&live, &dirlink).unwrap();
+        let e = open_for_share(dirlink.join("x.ttf").to_str().unwrap()).unwrap_err();
+        assert!(code(e).contains("adobe_managed"));
+        // FIFO: không treo, không phải file thường
+        let fifo = root.join("p.fifo");
+        let c = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+        // SAFETY: đường dẫn hợp lệ, kết thúc NUL.
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        assert!(open_for_share(fifo.to_str().unwrap()).is_err());
+        // file thường
+        let ok = root.join("ok.ttf");
+        std::fs::write(&ok, b"abc").unwrap();
+        assert_eq!(open_for_share(ok.to_str().unwrap()).unwrap().1, 3);
     }
 }

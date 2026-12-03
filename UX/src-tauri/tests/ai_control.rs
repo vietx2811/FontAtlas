@@ -250,3 +250,26 @@ fn a_long_data_dir_falls_back_to_a_private_short_socket_path() {
     app_lib::services::ai_socket::stop(&st.dirs.data);
     assert!(!path.exists());
 }
+
+#[test]
+fn share_log_is_pruned_path_is_rate_limited_and_bytes_are_clamped() {
+    use app_lib::services::ai_control::{ShareKind, ShareRequest, MAX_FILE_BYTES, MAX_PATHS_PER_MIN};
+    let tmp = tempfile::tempdir().unwrap();
+    let (st, _) = setup(tmp.path());
+    st.with_store(|s| {
+        s.set_setting(ai_control::SETTING_PATHS, "1").unwrap();
+        s.conn().execute("INSERT INTO u.ai_share_log (ts, app, kind, bytes, license_class) VALUES (1, 'old', 'path', 0, NULL)", []).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    assert!(ai_control::list_share_log(&st, 10).unwrap().is_empty(), "nhật ký gửi quá 30 ngày bị xoá");
+    let r = |bytes: u64, class: Option<&str>| ShareRequest { kind: ShareKind::Path, app: "t".into(), bytes, license_class: class.map(String::from) };
+    ai_control::share_record(&st, r(u64::MAX, Some(""))).unwrap();
+    let e = &ai_control::list_share_log(&st, 10).unwrap()[0];
+    assert!(e.bytes >= 0 && e.bytes as u64 <= MAX_FILE_BYTES, "bytes bị kẹp, không âm: {}", e.bytes);
+    assert_eq!(e.license_class.as_deref(), Some("unknown"));
+    for _ in 1..MAX_PATHS_PER_MIN {
+        ai_control::share_record(&st, r(0, Some("ofl"))).unwrap();
+    }
+    assert_eq!(ai_control::share_record(&st, r(0, Some("ofl"))).unwrap_err().code, "rate_limited");
+}

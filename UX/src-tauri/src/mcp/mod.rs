@@ -44,7 +44,7 @@ fn respond(session: &Mutex<session::Session>, name: &str, args: &serde_json::Map
     drop(held);
     // nội dung file (base64) và đường dẫn đi riêng: không qua bộ lọc chuỗi (sẽ cắt 200 ký tự), nhưng tool đã kiểm chuỗi nguyên vẹn
     let file = v.as_object_mut().and_then(|o| o.remove("_file")).and_then(|f| f.as_str().map(String::from));
-    let path = v.as_object_mut().and_then(|o| o.remove("path"));
+    let path = if name == "get_font_path" { v.as_object_mut().and_then(|o| o.remove("path")) } else { None };
     out::sanitize(&mut v);
     if let (Some(p), Some(o)) = (path, v.as_object_mut()) {
         o.insert("path".into(), p);

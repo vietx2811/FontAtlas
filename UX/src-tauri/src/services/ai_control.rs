@@ -21,6 +21,7 @@ pub const SETTING_FILES: &str = "ai_mcp_files";
 /// Trần file font AI nhận: 5 MB/file, 20 file/phút.
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 pub const MAX_FILES_PER_MIN: i64 = 20;
+pub const MAX_PATHS_PER_MIN: i64 = 200;
 pub const MAX_PER_CALL: usize = 50;
 pub const MAX_PER_HOUR: i64 = 200;
 /// Thời gian toast "Hoàn tác" (giây); sau đó hoàn tác từ Nhật ký.
@@ -176,6 +177,7 @@ fn used_last_hour(state: &AppState) -> Result<i64, CmdError> {
 fn prune(state: &AppState) {
     let _ = state.with_store(|s| {
         s.conn().execute("DELETE FROM u.ai_log WHERE ts < ?1", [now() - RETENTION_SECS]).map_err(fontatlas_store::StoreError::from)?;
+        s.conn().execute("DELETE FROM u.ai_share_log WHERE ts < ?1", [now() - RETENTION_SECS]).map_err(fontatlas_store::StoreError::from)?;
         Ok(())
     });
 }
@@ -519,8 +521,12 @@ impl ShareKind {
 
 /// Đường dẫn do Adobe Creative Cloud / Adobe Fonts quản: không bao giờ gửi file hay đường dẫn (điều khoản Adobe).
 pub fn is_adobe_managed(path: &str) -> bool {
-    let p = path.to_lowercase();
-    p.contains("/adobe/coresync") || p.contains("/adobe/user data/coresync") || p.contains("/typekit/") || p.contains("/adobe fonts/") || p.contains("/livetype/")
+    fn hit(p: &str) -> bool {
+        let p = p.to_lowercase();
+        p.contains("/adobe/coresync") || p.contains("/adobe/user data/coresync") || p.contains("/typekit/") || p.contains("/adobe fonts/") || p.contains("/livetype/")
+    }
+    // cả đường thô lẫn đường đã canonical hoá (symlink không lách được); chỉ stat
+    hit(path) || std::fs::canonicalize(path).ok().and_then(|c| c.to_str().map(hit)).unwrap_or(false)
 }
 
 pub fn share_enabled(state: &AppState, kind: ShareKind) -> Result<bool, CmdError> {
@@ -548,19 +554,21 @@ pub fn share_record(state: &Arc<AppState>, mut req: ShareRequest) -> Result<(), 
     let _gate = gate();
     prune(state);
     state.with_store(|s| {
-        if req.kind == ShareKind::File {
-            let n: i64 = s
-                .conn()
-                .query_row("SELECT COUNT(*) FROM u.ai_share_log WHERE kind = 'file' AND ts > ?1", [now() - 60], |r| r.get(0))
-                .map_err(fontatlas_store::StoreError::from)?;
-            if n >= MAX_FILES_PER_MIN {
-                return Err(CmdError::new("rate_limited", "quá nhiều file trong một phút"));
-            }
+        let (cap, code, msg) = match req.kind {
+            ShareKind::File => (MAX_FILES_PER_MIN, "rate_limited", "quá nhiều file trong một phút"),
+            ShareKind::Path => (MAX_PATHS_PER_MIN, "rate_limited", "quá nhiều đường dẫn trong một phút"),
+        };
+        let n: i64 = s
+            .conn()
+            .query_row("SELECT COUNT(*) FROM u.ai_share_log WHERE kind = ?1 AND ts > ?2", rusqlite::params![req.kind.as_str(), now() - 60], |r| r.get(0))
+            .map_err(fontatlas_store::StoreError::from)?;
+        if n >= cap {
+            return Err(CmdError::new(code, msg));
         }
         s.conn()
             .execute(
                 "INSERT INTO u.ai_share_log (ts, app, kind, bytes, license_class) VALUES (?1, ?2, ?3, ?4, ?5)",
-                rusqlite::params![now(), req.app, req.kind.as_str(), req.bytes as i64, req.license_class],
+                rusqlite::params![now(), req.app, req.kind.as_str(), req.bytes.min(MAX_FILE_BYTES) as i64, req.license_class.as_deref().filter(|c| !c.is_empty()).unwrap_or("unknown")],
             )
             .map_err(fontatlas_store::StoreError::from)?;
         Ok(())

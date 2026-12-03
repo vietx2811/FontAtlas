@@ -923,6 +923,11 @@ fn c_paths_and_files_stay_off_until_the_user_switches_them_on_and_every_send_is_
     for tool in ["get_font_path", "get_font_file"] {
         assert_eq!(m.call(tool, json!({ "ref": a }))["result"]["structuredContent"]["code"], "adobe_managed", "{tool}");
     }
+    // vị trí Adobe đã MẤT (missing=1) vẫn chặn
+    c.execute("UPDATE file_locations SET missing = 1 WHERE path LIKE '%dup.otf'", []).unwrap();
+    for tool in ["get_font_path", "get_font_file"] {
+        assert_eq!(m.call(tool, json!({ "ref": a }))["result"]["structuredContent"]["code"], "adobe_managed", "{tool} missing=1");
+    }
     c.execute("DELETE FROM file_locations WHERE path LIKE '%dup.otf'", []).unwrap();
     assert_eq!(ai_control::list_share_log(&st, 50).unwrap().len(), logs_before);
 
