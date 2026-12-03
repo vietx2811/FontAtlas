@@ -40,7 +40,7 @@ describe('Desk theo ngữ cảnh (Combo / vai)', () => {
     expect(prev.some(p => p.dataset.empty === 'true')).toBe(true); // vai chưa có font = ô trống
     void res;
     const heading = prev.find(p => p.dataset.role !== 'body')!;
-    fireEvent.click(within(heading).getByTestId('desk-prev-pick')); await settle();
+    fireEvent.click(within(heading).getByTestId('desk-role')); await settle();
     expect(useUiStore.getState().desk?.role).toBe(heading.dataset.role); // Desk mở lại ở vai vừa bấm (Desk trong test nhận desk cố định nên không tự chuyển)
   });
 

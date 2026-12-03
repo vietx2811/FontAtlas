@@ -14,7 +14,6 @@ import { SUGGEST_LIMIT, TECHNIQUES, groupByTechnique, techniqueOfItem, type Tech
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { ROLE_ORDER, anchorRoles, isHeadingLike, presetKey, roleLabel } from './deskRoles';
-import { RoleList } from './RoleList';
 import { useAppPickerStore } from '../../store/appPicker';
 import { useDeskDrop } from './useDeskDrop';
 import { beginFaceDrag } from '../../store/faceDrag';
@@ -363,14 +362,9 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         <section className="fa-desk-page" aria-label={t('desk.sampleLabel')}>
           {comboBar}
           <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
-        <section className="fa-desk-roles" aria-label={t('desk.roles')}>
-          {combo && <RoleList api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} pinned={pinnedRoles} onTogglePin={togglePinRole} onSelect={selectRole}
-            onCombo={(c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel, trial: null }); }}
-            onRenamed={(from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to, trial: null }); }} />}
-        </section>
           <div className="fa-desk-sheet">
             <RolePreview api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} trial={draftCtl.draft ? null : trial?.row ?? null} draft={draftCtl.current?.slots}
-              headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} />
+              headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} list={{ pinned: pinnedRoles, onTogglePin: togglePinRole, onCombo: (c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel, trial: null }); }, onRenamed: (from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to, trial: null }); } }} />
           </div>
           <SpecDock api={api} inUse={current && !current.missing ? current.row : null} trial={trial?.row ?? null} open={dockOpen} onOpen={setDockOpen} canPlace={!!trial && !inUseSame} onPlace={() => void place()} onCompare={toCompare} compareReason={compareReason} />
         </section>

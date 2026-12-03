@@ -326,3 +326,24 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-draft { box-sizing: border-box; flex: none; width: min(920px, 100% - 24px); margin: 2px auto; display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--radius-md); font-size: var(--text-xs); flex-wrap: wrap; }
 .fa-draft .fa-desk-place { margin-left: 0; }
 .fa-draft-why { color: var(--muted); }
+
+/* E2: mỗi vai là một vùng trên trang; thao tác vai nằm trong ⋯. */
+.fa-desk-sheet .fa-zones { display: flex; flex-direction: column; gap: 10px; }
+.fa-desk-sheet .fa-zones > li.fa-desk-roleitem { position: relative; display: block; padding: 4px 8px 8px 18px; border: 1px solid transparent; border-radius: var(--radius-md); }
+.fa-desk-sheet .fa-zones > li[data-selected="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+.fa-desk-sheet .fa-zones > li[data-drop-over="ok"] { outline: 2px solid var(--accent); }
+.fa-desk-sheet .fa-zones .fa-desk-role { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; width: auto; padding: 1px 6px; font-size: var(--text-2xs); }
+.fa-desk-sheet .fa-zones .fa-desk-role[aria-pressed="true"] { background: none; }
+.fa-desk-sheet .fa-zones .fa-desk-role-font, .fa-desk-sheet .fa-zones .fa-desk-role-empty { font-size: var(--text-2xs); color: var(--muted); }
+.fa-desk-sheet .fa-zones .fa-desk-rolegrip { position: absolute; left: 2px; top: 6px; opacity: 0; cursor: grab; color: var(--muted); }
+.fa-desk-sheet .fa-zones li:hover .fa-desk-rolegrip { opacity: 1; }
+.fa-desk-rolemore { position: absolute; top: 2px; right: 4px; padding: 2px 4px; border-radius: var(--radius-md); color: var(--muted); }
+.fa-desk-rolemore:hover, .fa-desk-rolemore[aria-expanded="true"] { background: var(--chrome-active); color: var(--fg); }
+.fa-desk-sheet .fa-zones li .fa-desk-roleact { display: none; position: absolute; z-index: 12; top: 28px; right: 4px; padding: 4px; gap: 4px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+.fa-desk-sheet .fa-zones li[data-menu="open"] .fa-desk-roleact { display: inline-flex; align-items: center; }
+.fa-desk-sheet .fa-zones .fa-desk-roleact button { position: static; opacity: 1; padding: 3px 7px; }
+.fa-desk-sheet .fa-zones > li.fa-desk-roleadd { padding-left: 8px; }
+
+.fa-draft-basis { flex: 1 1 100%; margin: 0; color: var(--fg); }
+.fa-draft ul.fa-draft-roles { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); }
+.fa-draft-roles b { color: var(--fg); font-weight: 600; }

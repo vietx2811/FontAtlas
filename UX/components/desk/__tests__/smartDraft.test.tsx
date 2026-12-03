@@ -27,6 +27,11 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
     await click('desk-combo-suggest');
     expect(screen.getByTestId('draft-count').textContent).toMatch(/Gợi ý 1\/\d/);
     expect(screen.getByTestId('tray-tabs')).toBeTruthy();
+    expect(screen.getByTestId('draft-basis').textContent).toMatch(/Chưa nhận ra ý đồ|Hiểu là/);
+    const rows = [...screen.getByTestId('draft-roles').querySelectorAll('li')];
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    // đầu mỗi vùng gọi đúng tên font nháp đang hiện, không phải font đã lưu
+    for (const font of [...document.querySelectorAll('.fa-zones .fa-desk-role-font')]) expect(rows.some(li => li.textContent!.includes(font.textContent!))).toBe(true);
     await click('draft-next');
     expect(screen.getByTestId('draft-count').textContent).toMatch(/Gợi ý 2\//);
     await click('draft-discard');
@@ -85,5 +90,23 @@ describe('Sửa chữ mẫu tại chỗ (§9)', () => {
     expect(blur).toHaveBeenCalled();
     fireEvent.blur(h); await settle();
     expect(screen.getByTestId('desk-heading').textContent).toBe('Phở ngọt');
+  });
+});
+
+describe('vai là vùng trên trang', () => {
+  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('không còn hàng chip: mỗi vùng có đầu vai và ⋯; ⋯ mở rồi Esc đóng, không rời Studio', async () => {
+    await mount();
+    const zones = screen.getAllByTestId('desk-prev-role');
+    expect(screen.getAllByTestId('desk-role')).toHaveLength(zones.length);
+    expect(document.querySelector('.fa-desk-roles')).toBeNull();
+    const zone = zones.find(z => z.querySelector('[data-testid=role-more]'))!;
+    fireEvent.click(zone.querySelector('[data-testid=role-more]')!);
+    expect(zone.dataset.menu).toBe('open');
+    fireEvent.keyDown(zone, { key: 'Escape' });
+    expect(zone.dataset.menu).toBeUndefined();
+    expect(screen.getByTestId('pairing-desk')).toBeTruthy();
   });
 });

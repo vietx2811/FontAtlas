@@ -32,9 +32,9 @@ function errText(e: unknown, name: string): string {
 }
 
 /** Cột vai của Pairing Desk (G3): chọn vai, + Role (tên tự do + gợi ý), đổi tên, đổi thứ tự, bỏ vai (có hoàn tác). */
-export function RoleList({ api, combo, roles, role, selected = true, pinned = [], onTogglePin, onSelect, onCombo, onRenamed }: {
+export function RoleList({ api, combo, roles, role, selected = true, pinned = [], onTogglePin, onSelect, onCombo, onRenamed, renderBody, emptyRoles, drafted }: {
   api: Api; combo: ComboDto; /** Vai hiển thị theo thứ tự (gồm vai chỉ có ở giao diện khi Combo chưa lưu vai nào). */ roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** false khi đang chọn Combo (không vai nào được tô chọn). */ selected?: boolean; /** Vai đã ghim giữ font khi gợi ý combo + bật/tắt ghim (chỉ vai đã có font mới ghim được). */ pinned?: readonly string[]; onTogglePin?(r: ComboRoleDto): void;
-  onSelect(r: ComboRoleDto): void; onCombo(c: ComboDto, selectRole?: ComboRoleDto): void; onRenamed(from: ComboRoleDto, to: ComboRoleDto): void;
+  /** Có thì mỗi vai là một VÙNG trên trang xem trước (đầu vùng + nội dung), không phải một chip. */ renderBody?(r: ComboRoleDto): React.ReactNode; emptyRoles?: ReadonlySet<string>; /** Font nháp Smart Suggest của vai: đầu vùng phải gọi đúng tên font đang hiện trên trang. */ drafted?(r: ComboRoleDto): { faceId: number; family: string; subfamily: string | null } | undefined; onSelect(r: ComboRoleDto): void; onCombo(c: ComboDto, selectRole?: ComboRoleDto): void; onRenamed(from: ComboRoleDto, to: ComboRoleDto): void;
 }): React.JSX.Element {
   const sample = useUiStore(st => st.sample);
   useNameClashes();
@@ -43,6 +43,13 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
   const [renaming, setRenaming] = useState<ComboRoleDto | null>(null);
   const [draft, setDraft] = useState('');
   const busy = useRef(false);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!menuFor) return;
+    const out = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.fa-desk-roleitem[data-menu]')) setMenuFor(null); };
+    document.addEventListener('pointerdown', out);
+    return () => document.removeEventListener('pointerdown', out);
+  }, [menuFor]);
   const listRef = useRef<HTMLUListElement>(null);
   const [ins, setIns] = useState<number | null>(null); // vị trí chèn (0..n) trong các vai đã lưu khi đang kéo tay nắm
   const gripCleanup = useRef<(() => void) | null>(null);
@@ -136,11 +143,12 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
   };
 
   return (
-    <ul ref={listRef}>
+    <ul ref={listRef} className={renderBody ? 'fa-zones' : undefined}>
       {roles.map(r => {
         const s = slotOf(r); const i = stored.indexOf(r); const gloss = roleGloss(r);
         return (
-          <li key={r} className="fa-desk-roleitem" data-reorder-index={i >= 0 ? i : undefined} data-insert={ins !== null && i >= 0 ? (ins === i ? 'before' : ins === stored.length && i === stored.length - 1 ? 'after' : undefined) : undefined} data-drop-role={r} data-drop-name={roleLabel(r)} data-drop-here={drag?.fromRole === r ? 'true' : undefined}
+          <li key={r} className="fa-desk-roleitem" data-reorder-index={i >= 0 ? i : undefined} data-insert={ins !== null && i >= 0 ? (ins === i ? 'before' : ins === stored.length && i === stored.length - 1 ? 'after' : undefined) : undefined} data-drop-role={r} data-drop-name={roleLabel(r)} data-testid={renderBody ? 'desk-prev-role' : undefined} data-role={r} data-selected={renderBody && selected && r === role ? 'true' : undefined} data-empty={renderBody && emptyRoles?.has(r) ? 'true' : undefined} data-menu={menuFor === r ? 'open' : undefined}
+            onKeyDown={e => { if (menuFor === r && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMenuFor(null); e.currentTarget.querySelector<HTMLElement>('[data-testid=role-more]')?.focus(); } }} data-drop-here={drag?.fromRole === r ? 'true' : undefined}
             data-drop-armed={drag ? 'true' : undefined} data-drop-over={drag?.over?.kind === 'role' && drag.over.role === r ? (drag.over.valid ? 'ok' : 'no') : undefined}>
             {renaming !== r && inStore(r) && <Tooltip label={t('role.grip')}><span className="fa-desk-rolegrip" data-testid="role-grip" aria-hidden onPointerDown={e => beginGrip(e, r)}>⠿</span></Tooltip>}
             {renaming === r
@@ -153,23 +161,31 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
                   {gloss
                     ? <Tooltip label={gloss}><span className="fa-desk-role-name" data-term={`role.${presetKey(r)}`}>{roleLabel(r)}</span></Tooltip>
                     : <span className="fa-desk-role-name fa-desk-role-custom">{r}</span>}
-                  {s
-                    ? <><span className="fa-desk-role-font">{nameOf(s.row)}</span><FaceTitle api={api} face={s.row} className="fa-desk-role-prev" data-testid="role-preview-line">{sample || nameOf(s.row)}</FaceTitle><ClashNote faceId={s.row.faceId} inline face={{ hashHex: s.row.hashHex, faceIndex: s.row.faceIndex }} /></>
+                  {drafted?.(r)
+                    ? <span className="fa-desk-role-font">{nameOf(drafted(r)!)}</span>
+                    : s
+                    ? <><span className="fa-desk-role-font">{nameOf(s.row)}</span>{!renderBody && <FaceTitle api={api} face={s.row} className="fa-desk-role-prev" data-testid="role-preview-line">{sample || nameOf(s.row)}</FaceTitle>}<ClashNote faceId={s.row.faceId} inline face={{ hashHex: s.row.hashHex, faceIndex: s.row.faceIndex }} /></>
                     : <span className="fa-desk-role-empty">{t('desk.roleEmpty')}</span>}
-                  {s?.missing && <NoteMark inline text={t('desk.missing')} />}
+                  {s?.missing && !drafted?.(r) && <NoteMark inline text={t('desk.missing')} />}
                 </button>}
-            {renaming !== r && s && !s.missing && onTogglePin && (
+            {renaming !== r && (inStore(r) || (s && !s.missing && onTogglePin)) && (
+              <>
+              <Tooltip label={t('role.more', { role: roleLabel(r) })}><button type="button" className="fa-desk-rolemore" data-testid="role-more" aria-label={t('role.more', { role: roleLabel(r) })} aria-expanded={menuFor === r} onClick={() => setMenuFor(v => (v === r ? null : r))}><Icon name="more" size={14} /></button></Tooltip>
+              <span className="fa-desk-roleact" role="group" aria-label={roleLabel(r)}>
+            {s && !s.missing && onTogglePin && (
               <Tooltip label={pinned.includes(r) ? t('role.unpin') : t('role.pin')}>
                 <button type="button" className="fa-desk-rolepin" data-testid="role-pin" aria-pressed={pinned.includes(r)} aria-label={pinned.includes(r) ? t('role.unpin') : t('role.pin')} onClick={() => onTogglePin(r)}><Icon name="pin" size={13} /></button>
               </Tooltip>)}
-            {renaming !== r && inStore(r) && (
-              <span className="fa-desk-roleact" role="group" aria-label={roleLabel(r)}>
+                {inStore(r) && <>
                 <Tooltip label={t('role.up', { role: roleLabel(r) })}><button type="button" data-testid="role-up" aria-label={t('role.up', { role: roleLabel(r) })} disabled={i <= 0} onClick={() => move(r, -1)}>↑</button></Tooltip>
                 <Tooltip label={t('role.down', { role: roleLabel(r) })}><button type="button" data-testid="role-down" aria-label={t('role.down', { role: roleLabel(r) })} disabled={i < 0 || i >= stored.length - 1} onClick={() => move(r, 1)}>↓</button></Tooltip>
                 <Tooltip label={t('role.rename', { role: roleLabel(r) })} shortcut="F2"><button type="button" data-testid="role-rename-btn" aria-label={t('role.rename', { role: roleLabel(r) })} onClick={() => setRenaming(r)}>✎</button></Tooltip>
                 <Tooltip label={t('role.removeTip')}><button type="button" data-testid="role-remove" aria-label={t('role.remove', { role: roleLabel(r) })} onClick={() => remove(r)}>×</button></Tooltip>
+                </>}
               </span>
+              </>
             )}
+            {renderBody?.(r)}
           </li>
         );
       })}
