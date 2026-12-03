@@ -523,3 +523,41 @@ fn suggested_combos_spread_partners_across_families() {
     let mut seen = std::collections::HashSet::new();
     assert!(page.items.iter().all(|i| seen.insert(i.row.family.clone())));
 }
+
+/// Đổi tên họ trong bản sao fixture (cùng độ dài, cả bản ghi UTF-16BE lẫn ASCII).
+fn renamed(name: &str, from: &str, to: &str, dest: &Path) {
+    assert_eq!(from.len(), to.len());
+    let mut data = std::fs::read(fixture(name)).unwrap();
+    let wide = |s: &str| s.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
+    for (a, b) in [(wide(from), wide(to)), (from.as_bytes().to_vec(), to.as_bytes().to_vec())] {
+        let mut i = 0;
+        while i + a.len() <= data.len() {
+            if data[i..i + a.len()] == a[..] {
+                data[i..i + a.len()].copy_from_slice(&b);
+                i += a.len();
+            } else {
+                i += 1;
+            }
+        }
+    }
+    std::fs::write(dest, data).unwrap();
+}
+
+#[test]
+fn partners_keep_siblings_of_the_anchors_own_superfamily() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(fixture("roboto.ttf"), dir.join("roboto.ttf")).unwrap();
+    renamed("libre_baskerville.ttf", "Libre Baskerville", "Roboto Serif Text", &dir.join("serif.ttf"));
+    renamed("open_sans.ttf", "Open Sans", "Roboto UI", &dir.join("ui.ttf"));
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+    let a = anchor_of(&st, "Roboto");
+    let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
+    let got: Vec<&str> = page.items.iter().map(|i| i.row.family.as_str()).collect();
+    assert!(got.contains(&"Roboto Serif Text") && got.contains(&"Roboto UI"), "{got:?}");
+}

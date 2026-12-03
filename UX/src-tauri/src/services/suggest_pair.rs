@@ -170,7 +170,7 @@ impl Scan<'_> {
         }
         out.sort_by(cand_order);
         let mut seen = HashSet::new();
-        out.retain(|c| seen.insert(family_key(&c.p.family)));
+        out.retain(|c| seen.insert(dedupe_key(&c.p.family, &anchor.family, self.tr.get(&c.p.key).map(|t| t.class))));
         // combo chỉ lấy mức `good` khi đã đủ; khay đối tác vẫn giữ `ok`, xếp sau
         if !good_only {
             out.sort_by_key(|c| c.role_fit != Fit::Good);
@@ -186,6 +186,19 @@ fn family_key(name: &str) -> String {
     let n: String = name.trim().nfc().collect();
     let root = pairing::family_root(&n);
     if root.is_empty() { n.to_lowercase() } else { root }
+}
+
+/// Gộp ứng viên trong MỘT vai. Giữa các nhà khác: một superfamily một chỗ. Superfamily của chính neo: mỗi phân loại một chỗ
+/// (PT Sans vẫn gợi ý PT Serif, Roboto Slab vẫn gợi ý Roboto Mono), còn họ của neo không chiếm chỗ của chị em.
+fn dedupe_key(family: &str, anchor_family: &str, class: Option<Class>) -> String {
+    let root = family_key(family);
+    if family.trim().to_lowercase() == anchor_family.trim().to_lowercase() {
+        format!("self|{root}")
+    } else if root == family_key(anchor_family) {
+        format!("{root}|{class:?}")
+    } else {
+        root
+    }
 }
 
 fn non_latin_for_pairing(primary: bool, rtl_tags: bool, no_cyrillic_or_greek: bool) -> bool {
@@ -615,7 +628,18 @@ pub fn mmr_select(items: &[(i64, Vec<String>)], k: usize, lambda: f32) -> Vec<us
 
 #[cfg(test)]
 mod tests {
-    use super::{family_key, non_latin_for_pairing};
+    use super::{Class, dedupe_key, family_key, non_latin_for_pairing};
+
+    #[test]
+    fn the_anchors_own_superfamily_keeps_one_slot_per_class() {
+        let k = |f: &str, c: Class| dedupe_key(f, "Noto Sans", Some(c));
+        assert_ne!(k("Noto Serif", Class::Serif), k("Noto Sans Condensed", Class::Sans));
+        assert_ne!(k("Noto Sans", Class::Sans), k("Noto Sans Condensed", Class::Sans));
+        // Roboto Slab → Roboto Mono
+        assert_ne!(dedupe_key("Roboto Mono", "Roboto Slab", Some(Class::Mono)), dedupe_key("Roboto", "Roboto Slab", Some(Class::Sans)));
+        // ngoài superfamily của neo: vẫn một họ một chỗ
+        assert_eq!(k("Roboto", Class::Sans), k("Roboto Slab", Class::Slab));
+    }
 
     #[test]
     fn sibling_families_share_one_key() {
