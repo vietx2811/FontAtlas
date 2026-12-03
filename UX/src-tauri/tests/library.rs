@@ -929,13 +929,13 @@ fn yielding_happens_before_taking_a_download_slot() {
     use app_lib::services::cloud::CloudGate;
     let gate = CloudGate::new(1);
     let paths = vec![PathBuf::from("/c/a.ttf")];
-    let report = cloud_download::run_turns(&paths, &gate, 1, &Default::default(), &|_| {
+    let report = cloud_download::run_turns(&paths, &gate, 1, &Default::default(), &|_, _| {
         // trong lúc đang nhường, cổng vẫn còn trống cho xem trước
         assert!(gate.acquire_unless(Duration::from_millis(10), &Default::default()).is_some());
         true
     }, &|_, _, _| Ok(()), &mut |_| {});
     assert_eq!(report.downloaded, 1);
-    let stopped = cloud_download::run_turns(&paths, &gate, 1, &Default::default(), &|_| false, &|_, _, _| panic!("không được tải"), &mut |_| {});
+    let stopped = cloud_download::run_turns(&paths, &gate, 1, &Default::default(), &|_, _| false, &|_, _, _| panic!("không được tải"), &mut |_| {});
     assert_eq!(stopped.downloaded, 0);
 }
 
@@ -997,4 +997,43 @@ fn copying_into_the_library_doubles_the_space_needed_before_auto_downloading() {
     app_lib::services::library_ops::set_auto_sync(&st, id, true).unwrap();
     st.cloud_jobs.cancel(id);
     assert!(cloud_download::plan_auto_with(&st, probe, &free).unwrap().is_empty());
+}
+
+#[test]
+fn a_run_halted_by_the_turn_is_not_reported_as_done() {
+    let paths = vec![PathBuf::from("/nonexistent/a.ttf")];
+    let gate = app_lib::services::cloud::CloudGate::new(1);
+    let r = cloud_download::run_turns(&paths, &gate, 1, &Default::default(), &|_, _| false, &|_, _, _| Ok(()), &mut |_| {});
+    assert!(r.cancelled && r.downloaded == 0);
+}
+
+#[test]
+fn a_leftover_stub_is_reported_as_not_downloaded_and_cancelling_drops_the_import() {
+    use app_lib::services::library_ops;
+    let d = tempfile::tempdir().unwrap();
+    let st = booted(d.path());
+    std::fs::write(d.path().join(".gone.ttf.icloud"), b"").unwrap();
+    let path = d.path().join("gone.ttf").to_string_lossy().into_owned();
+    // tải không thành: danh sách đường dẫn giữ nguyên
+    let r = library_ops::import_files_with(&st, std::slice::from_ref(&path), &|_, p, _| p.to_vec()).unwrap();
+    assert_eq!(r.skipped.unwrap()[0].reason, "cloud_not_downloaded");
+
+    let font = d.path().join("roboto.ttf");
+    std::fs::copy(core_fixture("roboto.ttf"), &font).unwrap();
+    let r = library_ops::import_files_with(&st, &[font.to_string_lossy().into_owned()], &|_, p, cancel| {
+        cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        p.to_vec()
+    })
+    .unwrap();
+    assert_eq!((r.queued, r.already_in_library), (0, 0));
+    assert!(r.skipped.is_none() && all(&st).total == 0);
+}
+
+#[test]
+fn an_unreadable_cloud_font_is_not_retried_automatically() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, _, _) = cloud_folder(d.path());
+    let p = plan(&st).remove(0);
+    cloud_download::run_auto(&st, p, &|_, _, _| Err(fontatlas_activate::EnsureLocalError::Io("x".into()))).unwrap();
+    assert!(plan(&st).is_empty());
 }

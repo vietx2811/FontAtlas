@@ -612,3 +612,38 @@ fn d_a_move_needs_at_least_one_gb_free_even_on_the_same_volume() {
     free.store(2 << 30, Ordering::SeqCst);
     assert_eq!(library_ops::check_location(&st, dest.to_str().unwrap()).unwrap().problem, None);
 }
+
+/// Font đã phân tích rồi bị đám mây "evict": tự đồng bộ không được tải lại lén khi vượt ngưỡng — phải hỏi như lần đầu.
+#[test]
+fn evicted_fonts_over_the_space_threshold_are_asked_before_being_downloaded_again() {
+    use app_lib::services::cloud_download;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let d = tempfile::tempdir().unwrap();
+    let free = Arc::new(AtomicU64::new(100 << 30));
+    let f2 = free.clone();
+    let mut deps = app_lib::state::Deps::production();
+    deps.disk_free = Box::new(move |_| Ok(f2.load(Ordering::SeqCst)));
+    let st = AppState::with_deps(AppDirs::under(&d.path().join("data")), Box::new(NoActivation), deps);
+    boot::run_boot(&st);
+    let dir = d.path().join("Cloud");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(roboto(), dir.join("roboto.ttf")).unwrap();
+    let id = sources::add_source(&st, dir.to_str().unwrap()).unwrap().id;
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let h: Vec<u8> = st.with_store(|s| Ok(s.conn().query_row("SELECT hash FROM files", [], |r| r.get(0)).unwrap())).unwrap();
+    let h: [u8; 32] = h.try_into().unwrap();
+    st.with_store(|s| Ok(s.conn().execute("UPDATE file_locations SET cloud_only = 1", []).unwrap())).unwrap();
+
+    free.store(1 << 30, Ordering::SeqCst); // < 5 GB còn lại
+    assert_eq!(library_ops::sync(&st, id).unwrap(), "");
+    assert!(library_home::library_location(&st, &h).is_none());
+    assert_eq!(st.cloud_jobs.needs_confirm(id).map(|c| c.0), Some(1));
+    // lượt lên kế hoạch tự tải không được xoá câu hỏi này
+    cloud_download::plan_auto(&st).unwrap();
+    assert!(st.cloud_jobs.needs_confirm(id).is_some());
+
+    // người dùng đồng ý ("Tải về máy")
+    cloud_download::download_source_with(&st, id, &|_, _, _| Ok(()), &mut |_| {}).unwrap();
+    wait("chép sau khi đồng ý", || idle(&st) && library_home::library_location(&st, &h).is_some());
+    assert!(st.cloud_jobs.needs_confirm(id).is_none());
+}

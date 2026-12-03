@@ -163,6 +163,22 @@ impl Store {
         Ok(())
     }
 
+    /// Trong `hashes`, những file không còn bản nào trên máy (chỉ trên cloud) kèm cỡ.
+    pub fn library_cloud_only(&self, hashes: &[[u8; 32]]) -> Result<Vec<([u8; 32], u64)>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT size FROM main.files fi WHERE fi.hash = ?1
+               AND EXISTS (SELECT 1 FROM main.file_locations l WHERE l.file_id = fi.file_id AND l.missing = 0)
+               AND NOT EXISTS (SELECT 1 FROM main.file_locations l WHERE l.file_id = fi.file_id AND l.missing = 0 AND l.cloud_only = 0)",
+        )?;
+        let mut out = Vec::new();
+        for h in hashes {
+            if let Some(size) = st.query_row([&h[..]], |r| r.get::<_, i64>(0)).optional()? {
+                out.push((*h, size.max(0) as u64));
+            }
+        }
+        Ok(out)
+    }
+
     /// Xếp các font (theo hash) vào hàng đợi sao chép vào Thư viện. Bỏ qua hash đã có bản Thư viện (`already`); không có nguồn đọc được
     /// (cloud chưa tải, mất, Adobe CC) → `unavailable`. Hash đã nằm trong hàng đợi: `failed` được đặt lại `pending` (thử lại có chủ ý), còn lại giữ.
     /// Tổng dung lượng mới > `confirm_over` → không xếp gì, trả `needs_confirm_bytes`. Idempotent.

@@ -31,6 +31,10 @@ pub struct CloudJobs {
     skip: Mutex<HashSet<PathBuf>>,
     /// Nguồn quá lớn để tự tải: chờ người dùng đồng ý (số font, byte).
     confirm: Mutex<HashMap<i64, (u32, u64)>>,
+    /// Đồng bộ vào Library cần tải LẠI font đã bị evict và vượt ngưỡng (giữ riêng: `plan_auto` thay cả `confirm`).
+    sync_ask: Mutex<HashMap<i64, (u32, u64)>>,
+    /// Người dùng đã đồng ý: lượt đồng bộ kế tiếp được tải lại.
+    sync_ok: Mutex<HashSet<i64>>,
 }
 
 impl CloudJobs {
@@ -57,7 +61,8 @@ impl CloudJobs {
     }
 
     pub fn needs_confirm(&self, id: i64) -> Option<(u32, u64)> {
-        self.confirm.lock().unwrap_or_else(|e| e.into_inner()).get(&id).copied()
+        let sync = self.sync_ask.lock().unwrap_or_else(|e| e.into_inner()).get(&id).copied();
+        sync.or_else(|| self.confirm.lock().unwrap_or_else(|e| e.into_inner()).get(&id).copied())
     }
 
     pub fn is_running(&self, id: i64) -> bool {
@@ -93,11 +98,12 @@ pub fn run(
     fetch: &Fetch<'_>,
     progress: &mut dyn FnMut(CloudDownloadProgressDto),
 ) -> CloudDownloadReportDto {
-    run_turns(paths, gate, workers, cancel, &|_| true, fetch, progress)
+    run_turns(paths, gate, workers, cancel, &|_, _| true, fetch, progress)
 }
 
 /// "Đến lượt chưa?" — được hỏi TRƯỚC khi xin chỗ trong cổng (có thể ngủ để nhường việc khác); false = dừng hẳn.
-pub type Turn<'a> = dyn Fn(&AtomicBool) -> bool + Sync + 'a;
+/// Tham số: cờ huỷ của người gọi, cờ ngắt mạch (đang ngủ mà một trong hai bật thì trả false ngay).
+pub type Turn<'a> = dyn Fn(&AtomicBool, &AtomicBool) -> bool + Sync + 'a;
 
 pub fn run_turns(
     paths: &[PathBuf],
@@ -115,12 +121,14 @@ pub fn run_turns(
     // ngắt mạch chỉ chặn nhận file MỚI; lần đang chạy tự kết thúc theo hạn của nó, `cancel` của người gọi không bị đụng
     // đếm ngay trong worker (trước khi lấy file kế) để lượt dừng đúng lúc dù luồng nhận kết quả chậm
     let (streak, stop) = (AtomicUsize::new(0), AtomicBool::new(false));
+    // `turn` từ chối không vì huỷ/ngắt mạch (app đang thoát): lượt dở dang, không được báo "Xong"
+    let halted = AtomicBool::new(false);
     let (tx, rx) = mpsc::channel::<FetchResult>();
     std::thread::scope(|sc| {
         for _ in 0..workers.max(1).min(paths.len().max(1)) {
             let tx = tx.clone();
             let next = &next;
-            let (stop, streak) = (&stop, &streak);
+            let (stop, streak, halted) = (&stop, &streak, &halted);
             sc.spawn(move || {
                 loop {
                     if cancel.load(Ordering::SeqCst) || stop.load(Ordering::SeqCst) {
@@ -128,7 +136,10 @@ pub fn run_turns(
                     }
                     let i = next.fetch_add(1, Ordering::SeqCst);
                     let Some(path) = paths.get(i) else { break };
-                    if !turn(cancel) {
+                    if !turn(cancel, stop) {
+                        if !cancel.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
+                            halted.store(true, Ordering::SeqCst);
+                        }
                         break;
                     }
                     let r = match gate.acquire_unless(CLOUD_QUEUE_WAIT, cancel) {
@@ -169,7 +180,7 @@ pub fn run_turns(
             progress(CloudDownloadProgressDto { done: downloaded + failed, total, failed });
         }
     });
-    let cancelled = cancel.load(Ordering::SeqCst) && downloaded + failed < total;
+    let cancelled = (cancel.load(Ordering::SeqCst) || halted.load(Ordering::SeqCst)) && downloaded + failed < total;
     let stopped = stop.load(Ordering::SeqCst) && downloaded + failed < total;
     CloudDownloadReportDto { total, downloaded, failed, cancelled, stopped, rescan_queued: false, first_failure_code }
 }
@@ -274,7 +285,28 @@ pub fn download_source_with(
         let wanted: HashSet<&PathBuf> = paths.iter().collect();
         move |p| !wanted.contains(p)
     });
-    download_paths(state, source_id, paths, &cancel, &|_| true, fetch, progress)
+    let asked = state.cloud_jobs.sync_ask.lock().unwrap_or_else(|e| e.into_inner()).remove(&source_id).is_some();
+    let report = download_paths(state, source_id, paths, &cancel, &|_, _| true, fetch, progress)?;
+    if asked && !cancel.load(Ordering::SeqCst) {
+        state.cloud_jobs.sync_ok.lock().unwrap_or_else(|e| e.into_inner()).insert(source_id);
+        let _ = crate::services::library_ops::sync(state, source_id);
+    }
+    Ok(report)
+}
+
+impl CloudJobs {
+    /// Đồng bộ muốn tải lại `count` font (`bytes`): `true` = được phép (đã đồng ý, hoặc dưới ngưỡng); `false` = ghi câu hỏi.
+    pub(crate) fn allow_sync_download(&self, id: i64, count: u32, bytes: u64, free: u64) -> bool {
+        let approved = self.sync_ok.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+        let ok = approved || count == 0 || !too_big_for_auto(bytes, free.saturating_sub(bytes));
+        let mut ask = self.sync_ask.lock().unwrap_or_else(|e| e.into_inner());
+        if ok {
+            ask.remove(&id);
+        } else {
+            ask.insert(id, (count, bytes));
+        }
+        ok
+    }
 }
 
 fn download_paths(
@@ -394,8 +426,8 @@ pub fn start_auto(state: &Arc<AppState>, plans: Vec<AutoPlan>) {
                 break;
             }
             // nhường Google/kích hoạt TRƯỚC khi lấy chỗ trong cổng (không giữ chỗ của xem trước trong lúc ngủ)
-            let turn = |cancel: &AtomicBool| loop {
-                if cancel.load(Ordering::SeqCst) || state.scans.is_shutting_down() {
+            let turn = |cancel: &AtomicBool, stop: &AtomicBool| loop {
+                if cancel.load(Ordering::SeqCst) || stop.load(Ordering::SeqCst) || state.scans.is_shutting_down() {
                     return false;
                 }
                 if !state.gf.busy() && state.library_copy.quiet() {
@@ -410,7 +442,7 @@ pub fn start_auto(state: &Arc<AppState>, plans: Vec<AutoPlan>) {
 
 /// Một kế hoạch; `None` nếu nguồn đang tải sẵn.
 pub fn run_auto(state: &Arc<AppState>, plan: AutoPlan, fetch: &Fetch<'_>) -> Result<Option<CloudDownloadReportDto>, CmdError> {
-    run_auto_with(state, plan, &|_| true, fetch)
+    run_auto_with(state, plan, &|_, _| true, fetch)
 }
 
 /// Lỗi nào nói về CHÍNH file đó (không tự thử lại)? Hết hạn chờ (mạng chậm) và file vắng thì lượt sau vẫn thử.
