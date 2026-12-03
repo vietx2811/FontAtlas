@@ -189,7 +189,7 @@ fn tags_all_faces(m: &Marks, keys: &[FaceKey]) -> Vec<i64> {
 }
 
 /// Dựng toàn bộ thẻ (Library + danh mục Google). Chưa có bộ nhớ đệm: đo ở `family_cards_bench`.
-fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError> {
+fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
     let rows = all_rows(state)?;
     let eff = library::effective_classes(state).ok();
     let active = active_set(state);
@@ -200,7 +200,13 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
     let cat = if gf::enabled(state) { gf::index(state) } else { None };
     let inst = gf::installed(state);
     let mut gf_face_fam: HashMap<FaceKey, String> = HashMap::new();
+    let mut gf_dirs: Vec<std::path::PathBuf> = Vec::new();
     for (famkey, (dir, _)) in &inst {
+        // chỉ gán face cho thẻ Google khi danh mục có họ này; ngược lại (GF tắt, danh mục chưa nạp, họ bị đổi tên/xoá) face ở lại thẻ Library
+        if !cat.as_ref().is_some_and(|ix| ix.catalog.families.iter().any(|f| norm(&f.family) == *famkey)) {
+            continue;
+        }
+        gf_dirs.push(dir.clone());
         for k in gf::old_faces(state, dir) {
             gf_face_fam.insert(k, famkey.clone());
         }
@@ -211,16 +217,15 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
         .with_store(|st| {
             let mut q = st
                 .conn()
-                .prepare("SELECT DISTINCT lower(f.postscript_name), fi.hash, f.face_index FROM faces f JOIN files fi ON fi.file_id = f.file_id JOIN file_locations l ON l.file_id = fi.file_id WHERE l.missing = 0 AND f.postscript_name IS NOT NULL")
+                .prepare("SELECT DISTINCT lower(f.postscript_name), fi.hash, f.face_index, l.path FROM faces f JOIN files fi ON fi.file_id = f.file_id JOIN file_locations l ON l.file_id = fi.file_id WHERE l.missing = 0 AND f.postscript_name IS NOT NULL")
                 .map_err(fontatlas_store::StoreError::from)?;
             let rows = q
-                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, u32>(2)?)))
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, u32>(2)?, r.get::<_, String>(3)?)))
                 .map_err(fontatlas_store::StoreError::from)?;
             let mut out = HashSet::new();
-            for (ps, h, i) in rows.flatten() {
-                if let Ok(hash) = <[u8; 32]>::try_from(h)
-                    && !gf_face_fam.contains_key(&FaceKey { hash, face_index: i })
-                {
+            for (ps, h, _i, path) in rows.flatten() {
+                // một face tính là "có sẵn" khi có MỘT vị trí không nằm trong thư mục do Google tải về
+                if <[u8; 32]>::try_from(h).is_ok() && !gf_dirs.iter().any(|d| std::path::Path::new(&path).starts_with(d)) {
                     out.insert(ps);
                 }
             }
@@ -233,7 +238,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
     for r in &rows {
         match key_of(r).and_then(|k| gf_face_fam.get(&k)) {
             Some(f) => gf_by_fam.entry(f.clone()).or_default().push(r),
-            None => lib_by_fam.entry(r.family.clone()).or_default().push(r),
+            None => lib_by_fam.entry(norm(&r.family)).or_default().push(r),
         }
     }
     let class_of = |rs: &[&FaceRowDto]| -> Option<String> {
@@ -250,8 +255,15 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
 
     let mut out: Vec<FamilyCardDto> = Vec::with_capacity(lib_by_fam.len() + cat.as_ref().map(|c| c.catalog.families.len()).unwrap_or(0));
 
-    for (family, mut rs) in lib_by_fam {
-        rs.sort_by(|a, b| a.weight_class.cmp(&b.weight_class).then(a.is_italic.cmp(&b.is_italic)).then_with(|| a.subfamily.cmp(&b.subfamily)));
+    let mut faces_of_card: HashMap<String, Vec<FaceKeyDto>> = HashMap::new();
+    let uniq_faces = |rs: &[&FaceRowDto]| -> Vec<FaceKeyDto> {
+        let mut seen = HashSet::new();
+        rs.iter().filter(|r| seen.insert((r.hash_hex.clone(), r.face_index))).map(|r| FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index }).collect()
+    };
+    for (_, mut rs) in lib_by_fam {
+        rs.sort_by(|a, b| a.weight_class.cmp(&b.weight_class).then(a.is_italic.cmp(&b.is_italic)).then_with(|| a.subfamily.cmp(&b.subfamily)).then_with(|| a.hash_hex.cmp(&b.hash_hex)).then(a.face_index.cmp(&b.face_index)));
+        // tên hiển thị: bản chữ nhỏ nhất theo thứ tự chữ (ổn định) khi các face viết hoa/thường khác nhau
+        let family = rs.iter().map(|r| r.family.clone()).min().unwrap_or_default();
         let keys: Vec<FaceKey> = rs.iter().filter_map(|r| key_of(r)).collect();
         let (vi, vi_missing) = vi_of(&rs);
         let (license, license_review) = license_of(&rs);
@@ -276,6 +288,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
             })
             .collect();
         let any_active = rs.iter().any(|r| is_active(r));
+        faces_of_card.insert(format!("library:{}", norm(&family)), uniq_faces(&rs));
         out.push(FamilyCardDto {
             key: FamilyKeyDto { source: FamilySourceDto::Library, family: family.clone() },
             family,
@@ -344,13 +357,12 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
                 (if fam.vietnamese { FamilyViDto::Full } else { FamilyViDto::Unknown }, None)
             };
             let preview_style = styles_all.iter().position(|s| !s.italic && s.weight == Some(400)).or(if styles_all.is_empty() { None } else { Some(0) }).map(|i| i as u32);
-            let is_fav = mk.google_fav.contains(&fk) || rs.iter().any(|r| r.is_favorite);
-            let mut tag_ids = mk.fam_tags.get(&("google", fk.clone())).cloned().unwrap_or_default();
-            if downloaded {
-                tag_ids.extend(tags_all_faces(&mk, &keys));
-                tag_ids.sort_unstable();
-                tag_ids.dedup();
-            }
+            // đã tải: yêu thích theo face (dấu theo họ đã được chuyển xuống face khi tải); chưa tải: dấu theo họ
+            let is_fav = if downloaded { rs.iter().any(|r| r.is_favorite) } else { mk.google_fav.contains(&fk) };
+            faces_of_card.insert(format!("google:{fk}"), uniq_faces(&rs));
+            let mut tag_ids = if downloaded { tags_all_faces(&mk, &keys) } else { mk.fam_tags.get(&("google", fk.clone())).cloned().unwrap_or_default() };
+            tag_ids.sort_unstable();
+            tag_ids.dedup();
             out.push(FamilyCardDto {
                 key: FamilyKeyDto { source: FamilySourceDto::Google, family: fam.family.clone() },
                 family: fam.family.clone(),
@@ -376,27 +388,37 @@ fn build_cards_uncached(state: &AppState) -> Result<Vec<FamilyCardDto>, CmdError
             });
         }
     }
-    Ok(out)
+    out.sort_by_key(|c| card_id(&c.key));
+    Ok(Built { cards: out, faces: faces_of_card })
 }
 
 // ---------- bộ nhớ đệm ----------
 
-const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(2);
-type CardCache = Option<(std::path::PathBuf, std::time::Instant, Arc<Vec<FamilyCardDto>>)>;
-static CACHE: std::sync::Mutex<CardCache> = std::sync::Mutex::new(None);
+/// Mọi thẻ + danh sách face ĐẦY ĐỦ của từng thẻ (thẻ chỉ mang tối đa 64 style; thao tác theo họ dùng danh sách này).
+pub(crate) struct Built {
+    pub cards: Vec<FamilyCardDto>,
+    pub faces: HashMap<String, Vec<FaceKeyDto>>,
+}
 
-/// Bỏ bộ nhớ đệm (sau mọi thay đổi do chính module này gây ra hoặc tải xong một họ).
+const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(2);
+type CardCache = Option<(std::path::PathBuf, std::time::Instant, Arc<Built>)>;
+static CACHE: std::sync::Mutex<CardCache> = std::sync::Mutex::new(None);
+/// Tăng sau mỗi thay đổi: một lần dựng bắt đầu TRƯỚC thay đổi thì không được lưu kết quả cũ vào đệm.
+static GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Bỏ bộ nhớ đệm (mọi thay đổi bật/tắt, yêu thích, tag, tải/gỡ, quét lại gọi vào đây).
 #[doc(hidden)]
 pub fn invalidate() {
+    GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if let Ok(mut g) = CACHE.lock() {
         *g = None;
     }
 }
 
 /// Bỏ đệm ở cả đầu LẪN cuối một thao tác ghi (đọc giữa chừng có thể đã đệm lại trạng thái cũ).
-struct InvalGuard;
+pub(crate) struct InvalGuard;
 impl InvalGuard {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         invalidate();
         InvalGuard
     }
@@ -407,8 +429,8 @@ impl Drop for InvalGuard {
     }
 }
 
-/// Toàn bộ thẻ, đệm 2 giây theo thư mục dữ liệu (trạng thái bật/tắt do nơi khác đổi sẽ hiện trễ tối đa 2 giây).
-pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Vec<FamilyCardDto>>, CmdError> {
+/// Toàn bộ thẻ, đệm 2 giây theo thư mục dữ liệu; mọi thay đổi trong app gọi `invalidate()` nên không trễ.
+pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
     if let Ok(g) = CACHE.lock()
         && let Some((d, t, v)) = g.as_ref()
         && *d == state.dirs.data
@@ -416,8 +438,11 @@ pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Vec<FamilyCardDto>>, C
     {
         return Ok(v.clone());
     }
+    let gen_before = GEN.load(std::sync::atomic::Ordering::SeqCst);
     let v = Arc::new(build_cards_uncached(state)?);
-    if let Ok(mut g) = CACHE.lock() {
+    if let Ok(mut g) = CACHE.lock()
+        && GEN.load(std::sync::atomic::Ordering::SeqCst) == gen_before
+    {
         *g = Some((state.dirs.data.clone(), std::time::Instant::now(), v.clone()));
     }
     Ok(v)
@@ -551,13 +576,14 @@ fn sort_cards(v: &mut [&FamilyCardDto], q: &FamilyQueryDto) {
 }
 
 pub fn query_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyPageDto, CmdError> {
-    let cards = build_cards(state)?;
-    let ok = measured_set(state, q, &cards)?;
+    let built = build_cards(state)?;
+    let cards = &built.cards;
+    let ok = measured_set(state, q, cards)?;
     let mut hits: Vec<&FamilyCardDto> = cards.iter().filter(|c| keep(c, q, ok.as_ref(), Skip::None)).collect();
     let excluded_unmeasured = if ok.is_some() {
         let mut qq = q.clone();
         qq.measured = None;
-        cards.iter().filter(|c| c.availability == FamilyAvailabilityDto::NotDownloaded && keep(c, &qq, None, Skip::None)).count() as u32
+        cards.iter().filter(|c| !c.measured && keep(c, &qq, None, Skip::None)).count() as u32
     } else {
         0
     };
@@ -581,8 +607,9 @@ fn count_by<'a>(cards: impl Iterator<Item = &'a FamilyCardDto>, f: impl Fn(&Fami
 }
 
 pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFacetsDto, CmdError> {
-    let cards = build_cards(state)?;
-    let ok = measured_set(state, q, &cards)?;
+    let built = build_cards(state)?;
+    let cards = &built.cards;
+    let ok = measured_set(state, q, cards)?;
     let total = cards.iter().filter(|c| keep(c, q, ok.as_ref(), Skip::None)).count() as u32;
     let okr = ok.as_ref();
     let sel = |skip: Skip| cards.iter().filter(move |c| keep(c, q, okr, skip));
@@ -623,7 +650,7 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
 
 pub fn get_family_card(state: &AppState, key: &FamilyKeyDto) -> Result<FamilyCardDto, CmdError> {
     let want = card_id(key);
-    let mut c = build_cards(state)?.iter().find(|c| card_id(&c.key) == want).cloned().ok_or_else(|| CmdError::not_found("family"))?;
+    let mut c = build_cards(state)?.cards.iter().find(|c| card_id(&c.key) == want).cloned().ok_or_else(|| CmdError::not_found("family"))?;
     // thẻ trong danh sách giới hạn 64 style; bản đầy đủ chỉ khác khi họ có hơn 64 style (hiếm)
     if c.styles.len() < c.style_count as usize
         && c.key.source == FamilySourceDto::Google
@@ -640,65 +667,71 @@ pub fn get_family_card(state: &AppState, key: &FamilyKeyDto) -> Result<FamilyCar
 
 // ---------- yêu thích / tag / bật tắt theo họ ----------
 
-/// Face của họ trong Library (rỗng với họ chưa tải).
+/// Face ĐẦY ĐỦ của họ trong Library (không bị cắt 64 style như thẻ; mỗi face một lần). Rỗng với họ chưa tải.
 fn faces_of(state: &AppState, key: &FamilyKeyDto) -> Result<Vec<FaceKeyDto>, CmdError> {
-    let want = card_id(key);
-    Ok(build_cards(state)?
-        .iter()
-        .find(|c| card_id(&c.key) == want)
-        .map(|c| {
-            let mut v: Vec<FaceKeyDto> = c.styles.iter().filter_map(|s| s.face.clone()).collect();
-            v.dedup();
-            v
-        })
-        .unwrap_or_default())
+    Ok(build_cards(state)?.faces.get(&card_id(key)).cloned().unwrap_or_default())
+}
+
+/// Họ phải tồn tại: có face trong Library, hoặc (Google) có trong danh mục. Adobe chưa có nguồn đọc nên không nhận dấu theo họ.
+fn check_family(state: &AppState, key: &FamilyKeyDto, faces: &[FaceKeyDto]) -> Result<(), CmdError> {
+    if norm(&key.family).is_empty() {
+        return Err(CmdError::invalid_arg("family"));
+    }
+    match key.source {
+        FamilySourceDto::Adobe => Err(CmdError::invalid_arg("source")),
+        _ if !faces.is_empty() => Ok(()),
+        FamilySourceDto::Google if gf::index(state).is_some_and(|ix| ix.family(&key.family).is_some()) => Ok(()),
+        _ => Err(CmdError::not_found("family")),
+    }
 }
 
 pub fn set_family_favorite(state: &Arc<AppState>, key: &FamilyKeyDto, on: bool) -> Result<(), CmdError> {
     let _inval = InvalGuard::new();
-    let fk = norm(&key.family);
-    if fk.is_empty() {
-        return Err(CmdError::invalid_arg("family"));
-    }
-    if key.source != FamilySourceDto::Library {
-        state.with_user(|u| Ok(u.set_family_favorite(src_str(key.source), &fk, on)?))?;
-    }
-    for f in faces_of(state, key)? {
-        library::set_favorite(state, &f, on)?;
+    let faces = faces_of(state, key)?;
+    check_family(state, key, &faces)?;
+    if faces.is_empty() {
+        // họ Google chưa tải: dấu theo họ (face thừa hưởng khi tải)
+        state.with_user(|u| Ok(u.set_family_favorite("google", &norm(&key.family), on)?))?;
+    } else {
+        for f in &faces {
+            library::set_favorite(state, f, on)?;
+        }
     }
     Ok(())
 }
 
 pub fn tag_families(state: &Arc<AppState>, tag_id: i64, keys: &[FamilyKeyDto], on: bool) -> Result<(), CmdError> {
     let _inval = InvalGuard::new();
+    // kiểm hết trước khi ghi: một họ sai thì không họ nào bị đổi
+    let mut face_ops: Vec<FaceKeyDto> = Vec::new();
+    let mut fam_ops: Vec<String> = Vec::new();
     for key in keys {
-        let fk = norm(&key.family);
-        if fk.is_empty() {
-            return Err(CmdError::invalid_arg("family"));
-        }
-        if key.source != FamilySourceDto::Library {
-            let v = [fk.clone()];
-            state.with_user(|u| Ok(if on { u.tag_families(tag_id, src_str(key.source), &v)? } else { u.untag_families(tag_id, src_str(key.source), &v)? }))?;
-        }
         let faces = faces_of(state, key)?;
-        if !faces.is_empty() {
-            if on { library::tag_faces(state, tag_id, &faces)? } else { library::untag_faces(state, tag_id, &faces)? }
+        check_family(state, key, &faces)?;
+        if faces.is_empty() {
+            fam_ops.push(norm(&key.family));
+        } else {
+            face_ops.extend(faces);
         }
+    }
+    if !fam_ops.is_empty() {
+        state.with_user(|u| Ok(if on { u.tag_families(tag_id, "google", &fam_ops)? } else { u.untag_families(tag_id, "google", &fam_ops)? }))?;
+    }
+    if !face_ops.is_empty() {
+        let mut seen = HashSet::new();
+        face_ops.retain(|f| seen.insert((f.hash_hex.clone(), f.face_index)));
+        if on { library::tag_faces(state, tag_id, &face_ops)? } else { library::untag_faces(state, tag_id, &face_ops)? }
     }
     Ok(())
 }
 
-/// Sau khi họ Google vừa tải xong: face mới thừa hưởng yêu thích + tag đã gán cho họ.
+/// Sau khi họ Google vừa tải xong: face thừa hưởng yêu thích + tag đã gán cho họ MỘT LẦN (dấu theo họ bị lấy đi),
+/// nên tải lại/cập nhật sau đó không đè thay đổi của người dùng trên face.
 pub fn inherit_marks(state: &Arc<AppState>, family: &str, faces: &[FaceKey]) {
     let _inval = InvalGuard::new();
     let fk = norm(family);
     let dtos: Vec<FaceKeyDto> = faces.iter().map(FaceKeyDto::from).collect();
-    let r = state.with_user(|u| {
-        let fav = u.family_favorites("google")?.contains(&fk);
-        let tags: Vec<i64> = u.family_tag_pairs("google")?.into_iter().filter(|(k, _)| *k == fk).map(|(_, t)| t).collect();
-        Ok((fav, tags))
-    });
-    let Ok((fav, tags)) = r else { return };
+    let Ok((fav, tags)) = state.with_user(|u| Ok(u.take_family_marks("google", &fk)?)) else { return };
     if fav {
         for f in &dtos {
             let _ = library::set_favorite(state, f, true);
@@ -709,22 +742,27 @@ pub fn inherit_marks(state: &Arc<AppState>, family: &str, faces: &[FaceKey]) {
     }
 }
 
-pub fn activate_family(state: &Arc<AppState>, key: &FamilyKeyDto, on: bool) -> Result<FamilyActivationDto, CmdError> {
+/// Bật/tắt theo họ. `proceed = false` (mặc định): xung đột tên được báo ở `needsConfirmation` như luồng bật thường, chưa bật gì;
+/// gọi lại với `proceed = true` để bật. `changed/needsConfirmation/failed/busy` lấy từ báo cáo kích hoạt thật.
+pub fn activate_family(state: &Arc<AppState>, key: &FamilyKeyDto, on: bool, proceed: bool) -> Result<FamilyActivationDto, CmdError> {
     let faces = faces_of(state, key)?;
     if on && faces.is_empty() && key.source == FamilySourceDto::Google {
+        check_family(state, key, &faces)?;
         let id = gf::ensure_family(state, &key.family, gf::EnsureOpts { activate: true, ..Default::default() }, None).map_err(CmdError::from)?;
-        return Ok(FamilyActivationDto { changed: 0, task_id: Some(id) });
+        return Ok(FamilyActivationDto { changed: 0, needs_confirmation: 0, failed: 0, busy: 0, task_id: Some(id) });
     }
     if faces.is_empty() {
         return Err(CmdError::not_found("family"));
     }
-    let n = faces.len() as u32;
-    if on {
-        crate::services::activation::activate(state, &faces, None, true, &mut |_| {})?;
+    let r = if on {
+        let r = crate::services::activation::activate(state, &faces, None, proceed, &mut |_| {})?;
+        crate::services::activation::queue_library_copies(state, &r);
+        r
     } else {
-        crate::services::activation::deactivate(state, &faces, false, &mut |_| {})?;
-    }
-    Ok(FamilyActivationDto { changed: n, task_id: None })
+        crate::services::activation::deactivate(state, &faces, false, &mut |_| {})?
+    };
+    invalidate();
+    Ok(FamilyActivationDto { changed: r.changed, needs_confirmation: r.needs_confirmation, failed: r.failed, busy: r.busy, task_id: None })
 }
 
 pub fn preview_family_style(state: &AppState, key: &FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError> {

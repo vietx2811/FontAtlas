@@ -1002,3 +1002,79 @@ fn library_family_cards_carry_axes_designer_and_vietnamese_subset() {
         assert!(r.items.iter().any(|x| x.family == c.family));
     }
 }
+
+#[test]
+fn family_cards_review_fixes_orphan_faces_big_families_marks_once_and_tag_counts() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::dto::library::FaceQueryDto;
+    use app_lib::services::{family_cards as fc, library};
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+
+    // tag chỉ dùng cho họ CHƯA tải vẫn được đếm (không hiện 0 / xoá nhầm)
+    let key = FamilyKeyDto { source: FamilySourceDto::Google, family: "Chonburi".into() };
+    let tag = library::create_tag(st, "chỉ họ").unwrap();
+    fc::tag_families(st, tag.id, std::slice::from_ref(&key), true).unwrap();
+    assert_eq!(library::list_tags(st).unwrap().iter().find(|t| t.id == tag.id).unwrap().face_count, 1);
+    // họ không có trong danh mục / Adobe / tên rỗng bị từ chối, không ghi gì
+    let bad = FamilyKeyDto { source: FamilySourceDto::Google, family: "Không Có Thật".into() };
+    assert_eq!(fc::set_family_favorite(st, &bad, true).unwrap_err().code, "not_found");
+    let adobe = FamilyKeyDto { source: FamilySourceDto::Adobe, family: "Chonburi".into() };
+    assert!(fc::tag_families(st, tag.id, &[key.clone(), adobe], true).is_err());
+    assert!(fc::set_family_favorite(st, &FamilyKeyDto { source: FamilySourceDto::Google, family: "  ".into() }, true).is_err());
+
+    // tải, yêu thích theo họ, rồi bỏ yêu thích một face: tải lại KHÔNG đè thay đổi của người dùng
+    fc::set_family_favorite(st, &key, true).unwrap();
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    let keys = wait(&rx).unwrap();
+    assert!(fc::get_family_card(st, &key).unwrap().is_favorite);
+    let face = app_lib::dto::library::FaceKeyDto::from(&keys[0]);
+    library::set_favorite(st, &face, false).unwrap();
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    wait(&rx).unwrap();
+    assert!(!fc::get_family_card(st, &key).unwrap().is_favorite, "dấu theo họ đã chuyển xuống face một lần");
+
+    // danh mục mất họ (đổi tên/xoá) hoặc nguồn tắt: face KHÔNG biến mất, hiện như thẻ Library
+    gf::set_catalog_for_test(st, fontatlas_gfonts::catalog::Catalog { schema_version: 1, repo_commit: COMMIT.into(), families: vec![] });
+    fc::invalidate();
+    let r = fc::query_families(st, &FamilyQueryDto { text: Some("chonburi".into()), ..Default::default() }).unwrap();
+    assert_eq!((r.total, r.items[0].key.source, r.items[0].styles.len()), (1, FamilySourceDto::Library, keys.len()));
+    settings::set_settings(st, SettingsPatchDto { online_sources_enabled: Some(false), ..Default::default() }).unwrap();
+    fc::invalidate();
+    let r = fc::query_families(st, &FamilyQueryDto { text: Some("chonburi".into()), ..Default::default() }).unwrap();
+    assert_eq!((r.total, r.items[0].key.source), (1, FamilySourceDto::Library));
+    let _ = FaceQueryDto::default();
+}
+
+#[test]
+fn family_actions_cover_every_face_of_a_big_family() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::dto::library::FaceQueryDto;
+    use app_lib::services::{family_cards as fc, library};
+    let f = fx();
+    let st = &f.st;
+    let dir = f._dir.path().join("Big");
+    fs::create_dir_all(&dir).unwrap();
+    for i in 0..70u64 {
+        let mut b = fs::read(Path::new(FIXTURES).join("roboto.ttf")).unwrap();
+        b.extend_from_slice(&i.to_le_bytes());
+        fs::write(dir.join(format!("roboto_{i}.ttf")), b).unwrap();
+    }
+    sources::add_source(st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(300)));
+    let r = fc::query_families(st, &FamilyQueryDto { text: Some("roboto".into()), ..Default::default() }).unwrap();
+    let c = r.items.iter().find(|c| c.style_count == 70).expect("một họ 70 face");
+    assert_eq!(c.styles.len(), 64, "thẻ chỉ mang 64 style");
+    // yêu thích + tag theo họ áp cho cả 70 face, không chỉ 64
+    fc::set_family_favorite(st, &c.key, true).unwrap();
+    assert_eq!(library::query_faces(st, &FaceQueryDto { favorites_only: true, ..Default::default() }).unwrap().total, 70);
+    let tag = library::create_tag(st, "lớn").unwrap();
+    fc::tag_families(st, tag.id, std::slice::from_ref(&c.key), true).unwrap();
+    assert_eq!(library::list_tags(st).unwrap().iter().find(|t| t.id == tag.id).unwrap().face_count, 70);
+    // hai lần liên tiếp không trễ: thẻ phản ánh ngay (đệm bị bỏ khi ghi)
+    fc::set_family_favorite(st, &c.key, false).unwrap();
+    assert!(!fc::get_family_card(st, &c.key).unwrap().is_favorite);
+}

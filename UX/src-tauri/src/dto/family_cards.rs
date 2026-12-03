@@ -233,8 +233,13 @@ pub struct FamilyStylePreviewDto {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FamilyActivationDto {
-    /// Số face đã bật/tắt ngay.
+    /// Số face đã bật/tắt (theo báo cáo kích hoạt).
     pub changed: u32,
+    /// Số file cần xác nhận (xung đột tên): chưa bật; gọi lại với `proceed = true`.
+    pub needs_confirmation: u32,
+    pub failed: u32,
+    /// Font đang bận (thao tác khác giữ): thử lại.
+    pub busy: u32,
     /// Id việc nền khi họ phải tải trước (đã có trong khay); `null` nếu xong ngay.
     pub task_id: Option<String>,
 }

@@ -381,6 +381,7 @@ fn changed_hashes(r: &ActivationReport) -> Vec<String> {
 }
 
 fn finish(state: &AppState, r: ActivationReport) -> ActivationReportDto {
+    crate::services::family_cards::invalidate();
     let hashes = changed_hashes(&r);
     if !hashes.is_empty() {
         state.hubs.activation.emit(ActivationEvent::Changed { hashes });

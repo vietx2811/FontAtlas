@@ -132,6 +132,7 @@ pub fn preview_info(state: &AppState) -> Result<PreviewInfoDto, CmdError> {
 }
 
 pub fn bump_generation(state: &AppState) -> Result<u64, CmdError> {
+    crate::services::family_cards::invalidate();
     Ok(service(state)?.bump_generation())
 }
 

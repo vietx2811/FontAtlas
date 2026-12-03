@@ -349,8 +349,9 @@ impl Store {
     /// Xoá Tag và mọi gán thẻ của nó (không đụng font/Collection/Dự án). Trả số face bị bỏ thẻ; id lạ → `NotFound`.
     pub fn delete_tag(&mut self, id: i64) -> Result<u32, StoreError> {
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        let n: u32 = tx.query_row("SELECT count(*) FROM u.face_tags WHERE tag_id=?1", [id], |r| r.get(0))?;
+        let n: u32 = tx.query_row("SELECT (SELECT count(*) FROM u.face_tags WHERE tag_id=?1) + (SELECT count(*) FROM u.family_tags WHERE tag_id=?1)", [id], |r| r.get(0))?;
         tx.execute("DELETE FROM u.face_tags WHERE tag_id=?1", [id])?;
+        tx.execute("DELETE FROM u.family_tags WHERE tag_id=?1", [id])?;
         if tx.execute("DELETE FROM u.tags WHERE tag_id=?1", [id])? == 0 {
             return Err(StoreError::NotFound(format!("tag #{id}")));
         }
@@ -360,7 +361,7 @@ impl Store {
 
     pub fn tags(&self) -> Result<Vec<Tag>, StoreError> {
         let mut st = self.conn.prepare(
-            "SELECT t.tag_id, t.name, (SELECT count(*) FROM u.face_tags ft WHERE ft.tag_id = t.tag_id)
+            "SELECT t.tag_id, t.name, (SELECT count(*) FROM u.face_tags ft WHERE ft.tag_id = t.tag_id) + (SELECT count(*) FROM u.family_tags fx WHERE fx.tag_id = t.tag_id)
              FROM u.tags t ORDER BY t.name_key",
         )?;
         let v = st
@@ -371,7 +372,7 @@ impl Store {
 
     pub fn tags_of(&self, key: &FaceKey) -> Result<Vec<Tag>, StoreError> {
         let mut st = self.conn.prepare(
-            "SELECT t.tag_id, t.name, (SELECT count(*) FROM u.face_tags x WHERE x.tag_id = t.tag_id)
+            "SELECT t.tag_id, t.name, (SELECT count(*) FROM u.face_tags x WHERE x.tag_id = t.tag_id) + (SELECT count(*) FROM u.family_tags fx WHERE fx.tag_id = t.tag_id)
              FROM u.tags t JOIN u.face_tags ft ON ft.tag_id = t.tag_id
              WHERE ft.hash = ?1 AND ft.face_index = ?2 ORDER BY t.name_key",
         )?;
@@ -439,5 +440,18 @@ impl Store {
             out.push((FaceKey { hash: hash_from_blob(h)?, face_index: i }, t));
         }
         Ok(out)
+    }
+
+    /// Lấy và XOÁ yêu thích/tag của một họ (dùng khi họ vừa tải xong: face thừa hưởng đúng một lần).
+    pub fn take_family_marks(&mut self, source: &str, family_key: &str) -> Result<(bool, Vec<i64>), StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let fav = tx.execute("DELETE FROM u.family_favorites WHERE source=?1 AND family_key=?2", params![source, family_key])? > 0;
+        let tags: Vec<i64> = {
+            let mut st = tx.prepare("SELECT tag_id FROM u.family_tags WHERE source=?1 AND family_key=?2")?;
+            st.query_map(params![source, family_key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        };
+        tx.execute("DELETE FROM u.family_tags WHERE source=?1 AND family_key=?2", params![source, family_key])?;
+        tx.commit()?;
+        Ok((fav, tags))
     }
 }

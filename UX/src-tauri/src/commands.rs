@@ -261,7 +261,7 @@ macro_rules! command_list {
             async set_family_favorite(key: FamilyKeyDto, on: bool) -> Result<(), CmdError>;
             async tag_families(req: FamilyTagReqDto) -> Result<(), CmdError>;
             async untag_families(req: FamilyTagReqDto) -> Result<(), CmdError>;
-            async activate_family(key: FamilyKeyDto) -> Result<FamilyActivationDto, CmdError>;
+            async activate_family(key: FamilyKeyDto, proceed: Option<bool>) -> Result<FamilyActivationDto, CmdError>;
             async deactivate_family(key: FamilyKeyDto) -> Result<FamilyActivationDto, CmdError>;
             async preview_family_style(key: FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError>;
             async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
@@ -474,8 +474,8 @@ cmd!(get_family_card(key: FamilyKeyDto) -> FamilyCardDto => |s| family_cards::ge
 cmd!(set_family_favorite(key: FamilyKeyDto, on: bool) -> () => |s| family_cards::set_family_favorite(s, &key, on));
 cmd!(tag_families(req: FamilyTagReqDto) -> () => |s| family_cards::tag_families(s, req.tag_id, &req.keys, true));
 cmd!(untag_families(req: FamilyTagReqDto) -> () => |s| family_cards::tag_families(s, req.tag_id, &req.keys, false));
-cmd!(activate_family(key: FamilyKeyDto) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, true));
-cmd!(deactivate_family(key: FamilyKeyDto) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, false));
+cmd!(activate_family(key: FamilyKeyDto, proceed: Option<bool>) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, true, proceed.unwrap_or(false)));
+cmd!(deactivate_family(key: FamilyKeyDto) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, false, false));
 cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32) -> FamilyStylePreviewDto => |s| family_cards::preview_family_style(s, &key, style_index));
 cmd!(gf_catalog_search(query: GfSearchDto) -> GfSearchPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
 cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));

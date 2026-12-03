@@ -408,6 +408,7 @@ pub(crate) fn matching_keys(
 }
 
 pub fn set_favorite(state: &Arc<AppState>, face: &FaceKeyDto, on: bool) -> Result<(), CmdError> {
+    let _inv = crate::services::family_cards::InvalGuard::new();
     let k = FaceKey::try_from(face)?;
     state.with_user(|u| Ok(u.set_favorite(&k, on)?))?;
     if on {
@@ -552,15 +553,18 @@ pub fn rename_tag(state: &AppState, id: i64, name: &str) -> Result<TagDto, CmdEr
 
 /// Xoá Tag (Tag hệ thống xoá được: chỉ là lựa chọn của người dùng, tạo lại được). Trả số face đã bị bỏ thẻ.
 pub fn delete_tag(state: &AppState, id: i64) -> Result<u32, CmdError> {
+    let _inv = crate::services::family_cards::InvalGuard::new();
     state.with_user(|u| Ok(u.delete_tag(id)?))
 }
 
 pub fn tag_faces(state: &AppState, tag_id: i64, faces: &[FaceKeyDto]) -> Result<(), CmdError> {
+    let _inv = crate::services::family_cards::InvalGuard::new();
     let keys = keys_of(faces)?;
     state.with_user(|u| Ok(u.tag_faces(tag_id, &keys).map(|_| ())?))
 }
 
 pub fn untag_faces(state: &AppState, tag_id: i64, faces: &[FaceKeyDto]) -> Result<(), CmdError> {
+    let _inv = crate::services::family_cards::InvalGuard::new();
     let keys = keys_of(faces)?;
     state.with_user(|u| Ok(u.untag_faces(tag_id, &keys).map(|_| ())?))
 }

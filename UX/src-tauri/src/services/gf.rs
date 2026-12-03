@@ -1369,7 +1369,7 @@ pub(crate) fn preview_file(state: &AppState, fam: &Family, file_path: &str) -> R
     gfpreview::prune(&dir, gfpreview::MAX_CACHE_BYTES);
     match r.into_iter().next() {
         Some(Ok(_)) => Ok(format!("{sha}_0.font")),
-        _ => Ok(String::new()),
+        _ => Err(GfError::Offline("preview".into())),
     }
 }
 

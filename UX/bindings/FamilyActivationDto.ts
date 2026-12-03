@@ -5,9 +5,17 @@
  */
 export type FamilyActivationDto = { 
 /**
- * Số face đã bật/tắt ngay.
+ * Số face đã bật/tắt (theo báo cáo kích hoạt).
  */
 changed: number, 
+/**
+ * Số file cần xác nhận (xung đột tên): chưa bật; gọi lại với `proceed = true`.
+ */
+needsConfirmation: number, failed: number, 
+/**
+ * Font đang bận (thao tác khác giữ): thử lại.
+ */
+busy: number, 
 /**
  * Id việc nền khi họ phải tải trước (đã có trong khay); `null` nếu xong ngay.
  */

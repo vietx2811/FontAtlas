@@ -361,7 +361,7 @@ export interface TauriCommandMap {
   set_family_favorite: { args: { key: FamilyKeyDto; on: boolean }; result: null };
   tag_families: { args: { req: FamilyTagReqDto }; result: null };
   untag_families: { args: { req: FamilyTagReqDto }; result: null };
-  activate_family: { args: { key: FamilyKeyDto }; result: FamilyActivationDto };
+  activate_family: { args: { key: FamilyKeyDto; proceed: boolean | null }; result: FamilyActivationDto };
   deactivate_family: { args: { key: FamilyKeyDto }; result: FamilyActivationDto };
   preview_family_style: { args: { key: FamilyKeyDto; styleIndex: number }; result: FamilyStylePreviewDto };
   gf_catalog_search: { args: { query: GfSearchDto }; result: GfSearchPageDto };
