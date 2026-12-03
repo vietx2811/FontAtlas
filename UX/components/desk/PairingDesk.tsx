@@ -279,17 +279,17 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         <Tooltip label={t('desk.backTip')} shortcut="Esc"><button type="button" className="fa-desk-back" data-testid="desk-back" onClick={leave}>← {t('desk.back')}</button></Tooltip>
         <h1>{t('desk.title')}</h1>
         {data && <span className="fa-desk-case" data-testid="desk-case">{t('desk.case')}: {data.name}</span>}
-        {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}>{t('case.openWith')}</button></Tooltip>}
+        {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="grid" size={14} /><span>{t('case.openWith')}</span></button></Tooltip>}
         {data && (
           <Tooltip label={t('desk.activateAll.tip')}>
-            <button type="button" className="fa-desk-activate" data-testid="desk-activate-all" aria-disabled={activating || data.faces.length === 0 || undefined}
-              onClick={() => { if (activating || data.faces.length === 0) return; if (data.faces.length > CONFIRM_ACTIVATE_FROM) setConfirmAll(true); else void runActivateAll(); }}>{t('desk.activateAll')}</button>
+            <button type="button" className="fa-desk-activate" data-testid="desk-activate-all" aria-label={t('desk.activateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
+              onClick={() => { if (activating || data.faces.length === 0) return; if (data.faces.length > CONFIRM_ACTIVATE_FROM) setConfirmAll(true); else void runActivateAll(); }}><Icon name="power" size={14} /><span>{t('desk.activateAll')}</span></button>
           </Tooltip>
         )}
         {data && (
           <Tooltip label={t('desk.deactivateAll.tip')}>
-            <button type="button" className="fa-desk-activate" data-testid="desk-deactivate-all" aria-disabled={activating || data.faces.length === 0 || undefined}
-              onClick={() => { if (activating || data.faces.length === 0) return; setKeptOther(0); void runDeactivateAll(); }}>{t('desk.deactivateAll')}</button>
+            <button type="button" className="fa-desk-activate" data-testid="desk-deactivate-all" aria-label={t('desk.deactivateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
+              onClick={() => { if (activating || data.faces.length === 0) return; setKeptOther(0); void runDeactivateAll(); }}><Icon name="minus" size={14} /><span>{t('desk.deactivateAll')}</span></button>
           </Tooltip>
         )}
         {keptOther > 0 && <NoteMark kind="info" testId="desk-kept-other" text={tn('desk.deactivateAll.kept', { n: keptOther })} />}
