@@ -245,8 +245,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     if (!root.current?.contains(tgt) || tgt.closest('input, textarea, select, [contenteditable]')) return;
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
     if (e.key === 'Escape') { e.preventDefault(); leave(); }
-    else if (e.key === 'ArrowDown' && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
-    else if (e.key === 'ArrowUp' && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
     else if (e.key === 'Enter' && onList && !tgt.closest('button') && !e.repeat && picking && trial && !inUseSame) { e.preventDefault(); void place(); }
     else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'n' || e.key === 'N') && mode !== 'fonts') { e.preventDefault(); nameRef.current?.focus(); }
     else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); const src = SOURCES[Number(e.key) - 1]; if (!disabledSources[src]) chooseSource(src); }
