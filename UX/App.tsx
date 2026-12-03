@@ -11,6 +11,7 @@ import { AdobePage } from './components/online/AdobePage';
 import { PairThesePage } from './components/pair/PairThesePage';
 import { PairingDesk } from './components/desk/PairingDesk';
 import { PairingStudioEmpty } from './components/desk/PairingStudioEmpty';
+import { FontListsPage } from './components/fontlists/FontListsPage';
 import { Sidebar, SidebarToggle } from './components/sidebar/Sidebar';
 import { WindowShell } from './components/shell/WindowShell';
 import { SettingsOverlay } from './components/settings/SettingsOverlay';
@@ -61,6 +62,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
     const pairThese = useUiStore(s => s.pairThese);
     const desk = useUiStore(s => s.desk);
     const studio = useUiStore(s => s.studio);
+    const lists = useUiStore(s => s.view === 'fontlists');
     const dups = useUiStore(s => s.view) === 'dups';
     const online = useUiStore(s => s.view);
     useEffect(() => { void useUiStore.getState().hydrate(api); }, [api]);
@@ -99,7 +101,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
             <div className="h-full flex text-[var(--foreground)] relative">
                 {/* Thư viện và Trùng lặp giữ nguyên (ẩn) khi đang Compare/Desk/Pair these: quay lại không mất trạng thái. */}
                 <div style={{ display: compare || pairThese || desk || studio ? 'none' : 'contents' }}>
-                  {online === 'gf' || online === 'adobe' ? (
+                  {lists ? <main className="flex-1 min-w-0 h-full"><FontListsPage api={api} /></main> : online === 'gf' || online === 'adobe' ? (
                     <main className="flex-1 min-w-0 h-full">{online === 'gf' ? <GoogleFontsPage api={api} /> : <AdobePage api={api} />}</main>
                   ) : dups ? <>
                     <main className="flex-1 min-w-0 h-full"><DuplicatesPage api={api} /></main>

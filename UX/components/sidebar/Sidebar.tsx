@@ -425,6 +425,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         </div>
 
         <NavSection title={t('side.projects')} tip={t('side.projects.tip')} open={open.col} onToggle={() => toggleSection('col')} addLabel={t('side.addProject')} onAdd={() => { if (!open.col) toggleSection('col'); setAdding(true); }}>
+          <NavItem icon="list" label={t('fl.all')} count={cols.length} title={t('side.projects.tip')} navId="fontlists" current={cur('fontlists')} onClick={() => setView('fontlists')} />
           {adding && <input className="fa-inline-input" aria-label={t('side.projectName')} autoFocus placeholder={t('side.projectName')}
             onKeyDown={e => { if (e.key === 'Enter') void createCollection(e.currentTarget.value); if (e.key === 'Escape') setAdding(false); }} onBlur={() => setAdding(false)} />}
           {cols.map(c => renaming === c.id

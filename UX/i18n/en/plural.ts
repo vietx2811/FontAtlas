@@ -5,6 +5,7 @@ export const EN_ONE: Record<string, string> = {
   'lib.drop.files': 'Copying {n} font into the Library',
   'lib.drop.alreadyIn': '{n} font is already in the Library',
   'lib.copy.queued': 'Queued {n} font to copy into the Library (see the Tasks tray)',
+  'fl.fonts': '{n} font',
   'desk.deactivateAll.kept': '{n} font stays active for another reason (manual, from a Font List, or per app).',
   'app.count': '{n} app selected',
   'act.busy': '{n} font busy, will retry',
