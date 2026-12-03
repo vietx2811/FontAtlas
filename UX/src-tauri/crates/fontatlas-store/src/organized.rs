@@ -145,7 +145,17 @@ impl Store {
             params![batch_id, &hash[..], from, to, now_ms()],
         )?;
         tx.commit()?;
-        self.conn.execute("UPDATE file_locations SET path=?2 WHERE path=?1", params![from, to])?;
+        self.move_location(from, to)?;
+        Ok(())
+    }
+
+    /// Đổi đường dẫn của một vị trí. Lượt quét chạy song song có thể đã thấy file ở đường mới và thêm dòng riêng
+    /// (path là duy nhất): bỏ dòng đó trong cùng giao dịch, giữ dòng cũ cùng lịch sử của nó.
+    fn move_location(&mut self, from: &str, to: &str) -> Result<(), StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute("DELETE FROM file_locations WHERE path=?2 AND EXISTS (SELECT 1 FROM file_locations WHERE path=?1)", params![from, to])?;
+        tx.execute("UPDATE file_locations SET path=?2 WHERE path=?1", params![from, to])?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -184,7 +194,7 @@ impl Store {
             params![&m.hash[..], m.from_path, class_key, family],
         )?;
         tx.commit()?;
-        self.conn.execute("UPDATE file_locations SET path=?2 WHERE path=?1", params![m.to_path, m.from_path])?;
+        self.move_location(&m.to_path, &m.from_path)?;
         Ok(())
     }
 

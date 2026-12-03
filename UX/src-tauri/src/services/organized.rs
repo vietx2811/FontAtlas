@@ -918,6 +918,11 @@ pub(crate) fn relocate_active(state: &Arc<AppState>, hashes: &[[u8; 32]], lib: &
     if let Err(e) = crate::services::activation::relocate_quiet(state, &faces, Some(&lib.to_string_lossy())) {
         log::debug!("organized: relocate font đang bật bỏ qua: {} {}", e.code, e.message);
     }
+    // một lượt quét đang chạy/chờ có thể đã liệt kê đường CŨ (font vừa chép chưa kịp lập chỉ mục): quét lại sau khi đổi chỗ
+    if let Ok(all) = state.with_user(|u| Ok(u.sources()?)) {
+        let ids: Vec<i64> = all.iter().filter(|s| s.path.as_deref().is_some_and(|p| Path::new(p) == lib)).map(|s| s.id).collect();
+        state.scans.enqueue_follow_up(state, &ids);
+    }
 }
 
 fn old_class_family(p: &Path, lib: &Path) -> Option<(String, String)> {
