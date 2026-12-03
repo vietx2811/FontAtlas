@@ -126,6 +126,7 @@ pub struct AppState {
     pub faults: Faults,
     /// Các lần "Tải về máy" đang chạy theo nguồn (cờ huỷ).
     pub cloud_jobs: crate::services::cloud_download::CloudJobs,
+    pub font_list_undo: crate::services::library::FontListUndo,
     /// Đối soát kích hoạt BÙ (hash bận ở lượt trước): số lượt đang chờ/đang chạy và cách chờ (mặc định ngủ ~1,5 s; test tiêm cổng sự kiện).
     pub reconcile_makeup: crate::services::activation::MakeupState,
     /// Lượt chép / sắp xếp lại Organized Library đang chạy (B7): một lúc một lượt, cờ huỷ.
@@ -185,6 +186,7 @@ impl AppState {
             tasks: Default::default(),
             faults: Faults::default(),
             cloud_jobs: Default::default(),
+            font_list_undo: Default::default(),
             imports: Default::default(),
             organize: Default::default(),
             reconcile_makeup: Default::default(),

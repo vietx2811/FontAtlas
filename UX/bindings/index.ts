@@ -88,6 +88,7 @@ export type { CompareOptsDto } from './CompareOptsDto';
 export type { CompareVietnameseDto } from './CompareVietnameseDto';
 export type { ConfirmedConflictDto } from './ConfirmedConflictDto';
 export type { ConflictDto } from './ConflictDto';
+export type { DeletedFontListDto } from './DeletedFontListDto';
 export type { DerivedCopyDto } from './DerivedCopyDto';
 export type { DerivedCopyInfoDto } from './DerivedCopyInfoDto';
 export type { DerivedFromDto } from './DerivedFromDto';

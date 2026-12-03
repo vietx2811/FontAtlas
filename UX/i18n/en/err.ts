@@ -29,5 +29,6 @@ export const EN_ERR: Record<keyof typeof ERR_I18N, string> = {
   'err.locked_role_unknown': 'A locked font belongs to a role that isn’t in the combo.',
   'err.locked_duplicate': 'One font can’t hold two roles in the same combo.',
   'err.scope_unknown': 'That suggestion scope isn’t valid.',
+  'err.undo_expired': 'This can no longer be undone.',
   'err.generic': 'Something went wrong ({code}).',
 };

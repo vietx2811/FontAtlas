@@ -461,6 +461,41 @@ pub fn delete_collection(state: &AppState, id: i64) -> Result<(), CmdError> {
     state.with_user(|u| Ok(u.delete_collection(id)?))
 }
 
+/// Số Font List đã xoá còn hoàn tác được trong phiên.
+const UNDO_KEEP: usize = 20;
+
+/// Bản chụp các Font List đã xoá (chỉ trong phiên chạy).
+#[derive(Default)]
+pub struct FontListUndo {
+    seq: std::sync::atomic::AtomicU64,
+    items: std::sync::Mutex<std::collections::VecDeque<(String, fontatlas_store::DeletedCollection)>>,
+}
+
+/// Xoá như `delete_collection` (tắt font trước) nhưng giữ bản chụp; trả token cho `restore_font_list`.
+pub fn delete_font_list(state: &AppState, id: i64) -> Result<DeletedFontListDto, CmdError> {
+    before_delete_collection(state, id)?;
+    let snap = state.with_user(|u| Ok(u.delete_collection_for_undo(id)?))?;
+    let undo = &state.font_list_undo;
+    let token = format!("fl{}-{id}", undo.seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1);
+    let mut items = undo.items.lock().unwrap_or_else(|e| e.into_inner());
+    items.push_back((token.clone(), snap));
+    while items.len() > UNDO_KEEP {
+        items.pop_front();
+    }
+    Ok(DeletedFontListDto { token })
+}
+
+/// Token dùng một lần; lỗi khi ghi thì vẫn còn để thử lại. Font không tự bật lại.
+pub fn restore_font_list(state: &AppState, token: &str) -> Result<CollectionDto, CmdError> {
+    let mut items = state.font_list_undo.items.lock().unwrap_or_else(|e| e.into_inner());
+    let at = items.iter().position(|(t, _)| t == token).ok_or_else(|| CmdError::new("undo_expired", "undo is no longer available"))?;
+    let id = items[at].1.id;
+    state.with_user(|u| Ok(u.restore_collection(&items[at].1)?))?;
+    items.remove(at);
+    drop(items);
+    list_collections(state)?.into_iter().find(|c| c.id == id).ok_or_else(|| CmdError::internal("restored font list not found"))
+}
+
 pub fn add_to_collection(state: &AppState, id: i64, faces: &[FaceKeyDto]) -> Result<(), CmdError> {
     let keys = keys_of(faces)?;
     state.with_user(|u| Ok(u.add_to_collection(id, &keys).map(|_| ())?))

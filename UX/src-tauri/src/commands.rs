@@ -115,6 +115,8 @@ macro_rules! command_list {
             async create_collection(name: String, color: Option<String>) -> Result<CollectionDto, CmdError>;
             async rename_collection(id: i64, name: String) -> Result<(), CmdError>;
             async delete_collection(id: i64) -> Result<(), CmdError>;
+            async delete_font_list(id: i64) -> Result<DeletedFontListDto, CmdError>;
+            async restore_font_list(token: String) -> Result<CollectionDto, CmdError>;
             async add_to_collection(id: i64, faces: Vec<FaceKeyDto>) -> Result<(), CmdError>;
             async remove_from_collection(id: i64, faces: Vec<FaceKeyDto>) -> Result<(), CmdError>;
             async list_tags() -> Result<Vec<TagDto>, CmdError>;
@@ -454,6 +456,8 @@ cmd!(list_collections() -> Vec<CollectionDto> => |s| library::list_collections(s
 cmd!(create_collection(name: String, color: Option<String>) -> CollectionDto => |s| library::create_collection(s, &name, color.as_deref()));
 cmd!(rename_collection(id: i64, name: String) -> () => |s| library::rename_collection(s, id, &name));
 cmd!(delete_collection(id: i64) -> () => |s| library::delete_collection(s, id));
+cmd!(delete_font_list(id: i64) -> DeletedFontListDto => |s| library::delete_font_list(s, id));
+cmd!(restore_font_list(token: String) -> CollectionDto => |s| library::restore_font_list(s, &token));
 cmd!(add_to_collection(id: i64, faces: Vec<FaceKeyDto>) -> () => |s| library::add_to_collection(s, id, &faces));
 cmd!(remove_from_collection(id: i64, faces: Vec<FaceKeyDto>) -> () => |s| library::remove_from_collection(s, id, &faces));
 cmd!(list_tags() -> Vec<TagDto> => |s| library::list_tags(s));

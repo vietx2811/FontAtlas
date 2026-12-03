@@ -65,6 +65,21 @@ pub struct Source {
     pub created_at: i64,
 }
 
+/// Bản chụp một Font List vừa xoá, đủ để dựng lại đúng id cũ (`collections` là AUTOINCREMENT nên id không bị cấp lại).
+#[derive(Debug, Clone)]
+pub struct DeletedCollection {
+    pub id: i64,
+    legacy_id: Option<String>,
+    name: String,
+    color: Option<String>,
+    position: i64,
+    created_at: i64,
+    updated_at: i64,
+    /// (hash, face_index, added_at)
+    items: Vec<(Vec<u8>, u32, i64)>,
+    pairs: Vec<i64>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Collection {
@@ -240,6 +255,63 @@ impl Store {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM u.activation_reasons WHERE reason = ?1", [format!("collection:{id}")])?;
         tx.execute("DELETE FROM u.collections WHERE collection_id=?1", [id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Như `delete_collection`, trả về bản chụp để hoàn tác.
+    pub fn delete_collection_for_undo(&mut self, id: i64) -> Result<DeletedCollection, StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let mut snap = tx
+            .query_row(
+                "SELECT legacy_id,name,color,position,created_at,updated_at FROM u.collections WHERE collection_id=?1",
+                [id],
+                |r| {
+                    Ok(DeletedCollection {
+                        id,
+                        legacy_id: r.get(0)?,
+                        name: r.get(1)?,
+                        color: r.get(2)?,
+                        position: r.get(3)?,
+                        created_at: r.get(4)?,
+                        updated_at: r.get(5)?,
+                        items: Vec::new(),
+                        pairs: Vec::new(),
+                    })
+                },
+            )
+            .optional()?
+            .ok_or_else(|| StoreError::NotFound(format!("collection #{id}")))?;
+        snap.items = tx
+            .prepare("SELECT hash,face_index,added_at FROM u.collection_items WHERE collection_id=?1")?
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        snap.pairs = tx
+            .prepare("SELECT pair_id FROM u.pairs WHERE collection_id=?1")?
+            .query_map([id], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        tx.execute("DELETE FROM u.activation_reasons WHERE reason = ?1", [format!("collection:{id}")])?;
+        tx.execute("DELETE FROM u.collections WHERE collection_id=?1", [id])?;
+        tx.commit()?;
+        Ok(snap)
+    }
+
+    /// Dựng lại Font List đã xoá (cùng id, màu, font, liên kết cặp). KHÔNG bật lại font.
+    pub fn restore_collection(&mut self, c: &DeletedCollection) -> Result<(), StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute(
+            "INSERT INTO u.collections(collection_id,legacy_id,name,color,position,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            params![c.id, c.legacy_id, c.name, c.color, c.position, c.created_at, c.updated_at],
+        )?;
+        for (hash, face, at) in &c.items {
+            tx.execute(
+                "INSERT OR IGNORE INTO u.collection_items(collection_id,hash,face_index,added_at) VALUES (?1,?2,?3,?4)",
+                params![c.id, hash, face, at],
+            )?;
+        }
+        for p in &c.pairs {
+            tx.execute("UPDATE u.pairs SET collection_id=?1 WHERE pair_id=?2 AND collection_id IS NULL", params![c.id, p])?;
+        }
         tx.commit()?;
         Ok(())
     }

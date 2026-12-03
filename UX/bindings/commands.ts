@@ -49,6 +49,7 @@ import type { ComboSuggestionDto } from './ComboSuggestionDto';
 import type { CompareDto } from './CompareDto';
 import type { CompareOptsDto } from './CompareOptsDto';
 import type { ConfirmedConflictDto } from './ConfirmedConflictDto';
+import type { DeletedFontListDto } from './DeletedFontListDto';
 import type { DerivedCopyDto } from './DerivedCopyDto';
 import type { DerivedCopyInfoDto } from './DerivedCopyInfoDto';
 import type { DescribeDto } from './DescribeDto';
@@ -218,6 +219,8 @@ export interface TauriCommandMap {
   create_collection: { args: { name: string; color: string | null }; result: CollectionDto };
   rename_collection: { args: { id: number; name: string }; result: null };
   delete_collection: { args: { id: number }; result: null };
+  delete_font_list: { args: { id: number }; result: DeletedFontListDto };
+  restore_font_list: { args: { token: string }; result: CollectionDto };
   add_to_collection: { args: { id: number; faces: FaceKeyDto[] }; result: null };
   remove_from_collection: { args: { id: number; faces: FaceKeyDto[] }; result: null };
   list_tags: { args: Record<string, never>; result: TagDto[] };

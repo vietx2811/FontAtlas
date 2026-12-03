@@ -104,6 +104,18 @@ fn favorites_collections_tags_roundtrip() {
     let cat = library::system_tag_catalog();
     assert_eq!(cat.iter().map(|g| g.namespace.as_str()).collect::<Vec<_>>(), ["style", "mood", "use"]);
     assert!(cat.iter().flat_map(|g| &g.tags).any(|t| t.name == "style:art_deco" && t.label == "Art Deco"));
+    // xoá có hoàn tác: cùng id, tên, font; token dùng một lần; id đã xoá không bị cấp cho list mới
+    let before = library::list_collections(&st).unwrap();
+    let token = library::delete_font_list(&st, c.id).unwrap().token;
+    assert!(library::list_collections(&st).unwrap().is_empty());
+    let other = library::create_collection(&st, "Khác", None).unwrap();
+    assert_ne!(other.id, c.id);
+    let back = library::restore_font_list(&st, &token).unwrap();
+    assert_eq!(back, before[0]);
+    assert_eq!(back.item_count, 1);
+    assert_eq!(library::restore_font_list(&st, &token).unwrap_err().code, "undo_expired");
+    assert_eq!(library::delete_font_list(&st, 9999).unwrap_err().code, "not_found");
+    library::delete_collection(&st, other.id).unwrap();
     library::delete_collection(&st, c.id).unwrap();
     assert!(library::list_collections(&st).unwrap().is_empty());
 }

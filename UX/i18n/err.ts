@@ -28,5 +28,6 @@ export const ERR_I18N = {
   'err.locked_role_unknown': 'Font khoá thuộc một vai không có trong combo.',
   'err.locked_duplicate': 'Một font không thể giữ hai vai trong cùng combo.',
   'err.scope_unknown': 'Phạm vi gợi ý không hợp lệ.',
+  'err.undo_expired': 'Không còn hoàn tác được nữa.',
   'err.generic': 'Đã xảy ra lỗi ({code}).',
 } as const;
