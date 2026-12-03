@@ -834,7 +834,7 @@ fn cloud_folder(root: &Path) -> (Arc<AppState>, PathBuf, i64) {
 }
 
 fn plan(st: &AppState) -> Vec<cloud_download::AutoPlan> {
-    cloud_download::plan_auto_with(st, &fontatlas_store::os_placeholder).unwrap()
+    cloud_download::plan_auto_with(st, &fontatlas_store::os_placeholder, &|_| Some(100 << 30)).unwrap()
 }
 
 #[test]
@@ -865,9 +865,14 @@ fn a_failed_or_switched_off_auto_download_is_not_retried_by_itself() {
     st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "0")?)).unwrap();
     assert!(plan(&st).is_empty());
     st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "1")?)).unwrap();
+    use fontatlas_activate::EnsureLocalError as E;
     let p = plan(&st).remove(0);
-    cloud_download::run_auto(&st, p, &|_, _, _| Err(fontatlas_activate::EnsureLocalError::Timeout)).unwrap();
-    assert!(plan(&st).is_empty(), "file lỗi chờ người dùng bấm tải");
+    cloud_download::run_auto(&st, p, &|_, _, _| Err(E::Timeout)).unwrap();
+    let p = plan(&st).remove(0); // mạng chậm / vắng: lượt sau vẫn thử
+    cloud_download::run_auto(&st, p, &|_, _, _| Err(E::Missing)).unwrap();
+    let p = plan(&st).remove(0);
+    cloud_download::run_auto(&st, p, &|_, _, _| Err(E::Io("denied".into()))).unwrap();
+    assert!(plan(&st).is_empty(), "file lỗi đọc chờ người dùng bấm tải");
 }
 
 #[test]
@@ -881,4 +886,55 @@ fn selected_cloud_fonts_are_downloaded_before_import_and_local_ones_are_left_alo
         Ok(())
     });
     assert_eq!(*seen.lock().unwrap(), vec![paths[0].clone()]);
+}
+
+#[test]
+fn too_many_stubs_or_unknown_disk_space_ask_first_and_show_on_the_source() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, dir, id) = cloud_folder(d.path());
+    let probe: fontatlas_store::PlaceholderProbe = &fontatlas_store::os_placeholder;
+    // không đọc được dung lượng trống → hỏi
+    assert!(cloud_download::plan_auto_with(&st, probe, &|_| None).unwrap().is_empty());
+    let confirm = |st: &AppState| user_sources(st).into_iter().find(|s| s.id == id).unwrap().cloud_confirm.map(|c| (c.count, c.bytes));
+    assert_eq!(confirm(&st), Some((1, cloud_download::STUB_ESTIMATE_BYTES)));
+    // 513 stub × ước lượng 2 MB > 1 GB
+    for i in 0..512 {
+        std::fs::write(dir.join(format!(".f{i}.ttf.icloud")), b"").unwrap();
+    }
+    st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "0")?)).unwrap();
+    sources::rescan_sources(&st, Some(vec![id])).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    st.with_user(|u| Ok(u.set_setting(cloud_download::SETTING_AUTO, "1")?)).unwrap();
+    assert!(plan(&st).is_empty());
+    assert_eq!(confirm(&st), Some((513, 513 * cloud_download::STUB_ESTIMATE_BYTES)));
+}
+
+#[test]
+fn a_dropped_icloud_stub_is_downloaded_under_its_real_name() {
+    let d = tempfile::tempdir().unwrap();
+    let st = booted(d.path());
+    let stub = d.path().join(".x.ttf.icloud");
+    std::fs::write(&stub, b"").unwrap();
+    let seen = std::sync::Mutex::new(Vec::new());
+    let out = cloud_download::fetch_selected_with(&st, std::slice::from_ref(&stub), &Default::default(), &cloud_download::is_cloud_only, &|p, _, _| {
+        seen.lock().unwrap().push(p.to_path_buf());
+        Ok(())
+    });
+    assert_eq!(out, vec![d.path().join("x.ttf")]);
+    assert_eq!(*seen.lock().unwrap(), out);
+}
+
+#[test]
+fn yielding_happens_before_taking_a_download_slot() {
+    use app_lib::services::cloud::CloudGate;
+    let gate = CloudGate::new(1);
+    let paths = vec![PathBuf::from("/c/a.ttf")];
+    let report = cloud_download::run_turns(&paths, &gate, 1, &Default::default(), &|_| {
+        // trong lúc đang nhường, cổng vẫn còn trống cho xem trước
+        assert!(gate.acquire_unless(Duration::from_millis(10), &Default::default()).is_some());
+        true
+    }, &|_, _, _| Ok(()), &mut |_| {});
+    assert_eq!(report.downloaded, 1);
+    let stopped = cloud_download::run_turns(&paths, &gate, 1, &Default::default(), &|_| false, &|_, _, _| panic!("không được tải"), &mut |_| {});
+    assert_eq!(stopped.downloaded, 0);
 }

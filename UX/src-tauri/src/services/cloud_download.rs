@@ -93,6 +93,21 @@ pub fn run(
     fetch: &Fetch<'_>,
     progress: &mut dyn FnMut(CloudDownloadProgressDto),
 ) -> CloudDownloadReportDto {
+    run_turns(paths, gate, workers, cancel, &|_| true, fetch, progress)
+}
+
+/// "Đến lượt chưa?" — được hỏi TRƯỚC khi xin chỗ trong cổng (có thể ngủ để nhường việc khác); false = dừng hẳn.
+pub type Turn<'a> = dyn Fn(&AtomicBool) -> bool + Sync + 'a;
+
+pub fn run_turns(
+    paths: &[PathBuf],
+    gate: &Arc<CloudGate>,
+    workers: usize,
+    cancel: &AtomicBool,
+    turn: &Turn<'_>,
+    fetch: &Fetch<'_>,
+    progress: &mut dyn FnMut(CloudDownloadProgressDto),
+) -> CloudDownloadReportDto {
     let total = paths.len() as u32;
     let (mut downloaded, mut failed) = (0u32, 0u32);
     let mut first_failure_code: Option<String> = None;
@@ -113,6 +128,9 @@ pub fn run(
                     }
                     let i = next.fetch_add(1, Ordering::SeqCst);
                     let Some(path) = paths.get(i) else { break };
+                    if !turn(cancel) {
+                        break;
+                    }
                     let r = match gate.acquire_unless(CLOUD_QUEUE_WAIT, cancel) {
                         None if cancel.load(Ordering::SeqCst) => break,
                         None => Err("cloud_busy".to_string()),
@@ -252,8 +270,11 @@ pub fn download_source_with(
     let paths = pending(state, source_id)?;
     // người dùng chủ động tải: đồng ý luôn phần đang chờ và thử lại cả file từng lỗi
     state.cloud_jobs.confirm.lock().unwrap_or_else(|e| e.into_inner()).remove(&source_id);
-    state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| !paths.contains(p));
-    download_paths(state, source_id, paths, &cancel, fetch, progress)
+    state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner()).retain({
+        let wanted: HashSet<&PathBuf> = paths.iter().collect();
+        move |p| !wanted.contains(p)
+    });
+    download_paths(state, source_id, paths, &cancel, &|_| true, fetch, progress)
 }
 
 fn download_paths(
@@ -261,6 +282,7 @@ fn download_paths(
     source_id: i64,
     paths: Vec<PathBuf>,
     cancel: &Arc<AtomicBool>,
+    turn: &Turn<'_>,
     fetch: &Fetch<'_>,
     progress: &mut dyn FnMut(CloudDownloadProgressDto),
 ) -> Result<CloudDownloadReportDto, CmdError> {
@@ -280,7 +302,7 @@ fn download_paths(
     let task = TaskGuard::new(&state.tasks, state.tasks.begin(None, spec, TaskState::Running), "task.error.cloudDownload");
     // cổng CHUNG của cả app: nhiều nguồn tải cùng lúc hay đang xem trước cũng không vượt MAX_CLOUD_DOWNLOADS lần tải thật
     let total = paths.len() as u64;
-    let mut report = run(&paths, global_gate(), BULK_WORKERS, cancel, fetch, &mut |p| {
+    let mut report = run_turns(&paths, global_gate(), BULK_WORKERS, cancel, turn, fetch, &mut |p| {
         task.progress(p.done as u64, Some(total));
         progress(p);
     });
@@ -306,6 +328,9 @@ pub const AUTO_CONFIRM_BYTES: u64 = 1 << 30;
 /// Dung lượng trống còn lại sau khi tải thấp hơn ngần này thì hỏi trước.
 pub const AUTO_MIN_FREE_AFTER: u64 = 5 << 30;
 
+/// Stub `.icloud` kiểu cũ không cho biết cỡ: tính mỗi file chừng này để ngưỡng 1 GB vẫn có tác dụng.
+pub const STUB_ESTIMATE_BYTES: u64 = 2 << 20;
+
 pub fn too_big_for_auto(bytes: u64, free: u64) -> bool {
     bytes > AUTO_CONFIRM_BYTES || free.saturating_sub(bytes) < AUTO_MIN_FREE_AFTER
 }
@@ -318,10 +343,11 @@ pub struct AutoPlan {
 
 /// Nguồn nào có font mới còn trên cloud thì tải (sau mỗi lượt quét). Chỉ stat; nguồn quá lớn chỉ được ghi vào `confirm`.
 pub fn plan_auto(state: &AppState) -> Result<Vec<AutoPlan>, CmdError> {
-    plan_auto_with(state, &fontatlas_store::os_placeholder)
+    plan_auto_with(state, &fontatlas_store::os_placeholder, &|p| (state.deps.disk_free)(p).ok())
 }
 
-pub fn plan_auto_with(state: &AppState, probe: fontatlas_store::PlaceholderProbe) -> Result<Vec<AutoPlan>, CmdError> {
+/// `free` = dung lượng trống; `None` (không đọc được) coi như hết chỗ → hỏi trước.
+pub fn plan_auto_with(state: &AppState, probe: fontatlas_store::PlaceholderProbe, free: &dyn Fn(&Path) -> Option<u64>) -> Result<Vec<AutoPlan>, CmdError> {
     let on = state.with_user(|u| Ok(u.setting(SETTING_AUTO)?.as_deref() != Some("0")))?;
     let mut plans = Vec::new();
     let mut ask = HashMap::new();
@@ -342,9 +368,8 @@ pub fn plan_auto_with(state: &AppState, probe: fontatlas_store::PlaceholderProbe
             if found.is_empty() {
                 continue;
             }
-            let bytes = found.iter().map(|f| f.1).sum();
-            let free = (state.deps.disk_free)(Path::new(root)).unwrap_or(u64::MAX);
-            if too_big_for_auto(bytes, free) {
+            let bytes = found.iter().map(|f| if f.1 == 0 { STUB_ESTIMATE_BYTES } else { f.1 }).sum();
+            if too_big_for_auto(bytes, free(Path::new(root)).unwrap_or(0)) {
                 ask.insert(src.id, (found.len() as u32, bytes));
             } else {
                 plans.push(AutoPlan { source_id: src.id, paths: found.into_iter().map(|f| f.0).collect() });
@@ -366,30 +391,42 @@ pub fn start_auto(state: &Arc<AppState>, plans: Vec<AutoPlan>) {
             if state.scans.is_shutting_down() {
                 break;
             }
-            let st = Arc::clone(&state);
-            let fetch = move |p: &Path, permit: Permit, cancel: &AtomicBool| {
-                while (st.gf.busy() || !st.library_copy.quiet()) && !cancel.load(Ordering::SeqCst) {
-                    std::thread::sleep(Duration::from_millis(200));
+            // nhường Google/kích hoạt TRƯỚC khi lấy chỗ trong cổng (không giữ chỗ của xem trước trong lúc ngủ)
+            let turn = |cancel: &AtomicBool| loop {
+                if cancel.load(Ordering::SeqCst) || state.scans.is_shutting_down() {
+                    return false;
                 }
-                materialize(p, BULK_FILE_TIMEOUT, permit, cancel)
+                if !state.gf.busy() && state.library_copy.quiet() {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(200));
             };
-            let _ = run_auto(&state, plan, &fetch);
+            let _ = run_auto_with(&state, plan, &turn, &|p, permit, cancel| materialize(p, BULK_FILE_TIMEOUT, permit, cancel));
         }
     });
 }
 
 /// Một kế hoạch; `None` nếu nguồn đang tải sẵn.
 pub fn run_auto(state: &Arc<AppState>, plan: AutoPlan, fetch: &Fetch<'_>) -> Result<Option<CloudDownloadReportDto>, CmdError> {
+    run_auto_with(state, plan, &|_| true, fetch)
+}
+
+/// Lỗi nào nói về CHÍNH file đó (không tự thử lại)? Hết hạn chờ (mạng chậm) và file vắng thì lượt sau vẫn thử.
+fn gives_up_on(e: &EnsureLocalError) -> bool {
+    !matches!(e, EnsureLocalError::Cancelled | EnsureLocalError::Timeout | EnsureLocalError::Missing)
+}
+
+pub fn run_auto_with(state: &Arc<AppState>, plan: AutoPlan, turn: &Turn<'_>, fetch: &Fetch<'_>) -> Result<Option<CloudDownloadReportDto>, CmdError> {
     let Some((cancel, _guard)) = state.cloud_jobs.begin(plan.source_id) else { return Ok(None) };
     let wrapped = |p: &Path, permit: Permit, c: &AtomicBool| {
         let r = fetch(p, permit, c);
-        if matches!(&r, Err(e) if !matches!(e, EnsureLocalError::Cancelled)) {
+        if matches!(&r, Err(e) if gives_up_on(e)) {
             state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner()).insert(p.to_path_buf());
         }
         r
     };
     let all = plan.paths.clone();
-    let report = download_paths(state, plan.source_id, plan.paths, &cancel, &wrapped, &mut |_| {})?;
+    let report = download_paths(state, plan.source_id, plan.paths, &cancel, turn, &wrapped, &mut |_| {})?;
     // người dùng huỷ: lượt quét sau không được tự tải lại ngay
     if cancel.load(Ordering::SeqCst) {
         state.cloud_jobs.skip.lock().unwrap_or_else(|e| e.into_inner()).extend(all);
@@ -397,21 +434,35 @@ pub fn run_auto(state: &Arc<AppState>, plan: AutoPlan, fetch: &Fetch<'_>) -> Res
     Ok(Some(report))
 }
 
-/// Font người dùng vừa chọn/thả mà còn trên cloud: tải về TRƯỚC khi nhập/chép (khay Tác vụ, huỷ được). File không tải được
-/// vẫn là placeholder nên bước nhập báo `cloud_not_downloaded` như cũ.
-pub fn fetch_selected(state: &Arc<AppState>, paths: &[PathBuf], cancel: &Arc<AtomicBool>) {
-    fetch_selected_with(state, paths, cancel, &fontatlas_store::is_dataless, &|p, permit, c| materialize(p, BULK_FILE_TIMEOUT, permit, c));
+/// `dir/.x.ttf.icloud` → `dir/x.ttf` (stub iCloud kiểu cũ được chọn/thả thẳng); đường khác giữ nguyên.
+pub fn real_font_path(p: &Path) -> PathBuf {
+    let real = p.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_prefix('.')?.strip_suffix(".icloud"));
+    match real {
+        Some(r) if has_font_ext(Path::new(r)) => p.with_file_name(r),
+        _ => p.to_path_buf(),
+    }
 }
 
-pub fn fetch_selected_with(state: &Arc<AppState>, paths: &[PathBuf], cancel: &Arc<AtomicBool>, is_cloud: &dyn Fn(&Path) -> bool, fetch: &Fetch<'_>) {
-    let wanted: Vec<PathBuf> = paths
-        .iter()
-        .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| fontatlas_store::FONT_EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(e))))
-        .filter(|p| is_cloud(p))
-        .cloned()
-        .collect();
+fn has_font_ext(p: &Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| fontatlas_store::FONT_EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(e)))
+}
+
+/// Còn trên cloud: dataless, hoặc chỉ có stub `.icloud`.
+pub fn is_cloud_only(p: &Path) -> bool {
+    fontatlas_activate::probe_file(p) == FileProbe::NotDownloaded
+}
+
+/// Font người dùng vừa chọn/thả mà còn trên cloud: tải về TRƯỚC khi nhập/chép (khay Tác vụ, huỷ được). Trả danh sách đường
+/// dẫn để nhập (stub được đổi sang tên file thật). File không tải được vẫn là placeholder → bước nhập báo `cloud_not_downloaded`.
+pub fn fetch_selected(state: &Arc<AppState>, paths: &[PathBuf], cancel: &Arc<AtomicBool>) -> Vec<PathBuf> {
+    fetch_selected_with(state, paths, cancel, &is_cloud_only, &|p, permit, c| materialize(p, BULK_FILE_TIMEOUT, permit, c))
+}
+
+pub fn fetch_selected_with(state: &Arc<AppState>, paths: &[PathBuf], cancel: &Arc<AtomicBool>, is_cloud: &dyn Fn(&Path) -> bool, fetch: &Fetch<'_>) -> Vec<PathBuf> {
+    let paths: Vec<PathBuf> = paths.iter().map(|p| real_font_path(p)).collect();
+    let wanted: Vec<PathBuf> = paths.iter().filter(|p| has_font_ext(p) && is_cloud(p)).cloned().collect();
     if wanted.is_empty() {
-        return;
+        return paths;
     }
     let flag = Arc::clone(cancel);
     let total = wanted.len() as u64;
@@ -428,6 +479,7 @@ pub fn fetch_selected_with(state: &Arc<AppState>, paths: &[PathBuf], cancel: &Ar
     } else {
         TaskOutcome::Done
     });
+    paths
 }
 
 /// Huỷ lần "Tải về máy" của nguồn; false nếu không có lần nào đang chạy.

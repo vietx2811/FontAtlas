@@ -104,7 +104,7 @@ pub fn import_paths_into(
 
     // font lẻ còn trên cloud: tải về trước khi phân loại (thư mục thì quét + tự tải lo)
     let picked: Vec<PathBuf> = paths.iter().map(|p| PathBuf::from(trim_trailing_sep(p))).collect();
-    crate::services::cloud_download::fetch_selected(state, &picked, &cancel);
+    let picked = crate::services::cloud_download::fetch_selected(state, &picked, &cancel);
 
     // ---- 1. phân loại và thêm nguồn ----
     let roots: Vec<(i64, PathBuf)> = state
@@ -122,17 +122,18 @@ pub fn import_paths_into(
             v.push(id);
         }
     };
-    for (i, raw) in paths.iter().enumerate() {
+    for (i, p) in picked.iter().enumerate() {
         emit(ImportPhaseDto::AddingSources, i as u32, total_paths, 0, &skipped);
         if cancel.load(Ordering::SeqCst) {
             break;
         }
-        let p = PathBuf::from(trim_trailing_sep(raw));
+        let p = p.clone();
         if !seen.insert(p.clone()) {
             continue;
         }
         let Ok(md) = std::fs::metadata(&p) else {
-            skip(&mut skipped, &p, "missing");
+            // chỉ còn stub iCloud (tải không được) không phải là "mất file"
+            skip(&mut skipped, &p, if crate::services::cloud_download::is_cloud_only(&p) { "cloud_not_downloaded" } else { "missing" });
             continue;
         };
         if md.is_dir() {
