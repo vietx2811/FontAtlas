@@ -195,8 +195,12 @@ fn family_key(name: &str) -> String {
 /// (PT Sans vẫn gợi ý PT Serif, Roboto Slab vẫn gợi ý Roboto Mono), còn họ của neo không chiếm chỗ của chị em.
 fn dedupe_key(family: &str, anchor_family: &str, class: Option<Class>) -> String {
     let root = family_key(family);
-    if family.trim().to_lowercase() == anchor_family.trim().to_lowercase() {
+    let (name, anchor) = (family.trim().to_lowercase(), anchor_family.trim().to_lowercase());
+    if name == anchor {
         format!("self|{root}")
+    } else if anchor.strip_prefix(&name).is_some_and(|rest| rest.starts_with(' ')) {
+        // họ gốc của neo ("Encode Sans" với neo "Encode Sans Semi Condensed"): luôn có chỗ riêng
+        format!("base|{name}")
     } else if root == family_key(anchor_family) {
         format!("{root}|{class:?}")
     } else {
@@ -638,6 +642,10 @@ mod tests {
         let k = |f: &str, c: Class| dedupe_key(f, "Noto Sans", Some(c));
         assert_ne!(k("Noto Serif", Class::Serif), k("Noto Sans Condensed", Class::Sans));
         assert_ne!(k("Noto Sans", Class::Sans), k("Noto Sans Condensed", Class::Sans));
+        // neo là bản width: họ gốc không bị chị em cùng phân loại chiếm chỗ
+        let w = |f: &str| dedupe_key(f, "Encode Sans Semi Condensed", Some(Class::Sans));
+        assert_ne!(w("Encode Sans"), w("Encode Sans Expanded"));
+        assert_eq!(w("Encode Sans Condensed"), w("Encode Sans Expanded"));
         // Roboto Slab → Roboto Mono
         assert_ne!(dedupe_key("Roboto Mono", "Roboto Slab", Some(Class::Mono)), dedupe_key("Roboto", "Roboto Slab", Some(Class::Sans)));
         // ngoài superfamily của neo: vẫn một họ một chỗ

@@ -569,3 +569,26 @@ fn partners_keep_siblings_of_the_anchors_own_superfamily() {
     let mut seen = std::collections::HashSet::new();
     assert!(got.contains(&"Roboto UI") && got.iter().all(|f| seen.insert(*f)), "không family nào xuất hiện hai lần: {got:?}");
 }
+
+#[test]
+fn a_width_variant_anchor_still_sees_its_base_family() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    // neo "Roboto UI Narrow", họ gốc "Roboto UI"
+    renamed("libre_baskerville.ttf", "Libre Baskerville", "Roboto Serif Text", &dir.join("serif.ttf"));
+    renamed("open_sans.ttf", "Open Sans", "Roboto UI", &dir.join("base.ttf"));
+    renamed("playfair_display.ttf", "Playfair Display", "Roboto UI Narrow", &dir.join("narrow.ttf"));
+    // chị em cùng phân loại, cùng bậc với họ gốc: không có luật riêng thì hai họ tranh một chỗ
+    renamed("open_sans.ttf", "Open Sans", "Roboto 42", &dir.join("sib.ttf"));
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+    let a = anchor_of(&st, "Roboto UI Narrow");
+    let req = SuggestPartnersReqDto { limit: 100, target_role: role("body"), ..Default::default() };
+    let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &req).unwrap();
+    let got: Vec<&str> = page.items.iter().map(|i| i.row.family.as_str()).collect();
+    assert!(got.contains(&"Roboto UI") && got.contains(&"Roboto 42"), "{got:?}");
+}
