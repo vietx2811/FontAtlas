@@ -11,7 +11,7 @@ import { FaceTitle } from '../ui/FaceTitle';
 import { Tooltip } from '../ui/Tooltip';
 import { Menu } from '../ui/Menu';
 import { NamePrompt } from '../ui/NamePrompt';
-import { useNoticeStore } from '../../store/notices';
+import { Modal } from '../Modal';
 import './fontlists.css';
 
 const SHOWN = 6;
@@ -28,12 +28,14 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
   const bump = () => useUiStore.getState().bumpLibrary(false);
   const fail = (e: unknown) => setErr((e as Error)?.message ?? String(e));
   const rename = (c: CollectionDto, name: string) => { if (name.trim() && name.trim() !== c.name) void api.renameCollection(c.id, name.trim()).then(bump, fail); };
-  /** Xoá có Hoàn tác: nhớ tên, màu và font rồi tạo lại (danh sách mới có id khác). */
+  const [deleting, setDeleting] = useState<CollectionDto | null>(null);
+  /** Xoá không hoàn tác được (backend chưa có xoá mềm): hỏi trước, tắt font của danh sách trước; tắt không xong thì không xoá. */
   const remove = async (c: CollectionDto) => {
+    setDeleting(null);
     try {
-      const faces = (await api.queryFaces({ collectionId: c.id, limit: 20000 })).items.map(f => ({ hashHex: f.hashHex, faceIndex: f.faceIndex }));
+      const rep = await api.activationDeactivateCollection(c.id);
+      if (rep.failed > 0 || rep.needsConfirmation > 0) { setErr(t('fl.delBlocked', { name: c.name })); return; }
       await api.deleteCollection(c.id); bump();
-      useNoticeStore.getState().push({ kind: 'info', text: t('fl.removed', { name: c.name }), action: { label: t('role.undo'), run: () => void api.createCollection(c.name, c.color).then(async n => { await api.addToCollection(n.id, faces); bump(); }).catch(fail) } });
     } catch (e) { fail(e); }
   };
   const [arm, setArm] = useState<number | null>(null); // danh sách lớn: bấm lần hai mới bật
@@ -73,8 +75,17 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
       </ul>
       {menu && <Menu label={menu.list.name} anchor={{ rect: menu.el.getBoundingClientRect() }} returnFocus={menu.el} onClose={() => setMenu(null)} entries={[
         { id: 'rename', label: t('side.renameProject'), onSelect: () => setRenaming(menu) },
-        { id: 'delete', label: t('smenu.deleteCollection'), danger: true, onSelect: () => void remove(menu.list) },
+        { id: 'delete', label: t('smenu.deleteCollection'), danger: true, onSelect: () => setDeleting(menu.list) },
       ]} />}
+      {deleting && (
+        <Modal title={t('smenu.delCol.title', { name: deleting.name })} onClose={() => setDeleting(null)}>
+          <p>{t('smenu.delCol.body')} {t('fl.delOff')}</p>
+          <div className="fa-modal-actions">
+            <button type="button" autoFocus onClick={() => setDeleting(null)}>{t('combo.cancel')}</button>
+            <button type="button" className="danger" data-testid="fl-delete-confirm" onClick={() => void remove(deleting)}>{t('smenu.delCol.ok')}</button>
+          </div>
+        </Modal>
+      )}
       {renaming && <NamePrompt label={t('side.renameProject')} initial={renaming.list.name} submitLabel={t('combo.save')} cancelLabel={t('combo.cancel')} anchor={{ rect: renaming.el.getBoundingClientRect() }} onCancel={() => setRenaming(null)} onSubmit={n => { const c = renaming.list; setRenaming(null); rename(c, n); }} />}
     </div>
   );

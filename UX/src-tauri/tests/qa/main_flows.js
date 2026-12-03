@@ -1100,9 +1100,8 @@
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('fontlists-' + th); }
         saved()?.querySelector('[data-testid=fl-more]')?.click();
         (await wait(() => [...document.querySelectorAll('[role=menuitem]')].pop(), 5000))?.click();
-        const flGone = !!flName && !!(await wait(() => !saved(), 8000));
-        (await wait(() => [...document.querySelectorAll('.fa-toast button')].find(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && b.closest('.fa-toast').textContent.includes(flName)), 8000))?.click();
-        await log('fontlists-delete-undo', flGone && !!(await wait(() => !!saved(), 8000)), { flName });
+        (await wait(() => document.querySelector('[data-testid=fl-delete-confirm]'), 5000))?.click();
+        await log('fontlists-delete-confirm', !!flName && !!(await wait(() => !saved(), 8000)), { flName });
         document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
       }
     } catch (e) { await log('khối-lỗi: PAIRING DESK 2b lát 13 Pair từ peek', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
