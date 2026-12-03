@@ -296,6 +296,8 @@ NOTICES=0
 if [ $FRONT = 1 ]; then step notices . bash tools/release/third_party_notices.sh --check && NOTICES=1; else skip notices "npm ci đỏ"; fi
 # Phần chuẩn bị của run.sh dưới set -euo pipefail (vài giây, không mở app): bắt lỗi chết im lặng trước khi QA native tốn hàng giờ. Không chặn các bước khác.
 step qa-prep-test . bash tools/ci/test_qa_prep.sh
+# Client QA "AI bật/tắt font" (socket giả, không mở app).
+step ai-client-test . bash tools/ci/test_ai_client.sh
 step local-paths . bash -c "bash tools/ci/test_local_paths.sh && bash tools/ci/check_local_paths.sh HEAD"
 # Mock catalogue/file server của QA Online Sources + bộ kiểm (vài giây, chỉ loopback, không mạng thật).
 step online-mock-test . bash -c "bash tools/ci/test_online_sources_mock.sh && bash tools/ci/test_gf_catalog_check.sh && bash tools/ci/test_gf_prepare.sh && bash tools/ci/test_gf_publish.sh"

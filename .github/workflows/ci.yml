@@ -66,6 +66,8 @@ jobs:
           npx vite build
       - name: QA prep (run.sh chuẩn bị, không mở app)
         run: bash tools/ci/test_qa_prep.sh
+      - name: Client QA AI bật/tắt font (socket giả)
+        run: bash tools/ci/test_ai_client.sh
       - name: Script cài trong DMG (app giả, thư mục tạm)
         run: bash tools/release/test_install.sh
       - name: Online Sources mock server + bộ kiểm (chỉ loopback, không mạng thật)

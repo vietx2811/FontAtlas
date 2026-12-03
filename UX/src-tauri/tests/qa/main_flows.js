@@ -1582,6 +1582,86 @@
       await log('scan-bump-no-blank', before > 0 && minCells > 0 && cells().length > 0 && scrollerBefore === scrollerAfter, { before, minCells, after: cells().length, sampled, sameScroller: scrollerBefore === scrollerAfter });
     } catch (e) { await log('khối-lỗi: scan-bump', false, String(e && e.stack || e).slice(0, 400)); }
 
+    // AI BẬT/TẮT FONT (MCP v2 M2): công tắc ai_mcp_activate (mặc định BẬT), toast Hoàn tác 30 s, nhật ký. Lệnh AI đi qua socket mcp.sock của app QA bằng
+    // client thử (ai_client.py, chạy bởi cầu nối ai_watch.py trong run.sh: trang không mở được socket Unix). Chỉ dữ liệu QA tạm + fixture A, không ~/Library/Fonts, không cấu hình AI thật.
+    try {
+      const aiDir = '__QA_DIR__';
+      let aiSeq = 0;
+      const aiReq = async spec => { const id = String(++aiSeq); await inv('set_setting', { key: 'ui.qareq.ai.' + id, value: JSON.stringify(spec) }); let r = null; for (let i = 0; i < 160 && !r; i++) { r = await inv('get_setting', { key: 'ui.qaack.ai.' + id }); if (!r) await sleep(250); } return r ? JSON.parse(r) : { ok: false, code: 'no-ack (ai_watch không chạy?)' }; };
+      const activeHashes = async () => new Set((await inv('activation_state', {})).filter(x => x.state === 'active').map(x => x.hashHex));
+      const logTotal = async () => (await inv('list_ai_log', { offset: 0, limit: 50 })).total;
+      const toastOf = re => [...document.querySelectorAll('.fa-toast')].find(x => re.test(x.textContent));
+      const goAi = async () => { document.querySelector('button[aria-label="Cài đặt"]')?.click(); await wait(() => document.querySelector('[data-testid=settings]')); [...document.querySelectorAll('.fa-set-nav button')].find(b => b.textContent.trim().startsWith('Kết nối AI'))?.click(); return await wait(() => document.querySelector('[data-testid=ai-activate]'), 10000); };
+      const FILES = [aiDir + '/A/roboto.ttf', aiDir + '/A/open_sans.ttf'];
+      await inv('activation_deactivate_all', { onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) });
+      for (let i = 0; i < 60 && (await activeHashes()).size; i++) await sleep(250);
+      await inv('clear_ai_log', {});
+
+      // 1. Mặc định BẬT.
+      const box = await goAi(); const sw = () => document.querySelector('[data-testid=ai-activate-switch]');
+      await wait(() => sw(), 5000);
+      const s0 = await inv('get_settings', {});
+      await log('ai-act-default-on', !!box && sw()?.getAttribute('aria-checked') === 'true' && s0.aiMcpActivate !== false && (await logTotal()) === 0, { checked: sw()?.getAttribute('aria-checked'), setting: s0.aiMcpActivate });
+      await snap('ai-act-settings');
+
+      // 2. AI bật 2 font → toast + Hoàn tác, font thật sự bật, nhật ký +1.
+      const r1 = await aiReq({ action: 'activate', app: 'QA AI', files: FILES, scope: 'session' });
+      const t1 = await wait(() => toastOf(/QA AI vừa bật 2 font/), 12000);
+      const undoBtn = t1 && [...t1.querySelectorAll('button')].find(b => b.textContent.trim() === 'Hoàn tác');
+      const act1 = await activeHashes(); const hashes = (r1.outcome?.done ?? []).map(f => f.hashHex);
+      await snap('ai-act-toast');
+      await log('ai-act-activate-toast', r1.ok === true && hashes.length === 2 && !!t1 && !!undoBtn && hashes.every(h => act1.has(h)) && (await logTotal()) === 1, { r1: { ok: r1.ok, code: r1.code, done: hashes.length }, toast: t1?.textContent, undoBtn: !!undoBtn, active: act1.size });
+      const secs = r1.outcome ? r1.outcome.undoUntil - Math.floor(Date.now() / 1000) : -1;
+      await log('ai-act-undo-window-30s', secs > 20 && secs <= 30, { secs });
+
+      // 3. Nhật ký trong Cài đặt có dòng đó; Hoàn tác trên toast → font tắt, dòng thành "đã hoàn tác".
+      const row1 = await wait(() => document.querySelector('[data-testid=ai-log-row]'), 8000);
+      await snap('ai-act-log');
+      undoBtn?.click();
+      let act2 = act1; for (let i = 0; i < 60 && hashes.some(h => act2.has(h)); i++) { await sleep(250); act2 = await activeHashes(); }
+      const e1 = (await inv('list_ai_log', { offset: 0, limit: 5 })).entries[0];
+      await log('ai-act-undo-toast', !!row1 && /QA AI/.test(row1.textContent) && hashes.every(h => !act2.has(h)) && e1?.undone === true && e1?.canUndo === false, { row: row1?.textContent.slice(0, 80), stillActive: hashes.filter(h => act2.has(h)).length, undone: e1?.undone });
+      let again = null; try { await inv('undo_ai_activation', { logId: e1.id }); } catch (e) { again = e && (e.code || e.message || String(e)); }
+      await log('ai-act-undo-twice-refused', again === 'already_undone', { again });
+
+      // 4. AI tắt 1 font (đã bật trước) → toast "vừa tắt 1 font"; Hoàn tác từ Nhật ký (không từ toast) bật lại.
+      const one = [FILES[0]];
+      const ra = await aiReq({ action: 'activate', app: 'QA AI', files: one, scope: 'session' });
+      await wait(() => toastOf(/vừa bật 1 font/), 12000);
+      const rd = await aiReq({ action: 'deactivate', app: 'QA AI', files: one });
+      const t2 = await wait(() => toastOf(/QA AI vừa tắt 1 font/), 12000);
+      const actD = await activeHashes();
+      await log('ai-act-deactivate-toast', ra.ok === true && rd.ok === true && !!t2 && (rd.outcome?.done ?? []).length === 1 && !actD.has(rd.outcome.done[0].hashHex), { ra: ra.code, rd: rd.code, toast: t2?.textContent });
+      const rows = [...document.querySelectorAll('[data-testid=ai-log-row] [data-testid=ai-log-undo]')];
+      rows[0]?.click();   // hàng mới nhất = lần tắt
+      let actU = actD; for (let i = 0; i < 60 && !actU.has(rd.outcome?.done?.[0]?.hashHex); i++) { await sleep(250); actU = await activeHashes(); }
+      await log('ai-act-undo-from-log', rows.length > 0 && actU.has(rd.outcome?.done?.[0]?.hashHex), { undoButtons: rows.length });
+
+      // 5. Tắt công tắc trên giao diện: AI bị từ chối (mã ai_activate_disabled), không đổi font, không thêm dòng nhật ký.
+      await inv('activation_deactivate_all', { onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) });
+      for (let i = 0; i < 60 && (await activeHashes()).size; i++) await sleep(250);
+      const totalBefore = await logTotal();
+      sw()?.click();
+      let s1 = s0; for (let i = 0; i < 40 && s1.aiMcpActivate !== false; i++) { await sleep(250); s1 = await inv('get_settings', {}); }
+      const rOff = await aiReq({ action: 'activate', app: 'QA AI', files: FILES, scope: 'session' });
+      await sleep(600);
+      await snap('ai-act-switch-off');
+      await log('ai-act-switch-off-refuses', sw()?.getAttribute('aria-checked') === 'false' && s1.aiMcpActivate === false && rOff.ok === false && rOff.code === 'ai_activate_disabled' && (await activeHashes()).size === 0 && (await logTotal()) === totalBefore && !toastOf(/QA AI vừa bật/), { aria: sw()?.getAttribute('aria-checked'), setting: s1.aiMcpActivate, code: rOff.code, active: (await activeHashes()).size });
+      sw()?.click();
+      let s2 = s1; for (let i = 0; i < 40 && s2.aiMcpActivate === false; i++) { await sleep(250); s2 = await inv('get_settings', {}); }
+      const rOn = await aiReq({ action: 'activate', app: 'QA AI', files: one, scope: 'session' });
+      await log('ai-act-switch-back-on', s2.aiMcpActivate !== false && rOn.ok === true && (rOn.outcome?.done ?? []).length === 1, { setting: s2.aiMcpActivate, code: rOn.code });
+
+      // 6. Tham số xấu: file lạ → client báo trước khi gửi; lệnh thật vẫn đúng. Dọn: tắt hết, xoá nhật ký, không để font bật cho bước sau.
+      const rBad = await aiReq({ action: 'activate', app: 'QA AI', files: [aiDir + '/A/không-có.ttf'], scope: 'session' });
+      await log('ai-act-unknown-file', rBad.ok === false && rBad.code === 'client_unknown_file', { rBad });
+      await inv('activation_deactivate_all', { onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) });
+      let left = -1; for (let i = 0; i < 60 && left !== 0; i++) { left = (await activeHashes()).size; if (left !== 0) await sleep(250); }
+      await inv('clear_ai_log', {});
+      await log('ai-act-clean', left === 0, { left });
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    } catch (e) { await log('khối-lỗi: AI bật/tắt font', false, String(e && e.stack || e).slice(0, 400)); }
+
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
 })();
