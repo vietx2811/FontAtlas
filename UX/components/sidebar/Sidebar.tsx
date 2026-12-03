@@ -16,6 +16,7 @@ import { useNoticeStore } from '../../store/notices';
 import { ModelProgress } from './ModelProgress';
 import { TaskTray } from './TaskTray';
 import { NestedSourceDialog, type Nesting } from './NestedSourceDialog';
+import { CloudAsk } from './CloudAsk';
 import { NavItem } from './NavItem';
 import { t, tn } from '../../i18n';
 import { NavSection } from './NavSection';
@@ -372,6 +373,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     : null);
   return (
     <>
+    <CloudAsk api={api} sources={sources} />
     {nested && <NestedSourceDialog {...nested} onCancel={() => setNested(null)} onReplace={() => void replaceSource(nested)}
       onCreateCollection={name => { setNested(null); void createCollection(name); }} />}
     <nav className="fa-side" data-testid="sidebar" data-collapsed={collapsed} aria-label={t('side.nav')}>
@@ -438,7 +440,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
               title={s.id in access ? t('side.needsAccess', { name: s.name }) : s.available ? s.path ?? s.name : t('side.notConnected', { name: s.name })} current={cur(`src:${s.id}`)} onClick={() => setView(`src:${s.id}`)} onContextMenu={openCtx('source', s.id, s.name)} context={ctx?.kind === 'source' && ctx.id === s.id}
               // Mặc định hàng Folder chỉ có tên + số + (nếu cần) 1 icon trạng thái. ☁N/✓M/tải về/gợi ý chỉ hiện khi CHỌN nguồn hoặc đang tải.
               status={<>{notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)
-                ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} /></span></Tooltip>
+                ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} />{notDownloadedOf(s, cloud)}</span></Tooltip>
                 : null}{libMark(s)}</>}
               more={library && (s.notInLibrary ?? 0) > 0 && s.available ? <Tooltip label={t('lib.sync.tip')}><button type="button" className="fa-more" data-testid="src-sync" aria-label={t('lib.sync.aria', { name: s.name })} onClick={() => setSyncing(s)}><Icon name="download" size={14} /></button></Tooltip> : undefined}
               // Khối phụ là đúng MỘT dòng, cao cố định ở mọi trạng thái (chưa tải / đang tải / huỷ / xong) để các nguồn bên dưới không giật.
@@ -480,7 +482,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
         </div>
       </div>
     </nav>
-    {choosing && <FolderChoiceDialog name={String(choosing.split(/[\\/]/).filter(Boolean).pop())} onChoose={chooseFolder} onClose={() => setChoosing(null)} />}
+    {choosing && <FolderChoiceDialog path={choosing} name={String(choosing.split(/[\\/]/).filter(Boolean).pop())} onChoose={chooseFolder} onClose={() => setChoosing(null)} />}
     {syncing && <SyncDialog api={api} source={syncing} onClose={() => setSyncing(null)} />}
     {removingSrc && <RemoveSourceDialog api={api} source={removingSrc} onClose={() => { setRemovingSrc(null); focusLibraryGrid(); }}
       onRemoved={rep => {
