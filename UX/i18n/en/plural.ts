@@ -4,6 +4,7 @@ export const EN_ONE: Record<string, string> = {
   'app.count': '{n} app selected',
   'act.busy': '{n} font busy, will retry',
   'faces.nFonts': '{n} font',
+  'cloud.pending': '{n} font is in the cloud',
   'faces.selectedN': '{n} font selected',
   'meta.faces': '{n} style',
   'act.family.on': 'Deactivate the whole family ({n} style)',

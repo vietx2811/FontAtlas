@@ -7,9 +7,22 @@ import { useScanStore } from '../../store/scan';
 import { Icon } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
 
+/** Số lượt huỷ: lượt "tải cả" đang chạy thấy số đổi thì dừng, không tải tiếp nguồn đang xếp hàng. */
+let cancelled = 0;
+
 /** Tải lần lượt: mỗi nguồn tự giới hạn số file tải cùng lúc, không bật mọi nguồn một lượt. */
 export async function downloadAll(api: Api, targets: SourceDto[]): Promise<void> {
-  for (const s of targets) await downloadSourceToMac(api, s);
+  const start = cancelled;
+  for (const s of targets) {
+    if (cancelled !== start) return;
+    await downloadSourceToMac(api, s);
+  }
+}
+
+/** Nút Huỷ của dải: huỷ nguồn đang chạy VÀ phần còn lại của lượt. */
+export function cancelAll(api: Api, running: SourceDto[]): void {
+  cancelled++;
+  for (const s of running) void cancelSourceDownload(api, s.id);
 }
 
 /** Đưa các nguồn vào hàng chép Library (backend tải file còn trên cloud trước khi chép). */
@@ -34,7 +47,7 @@ export function CloudBanner({ api, targets, count }: { api: Api; targets: Source
       <Icon name="cloud" size={14} />
       {running.length ? (<>
         <span role="status" data-testid="cloud-banner-progress">{total > 0 ? t('cdl.running', { done, total }) : t('cdl.starting')}</span>
-        <button type="button" className="fa-link" onClick={() => running.forEach(s => void cancelSourceDownload(api, s.id))}>{t('cdl.cancel')}</button>
+        <button type="button" className="fa-link" data-testid="cloud-banner-cancel" onClick={() => cancelAll(api, running)}>{t('cdl.cancel')}</button>
       </>) : (<>
         <span>{tn('cloud.pending', { n: count })}</span>
         <Tooltip label={t('cdl.tip')}><button type="button" className="fa-link" data-testid="cloud-banner-dl" onClick={() => void downloadAll(api, targets)}>{t('cdl.btn')}</button></Tooltip>

@@ -136,10 +136,14 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const empty: Empty = libraryEmpty({ view, tag, query, viOnly, sources, scanning, access, cloud, filtered, familyName: familyScope?.name });
   // Font trên đám mây ở "Tất cả" / Library: đã có font khác → dải nhỏ; chưa có font nào → chính trạng thái trống nói, đang tải thì thay nút bằng tiến độ.
   const aggregate = view === 'all' || sources.some(x => x.kind === 'library' && view === `src:${x.id}`);
-  const cloudTargets = aggregate ? downloadTargets('all', sources, cloud) : [];
-  const cloudCount = cloudTargets.reduce((n, x) => n + notDownloadedOf(x, cloud), 0);
-  const cloudRunning = useCloudDownloadStore(s => sources.some(x => s.runs[x.id]));
-  const showBanner = aggregate && (sources.some(x => x.faceCount > 0) || cloudRunning);
+  // Đích của dải = đúng nguồn của view đang xem; nguồn đang tải vẫn tính dù số còn lại đã về 0.
+  const inView = aggregate ? sources.filter(x => view === 'all' || view === `src:${x.id}`) : [];
+  const runs = useCloudDownloadStore(s => s.runs);
+  const pendingTargets = aggregate ? downloadTargets(view, sources, cloud) : [];
+  const cloudTargets = inView.filter(x => runs[x.id] || pendingTargets.includes(x));
+  const cloudCount = pendingTargets.reduce((n, x) => n + notDownloadedOf(x, cloud), 0);
+  const cloudRunning = inView.some(x => runs[x.id]);
+  const showBanner = aggregate && (inView.some(x => x.faceCount > 0) || cloudRunning);
   const onEmptyAction = (id: string) => {
     const ui = useUiStore.getState();
     if (id === 'add-folder') ui.requestAddFolder();

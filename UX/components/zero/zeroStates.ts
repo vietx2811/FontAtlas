@@ -64,7 +64,8 @@ export function libraryEmpty(c: EmptyCtx): Empty {
     if (s?.faceCount === 0) return { kind: 'source-empty', glyph: 'a', text: t('zero.srcEmpty'), action: { id: 'rescan', label: t('zero.rescan') } };
   }
   if (c.sources.length === 0) return { kind: 'no-sources', glyph: 'A', text: t('zero.noSources'), action: { id: 'add-folder', label: t('zero.addFolder') } };
-  if (c.sources.every(x => x.faceCount === 0) && c.sources.some(x => notDownloadedOf(x, c.cloud) > 0)) return cloud();
+  // Chỉ nguồn đang bật và đang cắm mới tải được: cùng điều kiện với downloadTargets, để nút Tải luôn có việc để làm.
+  if (c.sources.every(x => x.faceCount === 0) && downloadTargets('all', c.sources, c.cloud).length > 0) return cloud();
   if (c.sources.every(s => s.faceCount === 0)) return { kind: 'sources-empty', glyph: 'A', text: t('zero.sourcesEmpty'), action: { id: 'rescan', label: t('zero.rescan') } };
   const q = c.query.trim();
   if (q) return { kind: 'no-match', glyph: 'ở', text: t('zero.noMatchQ', { q }), action: { id: 'clear-filters', label: t('zero.clearFilters') } };
