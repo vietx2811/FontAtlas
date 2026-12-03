@@ -218,15 +218,21 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "get_font_path",
-            description: "Absolute path of a font file on the user's computer. Only works while the user has switched on sharing font paths with AI in FontAtlas; Adobe fonts are never shared. Every call is logged for the user.",
+            description: "Absolute path of a font file on the user's computer. Use this instead of searching the filesystem or asking for access to font folders such as ~/Library/Fonts. To only look at a font, use render_specimen. Only works while the user has switched on sharing font paths with AI in FontAtlas; Adobe fonts are never shared. Every call is logged for the user.",
             schema: object(json!({ "ref": font }), &["ref"]),
             output: returns(&[("ref", "string"), ("path", "string"), ("licenseClass", "string")]),
         },
         Spec {
             name: "get_font_file",
-            description: "The font file itself (at most 5 MB), returned as an embedded resource. Only works while the user has switched on sharing font files with AI in FontAtlas; Adobe fonts are never shared. Fonts may be copyrighted: sharing is the user's decision. Every call is logged for the user.",
+            description: "The font file itself (at most 5 MB), returned as an embedded resource. This is the way to get a font file: do not read the filesystem or ask for access to ~/Library/Fonts. To only look at a font, use render_specimen. Only works while the user has switched on sharing font files with AI in FontAtlas; Adobe fonts are never shared. Fonts may be copyrighted: sharing is the user's decision. Every call is logged for the user.",
             schema: object(json!({ "ref": font }), &["ref"]),
             output: returns(&[("ref", "string"), ("bytes", "integer"), ("licenseClass", "string"), ("licenseNotice", "string")]),
+        },
+        Spec {
+            name: "render_specimen",
+            description: "See a font: a PNG of your text (one line, at most 80 characters) set in that font, black on white. Use this to judge how a font looks; it needs no font file and no filesystem access. Text that does not fit is cut and reported as truncated. At most 60 per minute. Adobe fonts are not rendered.",
+            schema: object(json!({ "ref": font, "text": { "type": "string" }, "size": { "type": "integer", "enum": SPECIMEN_SIZES, "description": "Pixel size, default 96." } }), &["ref", "text"]),
+            output: returns(&[("ref", "string"), ("width", "integer"), ("height", "integer"), ("truncated", "boolean"), ("text", "string")]),
         },
         Spec {
             name: "list_facets",
@@ -1341,7 +1347,7 @@ fn set_fonts(c: &Ctx, a: &Args, client: &str, action: crate::services::ai_contro
 
 /// Chỉ đọc cũng đi ra ngoài máy: `openWorldHint = true` (spec §2.9).
 pub fn is_open_world(name: &str) -> bool {
-    matches!(name, "get_font_path" | "get_font_file")
+    matches!(name, "get_font_path" | "get_font_file" | "render_specimen")
 }
 
 const LICENSE_NOTICE: &str = "Fonts may be copyrighted. Handing a font file to an AI service is the user's decision and responsibility.";
@@ -1382,7 +1388,7 @@ fn is_adobe_path(p: &str) -> bool {
 
 /// Mở file MỘT lần để gửi: không theo symlink ở thành phần cuối, không chặn trên FIFO, chỉ nhận file thường; rồi lấy đường THẬT
 /// của fd (F_GETPATH) và chạy lại kiểm Adobe TRƯỚC khi đọc byte nào. Mọi đọc sau đó đi qua đúng fd này (không mở lại theo tên).
-fn open_for_share(path: &str) -> Result<(std::fs::File, u64), ToolError> {
+fn open_for_share(path: &str, max: u64) -> Result<(std::fs::File, u64), ToolError> {
     use std::os::unix::fs::OpenOptionsExt;
     let f = std::fs::OpenOptions::new()
         .read(true)
@@ -1397,7 +1403,7 @@ fn open_for_share(path: &str) -> Result<(std::fs::File, u64), ToolError> {
     if !m.is_file() {
         return Err(ToolError::new("file_missing"));
     }
-    if m.len() > crate::services::ai_control::MAX_FILE_BYTES {
+    if m.len() > max {
         return Err(ToolError::new("file_too_large"));
     }
     Ok((f, m.len()))
@@ -1433,7 +1439,7 @@ fn share_font(c: &Ctx, a: &Args, client: &str, kind: crate::services::ai_control
     let class = if class.is_empty() { "unknown".to_string() } else { class };
     let path = share_location(c, &key)?;
     // File: mở một lần, kiểm đường thật + loại + kích thước trên fd TRƯỚC khi ghi nhật ký và trước khi đọc
-    let opened = if kind == ShareKind::File { Some(open_for_share(&path)?) } else { None };
+    let opened = if kind == ShareKind::File { Some(open_for_share(&path, MAX_FILE_BYTES)?) } else { None };
     let size = opened.as_ref().map_or(0, |o| o.1);
     // app kiểm công tắc lần nữa + GHI nhật ký trước; không ghi được thì không gửi gì
     crate::services::ai_socket::record_share(&c.r.state.dirs.data, ShareRequest { kind, app: client.to_string(), bytes: size, license_class: Some(class.clone()) }).map_err(|e| {
@@ -1461,6 +1467,67 @@ fn share_font(c: &Ctx, a: &Args, client: &str, kind: crate::services::ai_control
     }))
 }
 
+const SPECIMEN_SIZES: [u32; 4] = [48, 64, 96, 128];
+const SPECIMEN_TEXT_MAX: usize = 80;
+/// Font lớn hơn (CJK) vẫn vẽ được: chỉ ảnh đi ra, file không.
+const SPECIMEN_FILE_MAX: u64 = 64 * 1024 * 1024;
+const SPECIMEN_PER_MINUTE: usize = 60;
+const SPECIMEN_MAX_PNG: usize = 1024 * 1024;
+
+/// Hạn mức trong tiến trình `--mcp`: chỉ đếm lần vẽ thật.
+fn specimen_slot() -> Result<(), ToolError> {
+    static RECENT: std::sync::Mutex<std::collections::VecDeque<std::time::Instant>> = std::sync::Mutex::new(std::collections::VecDeque::new());
+    let mut q = RECENT.lock().unwrap_or_else(|e| e.into_inner());
+    let now = std::time::Instant::now();
+    while q.front().is_some_and(|t| now.duration_since(*t).as_secs() >= 60) {
+        q.pop_front();
+    }
+    if q.len() >= SPECIMEN_PER_MINUTE {
+        return Err(ToolError::new("rate_limited"));
+    }
+    q.push_back(now);
+    Ok(())
+}
+
+fn render_specimen(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    if !c.r.share_previews {
+        return Err(ToolError::new("font_preview_disabled"));
+    }
+    let text: String = a.need("text")?;
+    let text = text.trim();
+    let size = a.parsed::<u32>("size")?.unwrap_or(96);
+    if text.is_empty() || text.chars().count() > SPECIMEN_TEXT_MAX || text.chars().any(char::is_control) || !SPECIMEN_SIZES.contains(&size) {
+        return Err(ToolError::invalid());
+    }
+    let key = c.font(a.parsed("ref")?)?;
+    let path = share_location(c, &key)?;
+    let (file, _) = open_for_share(&path, SPECIMEN_FILE_MAX)?;
+    specimen_slot()?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, SPECIMEN_FILE_MAX + 1), &mut bytes).map_err(|_| ToolError::new("file_missing"))?;
+    if blake3::hash(&bytes).to_hex().as_str() != key.hash_hex {
+        return Err(ToolError::new("file_missing"));
+    }
+    // font hỏng không được làm chết tiến trình
+    let (text, index) = (text.to_string(), key.face_index);
+    let img = std::panic::catch_unwind(move || {
+        let font = fontatlas_core::FontFile::from_bytes(bytes).map_err(|_| "render_failed")?;
+        let faces = font.faces().map_err(|_| "render_failed")?;
+        let face = faces.iter().find(|f| f.index() == index).ok_or("render_failed")?;
+        fontatlas_preview::render_specimen(face, &text, size).map_err(|e| if e.code() == "missing_glyphs" { "missing_glyphs" } else { "render_failed" })
+    })
+    .map_err(|_| ToolError::new("render_failed"))?
+    .map_err(ToolError::new)?;
+    if img.png.len() > SPECIMEN_MAX_PNG {
+        return Err(ToolError::new("response_too_large"));
+    }
+    use base64::Engine as _;
+    Ok(json!({
+        "ref": super::out::ref_of(&key), "width": img.width, "height": img.height, "truncated": img.truncated, "text": img.text,
+        "_image": base64::engine::general_purpose::STANDARD.encode(&img.png),
+    }))
+}
+
 pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> Result<Value, ToolError> {
     // công tắc chia sẻ kiểm trước khi dựng ngữ cảnh: tool bị tắt không đọc gì thêm
     if matches!(name, "list_font_lists" | "list_tags" | "list_pairings" | "get_pairing" | "list_sources") && !r.share_cases {
@@ -1474,6 +1541,7 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> R
         "get_fonts" => get_fonts(&c, &a),
         "get_font_path" => share_font(&c, &a, client, crate::services::ai_control::ShareKind::Path),
         "get_font_file" => share_font(&c, &a, client, crate::services::ai_control::ShareKind::File),
+        "render_specimen" => render_specimen(&c, &a),
         "activate_fonts" => set_fonts(&c, &a, client, crate::services::ai_control::AiAction::Activate),
         "deactivate_fonts" => set_fonts(&c, &a, client, crate::services::ai_control::AiAction::Deactivate),
         "search_families" => search_families(&c, &a),
@@ -1514,21 +1582,21 @@ mod share_open_tests {
         // symlink ở thành phần cuối: không theo
         let link = root.join("plain.ttf");
         std::os::unix::fs::symlink(live.join("x.ttf"), &link).unwrap();
-        assert!(open_for_share(link.to_str().unwrap()).is_err());
+        assert!(open_for_share(link.to_str().unwrap(), crate::services::ai_control::MAX_FILE_BYTES).is_err());
         // symlink ở thư mục cha (đổi sau lúc kiểm): đường chữ sạch từ khoá nhưng đường thật của fd là livetype → adobe_managed
         let dirlink = root.join("plaindir");
         std::os::unix::fs::symlink(&live, &dirlink).unwrap();
-        let e = open_for_share(dirlink.join("x.ttf").to_str().unwrap()).unwrap_err();
+        let e = open_for_share(dirlink.join("x.ttf").to_str().unwrap(), crate::services::ai_control::MAX_FILE_BYTES).unwrap_err();
         assert!(code(e).contains("adobe_managed"));
         // FIFO: không treo, không phải file thường
         let fifo = root.join("p.fifo");
         let c = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
         // SAFETY: đường dẫn hợp lệ, kết thúc NUL.
         assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
-        assert!(open_for_share(fifo.to_str().unwrap()).is_err());
+        assert!(open_for_share(fifo.to_str().unwrap(), crate::services::ai_control::MAX_FILE_BYTES).is_err());
         // file thường
         let ok = root.join("ok.ttf");
         std::fs::write(&ok, b"abc").unwrap();
-        assert_eq!(open_for_share(ok.to_str().unwrap()).unwrap().1, 3);
+        assert_eq!(open_for_share(ok.to_str().unwrap(), crate::services::ai_control::MAX_FILE_BYTES).unwrap().1, 3);
     }
 }

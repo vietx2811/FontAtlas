@@ -87,7 +87,7 @@ const settingsPatch = (p: Partial<Record<keyof SettingsPatchDto, unknown>>): Set
   embedEnabled: (p.embedEnabled as boolean) ?? null, licenseNoticeAck: (p.licenseNoticeAck as boolean) ?? null, uiLang: (p.uiLang as string) ?? null,
   sampleText: (p.sampleText as string) ?? null, projectViDefault: (p.projectViDefault as boolean) ?? null, keepActiveOnExit: (p.keepActiveOnExit as boolean) ?? null,
   rescanOnLaunch: (p.rescanOnLaunch as boolean) ?? null, cloudPreviewDownload: (p.cloudPreviewDownload as boolean) ?? null, cloudWatch: (p.cloudWatch as boolean) ?? null, cloudAutoDownload: (p.cloudAutoDownload as boolean) ?? null,
-  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, aiMcpActivate: (p.aiMcpActivate as boolean) ?? null, aiMcpPaths: (p.aiMcpPaths as boolean) ?? null, aiMcpFiles: (p.aiMcpFiles as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null,
+  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, aiMcpActivate: (p.aiMcpActivate as boolean) ?? null, aiMcpPaths: (p.aiMcpPaths as boolean) ?? null, aiMcpPreviews: (p.aiMcpPreviews as boolean) ?? null, aiMcpFiles: (p.aiMcpFiles as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null,
 });
 
 export function createTauriApi(): Api {

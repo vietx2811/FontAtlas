@@ -524,7 +524,7 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                 cloud_auto_download: true,
                 ai_mcp_read: true,
                 ai_mcp_cases: false,
-                ai_mcp_open_only: false, ai_mcp_activate: true, ai_mcp_paths: false, ai_mcp_files: false,
+                ai_mcp_open_only: false, ai_mcp_activate: true, ai_mcp_paths: false, ai_mcp_files: false, ai_mcp_previews: true,
                 online_sources_enabled: true,
                 gf_managed_dir: String::new(),
             }),

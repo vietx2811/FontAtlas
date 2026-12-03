@@ -197,7 +197,7 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
       <fieldset className="fa-ai-share" data-testid="ai-share">
         <legend>{t('ai.share')}</legend>
         {([
-          ['read', 'aiMcpRead'], ['cases', 'aiMcpCases'], ['open', 'aiMcpOpenOnly'],
+          ['read', 'aiMcpRead'], ['cases', 'aiMcpCases'], ['open', 'aiMcpOpenOnly'], ['preview', 'aiMcpPreviews'],
         ] as const).map(([k, field]) => (
           <div className="fa-set-row" key={k}>
             <span>{t(`ai.share.${k}`)}<small className="fa-auto-sub" id={`ai-share-${k}`}>{t(`ai.share.${k}.note`)}{k === 'open' && <> {t('ai.share.open.kinds')} <Word term="ofl" /> / <Word term="apache" /></>}</small></span>

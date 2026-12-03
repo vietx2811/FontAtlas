@@ -42,6 +42,10 @@ aiMcpPaths: boolean,
  */
 aiMcpFiles: boolean, 
 /**
+ * AI được xem ảnh mẫu chữ (mặc định BẬT; khoá `ai_mcp_previews`).
+ */
+aiMcpPreviews: boolean, 
+/**
  * "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
  */
 onlineSourcesEnabled: boolean, 

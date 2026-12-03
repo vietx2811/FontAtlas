@@ -16,6 +16,8 @@ pub enum PreviewError {
     NoOutlines,
     #[error("không glyph nào vừa canvas")]
     NothingFits,
+    #[error("font thiếu ký tự của chữ yêu cầu")]
+    MissingGlyphs,
     #[error("face trong TTC không phục vụ được qua FontFace")]
     TtcFace,
     #[error(transparent)]
@@ -45,6 +47,7 @@ impl PreviewError {
             PreviewError::NoOutlines => "no_outlines",
             PreviewError::NothingFits => "nothing_fits",
             PreviewError::TtcFace => "ttc_face",
+            PreviewError::MissingGlyphs => "missing_glyphs",
             PreviewError::Core(_) => "core",
             PreviewError::Cache(_) => "cache",
             PreviewError::Encode(_) => "encode",
@@ -61,7 +64,7 @@ impl PreviewError {
             PreviewError::NotFound => 404,
             PreviewError::StaleFile => 409,
             PreviewError::StaleGeneration => 410,
-            PreviewError::NoOutlines | PreviewError::NothingFits | PreviewError::TtcFace => 422,
+            PreviewError::NoOutlines | PreviewError::NothingFits | PreviewError::TtcFace | PreviewError::MissingGlyphs => 422,
             PreviewError::Core(e) if e.code() == "io" => 404,
             PreviewError::Core(_) => 422,
             PreviewError::Cache(_) | PreviewError::Encode(_) => 500,
