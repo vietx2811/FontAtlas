@@ -118,8 +118,9 @@ describe('AI bật/tắt font — nhật ký', () => {
   it('bản chạy thật chưa có lệnh: ẩn nhật ký, công tắc vẫn dùng được', async () => {
     const api = mk({ aiActivation: { unsupported: true } });
     render(<Harness api={api} />);
+    // chờ phần thân render xong trước: lúc còn rỗng thì "không có nhật ký" đúng một cách vô nghĩa
+    await screen.findByTestId('ai-activate-switch');
     await waitFor(() => expect(screen.queryByTestId('ai-log')).toBeNull());
-    expect(screen.getByTestId('ai-activate-switch')).toBeTruthy();
   });
 });
 
