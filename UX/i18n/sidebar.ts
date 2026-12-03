@@ -29,6 +29,7 @@ export const SIDEBAR_I18N = {
   'side.addProject': 'Thêm Font List',
   'side.projectName': 'Tên Font List',
   'side.renameProject': 'Đổi tên Font List',
+  'side.renamePairing': 'Đổi tên Pairing',
   'side.options': 'Tuỳ chọn {name}',
   'side.sources': 'Nguồn',
   'side.needsAccess': '{name}: cần quyền truy cập',

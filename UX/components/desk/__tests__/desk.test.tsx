@@ -238,7 +238,7 @@ describe('PairingDesk', () => {
     render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role, trial: null }} />); await settle();
     return { api, res, desk: screen.getAllByTestId('pairing-desk').at(-1)! };
   };
-  const checked = () => screen.getAllByRole('radio').filter(r => r.getAttribute('aria-checked') === 'true').map(r => (r as HTMLElement).dataset.src);
+  const checked = () => screen.getAllByRole('radio', { hidden: true }).filter(r => r.getAttribute('aria-checked') === 'true').map(r => (r as HTMLElement).dataset.src);
 
   it('G5: opens on Role fit; keys 1–5 switch the source; a disabled source ignores its key; the radiogroup has five sources', async () => {
     const { desk } = await pickMount('body');

@@ -279,3 +279,10 @@
 .fa-tray .fa-tray-main > .fa-desk-keys { display: none; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-name { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-name { flex: none; min-height: 2.6em; line-height: 1.3; }
+
+.fa-tray { position: relative; }
+.fa-tray-filter i { position: absolute; top: -2px; right: -2px; min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: var(--panel); font-size: 10px; font-style: normal; line-height: 14px; }
+.fa-tray-filter > span, .fa-tray-filter .fa-desk-ibtn { position: relative; }
+.fa-tray-pop { position: absolute; z-index: 20; top: 40px; right: 12px; width: min(420px, calc(100% - 24px)); max-height: calc(100% - 48px); overflow: auto; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 28px rgb(0 0 0 / .28); }
+.fa-tray-pop[hidden] { display: none; }
+.fa-tray-pop .fa-tech-filter { margin-top: 8px; }

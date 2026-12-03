@@ -28,3 +28,19 @@ describe('kỹ thuật pairing (khung tạm từ mã lý do)', () => {
     expect(screen.getByTestId('tech-off').textContent).toBe('!1');
   });
 });
+
+describe('Nút lọc của khay', () => {
+  it('đóng mặc định, badge đếm bộ lọc, Esc đóng và không lan ra ngoài', async () => {
+    const { render, fireEvent, screen } = await import('@testing-library/react');
+    const { TrayFilter } = await import('../TrayFilter');
+    let leaked = 0;
+    render(<div onKeyDown={() => { leaked++; }}><TrayFilter active={2}><span>x</span></TrayFilter></div>);
+    expect(screen.getByTestId('tray-filter-pop').hidden).toBe(true);
+    expect(screen.getByTestId('tray-filter-badge').textContent).toBe('2');
+    fireEvent.click(screen.getByTestId('tray-filter'));
+    expect(screen.getByTestId('tray-filter-pop').hidden).toBe(false);
+    fireEvent.keyDown(screen.getByTestId('tray-filter-pop'), { key: 'Escape' });
+    expect(screen.getByTestId('tray-filter-pop').hidden).toBe(true);
+    expect(leaked).toBe(0);
+  });
+});

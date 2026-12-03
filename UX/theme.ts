@@ -35,3 +35,10 @@ export function toggleDark(): boolean {
   applyTheme(dark ? 'light' : 'dark');
   return !dark;
 }
+
+/** Tên cửa sổ (Mission Control, menu Window). Chữ không vẽ lên thanh tiêu đề vì cấu hình `hiddenTitle`. */
+export function setWindowTitle(title: string): void {
+  document.title = title || 'FontAtlas';
+  if (!('__TAURI_INTERNALS__' in window)) return;
+  void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setTitle(title)).catch(() => { /* chỉ là tên cửa sổ */ });
+}

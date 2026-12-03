@@ -30,6 +30,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'side.addProject': 'Add Font List',
   'side.projectName': 'Font List name',
   'side.renameProject': 'Rename Font List',
+  'side.renamePairing': 'Rename Pairing',
   'side.options': '{name} options',
   'side.sources': 'Sources',
   'side.needsAccess': '{name}: needs access',

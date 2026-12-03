@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CmdError, type Api, type CollectionDto, type SourceDto, type TagDto } from '../../api';
 import type { CaseSummaryDto } from '../../bindings';
 import type { ActivationReportDto } from '../../bindings';
-import { savedTheme, syncNativeTheme, toggleDark } from '../../theme';
+import { savedTheme, setWindowTitle, syncNativeTheme, toggleDark } from '../../theme';
 import { useScanStore } from '../../store/scan';
 import { CloudDownloadControl } from './CloudDownload';
 import { cancelSourceDownload, downloadSourceToMac, useCloudDownloadStore } from '../../store/cloudDownload';
@@ -247,6 +247,19 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     setView(`col:${c.id}`);
   };
   const focusNav = (navId: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-nav-id="${navId}"]`)?.focus());
+  const [renamingCase, setRenamingCase] = useState<number | null>(null);
+  // Tên cửa sổ = tên Pairing đang mở, để vẫn biết đang ở đâu khi Studio không còn tiêu đề.
+  const openPairingId = useUiStore(s => s.desk?.caseId ?? null);
+  const openPairingName = cases.find(c => c.id === openPairingId)?.name ?? '';
+  useEffect(() => { setWindowTitle(openPairingName); }, [openPairingName]);
+  const endCaseRename = (id: number, refocus: boolean) => { setRenamingCase(null); if (refocus) focusNav(`case:${id}`); };
+  /** Đổi tên Pairing ngay tại sidebar; rỗng hoặc không đổi → giữ tên cũ. */
+  const commitCaseRename = async (id: number, old: string, raw: string, via: 'enter' | 'blur') => {
+    const name = raw.trim();
+    endCaseRename(id, via === 'enter');
+    if (!name || name === old) return;
+    try { await api.updateCase(id, { name }); await refresh(); } catch (e) { warn(e); }
+  };
   const renameBusy = useRef(false);
   const endRename = (id: number, refocus: boolean) => { setRenaming(null); if (refocus) focusNav(`col:${id}`); };
   /** Enter / blur: rỗng → báo và giữ ô; lỗi → báo và giữ ô (không mất tên đã gõ); xong → trả focus về mục. */
@@ -340,7 +353,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       downloadCloud: () => { if (src) void downloadSourceToMac(api, src); },
       cancelDownload: () => { if (src) void cancelSourceDownload(api, src.id); },
       removeSource: () => { if (src) setRemovingSrc(src); },
-      rename: () => { if (col) setRenaming(col.id); },
+      rename: () => { if (col) setRenaming(col.id); else if (c.kind === 'case') setRenamingCase(c.id as number); },
       colActive: c.colActive, colSize: col?.itemCount,
       activateAll: () => { if (col) { const n = col.itemCount; if (n > CONFIRM_ACTIVATE_FROM) setConfirm({ title: t('act.all.title', { n }), body: t('act.all.body'), ok: t('act.all.ok'), run: () => activation.activateCollection(col.id) }); else void activation.activateCollection(col.id); } },
       deactivateAll: c.kind === 'active' ? () => deactivate(activeCount, () => api.activationDeactivateAll()) : () => { if (col) deactivate(c.colActive ?? 0, () => api.activationDeactivateCollection(col.id)); },
@@ -401,8 +414,11 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
           onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }} />
           <div className="fa-studio-sub">
-            {cases.map(c => (
-              <NavItem key={c.id} icon="pair" label={c.name} count={c.faceCount} title={t('side.caseTip', { name: c.name })} navId={`case:${c.id}`} onContextMenu={openCtx('case', c.id, c.name)} context={ctx?.kind === 'case' && ctx.id === c.id}
+            {cases.map(c => renamingCase === c.id ? (
+              <input key={c.id} className="fa-inline-input" data-testid="case-rename" aria-label={t('side.renamePairing')} autoFocus defaultValue={c.name} onFocus={e => e.currentTarget.select()}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitCaseRename(c.id, c.name, e.currentTarget.value, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endCaseRename(c.id, true); } }} onBlur={e => void commitCaseRename(c.id, c.name, e.currentTarget.value, 'blur')} />
+            ) : (
+              <NavItem key={c.id} icon="pair" label={c.name} onRename={() => setRenamingCase(c.id)} count={c.faceCount} title={t('side.caseTip', { name: c.name })} navId={`case:${c.id}`} onContextMenu={openCtx('case', c.id, c.name)} context={ctx?.kind === 'case' && ctx.id === c.id}
                 drop={{ kind: 'case', id: c.id, name: c.name, here: useUiStore.getState().desk?.caseId === c.id }} onClick={() => void openCaseInDesk(c.id)} />
             ))}
           </div>

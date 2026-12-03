@@ -245,6 +245,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'desk.mode.edit': 'Edit', 'desk.mode.edit.tip': 'Edit one combo: fill each role with a font',
   'desk.mode.compare.tip': 'Compare: put combos side by side',
   'desk.lang': 'Switch to Vietnamese',
+  'tray.filter': 'Filters', 'tray.filter.n': 'Filters · {n} on',
   'tech.match': '{n} matching points',
   'tech.off': '{n} points to watch',
   'tech.filter': 'Filter by pairing technique',
