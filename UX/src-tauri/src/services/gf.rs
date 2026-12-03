@@ -356,6 +356,13 @@ pub fn catalog_refresh(state: &AppState, force: bool) -> Result<GfCatalogStatusD
     Ok(catalog_status(state))
 }
 
+/// Nút "Làm mới danh mục": như `catalog_refresh`, xong thì đo tiếp phần mới (không làm gì nếu chưa đồng ý đo).
+pub fn catalog_refresh_manual(state: &Arc<AppState>, force: bool) -> Result<GfCatalogStatusDto, GfError> {
+    let status = catalog_refresh(state, force)?;
+    crate::services::gf_measure::start(state);
+    Ok(status)
+}
+
 /// Bộ tải dùng chung client của tiến trình: nguồn chính + dự phòng (jsDelivr) theo cấu hình.
 fn fetcher_for(net: &NetConfig) -> Result<fontatlas_gfonts::fetch::Fetcher, GfError> {
     let client = fontatlas_gfonts::http::shared_client(net.local_only).map_err(http_err)?;

@@ -1140,3 +1140,95 @@ fn gf_pre_measure_never_downloads_when_online_sources_are_off() {
     assert!(!gf_measure::start(st));
     assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 0);
 }
+
+/// Thêm `n` họ vào kho giả (nội dung khác nhau nên sha khác nhau) và dựng lại danh mục.
+fn more_families(f: &Fx, n: usize) {
+    let base = fs::read(Path::new(FIXTURES).join("chonburi.ttf")).unwrap();
+    for i in 0..n {
+        let (dir, name) = (format!("extra{i}"), format!("Extra{i}"));
+        let mut bytes = base.clone();
+        bytes.extend_from_slice(&[i as u8 + 1; 4]);
+        let meta = format!("name: \"{name}\"\ndesigner: \"A\"\nlicense: \"OFL\"\ncategory: \"DISPLAY\"\nfonts {{ style: \"normal\" weight: 400 filename: \"{name}-Regular.ttf\" post_script_name: \"{name}-Regular\" full_name: \"{name}\" }}\nsubsets: \"latin\"\n");
+        put(&f.repo, &format!("ofl/{dir}/METADATA.pb"), meta.as_bytes());
+        put(&f.repo, &format!("ofl/{dir}/{name}-Regular.ttf"), &bytes);
+        put(&f.repo, &format!("ofl/{dir}/OFL.txt"), b"SIL Open Font License");
+        f.mock.files.lock().unwrap().insert(format!("ofl/{dir}/{name}-Regular.ttf"), bytes);
+        f.mock.files.lock().unwrap().insert(format!("ofl/{dir}/OFL.txt"), b"SIL Open Font License".to_vec());
+    }
+    *f.mock.cat.lock().unwrap() = build(&BuildOptions { repo: f.repo.clone(), commit: COMMIT.into(), strict: true, previous: None, blob_ids: None }).unwrap().catalog.to_gz();
+}
+
+fn measure_task(st: &AppState) -> Option<app_lib::dto::tasks::TaskDto> {
+    st.tasks.list().tasks.into_iter().find(|t| t.title_key == "task.gfMeasure")
+}
+
+#[test]
+fn gf_pre_measure_stops_before_the_disk_has_less_than_5_gb_free() {
+    use app_lib::services::gf_measure;
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("gf-repo");
+    let m = mock(&repo);
+    let mut deps = app_lib::state::Deps::production();
+    deps.disk_free = Box::new(|_| Ok((5 << 30) + 10));
+    let st = AppState::with_deps(AppDirs::under(&dir.path().join("data")), Box::new(NoActivation), deps);
+    boot::run_boot(&st);
+    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), fallback_base: None, ttl_secs: None, local_only: true });
+    gf::catalog_refresh(&st, false).unwrap();
+    gf_measure::set_consent(&st, true).unwrap();
+    let s = measure_done(&st);
+    assert_eq!((s.measured, m.raw_hits.load(Ordering::SeqCst)), (0, 0));
+}
+
+#[test]
+fn gf_pre_measure_gives_up_after_three_failures_in_a_row() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    more_families(&f, 8);
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.files.lock().unwrap().retain(|k, _| !k.ends_with(".ttf"));
+    gf_measure::set_consent(st, true).unwrap();
+    let s = measure_done(st);
+    assert_eq!((s.families, s.measured), (10, 0));
+    // hai lô hai file: lỗi thứ ba nằm ở lô thứ hai, rồi dừng
+    let hits = f.mock.raw_hits.load(Ordering::SeqCst) + f.mock.cdn_hits.load(Ordering::SeqCst);
+    // mỗi file tối đa 4 yêu cầu (thử lại + nguồn dự phòng): chỉ 4 trong 10 file được thử
+    assert!((4..=16).contains(&hits), "{hits}");
+}
+
+#[test]
+fn gf_pre_measure_pauses_and_resumes_from_the_task_tray() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    more_families(&f, 6);
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.delay_ms.store(300, Ordering::SeqCst);
+    gf_measure::set_consent(st, true).unwrap();
+    let t = std::time::Instant::now();
+    let task = loop {
+        if let Some(t) = measure_task(st) {
+            break t;
+        }
+        assert!(t.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert!(st.tasks.pause(&task.id));
+    std::thread::sleep(Duration::from_millis(1500));
+    let held = f.mock.raw_hits.load(Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), held, "đang tạm dừng thì không tải thêm");
+    assert!(held < 8 && gf_measure::status(st).unwrap().paused);
+    assert!(st.tasks.resume(&task.id));
+    assert_eq!(measure_done(st).measured, 8);
+}
+
+#[test]
+fn a_manual_catalogue_refresh_starts_measuring_when_consented() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    st.with_user(|u| Ok(u.set_setting(gf_measure::SETTING, "1")?)).unwrap();
+    gf::catalog_refresh_manual(st, true).unwrap();
+    assert_eq!(measure_done(st).measured, 2);
+}
