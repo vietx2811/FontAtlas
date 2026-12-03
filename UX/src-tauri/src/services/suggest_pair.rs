@@ -170,6 +170,9 @@ impl Scan<'_> {
         }
         out.sort_by(cand_order);
         let mut seen = HashSet::new();
+        // trước hết một family một lần (các face cùng family có thể khác phân loại), rồi mới gộp theo superfamily
+        let mut names = HashSet::new();
+        out.retain(|c| names.insert(c.p.family.trim().to_lowercase()));
         out.retain(|c| seen.insert(dedupe_key(&c.p.family, &anchor.family, self.tr.get(&c.p.key).map(|t| t.class))));
         // combo chỉ lấy mức `good` khi đã đủ; khay đối tác vẫn giữ `ok`, xếp sau
         if !good_only {
@@ -639,6 +642,12 @@ mod tests {
         assert_ne!(dedupe_key("Roboto Mono", "Roboto Slab", Some(Class::Mono)), dedupe_key("Roboto", "Roboto Slab", Some(Class::Sans)));
         // ngoài superfamily của neo: vẫn một họ một chỗ
         assert_eq!(k("Roboto", Class::Sans), k("Roboto Slab", Class::Slab));
+    }
+
+    #[test]
+    fn width_words_do_not_split_a_superfamily() {
+        assert_eq!(family_key("Encode Sans Semi Condensed"), family_key("Encode Sans"));
+        assert_eq!(family_key("Archivo Extra Expanded"), family_key("Archivo"));
     }
 
     #[test]

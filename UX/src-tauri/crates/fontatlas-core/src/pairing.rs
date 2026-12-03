@@ -566,7 +566,7 @@ pub struct StyleFit {
 pub fn family_root(name: &str) -> String {
     const DROP: &[&str] = &[
         "sans", "serif", "mono", "display", "text", "condensed", "narrow", "wide", "slab", "rounded", "ui", "soft",
-        "headline", "caption", "std", "pro", "variable", "vf",
+        "headline", "caption", "std", "pro", "variable", "vf", "semi", "extra", "ultra", "expanded", "compressed",
     ];
     name.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
