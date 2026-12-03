@@ -94,6 +94,9 @@ pub struct FamilyCardDto {
     pub designers: Vec<String>,
     /// Phân loại giấy phép của ta cho họ Library (OFL/commercial/…); danh mục (OFL | Apache | UFL) với họ Google.
     pub license: String,
+    /// "Cần xem lại giấy phép" theo chuẩn của backend (Library: license_class không phải mở/miễn phí cho thương mại hoặc không rõ;
+    /// Google: luôn `false` với OFL/Apache/UFL). Giao diện dùng cờ này, không tự suy từ chuỗi.
+    pub license_review: bool,
     pub axes: Vec<CardAxisDto>,
     pub subsets: Vec<String>,
     pub vi: FamilyViDto,
@@ -207,4 +210,30 @@ pub struct FamilyTagReqDto {
     #[ts(type = "number")]
     pub tag_id: i64,
     pub keys: Vec<FamilyKeyDto>,
+}
+
+/// Kết quả `previewFamilyStyle` cho style CHƯA tải: file font xem trước đã nằm trong cache (tên = sha256 nội dung, không đoán được
+/// từ đường dẫn). Giao diện nạp một lần bằng `@font-face` rồi vẽ mọi chữ mẫu/cỡ bằng CSS (rẻ khi hover-scrub, không cần ảnh theo từng chữ).
+/// Style đã tải (`face != null`) dùng bộ nạp font sẵn có của Library.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FamilyStylePreviewDto {
+    /// `fontatlas-font://gf/<sha256>`: bất biến, cache được vô hạn.
+    pub font_url: String,
+    /// Họ Variable: dải trục để FE đặt `font-variation-settings` thay vì nạp file khác theo style.
+    pub axes: Vec<CardAxisDto>,
+    /// `true` nếu vừa tải mới (lần đầu); `false` nếu đã có trong cache.
+    pub fetched: bool,
+}
+
+/// Bật/tắt theo họ: Library = mọi face của họ; Google chưa tải = tải (việc nền trong khay) rồi bật.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FamilyActivationDto {
+    /// Số face đã bật/tắt ngay.
+    pub changed: u32,
+    /// Id việc nền khi họ phải tải trước (đã có trong khay); `null` nếu xong ngay.
+    pub task_id: Option<String>,
 }
