@@ -1615,7 +1615,11 @@
       await log('ai-act-undo-window-30s', secs > 20 && secs <= 30, { secs });
 
       // 3. Nhật ký trong Cài đặt có dòng đó; Hoàn tác trên toast → font tắt, dòng thành "đã hoàn tác".
-      const row1 = await wait(() => document.querySelector('[data-testid=ai-log-row]'), 8000);
+      // Nhật ký đang mở phải tự làm mới khi AI vừa bật font (sự kiện ai-activation); nếu không, các bước sau mở lại bảng để vẫn kiểm được phần còn lại.
+      const reopenAi = async () => { [...document.querySelectorAll('.fa-set-nav button')].find(b => b.textContent.trim() === 'Dữ liệu')?.click(); await sleep(300); return await goAi(); };
+      let row1 = await wait(() => document.querySelector('[data-testid=ai-log-row]'), 5000);
+      await log('ai-act-log-live-refresh', !!row1, { note: 'Nhật ký đang mở không tự cập nhật khi có lần bật mới (chỉ nạp khi mở bảng)' });
+      if (!row1) { await reopenAi(); row1 = await wait(() => document.querySelector('[data-testid=ai-log-row]'), 8000); }
       await snap('ai-act-log');
       undoBtn?.click();
       let act2 = act1; for (let i = 0; i < 60 && hashes.some(h => act2.has(h)); i++) { await sleep(250); act2 = await activeHashes(); }
@@ -1632,6 +1636,7 @@
       const t2 = await wait(() => toastOf(/QA AI vừa tắt 1 font/), 12000);
       const actD = await activeHashes();
       await log('ai-act-deactivate-toast', ra.ok === true && rd.ok === true && !!t2 && (rd.outcome?.done ?? []).length === 1 && !actD.has(rd.outcome.done[0].hashHex), { ra: ra.code, rd: rd.code, toast: t2?.textContent });
+      await reopenAi(); await wait(() => document.querySelector('[data-testid=ai-log-row]'), 8000);
       const rows = [...document.querySelectorAll('[data-testid=ai-log-row] [data-testid=ai-log-undo]')];
       rows[0]?.click();   // hàng mới nhất = lần tắt
       let actU = actD; for (let i = 0; i < 60 && !actU.has(rd.outcome?.done?.[0]?.hashHex); i++) { await sleep(250); actU = await activeHashes(); }
@@ -1640,6 +1645,8 @@
       // 5. Tắt công tắc trên giao diện: AI bị từ chối (mã ai_activate_disabled), không đổi font, không thêm dòng nhật ký.
       await inv('activation_deactivate_all', { onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) });
       for (let i = 0; i < 60 && (await activeHashes()).size; i++) await sleep(250);
+      for (const x of [...document.querySelectorAll('.fa-toast button[aria-label]')]) x.click();   // toast cũ (cửa sổ hoàn tác 30 s) không được lẫn vào phép kiểm 'không có toast mới'
+      await sleep(300);
       const totalBefore = await logTotal();
       sw()?.click();
       let s1 = s0; for (let i = 0; i < 40 && s1.aiMcpActivate !== false; i++) { await sleep(250); s1 = await inv('get_settings', {}); }
