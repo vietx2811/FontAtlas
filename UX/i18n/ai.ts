@@ -73,6 +73,7 @@ export const AI_I18N = {
   'ai.sf': 'Gửi đường dẫn và file font cho AI', 'ai.sf.paths': 'Cho AI nhận đường dẫn font', 'ai.sf.files': 'Cho AI nhận file font',
   'ai.sf.paths.note': 'Mặc định tắt. AI thấy vị trí tệp font trên máy bạn (đường dẫn có thể chứa tên người dùng hay tên khách hàng).',
   'ai.sf.files.note': 'Mặc định tắt. AI nhận chính tệp font (tối đa 5 MB mỗi tệp, 20 tệp mỗi phút); tệp đi tới nhà cung cấp AI. Font Adobe CC không bao giờ được gửi.',
+  'ai.sf.adobe': 'Font Adobe CC và Adobe Fonts không bao giờ được gửi, dù công tắc bật.',
   'ai.sf.warn.title': 'Gửi font cho AI?',
   'ai.sf.warn.body': 'Khi bật, AI và nhà cung cấp của nó có thể nhận đường dẫn hoặc bản sao tệp font từ thư viện của bạn. Dữ liệu rời khỏi máy này.',
   'ai.sf.warn.resp': 'Nhiều giấy phép font không cho gửi hay sao chép cho bên thứ ba. Font Atlas không kiểm tra giấy phép thay bạn: việc gửi và tuân thủ giấy phép là quyết định và trách nhiệm của bạn. Bạn có thể tắt bất cứ lúc nào; mỗi lần gửi đều có trong nhật ký.',

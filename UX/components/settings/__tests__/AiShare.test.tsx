@@ -30,6 +30,7 @@ describe('Settings → Kết nối AI → gửi đường dẫn/file', () => {
     await waitFor(() => expect(screen.queryByTestId('ai-sf-warn')).toBeNull());
     expect((await api.getSettings()).aiMcpFiles).toBe(false);
     expect(await api.getSetting(AI_SHARE_NOTICE_KEY)).toBeNull();
+    expect(screen.getByTestId('ai-sf-adobe').textContent).toMatch(/Adobe CC/);
   });
   it('xác nhận: bật, nhớ đã đọc (công tắc kia bật thẳng), tắt không cần hỏi', async () => {
     const api = createMockApi();

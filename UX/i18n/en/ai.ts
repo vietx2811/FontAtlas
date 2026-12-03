@@ -74,6 +74,7 @@ export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.sf': 'Send font paths and files to AI', 'ai.sf.paths': 'Let AI receive font paths', 'ai.sf.files': 'Let AI receive font files',
   'ai.sf.paths.note': 'Off by default. AI sees where font files are on your Mac (paths may contain your user name or a client name).',
   'ai.sf.files.note': 'Off by default. AI receives the font file itself (up to 5 MB each, 20 files per minute); the file goes to the AI provider. Adobe CC fonts are never sent.',
+  'ai.sf.adobe': 'Adobe CC and Adobe Fonts fonts are never sent, even when a switch is on.',
   'ai.sf.warn.title': 'Send fonts to AI?',
   'ai.sf.warn.body': 'When on, AI and its provider can receive font paths or copies of font files from your library. The data leaves this Mac.',
   'ai.sf.warn.resp': 'Many font licenses do not allow sending or copying fonts to third parties. Font Atlas does not check licenses for you: sending, and complying with the license, is your decision and your responsibility. You can turn this off at any time; every send is in the log.',

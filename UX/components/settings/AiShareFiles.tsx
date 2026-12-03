@@ -51,6 +51,7 @@ export function AiShareFiles({ api, s, patch }: { api: Api; s: SettingsDto; patc
           <button type="button" role="switch" className="fa-switch" data-testid={`ai-sf-${k}-switch`} aria-checked={s[field]} aria-label={t(`ai.sf.${k}`)} aria-describedby={`ai-sf-${k}`} onClick={() => void click(field)} />
         </div>
       ))}
+      <p className="fa-set-note" data-testid="ai-sf-adobe">{t('ai.sf.adobe')}</p>
       {saveFailed && <p className="fa-ai-warn" role="alert" data-testid="ai-sf-error">{t('ai.share.saveFail')}</p>}
       <details className="fa-ai-sf-limits" data-testid="ai-sf-limits">
         <summary>{t('ai.sf.limits')}</summary>
