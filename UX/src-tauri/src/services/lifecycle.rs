@@ -3,6 +3,7 @@ use crate::state::AppState;
 
 /// Gọi từ `RunEvent::Exit`; test gọi trực tiếp (không cần webview). Tổng ≈ ≤ 5 s mỗi worker.
 pub fn on_exit(state: &AppState) {
+    crate::services::ai_socket::stop(&state.dirs.data); // MCP thấy ngay app đã tắt
     // đặt cờ huỷ cho cả ba hàng đợi trước, rồi mới chờ: tổng thời gian ≈ một lượt chờ, không cộng dồn
     crate::services::fontreq::stop(state);
     crate::services::app_sets::stop(state); // trước on_exit: không đồng bộ lại lúc đang gỡ font

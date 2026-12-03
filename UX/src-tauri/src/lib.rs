@@ -146,6 +146,14 @@ pub fn run() {
             crate::glass::init(app.handle());
             state.system_hooks.store(true, std::sync::atomic::Ordering::SeqCst);
             state.cloud_watch.enable_real_watchers(); // AppState::new mặc định KHÔNG dựng watcher (test); app thật bật tại đây
+            // kênh cho `app --mcp` bật/tắt font (socket 0600 trong thư mục dữ liệu); toast "Hoàn tác" ở giao diện nghe sự kiện này
+            {
+                use tauri::Emitter;
+                let h = app.handle().clone();
+                crate::services::ai_socket::start(state.clone(), move |o| {
+                    let _ = h.emit("ai-activation", o);
+                });
+            }
             crate::services::boot::start(state);
             // QA nội bộ (chỉ bản debug): chạy một tệp JS trong webview thật để đi các luồng chính
             // trên IPC thật, cùng FONTATLAS_DATA_DIR tạm. Không có trong bản release.

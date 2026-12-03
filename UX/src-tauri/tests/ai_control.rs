@@ -103,3 +103,37 @@ fn switch_off_blocks_everything_and_old_log_is_pruned() {
     ai_control::clear_log(&st).unwrap();
     assert!(ai_control::list_log(&st, 0, 10).unwrap().is_empty());
 }
+
+#[test]
+fn socket_roundtrip_is_owner_only_and_stale_sockets_are_replaced() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::Builder::new().prefix("s").tempdir_in("/tmp").unwrap();
+    let (st, key) = setup(tmp.path());
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let s2 = seen.clone();
+    // một socket cũ không ai nghe (app đã sập) bị thay
+    let path = app_lib::services::ai_socket::socket_path(&st.dirs.data);
+    drop(std::os::unix::net::UnixListener::bind(&path).unwrap());
+    assert!(path.exists());
+    let p = app_lib::services::ai_socket::start(st.clone(), move |o| s2.lock().unwrap().push(o.log_id)).expect("socket mở được");
+    assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+
+    let out = app_lib::services::ai_socket::send(&st.dirs.data, req(AiAction::Activate, vec![key.clone()])).unwrap();
+    assert_eq!(out.done.len(), 1);
+    assert_eq!(active(&st), 1);
+    assert_eq!(*seen.lock().unwrap(), vec![out.log_id], "app được báo để hiện toast");
+    // lỗi tham số đi qua dưới dạng mã
+    assert_eq!(app_lib::services::ai_socket::send(&st.dirs.data, req(AiAction::Activate, vec![])).unwrap_err(), "invalid_arg");
+    // một app thứ hai không giành được socket đang có người nghe
+    let st2 = AppState::new(AppDirs::under(&st.dirs.data), Box::new(ActivationService::new(FakeEngine::new())));
+    assert!(app_lib::services::ai_socket::start(st2, |_| {}).is_none());
+    // app không chạy
+    let none = tempfile::tempdir_in("/tmp").unwrap();
+    assert_eq!(app_lib::services::ai_socket::send(none.path(), req(AiAction::Activate, vec![key])).unwrap_err(), "app_not_running");
+    // file thường trùng tên socket không bị xoá
+    let other = tempfile::tempdir_in("/tmp").unwrap();
+    std::fs::write(other.path().join("mcp.sock"), b"x").unwrap();
+    let st3 = AppState::new(AppDirs::under(other.path()), Box::new(ActivationService::new(FakeEngine::new())));
+    assert!(app_lib::services::ai_socket::start(st3, |_| {}).is_none());
+    assert_eq!(std::fs::read(other.path().join("mcp.sock")).unwrap(), b"x");
+}

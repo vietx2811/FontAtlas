@@ -33,7 +33,7 @@ use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeFamilyDto, GfCatalogStatu
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
     ai_connect, gf, online,
-    app_sets, family_cards,
+    ai_control, app_sets, family_cards,
     activation, analysis, auto, backup, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_adopt, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
@@ -263,6 +263,11 @@ macro_rules! command_list {
             async untag_families(req: FamilyTagReqDto) -> Result<(), CmdError>;
             async activate_family(key: FamilyKeyDto, proceed: Option<bool>) -> Result<FamilyActivationDto, CmdError>;
             async deactivate_family(key: FamilyKeyDto) -> Result<FamilyActivationDto, CmdError>;
+            async get_ai_activate() -> Result<bool, CmdError>;
+            async set_ai_activate(on: bool) -> Result<(), CmdError>;
+            async list_ai_log(offset: u32, limit: u32) -> Result<Vec<ai_control::AiLogEntryDto>, CmdError>;
+            async clear_ai_log() -> Result<(), CmdError>;
+            async undo_ai_activation(log_id: i64) -> Result<ai_control::AiLogEntryDto, CmdError>;
             async preview_family_style(key: FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError>;
             async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
             async gf_family_detail(family: String) -> Result<GfDetailDto, CmdError>;
@@ -476,6 +481,11 @@ cmd!(tag_families(req: FamilyTagReqDto) -> () => |s| family_cards::tag_families(
 cmd!(untag_families(req: FamilyTagReqDto) -> () => |s| family_cards::tag_families(s, req.tag_id, &req.keys, false));
 cmd!(activate_family(key: FamilyKeyDto, proceed: Option<bool>) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, true, proceed.unwrap_or(false)));
 cmd!(deactivate_family(key: FamilyKeyDto) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, false, false));
+cmd!(get_ai_activate() -> bool => |s| ai_control::enabled(s));
+cmd!(set_ai_activate(on: bool) -> () => |s| ai_control::set_enabled(s, on));
+cmd!(list_ai_log(offset: u32, limit: u32) -> Vec<ai_control::AiLogEntryDto> => |s| ai_control::list_log(s, offset, limit));
+cmd!(clear_ai_log() -> () => |s| ai_control::clear_log(s));
+cmd!(undo_ai_activation(log_id: i64) -> ai_control::AiLogEntryDto => |s| ai_control::undo(s, log_id));
 cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32) -> FamilyStylePreviewDto => |s| family_cards::preview_family_style(s, &key, style_index));
 cmd!(gf_catalog_search(query: GfSearchDto) -> GfSearchPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
 cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));

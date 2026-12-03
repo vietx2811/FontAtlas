@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::dto::activation::{FileOutcomeDto, ScopeDto};
 use crate::dto::library::FaceKeyDto;
@@ -20,8 +21,9 @@ pub const MAX_PER_HOUR: i64 = 200;
 pub const UNDO_WINDOW_SECS: i64 = 30;
 const RETENTION_SECS: i64 = 30 * 24 * 3600;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export)]
 pub enum AiAction {
     Activate,
     Deactivate,
@@ -36,7 +38,7 @@ impl AiAction {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AiRequest {
     pub action: AiAction,
     /// Tên app AI (từ `clientInfo` của MCP), đã làm sạch ở phía nhận.
@@ -47,21 +49,25 @@ pub struct AiRequest {
     pub scope: Option<ScopeDto>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, rename_all = "camelCase")]
 pub struct AiItem {
     pub face: FaceKeyDto,
     pub code: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
 pub struct AiOutcome {
+    #[ts(type = "number")]
     pub log_id: i64,
     pub action: AiAction,
     pub app: String,
     pub done: Vec<FaceKeyDto>,
     pub skipped: Vec<AiItem>,
     pub failed: Vec<AiItem>,
+    #[ts(type = "number")]
     pub undo_until: i64,
 }
 
@@ -72,10 +78,13 @@ struct UndoFace {
     scope: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
 pub struct AiLogEntryDto {
+    #[ts(type = "number")]
     pub id: i64,
+    #[ts(type = "number")]
     pub ts: i64,
     pub app: String,
     pub action: AiAction,
