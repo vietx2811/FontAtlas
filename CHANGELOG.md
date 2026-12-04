@@ -4,6 +4,44 @@ Mọi thay đổi đáng chú ý của Font Atlas được ghi ở đây.
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/).
 Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 
+## [0.8.0-beta.1] — 2026-12-04
+
+Bản beta để xem trước thẻ họ trong Library, tải font từ ổ cloud, đo trước Google Fonts và engine pairing mới. Giao diện Pairing Studio chưa có trong bản này: Pairing Desk giữ nguyên giao diện cũ, chạy trên engine mới. Bản 0.8.0 chính thức sẽ có Pairing Studio.
+
+### Thêm mới
+- **Library "Theo họ":**
+  - Chọn chế độ xem "Theo họ" trong Library (mặc định vẫn là lưới face). Mỗi họ là một thẻ, bấm vào để mở các face.
+  - Thẻ hiện tên, số style, chữ mẫu, tag, trục biến thiên, nhà thiết kế, hỗ trợ tiếng Việt. Giấy phép chỉ hiện khi đang lọc theo giấy phép; dấu "!" khi họ cần xem lại.
+  - Chọn nhiều thẻ rồi bật/tắt, yêu thích, gắn tag hoặc mở trong Finder cho cả họ. App hỏi trước khi bật font trùng tên.
+- **Font List:**
+  - "Dự án" đổi tên thành **Font List** (vi+en).
+  - Xoá Font List ở thanh bên có Hoàn tác thật: dựng lại đúng id, màu, font và liên kết cặp (không tự bật lại font).
+- **Font trên ổ cloud:**
+  - Sau khi quét, app tự tải các font mới còn trên cloud (bật/tắt trong Cài đặt, tối đa 3 luồng). Trên 1 GB hoặc ổ còn dưới 5 GB thì hỏi trước.
+  - Thư mục cloud mặc định "Chép vào Library": tải về rồi chép. Font lẻ chọn/thả còn trên cloud cũng được tải trước khi nhập.
+  - "Tất cả" và Library nói rõ còn bao nhiêu font trên cloud, có nút Tải về máy / Chép vào Library và thanh tiến độ.
+  - Tự dừng sau 3 lỗi mạng liên tiếp, có nút Thử lại.
+- **Google Fonts đo trước:** hỏi một lần, tải nền file Regular vào cache và đo, không thêm vào Library. Tạm dừng/huỷ trong khay Tác vụ, mở lại app thì chạy tiếp; tự dừng khi ổ sắp dưới 5 GB.
+- **Adobe Fonts:**
+  - Hiện cả các họ đã thêm nhưng chỉ dùng trong app Adobe.
+  - Danh sách tự làm mới khi quay lại cửa sổ; có nút làm mới và nút mở Creative Cloud.
+- **AI (MCP):**
+  - AI bật/tắt font (công tắc trong Cài đặt), có toast Hoàn tác 30 giây và Nhật ký 30 ngày.
+  - Hai công tắc gửi đường dẫn/file font cho AI, mặc định tắt, có cảnh báo giấy phép và nhật ký gửi. Font Adobe không bao giờ được gửi.
+  - Tool mới: `search_families`, `get_family`, `get_fonts`, `list_facets`, `list_sources`, `list_pairings`, `get_pairing`, `list_font_lists`; prompt tìm font từ ảnh (ảnh không gửi tới FontAtlas). Tên tool cũ vẫn chạy.
+
+### Cải thiện
+- **Engine pairing:**
+  - Thêm vai UI, Mono, Logo, Accent. Gợi ý combo có điểm 0–100, chọn 3–5 họ theo kiểu combo, cho phép hai Display, cảnh báo giấy phép lẫn và va chạm giữa vai.
+  - Gợi ý đa dạng hơn: một family chỉ xuất hiện một lần, các họ chị em (PT Sans/PT Serif, Roboto/Roboto Mono) giữ đúng chỗ, bản width (Semi Condensed…) luôn thấy họ gốc.
+  - Loại font không phải chữ Latin lọt vào gợi ý, và font script/display ở vai Body.
+  - Lý do gợi ý đủ tiếng Việt và tiếng Anh.
+- **Organized Library:** sắp xếp lại, hoàn tác và nhận thư mục an toàn khi đang có lượt quét.
+
+### Lưu ý
+- Giao diện Pairing Desk vẫn ghi "Case"; tên mới (Pairing) và màn hình Pairing Studio sẽ có ở 0.8.0.
+- Changelog cho 0.5.0–0.7.0 chưa được viết bù.
+
 ## [0.4.0] — 2026-11-13
 
 Pairing Desk mới, kéo thả font vào Sidebar, onboarding mới trên nền kính macOS, xử lý font VF trùng tên với bản static, theo dõi thư mục font trên ổ cloud.
