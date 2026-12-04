@@ -35,7 +35,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
         <button type="button" role="checkbox" aria-checked={ticked} className="fa-desk-cand-tick" data-testid="desk-cand-tick" aria-label={ticked ? t('tray.untick') : t('tray.tick')}
           onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onTick(); }} onDoubleClick={e => e.stopPropagation()}>{ticked && <Icon name="check" size={12} />}</button>
       </Tooltip>
-      <span className="fa-desk-cand-name">{faceLabel(c.row)}</span><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
+      <Tooltip label={faceLabel(c.row)}><span className="fa-desk-cand-name">{faceLabel(c.row)}</span></Tooltip><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
       {inUse && <span className="fa-desk-cand-sum" data-testid="cand-inuse">{t('pick.inUse')}</span>}
       {unavailable && <NoteMark inline text={t('pick.unavailable')} />}
       {(c.viMissing || (c.row.supportsVi === false && c.row.viMissing > 0)) && !weakVi && <NoteMark inline kind="warn" testId="cand-vi-note" text={t('pick.viMissing.note')} />}

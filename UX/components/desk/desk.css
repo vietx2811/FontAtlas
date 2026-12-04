@@ -226,9 +226,9 @@
 .fa-tray-compare i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted); }
 .fa-tray-compare[aria-disabled="true"] { opacity: .5; cursor: default; }
 .fa-tray-untick { color: var(--muted); font-size: 12px; }
-.fa-studio-empty { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; font-family: var(--font-ui); color: var(--fg); }
+.fa-studio-empty { height: 100%; overflow: auto; display: grid; place-content: safe center; justify-items: center; gap: 10px; padding: 24px; text-align: center; font-family: var(--font-ui); color: var(--fg); }
 .fa-studio-empty h1 { margin: 0; font-size: 18px; }
-.fa-studio-empty p { margin: 0; max-width: 42ch; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.fa-studio-empty > p { margin: 0; max-width: 42ch; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .fa-studio-empty button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: inherit; cursor: pointer; }
 .fa-desk-cand-prev, .fa-desk-role-prev { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; line-height: 1.35; }
 .fa-desk-cand-prev { flex-basis: 100%; }
@@ -368,3 +368,11 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands .fa-desk-cand-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; flex: none; line-height: 1.35; }
 .fa-tray ul.fa-desk-cands > li { gap: 1px; }
 .fa-desk-cand-more { position: absolute; right: 6px; bottom: 4px; font: 600 var(--text-2xs) var(--font-ui); color: var(--muted); }
+/* Mọi thẻ gợi ý cùng một cỡ, thẳng hàng: dấu/nhãn nằm đè ở đáy, không đẩy chiều cao; mẫu chữ cùng một khung, ngay dưới tên. */
+.fa-tray ul.fa-desk-cands > li { flex: 0 0 160px; height: 168px; max-height: 168px; padding-bottom: 18px; }
+.fa-tray ul.fa-desk-cands > li:nth-child(even) { margin-top: 0; }
+.fa-tray ul.fa-desk-cands > li > * { flex: none; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-name { height: 2.6em; overflow: hidden; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-prev { order: -1; height: 30px; line-height: 30px; flex-basis: auto; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-name { order: -2; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-sum { position: absolute; left: 8px; bottom: 4px; }

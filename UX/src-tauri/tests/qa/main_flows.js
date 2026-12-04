@@ -1145,6 +1145,20 @@
       for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-draft-' + th); }
       document.querySelector('[data-testid=draft-discard]')?.click();
       await wait(() => !document.querySelector('[data-testid=draft-bar]'), 8000);
+      // Thẻ gợi ý cùng một cỡ; Pairing mới chưa có font → zero state có hướng dẫn và cặp khởi đầu.
+      const sizes = [...new Set([...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.offsetWidth + 'x' + li.offsetHeight))];
+      await log('studio-cards-same-size', sizes.length === 1, { sizes });
+      const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
+      window.dispatchEvent(new Event('focus'));
+      (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"]`), 10000))?.click();
+      const guide = await wait(() => document.querySelector('[data-testid=studio-guide]') && document.querySelector('[data-testid=guide-pair]'), 25000);
+      await fontsReady(); await settle(400);
+      document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
+      await wait(() => !document.querySelector('.fa-toast'), 5000);
+      await log('studio-zero-state', !!guide && document.querySelectorAll('[data-testid=guide-step]').length === 3, { pairs: document.querySelectorAll('[data-testid=guide-pair]').length, why: [...document.querySelectorAll('[data-testid=guide-why]')].map(x => x.textContent) });
+      for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-zero-' + th); }
+      await inv('delete_case', { id: blank.id }); window.dispatchEvent(new Event('focus'));
+      document.querySelector('[data-nav-id=studio]')?.click(); await settle(400);
       document.documentElement.dataset.theme = prevTheme;
       desk?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);

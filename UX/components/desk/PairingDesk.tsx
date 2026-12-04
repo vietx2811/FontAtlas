@@ -21,6 +21,8 @@ import type { FaceRow } from '../../features/library-grid/types';
 import { PickerBar } from './PickerBar';
 import { TrayFilter } from './TrayFilter';
 import { FontCard } from './FontCard';
+import type { ComboSuggestionDto } from '../../bindings';
+import { StudioGuide } from './StudioGuide';
 import { VerticalTabs, type TrayTab } from './VerticalTabs';
 import { DraftBar, useSmartDraft } from './smartDraft';
 import { SOURCES, guessProfile, keepClasses, groupFamilies, loadSource, type PickItem, type PickSource, type Profile } from './pickerSources';
@@ -231,6 +233,10 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     },
   };
   const step = (d: -1 | 1) => { if (!data || !combo) return; const i = data.combos.findIndex(c => c.id === combo.id); const n = data.combos[i + d]; if (n) goCombo(n.id); };
+  const useStarter = async (s: ComboSuggestionDto) => {
+    if (!combo) return;
+    try { for (const sl of s.slots) await api.setComboSlot(combo.id, sl.role.name, sl.face); await refreshCase(); } catch (e) { fail(e); }
+  };
   const selectRole = (r: ComboRoleDto) => { if (combo && r !== role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: r, trial: null }); };
 
   useEffect(() => { root.current?.focus(); }, []);
@@ -376,6 +382,9 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           {comboBar}
           <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
           <div className="fa-desk-sheet">
+            {combo && !draftCtl.draft && data?.combos.every(c => c.slots.length === 0) && (
+              <StudioGuide api={api} onPick={() => { selectRole(shownRoles.find(isHeadingLike) ?? shownRoles[0]); root.current?.focus(); }} onUse={c => void useStarter(c)} />
+            )}
             <RolePreview edits={edits} setEdits={setEdits} api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} trial={draftCtl.draft ? null : trial?.row ?? null} draft={draftCtl.current?.slots}
               headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} list={{ pinned: pinnedRoles, onTogglePin: togglePinRole, onCombo: (c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel, trial: null }); }, onRenamed: (from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to, trial: null }); } }} />
           </div>

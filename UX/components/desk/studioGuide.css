@@ -1,0 +1,19 @@
+.fa-guide { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; text-align: left; font-family: var(--font-ui); color: var(--foreground); }
+.fa-guide h2 { margin: 0; font-size: 15px; }
+.fa-guide h3 { margin: 4px 0 0; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.fa-guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fa-guide-steps li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 12px; line-height: 1.4; }
+.fa-guide-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-ink); }
+.fa-guide-term { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; font-weight: 600; }
+.fa-guide-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+.fa-guide-pick .fa-desk-place { padding: 6px 14px; }
+.fa-guide-pairs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fa-guide-pairs li { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.fa-guide-big, .fa-guide-small, .fa-guide-names { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fa-guide-big { font-size: 22px; height: 30px; line-height: 30px; }
+.fa-guide-small { font-size: 13px; height: 19px; line-height: 19px; }
+.fa-guide-names { font-size: var(--text-2xs); color: var(--muted); }
+.fa-guide-why { font-size: var(--text-2xs); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: help; }
+.fa-guide-use { margin-top: auto; align-self: flex-start; padding: 4px 10px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; }
+.fa-guide-none { margin: 0; font-size: 12px; color: var(--muted); }
+@container (max-width: 560px) { .fa-guide-steps, .fa-guide-pairs { grid-template-columns: minmax(0, 1fr); } }
