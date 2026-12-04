@@ -44,3 +44,35 @@ fn missing_glyphs_give_no_value_and_never_panic() {
         assert!(x.code.is_none() && x.reason == Some("no_glyph"), "{id}: {x:?}");
     }
 }
+
+#[test]
+fn cap_crossbars_overshoot_and_cap_i_bars_match_real_fonts() {
+    for file in ["roboto.ttf", "open_sans.ttf"] {
+        let t = traits(file);
+        let a = get(&t, "a_cap_crossbar_h_cap").num.unwrap();
+        let h = get(&t, "h_cap_crossbar_h_cap").num.unwrap();
+        let o = get(&t, "o_overshoot_xh").num.unwrap();
+        assert!((0.2..0.45).contains(&a), "{file} A {a}");
+        assert!((0.42..0.62).contains(&h), "{file} H {h}");
+        assert!((0.0..0.06).contains(&o), "{file} overshoot {o}");
+        assert_eq!(get(&t, "cap_i_bars").code, Some("no"), "{file}");
+    }
+    for file in ["libre_baskerville.ttf", "source_code_pro.ttf"] {
+        assert_eq!(get(&traits(file), "cap_i_bars").code, Some("yes"), "{file}");
+    }
+}
+
+#[test]
+fn vietnamese_mark_traits_are_measured_or_say_no_glyph() {
+    let t = traits("roboto.ttf");
+    let h = get(&t, "vi_mark_h_cap").num.unwrap();
+    assert!((0.2..0.7).contains(&h), "{h}");
+    assert!(get(&t, "vi_mark_over_asc_xh").num.is_some());
+    assert!(matches!(get(&t, "vi_mark_collision").code, Some("none" | "over_ascender" | "clipped")));
+    let f = FontFile::open(&fixture("roboto.ttf")).unwrap();
+    let faces = f.faces().unwrap();
+    let t = fontatlas_core::anatomy2::measure_traits_filtered(faces[0].font(), Some(|c: char| c.is_ascii()));
+    for id in ["vi_mark_h_cap", "vi_mark_over_asc_xh", "vi_mark_collision"] {
+        assert_eq!(get(&t, id).reason, Some("no_glyph"), "{id}");
+    }
+}

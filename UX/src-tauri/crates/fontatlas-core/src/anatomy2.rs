@@ -1,7 +1,7 @@
 //! Giải phẫu chữ đợt 1 (SPEC anatomy2, `traits_version` = "anatomy2-1"). Chưa nối vào phân tích/lưu trữ.
 //! Không đo được thì KHÔNG có giá trị, kèm mã lý do (`no_glyph` | `low_confidence`).
 use kurbo::Shape;
-use read_fonts::FontRef;
+use read_fonts::{FontRef, TableProvider};
 
 use crate::anatomy::standard_location;
 use crate::geom::{GlyphCtx, GlyphShape, hline, vline};
@@ -42,6 +42,14 @@ pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>)
         value("four_top", Quality::Estimated, four_top(&ctx)),
         value("zero_style", Quality::Estimated, zero_style(&ctx)),
         value("figures_default", Quality::Estimated, figures_default(&ctx)),
+        value("figures_optional", Quality::Measured, Ok((Some(figures_optional(&crate::metadata::feature_tags(font).0)), None))),
+        value("a_cap_crossbar_h_cap", Quality::Measured, cap_bar(&ctx, 'A', 2)),
+        value("h_cap_crossbar_h_cap", Quality::Measured, cap_bar(&ctx, 'H', 1)),
+        value("o_overshoot_xh", Quality::Measured, o_overshoot(&ctx)),
+        value("cap_i_bars", Quality::Estimated, cap_i_bars(&ctx)),
+        value("vi_mark_h_cap", Quality::Measured, vi_mark_h(&ctx)),
+        value("vi_mark_over_asc_xh", Quality::Measured, vi_over_ascender(&ctx).map(|v| (None, Some(v)))),
+        value("vi_mark_collision", Quality::Estimated, vi_collision(&ctx)),
     ]
 }
 
@@ -66,6 +74,75 @@ fn ascender_cap(ctx: &GlyphCtx) -> Out {
     }
     tops.sort_by(|a, b| a.unwrap_or(0.0).total_cmp(&b.unwrap_or(0.0)));
     Ok((None, Some(tops[1]? / cap)))
+}
+
+/// Tâm thanh ngang chữ hoa trên đường dọc giữa glyph ÷ cap-height. `A`: thanh + đỉnh (2 đoạn); `H`: chỉ thanh.
+fn cap_bar(ctx: &GlyphCtx, ch: char, runs: usize) -> Out {
+    let (g, cap) = (glyph(ctx, ch)?, glyph(ctx, 'H')?.bbox.y1);
+    let v = vline(&g, g.bbox.center().x);
+    match v.first() {
+        Some(bar) if v.len() == runs && cap > 0.0 => Ok((None, Some((bar.0 + bar.1) / 2.0 / cap))),
+        _ => Err("low_confidence"),
+    }
+}
+
+/// Trung bình phần `o` vượt trên và dưới so với `x`, ÷ x-height.
+fn o_overshoot(ctx: &GlyphCtx) -> Out {
+    let (o, x) = (glyph(ctx, 'o')?.bbox, glyph(ctx, 'x')?.bbox);
+    if x.y1 <= 0.0 {
+        return Err("low_confidence");
+    }
+    Ok((None, Some(((o.y1 - x.y1) + (x.y0 - o.y0)) / 2.0 / x.y1)))
+}
+
+/// `I` có ngạch/chân: bề rộng cả chữ ≥ 1,8 lần thân ở giữa.
+fn cap_i_bars(ctx: &GlyphCtx) -> Out {
+    let i = glyph(ctx, 'I')?;
+    match hline(&i, i.bbox.center().y).as_slice() {
+        [stem] if stem.1 > stem.0 => Ok((Some(if i.bbox.width() >= 1.8 * (stem.1 - stem.0) { "yes" } else { "no" }), None)),
+        _ => Err("low_confidence"),
+    }
+}
+
+fn figures_optional(gsub: &[String]) -> &'static str {
+    let has = |t: &str| gsub.iter().any(|x| x == t);
+    match (has("onum"), has("lnum")) {
+        (true, true) => "onum_lnum",
+        (true, false) => "onum",
+        (false, true) => "lnum",
+        (false, false) => "none",
+    }
+}
+
+fn vi_mark_h(ctx: &GlyphCtx) -> Out {
+    let (a, cap) = (glyph(ctx, 'Ấ')?.bbox.y1, glyph(ctx, 'H')?.bbox.y1);
+    if cap <= 0.0 {
+        return Err("low_confidence");
+    }
+    Ok((None, Some((a - cap) / cap)))
+}
+
+fn vi_lower_top(ctx: &GlyphCtx) -> Result<f64, &'static str> {
+    ['ắ', 'ế', 'ổ'].into_iter().try_fold(f64::MIN, |top, c| Ok(top.max(glyph(ctx, c)?.bbox.y1)))
+}
+
+/// (đỉnh dấu chữ thường − đỉnh `b`) ÷ x-height.
+fn vi_over_ascender(ctx: &GlyphCtx) -> Result<f64, &'static str> {
+    let top = vi_lower_top(ctx)?;
+    let (b, x) = (glyph(ctx, 'b')?.bbox.y1, glyph(ctx, 'x')?.bbox.y1);
+    if x <= 0.0 {
+        return Err("low_confidence");
+    }
+    Ok((top - b) / x)
+}
+
+/// `clipped`: dấu đè đuôi dòng trên ở line-height 1.0 (đỉnh dấu − đáy `p` > 1 em).
+fn vi_collision(ctx: &GlyphCtx) -> Out {
+    let over = vi_over_ascender(ctx)?;
+    let upm = ctx.font().head().ok().map(|h| h.units_per_em() as f64).filter(|u| *u > 0.0).ok_or("low_confidence")?;
+    let span = vi_lower_top(ctx)? - glyph(ctx, 'p')?.bbox.y0;
+    let code = if span > upm { "clipped" } else if over > 0.0 { "over_ascender" } else { "none" };
+    Ok((Some(code), None))
 }
 
 const GRID: usize = 160;
@@ -176,7 +253,15 @@ fn classify_figures(b: &[(f64, f64)]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::classify_figures;
+    use super::{classify_figures, figures_optional};
+
+    #[test]
+    fn optional_figures_come_from_gsub_tags() {
+        let t = |v: &[&str]| figures_optional(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(t(&["kern", "onum", "lnum"]), "onum_lnum");
+        assert_eq!(t(&["onum"]), "onum");
+        assert_eq!(t(&["liga"]), "none");
+    }
 
     #[test]
     fn oldstyle_needs_short_012_and_descending_odd_figures() {
