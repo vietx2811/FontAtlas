@@ -9,6 +9,7 @@ mod cache;
 pub mod coverage;
 mod error;
 mod http;
+mod line;
 mod service;
 pub mod render;
 mod text;
@@ -18,6 +19,7 @@ pub use error::PreviewError;
 pub use http::{CorsPolicy, FONT_SCHEME, PREVIEW_SCHEME, PreviewHttp, handle_font_uri, handle_preview_uri, parse_font_uri, parse_preview_uri};
 pub use service::{FaceLocator, PreviewRequest, PreviewService};
 pub use coverage::{missing_graphemes, missing_set, supported_langs};
+pub use line::{FitBox, GrayLine, LINE_MAX_CHARS, LINE_MAX_HEIGHT, LINE_MAX_PX, LINE_MAX_WIDTH, LINE_MIN_PX, LineOpts, encode_gray_png, render_text};
 pub use render::{Rendered, cmap_sample, render_face, render_specimen};
 pub use text::{TextSource, canvas_size, check_px, normalize_text, pick_text};
 
