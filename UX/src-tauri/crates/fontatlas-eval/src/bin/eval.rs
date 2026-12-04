@@ -11,13 +11,13 @@ use std::collections::HashMap;
 
 use fontatlas_embed::{CandleEncoder, Whitening, family_split, sha256_file};
 use fontatlas_eval::{
-    Corpus, FamilyRecall, LabelSource, Outcome, SimilarReport, embed_corpus,
+    Corpus, FamilyRanker, FamilyRecall, LabelSource, Outcome, SimilarReport, embed_corpus,
     image_only_same_family, load_pairs, load_similar, markdown, pairing_report, same_family,
-    similar_report,
+    similar_family_report, similar_report,
 };
 use fontatlas_index::{
     ExactEmbeddings, FaceKey, FaceProfile, Index, MAX_EMBED_WEIGHT, ReferenceTable, SCORER_VERSION,
-    SuperfamilyTable,
+    SimilarMode, SuperfamilyTable,
 };
 
 struct MemExact(HashMap<FaceKey, Vec<f32>>);
@@ -315,6 +315,24 @@ fn main() {
             ix
         }
     };
+    // PLAN2: Similar 3 tầng so với Similar hiện tại, ở mức họ (cùng cách app hiển thị).
+    extra.push_str("### Similar 3 tầng (PLAN2) — similar_sets ở mức họ\n\nChỉ tính `must_include` khác họ; nhóm cùng họ là N/A. Chỉnh hệ số trên tune, báo trên test.\n\n| cách xếp | tune đạt | tune must_not | test đạt | test không tính † | test must_not |\n|---|---|---|---|---|---|\n");
+    let rankers = [
+        ("Hiện tại", FamilyRanker::Current),
+        ("3 tầng · Giống tổng thể", FamilyRanker::Tiered(SimilarMode::Overall)),
+        ("3 tầng · Giống cấu trúc", FamilyRanker::Tiered(SimilarMode::Structure)),
+        ("3 tầng · Giống chi tiết", FamilyRanker::Tiered(SimilarMode::Details)),
+    ];
+    for (name, r) in rankers {
+        let tu = similar_family_report(&ix, &corpus, &tune_sets, r);
+        let te = similar_family_report(&ix, &corpus, &test_sets, r);
+        let ((h1, n1, m1), (h2, n2, m2)) = (hits(&tu), hits(&te));
+        extra.push_str(&format!(
+            "| {name} | {h1}/{n1} | {m1} | {h2}/{n2} | {} | {m2} |\n",
+            clean_hits(&te)
+        ));
+    }
+    extra.push('\n');
     let sim = similar_report(&ix, &corpus, &test_sets);
     let mut splits = vec!["test", "test-vi"];
     if show_tune {

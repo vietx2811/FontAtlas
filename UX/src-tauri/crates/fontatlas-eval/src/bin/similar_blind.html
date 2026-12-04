@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chấm mù Similar</title>
+<style>
+:root{color-scheme:light dark;--bg:#faf8f4;--fg:#1d1b18;--mut:#6b655d;--line:#d9d3c8;--card:#fff;--acc:#b3261e;--soft:#f1ede6}
+@media (prefers-color-scheme:dark){:root{--bg:#171512;--fg:#efeae2;--mut:#a39c91;--line:#3a352e;--card:#1f1c18;--acc:#ff8a80;--soft:#2a2621}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:8px 0}.intro{color:var(--mut);font-size:15px}
+.intro b{color:var(--fg)}
+.bar{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:2}
+.prog{flex:1;min-width:120px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}.prog i{display:block;height:100%;background:var(--fg);width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+.card.calib{border-style:dashed}
+.head{display:flex;justify-content:space-between;font:12px system-ui;color:var(--mut);margin-bottom:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.pair{grid-template-columns:1fr}}
+.side{background:var(--soft);border-radius:8px;padding:12px;overflow:hidden;font-weight:400}
+.lab{font:11px/1 system-ui;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.big{font-size:44px;line-height:1.1;white-space:nowrap;overflow:hidden}
+.mid{font-size:26px;line-height:1.25;margin:6px 0}
+.txt{font-size:16px;line-height:1.55}
+.q{margin-top:12px}.q p{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.rate{display:flex;gap:8px;flex-wrap:wrap}.rate label{flex:1;min-width:120px;position:relative}.rate input{position:absolute;opacity:0}
+.rate span{display:block;text-align:center;padding:9px 6px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:14px system-ui}
+.rate input:checked+span{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.rate input:focus-visible+span,.ticks input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.ticks{display:flex;gap:6px;flex-wrap:wrap}.ticks label{position:relative}.ticks input{position:absolute;opacity:0}
+.ticks span{display:inline-block;padding:5px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font:13px system-ui}
+.ticks input:checked+span{background:var(--acc);color:#fff;border-color:var(--acc)}
+button{font:15px system-ui;padding:8px 14px;border-radius:8px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--fg)}
+/*FONTS*/
+</style></head>
+<body><main>
+<h1>Chấm mù Similar · đợt 2</h1>
+<p class="intro">Mỗi thẻ có <b>font gốc</b> (trái) và <b>ứng viên</b> (phải), cả hai ở bản Regular, không hiện tên.
+Câu hỏi chính: <b>nếu không có font gốc, Vi có dùng ứng viên này thay được không?</b>
+Rồi đánh dấu những chỗ thấy <b>khác rõ</b> (không cần đánh hết, chỉ cái đập vào mắt). Không có đáp án đúng, cứ theo cảm giác designer.
+5 thẻ viền đứt đầu tiên là khởi động, không tính. Bài tự lưu trong trình duyệt; xong bấm <b>Xuất kết quả</b> rồi gửi file JSON.</p>
+<div class="bar"><span id="cnt">0 / 0</span><div class="prog"><i id="pg"></i></div>
+<button class="ghost" id="next">Tới thẻ chưa chấm</button><button id="exp">Xuất kết quả (JSON)</button></div>
+<div id="list"></div>
+</main>
+<script>
+const CARDS="__CARDS__";
+const CRIT="__CRIT__";
+const SEED="__SEED__";
+const SCORES=[[0,"0 · Không thay được"],[1,"1 · Tạm, phải chấp nhận"],[2,"2 · Thay được"],[3,"3 · Gần như một"]];
+const KEY="similar-blind-2-"+SEED;
+let st={};try{st=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){st={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const t0={};
+function spec(f,label){return `<div class="side" style="font-family:'${f}',serif"><div class="lab" style="font-family:system-ui">${label}</div>
+<div class="big">Hamburg Rāq</div>
+<div class="mid">aegs QRyj 2058 &amp; AEH</div>
+<div class="txt">Ánh sáng cuối ngày đổ dài trên phố cổ; người thợ in xếp từng con chữ, kiên nhẫn như đang dựng một ngôi nhà nhỏ.</div>
+<div class="txt" style="font-size:13px;margin-top:6px">THE QUICK BROWN FOX · Đường phố Hà Nội · 1234567890</div></div>`}
+const list=document.getElementById("list");
+CARDS.forEach((c,i)=>{
+ const d=document.createElement("section");d.className="card"+(c.calib?" calib":"");d.id=c.id;
+ const n=CARDS.filter((x,j)=>j<=i&&!x.calib).length;
+ d.innerHTML=`<div class="head"><span>${c.calib?"Khởi động":"Thẻ "+n}</span><span>${c.id}</span></div>
+ <div class="pair">${spec(c.a,"Font gốc")}${spec(c.b,"Ứng viên")}</div>
+ <div class="q"><p>Thay được không?</p><div class="rate">${SCORES.map(([v,l])=>`<label><input type="radio" name="s_${c.id}" value="${v}"><span>${l}</span></label>`).join("")}</div></div>
+ <div class="q"><p>Khác rõ ở (tuỳ chọn)</p><div class="ticks">${CRIT.map(k=>`<label><input type="checkbox" name="t_${c.id}" value="${k.id}"><span>${k.label}</span></label>`).join("")}</div></div>`;
+ list.appendChild(d);
+ const s=st[c.id]||{};
+ if(s.score!=null){const r=d.querySelector(`input[name="s_${c.id}"][value="${s.score}"]`);if(r)r.checked=true}
+ (s.ticks||[]).forEach(t=>{const x=d.querySelector(`input[name="t_${c.id}"][value="${t}"]`);if(x)x.checked=true});
+ d.addEventListener("pointerenter",()=>{t0[c.id]=t0[c.id]||Date.now()},{once:true});
+ d.addEventListener("change",()=>{
+  const sc=d.querySelector(`input[name="s_${c.id}"]:checked`);
+  const ticks=[...d.querySelectorAll(`input[name="t_${c.id}"]:checked`)].map(x=>x.value);
+  st[c.id]={score:sc?+sc.value:null,ticks,ms:t0[c.id]?Date.now()-t0[c.id]:null};save();upd();
+ });
+});
+function upd(){const n=CARDS.filter(c=>st[c.id]&&st[c.id].score!=null).length;
+ document.getElementById("cnt").textContent=n+" / "+CARDS.length;document.getElementById("pg").style.width=(100*n/CARDS.length)+"%"}
+upd();
+document.getElementById("next").onclick=()=>{const c=CARDS.find(c=>!(st[c.id]&&st[c.id].score!=null));if(c)document.getElementById(c.id).scrollIntoView({behavior:"smooth"})};
+document.getElementById("exp").onclick=()=>{
+ const left=CARDS.filter(c=>!(st[c.id]&&st[c.id].score!=null)).length;
+ if(left&&!confirm(`Còn ${left} thẻ chưa chấm. Vẫn xuất?`))return;
+ const out={version:"similar-blind-2",seed:SEED,exported:new Date().toISOString(),
+  results:CARDS.map(c=>({id:c.id,score:st[c.id]?st[c.id].score:null,ticks:st[c.id]?st[c.id].ticks:[],ms:st[c.id]?st[c.id].ms:null}))};
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:"application/json"}));
+ a.download="similar-blind-2-results.json";a.click();
+};
+</script></body></html>
