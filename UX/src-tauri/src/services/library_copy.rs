@@ -603,3 +603,78 @@ fn copy_to(state: &Arc<AppState>, it: &QueueItem, dest: &Path) -> CopyResult {
     state.library_copy.revoke_download(&[it.hash]);
     CopyResult::Copied
 }
+
+#[cfg(test)]
+mod download_consent_tests {
+    use super::*;
+    use crate::services::activation::NoActivation;
+    use crate::services::boot;
+    use crate::state::{AppDirs, Deps};
+
+    const SIZE: u64 = 1 << 20;
+
+    /// Ổ chỉ đủ cho MỘT font chưa được đồng ý (còn lại phải ≥ 5 GB, tính cả bản tải lẫn bản chép).
+    /// Cloud giả: mọi file còn trên cloud; tên chứa "offline" thì tải lỗi, còn lại tải được.
+    fn state(dir: &Path) -> Arc<AppState> {
+        let mut deps = Deps::production();
+        deps.disk_free = Box::new(|_| Ok(cloud_download::AUTO_MIN_FREE_AFTER + 3 * SIZE));
+        let st = AppState::with_deps(AppDirs::under(&dir.join("data")), Box::new(NoActivation), deps);
+        boot::run_boot(&st);
+        st.library_copy.use_cloud_hooks(CloudHooks {
+            is_cloud: Box::new(|_| true),
+            fetch: Box::new(|p, _| if p.to_string_lossy().contains("offline") { Err(fontatlas_activate::EnsureLocalError::Missing) } else { Ok(()) }),
+        });
+        st
+    }
+
+    fn item(n: u8, name: &str) -> QueueItem {
+        QueueItem { hash: [n; 32], src_path: PathBuf::from(format!("/khong-co/{name}.ttf")), family: "F".into(), bytes: SIZE, origin: "pin".into() }
+    }
+
+    fn counted(st: &AppState) -> u64 {
+        st.library_copy.unapproved_bytes.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn only_bytes_that_really_arrived_stay_in_the_unapproved_total() {
+        let d = tempfile::tempdir().unwrap();
+        let st = state(d.path());
+        assert!(matches!(ensure_downloaded(&st, &item(1, "offline")), Download::Failed));
+        assert_eq!(counted(&st), 0, "tải lỗi thì trừ lại");
+        assert!(matches!(ensure_downloaded(&st, &item(2, "b")), Download::Ready));
+        assert_eq!(counted(&st), SIZE);
+        assert!(matches!(ensure_downloaded(&st, &item(3, "c")), Download::NeedsConfirm));
+        assert_eq!(counted(&st), SIZE, "mục bị chặn không được cộng");
+    }
+
+    #[test]
+    fn consent_skips_the_limit_until_it_is_revoked() {
+        let d = tempfile::tempdir().unwrap();
+        let st = state(d.path());
+        let items = [item(1, "a"), item(2, "b")];
+        st.library_copy.approve_download(&[items[0].hash, items[1].hash]);
+        for it in &items {
+            assert!(matches!(ensure_downloaded(&st, it), Download::Ready));
+        }
+        assert_eq!(counted(&st), 0);
+        st.library_copy.revoke_download(&[items[1].hash]);
+        assert!(matches!(ensure_downloaded(&st, &item(3, "c")), Download::Ready));
+        assert!(matches!(ensure_downloaded(&st, &items[1]), Download::NeedsConfirm), "đã thu hồi thì xét ngưỡng như mới");
+        assert!(matches!(ensure_downloaded(&st, &items[0]), Download::Ready), "mục khác giữ lời đồng ý");
+    }
+
+    #[test]
+    fn a_permanent_failure_revokes_consent_but_a_retryable_one_keeps_it() {
+        let d = tempfile::tempdir().unwrap();
+        let st = state(d.path());
+        let approved = |h: [u8; 32]| st.library_copy.approved.lock().unwrap().contains(&h);
+        let (retry, gone) = (item(1, "offline"), item(2, "mat"));
+        st.library_copy.approve_download(&[retry.hash, gone.hash]);
+        // tải lỗi: còn thử lại
+        assert!(matches!(copy_one(&st, d.path(), &retry), CopyResult::Failed));
+        assert!(approved(retry.hash));
+        // tải "được" nhưng file nguồn không còn: bỏ hẳn
+        assert!(matches!(copy_one(&st, d.path(), &gone), CopyResult::Failed));
+        assert!(!approved(gone.hash));
+    }
+}

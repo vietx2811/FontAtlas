@@ -1187,6 +1187,13 @@ fn gf_pre_measure_gives_up_after_three_failures_in_a_row() {
     more_families(&f, 8);
     gf::catalog_refresh(st, false).unwrap();
     f.mock.files.lock().unwrap().retain(|k, _| !k.ends_with(".ttf"));
+    let ended = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let e2 = std::sync::Arc::clone(&ended);
+    st.tasks.events.subscribe(Box::new(move |e| {
+        if let app_lib::dto::tasks::TaskEvent::Removed { outcome, error_key, .. } = e {
+            e2.lock().unwrap().push((outcome, error_key));
+        }
+    }));
     gf_measure::set_consent(st, true).unwrap();
     let s = measure_done(st);
     assert_eq!((s.families, s.measured), (10, 0));
@@ -1194,6 +1201,12 @@ fn gf_pre_measure_gives_up_after_three_failures_in_a_row() {
     let hits = f.mock.raw_hits.load(Ordering::SeqCst) + f.mock.cdn_hits.load(Ordering::SeqCst);
     // dừng sau lô thứ hai: đúng 4 trong 10 file được thử, mỗi file 4 yêu cầu (chính + dự phòng, hai vòng)
     assert_eq!(hits, 16, "{hits}");
+    // khay nhận đúng mã lỗi để FE dịch (không phải "xong" hay "đã huỷ")
+    assert!(
+        ended.lock().unwrap().contains(&(app_lib::dto::tasks::TaskOutcome::Failed, Some("task.error.gfMeasure".to_string()))),
+        "{:?}",
+        ended.lock().unwrap()
+    );
 }
 
 #[test]
