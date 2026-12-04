@@ -188,8 +188,8 @@ impl Drop for Mcp {
     }
 }
 
-const TOOLS: [&str; 23] = [
-    "search_fonts", "search_families", "get_family", "activate_fonts", "deactivate_fonts", "get_font_path", "get_font_file", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
+const TOOLS: [&str; 24] = [
+    "search_fonts", "search_families", "get_family", "activate_fonts", "deactivate_fonts", "get_font_path", "get_font_file", "render_specimen", "list_facets", "get_font", "get_fonts", "list_sources", "resolve_term", "find_similar", "suggest_partners", "role_fit", "suggest_combos", "compare_fonts",
     "list_active_fonts", "get_library_health", "list_font_lists", "list_tags", "list_pairings", "get_pairing",
 ];
 
@@ -216,7 +216,7 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
         let writes = matches!(t["name"].as_str().unwrap(), "activate_fonts" | "deactivate_fonts");
         assert_eq!(t["annotations"]["readOnlyHint"], json!(!writes), "{t}");
         assert_eq!(t["annotations"]["destructiveHint"] == json!(false), writes, "{t}");
-        let leaves = matches!(t["name"].as_str().unwrap(), "get_font_path" | "get_font_file");
+        let leaves = matches!(t["name"].as_str().unwrap(), "get_font_path" | "get_font_file" | "render_specimen");
         assert_eq!(t["annotations"]["openWorldHint"], json!(leaves), "dữ liệu rời máy phải khai openWorld: {t}");
         assert_eq!(t["outputSchema"]["type"], "object", "{t}");
         required.insert(t["name"].as_str().unwrap().to_string(), t["outputSchema"]["required"].as_array().unwrap().clone());
@@ -1027,4 +1027,123 @@ fn adobe_apps_only_families_are_names_only_listed_last_and_hidden_by_open_only()
     assert_eq!(m.call("get_family", json!({ "id": item["id"] }))["error"]["data"]["code"], "unknown_ref");
     setting(&lib, SETTING_OPEN_ONLY, "1");
     assert_eq!(m.ok("search_families", json!({ "source": ["adobe"] }))["total"], 0);
+}
+
+#[test]
+fn disabled_share_errors_tell_the_user_how_to_turn_them_on() {
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let a = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
+    for (tool, label) in [("get_font_file", "Let AI receive font files"), ("get_font_path", "Let AI receive font paths")] {
+        let v = m.call(tool, json!({ "ref": a }));
+        let msg = v["result"]["structuredContent"]["message"].as_str().unwrap();
+        assert!(msg.contains(label) && msg.contains("Kết nối AI") && msg.contains("Adobe"), "{msg}");
+        assert!(!msg.contains(lib.root.to_str().unwrap()));
+    }
+}
+
+fn app_with_socket(lib: &Lib) -> std::sync::Arc<AppState> {
+    let st = AppState::new(AppDirs::under(&lib.data), Box::new(NoActivation));
+    boot::run_boot(&st);
+    // lượt quét lúc khởi động phải xong trước khi test sửa tay `file_locations`, nếu không nó chèn lại đường dẫn gốc
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+    app_lib::services::ai_socket::start(st.clone(), |_| {}).expect("socket");
+    st
+}
+
+#[test]
+fn render_specimen_returns_a_png_logs_it_and_can_be_switched_off() {
+    use app_lib::services::ai_control;
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let a = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
+    // app không chạy → không ghi được nhật ký → không gửi ảnh
+    assert_eq!(m.error_code("render_specimen", json!({ "ref": a, "text": "Ag" })), "app_not_running");
+    let st = app_with_socket(&lib);
+    // ký tự zero-width không có trong font không làm hỏng ảnh
+    let v = m.call("render_specimen", json!({ "ref": a, "text": "Hamburg\u{200C}\u{FE0F} 123" }));
+    let r = &v["result"];
+    assert_ne!(r["isError"], json!(true), "{v}");
+    let img = r["content"].as_array().unwrap().iter().find(|c| c["type"] == "image").expect("ảnh");
+    assert_eq!(img["mimeType"], "image/png");
+    let b64 = img["data"].as_str().unwrap();
+    assert!(b64.starts_with("iVBOR") && b64.len() < 1_400_000);
+    assert!(!r["structuredContent"].to_string().contains(lib.root.to_str().unwrap()));
+    let log = ai_control::list_share_log(&st, 10).unwrap();
+    assert_eq!(log.iter().map(|e| (e.kind.as_str(), e.app.as_str())).collect::<Vec<_>>(), [("specimen", "test")], "{log:?}");
+    assert!(log[0].bytes > 0);
+    // thiếu ký tự: báo, không thay chữ
+    assert_eq!(m.error_code("render_specimen", json!({ "ref": a, "text": "\u{4e00}\u{4e8c}" })), "missing_glyphs");
+    // quá 80 ký tự: lỗi giao thức invalid_params, mã invalid_arg
+    let bad = m.call("render_specimen", json!({ "ref": a, "text": "x".repeat(81) }));
+    assert_eq!(bad["error"]["data"]["code"], "invalid_arg", "{bad}");
+    // lượt thứ 61 trong một phút
+    for i in 0..59 {
+        let v = m.call("render_specimen", json!({ "ref": a, "text": "Ag" }));
+        if v["result"]["structuredContent"]["code"] == "rate_limited" {
+            assert!(i >= 57, "bị chặn quá sớm ở lượt {i}");
+        }
+    }
+    assert_eq!(m.error_code("render_specimen", json!({ "ref": a, "text": "Ag" })), "rate_limited");
+    setting(&lib, ai_control::SETTING_PREVIEWS, "0");
+    let off = m.call("render_specimen", json!({ "ref": a, "text": "Ag" }));
+    assert_eq!(off["result"]["structuredContent"]["code"], "font_preview_disabled", "{off}");
+    let msg = off["result"]["structuredContent"]["message"].as_str().unwrap();
+    assert!(msg.contains("Let AI see type specimens") && msg.contains("Cho AI xem ảnh mẫu chữ"), "{msg}");
+}
+
+#[test]
+fn render_specimen_never_renders_adobe_fonts() {
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let a = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
+    let hash = a.strip_prefix("f_").unwrap().split_once('_').unwrap().0.to_string();
+    let st = app_with_socket(&lib);
+    let c = rusqlite::Connection::open(lib.data.join("library.db")).unwrap();
+    let (orig, src): (String, i64) = c.query_row("SELECT l.path, l.source_id FROM file_locations l JOIN files f USING(file_id) WHERE hex(f.hash) = upper(?1) LIMIT 1", [&hash], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let refused = |m: &mut Mcp| {
+        let v = m.call("render_specimen", json!({ "ref": a, "text": "Ag" }));
+        assert_eq!(v["result"]["structuredContent"]["code"], "adobe_managed", "{v}");
+        assert!(v["result"]["structuredContent"]["message"].as_str().unwrap().contains("never shared"), "{v}");
+        assert!(!v.to_string().contains("iVBOR") && !v.to_string().contains("CoreSync"), "{v}");
+    };
+    // đường dẫn kiểu Adobe CC (giả, không đụng CoreSync thật)
+    c.execute("UPDATE file_locations SET path = '/Users/x/Library/Application Support/Adobe/CoreSync/plugins/livetype/.r/x.otf' WHERE path = ?1", [&orig]).unwrap();
+    refused(&mut m);
+    c.execute("UPDATE file_locations SET path = ?1 WHERE path LIKE '%CoreSync%'", [&orig]).unwrap();
+    // nguồn Adobe Fonts
+    let u = rusqlite::Connection::open(lib.data.join("user.db")).unwrap();
+    u.execute("UPDATE sources SET kind = 'adobe_fonts' WHERE source_id = ?1", [src]).unwrap();
+    refused(&mut m);
+    assert!(app_lib::services::ai_control::list_share_log(&st, 10).unwrap().is_empty());
+}
+
+#[test]
+fn mcp_process_exits_when_stdin_closes() {
+    let lib = library_fixture();
+    for initialized in [true, false] {
+        let mut m = Mcp::start(&lib.data, &lib.root);
+        if initialized {
+            m.ok("search_fonts", json!({ "limit": 1 }));
+        }
+        let mut child = if initialized {
+            m.stdin.take();
+            None
+        } else {
+            // chưa bắt tay: client biến mất ngay
+            let mut c = Command::new(env!("CARGO_BIN_EXE_app")).arg("--mcp").env("FONTATLAS_DATA_DIR", &lib.data).env("HOME", &lib.root).stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+            drop(c.stdin.take());
+            Some(c)
+        };
+        let proc_ = child.as_mut().unwrap_or(&mut m.child);
+        let end = std::time::Instant::now() + Duration::from_secs(15);
+        while proc_.try_wait().unwrap().is_none() {
+            if std::time::Instant::now() > end {
+                let _ = proc_.kill();
+                panic!("--mcp không thoát khi stdin đóng (initialized={initialized})");
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
 }

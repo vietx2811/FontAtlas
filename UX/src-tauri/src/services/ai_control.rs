@@ -18,10 +18,13 @@ pub const SETTING_ACTIVATE: &str = "ai_mcp_activate";
 /// Hai công tắc riêng, mặc định TẮT: chỉ người dùng đổi trong app (không có tool nào đổi được).
 pub const SETTING_PATHS: &str = "ai_mcp_paths";
 pub const SETTING_FILES: &str = "ai_mcp_files";
+/// Ảnh mẫu chữ cho AI (`render_specimen`): thiếu = BẬT; "0" = tắt.
+pub const SETTING_PREVIEWS: &str = "ai_mcp_previews";
 /// Trần file font AI nhận: 5 MB/file, 20 file/phút.
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 pub const MAX_FILES_PER_MIN: i64 = 20;
 pub const MAX_PATHS_PER_MIN: i64 = 200;
+pub const MAX_SPECIMENS_PER_MIN: i64 = 60;
 pub const MAX_PER_CALL: usize = 50;
 pub const MAX_PER_HOUR: i64 = 200;
 /// Thời gian toast "Hoàn tác" (giây); sau đó hoàn tác từ Nhật ký.
@@ -496,6 +499,7 @@ mod tests {
 pub enum ShareKind {
     Path,
     File,
+    Specimen,
 }
 
 impl ShareKind {
@@ -503,18 +507,21 @@ impl ShareKind {
         match self {
             ShareKind::Path => "path",
             ShareKind::File => "file",
+            ShareKind::Specimen => "specimen",
         }
     }
     fn setting(self) -> &'static str {
         match self {
             ShareKind::Path => SETTING_PATHS,
             ShareKind::File => SETTING_FILES,
+            ShareKind::Specimen => SETTING_PREVIEWS,
         }
     }
     fn disabled_code(self) -> &'static str {
         match self {
             ShareKind::Path => "font_path_disabled",
             ShareKind::File => "font_file_disabled",
+            ShareKind::Specimen => "font_preview_disabled",
         }
     }
 }
@@ -530,7 +537,11 @@ pub fn is_adobe_managed(path: &str) -> bool {
 }
 
 pub fn share_enabled(state: &AppState, kind: ShareKind) -> Result<bool, CmdError> {
-    state.with_store(|s| Ok(s.setting(kind.setting())?.as_deref() == Some("1")))
+    state.with_store(|s| {
+        let v = s.setting(kind.setting())?;
+        // ảnh mẫu mặc định BẬT; đường dẫn và file mặc định TẮT
+        Ok(if kind == ShareKind::Specimen { v.as_deref() != Some("0") } else { v.as_deref() == Some("1") })
+    })
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -557,6 +568,7 @@ pub fn share_record(state: &Arc<AppState>, mut req: ShareRequest) -> Result<(), 
         let (cap, code, msg) = match req.kind {
             ShareKind::File => (MAX_FILES_PER_MIN, "rate_limited", "quá nhiều file trong một phút"),
             ShareKind::Path => (MAX_PATHS_PER_MIN, "rate_limited", "quá nhiều đường dẫn trong một phút"),
+            ShareKind::Specimen => (MAX_SPECIMENS_PER_MIN, "rate_limited", "quá nhiều ảnh mẫu trong một phút"),
         };
         let n: i64 = s
             .conn()
@@ -582,7 +594,7 @@ pub struct AiShareEntryDto {
     #[ts(type = "number")]
     pub at: i64,
     pub app: String,
-    /// `path` | `file`
+    /// `path` | `file` | `specimen`
     pub kind: String,
     #[ts(type = "number")]
     pub bytes: i64,

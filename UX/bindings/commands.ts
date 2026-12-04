@@ -383,6 +383,7 @@ export interface TauriCommandMap {
   ai_apps_status: { args: Record<string, never>; result: AiAppStatusDto[] };
   ai_connect_preview: { args: { appId: AiAppIdDto; action: AiActionDto }; result: AiPreviewDto };
   ai_connect_apply: { args: { token: string }; result: AiApplyDto };
+  ai_config_snippet: { args: Record<string, never>; result: string };
   gf_catalog_status: { args: Record<string, never>; result: GfCatalogStatusDto };
   gf_catalog_refresh: { args: { force: boolean }; result: GfCatalogStatusDto };
   query_families: { args: { query: FamilyQueryDto }; result: FamilyPageDto };

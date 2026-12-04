@@ -87,7 +87,7 @@ const settingsPatch = (p: Partial<Record<keyof SettingsPatchDto, unknown>>): Set
   embedEnabled: (p.embedEnabled as boolean) ?? null, licenseNoticeAck: (p.licenseNoticeAck as boolean) ?? null, uiLang: (p.uiLang as string) ?? null,
   sampleText: (p.sampleText as string) ?? null, projectViDefault: (p.projectViDefault as boolean) ?? null, keepActiveOnExit: (p.keepActiveOnExit as boolean) ?? null,
   rescanOnLaunch: (p.rescanOnLaunch as boolean) ?? null, cloudPreviewDownload: (p.cloudPreviewDownload as boolean) ?? null, cloudWatch: (p.cloudWatch as boolean) ?? null, cloudAutoDownload: (p.cloudAutoDownload as boolean) ?? null,
-  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, aiMcpActivate: (p.aiMcpActivate as boolean) ?? null, aiMcpPaths: (p.aiMcpPaths as boolean) ?? null, aiMcpFiles: (p.aiMcpFiles as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null,
+  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, aiMcpActivate: (p.aiMcpActivate as boolean) ?? null, aiMcpPaths: (p.aiMcpPaths as boolean) ?? null, aiMcpPreviews: (p.aiMcpPreviews as boolean) ?? null, aiMcpFiles: (p.aiMcpFiles as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null,
 });
 
 export function createTauriApi(): Api {
@@ -262,6 +262,7 @@ export function createTauriApi(): Api {
     aiAppsStatus: () => call('ai_apps_status'),
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
+    aiConfigSnippet: () => call('ai_config_snippet'),
     // AI bật/tắt font (MCP v2 M2): sự kiện Tauri `ai-activation`; mã lỗi 'already_undone' đi thẳng qua CmdError.
     aiActivationSubscribe: async onEvent => listen<AiActivationEvent>('ai-activation', e => onEvent(e.payload)),
     undoAiActivation: logId => call('undo_ai_activation', { logId }),

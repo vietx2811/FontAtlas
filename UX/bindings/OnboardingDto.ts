@@ -2,4 +2,8 @@
 import type { FontManagerDto } from "./FontManagerDto";
 import type { LegacyStateDto } from "./LegacyStateDto";
 
-export type OnboardingDto = { step: string | null, hasSources: boolean, legacy: LegacyStateDto, licenseNoticeAck: boolean, embedEnabled: boolean, modelState: string, activationSupported: boolean, activationOnboarded: boolean, keepActiveOnExit: boolean, fontManagers: Array<FontManagerDto>, };
+export type OnboardingDto = { step: string | null, hasSources: boolean, legacy: LegacyStateDto, licenseNoticeAck: boolean, embedEnabled: boolean, modelState: string, activationSupported: boolean, activationOnboarded: boolean, keepActiveOnExit: boolean, fontManagers: Array<FontManagerDto>, 
+/**
+ * Đã qua hướng dẫn có bước "Kết nối AI" (o8).
+ */
+aiStepSeen: boolean, };

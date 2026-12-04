@@ -31,6 +31,10 @@ export function createMockAi(o: MockAiOptions = {}) {
       refuse();
       return APPS.map(a => ({ id: a.id, name: a.name, status: state[a.id], method: state[a.id] === 'not_installed' ? 'none' : a.method, configPath: state[a.id] === 'not_installed' ? null : a.config }));
     },
+    async aiConfigSnippet(): Promise<string> {
+      refuse();
+      return `{\n  "mcpServers": {\n    "fontatlas": {\n      "command": "${COMMAND}",\n      "args": ["--mcp"]\n    }\n  }\n}`;
+    },
     async aiConnectPreview(appId: AiAppIdDto, action: AiActionDto): Promise<AiPreviewDto> {
       refuse();
       if (o.previewError) throw new CmdError(o.previewError, o.previewError);

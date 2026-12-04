@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Api } from '../../api';
 import type { ComboSuggestionDto, FaceRowDto, RoleRefDto } from '../../bindings';
-import { t } from '../../i18n';
+import { getLocale, t } from '../../i18n';
 import { faceLabel } from '../../store/nameClash';
 import { Icon } from '../sidebar/icons';
 import { FaceTitle } from '../ui/FaceTitle';
@@ -21,10 +21,12 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
     api.queryFaces({ favoritesOnly: true, limit: STARTERS }).then(r => r.items as unknown as FaceRowDto[], () => []),
     api.recentViews(12).then(r => r.flatMap(v => (v.row && !v.row.missing ? [v.row] : [])), () => [] as FaceRowDto[]),
   ]);
+  // Giao diện tiếng Việt: không mời một cặp thiếu ký tự tiếng Việt khi còn cặp đủ (xếp cặp đủ lên trước).
+  const vi = getLocale() === 'vi';
   const out: ComboSuggestionDto[] = [], used = new Set<string>(), tried = new Set<string>();
   const roles = [ref('display'), ref('body')];
   const ask = (locked: Parameters<Api['suggestCombos']>[0]['locked'], k: number) =>
-    api.suggestCombos({ styles: [], roles, locked, scope: 'library', caseId: null, projectVi: false, k, seed: 1, template: null }).catch(() => []);
+    api.suggestCombos({ styles: [], roles, locked, scope: 'library', caseId: null, projectVi: vi, k, seed: 1, template: null }).then(r => (vi ? [...r].sort((a, b) => a.viMissing - b.viMissing) : r), () => []);
   const take = (c: ComboSuggestionDto | undefined) => {
     const families = c?.slots.map(s => s.row.family.toLowerCase()).join('|');
     if (c && families && !used.has(families) && out.length < STARTERS) { used.add(families); out.push(c); }

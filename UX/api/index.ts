@@ -269,6 +269,8 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   aiAppsStatus(): Promise<AiAppStatusDto[]>;
   aiConnectPreview(appId: AiAppIdDto, action: AiActionDto): Promise<AiPreviewDto>;
   aiConnectApply(token: string): Promise<AiApplyDto>;
+  /** Khối cấu hình MCP để người dùng tự chép; không đụng file. Lỗi: isolated_build | unstable_location. */
+  aiConfigSnippet(): Promise<string>;
   // AI bật/tắt font (MCP v2 M2; CHỜ 02 chốt lệnh): chưa có lệnh thì listAiLog/undoAiActivation/clearAiLog ném CmdError('unsupported').
   aiActivationSubscribe: AiActivationApi['aiActivationSubscribe'];
   undoAiActivation: AiActivationApi['undoAiActivation'];

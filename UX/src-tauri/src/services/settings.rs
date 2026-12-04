@@ -43,6 +43,7 @@ pub fn get_settings(state: &AppState) -> Result<SettingsDto, CmdError> {
             ai_mcp_activate: u.setting(crate::services::ai_control::SETTING_ACTIVATE)?.as_deref() != Some("0"),
             ai_mcp_paths: u.setting(crate::services::ai_control::SETTING_PATHS)?.as_deref() == Some("1"),
             ai_mcp_files: u.setting(crate::services::ai_control::SETTING_FILES)?.as_deref() == Some("1"),
+            ai_mcp_previews: u.setting(crate::services::ai_control::SETTING_PREVIEWS)?.as_deref() != Some("0"),
             online_sources_enabled: u.setting(crate::services::gf::SETTING_ENABLED)?.as_deref() != Some("0"),
             gf_managed_dir: String::new(),
         })
@@ -96,6 +97,7 @@ pub fn set_settings(state: &Arc<AppState>, p: SettingsPatchDto) -> Result<Settin
             (crate::services::ai_control::SETTING_ACTIVATE, p.ai_mcp_activate),
             (crate::services::ai_control::SETTING_PATHS, p.ai_mcp_paths),
             (crate::services::ai_control::SETTING_FILES, p.ai_mcp_files),
+            (crate::services::ai_control::SETTING_PREVIEWS, p.ai_mcp_previews),
             (crate::services::gf::SETTING_ENABLED, p.online_sources_enabled),
             (crate::services::cloud_download::SETTING_AUTO, p.cloud_auto_download),
         ] {

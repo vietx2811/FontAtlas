@@ -21,6 +21,7 @@ pub fn require_fit(keep: usize) -> Result<usize, PreviewError> {
 }
 
 use read_fonts::FontRef;
+use unicode_normalization::UnicodeNormalization;
 use skrifa::{
     MetadataProvider,
     instance::{LocationRef, Size},
@@ -101,16 +102,58 @@ pub fn cmap_sample(font: &FontRef<'_>) -> String {
 pub fn render_face(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> Result<Rendered, PreviewError> {
     check_px(px)?;
     let (w, h) = canvas_size(px);
-    let hpad = px as f32 / 8.0;
-    let vpad = (h as f32 / 28.0).max(2.0);
     let font = face.font();
-    let size = Size::new(px as f32);
-    let loc = LocationRef::default();
     let cmap = font.charmap();
     let (text, source) = pick_text(&normalize_text(text), |c| cmap.map(c).is_some(), || cmap_sample(font));
     if source == TextSource::Nothing {
         return Err(PreviewError::NoOutlines);
     }
+    let (pm, text, truncated) = draw(font, text, px, w, h)?;
+    // GrayscaleAlpha: gray = 0, alpha = độ phủ → FE tô màu bằng mask-image.
+    let ga: Vec<u8> = pm.data().chunks_exact(4).flat_map(|p| [0u8, p[3]]).collect();
+    let png = encode(&ga, w, h, png::ColorType::GrayscaleAlpha)?;
+    Ok(Rendered { png, width: w, height: h, source, text, truncated })
+}
+
+/// Ảnh mẫu cho người/AI xem trực tiếp: đen trên trắng, đúng chữ được yêu cầu (thiếu ký tự thì lỗi, không thay chữ).
+pub fn render_specimen(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> Result<Rendered, PreviewError> {
+    if !(16..=128).contains(&px) {
+        return Err(PreviewError::BadSize(px));
+    }
+    let (w, h) = ((13 * px).min(1600), canvas_size(px).1);
+    let font = face.font();
+    let cmap = font.charmap();
+    // ký tự định dạng / bộ chọn biến thể mà font không có trong cmap: bỏ, không tính là thiếu chữ
+    let invisible = |c: char| matches!(c, '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}');
+    let text: String = text.nfc().filter(|c| !invisible(*c) || cmap.map(*c).is_some()).collect();
+    if text.trim().is_empty() || text.chars().any(|c| !c.is_whitespace() && cmap.map(c).is_none()) {
+        return Err(PreviewError::MissingGlyphs);
+    }
+    let (pm, text, truncated) = draw(font, text, px, w, h)?;
+    let gray: Vec<u8> = pm.data().chunks_exact(4).map(|p| 255 - p[3]).collect();
+    let png = encode(&gray, w, h, png::ColorType::Grayscale)?;
+    Ok(Rendered { png, width: w, height: h, source: TextSource::Requested, text, truncated })
+}
+
+fn encode(data: &[u8], w: u32, h: u32, color: png::ColorType) -> Result<Vec<u8>, PreviewError> {
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, w, h);
+        enc.set_color(color);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.set_compression(png::Compression::Fast);
+        let mut wr = enc.write_header().map_err(|e| PreviewError::Encode(e.to_string()))?;
+        wr.write_image_data(data).map_err(|e| PreviewError::Encode(e.to_string()))?;
+    }
+    Ok(out)
+}
+
+fn draw(font: &FontRef<'_>, text: String, px: u32, w: u32, h: u32) -> Result<(tiny_skia::Pixmap, String, bool), PreviewError> {
+    let hpad = px as f32 / 8.0;
+    let vpad = (h as f32 / 28.0).max(2.0);
+    let size = Size::new(px as f32);
+    let loc = LocationRef::default();
+    let cmap = font.charmap();
 
     // Dàn chữ: mỗi glyph một khoảng trong `segs` để cắt theo số glyph giữ lại.
     let outlines = font.outline_glyphs();
@@ -163,16 +206,5 @@ pub fn render_face(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> Resu
         paint.anti_alias = true;
         pm.fill_path(&path, &paint, tiny_skia::FillRule::Winding, tiny_skia::Transform::identity(), None);
     }
-    // GrayscaleAlpha: gray = 0, alpha = độ phủ → FE tô màu bằng mask-image.
-    let ga: Vec<u8> = pm.data().chunks_exact(4).flat_map(|p| [0u8, p[3]]).collect();
-    let mut out = Vec::new();
-    {
-        let mut enc = png::Encoder::new(&mut out, w, h);
-        enc.set_color(png::ColorType::GrayscaleAlpha);
-        enc.set_depth(png::BitDepth::Eight);
-        enc.set_compression(png::Compression::Fast);
-        let mut wr = enc.write_header().map_err(|e| PreviewError::Encode(e.to_string()))?;
-        wr.write_image_data(&ga).map_err(|e| PreviewError::Encode(e.to_string()))?;
-    }
-    Ok(Rendered { png: out, width: w, height: h, source, text, truncated })
+    Ok((pm, text, truncated))
 }

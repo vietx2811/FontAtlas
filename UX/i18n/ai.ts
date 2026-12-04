@@ -49,6 +49,7 @@ export const AI_I18N = {
   'ai.share.saveFail': 'Không lưu được. Công tắc giữ như cũ.',
   'ai.share.read': 'Cho AI đọc thư viện', 'ai.share.read.note': 'Tắt thì mọi yêu cầu bị từ chối, kể cả app đã nối.',
   'ai.share.cases': 'Pairing, Font List và tag', 'ai.share.cases.note': 'Tên và danh sách font trong đó. Tên dự án hay khách hàng cũng đi theo.',
+  'ai.share.preview': 'Cho AI xem ảnh mẫu chữ', 'ai.share.preview.note': 'Mặc định bật. AI nhận ảnh một dòng chữ vẽ bằng font (không nhận tệp font); ảnh đi tới nhà cung cấp AI.',
   'ai.share.open': 'Chỉ font giấy phép mở', 'ai.share.open.kinds': 'Giấy phép mở gồm:', 'ai.share.open.note': 'AI chỉ thấy font giấy phép mở. Font thương mại và font chưa rõ giấy phép bị ẩn hết.',
   // AI bật/tắt font (MCP v2 M2)
   'ai.act': 'AI bật/tắt font', 'ai.act.switch': 'Cho AI bật/tắt font',
@@ -80,8 +81,8 @@ export const AI_I18N = {
   'ai.sf.warn.ok': 'Tôi hiểu, bật',
   'ai.sf.limits': 'Khi nào AI bị từ chối', 'ai.sf.log': 'Nhật ký gửi (30 ngày)',
   'ai.sf.log.tip': 'Chỉ lưu thời gian, loại, dung lượng và nhóm giấy phép. Không lưu tên font hay đường dẫn. Tên app do chính AI tự báo nên có thể không chính xác.',
-  'ai.sf.log.empty': 'Chưa gửi đường dẫn hay file font nào cho AI.',
-  'ai.sf.col.kind': 'Loại', 'ai.sf.col.size': 'Dung lượng', 'ai.sf.col.license': 'Giấy phép', 'ai.sf.kind.path': 'Đường dẫn', 'ai.sf.kind.file': 'Tệp',
+  'ai.sf.log.empty': 'Chưa gửi đường dẫn, file font hay ảnh mẫu nào cho AI.',
+  'ai.sf.col.kind': 'Loại', 'ai.sf.col.size': 'Dung lượng', 'ai.sf.col.license': 'Giấy phép', 'ai.sf.kind.path': 'Đường dẫn', 'ai.sf.kind.file': 'Tệp', 'ai.sf.kind.specimen': 'Ảnh mẫu',
   'ai.sf.err.font_path_disabled': 'Công tắc đường dẫn đang tắt.', 'ai.sf.err.font_file_disabled': 'Công tắc file đang tắt.',
   'ai.sf.err.file_too_large': 'Tệp lớn hơn 5 MB.', 'ai.sf.err.file_missing': 'Không tìm thấy tệp font trên máy.',
   'ai.sf.err.rate_limited': 'Quá 20 tệp trong một phút.', 'ai.sf.err.path_unsafe': 'Đường dẫn không an toàn nên bị chặn.',

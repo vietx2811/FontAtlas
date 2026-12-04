@@ -50,6 +50,7 @@ export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.share.saveFail': 'Could not save. The switch is unchanged.',
   'ai.share.read': 'Let AI read the library', 'ai.share.read.note': 'When off, every request is refused, even from connected apps.',
   'ai.share.cases': 'Pairings, Font Lists and tags', 'ai.share.cases.note': 'Their names and font lists. Project or client names go with them.',
+  'ai.share.preview': 'Let AI see type specimens', 'ai.share.preview.note': 'On by default. AI receives a picture of one line set in a font (not the font file); the picture goes to the AI provider.',
   'ai.share.open': 'Open-license fonts only', 'ai.share.open.kinds': 'Open licenses:', 'ai.share.open.note': 'AI only sees open-license fonts. Commercial fonts and fonts with unknown licenses are hidden.',
   // AI activates/deactivates fonts (MCP v2 M2)
   'ai.act': 'AI activate/deactivate fonts', 'ai.act.switch': 'Let AI activate/deactivate fonts',
@@ -81,8 +82,8 @@ export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.sf.warn.ok': 'I understand, turn on',
   'ai.sf.limits': 'When AI is refused', 'ai.sf.log': 'Send log (30 days)',
   'ai.sf.log.tip': 'Only time, kind, size and license class are kept. No font names or paths. The app name is reported by the AI itself, so it may not be accurate.',
-  'ai.sf.log.empty': 'No font paths or files have been sent to AI yet.',
-  'ai.sf.col.kind': 'Kind', 'ai.sf.col.size': 'Size', 'ai.sf.col.license': 'License', 'ai.sf.kind.path': 'Path', 'ai.sf.kind.file': 'File',
+  'ai.sf.log.empty': 'No font paths, files or specimens have been sent to AI yet.',
+  'ai.sf.col.kind': 'Kind', 'ai.sf.col.size': 'Size', 'ai.sf.col.license': 'License', 'ai.sf.kind.path': 'Path', 'ai.sf.kind.file': 'File', 'ai.sf.kind.specimen': 'Specimen',
   'ai.sf.err.font_path_disabled': 'The paths switch is off.', 'ai.sf.err.font_file_disabled': 'The files switch is off.',
   'ai.sf.err.file_too_large': 'The file is larger than 5 MB.', 'ai.sf.err.file_missing': 'The font file was not found on this Mac.',
   'ai.sf.err.rate_limited': 'More than 20 files in one minute.', 'ai.sf.err.path_unsafe': 'The path is unsafe, so it is blocked.',

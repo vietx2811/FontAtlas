@@ -62,6 +62,16 @@ pub fn ai_connect_apply(state: &AppState, token: &str) -> Result<AiApplyDto, Cmd
     apply(&state.ai.env()?, &state.ai, token)
 }
 
+/// Cấu hình MCP để người dùng tự chép (app chưa được phát hiện). Không đọc hay ghi file cấu hình nào.
+pub fn ai_config_snippet(state: &AppState) -> Result<String, CmdError> {
+    config_snippet(&state.ai.env()?)
+}
+
+pub fn config_snippet(env: &Env) -> Result<String, CmdError> {
+    let command = env.app_command.to_str().filter(|_| env::is_stable_location(&env.app_command)).ok_or_else(|| fail("unstable_location"))?;
+    Ok(doc::full_snippet(command))
+}
+
 fn fail(code: &str) -> CmdError {
     CmdError::new(code, code)
 }

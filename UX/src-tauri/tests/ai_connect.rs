@@ -620,3 +620,15 @@ fn commands_use_the_injected_environment() {
     let p = ai::ai_connect_preview(&st, App::Cursor, Action::Connect).unwrap();
     assert_eq!(ai::ai_connect_apply(&st, &p.token).unwrap().status, Status::Connected);
 }
+
+#[test]
+fn copyable_config_is_valid_json_and_writes_nothing() {
+    let mut f = fx();
+    let v: Value = serde_json::from_str(&ai::config_snippet(&f.env).unwrap()).unwrap();
+    assert_eq!(v["mcpServers"]["fontatlas"], json!({ "command": APP, "args": ["--mcp"] }));
+    for app in [App::ClaudeDesktop, App::ClaudeCode, App::Cursor, App::Codex] {
+        assert!(!config(&f.env, app).exists());
+    }
+    f.env.app_command = PathBuf::from("/Users/x/code/target/debug/app");
+    assert_eq!(ai::config_snippet(&f.env).unwrap_err().code, "unstable_location");
+}

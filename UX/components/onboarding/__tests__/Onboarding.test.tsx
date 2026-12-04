@@ -69,6 +69,9 @@ describe('Onboarding', () => {
     await click('Để sau');
     expect(heading()).toBe('Kích hoạt font cho app thiết kế');
     await click('Để sau');
+    expect(heading()).toBe('Kết nối AI');
+    expect(step).toHaveBeenLastCalledWith('o8');
+    await click('Để sau');
     expect(heading()).toBe('Xong');
     await click('Vào thư viện'); await click('Bắt đầu');
     expect(step).toHaveBeenLastCalledWith('done');
@@ -199,7 +202,7 @@ describe('Onboarding', () => {
     expect((screen.getByRole('radio', { name: /Tắt các font đã kích hoạt/ }) as HTMLInputElement).checked).toBe(true);
     await click('Bật kích hoạt font');
     expect(keep).toHaveBeenLastCalledWith(false);
-    expect(heading()).toBe('Xong');
+    expect(heading()).toBe('Kết nối AI');
   });
 
   it('O7 "keep active" maps to activation_set_keep(true); the real activation is never triggered here', async () => {

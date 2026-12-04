@@ -80,7 +80,7 @@ import { createMockBackup, type MockBackupOptions } from './mockBackup';
 import { badgeOf, coverageFor, listFor, matchesLangs } from './mockLang';
 import { createMockResolve } from './mockResolve';
 import type { DuplicateGroupDto, DuplicateMemberDto, BootStatusDto, EmbedStatusDto, LegacyStateDto, ModelStatusDto, OnboardingDto, ScanEvent, AxisHistogramDto, NameClashDto } from './types';
-export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; aiActivation?: MockAiActivationOptions; online?: MockOnlineOptions; library?: MockLibraryOptions; backup?: MockBackupOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
+export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; aiActivation?: MockAiActivationOptions; online?: MockOnlineOptions; library?: MockLibraryOptions; backup?: MockBackupOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; /** Đã xong hướng dẫn ở bản ≤0.7: chưa thấy bước "Kết nối AI". */ aiStepUnseen?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
 
 export function createMockApi(o: MockOptions = {}): Api {
   const auto = createMockAuto(o.auto);
@@ -144,6 +144,7 @@ export function createMockApi(o: MockOptions = {}): Api {
   let nextId = 10;
   let ui: UiStateDto = { ...DEFAULT_UI_STATE };
   const uiSettings = new Map<string, string>();
+  let aiStepSeen = !o.firstRun && !o.aiStepUnseen;
   const scanListeners = new Set<(e: ScanEvent) => void>();
   let scanning = false;
   let cacheBytes = 12 * 1024 * 1024;
@@ -152,7 +153,7 @@ export function createMockApi(o: MockOptions = {}): Api {
   let legacy: LegacyStateDto = { found: !!o.legacy, preview: o.legacy ? { fonts: 1240, sources: 2, collections: 3, favorites: 17, tags: 9 } : null, imported: null, resolved: null, error: null };
   const legacyState = () => legacy;
   const boot = (): BootStatusDto => ({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, legacy });
-  const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true, cloudAutoDownload: true, aiMcpRead: true, aiMcpCases: false, aiMcpOpenOnly: false, aiMcpActivate: true, aiMcpPaths: false, aiMcpFiles: false, onlineSourcesEnabled: true, gfManagedDir: '' };
+  const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true, cloudAutoDownload: true, aiMcpRead: true, aiMcpCases: false, aiMcpOpenOnly: false, aiMcpActivate: true, aiMcpPaths: false, aiMcpFiles: false, aiMcpPreviews: true, onlineSourcesEnabled: true, gfManagedDir: '' };
 
   const simulateScan = (id: number) => {
     const t = o.tickMs ?? 400; const emit = (e: ScanEvent) => scanListeners.forEach(l => l(e));
@@ -606,9 +607,10 @@ export function createMockApi(o: MockOptions = {}): Api {
         step: uiSettings.get('onboarding_step') || null, hasSources: sources.length > 0, legacy: legacyState(), licenseNoticeAck: settings.licenseNoticeAck,
         embedEnabled: settings.embedEnabled, modelState: (await sim.modelStatus()).state, activationSupported: true, activationOnboarded: onboarded, keepActiveOnExit: settings.keepActiveOnExit,
         fontManagers: [{ name: 'RightFont', installed: false, activeCount: null }, { name: 'FontBase', installed: true, activeCount: null }],
+        aiStepSeen,
       });
     },
-    async setOnboardingStep(step) { uiSettings.set('onboarding_step', step ?? ''); },
+    async setOnboardingStep(step) { if (step === 'done') aiStepSeen = true; uiSettings.set('onboarding_step', step ?? ''); },
     async setWindowGlass() { return false; }, // trình duyệt/mock: không có kính native
     async legacyImport() { legacy = { ...legacyState(), imported: { fonts: 1240, sources: 2, collections: 3, recoveredCollections: 0, badTags: 0, skippedSources: 0 } }; return ok(legacy); },
     async legacyRetry() { return ok(legacyState()); },

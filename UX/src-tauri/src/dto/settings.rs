@@ -138,6 +138,8 @@ pub struct OnboardingDto {
     pub activation_onboarded: bool,
     pub keep_active_on_exit: bool,
     pub font_managers: Vec<FontManagerDto>,
+    /// Đã qua hướng dẫn có bước "Kết nối AI" (o8).
+    pub ai_step_seen: bool,
 }
 
 /// QA bản debug: số lớp kính / vibrancy trong contentView của cửa sổ chính và khung kính so với contentView.
