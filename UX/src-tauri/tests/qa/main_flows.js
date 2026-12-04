@@ -1150,7 +1150,7 @@
       await log('studio-cards-same-size', sizes.length === 1, { sizes });
       const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
       window.dispatchEvent(new Event('focus'));
-      (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"]`), 10000))?.click();
+      (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"] button`), 10000))?.click();
       const guide = await wait(() => document.querySelector('[data-testid=studio-guide]') && document.querySelector('[data-testid=guide-pair]'), 25000);
       await fontsReady(); await settle(400);
       document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
