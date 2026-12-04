@@ -114,7 +114,7 @@ pub(crate) fn load(state: &AppState, id: i64) -> Result<CaseDto, CmdError> {
 
 fn default_name(state: &AppState) -> Result<String, CmdError> {
     let n = state.with_user(|u| Ok(u.cases(true)?.len()))?;
-    Ok(format!("Case {}", n + 1))
+    Ok(format!("Pairing {}", n + 1))
 }
 
 pub fn create_case(state: &AppState, name: Option<&str>, brief: Option<&BriefDto>, settings: Option<&CaseSettingsDto>) -> Result<CaseDto, CmdError> {

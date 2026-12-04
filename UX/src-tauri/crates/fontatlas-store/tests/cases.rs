@@ -291,3 +291,16 @@ fn create_combos_rejects_duplicate_roles() {
     assert!(s.create_combos(c, &[dup]).is_err());
     assert!(s.combos(c).unwrap().is_empty());
 }
+
+#[test]
+fn auto_created_pairings_are_named_pairing_1_and_user_names_stay() {
+    let (_d, mut s) = open();
+    let kept = s.create_case("Case 7", None, None).unwrap();
+    assert_eq!(s.case(kept).unwrap().name, "Case 7");
+    let (_d2, mut s2) = open();
+    let id = s2.add_to_latest_case(&[key(1)], "pinned").unwrap().0;
+    assert_eq!(s2.case(id).unwrap().name, "Pairing 1");
+    let (_d3, mut s3) = open();
+    let id = s3.peek_open(None, "{}", &key(1), None, "display", false).unwrap().case_id;
+    assert_eq!(s3.case(id).unwrap().name, "Pairing 1");
+}
