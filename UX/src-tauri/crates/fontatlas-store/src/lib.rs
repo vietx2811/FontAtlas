@@ -26,6 +26,7 @@ mod query;
 mod release;
 mod rescan;
 mod schema;
+mod traits;
 mod user;
 
 pub use activation::{
@@ -53,6 +54,7 @@ pub use rescan::{FileImportOutcome, MISSING_RETENTION_MS, RebuildReport, SourceR
 pub use query::{ClassAxis, ClassHistogram, DEFAULT_LIMIT, FacePage, FaceQuery, FaceRow, FamilyGroup, LangFilter, LangHit, MAX_LIMIT, SortKey, ViFilter, WIDTH_PCT, width_pct_span};
 pub use name_clash::NameClash;
 pub use library::{EnqueueReport, SETTING_LIBRARY_ROOT, LibState, OriginStat, QUEUE_MAX_TRIES, QueueItem, QueueStats, SyncPlan};
+pub use traits::{StoredTrait, TraitPending};
 pub use langs::{LangCount, LangPending, LangProgress, LangRow};
 pub use open::{BACKUP_DIR, LIBRARY_FILE, OpenReport, Store, USER_FILE};
 pub use overrides::ClassificationOverride;
