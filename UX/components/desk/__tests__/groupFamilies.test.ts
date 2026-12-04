@@ -12,4 +12,11 @@ describe('groupFamilies', () => {
     expect(groupFamilies(input)[0].alts).toHaveLength(1);
     expect(input[0].alts).toBeUndefined();
   });
+  it('vai chữ nền: họ được đại diện bằng Regular đứng; họ chỉ có Thin thì không gợi ý (trừ khi không còn gì)', () => {
+    const w = (h: string, family: string, weightClass: number, isItalic = false): PickItem => ({ ...item(h, family), row: { family, weightClass, isItalic } as PickItem['row'] });
+    const input = [w('a', 'Public Sans', 100), w('b', 'Roboto', 400, true), w('c', 'Public Sans', 400), w('d', 'Roboto', 400), w('e', 'Hair', 100)];
+    expect(groupFamilies(input, true).map(i => i.face.hashHex)).toEqual(['c', 'd']);
+    expect(groupFamilies(input).map(i => i.face.hashHex)).toEqual(['a', 'b', 'e']);
+    expect(groupFamilies([w('e', 'Hair', 100)], true)).toHaveLength(1);
+  });
 });

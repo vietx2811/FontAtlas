@@ -69,14 +69,25 @@ export async function loadSource(api: Api, src: PickSource, c: LoadCtx): Promise
   });
 }
 
-/** Mỗi họ một thẻ gợi ý: giữ font xếp hạng cao nhất, phần còn lại vào `alts`. */
-export function groupFamilies(items: readonly PickItem[]): PickItem[] {
-  const by = new Map<string, PickItem>();
+/** Nét quá mảnh để làm chữ nền (Thin, ExtraLight). */
+export const tooThin = (r: { weightClass?: number | null }): boolean => (r.weightClass ?? 400) < 300;
+/** Càng nhỏ càng hợp làm chữ nền: đứng, gần Regular. */
+const textRank = (i: PickItem): number => (i.row.isItalic ? 1000 : 0) + Math.abs((i.row.weightClass ?? 400) - 400);
+
+/** Mỗi họ một thẻ gợi ý: giữ font xếp hạng cao nhất, phần còn lại vào `alts`.
+ *  `textRole` (Body, Caption…): đại diện họ là kiểu đứng gần Regular nhất; họ chỉ còn nét quá mảnh thì bỏ (trừ khi không còn gì khác). */
+export function groupFamilies(items: readonly PickItem[], textRole = false): PickItem[] {
+  const by = new Map<string, PickItem[]>();
   for (const i of items) {
-    const k = i.row.family.trim().toLowerCase(), head = by.get(k);
-    if (head) head.alts!.push(i); else by.set(k, { ...i, alts: [] });
+    const k = i.row.family.trim().toLowerCase(), group = by.get(k);
+    if (group) group.push(i); else by.set(k, [i]);
   }
-  return [...by.values()];
+  const out = [...by.values()].map(group => {
+    const head = textRole ? group.reduce((best, i) => (textRank(i) < textRank(best) ? i : best)) : group[0];
+    return { ...head, alts: group.filter(i => i !== head) };
+  });
+  const sturdy = textRole ? out.filter(i => i.fromPeek || !tooThin(i.row)) : out;
+  return sturdy.length ? sturdy : out;
 }
 
 /** Mã nói về QUAN HỆ giữa hai font (kỹ thuật ghép): đứng trước các mã hợp vai đơn lẻ. */

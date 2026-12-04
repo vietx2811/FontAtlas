@@ -10,7 +10,7 @@ import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 
 /** Cỡ chữ mẫu theo vai (px). Vai lạ dùng cỡ đoạn văn. */
-const SIZE: Record<string, number> = { display: 40, heading: 30, subheading: 22, accent: 18, quote: 20, body: 16, caption: 12, label: 11, numerals: 18 };
+const SIZE: Record<string, number> = { display: 56, heading: 36, subheading: 22, accent: 18, quote: 20, body: 18, caption: 13, label: 11, numerals: 18 };
 const sizeOf = (r: ComboRoleDto): number => SIZE[presetKey(r) ?? ''] ?? 16;
 
 function Slot({ api, row, text, size, testId, label, onEdit }: { api: Api; row: FaceRowDto; text: string; size: number; testId?: string; label: string; onEdit(text: string): void }): React.JSX.Element {

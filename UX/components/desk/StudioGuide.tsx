@@ -7,7 +7,7 @@ import { Icon } from '../sidebar/icons';
 import { FaceTitle } from '../ui/FaceTitle';
 import { Tooltip } from '../ui/Tooltip';
 import { roleGloss, roleLabel } from './deskRoles';
-import { matchTexts, warnTexts } from './pickerSources';
+import { matchTexts, tooThin, warnTexts } from './pickerSources';
 import { NoteMark } from '../ui/noteMark';
 import { TechniqueMark } from './TechniqueMark';
 import './studioGuide.css';
@@ -30,7 +30,7 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
     api.suggestCombos({ styles: [], roles, locked, scope: 'library', caseId: null, projectVi: vi, k, seed: 1, template: null }).then(r => (vi ? [...r].sort((a, b) => a.viMissing - b.viMissing) : r), () => []);
   // Một cặp là hai HỌ khác nhau: không mời ghép một font (hay một họ) với chính nó.
   const famsOf = (c: ComboSuggestionDto) => c.slots.map(s => s.row.family.trim().toLowerCase());
-  const usable = (c: ComboSuggestionDto) => { const f = famsOf(c); return f.length > 0 && new Set(f).size === f.length && !used.has(f.join('|')); };
+  const usable = (c: ComboSuggestionDto) => { const f = famsOf(c); return f.length > 0 && new Set(f).size === f.length && !used.has(f.join('|')) && c.slots.every(s => s.role.name !== 'body' || !tooThin(s.row)); };
   const take = (c: ComboSuggestionDto | undefined) => {
     if (c && out.length < STARTERS && usable(c)) { used.add(famsOf(c).join('|')); out.push(c); }
   };
@@ -85,6 +85,8 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
             </li>
           );
         })}
+        {pairs && pairs.length > 0 && pairs.length < STARTERS && (
+          <li className="fa-guide-more" data-testid="guide-more" style={{ gridColumn: `span ${STARTERS - pairs.length}` }}><Icon name="plus" size={18} /><span>{t('guide.more')}</span></li>)}
       </ul>
     </section>
   );

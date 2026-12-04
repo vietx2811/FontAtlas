@@ -44,3 +44,4 @@
   .fa-guide-names, .fa-guide-meta { padding-top: 4px; }
 }
 .fa-guide .fa-guide-pick .fa-desk-place { margin-left: 0; }
+.fa-guide-pairs li.fa-guide-more { align-items: center; justify-content: center; gap: 8px; border-style: dashed; color: var(--muted); font-size: 12px; text-align: center; }

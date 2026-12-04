@@ -87,6 +87,7 @@ export function DraftBar({ smart, pinned, onUnpinAll }: { smart: ReturnType<type
   const { draft, current, intent } = smart;
   if (!draft) return null;
   const n = draft.list.length;
+  const basis = [intent ? t('cs.understood', { intent: intentName(intent) }) : t('cs.unknown'), ...(current ? matchTexts(current.reasons).slice(0, 2) : [])].join(' · ');
   const btn = (id: string, label: string, body: React.ReactNode, run: () => void, off = false) => (
     <Tooltip label={label}><button type="button" className="fa-desk-ibtn" data-testid={id} aria-label={label} aria-disabled={off || undefined} onClick={() => { if (!off) run(); }}>{body}</button></Tooltip>
   );
@@ -100,10 +101,7 @@ export function DraftBar({ smart, pinned, onUnpinAll }: { smart: ReturnType<type
       {pinned > 0 && <span data-testid="draft-pins">{tn('cs.pins', { n: pinned })} <button type="button" className="fa-link" data-testid="draft-unpin" onClick={onUnpinAll}>{t('cs.unpinAll')}</button></span>}
       </div>
       {/* Nền tảng của gợi ý: ý đồ suy ra và lý do chung; lý do riêng từng vai nằm cạnh ô vai. */}
-      <p className="fa-draft-basis" data-testid="draft-basis">
-        {intent ? t('cs.understood', { intent: intentName(intent) }) : t('cs.unknown')}
-        {current && matchTexts(current.reasons).slice(0, 2).map(x => ` · ${x}`).join('')}
-      </p>
+      <Tooltip label={basis}><p className="fa-draft-basis" data-testid="draft-basis" tabIndex={0}>{basis}</p></Tooltip>
       <div className="fa-draft-acts">
       {btn('draft-prev', t('cs.prev'), '‹', () => smart.step(-1), n < 2)}
       {btn('draft-next', t('cs.next'), '›', () => smart.step(1), n < 2)}

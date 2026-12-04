@@ -416,3 +416,11 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tick { left: 8px; }
 .fa-desk-sheet .fa-zones > li.fa-desk-roleitem:not([data-selected="true"]) { border-radius: 0; }
 .fa-desk-sheet .fa-zones .fa-desk-role .fa-desk-role-trying { font-size: var(--text-xs); line-height: 1.35; color: var(--accent-ink); overflow-wrap: anywhere; }
+
+/* 0.8.x polish: trang xem thử cao theo nội dung (không kéo giãn để lại khoảng trống); thanh thông số đi liền dưới trang. */
+.fa-desk-page > .fa-desk-sheet { flex: 0 1 auto; }
+.fa-zone-metrics { flex-direction: column; flex-wrap: nowrap; }
+.fa-zone-metrics li span { display: grid; grid-template-columns: 13px 64px auto; align-items: center; column-gap: 8px; }
+.fa-zone-metrics b { font-weight: 600; color: var(--foreground); }
+.fa-draft-basis { max-width: 60ch; display: block; white-space: nowrap; text-overflow: ellipsis; }
+.fa-zone-metrics i { font-style: normal; }

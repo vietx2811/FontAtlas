@@ -150,7 +150,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const passed = useMemo(() => all.filter(c => c.fromPeek || ((!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face))))), [all, viOnly, passSet]);
   const techniques = useMemo(() => (smart ? TECHNIQUES.filter((tq): tq is Exclude<Technique, 'other'> => tq !== 'other' && passed.some(c => techniqueOfItem(c) === tq)) : []), [smart, passed]);
   const matching = useMemo(() => (technique ? passed.filter(c => c.fromPeek || techniqueOfItem(c) === technique) : passed), [passed, technique]);
-  const families = useMemo(() => (smart ? groupFamilies(matching) : matching), [smart, matching]);
+  const families = useMemo(() => (smart ? groupFamilies(matching, !isHeadingLike(role)) : matching), [smart, matching, role]);
   const cands = useMemo(() => (smart ? groupByTechnique(families, showAll ? families.length : SUGGEST_LIMIT) : families), [smart, families, showAll]);
   const hiddenN = all.length - passed.length;
   // Danh sách đổi do lọc: giữ font đang chọn theo khoá nếu còn, không thì về đầu.
