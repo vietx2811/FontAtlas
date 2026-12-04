@@ -28,10 +28,10 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
     expect(screen.getByTestId('draft-count').textContent).toMatch(/Gợi ý 1\/\d/);
     expect(screen.getByTestId('tray-tabs')).toBeTruthy();
     expect(screen.getByTestId('draft-basis').textContent).toMatch(/Chưa nhận ra ý đồ|Hiểu là/);
-    const rows = [...screen.getByTestId('draft-roles').querySelectorAll('li')];
-    expect(rows.length).toBeGreaterThanOrEqual(2);
-    // đầu mỗi vùng gọi đúng tên font nháp đang hiện, không phải font đã lưu
-    for (const font of [...document.querySelectorAll('.fa-zones .fa-desk-role-font')]) expect(rows.some(li => li.textContent!.includes(font.textContent!))).toBe(true);
+    // mỗi ô vai có gợi ý nói lý do riêng của nó: mức hợp vai + lý do đã dịch (không hiện mã thô)
+    const whys = screen.getAllByTestId('zone-why');
+    expect(whys.length).toBeGreaterThanOrEqual(2);
+    for (const w of whys) { expect(w.textContent).toMatch(/hợp vai|dùng được/); expect(w.textContent).toContain('x-height vừa phải'); expect(w.textContent).not.toContain('x_height_ok'); expect(w.closest('[data-testid=desk-prev-role]')).toBeTruthy(); }
     await click('draft-next');
     expect(screen.getByTestId('draft-count').textContent).toMatch(/Gợi ý 2\//);
     await click('draft-discard');
@@ -49,6 +49,17 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
     expect(await slots()).toEqual(before);
     useNoticeStore.getState().notices.at(-1)!.action!.run(); await settle();
     expect((await api.getCase(res.case.id)).combos).toHaveLength(1);
+  });
+
+  it('gửi template của Combo, và Combo mới tạo khi Lưu giữ template đó', async () => {
+    const { api, res } = await mount();
+    await api.updateCombo(res.comboId, { template: 'editorial' });
+    cleanup(); render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null }} />); await settle();
+    const spy = vi.spyOn(api, 'suggestCombos');
+    await click('desk-combo-suggest');
+    expect(spy.mock.calls.at(-1)![0].template).toBe('editorial');
+    await click('draft-save');
+    expect((await api.getCase(res.case.id)).combos.map(c => c.template)).toEqual(['editorial', 'editorial']);
   });
 
   it('Esc đóng nháp trước, không rời Studio; lỗi backend hiện trong thanh nháp', async () => {

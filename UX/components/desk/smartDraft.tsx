@@ -7,8 +7,7 @@ import { Icon } from '../sidebar/icons';
 import { BetaBadge } from '../ui/BetaBadge';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
-import { isHeadingLike, presetKey, roleLabel } from './deskRoles';
-import { faceLabel } from '../../store/nameClash';
+import { isHeadingLike, presetKey } from './deskRoles';
 import { intentName, matchIntent } from './intents';
 import { guessProfile, whyText } from './pickerSources';
 import { TechniqueMark } from './TechniqueMark';
@@ -53,7 +52,7 @@ export function useSmartDraft({ api, data, combo, pinned, refresh, go }: { api: 
       seen.add(kOf(s.key)); return [{ role, face: s.key }];
     });
     try {
-      const all = locked.length === roles.length ? [] : await api.suggestCombos({ styles: [...(matchIntent(combo.name ?? '')?.styles ?? [])], roles, locked, scope: 'library', caseId: null, projectVi: !!data.settings.vi, k: DRAFTS + 1, seed: ++seed.current, template: null });
+      const all = locked.length === roles.length ? [] : await api.suggestCombos({ styles: [...(matchIntent(combo.name ?? '')?.styles ?? [])], roles, locked, scope: 'library', caseId: null, projectVi: !!data.settings.vi, k: DRAFTS + 1, seed: ++seed.current, template: combo.template });
       if (run.current !== mine) return;
       // Gợi ý giống hệt combo đang mở không phải gợi ý.
       const list = all.filter(x => !x.slots.every(sl => combo.slots.some(c => !c.missing && same(c.role, sl.role.name) && kOf(c.key) === kOf(sl.face)))).slice(0, DRAFTS);
@@ -75,6 +74,7 @@ export function useSmartDraft({ api, data, combo, pinned, refresh, go }: { api: 
       } else {
         const named = combo.name && combo.name !== `Combo ${combo.idx}` ? `${combo.name} 2` : undefined;
         const c = await api.createCombo(data.id, named);
+        if (combo.template) await api.updateCombo(c.id, { template: combo.template });
         await fill(c.id); await refresh(); close(); go(c.id);
         say('info', t('cs.done.all', { name: c.name }), undo(async () => { await api.deleteCombo(c.id); await refresh(); go(combo.id); }));
       }
@@ -103,14 +103,11 @@ export function DraftBar({ smart, pinned, onUnpinAll }: { smart: ReturnType<type
       {btn('draft-again', t('cs.again'), '⟳', () => void smart.generate(), draft.loading)}
       <button type="button" className="fa-desk-place" data-testid="draft-save" aria-disabled={!current} onClick={() => void smart.save()}>{t('cs.save')}</button>
       {btn('draft-discard', t('cs.discard'), <Icon name="x" size={14} />, smart.close)}
-      {/* Nền tảng của gợi ý: ý đồ suy ra, lý do chung, và mức hợp vai của từng font. */}
+      {/* Nền tảng của gợi ý: ý đồ suy ra và lý do chung; lý do riêng từng vai nằm ngay dưới ô vai. */}
       <p className="fa-draft-basis" data-testid="draft-basis">
         {intent ? t('cs.understood', { intent: intentName(intent) }) : t('cs.unknown')}
         {current && current.reasons.map(whyText).filter(Boolean).slice(0, 2).map(x => ` · ${x}`).join('')}
       </p>
-      {current && <ul className="fa-draft-roles" data-testid="draft-roles">
-        {current.slots.map(sl => <li key={sl.role.name}><b>{roleLabel(sl.role.name)}</b> {faceLabel(sl.row)}{sl.locked ? ` · ${t('cs.fit.locked')}` : sl.fit === 'unknown' ? '' : ` · ${t(`cs.fit.${sl.fit}` as 'cs.fit.good')}`}</li>)}
-      </ul>}
     </div>
   );
 }
