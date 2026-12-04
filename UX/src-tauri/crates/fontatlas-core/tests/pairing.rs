@@ -772,3 +772,22 @@ fn same_root_siblings_score_even_with_the_same_shell() {
     let a = face(Class::Sans, DYNAMIC, 1.1);
     assert!(pair_score(&a, &a.clone(), &family) > 0.9);
 }
+
+/// Hậu tố chung (fixture "FAQA", hay Pro/Std/Text/Display/Variable) không làm hai họ khác nhau thành cùng gốc.
+#[test]
+fn shared_suffixes_never_make_unrelated_families_share_a_root() {
+    use fontatlas_core::pairing::family_root;
+    for (a, b) in [
+        ("Playfair Display FAQA", "Roboto FAQA"),
+        ("Playfair Display FAQA", "Dancing Script FAQA"),
+        ("Minion Pro", "Myriad Pro"),
+        ("Futura Std", "Gill Std"),
+        ("Crimson Text", "Playfair Display"),
+        ("Inter Variable", "Lora Variable"),
+        // tên chỉ gồm từ bị bỏ: không được cùng rơi về gốc rỗng
+        ("Display Pro", "Text Std"),
+    ] {
+        assert_ne!(family_root(a), family_root(b), "{a} / {b}");
+    }
+    assert_eq!(family_root("Source Sans Pro"), family_root("Source Serif Pro"));
+}

@@ -571,11 +571,14 @@ pub fn family_root(name: &str) -> String {
         "sans", "serif", "mono", "display", "text", "condensed", "narrow", "wide", "slab", "rounded", "ui", "soft",
         "headline", "caption", "std", "pro", "variable", "vf", "semi", "extra", "ultra", "expanded", "compressed",
     ];
-    name.to_lowercase()
+    let root = name
+        .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !DROP.contains(w) && !w.chars().all(|c| c.is_ascii_digit()))
         .collect::<Vec<_>>()
-        .join(" ")
+        .join(" ");
+    // tên chỉ gồm từ bị bỏ ("Display Pro"): giữ nguyên tên, kẻo mọi tên như vậy thành cùng gốc rỗng
+    if root.is_empty() { name.trim().to_lowercase() } else { root }
 }
 
 fn era(sub: &str) -> Option<u8> {
