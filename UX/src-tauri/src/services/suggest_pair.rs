@@ -100,6 +100,7 @@ impl Scan<'_> {
     fn ctx(&self, a: &FaceProfile, c: &FaceProfile) -> PairCtx {
         PairCtx {
             same_family_root: pairing::family_root(&a.family) == pairing::family_root(&c.family),
+            same_family: a.family.trim().to_lowercase() == c.family.trim().to_lowercase(),
             same_foundry: matches!((&a.manufacturer, &c.manufacturer), (Some(x), Some(y)) if x == y)
                 || matches!((&a.designer, &c.designer), (Some(x), Some(y)) if x == y),
             embed_cos: match (&a.embedding, &c.embedding) {
