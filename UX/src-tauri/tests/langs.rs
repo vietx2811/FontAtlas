@@ -361,3 +361,24 @@ fn level_thresholds_match_integer_arithmetic_for_any_total() {
     let miss_core = LangCoverage { base_have: 99, base_total: 100, marks_have: 2, marks_total: 2, core_ok: false, missing: vec![], missing_marks: vec![] };
     assert_eq!(miss_core.level(), None);
 }
+
+#[test]
+fn language_pass_keeps_running_while_app_is_in_use() {
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    // người dùng vừa thêm font là lọc theo ngôn ngữ ngay: lượt này không chờ, khác job giải phẫu
+    settle(&st);
+    st.activity.set_focused(true);
+    st.activity.set_idle_for_test(Some(0.0));
+    let more = td.path().join("More");
+    std::fs::create_dir_all(&more).unwrap();
+    std::fs::copy(fixture("dancing_script_vf.ttf"), more.join("dancing_script_vf.ttf")).unwrap();
+    sources::add_source(&st, more.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let version = fontatlas_core::langdata::langdb().version().to_string();
+    let t = Instant::now();
+    while !st.with_store(|s| Ok(s.lang_pending(&version, 1)?)).unwrap().is_empty() {
+        assert!(t.elapsed() < Duration::from_secs(20), "lượt độ phủ ngôn ngữ không được tạm dừng khi app đang được dùng");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}

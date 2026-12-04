@@ -189,11 +189,12 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let Ok(store) = Store::open_library_only(&state.dirs.data) else { return Pass::default() };
     let Ok(pending) = store.lang_pending(&version, usize::MAX >> 1) else { return Pass::default() };
     let mut pass = Pass::default();
+    let _low = crate::services::activity::LowPriority::enter();
     for p in pending {
         if state.langs.stop.load(Ordering::SeqCst) {
             return pass;
         }
-        // nhường quét và embed: ưu tiên thấp
+        // nhường quét. KHÔNG tạm dừng khi app đang được dùng: người dùng vừa thêm font là lọc theo ngôn ngữ ngay (chỉ hạ QoS)
         while state.scans.is_busy() && !state.langs.stop.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(250));
         }

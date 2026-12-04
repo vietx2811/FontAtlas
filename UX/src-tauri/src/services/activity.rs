@@ -72,3 +72,30 @@ impl Drop for LowPriority {
         }
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    unsafe extern "C" {
+        fn qos_class_self() -> u32;
+    }
+
+    fn qos() -> u32 {
+        // SAFETY: chỉ đọc QoS của luồng hiện tại.
+        unsafe { qos_class_self() }
+    }
+
+    #[test]
+    fn low_priority_runs_at_utility_qos_and_restores_default() {
+        std::thread::spawn(|| {
+            {
+                let _low = LowPriority::enter();
+                assert_eq!(qos(), libc::qos_class_t::QOS_CLASS_UTILITY as u32);
+            }
+            assert_eq!(qos(), libc::qos_class_t::QOS_CLASS_DEFAULT as u32);
+        })
+        .join()
+        .unwrap();
+    }
+}
