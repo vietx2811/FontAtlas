@@ -174,6 +174,8 @@ export const DESK_I18N = {
   'why.distinctive': 'nét đặc trưng rõ',
   'why.serif_vs_sans': 'serif đi với sans',
   'why.same_superfamily': 'cùng superfamily',
+  'why.same_family_extended': 'họ mở rộng cùng gốc',
+  'why.same_family': 'cùng họ với neo',
   'why.same_designer': 'cùng designer',
   'why.same_structure': 'cùng cấu trúc, khác chi tiết',
   'why.same_era': 'cùng thời kỳ',

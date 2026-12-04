@@ -10,6 +10,8 @@ describe('kỹ thuật pairing (khung tạm từ mã lý do)', () => {
   it('suy kỹ thuật và chia khớp/lệch', () => {
     expect(techniqueOf([w('x_height_ok'), w('serif_vs_sans')])).toBe('contrast');
     expect(techniqueOf([w('same_designer'), w('serif_vs_sans')])).toBe('superfamily');
+    expect(techniqueOf([w('same_family_extended')])).toBe('superfamily');
+    expect(techniqueOf([w('same_family')], 'superfamily')).toBe('other');
     expect(techniqueOf([w('similar_stem')])).toBe('harmony');
     expect(techniqueOf([w('x_height_ok')])).toBe('other');
     expect(techniqueOf([w('x_height_ok')], 'same_era')).toBe('same_era');

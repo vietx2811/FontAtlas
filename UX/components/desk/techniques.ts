@@ -9,7 +9,7 @@ export type Technique = typeof TECHNIQUES[number];
 export const SUGGEST_LIMIT = 8;
 
 const BY_CODE: Array<[Technique, readonly string[]]> = [
-  ['superfamily', ['same_superfamily', 'same_designer']],
+  ['superfamily', ['same_superfamily', 'same_family_extended', 'same_designer']],
   ['contrast', ['serif_vs_sans']],
   ['display_vs_neutral', ['display_vs_neutral']],
   ['same_structure', ['same_structure']],
@@ -18,6 +18,8 @@ const BY_CODE: Array<[Technique, readonly string[]]> = [
 ];
 /** Phong cách backend gửi kèm được ưu tiên; không có thì suy từ mã lý do. */
 export function techniqueOf(ws: readonly WhyDto[] = [], style?: string | null): Technique {
+  // Cùng đúng một họ với neo thì không phải ghép superfamily, dù backend vẫn gắn phong cách đó.
+  if (ws.some(w => w.code === 'same_family')) return 'other';
   const known = TECHNIQUES.find(x => x === style);
   return known ?? BY_CODE.find(([, codes]) => ws.some(w => codes.includes(w.code) || (codes.includes('image_close') && w.code.startsWith('similar_'))))?.[0] ?? 'other';
 }

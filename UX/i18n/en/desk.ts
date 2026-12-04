@@ -278,6 +278,8 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'why.distinctive': 'distinctive character',
   'why.serif_vs_sans': 'serif with sans',
   'why.same_superfamily': 'same superfamily',
+  'why.same_family_extended': 'extended family, same root',
+  'why.same_family': 'same family as anchor',
   'why.same_designer': 'same designer',
   'why.same_structure': 'same structure, different details',
   'why.same_era': 'same era',
