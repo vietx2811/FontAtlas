@@ -2,6 +2,6 @@
 
 export type AiShareEntryDto = { at: number, app: string, 
 /**
- * `path` | `file`
+ * `path` | `file` | `specimen`
  */
 kind: string, bytes: number, licenseClass: string | null, };
