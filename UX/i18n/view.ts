@@ -22,7 +22,7 @@ export const VIEW_I18N = {
   'smenu.rename.empty': 'Tên Font List không được để trống.', 'smenu.noneActive': 'Không có font nào đang bật',
   'smenu.off.done': 'Đã tắt {n} font', 'smenu.off.doneErr': 'Đã tắt {n} font, {m} lỗi', 'smenu.off.kept': '{k} font vẫn bật vì còn được giữ bởi Font List khác hoặc bật thủ công', 'smenu.off.confirm': '{c} font cần bạn xác nhận: hãy tắt từng font',
   'smenu.menuOf': 'Menu {name}', 'smenu.cancel': 'Huỷ',
-  'smenu.delCol.title': 'Xoá Font List «{name}»?', 'smenu.delCol.body': 'Chỉ xoá Font List; các font vẫn còn trong thư viện. Không hoàn tác được.', 'smenu.delCol.ok': 'Xoá Font List',
+  'smenu.delCol.title': 'Xoá Font List «{name}»?', 'smenu.delCol.body': 'Chỉ xoá Font List; các font vẫn còn trong thư viện. Font đang bật nhờ Font List sẽ được tắt; Hoàn tác không bật lại.', 'smenu.delCol.done': 'Đã xoá «{name}»', 'smenu.undo': 'Hoàn tác', 'smenu.delCol.ok': 'Xoá Font List',
   'smenu.clearRecent.title': 'Xoá lịch sử "Gần đây"?', 'smenu.clearRecent.body': 'Danh sách font đã mở gần đây sẽ trống. Font không bị xoá.', 'smenu.clearRecent.ok': 'Xoá lịch sử',
   'smenu.off.title': 'Tắt {n} font?', 'smenu.off.body': 'Font Atlas sẽ tắt các font đang bật. Chương trình đang dùng font nào có thể phải mở lại.', 'smenu.off.ok': 'Tắt font',
 } as const;

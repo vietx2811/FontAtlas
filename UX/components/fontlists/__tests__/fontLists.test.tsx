@@ -1,3 +1,4 @@
+import { useNoticeStore } from '../../../store/notices';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
@@ -24,7 +25,8 @@ describe('Font Lists view', () => {
     expect(useUiStore.getState().view).toBe(`col:${a.id}`);
   });
 
-  it('menu ⋯: đổi tên; xoá phải xác nhận, tắt trước, tắt không xong thì không xoá', async () => {
+  it('menu ⋯: đổi tên; xoá phải xác nhận, rồi Hoàn tác thật đưa đúng danh sách về', async () => {
+    useNoticeStore.setState({ notices: [] });
     const api = createMockApi();
     const f = (await api.queryFaces({ limit: 2 })).items;
     const a = await api.createCollection('QA cũ', null); await api.addToCollection(a.id, f.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })));
@@ -34,15 +36,17 @@ describe('Font Lists view', () => {
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: 'QA mới' } }); fireEvent.keyDown(input, { key: 'Enter' }); await settle();
     expect(screen.getByTestId('fl-open').textContent).toBe('QA mới');
-    const off = vi.spyOn(api, 'activationDeactivateCollection');
-    const del = vi.spyOn(api, 'deleteCollection');
-    off.mockResolvedValueOnce({ results: [], changed: 0, needsConfirmation: 0, failed: 1 } as Awaited<ReturnType<typeof api.activationDeactivateCollection>>);
+    const del = vi.spyOn(api, 'deleteFontList');
     await pick(1);
     expect(del).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('fl-delete-confirm')); await settle();
-    expect(del).not.toHaveBeenCalled(); expect(screen.getByRole('alert').textContent).toContain('QA mới');
-    await pick(1); fireEvent.click(screen.getByTestId('fl-delete-confirm')); await settle();
-    expect(del).toHaveBeenCalledWith(a.id); expect(off).toHaveBeenCalledTimes(2);
+    expect(del).toHaveBeenCalledWith(a.id);
     expect(screen.queryByTestId('fl-row')).toBeNull();
+    const n = useNoticeStore.getState().notices.at(-1)!;
+    expect(n.action?.label).toBe('Hoàn tác');
+    await act(async () => { n.action!.run(); }); await settle();
+    expect(screen.getByTestId('fl-open').textContent).toBe('QA mới');
+    await act(async () => { n.action!.run(); }); await settle();
+    expect(screen.getByRole('alert').textContent).toBe('Không còn hoàn tác được nữa.');
   });
 });

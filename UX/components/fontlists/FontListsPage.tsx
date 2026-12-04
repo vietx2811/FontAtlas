@@ -8,6 +8,7 @@ import { useActivationFlow } from '../activation/useActivationFlow';
 import { CONFIRM_ACTIVATE_FROM } from '../sidebar/sidebarMenu';
 import { Icon } from '../sidebar/icons';
 import { FaceTitle } from '../ui/FaceTitle';
+import { deleteFontList } from './deleteFontList';
 import { Tooltip } from '../ui/Tooltip';
 import { Menu } from '../ui/Menu';
 import { NamePrompt } from '../ui/NamePrompt';
@@ -26,24 +27,16 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
   const [menu, setMenu] = useState<{ list: CollectionDto; el: HTMLElement } | null>(null);
   const [renaming, setRenaming] = useState<{ list: CollectionDto; el: HTMLElement } | null>(null);
   const bump = () => useUiStore.getState().bumpLibrary(false);
-  const fail = (e: unknown) => setErr((e as Error)?.message ?? String(e));
+  const fail = (e: unknown) => setErr(t('side.opFail', { msg: (e as Error)?.message ?? String(e) }));
   const rename = (c: CollectionDto, name: string) => { if (name.trim() && name.trim() !== c.name) void api.renameCollection(c.id, name.trim()).then(bump, fail); };
   const [deleting, setDeleting] = useState<CollectionDto | null>(null);
-  /** Xoá không hoàn tác được (backend chưa có xoá mềm): hỏi trước, tắt font của danh sách trước; tắt không xong thì không xoá. */
-  const remove = async (c: CollectionDto) => {
-    setDeleting(null);
-    try {
-      const rep = await api.activationDeactivateCollection(c.id);
-      if (rep.failed > 0 || rep.needsConfirmation > 0) { setErr(t('fl.delBlocked', { name: c.name })); return; }
-      await api.deleteCollection(c.id); bump();
-    } catch (e) { fail(e); }
-  };
+  const remove = (c: CollectionDto) => { setDeleting(null); void deleteFontList(api, c, { deleted: bump, restored: bump, fail: setErr }); };
   const [arm, setArm] = useState<number | null>(null); // danh sách lớn: bấm lần hai mới bật
   useEffect(() => {
     let alive = true;
     api.listCollections()
       .then(ls => Promise.all(ls.map(async list => ({ list, faces: (await api.queryFaces({ collectionId: list.id, limit: SHOWN })).items }))))
-      .then(r => { if (alive) { setRows(r); setErr(null); } }, e => { if (alive) setErr(e?.message ?? String(e)); });
+      .then(r => { if (alive) { setRows(r); setErr(null); } }, e => { if (alive) setErr(t('side.loadFail', { msg: e?.message ?? String(e) })); });
     return () => { alive = false; };
   }, [api, rev]);
   const on = (c: CollectionDto) => {
@@ -57,7 +50,7 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
     <div className="fa-fl" data-testid="fontlists-page">
       <h1>{t('side.projects')}</h1>
       <p>{t('side.projects.tip')}</p>
-      {err && <p role="alert">{t('side.loadFail', { msg: err })}</p>}
+      {err && <p role="alert">{err}</p>}
       {rows?.length === 0 && <p data-testid="fl-empty">{t('fl.empty')}</p>}
       <ul>
         {rows?.map(({ list, faces }) => (
@@ -68,7 +61,7 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
             {arm === list.id
               ? <button type="button" className="fa-fl-confirm" data-testid="fl-confirm" autoFocus onClick={() => on(list)} onBlur={() => setArm(null)}>{t('act.all.title', { n: list.itemCount })}</button>
               : btn('fl-activate', t('fl.on', { name: list.name }), 'play', () => on(list), list.itemCount === 0)}
-            {btn('fl-deactivate', t('fl.off', { name: list.name }), 'pause', () => { void api.activationDeactivateCollection(list.id).then(() => useUiStore.getState().bumpLibrary(false), e => setErr(e?.message ?? String(e))); }, list.itemCount === 0)}
+            {btn('fl-deactivate', t('fl.off', { name: list.name }), 'pause', () => { void api.activationDeactivateCollection(list.id).then(() => useUiStore.getState().bumpLibrary(false), fail); }, list.itemCount === 0)}
             <Tooltip label={t('side.options', { name: list.name })}><button type="button" data-testid="fl-more" aria-label={t('side.options', { name: list.name })} aria-haspopup="menu" onClick={e => setMenu({ list, el: e.currentTarget })}><Icon name="more" size={14} /></button></Tooltip>
           </li>
         ))}
@@ -79,10 +72,10 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
       ]} />}
       {deleting && (
         <Modal title={t('smenu.delCol.title', { name: deleting.name })} onClose={() => setDeleting(null)}>
-          <p>{t('smenu.delCol.body')} {t('fl.delOff')}</p>
+          <p>{t('smenu.delCol.body')}</p>
           <div className="fa-modal-actions">
             <button type="button" autoFocus onClick={() => setDeleting(null)}>{t('combo.cancel')}</button>
-            <button type="button" className="danger" data-testid="fl-delete-confirm" onClick={() => void remove(deleting)}>{t('smenu.delCol.ok')}</button>
+            <button type="button" className="danger" data-testid="fl-delete-confirm" onClick={() => remove(deleting)}>{t('smenu.delCol.ok')}</button>
           </div>
         </Modal>
       )}
