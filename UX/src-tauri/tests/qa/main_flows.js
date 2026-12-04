@@ -1106,9 +1106,37 @@
         (await wait(() => [...document.querySelectorAll('[role=menuitem]')].pop(), 5000))?.click();
         (await wait(() => document.querySelector('[data-testid=fl-delete-confirm]'), 5000))?.click();
         await log('fontlists-delete-confirm', !!flName && !!(await wait(() => !saved(), 8000)), { flName });
+        const flUndo = await wait(() => [...document.querySelectorAll('.fa-toast')].filter(x => x.textContent.includes(flName)).flatMap(x => [...x.querySelectorAll('button')]).find(b => b.textContent.trim() === 'Hoàn tác'), 8000);
+        flUndo?.click();
+        await log('fontlists-delete-undo', !!flUndo && !!(await wait(() => !!saved(), 10000)), { flName, undo: !!flUndo });
         document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
       }
     } catch (e) { await log('khối-lỗi: PAIRING DESK 2b lát 13 Pair từ peek', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
+
+    // Pairing Studio mở từ thanh bên ở 1400: ảnh dark + light khi đang chọn vai Display và vai Body (không toast).
+    try {
+      await inv('glass_probe', { resize: [1400, 900] }); await settle(400);
+      document.querySelector('[data-nav-id=studio]')?.click();
+      const desk = await wait(() => document.querySelector('[data-testid=pairing-desk]'), 15000);
+      const roleBtns = () => [...document.querySelectorAll('[data-testid=desk-role]')];
+      await wait(() => roleBtns().length >= 2, 10000);
+      const prevTheme = document.documentElement.dataset.theme;
+      for (const role of ['display', 'body']) {
+        const btn = () => roleBtns().find(b => b.dataset.role.toLowerCase() === role);
+        const filledNow = () => !!btn() && !/Chưa có font/.test(btn().textContent);
+        btn()?.click();
+        const candsReady = await wait(() => btn()?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=desk-cand]'), 20000);
+        if (!filledNow()) { desk?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await wait(filledNow, 15000); }
+        await fontsReady();
+        document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
+        await wait(() => !document.querySelector('.fa-toast'), 5000);
+        await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth });
+        for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-' + role + '-' + th); }
+      }
+      document.documentElement.dataset.theme = prevTheme;
+      desk?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
+    } catch (e) { await log('studio-sidebar-error', false, String(e && e.stack || e).slice(0, 400)); }
 
     // 0.4.0 — G1: kéo font từ lưới vào Dự án và Case ở Sidebar, rồi Hoàn tác. Chỉ chờ theo điều kiện (có hạn).
     try {
