@@ -25,8 +25,10 @@ pub use pairing::{
     assess, global_distance, rank_key,
 };
 pub use similar::{
-    EMBED_WEIGHT, FamilyGroup, Group, GroupWeights, MAX_EMBED_WEIGHT, MIN_SHARED_DIMS, SimilarHit,
-    SimilarOptions, SimilarSource, axis_distance, combine, embed_cos,
+    EMBED_WEIGHT, ExtraKind, FamilyGroup, Group, GroupWeights, MAX_EMBED_WEIGHT, MIN_SHAPE_DIMS,
+    MIN_SHARED_DIMS, SimilarHit, SimilarMode, SimilarOptions, SimilarSource, Tier, TierParams,
+    TierParts, axis_distance, combine, embed_cos, extra_term, merge_terms, regularity,
+    tier_axis_distance, tiered_score,
 };
 pub use superfamily::{
     PREFIX_STOP_ALWAYS, PREFIX_STOP_UNLESS_SAME_MANUFACTURER, SuperfamilyTable, same_designer,
