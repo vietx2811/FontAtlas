@@ -849,6 +849,18 @@
       const off = await waitA(() => !document.querySelector('[data-testid=group-head]') && !document.querySelector('[role=grid]')?.dataset.grouped, 8000);
       await log('family-groups', !!head0 && sumCount === totalQ && fg.length > 0 && rowsNow === expectRows && label0 === wantLabel && collapsedOk && !!reopened && !!off, { groups: fg.length, sumCount, totalQ, colsN, expectRows, rowsNow, label0, wantLabel, gap0, gap1, collapsedOk, reopened: !!reopened, off: !!off });
     } catch (e) { await log('khối-lỗi: Nhóm theo Family R3 G bật  tiêu đề n', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
+    // Lưới Theo họ trên app thật: thẻ phải vẽ được chữ mẫu, không rơi về "không xem trước được".
+    try {
+      [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => b.textContent.includes('Tất cả'))?.click();
+      (await wait(() => document.querySelector('button[aria-label="Theo họ"]'), 8000))?.click();
+      const previews = () => [...document.querySelectorAll('[data-testid=family-preview]')];
+      const failed = () => document.querySelectorAll('[data-testid=family-error]').length;
+      await wait(() => previews().length > 0 && previews().every(p => p.dataset.loaded || p.querySelector('[data-testid=family-error]')), 20000);
+      await settle(500); await snap('family-cards');
+      const total = previews().length, loaded = previews().filter(p => p.dataset.loaded).length;
+      await log('family-cards-preview', total > 0 && loaded === total && failed() === 0, { total, loaded, failed: failed() });
+      document.querySelector('button[aria-label="Lưới"]')?.click(); await wait(() => cells().length > 0, 10000);
+    } catch (e) { await log('khối-lỗi: Lưới Theo họ xem trước', false, String(e && e.stack || e).slice(0, 400)); }
     // Gỡ nguồn: menu chuột phải → hộp xem trước có số liệu khớp remove_source_preview; Huỷ không gỡ gì
     try {
       const srcs2 = await inv('list_sources', {});

@@ -6,4 +6,4 @@
 .fa-zero-actions { display: flex; gap: 8px; }
 /* Bộ lọc (360px, neo phải) đang mở: dời trạng thái rỗng sang trái để không bị che. */
 @media (min-width: 900px) { :root:has(#font-filters) .fa-lib .fa-zero { padding-right: 400px; } }
-.fa-cloud-banner { position: absolute; z-index: 5; top: 8px; right: 16px; display: flex; align-items: center; gap: 10px; padding: 5px 10px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--text-xs); box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+.fa-cloud-banner { flex: none; align-self: flex-end; margin: 6px 16px; display: flex; align-items: center; gap: 10px; padding: 5px 10px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--text-xs); }

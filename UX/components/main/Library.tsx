@@ -176,14 +176,17 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   }, [selectedKey, api]);
   const shared = useMemo(() => sharedFontLoader(api), [api]);
   return (
-    <div ref={wrap} className="fa-lib" style={{ position: 'relative', width: width ?? '100%', height: height ?? '100%' }}>
+    <div ref={wrap} className="fa-lib" style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: width ?? '100%', height: height ?? '100%' }}>
+      {/* Dải đám mây nằm trong dòng chảy phía trên lưới: không che tên thẻ ở hàng đầu. */}
+      {showBanner && <CloudBanner api={api} targets={cloudTargets} count={cloudCount} />}
+      <div className="fa-lib-body" style={{ flex: 1, minHeight: 0 }}>
       {layout === 'family' && !familyScope
         ? <FamilyGrid key={gridRev} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
         : (
       <LibraryGrid key={gridRev} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
         selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
         )}
-      {showBanner && <CloudBanner api={api} targets={cloudTargets} count={cloudCount} />}
+      </div>
       <DragLayer />
     </div>
   );
