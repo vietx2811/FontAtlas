@@ -10,6 +10,8 @@ const ART: Record<string, React.ReactNode> = {
   aperture: <path d="M12.5 4.5a6 6 0 1 0 0 7" />,
 };
 const METRICS = ['x_height_em', 'contrast', 'aperture'] as const;
+/** Độ tương phản là tỷ số: chỉ in số, tên đơn vị nằm ở tooltip thuật ngữ. */
+const valueText = (k: string, v: number, unit: string | null): string => numberText(v, unit) + (k === 'contrast' ? '' : unitText(unit));
 
 /** Số đo chính của font trong một vai: icon + số, thuật ngữ có tooltip. Số chưa đo được thì không hiện. */
 export function ZoneMeta({ api, row }: { api: Api; row: FaceRowDto }): React.JSX.Element | null {
@@ -19,8 +21,8 @@ export function ZoneMeta({ api, row }: { api: Api; row: FaceRowDto }): React.JSX
   return (
     <ul className="fa-zone-metrics" data-testid="zone-metrics">
       {shown.map(({ k, m }) => (
-        <li key={k}><TermTip term={k}><span aria-label={`${termName(k)} ${numberText(m.value!, m.unit)}${unitText(m.unit)}`}>
-          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>{ART[k]}</svg>{numberText(m.value!, m.unit)}{unitText(m.unit)}
+        <li key={k}><TermTip term={k}><span aria-label={`${termName(k)} ${valueText(k, m.value!, m.unit)}`}>
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>{ART[k]}</svg>{valueText(k, m.value!, m.unit)}
         </span></TermTip></li>
       ))}
     </ul>
