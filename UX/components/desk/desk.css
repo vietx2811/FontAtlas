@@ -376,3 +376,6 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands .fa-desk-cand-prev { order: -1; height: 30px; line-height: 30px; flex-basis: auto; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-name { order: -2; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-sum { position: absolute; left: 8px; bottom: 4px; }
+/* Hàng đầu thẻ dành riêng cho ô tick / ghim / đặt vào vai: không đè lên tên; chữ được dùng hết bề ngang. */
+.fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { padding: 28px 8px 18px; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-add { top: 3px; margin-top: 0; }

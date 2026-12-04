@@ -1156,6 +1156,8 @@
       // Thẻ gợi ý cùng một cỡ; Pairing mới chưa có font → zero state có hướng dẫn và cặp khởi đầu.
       const sizes = [...new Set([...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.offsetWidth + 'x' + li.offsetHeight))];
       await log('studio-cards-same-size', sizes.length === 1, { sizes });
+      const covered = [...document.querySelectorAll('[data-testid=desk-cand]')].filter(li => { const n = li.querySelector('.fa-desk-cand-name')?.getBoundingClientRect(); return n && [...li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin],[data-testid=desk-cand-add]')].some(b => { const r = b.getBoundingClientRect(); return r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); }).length;
+      await log('studio-cards-no-overlap', covered === 0, { covered });
       const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
       window.dispatchEvent(new Event('focus'));
       (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"] button`), 10000))?.click();
