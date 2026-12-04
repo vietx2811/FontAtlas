@@ -532,6 +532,8 @@ describe('DetailStrip (slice 2)', () => {
     useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
     const trialRow = (await rows(api)).find(x => x.family === 'Fraunces')!;
     const { unmount } = render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'display', trial: { hashHex: trialRow.hashHex, faceIndex: trialRow.faceIndex } }} />); await settle();
+    for (const el of screen.queryAllByTestId('role-trying')) expect(el.textContent).toMatch(/Fraunces/); // tên đúng font đang hiện trên trang
+    expect(screen.queryAllByTestId('role-trying').length).toBeGreaterThan(0);
     const use = screen.getAllByTestId('strip-card-use').at(-1)!; const tr = screen.getAllByTestId('strip-card-try').at(-1)!;
     expect(use.querySelector('[data-testid=vi-ring]')?.textContent).toBe('186/186');
     expect(tr.querySelector('[data-testid=vi-ring]')?.textContent).toBe('174/186');

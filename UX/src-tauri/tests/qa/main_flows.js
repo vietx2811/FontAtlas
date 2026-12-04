@@ -1031,7 +1031,7 @@
       if (desk) {
         document.documentElement.dataset.theme = 'light'; await settle(250); await snap('font-desk-light');
         pressOn(desk, 'Enter');
-        const nFilled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !/Chưa có font|Đang thử:/.test(r.textContent)).length;
+        const nFilled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
         await wait(() => nFilled() >= 2, 20000); // ứng viên nạp bất đồng bộ: máy tải thì chậm hơn 6 s
         const filled = nFilled();
         await log('desk-enter-places', filled >= 2, { filled });
@@ -1139,7 +1139,7 @@
       };
       for (const role of ['display', 'body']) {
         const btn = () => roleBtns().find(b => b.dataset.role.toLowerCase() === role);
-        const filledNow = () => !!btn() && !/Chưa có font|Đang thử:/.test(btn().textContent);
+        const filledNow = () => !!btn() && !btn().querySelector('.fa-desk-role-empty');
         btn()?.click();
         const candsReady = await wait(() => btn()?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=desk-cand]'), 20000);
         if (!filledNow()) { desk?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await wait(filledNow, 15000); }
@@ -1318,7 +1318,7 @@
       const setVal = (el, v) => { try { if (!el) return false; const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; } catch (e) { return false; } };
       const toastUndo = name => [...document.querySelectorAll('.fa-toast button')].filter(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && (b.closest('.fa-toast')?.textContent ?? '').includes(name)).pop();
       const roleNames = () => [...document.querySelectorAll('[data-testid=desk-role]')].map(r => r.dataset.role);
-      const filled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !/Chưa có font|Đang thử:/.test(r.textContent)).length;
+      const filled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await wait(() => !document.querySelector('[data-testid=drag-layer]'), 5000);
       [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^Tất cả/.test(b.textContent.trim()))?.click();

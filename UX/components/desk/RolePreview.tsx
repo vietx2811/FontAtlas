@@ -63,7 +63,7 @@ export function RolePreview({ api, combo, roles, role, selected, trial, draft, h
   if (!combo) return <div className="fa-prev" data-testid="desk-preview" />;
   return (
     <div className="fa-prev" data-testid="desk-preview">
-      <RoleList {...list} api={api} combo={combo} roles={shown} role={role} selected={selected} onSelect={onSelect} renderBody={part} drafted={draftedOf} trying={r => (r === role && !draftedOf(r) && !combo.slots.some(s => s.role === r) ? trial ?? undefined : undefined)} emptyRoles={new Set(shown.filter(r => !rowOf(r)))} />
+      <RoleList {...list} api={api} combo={combo} roles={shown} role={role} selected={selected} onSelect={onSelect} renderBody={part} drafted={draftedOf} trying={r => { const placed = combo.slots.find(s => s.role === r); return r === role && trial && !draftedOf(r) && !(placed && placed.key.hashHex === trial.hashHex && placed.key.faceIndex === trial.faceIndex) ? trial : undefined; }} emptyRoles={new Set(shown.filter(r => !rowOf(r)))} />
     </div>
   );
 }

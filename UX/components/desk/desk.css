@@ -415,3 +415,4 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands .fa-desk-cand-more { right: 12px; }
 .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tick { left: 8px; }
 .fa-desk-sheet .fa-zones > li.fa-desk-roleitem:not([data-selected="true"]) { border-radius: 0; }
+.fa-desk-sheet .fa-zones .fa-desk-role .fa-desk-role-trying { font-size: var(--text-xs); line-height: 1.35; color: var(--accent-ink); overflow-wrap: anywhere; }
