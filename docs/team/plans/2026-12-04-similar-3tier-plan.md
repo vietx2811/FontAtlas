@@ -75,6 +75,17 @@ Công cụ: `fontatlas-eval --bin similar_blind` (dựng trang + `--score`). B�
 2. **Chấm mù đợt 2:** điểm TB top 2 của 3 tầng · Tổng thể cao hơn Similar hiện tại **quá mức nhiễu** đo bằng câu lặp.
 3. Qua cả hai → thay hệ số đoán bằng số học được, nối `similar_families_tiered` vào lệnh Tauri + thêm bộ chọn 3 chế độ ở tab Similar (05), MCP `find_similar` nhận `mode` (08).
 
+### Kết quả cổng 1 (2026-12-04, Google Fonts, chưa có font macOS)
+
+| cách xếp | tune đạt | test đạt | test không tính † | vi phạm must_not |
+|---|---|---|---|---|
+| Similar hiện tại | 3/5 | 3/4 | 2/3 | 0 |
+| 3 tầng · Giống tổng thể | 3/5 | **4/4** | **3/3** | 0 |
+| 3 tầng · Giống cấu trúc | 3/5 | 4/4 | 3/3 | 0 |
+| 3 tầng · Giống chi tiết | 3/5 | 4/4 | 3/3 | 0 |
+
+Tín hiệu tốt nhưng chỉ 4 nhóm test áp dụng được ở mức họ (mỗi nhóm ≈ 25 điểm %). Chi tiết: `docs/team/eval/similar/eval-3tier-2026-12-04.md`. Lead nên chạy lại trên máy có font macOS. Cổng 2 (chấm mù) quyết định.
+
 ## 7. Thứ tự việc
 
 | # | Việc | Ai | Phụ thuộc |
