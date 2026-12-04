@@ -33,7 +33,7 @@ describe('startActivationSync', () => {
     await startActivationSync(api);
     await api.removeFromCollection(col.id, [key(a)]);
     await settle();
-    expect(useNoticeStore.getState().notices.map(n => n.text)).toEqual(['Đã tự tắt 1 font vì đã rời khỏi dự án.']);
+    expect(useNoticeStore.getState().notices.map(n => n.text)).toEqual(['Đã tự tắt 1 font vì đã rời khỏi Font List.']);
     (api as unknown as { failNextAutoDeactivate: Set<string> }).failNextAutoDeactivate.add(b.hashHex);
     await api.deleteCollection(col.id);
     await settle();

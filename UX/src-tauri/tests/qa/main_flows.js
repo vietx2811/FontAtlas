@@ -660,13 +660,13 @@
     const menu = await wait(() => document.querySelector('[role=menu]'), 3000);
     await settle(100); await snap('context-menu');
     const labels = [...document.querySelectorAll('[role=menuitem]')].map(i => i.textContent);
-    await log('context-menu-open', !!menu && labels.some(l => /^Thêm vào dự án/.test(l)) && !!bar && document.querySelector('[data-testid=selection-count]')?.textContent === '2 đã chọn', { labels, header: menu?.textContent.slice(0, 30) });
-    const addProj = [...document.querySelectorAll('[role=menuitem]')].find(i => /^Thêm vào dự án/.test(i.textContent));
+    await log('context-menu-open', !!menu && labels.some(l => /^Thêm vào Font List/.test(l)) && !!bar && document.querySelector('[data-testid=selection-count]')?.textContent === '2 đã chọn', { labels, header: menu?.textContent.slice(0, 30) });
+    const addProj = [...document.querySelectorAll('[role=menuitem]')].find(i => /^Thêm vào Font List/.test(i.textContent));
     addProj?.click();
-    const newProj = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent === 'Dự án mới…'), 3000);
+    const newProj = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent === 'Font List mới…'), 3000);
     await settle(100); await snap('context-submenu');
     newProj?.click();
-    const nameInput = await wait(() => document.querySelector('input[aria-label="Tên dự án"]'), 3000);
+    const nameInput = await wait(() => document.querySelector('input[aria-label="Tên Font List"]'), 3000);
     await settle(100); await snap('new-project-prompt');
     if (nameInput) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(nameInput, 'QA hai font');

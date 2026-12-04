@@ -289,7 +289,7 @@ describe('Library multi-select', () => {
       click(c[0]); click(c[1], { metaKey: true });
       fireEvent.contextMenu(c[3], { clientX: 40, clientY: 40 });
       expect(selected()).toEqual([cells()[3]]);
-      expect(items()).toEqual(expect.arrayContaining(['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào dự án›', 'Gắn thẻ›', 'Kích hoạt', 'Hiện trong Finder', 'Sao chép tên']));
+      expect(items()).toEqual(expect.arrayContaining(['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font List›', 'Gắn thẻ›', 'Kích hoạt', 'Hiện trong Finder', 'Sao chép tên']));
     });
 
     it('right-click inside the selection keeps it and offers the batch menu', async () => {
@@ -343,7 +343,7 @@ describe('Library multi-select', () => {
       expect(item('Bỏ yêu thích')).toBeInTheDocument();
     });
 
-    it('Thêm vào dự án ▸ Dự án mới… creates a project holding both fonts', async () => {
+    it('Thêm vào Font List ▸ Dự án mới… creates a project holding both fonts', async () => {
       const api = await mount();
       const create = vi.spyOn(api, 'createCollection');
       const add = vi.spyOn(api, 'addToCollection');
@@ -352,10 +352,10 @@ describe('Library multi-select', () => {
       const keys = [...useSelectionStore.getState().rows.keys()].sort();
       fireEvent.contextMenu(c[0]);
       await settle();
-      const parent = item('Thêm vào dự án');
+      const parent = item('Thêm vào Font List');
       fireEvent.keyDown(parent, { key: 'ArrowRight' });
-      fireEvent.click(item('Dự án mới…'));
-      const input = await screen.findByRole('textbox', { name: 'Tên dự án' });
+      fireEvent.click(item('Font List mới…'));
+      const input = await screen.findByRole('textbox', { name: 'Tên Font List' });
       fireEvent.change(input, { target: { value: 'Menu quán' } });
       await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
       await settle();
@@ -376,7 +376,7 @@ describe('Library multi-select', () => {
       const c = cells();
       click(c[0]); click(c[1], { metaKey: true });
       fireEvent.contextMenu(c[0]); await settle();
-      fireEvent.keyDown(item('Thêm vào dự án'), { key: 'ArrowRight' });
+      fireEvent.keyDown(item('Thêm vào Font List'), { key: 'ArrowRight' });
       await act(async () => { fireEvent.click(item(/Có sẵn/)); });
       expect(add).toHaveBeenCalledWith(col.id, expect.arrayContaining([expect.objectContaining({ faceIndex: 0 })]));
       expect(add.mock.calls[0][1]).toHaveLength(2);
@@ -431,9 +431,9 @@ describe('Library multi-select', () => {
       await api.createCollection('Một', null);
       const c = cells();
       click(c[0]); click(c[1], { metaKey: true });
-      fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /Thêm vào dự án/ }));
+      fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /Thêm vào Font List/ }));
       await settle();
-      expect(items()).toEqual(expect.arrayContaining(['Một0', 'Dự án mới…']));
+      expect(items()).toEqual(expect.arrayContaining(['Một0', 'Font List mới…']));
     });
   });
 });

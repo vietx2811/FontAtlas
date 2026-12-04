@@ -53,7 +53,7 @@ describe('FaceCell — lý do bật ở màn «Đang bật»', () => {
     setLocale('en');
     useUiStore.setState({ view: 'active', activeReasons: new Map([[rows[0].hashHex, [{ kind: 'collection', collectionId: 3 }]], [rows[1].hashHex, [{ kind: 'auto', app: 'Photoshop' }]], [rows[2].hashHex, [{ kind: 'manual' }]]]), activeReasonNames: new Map([[rows[0].hashHex, [{ collectionName: 'Acme', appNames: [] }]]]) } as never);
     const [a, b, c] = await mount();
-    expect(within(a).getByTestId('cell-reason').textContent).toBe('Project Acme');
+    expect(within(a).getByTestId('cell-reason').textContent).toBe('Font List Acme');
     expect(within(b).getByTestId('cell-reason').textContent).toBe('Auto-on');
     expect(within(c).getByTestId('cell-reason').textContent).toBe('Manual');
   });

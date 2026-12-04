@@ -197,7 +197,7 @@ describe('DetailPanel', () => {
       expect(sw.getAttribute('aria-checked')).toBe('true');
       await act(async () => { fireEvent.click(sw); });
       await settle();
-      const dlg = screen.getByRole('dialog', { name: /đang được giữ bởi 1 dự án/ });
+      const dlg = screen.getByRole('dialog', { name: /đang được giữ bởi 1 Font List/ });
       await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Tắt luôn' })); });
       await settle();
       expect(screen.getByRole('switch', { name: 'Active' }).getAttribute('aria-checked')).toBe('false');

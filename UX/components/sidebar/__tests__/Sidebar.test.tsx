@@ -77,8 +77,8 @@ describe('Sidebar', () => {
 
   it('creates a collection and selects it', async () => {
     await mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm dự án' }));
-    const input = screen.getByRole('textbox', { name: 'Tên dự án' });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm Font List' }));
+    const input = screen.getByRole('textbox', { name: 'Tên Font List' });
     fireEvent.change(input, { target: { value: 'Menu quán' } });
     fireEvent.keyDown(input, { key: 'Enter', currentTarget: { value: 'Menu quán' } });
     await settle();
@@ -93,7 +93,7 @@ describe('Sidebar', () => {
     await settle();
     useUiStore.getState().setView(`col:${c.id}`);
     fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chọn Cũ' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá dự án…' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá Font List…' }));
     await settle();
     expect(screen.getByRole('button', { name: /^Cũ/ })).toBeTruthy(); // chưa xoá: đang hỏi xác nhận
     fireEvent.click(screen.getByTestId('smenu-confirm'));
@@ -110,7 +110,7 @@ describe('Sidebar', () => {
     await settle();
     const remove = async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chọn Cũ' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá dự án…' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá Font List…' }));
       await settle();
       fireEvent.click(screen.getByTestId('smenu-confirm'));
       await settle();
@@ -485,7 +485,7 @@ describe('Sidebar', () => {
       expect(document.activeElement?.textContent).toMatch(/Mở/);
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); await settle();
       fireEvent.keyDown(item, { key: 'F2' }); await settle();
-      expect(screen.getByRole('textbox', { name: 'Đổi tên dự án' })).toBeTruthy();
+      expect(screen.getByRole('textbox', { name: 'Đổi tên Font List' })).toBeTruthy();
     });
     it('Gần đây: clear history asks first; Đang bật: Tắt tất cả is disabled with a reason when nothing is active; plain items (Tất cả) have no menu', async () => {
       useUiStore.setState({ recentViews: [{ face: 'ab:0', at: 1 }] });
@@ -754,18 +754,18 @@ describe('Sidebar', () => {
       render(<Sidebar api={api} pickFolder={async () => null} />); await settle();
       const item = screen.getByRole('button', { name: /^Cũ/ });
       fireEvent.keyDown(item, { key: 'F2' }); await settle();
-      let box = screen.getByRole('textbox', { name: 'Đổi tên dự án' }) as HTMLInputElement;
+      let box = screen.getByRole('textbox', { name: 'Đổi tên Font List' }) as HTMLInputElement;
       useNoticeStore.setState({ notices: [] });
       vi.spyOn(api, 'renameCollection').mockRejectedValueOnce(new Error('db locked'));
       fireEvent.change(box, { target: { value: 'Mới' } });
       box.value = 'Mới'; fireEvent.keyDown(box, { key: 'Enter' }); await settle();
-      box = screen.getByRole('textbox', { name: 'Đổi tên dự án' }) as HTMLInputElement; // vẫn còn
+      box = screen.getByRole('textbox', { name: 'Đổi tên Font List' }) as HTMLInputElement; // vẫn còn
       expect(box.value).toBe('Mới');
       expect(screen.getByRole('status').textContent).toContain('db locked');
       box.value = '   '; fireEvent.keyDown(box, { key: 'Enter' }); await settle();
       expect(screen.getByRole('status').textContent).toContain('không được để trống');
       box.value = 'Mới'; fireEvent.keyDown(box, { key: 'Enter' }); await settle(); await settle();
-      expect(screen.queryByRole('textbox', { name: 'Đổi tên dự án' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Đổi tên Font List' })).toBeNull();
       expect(screen.getByRole('button', { name: /^Mới/ })).toBeTruthy();
       await act(async () => { await new Promise(r => setTimeout(r, 30)); });
       expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Mới/ }));
