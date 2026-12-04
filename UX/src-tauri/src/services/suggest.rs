@@ -52,6 +52,7 @@ pub(crate) fn traits_of(b: &IndexBundle, p: &FaceProfile, eff: &EffMap) -> Trait
         has_tnum: p.has_tnum,
         family_rb: Some(facts.has_regular && facts.has_bold),
         family_italic: Some(facts.has_italic),
+        skeleton: m.and_then(|m| m.skeleton).filter(|_| pairing::skeleton_class(candidate.unwrap_or(class))),
     }
 }
 
