@@ -777,9 +777,8 @@ pub fn pair_score(a: &Traits, b: &Traits, ctx: &PairCtx) -> f32 {
 
     let mut s = 0.0f32;
     if ctx.same_family_root {
-        if other_serif {
-            s = s.max(0.5 * same.unwrap_or(0.5) + 0.5 * near(dxr, 0.06));
-        }
+        // mọi anh em cùng gốc (kể cả cùng vỏ: Nunito/Nunito Sans, bản width) đều là cặp superfamily
+        s = s.max(0.5 * same.unwrap_or(0.5) + 0.5 * near(dxr, 0.06));
     } else if let Some(same) = same {
         if shell > 0.0 && !same_shell {
             let width = a.width.zip(b.width).filter(|(x, _)| *x > 0.0).map(|(x, y)| y / x - 1.0);

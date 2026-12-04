@@ -764,3 +764,11 @@ fn unknown_skeleton_never_panics_and_scores_nothing_across_families() {
     let b = Traits { class: Class::Serif, ..Traits::default() };
     assert_eq!(pair_score(&a, &b, &PairCtx::default()), 0.0);
 }
+
+/// Nunito / Nunito Sans, Roboto / Roboto Condensed: cùng gốc, cùng vỏ vẫn là cặp superfamily.
+#[test]
+fn same_root_siblings_score_even_with_the_same_shell() {
+    let family = PairCtx { same_family_root: true, ..Default::default() };
+    let a = face(Class::Sans, DYNAMIC, 1.1);
+    assert!(pair_score(&a, &a.clone(), &family) > 0.9);
+}

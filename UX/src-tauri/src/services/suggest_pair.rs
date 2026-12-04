@@ -190,7 +190,7 @@ impl Scan<'_> {
     }
 }
 
-/// Trong một nhóm gộp, đưa họ GỐC (tên ít chữ nhất, rồi ngắn nhất) vào chỗ của ứng viên đứng đầu nhóm, khi cùng hạng và điểm lệch < .02.
+/// Trong một nhóm gộp, đưa họ GỐC (tên là tiền tố theo từ của ứng viên đứng đầu; ngắn nhất) vào chỗ của ứng viên đứng đầu nhóm, khi cùng hạng và điểm lệch < .02.
 fn base_first<T, R: PartialEq>(items: &mut [T], key: impl Fn(&T) -> String, rank: impl Fn(&T) -> (R, f32), name: impl Fn(&T) -> &str) {
     let keys: Vec<String> = items.iter().map(&key).collect();
     let mut done = HashSet::new();
@@ -204,7 +204,9 @@ fn base_first<T, R: PartialEq>(items: &mut [T], key: impl Fn(&T) -> String, rank
             .filter(|&i| keys[i] == keys[lead])
             .filter(|&i| {
                 let (r, s) = rank(&items[i]);
-                r == top_rank && top_score - s < 0.02
+                let lead_name = name(&items[lead]);
+                let base = i == lead || lead_name.strip_prefix(name(&items[i])).is_some_and(|rest| rest.starts_with(' '));
+                base && r == top_rank && top_score - s < 0.02
             })
             .min_by_key(|&i| size(&items[i]));
         if let Some(i) = best {
@@ -683,6 +685,8 @@ mod tests {
             run(vec![("encode", 0, 0.50, "Encode Sans Semi Expanded"), ("lato", 0, 0.495, "Lato"), ("encode", 0, 0.49, "Encode Sans")]),
             ["Encode Sans", "Lato", "Encode Sans Semi Expanded"]
         );
+        // họ ngắn hơn nhưng không phải họ gốc (không là tiền tố) thì không giành chỗ
+        assert_eq!(run(vec![("r", 0, 0.50, "Roboto Condensed"), ("r", 0, 0.50, "Roboto Flex")])[0], "Roboto Condensed");
         // kém điểm rõ hoặc kém hạng thì không thay
         assert_eq!(run(vec![("e", 0, 0.50, "Encode Sans Expanded"), ("e", 0, 0.40, "Encode Sans")])[0], "Encode Sans Expanded");
         assert_eq!(run(vec![("e", 0, 0.50, "Encode Sans Expanded"), ("e", 1, 0.50, "Encode Sans")])[0], "Encode Sans Expanded");
