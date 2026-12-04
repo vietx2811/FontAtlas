@@ -1,4 +1,5 @@
 //! Job nền anatomy2: quét xong thì mọi face có đặc trưng; script không đo hình dạng.
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use app_lib::services::activation::NoActivation;
@@ -34,4 +35,29 @@ fn scan_then_background_job_fills_face_traits_and_gates_scripts() {
     assert!(roboto.iter().any(|x| x.id == "zero_style" && x.code.as_deref() == Some("plain")), "{roboto:?}");
     let script = traits("dancing_script_vf.ttf");
     assert!(script.iter().any(|x| x.id == "zero_style" && x.reason.as_deref() == Some("not_applicable")), "{script:?}");
+}
+
+#[test]
+fn job_pauses_while_app_is_in_use_and_resumes_when_idle() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    // cửa sổ đang focus và vừa có thao tác
+    st.activity.set_focused(true);
+    st.activity.set_idle_for_test(Some(0.0));
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures/roboto.ttf"), dir.join("roboto.ttf")).unwrap();
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    std::thread::sleep(Duration::from_secs(3));
+    let pending = || st.with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, 1)?)).unwrap().len();
+    assert_eq!(pending(), 1, "job phải chờ khi app đang được dùng");
+    // người dùng ngừng thao tác
+    st.activity.set_idle_for_test(Some(60.0));
+    let t = Instant::now();
+    while pending() != 0 {
+        assert!(t.elapsed() < Duration::from_secs(60), "job không chạy lại");
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }

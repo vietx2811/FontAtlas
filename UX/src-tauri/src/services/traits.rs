@@ -7,6 +7,7 @@ use fontatlas_core::anatomy2::{TRAITS_VERSION, TraitValue, measure_traits_for};
 use fontatlas_core::{FontFile, pairing};
 use fontatlas_store::{Store, is_adobe_cc_path};
 
+use crate::services::activity::LowPriority;
 use crate::services::langs::Pass;
 use crate::state::AppState;
 
@@ -22,14 +23,19 @@ fn measure(path: &std::path::Path, face_index: u32) -> Vec<TraitValue> {
 
 pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let mut pass = Pass::default();
+    let _low = LowPriority::enter();
     let Ok(store) = Store::open_library_only(&state.dirs.data) else { return pass };
     let Ok(pending) = store.traits_pending(TRAITS_VERSION, usize::MAX >> 1) else { return pass };
     for p in pending {
         if state.langs.stopping() {
             return pass;
         }
-        while state.scans.is_busy() && !state.langs.stopping() {
+        // nhường: đang quét, hoặc người dùng đang thao tác trong app
+        while (state.scans.is_busy() || state.activity.in_use()) && !state.langs.stopping() {
             std::thread::sleep(Duration::from_millis(250));
+        }
+        if state.langs.stopping() {
+            return pass;
         }
         // font Adobe do CoreSync quản lý: không mở
         let adobe = is_adobe_cc_path(&p.path);

@@ -192,10 +192,14 @@ pub fn run() {
         })
         // cửa sổ lấy lại focus: người dùng có thể vừa bật font trong Creative Cloud (debounce ≥ 2 s trong `adobe_watch`)
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::Focused(true) = event
+            if let tauri::WindowEvent::Focused(focused) = event
                 && let Some(state) = window.try_state::<std::sync::Arc<AppState>>()
             {
-                crate::services::adobe_watch::request_refresh(&state);
+                // việc nền nặng (đo giải phẫu) chờ khi app đang được dùng
+                state.activity.set_focused(*focused);
+                if *focused {
+                    crate::services::adobe_watch::request_refresh(&state);
+                }
             }
         })
         .invoke_handler(app_handler!())

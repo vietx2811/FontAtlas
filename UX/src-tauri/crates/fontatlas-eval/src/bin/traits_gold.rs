@@ -1,6 +1,7 @@
 //! Khung gold anatomy2. CHỈ chạy trên fixture / Google Fonts, không dùng thư viện font thật của người dùng.
 //!
-//! `traits_gold export <thư-mục-font> <thư-mục-ra>` → predictions.csv và labels.csv (phiếu trống, xáo thứ tự, KHÔNG lộ số đo máy).
+//! `traits_gold export <thư-mục-font> <thư-mục-ra>` → predictions.csv và labels.csv (phiếu trống, xáo thứ tự, KHÔNG lộ số đo máy)
+//! kèm img/NNNNN.png vẽ glyph cần nhìn cho từng dòng phiếu (cột image trống khi font không có chữ).
 //! `traits_gold score <predictions.csv> <labels.csv>` → bảng theo đặc trưng.
 use std::collections::HashMap;
 use std::error::Error;
@@ -8,7 +9,8 @@ use std::path::{Path, PathBuf};
 
 use fontatlas_core::anatomy2::measure_traits_for;
 use fontatlas_core::{FontFile, analyze_path, pairing};
-use fontatlas_eval::trait_gold::{CATEGORICAL, score, wilson_low};
+use fontatlas_eval::trait_gold::{CATEGORICAL, sample_image, score, wilson_low};
+use fontatlas_preview::encode_gray_png;
 
 fn fonts(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     for e in std::fs::read_dir(dir)? {
@@ -29,7 +31,7 @@ fn export(dir: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
     std::fs::create_dir_all(out)?;
     let mut pred = csv::Writer::from_path(out.join("predictions.csv"))?;
     pred.write_record(["file", "face_index", "trait_id", "code", "num", "reason"])?;
-    let mut sheet: Vec<(String, [String; 3])> = Vec::new();
+    let mut sheet: Vec<(String, [String; 3], Option<Vec<u8>>)> = Vec::new();
     for path in files {
         let (Ok(report), Ok(file)) = (analyze_path(&path), FontFile::open(&path)) else { continue };
         let Ok(faces) = file.faces() else { continue };
@@ -42,7 +44,8 @@ fn export(dir: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
                 pred.write_record([&name, &index, t.id, t.code.unwrap_or(""), &num, t.reason.unwrap_or("")])?;
                 if CATEGORICAL.contains(&t.id) {
                     let order = blake3::hash(format!("{name}|{index}|{}", t.id).as_bytes()).to_hex().to_string();
-                    sheet.push((order, [name.clone(), index.clone(), t.id.to_string()]));
+                    let png = sample_image(face, t.id).and_then(|g| encode_gray_png(&g).ok());
+                    sheet.push((order, [name.clone(), index.clone(), t.id.to_string()], png));
                 }
             }
         }
@@ -50,9 +53,18 @@ fn export(dir: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
     pred.flush()?;
     sheet.sort();
     let mut labels = csv::Writer::from_path(out.join("labels.csv"))?;
-    labels.write_record(["file", "face_index", "trait_id", "label"])?;
-    for (_, [f, i, t]) in sheet {
-        labels.write_record([f.as_str(), &i, &t, ""])?;
+    labels.write_record(["file", "face_index", "trait_id", "label", "image"])?;
+    std::fs::create_dir_all(out.join("img"))?;
+    for (n, (_, [f, i, t], png)) in sheet.into_iter().enumerate() {
+        let image = match png {
+            Some(bytes) => {
+                let image = format!("img/{:05}.png", n + 1);
+                std::fs::write(out.join(&image), bytes)?;
+                image
+            }
+            None => String::new(),
+        };
+        labels.write_record([f.as_str(), &i, &t, "", &image])?;
     }
     labels.flush()?;
     Ok(())
