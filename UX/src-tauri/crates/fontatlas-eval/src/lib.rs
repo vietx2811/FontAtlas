@@ -7,6 +7,7 @@ mod metrics;
 mod refstats;
 mod split;
 pub mod taxonomy_v2;
+pub mod trait_gold;
 
 pub use corpus::{Corpus, Origin};
 pub use csvio::{

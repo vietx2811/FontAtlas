@@ -82,6 +82,10 @@ impl LangSupervisor {
         }
     }
 
+    pub(crate) fn stopping(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+
     pub fn is_running(&self) -> bool {
         self.running.load(Ordering::SeqCst)
     }
@@ -159,6 +163,10 @@ fn worker(state: &Arc<AppState>) {
             }
             retry = p.skipped > 0;
             break;
+        }
+        // giải phẫu (anatomy2) đo sau độ phủ ngôn ngữ, cùng luồng ưu tiên thấp
+        if !sup.stop.load(Ordering::SeqCst) {
+            retry |= crate::services::traits::run_pass(state).skipped > 0;
         }
         let g = sup.signal.lock().unwrap_or_else(|e| e.into_inner());
         if !*g {

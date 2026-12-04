@@ -1,0 +1,37 @@
+//! Job nền anatomy2: quét xong thì mọi face có đặc trưng; script không đo hình dạng.
+use std::time::{Duration, Instant};
+
+use app_lib::services::activation::NoActivation;
+use app_lib::services::{boot, sources};
+use app_lib::state::{AppDirs, AppState};
+use fontatlas_core::anatomy2::TRAITS_VERSION;
+use fontatlas_store::FaceKey;
+
+#[test]
+fn scan_then_background_job_fills_face_traits_and_gates_scripts() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let fx = |n: &str| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures").join(n);
+    for n in ["roboto.ttf", "dancing_script_vf.ttf"] {
+        std::fs::copy(fx(n), dir.join(n)).unwrap();
+    }
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    let t = Instant::now();
+    while st.langs.is_running() || !st.with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, 1)?)).unwrap().is_empty() {
+        assert!(t.elapsed() < Duration::from_secs(60), "job không xong");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let traits = |n: &str| {
+        let bytes = std::fs::read(fx(n)).unwrap();
+        let key = FaceKey { hash: *blake3::hash(&bytes).as_bytes(), face_index: 0 };
+        st.with_store(|s| Ok(s.face_traits(&key, TRAITS_VERSION)?)).unwrap()
+    };
+    let roboto = traits("roboto.ttf");
+    assert!(roboto.iter().any(|x| x.id == "zero_style" && x.code.as_deref() == Some("plain")), "{roboto:?}");
+    let script = traits("dancing_script_vf.ttf");
+    assert!(script.iter().any(|x| x.id == "zero_style" && x.reason.as_deref() == Some("not_applicable")), "{script:?}");
+}
