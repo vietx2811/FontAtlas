@@ -39,7 +39,7 @@ pub struct CloudJobs {
 
 impl CloudJobs {
     /// Đăng ký lần tải cho nguồn; `None` nếu nguồn đã có lần tải đang chạy.
-    fn begin(&self, id: i64) -> Option<(Arc<AtomicBool>, JobGuard<'_>)> {
+    pub(crate) fn begin(&self, id: i64) -> Option<(Arc<AtomicBool>, JobGuard<'_>)> {
         let mut m = self.running.lock().unwrap_or_else(|e| e.into_inner());
         if m.contains_key(&id) {
             return None;
@@ -75,7 +75,7 @@ impl CloudJobs {
     }
 }
 
-struct JobGuard<'a> {
+pub(crate) struct JobGuard<'a> {
     jobs: &'a CloudJobs,
     id: i64,
 }

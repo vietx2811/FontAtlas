@@ -348,3 +348,31 @@ fn run(state: &Arc<AppState>) -> Result<(), CmdError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod yield_tests {
+    use super::*;
+    use crate::services::activation::NoActivation;
+    use crate::state::{AppDirs, Deps};
+
+    #[test]
+    fn pre_measure_waits_while_a_cloud_download_is_running() {
+        let d = tempfile::tempdir().unwrap();
+        let st = AppState::with_deps(AppDirs::under(&d.path().join("data")), Box::new(NoActivation), Deps::production());
+        crate::services::boot::run_boot(&st);
+        let job = st.cloud_jobs.begin(1).expect("chưa có lần tải nào");
+        let went = AtomicBool::new(false);
+        std::thread::scope(|s| {
+            let t = s.spawn(|| {
+                let turn = wait_turn(&st);
+                went.store(true, Ordering::SeqCst);
+                turn
+            });
+            std::thread::sleep(Duration::from_millis(400));
+            let early = went.load(Ordering::SeqCst);
+            drop(job);
+            assert!(t.join().unwrap(), "hết tải cloud thì được đi tiếp");
+            assert!(!early, "đang tải cloud thì phải chờ");
+        });
+    }
+}
