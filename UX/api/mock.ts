@@ -139,6 +139,7 @@ export function createMockApi(o: MockOptions = {}): Api {
   const resolveMock = createMockResolve({ baseGroups: allDupGroups, sourceIds: () => sources.filter(s => s.kind !== 'library').map(s => s.id) });
 
   const collections = new Map<number, CollectionDto & { faces: Set<string> }>();
+  const deletedLists = new Map<string, typeof collections extends Map<number, infer V> ? V : never>();
   const tags = new Map<number, TagDto & { faces: Set<string> }>();
   let nextId = 10;
   let ui: UiStateDto = { ...DEFAULT_UI_STATE };
@@ -388,6 +389,20 @@ export function createMockApi(o: MockOptions = {}): Api {
       const faces = [...(collections.get(id)?.faces ?? [])].map(k => { const [h, i] = k.split(':'); return { hashHex: h, faceIndex: Number(i) }; });
       collections.delete(id);
       act.collectionChanged(faces.map(f => [f, id] as [typeof f, number]), 'collection_deleted');
+    },
+    async deleteFontList(id) {
+      const c = collections.get(id); if (!c) throw new CmdError('not_found', 'collection');
+      await this.deleteCollection(id);
+      const token = `del-${nextId++}`;
+      deletedLists.set(token, c);
+      return { token };
+    },
+    async restoreFontList(token) {
+      const c = deletedLists.get(token); if (!c) throw new CmdError('undo_expired', 'font list');
+      deletedLists.delete(token);
+      collections.set(c.id, c);
+      const { faces, ...rest } = c;
+      return ok({ ...rest, itemCount: faces.size });
     },
     async addToCollection(id, faces) { const c = collections.get(id); if (!c) throw new CmdError('not_found', 'collection'); faces.forEach(f => c.faces.add(keyOf(f))); },
     async removeFromCollection(id, faces) {

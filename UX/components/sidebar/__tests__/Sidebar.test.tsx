@@ -102,6 +102,31 @@ describe('Sidebar', () => {
     expect(useUiStore.getState().view).toBe('all');
   });
 
+  it('deleting a collection offers a real Undo that brings back the same list', async () => {
+    useNoticeStore.setState({ notices: [] });
+    const api = createMockApi();
+    const c = await api.createCollection('Cũ', '#c00');
+    render(<Sidebar api={api} pickFolder={async () => null} />);
+    await settle();
+    const remove = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chọn Cũ' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá dự án…' }));
+      await settle();
+      fireEvent.click(screen.getByTestId('smenu-confirm'));
+      await settle();
+    };
+    await remove();
+    const n = useNoticeStore.getState().notices.at(-1)!;
+    expect(n.text).toBe('Đã xoá «Cũ»');
+    expect(n.action?.label).toBe('Hoàn tác');
+    await act(async () => { n.action!.run(); }); await settle();
+    expect(screen.getByRole('button', { name: /^Cũ/ })).toBeTruthy();
+    expect((await api.listCollections()).find(x => x.id === c.id)).toMatchObject({ name: 'Cũ', color: '#c00' });
+    // token dùng một lần: chạy lại thì báo hết hạn, không im lặng
+    await act(async () => { n.action!.run(); }); await settle();
+    expect(screen.getByText('Không còn hoàn tác được nữa.')).toBeTruthy();
+  });
+
   it('tag chips toggle the tag filter', async () => {
     const api = createMockApi();
     const t = await api.createTag('serif');

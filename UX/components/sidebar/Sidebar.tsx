@@ -264,10 +264,18 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     catch (e) { warn(e); if (via === 'enter') input.focus(); }
     finally { renameBusy.current = false; }
   };
-  const removeCollection = async (id: number) => {
-    await api.deleteCollection(id);
+  const removeCollection = async (id: number, name: string) => {
+    const { token } = await api.deleteFontList(id);
     if (useUiStore.getState().view === `col:${id}`) setView('all');
     await refresh();
+    const undo = async () => {
+      try { await api.restoreFontList(token); await refresh(); }
+      catch (e) { if (e instanceof CmdError && e.code === 'undo_expired') setNotice({ text: t('err.undo_expired') }); else warn(e); }
+    };
+    // Cùng tên xoá lần nữa phải mang token mới: gỡ toast cũ trước (store bỏ qua toast trùng chữ).
+    const key = `del-col-${id}`;
+    useNoticeStore.getState().dismissKey(key);
+    useNoticeStore.getState().push({ kind: 'info', key, ttlMs: 10000, text: t('smenu.delCol.done', { name }), action: { label: t('smenu.undo'), run: () => { void undo(); } } });
   };
   const focusTag = (id: number) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tag-id="${id}"]`)?.focus());
   const tagRenameBusy = useRef(false);
@@ -345,7 +353,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       colActive: c.colActive, colSize: col?.itemCount,
       activateAll: () => { if (col) { const n = col.itemCount; if (n > CONFIRM_ACTIVATE_FROM) setConfirm({ title: t('act.all.title', { n }), body: t('act.all.body'), ok: t('act.all.ok'), run: () => activation.activateCollection(col.id) }); else void activation.activateCollection(col.id); } },
       deactivateAll: c.kind === 'active' ? () => deactivate(activeCount, () => api.activationDeactivateAll()) : () => { if (col) deactivate(c.colActive ?? 0, () => api.activationDeactivateCollection(col.id)); },
-      remove: () => { if (col) setConfirm({ title: t('smenu.delCol.title', { name: col.name }), body: t('smenu.delCol.body'), ok: t('smenu.delCol.ok'), run: () => removeCollection(col.id).catch(warn) }); },
+      remove: () => { if (col) setConfirm({ title: t('smenu.delCol.title', { name: col.name }), body: t('smenu.delCol.body'), ok: t('smenu.delCol.ok'), run: () => removeCollection(col.id, col.name).catch(warn) }); },
       filterByTag: () => setTag(String(c.id)),
       renameTag: tg && !isSystemTag(tg.name) ? () => setRenamingTag(tg.id) : undefined,
       deleteTag: tg && isSystemTag(tg.name) ? undefined : () => { if (tg) setConfirm({ title: t('smenu.delTag.title', { name: tg.name }), body: t('smenu.delTag.body', { n: tg.faceCount }), ok: t('smenu.delTag.ok'), run: () => removeTag(tg).catch(warn) }); },

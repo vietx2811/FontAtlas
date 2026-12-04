@@ -158,6 +158,8 @@ export function createTauriApi(): Api {
     createCollection: (name, color) => call('create_collection', { name, color }),
     renameCollection: (id, name) => none(call('rename_collection', { id, name })),
     deleteCollection: id => none(call('delete_collection', { id })),
+    deleteFontList: id => call('delete_font_list', { id }),
+    restoreFontList: token => call('restore_font_list', { token }),
     addToCollection: (id, faces) => none(call('add_to_collection', { id, faces })),
     removeFromCollection: (id, faces) => none(call('remove_from_collection', { id, faces })),
     listTags: () => call('list_tags'),
