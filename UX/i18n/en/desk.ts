@@ -290,6 +290,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'why.tnum_missing': 'no tnum (tabular figures)',
   'why.tnum_unknown': 'tnum unknown',
   'why.family_incomplete': 'family lacks Regular or Bold',
+  'why.neutral': 'no standout pairing trait',
   'why.no_italic': 'family has no italic',
   'why.family_count': '{count} font families',
   'why.two_display': 'two display fonts compete',

@@ -20,6 +20,7 @@ describe('Pairing Studio khi trống', () => {
     const pairs = screen.getAllByTestId('guide-pair');
     expect(pairs.length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('guide-why')).toHaveLength(pairs.length);
+    for (const p of pairs) { const [a, b] = p.querySelector('.fa-guide-names')!.textContent!.split(' + '); expect(a).not.toBe(b); }
     screen.getAllByTestId('guide-use')[0].click();
     expect(onUse.mock.calls[0][0].slots.map((s: { role: { name: string } }) => s.role.name)).toEqual(['display', 'body']);
   });

@@ -9,7 +9,7 @@ import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { isHeadingLike, presetKey } from './deskRoles';
 import { intentName, matchIntent } from './intents';
-import { guessProfile, whyText } from './pickerSources';
+import { guessProfile, matchTexts } from './pickerSources';
 import { TechniqueMark } from './TechniqueMark';
 
 const MAX_ROLES = 6;
@@ -106,7 +106,7 @@ export function DraftBar({ smart, pinned, onUnpinAll }: { smart: ReturnType<type
       {/* Nền tảng của gợi ý: ý đồ suy ra và lý do chung; lý do riêng từng vai nằm ngay dưới ô vai. */}
       <p className="fa-draft-basis" data-testid="draft-basis">
         {intent ? t('cs.understood', { intent: intentName(intent) }) : t('cs.unknown')}
-        {current && current.reasons.map(whyText).filter(Boolean).slice(0, 2).map(x => ` · ${x}`).join('')}
+        {current && matchTexts(current.reasons).slice(0, 2).map(x => ` · ${x}`).join('')}
       </p>
     </div>
   );

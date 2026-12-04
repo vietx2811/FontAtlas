@@ -380,3 +380,4 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { padding: 28px 8px 18px; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-add { top: 3px; margin-top: 0; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-pin { top: 3px; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-warn { position: absolute; top: 8px; left: 30px; right: auto; }

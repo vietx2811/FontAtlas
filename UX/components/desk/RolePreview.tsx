@@ -4,7 +4,8 @@ import type { ComboDto, ComboRoleDto, ComboSlotSuggestionDto, FaceRowDto } from 
 import { t } from '../../i18n';
 import { useFontFamily } from '../detail/useFontFamily';
 import { isHeadingLike, presetKey, roleLabel } from './deskRoles';
-import { whyText } from './pickerSources';
+import { matchTexts, warnTexts } from './pickerSources';
+import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 
 /** Cỡ chữ mẫu theo vai (px). Vai lạ dùng cỡ đoạn văn. */
@@ -21,10 +22,11 @@ function Slot({ api, row, text, size, testId, label, onEdit }: { api: Api; row: 
 /** Lý do của riêng một ô gợi ý: mức hợp vai + tối đa 2 lý do; đủ danh sách ở tooltip. Mã chưa có câu thì bỏ qua. */
 function SlotWhy({ s }: { s: ComboSlotSuggestionDto }): React.JSX.Element | null {
   const fit = s.locked ? t('cs.fit.locked') : s.fit === 'unknown' ? '' : t(`cs.fit.${s.fit}` as 'cs.fit.good');
-  const why = [...new Set(s.reasons.map(whyText).filter(Boolean))];
+  const found = matchTexts(s.reasons), warns = warnTexts(s.reasons);
+  const why = found.length ? found : s.reasons.length ? [t('why.neutral')] : [];
   const all = [fit, ...why].filter(Boolean);
   if (!all.length) return null;
-  return <Tooltip label={all.join(' · ')}><p className="fa-zone-why" data-testid="zone-why" data-fit={s.locked ? 'locked' : s.fit} tabIndex={0}>{[fit, ...why.slice(0, 2)].filter(Boolean).join(' · ')}</p></Tooltip>;
+  return <Tooltip label={all.join(' · ')}><p className="fa-zone-why" data-testid="zone-why" data-fit={s.locked ? 'locked' : s.fit} tabIndex={0}>{[fit, ...why.slice(0, 2)].filter(Boolean).join(' · ')}<NoteMark inline kind="warn" testId="zone-warn" text={warns.join(' · ')} /></p></Tooltip>;
 }
 
 /**
@@ -33,7 +35,7 @@ function SlotWhy({ s }: { s: ComboSlotSuggestionDto }): React.JSX.Element | null
  */
 export function RolePreview({ api, combo, roles, role, selected, trial, draft, headline, body, onSelect, list, edits, setEdits }: {
   api: Api; combo: ComboDto | undefined; roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** Có đang chọn một vai (không phải Combo). */ selected: boolean;
-  /** Font đang thử cho vai đang chọn (thay font hiện tại). */ list: Omit<React.ComponentProps<typeof RoleList>, 'api' | 'combo' | 'roles' | 'role' | 'selected' | 'onSelect' | 'renderBody' | 'emptyRoles' | 'drafted'>; trial: FaceRowDto | null; /** Nháp Smart Suggest đang xem: thay font trên trang, chưa lưu. */ draft?: ReadonlyArray<ComboSlotSuggestionDto>; headline: string; body: string; onSelect(r: ComboRoleDto): void; /** Chữ mẫu đã sửa theo vai (giữ ở Desk để Compare cùng hiện). */ edits: Readonly<Record<string, string>>; setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  /** Font đang thử cho vai đang chọn (thay font hiện tại). */ list: Omit<React.ComponentProps<typeof RoleList>, 'api' | 'combo' | 'roles' | 'role' | 'selected' | 'onSelect' | 'renderBody' | 'emptyRoles' | 'drafted' | 'trying'>; trial: FaceRowDto | null; /** Nháp Smart Suggest đang xem: thay font trên trang, chưa lưu. */ draft?: ReadonlyArray<ComboSlotSuggestionDto>; headline: string; body: string; onSelect(r: ComboRoleDto): void; /** Chữ mẫu đã sửa theo vai (giữ ở Desk để Compare cùng hiện). */ edits: Readonly<Record<string, string>>; setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }): React.JSX.Element {
   // Nháp có thể có vai combo chưa có: hiện thêm trên trang.
   const extra = (draft ?? []).map(d => d.role.name).filter(n => !roles.some(r => (presetKey(r) ?? r).toLowerCase() === (presetKey(n) ?? n).toLowerCase()));
@@ -60,7 +62,7 @@ export function RolePreview({ api, combo, roles, role, selected, trial, draft, h
   if (!combo) return <div className="fa-prev" data-testid="desk-preview" />;
   return (
     <div className="fa-prev" data-testid="desk-preview">
-      <RoleList {...list} api={api} combo={combo} roles={shown} role={role} selected={selected} onSelect={onSelect} renderBody={part} drafted={draftedOf} emptyRoles={new Set(shown.filter(r => !rowOf(r)))} />
+      <RoleList {...list} api={api} combo={combo} roles={shown} role={role} selected={selected} onSelect={onSelect} renderBody={part} drafted={draftedOf} trying={r => (r === role && !draftedOf(r) && !combo.slots.some(s => s.role === r) ? trial ?? undefined : undefined)} emptyRoles={new Set(shown.filter(r => !rowOf(r)))} />
     </div>
   );
 }

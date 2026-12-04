@@ -17,3 +17,13 @@
 .fa-guide-use { margin-top: auto; align-self: flex-start; padding: 4px 10px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; }
 .fa-guide-none { margin: 0; font-size: 12px; color: var(--muted); }
 @container (max-width: 560px) { .fa-guide-steps, .fa-guide-pairs { grid-template-columns: minmax(0, 1fr); } }
+@media (max-height: 960px) {
+  .fa-guide { gap: 6px; margin-bottom: 8px; }
+  .fa-guide-steps li { padding: 4px 8px; }
+  .fa-guide-ic { width: 20px; height: 20px; }
+  .fa-guide-pairs li { gap: 2px; padding: 8px 10px; }
+  .fa-guide-big { font-size: 18px; height: 24px; line-height: 24px; }
+  .fa-guide-small { display: none; }
+  .fa-guide h3 { margin: 0; }
+  .fa-desk-page > .fa-desk-sheet:has(.fa-guide) { padding-block: 10px; }
+}

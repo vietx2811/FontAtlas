@@ -186,6 +186,7 @@ export const DESK_I18N = {
   'why.tnum_missing': 'không có tnum (số cùng độ rộng)',
   'why.tnum_unknown': 'chưa rõ có tnum',
   'why.family_incomplete': 'họ thiếu Regular hoặc Bold',
+  'why.neutral': 'chưa có điểm ghép nổi bật',
   'why.no_italic': 'họ không có kiểu nghiêng',
   'why.family_count': '{count} họ font',
   'why.two_display': 'hai font trang trí cạnh tranh',

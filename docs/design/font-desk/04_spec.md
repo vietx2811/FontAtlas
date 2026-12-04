@@ -453,6 +453,17 @@ CREATE TABLE plate_events (               -- lịch sử nhẹ (P1)
 | Độ sâu 0/1/2 (độ sâu 2: dumbbell + chồng dấu) | | |
 | Bàn phím đầy đủ, a11y cơ bản | | |
 
+### 9.1 Nợ thiết kế Pairing Studio (giữ nguyên cho 0.8.0)
+
+Bố cục trong app còn khác bản mock E2 (phẳng):
+
+- Mock có cột vai bên trái; app đặt vai thành vùng trên trang.
+- Mock vẽ trang xem thử là tờ giấy sáng có bóng (cả ở dark); app dùng nền card.
+- Mock cho dock thông số nổi trên trang; app đặt dưới trang.
+- Mock xếp thẻ khay chồng mép, chữ "Aa" lớn, nhãn class/VI/điểm; app dùng thẻ cùng cỡ, thẳng hàng, tên + mẫu chữ + lý do.
+- Mock cho thanh nháp có điểm và tên cặp; app hiện thứ tự, Beta, kỹ thuật ghép và lý do.
+- App giữ thêm nút chuyển combo và các nút mở bằng / bật / tắt trên thanh tiêu đề.
+
 ## 10. Chỉ số thành công
 
 Đo bằng log cục bộ (không gửi đi), chủ app đọc khi test nội bộ; và bằng 5 buổi test có kịch bản (§11).

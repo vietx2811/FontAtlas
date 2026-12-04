@@ -385,9 +385,10 @@ describe('PairingDesk', () => {
     const { unmount } = render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'Tagline', trial: null }} />); await settle();
     expect(screen.getAllByTestId('pick-profile-row').length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('pick-profile-row').at(-1)!.textContent).toMatch(/Đoán: Heading/);
-    expect(screen.getAllByTestId('cand-why').at(-1)!.textContent).toMatch(/chưa biết hồ sơ vai/);
+    expect(screen.getAllByTestId('cand-why').at(-1)!.textContent).not.toBe('');
+    expect(screen.getAllByTestId('cand-warn').at(-1)!.getAttribute('aria-label')).toMatch(/chưa biết hồ sơ vai/); // cảnh báo ở dấu "!"
     fireEvent.change(screen.getAllByTestId('pick-profile').at(-1)!, { target: { value: 'heading' } }); await settle();
-    expect(screen.getAllByTestId('cand-why').at(-1)!.textContent).not.toMatch(/chưa biết hồ sơ vai/);
+    expect(screen.queryAllByTestId('cand-warn').at(-1)?.getAttribute('aria-label') ?? '').not.toMatch(/chưa biết hồ sơ vai/);
     void desk; unmount();
   });
 

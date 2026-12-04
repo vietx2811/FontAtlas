@@ -3,6 +3,7 @@ import type { Api, FaceKeyDto } from '../../api';
 import type { ComboRoleDto, FaceRowDto, FitDto, RoleRefDto, WhyDto } from '../../bindings';
 import { t, hasKey, getLocale } from '../../i18n';
 import { anchorPairRole } from './deskRoles';
+import { splitReasons } from './techniques';
 
 export const SOURCES = ['pair', 'role', 'sim', 'pin', 'recent'] as const;
 export type PickSource = typeof SOURCES[number];
@@ -92,8 +93,12 @@ export async function keepClasses(api: Api, items: readonly PickItem[], classes:
 /** Mã lý do "thiếu ký tự tiếng Việt" (tên chính `missing_vietnamese`; `vi_missing` là tên cũ còn gặp). */
 const VI_CODES = ['missing_vietnamese', 'vi_missing'];
 export const hasViMissing = (ws: readonly WhyDto[]): boolean => ws.some(w => VI_CODES.includes(w.code));
-/** Dòng "vì sao" (≤ 2 lý do). Lý do thiếu tiếng Việt không vào dòng này: nó hiện bằng dấu "!" riêng. */
-export const summaryOf = (ws: readonly WhyDto[]): string => ws.filter(w => !VI_CODES.includes(w.code)).map(whyText).filter(Boolean).slice(0, 2).join(' · ');
+/** Lý do TÍCH CỰC (đã dịch, bỏ trùng): kỹ thuật ghép giữa hai font đứng trước, rồi điểm khớp của vai. */
+export const matchTexts = (ws: readonly WhyDto[]): string[] => [...new Set(pairingFirst(splitReasons(ws.filter(w => !VI_CODES.includes(w.code))).match).map(whyText).filter(Boolean))];
+/** Cảnh báo (đã dịch) cho dấu "!" ở góc; thiếu tiếng Việt có dấu riêng nên không lặp lại. */
+export const warnTexts = (ws: readonly WhyDto[]): string[] => [...new Set(splitReasons(ws.filter(w => !VI_CODES.includes(w.code))).off.map(whyText).filter(Boolean))];
+/** Dòng "vì sao" (≤ 2 lý do tích cực). Có mã mà không có điểm nào tích cực → câu trung tính. */
+export const summaryOf = (ws: readonly WhyDto[]): string => (ws.length ? matchTexts(ws).slice(0, 2).join(' · ') || t('why.neutral') : '');
 
 /** Mã lý do của backend → câu vi/en. Tham số số KHÔNG in ra như điểm (Lead); mã chưa có bản dịch → bỏ dòng, không hiện mã thô. */
 export function whyText(w: WhyDto): string {

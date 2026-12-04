@@ -32,9 +32,9 @@ function errText(e: unknown, name: string): string {
 }
 
 /** Cột vai của Pairing Desk (G3): chọn vai, + Role (tên tự do + gợi ý), đổi tên, đổi thứ tự, bỏ vai (có hoàn tác). */
-export function RoleList({ api, combo, roles, role, selected = true, pinned = [], onTogglePin, onSelect, onCombo, onRenamed, renderBody, emptyRoles, drafted }: {
+export function RoleList({ api, combo, roles, role, selected = true, pinned = [], onTogglePin, onSelect, onCombo, onRenamed, renderBody, emptyRoles, drafted, trying }: {
   api: Api; combo: ComboDto; /** Vai hiển thị theo thứ tự (gồm vai chỉ có ở giao diện khi Combo chưa lưu vai nào). */ roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** false khi đang chọn Combo (không vai nào được tô chọn). */ selected?: boolean; /** Vai đã ghim giữ font khi gợi ý combo + bật/tắt ghim (chỉ vai đã có font mới ghim được). */ pinned?: readonly string[]; onTogglePin?(r: ComboRoleDto): void;
-  /** Có thì mỗi vai là một VÙNG trên trang xem trước (đầu vùng + nội dung), không phải một chip. */ renderBody?(r: ComboRoleDto): React.ReactNode; emptyRoles?: ReadonlySet<string>; /** Font nháp Smart Suggest của vai: đầu vùng phải gọi đúng tên font đang hiện trên trang. */ drafted?(r: ComboRoleDto): { faceId: number; family: string; subfamily: string | null } | undefined; onSelect(r: ComboRoleDto): void; onCombo(c: ComboDto, selectRole?: ComboRoleDto): void; onRenamed(from: ComboRoleDto, to: ComboRoleDto): void;
+  /** Có thì mỗi vai là một VÙNG trên trang xem trước (đầu vùng + nội dung), không phải một chip. */ renderBody?(r: ComboRoleDto): React.ReactNode; emptyRoles?: ReadonlySet<string>; /** Font nháp Smart Suggest của vai: đầu vùng phải gọi đúng tên font đang hiện trên trang. */ drafted?(r: ComboRoleDto): { faceId: number; family: string; subfamily: string | null } | undefined; /** Vai chưa có font nhưng trang đang xem thử một font. */ trying?(r: ComboRoleDto): { faceId: number; family: string; subfamily: string | null } | undefined; onSelect(r: ComboRoleDto): void; onCombo(c: ComboDto, selectRole?: ComboRoleDto): void; onRenamed(from: ComboRoleDto, to: ComboRoleDto): void;
 }): React.JSX.Element {
   const sample = useUiStore(st => st.sample);
   useNameClashes();
@@ -165,6 +165,8 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
                     ? <span className="fa-desk-role-font">{nameOf(drafted(r)!)}</span>
                     : s
                     ? <><span className="fa-desk-role-font">{nameOf(s.row)}</span>{!renderBody && <FaceTitle api={api} face={s.row} className="fa-desk-role-prev" data-testid="role-preview-line">{sample || nameOf(s.row)}</FaceTitle>}<ClashNote faceId={s.row.faceId} inline face={{ hashHex: s.row.hashHex, faceIndex: s.row.faceIndex }} /></>
+                    : trying?.(r)
+                    ? <span className="fa-desk-role-empty" data-testid="role-trying">{t('desk.trying')}: {nameOf(trying(r)!)}</span>
                     : <span className="fa-desk-role-empty">{t('desk.roleEmpty')}</span>}
                   {s?.missing && !drafted?.(r) && <NoteMark inline text={t('desk.missing')} />}
                 </button>}

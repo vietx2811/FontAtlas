@@ -7,7 +7,8 @@ import { Icon } from '../sidebar/icons';
 import { FaceTitle } from '../ui/FaceTitle';
 import { Tooltip } from '../ui/Tooltip';
 import { roleGloss, roleLabel } from './deskRoles';
-import { whyText } from './pickerSources';
+import { matchTexts, warnTexts } from './pickerSources';
+import { NoteMark } from '../ui/noteMark';
 import { TechniqueMark } from './TechniqueMark';
 import './studioGuide.css';
 
@@ -27,16 +28,18 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
   const roles = [ref('display'), ref('body')];
   const ask = (locked: Parameters<Api['suggestCombos']>[0]['locked'], k: number) =>
     api.suggestCombos({ styles: [], roles, locked, scope: 'library', caseId: null, projectVi: vi, k, seed: 1, template: null }).then(r => (vi ? [...r].sort((a, b) => a.viMissing - b.viMissing) : r), () => []);
+  // Một cặp là hai HỌ khác nhau: không mời ghép một font (hay một họ) với chính nó.
+  const famsOf = (c: ComboSuggestionDto) => c.slots.map(s => s.row.family.trim().toLowerCase());
+  const usable = (c: ComboSuggestionDto) => { const f = famsOf(c); return f.length > 0 && new Set(f).size === f.length && !used.has(f.join('|')); };
   const take = (c: ComboSuggestionDto | undefined) => {
-    const families = c?.slots.map(s => s.row.family.toLowerCase()).join('|');
-    if (c && families && !used.has(families) && out.length < STARTERS) { used.add(families); out.push(c); }
+    if (c && out.length < STARTERS && usable(c)) { used.add(famsOf(c).join('|')); out.push(c); }
   };
   for (const row of [...fav, ...recent]) {
     if (out.length >= STARTERS || tried.has(row.family)) continue;
     tried.add(row.family);
-    take((await ask([{ role: roles[0], face: { hashHex: row.hashHex, faceIndex: row.faceIndex } }], 3))[0]);
+    take((await ask([{ role: roles[0], face: { hashHex: row.hashHex, faceIndex: row.faceIndex } }], 6)).find(usable));
   }
-  if (out.length < STARTERS) for (const c of await ask([], 6)) take(c);
+  if (out.length < STARTERS) for (const c of await ask([], 12)) take(c);
   return out;
 }
 
@@ -64,13 +67,17 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
       {pairs && pairs.length === 0 && <p className="fa-guide-none" data-testid="guide-none">{t('guide.none')}</p>}
       <ul className="fa-guide-pairs" aria-busy={pairs === null}>
         {(pairs ?? []).map(c => {
-          const why = [...new Set([...c.reasons, ...c.slots.flatMap(s => s.reasons)].map(whyText).filter(Boolean))];
+          const all = [...c.reasons, ...c.slots.flatMap(s => s.reasons)];
+          const found = matchTexts(all);
+          const why = found.length ? found : all.length ? [t('why.neutral')] : [];
+          const warns = warnTexts([...all, ...c.warnings]);
           const names = c.slots.map(s => `${roleLabel(s.role.name)}: ${faceLabel(s.row)}`).join(' · ');
           return (
-            <li key={c.slots.map(s => kOf(s.face)).join('+')} data-testid="guide-pair">
+            <li key={c.slots.map(s => kOf(s.face)).join('+')} data-testid="guide-pair" className="fa-note-host">
+              <NoteMark kind="warn" testId="guide-warn" text={warns.join(' · ')} />
               {c.slots.map((s, i) => <FaceTitle key={s.role.name} api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{i === 0 ? faceLabel(s.row) : t('guide.sample')}</FaceTitle>)}
               <Tooltip label={names}><span className="fa-guide-names" tabIndex={0}>{c.slots.map(s => faceLabel(s.row)).join(' + ')}</span></Tooltip>
-              <TechniqueMark reasons={[...c.reasons, ...c.warnings]} style={c.style} />
+              <TechniqueMark reasons={[...c.reasons, ...c.warnings]} style={c.style} hideOff />
               {why.length > 0 && <Tooltip label={why.join(' · ')}><span className="fa-guide-why" data-testid="guide-why" tabIndex={0}>{why.slice(0, 2).join(' · ')}</span></Tooltip>}
               <button type="button" className="fa-guide-use" data-testid="guide-use" disabled={busy} onClick={() => onUse(c)}>{t('guide.use')}</button>
             </li>
