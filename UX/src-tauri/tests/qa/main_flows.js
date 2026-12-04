@@ -861,6 +861,7 @@
       const win = async r => { try { return await inv('glass_probe', { resize: r }); } catch (e) { return {}; } };
       const size = (await win(null)).contentBounds, root = document.documentElement, was = root.dataset.theme;
       if (size) { await win([1400, 900]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - 1400) > 2; k++) await sleep(250); }
+      document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click()); // ảnh không dính thông báo của bước trước
       for (const th of ['dark', 'light']) { root.dataset.theme = th; await settle(800); await snap('family-cards-1400-' + th); }
       if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
       if (size) { await win([size[0], size[1]]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - size[0]) > 2; k++) await sleep(250); }
