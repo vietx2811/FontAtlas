@@ -62,6 +62,19 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
     expect((await api.getCase(res.case.id)).combos.map(c => c.template)).toEqual(['editorial', 'editorial']);
   });
 
+  it('đang xem nháp: khay gợi ý ghép với font của NHÁP; Bỏ thì về font đã lưu', async () => {
+    const { api } = await mount();
+    const other = (await api.queryFaces({ limit: 200 })).items.find(x => x.family === 'Abril Fatface')!;
+    const key = { hashHex: other.hashHex, faceIndex: other.faceIndex };
+    const real = api.suggestCombos.bind(api);
+    vi.spyOn(api, 'suggestCombos').mockImplementation(async q => (await real(q)).map(c => ({ ...c, slots: c.slots.map(sl => (sl.role.name === 'display' ? { ...sl, face: key, row: other } : sl)) })));
+    const spy = vi.spyOn(api, 'deskSuggest');
+    await click('desk-combo-suggest');
+    expect(spy.mock.calls.at(-1)![0].anchor).toEqual(key);
+    await click('draft-discard');
+    expect(spy.mock.calls.at(-1)![0].anchor).not.toEqual(key);
+  });
+
   it('Esc đóng nháp trước, không rời Studio; lỗi backend hiện trong thanh nháp', async () => {
     const { api } = await mount();
     vi.spyOn(api, 'suggestCombos').mockRejectedValueOnce(new Error('boom'));

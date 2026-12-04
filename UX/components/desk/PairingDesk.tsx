@@ -92,7 +92,15 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
 
   const combo: ComboDto | undefined = useMemo(() => data?.combos.find(c => c.id === desk.comboId) ?? data?.combos[0], [data, desk.comboId]);
   const slotOf = useCallback((r: ComboRoleDto) => combo?.slots.find(s => s.role === r), [combo]);
-  const anchor = useMemo(() => { for (const r of anchorRoles(role)) { const s = slotOf(r); if (s && !s.missing) return s; } return undefined; }, [role, slotOf]);
+  // refreshCase/goCombo khai báo phía dưới: bọc lại để chỉ đọc lúc gọi.
+  const draftCtl = useSmartDraft({ api, data, combo, pinned: (combo && pins[combo.id]) || [], refresh: () => refreshCase(), go: id => goCombo(id) });
+  // Khay gợi ý theo đúng thứ đang hiện trên trang: đang xem nháp thì font của nháp đứng thay font đã lưu.
+  const draftSlots = draftCtl.current?.slots;
+  const shownOf = useCallback((r: ComboRoleDto): { role: ComboRoleDto; key: FaceKeyDto; row: FaceRowDto; missing: boolean } | undefined => {
+    const d = draftSlots?.find(x => (presetKey(x.role.name) ?? x.role.name).toLowerCase() === (presetKey(r) ?? r).toLowerCase());
+    return d ? { role: r, key: d.face, row: d.row, missing: false } : slotOf(r);
+  }, [draftSlots, slotOf]);
+  const anchor = useMemo(() => { for (const r of anchorRoles(role)) { const s = shownOf(r); if (s && !s.missing) return s; } return undefined; }, [role, shownOf]);
 
   const anchorKey = keyStr(anchor?.key); const trialKey = keyStr(desk.trial);
   const selRef = useRef<{ role: ComboRoleDto; key: string } | null>(null);
@@ -111,12 +119,12 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const profile: Profile | null = profiles[role] ?? null;
   const profileGuess = guessProfile(role);
   // Hồ sơ vai: vai preset tự biết; vai tuỳ ý dùng hồ sơ người dùng chọn (chưa chọn → backend trả fit unknown + role_unknown).
-  const currentKey = keyStr(slotOf(role)?.key);
+  const currentKey = keyStr(shownOf(role)?.key);
   const userPicked = useRef(false);
   useEffect(() => {
     if (!ready || !data) return;
     let alive = true; setCandError(null); setLoading(true);
-    const slotCur = slotOf(role);
+    const slotCur = shownOf(role);
     const run = async (src: PickSource): Promise<Trial[]> => {
       const list = await loadSource(api, src, { role, profile, anchor: anchor?.key ?? null, anchorRole: anchor?.role ?? null, style: pairStyle, current: slotCur && !slotCur.missing ? slotCur.key : null, caseId: desk.caseId, projectVi: viEff, mode: mode0 });
       if (src !== 'pair' || !(desk.trial && desk.role === role)) return list;
@@ -276,7 +284,6 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     else if ((e.key === 'c' || e.key === 'C') && e.shiftKey && picking && trial && !compareReason) { e.preventDefault(); toCompare(); }
   };
 
-  const draftCtl = useSmartDraft({ api, data, combo, pinned: (combo && pins[combo.id]) || [], refresh: refreshCase, go: goCombo });
   const runActivateAll = async () => { setConfirmAll(false); setActivating(true); try { await activation.activateCase(desk.caseId); } finally { setActivating(false); } };
   const runDeactivateAll = async () => { setActivating(true); try { const k = await activation.deactivateCase(desk.caseId); setKeptOther(Math.max(0, k)); } finally { setActivating(false); } };
   // Vai theo thứ tự đã lưu; Combo chưa lưu vai nào thì dùng bộ mặc định (các vai đã có font) và luôn có vai đang chọn.
