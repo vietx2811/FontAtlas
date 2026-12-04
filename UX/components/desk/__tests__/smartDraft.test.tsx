@@ -71,6 +71,14 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
     const spy = vi.spyOn(api, 'deskSuggest');
     await click('desk-combo-suggest');
     expect(spy.mock.calls.at(-1)![0].anchor).toEqual(key);
+    // Font nháp đang giữ vai đang gợi ý (body) không được đề xuất lại.
+    const shown = await vi.mocked(api.suggestCombos).mock.results.at(-1)!.value;
+    const spyArgs = spy.mock.calls.at(-1)![0];
+    const draftBody = shown.flatMap(c => c.slots).find(sl => sl.role.name === 'body' && screen.getByTestId('pairing-desk').textContent!.includes(sl.row.fullName))!;
+    expect(spyArgs.targetRole).toMatchObject({ name: 'body' });
+    const cards = screen.queryAllByTestId('desk-cand');
+    expect(cards.length).toBeGreaterThan(0);
+    for (const c of cards) expect(c.textContent).not.toContain(draftBody.row.fullName);
     await click('draft-discard');
     expect(spy.mock.calls.at(-1)![0].anchor).not.toEqual(key);
   });

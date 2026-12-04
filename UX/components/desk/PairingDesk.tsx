@@ -158,7 +158,9 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const passed = useMemo(() => all.filter(c => c.fromPeek || ((!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face))))), [all, viOnly, passSet]);
   const techniques = useMemo(() => (smart ? TECHNIQUES.filter((tq): tq is Exclude<Technique, 'other'> => tq !== 'other' && passed.some(c => techniqueOfItem(c) === tq)) : []), [smart, passed]);
   const matching = useMemo(() => (technique ? passed.filter(c => c.fromPeek || techniqueOfItem(c) === technique) : passed), [passed, technique]);
-  const families = useMemo(() => (smart ? notFamily(groupFamilies(matching, !isHeadingLike(role)), anchor?.row.family) : matching), [smart, matching, role, anchor]);
+  // Đang xem nháp: trang đã hiện font của vai này, không gợi ý lại chính họ đó. Ngoài nháp thì giữ (thẻ "Đang dùng", đặt xong không nhảy sang font khác).
+  const drafted = draftSlots ? shownOf(role) : undefined;
+  const families = useMemo(() => (smart ? notFamily(notFamily(groupFamilies(matching, !isHeadingLike(role)), anchor?.row.family), drafted?.row.family) : matching), [smart, matching, role, anchor, drafted?.row.family]);
   const cands = useMemo(() => (smart ? groupByTechnique(families, showAll ? families.length : SUGGEST_LIMIT) : families), [smart, families, showAll]);
   const hiddenN = all.length - passed.length;
   // Danh sách đổi do lọc: giữ font đang chọn theo khoá nếu còn, không thì về đầu.

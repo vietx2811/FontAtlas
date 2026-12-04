@@ -3,13 +3,13 @@
 import type { WhyDto } from '../../bindings';
 
 /** Trùng với id phong cách pair của backend (`style.*`); `other` = chưa xếp được. */
-export const TECHNIQUES = ['contrast', 'superfamily', 'same_structure', 'same_era', 'display_vs_neutral', 'harmony', 'other'] as const;
+export const TECHNIQUES = ['contrast', 'superfamily', 'extended_family', 'same_structure', 'same_era', 'display_vs_neutral', 'harmony', 'other'] as const;
 export type Technique = typeof TECHNIQUES[number];
 /** Số gợi ý mỗi vai ở khay Smart trước khi bấm "Xem tất cả". */
 export const SUGGEST_LIMIT = 8;
 
 const BY_CODE: Array<[Technique, readonly string[]]> = [
-  ['superfamily', ['same_superfamily', 'same_family_extended', 'same_designer']],
+  ['superfamily', ['same_superfamily', 'same_designer']],
   ['contrast', ['serif_vs_sans']],
   ['display_vs_neutral', ['display_vs_neutral']],
   ['same_structure', ['same_structure']],
@@ -20,6 +20,8 @@ const BY_CODE: Array<[Technique, readonly string[]]> = [
 export function techniqueOf(ws: readonly WhyDto[] = [], style?: string | null): Technique {
   // Cùng đúng một họ với neo thì không phải ghép superfamily, dù backend vẫn gắn phong cách đó.
   if (ws.some(w => w.code === 'same_family')) return 'other';
+  // Anh em cùng vỏ (cùng serif-ness) có nhãn riêng; backend vẫn gắn phong cách superfamily nên xét mã trước.
+  if (ws.some(w => w.code === 'same_family_extended')) return 'extended_family';
   const known = TECHNIQUES.find(x => x === style);
   return known ?? BY_CODE.find(([, codes]) => ws.some(w => codes.includes(w.code) || (codes.includes('image_close') && w.code.startsWith('similar_'))))?.[0] ?? 'other';
 }
