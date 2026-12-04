@@ -76,3 +76,19 @@ fn vietnamese_mark_traits_are_measured_or_say_no_glyph() {
         assert_eq!(get(&t, id).reason, Some("no_glyph"), "{id}");
     }
 }
+
+#[test]
+fn figure_one_seven_and_m_legs_match_real_fonts() {
+    for file in ["roboto.ttf", "open_sans.ttf"] {
+        let t = traits(file);
+        assert_eq!(get(&t, "seven_bar").code, Some("no"), "{file}");
+        assert_eq!(get(&t, "m_legs").code, Some("vertical"), "{file}");
+    }
+    assert_eq!(get(&traits("roboto.ttf"), "one_flag").code, Some("flag"));
+    assert_eq!(get(&traits("libre_baskerville.ttf"), "one_flag").code, Some("flag_foot"));
+    for file in ["roboto.ttf", "open_sans.ttf", "libre_baskerville.ttf"] {
+        let d = get(&traits(file), "dot_shape").clone();
+        assert!(d.code.is_some() || d.reason == Some("low_confidence"), "{file}: {d:?}");
+        println!("{file} dot {:?} {:?}", d.code, d.num);
+    }
+}

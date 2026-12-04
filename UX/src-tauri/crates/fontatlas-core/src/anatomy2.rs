@@ -1,6 +1,6 @@
 //! Giải phẫu chữ đợt 1 (SPEC anatomy2, `traits_version` = "anatomy2-1"). Chưa nối vào phân tích/lưu trữ.
 //! Không đo được thì KHÔNG có giá trị, kèm mã lý do (`no_glyph` | `low_confidence`).
-use kurbo::Shape;
+use kurbo::{BezPath, PathEl, Shape};
 use read_fonts::{FontRef, TableProvider};
 
 use crate::anatomy::standard_location;
@@ -50,6 +50,10 @@ pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>)
         value("vi_mark_h_cap", Quality::Measured, vi_mark_h(&ctx)),
         value("vi_mark_over_asc_xh", Quality::Measured, vi_over_ascender(&ctx).map(|v| (None, Some(v)))),
         value("vi_mark_collision", Quality::Estimated, vi_collision(&ctx)),
+        value("one_flag", Quality::Estimated, one_flag(&ctx)),
+        value("seven_bar", Quality::Estimated, seven_bar(&ctx)),
+        value("m_legs", Quality::Estimated, m_legs(&ctx)),
+        value("dot_shape", Quality::Estimated, dot_shape(&ctx)),
     ]
 }
 
@@ -143,6 +147,84 @@ fn vi_collision(ctx: &GlyphCtx) -> Out {
     let span = vi_lower_top(ctx)? - glyph(ctx, 'p')?.bbox.y0;
     let code = if span > upm { "clipped" } else if over > 0.0 { "over_ascender" } else { "none" };
     Ok((Some(code), None))
+}
+
+/// Cờ: mực nửa trên nhô trái hơn thân quá nửa bề dày thân. Chân: đáy rộng ≥ 1,8 thân.
+fn one_flag(ctx: &GlyphCtx) -> Out {
+    let g = glyph(ctx, '1')?;
+    let at = |f: f64| hline(&g, g.bbox.y0 + g.bbox.height() * f);
+    let [stem] = at(0.4)[..] else { return Err("low_confidence") };
+    let w = stem.1 - stem.0;
+    let flag = (11..=19).any(|i| at(i as f64 * 0.05).first().is_some_and(|r| r.0 < stem.0 - 0.5 * w));
+    let base: f64 = at(0.02).iter().map(|r| r.1 - r.0).sum();
+    match (flag, base >= 1.8 * w) {
+        (true, true) => Ok((Some("flag_foot"), None)),
+        (true, false) => Ok((Some("flag"), None)),
+        (false, false) => Ok((Some("bare"), None)),
+        (false, true) => Err("low_confidence"),
+    }
+}
+
+/// Thanh ngang giữa thân `7`: một dòng ở khoảng giữa rộng ≥ 2 lần bề rộng điển hình.
+fn seven_bar(ctx: &GlyphCtx) -> Out {
+    let g = glyph(ctx, '7')?;
+    let mut w: Vec<f64> = (30..=70)
+        .map(|p| hline(&g, g.bbox.y0 + g.bbox.height() * p as f64 / 100.0).iter().map(|r| r.1 - r.0).sum())
+        .collect();
+    w.sort_by(f64::total_cmp);
+    let (median, max) = (w[w.len() / 2], w[w.len() - 1]);
+    if median <= 0.0 {
+        return Err("low_confidence");
+    }
+    Ok((Some(if max >= 2.0 * median { "yes" } else { "no" }), None))
+}
+
+/// Độ choãi trung bình của hai mép ngoài `M` (độ, dương = choãi ra phía đáy); `splayed` từ 4°.
+fn m_legs(ctx: &GlyphCtx) -> Out {
+    let g = glyph(ctx, 'M')?;
+    let edges = |f: f64| {
+        let v = hline(&g, g.bbox.y0 + g.bbox.height() * f);
+        v.first().zip(v.last()).map(|(a, z)| (a.0, z.1)).ok_or("low_confidence")
+    };
+    let (low, high) = (edges(0.15)?, edges(0.65)?);
+    let rise = g.bbox.height() * 0.5;
+    let deg = (((high.0 - low.0) + (low.1 - high.1)) / 2.0).atan2(rise).to_degrees();
+    Ok((Some(if deg >= 4.0 { "splayed" } else { "vertical" }), Some(deg)))
+}
+
+fn contours(path: &BezPath) -> Vec<BezPath> {
+    let mut out: Vec<BezPath> = Vec::new();
+    for el in path.elements() {
+        if matches!(el, PathEl::MoveTo(_)) || out.is_empty() {
+            out.push(BezPath::new());
+        }
+        if let Some(c) = out.last_mut() {
+            c.push(*el);
+        }
+    }
+    out
+}
+
+/// Dấu chấm `i`: contour cao nhất; diện tích ÷ bbox (tròn π/4, vuông 1, thoi 0,5). `num` giữ tỉ số thô; `slanted` chưa đo.
+fn dot_shape(ctx: &GlyphCtx) -> Out {
+    let g = glyph(ctx, 'i')?;
+    let parts = contours(&g.path);
+    let dot = parts.iter().max_by(|a, b| a.bounding_box().y0.total_cmp(&b.bounding_box().y0)).filter(|_| parts.len() >= 2).ok_or("low_confidence")?;
+    let b = dot.bounding_box();
+    if b.area() <= 0.0 {
+        return Err("low_confidence");
+    }
+    let ratio = dot.area().abs() / b.area();
+    classify_dot(ratio).map(|c| (Some(c), Some(ratio))).ok_or("low_confidence")
+}
+
+fn classify_dot(ratio: f64) -> Option<&'static str> {
+    match ratio {
+        r if r >= 0.95 => Some("square"),
+        r if (0.74..=0.83).contains(&r) => Some("round"),
+        r if (0.45..=0.56).contains(&r) => Some("diamond"),
+        _ => None,
+    }
 }
 
 const GRID: usize = 160;
@@ -253,7 +335,15 @@ fn classify_figures(b: &[(f64, f64)]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify_figures, figures_optional};
+    use super::{classify_dot, classify_figures, figures_optional};
+
+    #[test]
+    fn dot_ratio_bands_leave_gaps_unanswered() {
+        assert_eq!(classify_dot(1.0), Some("square"));
+        assert_eq!(classify_dot(std::f64::consts::FRAC_PI_4), Some("round"));
+        assert_eq!(classify_dot(0.5), Some("diamond"));
+        assert_eq!(classify_dot(0.89), None);
+    }
 
     #[test]
     fn optional_figures_come_from_gsub_tags() {
