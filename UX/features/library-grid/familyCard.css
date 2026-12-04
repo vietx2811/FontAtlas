@@ -16,7 +16,8 @@
 .fa-fam:hover .fa-fam-icons button, .fa-fam:focus-within .fa-fam-icons button { opacity: 1; }
 .fa-fam-icons button:hover { background: var(--accent-soft); color: var(--foreground); }
 .fa-fam-icons button[aria-pressed="true"] { opacity: .65; color: var(--accent); }
-.fa-fam-preview { flex: 1; min-height: 0; display: flex; align-items: center; padding: 0 14px; overflow: hidden; white-space: nowrap; font-size: 42px; line-height: 1.15; }
+.fa-fam-preview { flex: 1; min-height: 0; display: flex; align-items: center; padding: 0 14px; overflow: hidden; white-space: nowrap; font-size: 42px; line-height: 1.15; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.fa-fam-preview:has(.fa-fam-err) { -webkit-mask-image: none; mask-image: none; }
 .fa-fam-err { font: 12px var(--font-ui); color: var(--muted); white-space: normal; }
 .fa-fam-ticks { position: absolute; left: 14px; right: 14px; bottom: 32px; height: 8px; display: flex; align-items: flex-end; gap: 1px; opacity: 0; pointer-events: none; }
 .fa-fam-ticks i { flex: 1; height: 2px; border-radius: 2px; background: var(--border); }

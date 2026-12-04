@@ -857,6 +857,14 @@
       const failed = () => document.querySelectorAll('[data-testid=family-error]').length;
       await wait(() => previews().length > 0 && previews().every(p => p.dataset.loaded || p.querySelector('[data-testid=family-error]')), 20000);
       await settle(500); await snap('family-cards');
+      // Ảnh chủ dự án: cửa sổ 1400, cả hai theme; xong trả lại cỡ và theme cũ.
+      const win = async r => { try { return await inv('glass_probe', { resize: r }); } catch (e) { return {}; } };
+      const size = (await win(null)).contentBounds, root = document.documentElement, was = root.dataset.theme;
+      if (size) { await win([1400, 900]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - 1400) > 2; k++) await sleep(250); }
+      document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click()); // ảnh không dính thông báo của bước trước
+      for (const th of ['dark', 'light']) { root.dataset.theme = th; await settle(800); await snap('family-cards-1400-' + th); }
+      if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
+      if (size) { await win([size[0], size[1]]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - size[0]) > 2; k++) await sleep(250); }
       const total = previews().length, loaded = previews().filter(p => p.dataset.loaded).length;
       await log('family-cards-preview', total > 0 && loaded === total && failed() === 0, { total, loaded, failed: failed() });
       document.querySelector('button[aria-label="Lưới"]')?.click(); await wait(() => cells().length > 0, 10000);
