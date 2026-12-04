@@ -1069,3 +1069,20 @@ mod sub_key_tests {
         assert_ne!(sub_key("main", None, "scan"), sub_key("other", None, "scan"));
     }
 }
+
+#[cfg(test)]
+mod unique_command_tests {
+    use super::COMMANDS;
+
+    /// `generate_handler!` nhận tên trùng mà không báo lỗi biên dịch, nên kiểm ở đây.
+    #[test]
+    fn every_command_is_registered_once_and_delete_font_list_is_the_undoable_one() {
+        let mut seen = std::collections::HashSet::new();
+        for c in COMMANDS {
+            assert!(seen.insert(c.name), "lệnh đăng ký hai lần: {}", c.name);
+        }
+        let del: Vec<_> = COMMANDS.iter().filter(|c| c.name == "delete_font_list").collect();
+        assert_eq!(del.len(), 1);
+        assert!(del[0].result.contains("DeletedFontListDto"), "{}", del[0].result);
+    }
+}
