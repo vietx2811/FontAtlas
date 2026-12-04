@@ -424,3 +424,10 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-zone-metrics b { font-weight: 600; color: var(--foreground); }
 .fa-draft-basis { max-width: 60ch; display: block; white-space: nowrap; text-overflow: ellipsis; }
 .fa-zone-metrics i { font-style: normal; }
+
+/* Polish 2: trang lấp chiều cao còn lại (không hở giữa thanh thông số và khay); khoảng dư chia đều cho các vai, nội dung canh giữa. */
+.fa-desk-page > .fa-desk-sheet { flex: 1 1 0; }
+.fa-desk-sheet:not(:has(.fa-guide)) { display: flex; flex-direction: column; }
+.fa-desk-sheet:not(:has(.fa-guide)) > .fa-prev, .fa-desk-sheet:not(:has(.fa-guide)) .fa-zones { flex: 1 0 auto; }
+.fa-desk-sheet:not(:has(.fa-guide)) > .fa-prev { display: flex; flex-direction: column; }
+.fa-desk-sheet:not(:has(.fa-guide)) .fa-zones > li.fa-desk-roleitem:not(.fa-desk-roleadd) { flex: 1 0 auto; grid-template-rows: auto auto auto; align-content: center; }

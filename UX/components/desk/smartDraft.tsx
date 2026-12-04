@@ -9,7 +9,7 @@ import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { isHeadingLike, presetKey } from './deskRoles';
 import { intentName, matchIntent } from './intents';
-import { guessProfile, matchTexts } from './pickerSources';
+import { guessProfile, matchTexts, tooThin } from './pickerSources';
 import { TechniqueMark } from './TechniqueMark';
 
 const MAX_ROLES = 6;
@@ -55,7 +55,10 @@ export function useSmartDraft({ api, data, combo, pinned, refresh, go }: { api: 
       const all = locked.length === roles.length ? [] : await api.suggestCombos({ styles: [...(matchIntent(combo.name ?? '')?.styles ?? [])], roles, locked, scope: 'library', caseId: null, projectVi: !!data.settings.vi, k: DRAFTS + 1, seed: ++seed.current, template: combo.template });
       if (run.current !== mine) return;
       // Gợi ý giống hệt combo đang mở không phải gợi ý.
-      const list = all.filter(x => !x.slots.every(sl => combo.slots.some(c => !c.missing && same(c.role, sl.role.name) && kOf(c.key) === kOf(sl.face)))).slice(0, DRAFTS);
+      const fresh = all.filter(x => !x.slots.every(sl => combo.slots.some(c => !c.missing && same(c.role, sl.role.name) && kOf(c.key) === kOf(sl.face))));
+      // Chữ nền không dùng nét quá mảnh (font người dùng đã ghim thì giữ).
+      const sturdy = fresh.filter(x => x.slots.every(sl => isHeadingLike(sl.role.name) || sl.locked || !tooThin(sl.row)));
+      const list = (sturdy.length ? sturdy : fresh).slice(0, DRAFTS);
       setDraft({ list, i: 0, loading: false, error: null });
     } catch (e) { if (run.current === mine) setDraft({ list: [], i: 0, loading: false, error: errMsg(e) }); }
   };

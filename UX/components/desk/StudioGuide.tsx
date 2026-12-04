@@ -10,6 +10,7 @@ import { roleGloss, roleLabel } from './deskRoles';
 import { matchTexts, tooThin, warnTexts } from './pickerSources';
 import { NoteMark } from '../ui/noteMark';
 import { TechniqueMark } from './TechniqueMark';
+import { useUiStore } from '../../store/ui';
 import './studioGuide.css';
 
 const STARTERS = 3;
@@ -86,7 +87,7 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
           );
         })}
         {pairs && pairs.length > 0 && pairs.length < STARTERS && (
-          <li className="fa-guide-more" data-testid="guide-more" style={{ gridColumn: `span ${STARTERS - pairs.length}` }}><Icon name="plus" size={18} /><span>{t('guide.more')}</span></li>)}
+          <li className="fa-guide-more" style={{ gridColumn: `span ${STARTERS - pairs.length}` }}><button type="button" data-testid="guide-more" onClick={() => useUiStore.getState().requestAddFolder()}><Icon name="plus" size={18} /><span>{t('guide.more')}</span></button></li>)}
       </ul>
     </section>
   );

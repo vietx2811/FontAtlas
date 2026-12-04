@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupFamilies, type PickItem } from '../pickerSources';
+import { groupFamilies, notFamily, type PickItem } from '../pickerSources';
 
 const item = (hashHex: string, family: string, sub = 'Regular'): PickItem => ({ face: { hashHex, faceIndex: 0 }, row: { family, fullName: `${family} ${sub}` } as PickItem['row'], summary: '' });
 
@@ -18,5 +18,8 @@ describe('groupFamilies', () => {
     expect(groupFamilies(input, true).map(i => i.face.hashHex)).toEqual(['c', 'd']);
     expect(groupFamilies(input).map(i => i.face.hashHex)).toEqual(['a', 'b', 'e']);
     expect(groupFamilies([w('e', 'Hair', 100)], true)).toHaveLength(1);
+  });
+  it('họ của font neo không nằm trong gợi ý ghép', () => {
+    expect(notFamily([item('a', 'Playfair Display'), item('b', 'Roboto')], 'playfair display ').map(i => i.face.hashHex)).toEqual(['b']);
   });
 });

@@ -90,6 +90,12 @@ export function groupFamilies(items: readonly PickItem[], textRole = false): Pic
   return sturdy.length ? sturdy : out;
 }
 
+/** Bỏ họ của font neo khỏi gợi ý ghép: ghép là hai HỌ khác nhau. Font đang xem thử giữ lại. */
+export const notFamily = (items: PickItem[], family: string | undefined): PickItem[] => {
+  const f = family?.trim().toLowerCase();
+  return f ? items.filter(i => i.fromPeek || i.row.family.trim().toLowerCase() !== f) : items;
+};
+
 /** Mã nói về QUAN HỆ giữa hai font (kỹ thuật ghép): đứng trước các mã hợp vai đơn lẻ. */
 const PAIRING = /^(serif_vs_sans|same_|display_vs_neutral|image_close|similar_|class_not_contrasting|xheight_mismatch|too_close|pair_clash)/;
 const pairingFirst = (ws: readonly WhyDto[]): WhyDto[] => [...ws.filter(w => PAIRING.test(w.code)), ...ws.filter(w => !PAIRING.test(w.code))];
