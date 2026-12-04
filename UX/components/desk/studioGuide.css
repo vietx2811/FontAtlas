@@ -27,3 +27,19 @@
   .fa-guide h3 { margin: 0; }
   .fa-desk-page > .fa-desk-sheet:has(.fa-guide) { padding-block: 10px; }
 }
+/* Cùng lưới 3 cột, cùng khoảng cách; thẻ cặp chia hàng: mẫu chữ / tên / kỹ thuật + lý do / nút. */
+.fa-guide { gap: 12px; margin-bottom: 16px; }
+.fa-guide-steps, .fa-guide-pairs { gap: 12px; }
+.fa-guide-steps li, .fa-guide-pairs li { padding: 12px; }
+.fa-guide-pick { gap: 12px; }
+.fa-guide-pairs li { gap: 8px; }
+.fa-guide-sample, .fa-guide-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fa-guide-meta { padding-top: 8px; border-top: 1px solid var(--border); }
+.fa-guide-names { padding-top: 8px; border-top: 1px solid var(--border); }
+.fa-guide-use { margin-top: auto; }
+@media (max-height: 960px) {
+  .fa-guide { gap: 8px; margin-bottom: 8px; }
+  .fa-guide-steps li { padding: 4px 8px; }
+  .fa-guide-pairs li { gap: 4px; padding: 8px 12px; }
+  .fa-guide-names, .fa-guide-meta { padding-top: 4px; }
+}

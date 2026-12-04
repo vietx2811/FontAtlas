@@ -1,4 +1,5 @@
 import { RoleList } from './RoleList';
+import { ZoneMeta } from './ZoneMeta';
 import type { Api } from '../../api';
 import type { ComboDto, ComboRoleDto, ComboSlotSuggestionDto, FaceRowDto } from '../../bindings';
 import { t } from '../../i18n';
@@ -57,7 +58,7 @@ export function RolePreview({ api, combo, roles, role, selected, trial, draft, h
     const content = row
       ? <Slot api={api} row={row} text={edits[r] ?? text} label={t('desk.prev.edit', { role: roleLabel(r) })} onEdit={v => setEdits(m => (v === text || !v.trim() ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== r)) : { ...m, [r]: v }))} size={sizeOf(r)} testId={r === firstHeading ? 'desk-heading' : r === firstBody ? 'desk-body' : undefined} />
       : <button type="button" className="fa-prev-empty" onClick={() => onSelect(r)}>{'＋ '}{t('desk.prev.empty')}</button>;
-    return suggested ? <>{content}<SlotWhy s={suggested} /></> : content;
+    return <>{content}{suggested && <SlotWhy s={suggested} />}{row && <ZoneMeta api={api} row={row} />}</>;
   };
   if (!combo) return <div className="fa-prev" data-testid="desk-preview" />;
   return (

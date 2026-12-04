@@ -75,10 +75,12 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
           return (
             <li key={c.slots.map(s => kOf(s.face)).join('+')} data-testid="guide-pair" className="fa-note-host">
               <NoteMark kind="warn" testId="guide-warn" text={warns.join(' · ')} />
-              {c.slots.map((s, i) => <FaceTitle key={s.role.name} api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{i === 0 ? faceLabel(s.row) : t('guide.sample')}</FaceTitle>)}
+              <div className="fa-guide-sample">{c.slots.map((s, i) => <FaceTitle key={s.role.name} api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{i === 0 ? faceLabel(s.row) : t('guide.sample')}</FaceTitle>)}</div>
               <Tooltip label={names}><span className="fa-guide-names" tabIndex={0}>{c.slots.map(s => faceLabel(s.row)).join(' + ')}</span></Tooltip>
+              <div className="fa-guide-meta">
               <TechniqueMark reasons={[...c.reasons, ...c.warnings]} style={c.style} hideOff />
               {why.length > 0 && <Tooltip label={why.join(' · ')}><span className="fa-guide-why" data-testid="guide-why" tabIndex={0}>{why.slice(0, 2).join(' · ')}</span></Tooltip>}
+              </div>
               <button type="button" className="fa-guide-use" data-testid="guide-use" disabled={busy} onClick={() => onUse(c)}>{t('guide.use')}</button>
             </li>
           );

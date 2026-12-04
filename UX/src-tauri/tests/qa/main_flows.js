@@ -1129,6 +1129,14 @@
       const roleBtns = () => [...document.querySelectorAll('[data-testid=desk-role]')];
       await wait(() => roleBtns().length >= 2, 10000);
       const prevTheme = document.documentElement.dataset.theme;
+      // Mỗi trạng thái chụp ở 1400 và 1100, dark + light; trả cửa sổ về 1400.
+      const win = async r => { try { return await inv('glass_probe', { resize: r }); } catch (e) { return {}; } };
+      const studioShots = async name => {
+        for (const w of [1100, 1400]) {
+          await win([w, 900]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250);
+          for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-' + name + (w === 1100 ? '-1100' : '') + '-' + th); }
+        }
+      };
       for (const role of ['display', 'body']) {
         const btn = () => roleBtns().find(b => b.dataset.role.toLowerCase() === role);
         const filledNow = () => !!btn() && !/Chưa có font|Đang thử:/.test(btn().textContent);
@@ -1139,7 +1147,7 @@
         document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
         await wait(() => !document.querySelector('.fa-toast'), 5000);
         await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth });
-        for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-' + role + '-' + th); }
+        await studioShots(role);
       }
       // Bản nháp Smart Suggest thật: lý do dưới từng ô.
       document.querySelector('[data-testid=desk-combo-suggest]')?.click();
@@ -1150,7 +1158,7 @@
       document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
       await wait(() => !document.querySelector('.fa-toast'), 5000);
       await log('studio-smart-draft', !!draftSave && whys().length >= 2, { whys: whys().map(w => w.textContent).slice(0, 4), cards: [...document.querySelectorAll('[data-testid=desk-cand] .fa-desk-cand-name')].map(x => x.textContent) });
-      for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-draft-' + th); }
+      await studioShots('draft');
       document.querySelector('[data-testid=draft-discard]')?.click();
       await wait(() => !document.querySelector('[data-testid=draft-bar]'), 8000);
       // Thẻ gợi ý cùng một cỡ; Pairing mới chưa có font → zero state có hướng dẫn và cặp khởi đầu.
@@ -1169,7 +1177,7 @@
       await log('studio-zero-fits', !!sheetBox && !!zoneBox && zoneBox.bottom <= sheetBox.bottom + 1, { zone: zoneBox && Math.round(zoneBox.bottom), sheet: sheetBox && Math.round(sheetBox.bottom), h: innerHeight });
       await log('studio-starters-two-families', [...document.querySelectorAll('.fa-guide-names')].every(x => { const [a, b] = x.textContent.split(' + '); return a !== b; }), {});
       await log('studio-zero-state', !!guide && document.querySelectorAll('[data-testid=guide-step]').length === 3, { pairs: document.querySelectorAll('[data-testid=guide-pair]').length, why: [...document.querySelectorAll('[data-testid=guide-why]')].map(x => x.textContent) });
-      for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-zero-' + th); }
+      await studioShots('zero');
       await inv('delete_case', { id: blank.id }); window.dispatchEvent(new Event('focus'));
       document.querySelector('[data-nav-id=studio]')?.click(); await settle(400);
       document.documentElement.dataset.theme = prevTheme;

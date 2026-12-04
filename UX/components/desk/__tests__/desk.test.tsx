@@ -520,13 +520,14 @@ describe('DetailStrip (slice 2)', () => {
   it('A4: card shows the Vietnamese ring x/total, Glyphs and the Variable tag with axis ranges; Glyphs row has a delta against the one in use', async () => {
     const api = createMockApi();
     const real = api.getFace.bind(api);
-    let n = 0;
+    let useHash = '';
     vi.spyOn(api, 'getFace').mockImplementation(async (f, lang) => {
-      const d = await real(f, lang); const k = n++ % 2; // lượt 1: đang dùng, lượt 2: đang thử (mỗi font đọc một lần)
+      const d = await real(f, lang); const k = f.hashHex === useHash ? 0 : 1; // theo font, không theo thứ tự đọc: 0 = đang dùng, 1 = đang thử
       return { ...d, file: { ...d.file, numGlyphs: k === 0 ? 1000 : 1200 }, vietnamese: { ...d.vietnamese, total: 186, missing: k === 0 ? [] : Array.from({ length: 12 }, () => 'ặ'), supports: k === 0 },
         metadata: { ...d.metadata, variableAxes: k === 1 ? [{ tag: 'wght', min: 100, default: 400, max: 900 }, { tag: 'wdth', min: 75, default: 100, max: 125 }, { tag: 'opsz', min: 8, default: 14, max: 144 }] : [] } };
     });
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
+    useHash = r.hashHex;
     const res = await api.openCaseFromPeek({ face: { hashHex: r.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
     useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
     const trialRow = (await rows(api)).find(x => x.family === 'Fraunces')!;

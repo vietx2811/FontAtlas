@@ -92,22 +92,25 @@ export function DraftBar({ smart, pinned, onUnpinAll }: { smart: ReturnType<type
   );
   return (
     <div className="fa-draft fa-holo" role="region" aria-label={t('cs.dialog')} data-testid="draft-bar" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); smart.close(); } }}>
+      <div className="fa-draft-head">
       <b data-testid="draft-count" aria-live="polite">{draft.loading ? t('cs.loading') : n ? t('cs.draft', { i: formatNumber(draft.i + 1), n: formatNumber(n) }) : t('cs.empty')}</b><BetaBadge />
       {draft.error && <span role="alert" className="fa-desk-err">{t('cs.fail', { msg: draft.error })}</span>}
       {current && <><TechniqueMark reasons={[...current.reasons, ...current.warnings]} style={current.style} />
         {current.viMissing > 0 && <NoteMark inline kind="warn" text={tn('strip.viMissing', { n: current.viMissing })} />}</>}
       {pinned > 0 && <span data-testid="draft-pins">{tn('cs.pins', { n: pinned })} <button type="button" className="fa-link" data-testid="draft-unpin" onClick={onUnpinAll}>{t('cs.unpinAll')}</button></span>}
-      <span className="fa-desk-spacer" />
+      </div>
+      {/* Nền tảng của gợi ý: ý đồ suy ra và lý do chung; lý do riêng từng vai nằm cạnh ô vai. */}
+      <p className="fa-draft-basis" data-testid="draft-basis">
+        {intent ? t('cs.understood', { intent: intentName(intent) }) : t('cs.unknown')}
+        {current && matchTexts(current.reasons).slice(0, 2).map(x => ` · ${x}`).join('')}
+      </p>
+      <div className="fa-draft-acts">
       {btn('draft-prev', t('cs.prev'), '‹', () => smart.step(-1), n < 2)}
       {btn('draft-next', t('cs.next'), '›', () => smart.step(1), n < 2)}
       {btn('draft-again', t('cs.again'), '⟳', () => void smart.generate(), draft.loading)}
       <button type="button" className="fa-desk-place" data-testid="draft-save" aria-disabled={!current} onClick={() => void smart.save()}>{t('cs.save')}</button>
       {btn('draft-discard', t('cs.discard'), <Icon name="x" size={14} />, smart.close)}
-      {/* Nền tảng của gợi ý: ý đồ suy ra và lý do chung; lý do riêng từng vai nằm ngay dưới ô vai. */}
-      <p className="fa-draft-basis" data-testid="draft-basis">
-        {intent ? t('cs.understood', { intent: intentName(intent) }) : t('cs.unknown')}
-        {current && matchTexts(current.reasons).slice(0, 2).map(x => ` · ${x}`).join('')}
-      </p>
+      </div>
     </div>
   );
 }
