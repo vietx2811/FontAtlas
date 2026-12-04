@@ -23,7 +23,7 @@ import { TrayFilter } from './TrayFilter';
 import { FontCard } from './FontCard';
 import { VerticalTabs, type TrayTab } from './VerticalTabs';
 import { DraftBar, useSmartDraft } from './smartDraft';
-import { SOURCES, guessProfile, keepClasses, loadSource, type PickItem, type PickSource, type Profile } from './pickerSources';
+import { SOURCES, guessProfile, keepClasses, groupFamilies, loadSource, type PickItem, type PickSource, type Profile } from './pickerSources';
 import { ComboCompare } from './ComboCompare';
 import { ComboStepper } from './ComboStepper';
 import { FontCompare } from './FontCompare';
@@ -148,7 +148,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const passed = useMemo(() => all.filter(c => c.fromPeek || ((!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face))))), [all, viOnly, passSet]);
   const techniques = useMemo(() => (smart ? TECHNIQUES.filter((tq): tq is Exclude<Technique, 'other'> => tq !== 'other' && passed.some(c => techniqueOfItem(c) === tq)) : []), [smart, passed]);
   const matching = useMemo(() => (technique ? passed.filter(c => c.fromPeek || techniqueOfItem(c) === technique) : passed), [passed, technique]);
-  const cands = useMemo(() => (smart ? groupByTechnique(matching, showAll ? matching.length : SUGGEST_LIMIT) : matching), [smart, matching, showAll]);
+  const families = useMemo(() => (smart ? groupFamilies(matching) : matching), [smart, matching]);
+  const cands = useMemo(() => (smart ? groupByTechnique(families, showAll ? families.length : SUGGEST_LIMIT) : families), [smart, families, showAll]);
   const hiddenN = all.length - passed.length;
   // Danh sách đổi do lọc: giữ font đang chọn theo khoá nếu còn, không thì về đầu.
   useEffect(() => {
@@ -361,13 +362,13 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
               const head = tq && (i === 0 || cands[i - 1].fromPeek || techniqueOfItem(cands[i - 1]) !== tq);
               return (<Fragment key={`${c.face.hashHex}:${c.face.faceIndex}`}>
               {head && <li role="presentation" className="fa-tech-group" data-testid="tech-group">{t(tq === 'other' ? 'tech.other' : `style.${tq}`)}</li>}
-              <FontCard api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face)}
+              <FontCard api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face) || !!c.alts?.some(a => a.row.fullName === c.row.fullName && same(current?.key, a.face))}
                 pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} ticked={ticked.has(keyStr(c.face))} onTick={() => tickFace(c.face)} onHover={() => setIdx(i)} onPick={() => setIdx(i)} onPlace={() => { setIdx(i); void place(); }}
                 onPin={() => { setIdx(i); void togglePin(c); }} onAdd={() => { setIdx(i); void placeFace(c.face, c.row); }} />
               </Fragment>);
             })}
           </ul>
-          {smart && matching.length > SUGGEST_LIMIT && <button type="button" className="fa-tech-more" data-testid="tech-more" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{showAll ? t('tech.less') : t('tech.more', { n: matching.length })}</button>}
+          {smart && families.length > SUGGEST_LIMIT && <button type="button" className="fa-tech-more" data-testid="tech-more" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{showAll ? t('tech.less') : t('tech.more', { n: families.length })}</button>}
           <p className="fa-desk-keys">{t('pick.keys')}</p>
           </div>
         </section>

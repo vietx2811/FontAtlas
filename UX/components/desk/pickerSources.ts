@@ -8,7 +8,7 @@ export const SOURCES = ['pair', 'role', 'sim', 'pin', 'recent'] as const;
 export type PickSource = typeof SOURCES[number];
 export type PickItem = { face: FaceKeyDto; row: FaceRowDto; /** Câu "vì sao" đã dịch (≤ 1 dòng). */ summary: string; /** Mã lý do + cảnh báo thô (nhãn kỹ thuật, khớp/lệch). */ reasons?: WhyDto[]; fit?: FitDto | null; pinned?: boolean; fromPeek?: boolean;
   /** Backend báo font thiếu ký tự tiếng Việt (mã lý do `missing_vietnamese`). Hiện dấu "!" thay vì chữ. */ viMissing?: boolean;
-  /** Nguồn Ghép (G4): phong cách pair của dòng, mức hợp phong cách, cổng (safe/controlled/experimental). Chỉ nhãn, không số. */ styles?: string[]; styleFit?: FitDto; gate?: string };
+  /** Nguồn Ghép (G4): phong cách pair của dòng, mức hợp phong cách, cổng (safe/controlled/experimental). Chỉ nhãn, không số. */ styles?: string[]; styleFit?: FitDto; gate?: string; /** Font khác cùng họ (kể cả bản trùng tên khác hash) đã gom vào thẻ này. */ alts?: PickItem[] };
 export const PROFILES = ['body', 'caption', 'heading', 'display', 'quote', 'label', 'numerals'] as const;
 export type Profile = typeof PROFILES[number];
 
@@ -54,8 +54,33 @@ export async function loadSource(api: Api, src: PickSource, c: LoadCtx): Promise
   }
   const page = await api.deskSuggest({ source: src === 'role' ? 'fits_role' : src === 'sim' ? 'similar' : 'pinned', anchor: src === 'sim' ? c.current : src === 'role' ? c.anchor : null, // Role fit loại chính font ở vai đối diện (không tự ghép với chính nó)
      caseId: src === 'pin' ? c.caseId : null, targetRole: target, filter: null, projectVi: c.projectVi, limit: CLAMP, offset: 0 });
-  return page.items.map(i => ({ face: i.face, row: i.row, fit: i.fit, pinned: i.pinned, reasons: i.reasons, summary: summaryOf(i.reasons), viMissing: hasViMissing(i.reasons) }));
+  // Hợp vai có font neo: xin thêm lý do GHÉP (tương phản, cùng nguồn gốc, x-height…) để thẻ không chỉ nói về riêng font đó. Lỗi → giữ lý do hợp vai.
+  const aRef = src === 'role' && c.anchor && c.anchorRole ? knownRole(c.anchorRole) : null; const tRef = knownRole(c.role, c.profile);
+  const partners = aRef && tRef
+    ? await api.suggestPartners(c.anchor!, { anchorRole: aRef, targetRole: tRef, styles: [], projectVi: c.projectVi, limit: CLAMP, offset: 0, filter: null }).then(r => r.items, () => [])
+    : [];
+  const pairOf = new Map(partners.map(x => [`${x.face.hashHex}:${x.face.faceIndex}`, x]));
+  return page.items.map(i => {
+    const x = pairOf.get(`${i.face.hashHex}:${i.face.faceIndex}`);
+    const all = x ? pairingFirst([...x.reasons, ...x.warnings, ...i.reasons]) : i.reasons;
+    const reasons = all.filter((w, n) => all.findIndex(o => o.code === w.code) === n);
+    return { face: i.face, row: i.row, fit: i.fit, pinned: i.pinned, styles: x?.styles, reasons, summary: summaryOf(reasons), viMissing: hasViMissing(reasons) };
+  });
 }
+
+/** Mỗi họ một thẻ gợi ý: giữ font xếp hạng cao nhất, phần còn lại vào `alts`. */
+export function groupFamilies(items: readonly PickItem[]): PickItem[] {
+  const by = new Map<string, PickItem>();
+  for (const i of items) {
+    const k = i.row.family.trim().toLowerCase(), head = by.get(k);
+    if (head) head.alts!.push(i); else by.set(k, { ...i, alts: [] });
+  }
+  return [...by.values()];
+}
+
+/** Mã nói về QUAN HỆ giữa hai font (kỹ thuật ghép): đứng trước các mã hợp vai đơn lẻ. */
+const PAIRING = /^(serif_vs_sans|same_|display_vs_neutral|image_close|similar_|class_not_contrasting|xheight_mismatch|too_close|pair_clash)/;
+const pairingFirst = (ws: readonly WhyDto[]): WhyDto[] => [...ws.filter(w => PAIRING.test(w.code)), ...ws.filter(w => !PAIRING.test(w.code))];
 
 /** Giữ các font thuộc `classes` (OR). Lọc phía backend bằng query_faces({faceKeys, classes}) vì dòng không mang class. */
 export async function keepClasses(api: Api, items: readonly PickItem[], classes: readonly string[]): Promise<Set<string>> {

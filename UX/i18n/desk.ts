@@ -72,6 +72,7 @@ export const DESK_I18N = {
   'pick.unpin': 'Bỏ ghim',
   'pick.place': 'Đặt',
   'pick.inUse': 'Đang dùng',
+  'pick.sameFamily': 'Thêm {n} font cùng họ: {list}',
   'pick.needAnchor': 'Đặt một font vào vai {role} trước',
   'pick.profile.hint': 'Chọn hồ sơ vai để xem font hợp vai',
   'pick.profile.guess': 'Đoán: {profile} (đổi được)',

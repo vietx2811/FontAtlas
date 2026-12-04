@@ -65,7 +65,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
 
   const api: CaseApi = {
     async createCase(name, brief, settings) {
-      const n = cleanName(name ?? `Case ${cases.size + 1}`, 'Case');
+      const n = cleanName(name ?? `Pairing ${cases.size + 1}`, 'Case');
       const t = now();
       const c: Case = { id: ++seq, name: n.trim(), brief: brief ?? null, settings: settings ?? { vi: true, mode: null }, viewState: {}, samples: {}, createdAt: t, updatedAt: t, openedAt: t, deletedAt: null, faces: new Map(), combos: [] };
       cases.set(c.id, c);
@@ -243,7 +243,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
       let c: Case;
       if (p.caseId != null) c = live(p.caseId);
       else if (live0) c = live0;
-      else { c = cases.get((await api.createCase('Case 1', undefined, p.settings)).id)!; created = true; }
+      else { c = cases.get((await api.createCase('Pairing 1', undefined, p.settings)).id)!; created = true; }
       const before = { faces: new Map(c.faces), combos: c.combos.map(b => ({ ...b, slots: [...b.slots], roles: b.roles.map(r => ({ ...r })) })) };
       try {
         addFace(c, p.face, 'peek');

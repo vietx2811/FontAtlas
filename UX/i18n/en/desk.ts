@@ -176,6 +176,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'pick.unpin': 'Unpin',
   'pick.place': 'Place',
   'pick.inUse': 'In use',
+  'pick.sameFamily': '{n} more in this family: {list}',
   'pick.needAnchor': 'Place a font in {role} first',
   'pick.profile.hint': 'Pick a role profile to see fonts that fit',
   'pick.profile.guess': 'Guess: {profile} (you can change it)',

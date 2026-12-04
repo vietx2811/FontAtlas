@@ -345,7 +345,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-desk-sheet .fa-zones > li.fa-desk-roleadd { padding-left: 8px; }
 
 .fa-draft-basis { flex: 1 1 100%; margin: 0; color: var(--fg); }
-.fa-zone-why { margin: 2px 6px 0; font: 500 var(--text-2xs)/1.4 var(--font-ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+.fa-zone-why { margin: 2px 6px 0; font: 500 var(--text-2xs)/1.4 var(--font-ui); color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: help; }
 .fa-zone-why[data-fit="good"] { color: var(--foreground); }
 
 /* Compare: các Combo đặt cạnh nhau */
@@ -363,3 +363,8 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-cc-fonts li { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 2px 8px; }
 .fa-cc-facts { margin: 0; font-size: 12px; display: grid; gap: 4px; }
 .fa-cc-facts > div { display: flex; gap: 8px; } .fa-cc-facts dt { color: var(--muted); min-width: 64px; } .fa-cc-facts dd { margin: 0; }
+/* Lý do trên thẻ: đủ 2 dòng (đầy đủ ở tooltip); khay cao thêm cho vừa. */
+.fa-desk-body { grid-template-rows: minmax(0, 1fr) 320px; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; flex: none; line-height: 1.35; }
+.fa-tray ul.fa-desk-cands > li { gap: 1px; }
+.fa-desk-cand-more { position: absolute; right: 6px; bottom: 4px; font: 600 var(--text-2xs) var(--font-ui); color: var(--muted); }

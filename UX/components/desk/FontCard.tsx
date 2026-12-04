@@ -9,8 +9,16 @@ import { FaceTitle } from '../ui/FaceTitle';
 import { NoteMark } from '../ui/noteMark';
 import { Icon } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
-import type { PickItem, PickSource } from './pickerSources';
+import { whyText, type PickItem, type PickSource } from './pickerSources';
+import { techniqueOf } from './techniques';
 import { TechniqueMark } from './TechniqueMark';
+
+/** Tooltip lý do: kỹ thuật ghép (nếu có) rồi MỌI lý do, không cắt. */
+const whyFull = (c: PickItem): string => {
+  const tq = techniqueOf(c.reasons, c.styles?.[0]);
+  const all = [...new Set((c.reasons ?? []).map(whyText).filter(Boolean))];
+  return [tq === 'other' ? '' : t(`tech.${tq}.tip`), ...(all.length ? all : [c.summary])].filter(Boolean).join(' · ');
+};
 
 /** Thẻ font trong khay: chọn = thử, kéo = thả lên vai, ghim, đặt vào vai. Giữ nguyên test-id và hành vi của hàng ứng viên cũ. */
 export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, ticked, onTick, onHover, onPick, onPlace, onPin, onAdd }: {
@@ -40,7 +48,8 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
         </span>)}
       <FaceTitle api={api} face={c.row} className="fa-desk-cand-prev" data-testid="cand-preview">{sample || faceLabel(c.row)}</FaceTitle>
       {source !== 'pin' && source !== 'recent' && <TechniqueMark reasons={c.reasons ?? []} style={c.styles?.[0]} testId="cand-style" />}
-      {c.summary && <Tooltip label={c.summary}><span className="fa-desk-cand-why" data-testid="cand-why">{c.summary}</span></Tooltip>}
+      {c.summary && <Tooltip label={whyFull(c)}><span className="fa-desk-cand-why" data-testid="cand-why" tabIndex={0}>{c.summary}</span></Tooltip>}
+      {!!c.alts?.length && <Tooltip label={t('pick.sameFamily', { n: c.alts.length, list: c.alts.map(a => faceLabel(a.row)).join(', ') })}><span className="fa-desk-cand-more" data-testid="cand-more" tabIndex={0}>+{c.alts.length}</span></Tooltip>}
       <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
         <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}
           onClick={e => { e.stopPropagation(); onPin(); }} onDoubleClick={e => e.stopPropagation()}>{pinned ? '★' : '☆'}</button>

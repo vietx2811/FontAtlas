@@ -1133,6 +1133,18 @@
         await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth });
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-' + role + '-' + th); }
       }
+      // Bản nháp Smart Suggest thật: lý do dưới từng ô.
+      document.querySelector('[data-testid=desk-combo-suggest]')?.click();
+      const draftSave = await wait(() => document.querySelector('[data-testid=draft-save]:not([aria-disabled=true])'), 25000);
+      const whys = () => [...document.querySelectorAll('[data-testid=zone-why]')];
+      await wait(() => whys().length >= 2, 15000);
+      await fontsReady();
+      document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
+      await wait(() => !document.querySelector('.fa-toast'), 5000);
+      await log('studio-smart-draft', !!draftSave && whys().length >= 2, { whys: whys().map(w => w.textContent).slice(0, 4), cards: [...document.querySelectorAll('[data-testid=desk-cand] .fa-desk-cand-name')].map(x => x.textContent) });
+      for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-draft-' + th); }
+      document.querySelector('[data-testid=draft-discard]')?.click();
+      await wait(() => !document.querySelector('[data-testid=draft-bar]'), 8000);
       document.documentElement.dataset.theme = prevTheme;
       desk?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);

@@ -13,7 +13,7 @@ describe('mock Case/Combo api (mirrors backend user.db v6)', () => {
     const r2 = await api.addToCase(null, [a, b], 'pinned');
     expect(r2).toMatchObject({ caseId: r1.caseId, created: false, added: 1, alreadyIn: 1 });
     const c = await api.getCase(r1.caseId);
-    expect(c.name).toBe('Case 1');
+    expect(c.name).toBe('Pairing 1');
     expect(c.faces.map(f => f.origin)).toEqual(['added', 'pinned']);
     expect(c.faces.every(f => f.row)).toBe(true);
   });
