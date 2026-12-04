@@ -1,0 +1,3852 @@
+[
+  {
+    "id": "c01",
+    "kind": "calib",
+    "repeat_of": null,
+    "query": "Momo Trust Display",
+    "cand": "Zalando Sans Expanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 52,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3896048,
+      "cos": 0.37475547,
+      "shape": 0.32801878,
+      "feature": 0.5065592,
+      "finish": 0.03644376
+    }
+  },
+  {
+    "id": "c02",
+    "kind": "calib",
+    "repeat_of": null,
+    "query": "Alumni Sans SC",
+    "cand": "Encode Sans Semi Expanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 31,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3740103,
+      "cos": 0.34156576,
+      "shape": 0.33817577,
+      "feature": 0.38021144,
+      "finish": 0.25627476
+    }
+  },
+  {
+    "id": "c03",
+    "kind": "calib",
+    "repeat_of": null,
+    "query": "Mona Sans",
+    "cand": "Anek Latin",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 57,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.24792297,
+      "cos": 0.404028,
+      "shape": 0.2879734,
+      "feature": 0.7876832,
+      "finish": 0.09820084
+    }
+  },
+  {
+    "id": "c04",
+    "kind": "calib",
+    "repeat_of": null,
+    "query": "Momo Trust Display",
+    "cand": "Momo Trust Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.30614588,
+      "cos": 0.55971354,
+      "shape": 0.23734376,
+      "feature": 0.019166306,
+      "finish": 0.02695222
+    }
+  },
+  {
+    "id": "c05",
+    "kind": "calib",
+    "repeat_of": null,
+    "query": "Alumni Sans SC",
+    "cand": "Alumni Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.0,
+      "cos": 0.9999926,
+      "shape": 0.0000029563905,
+      "feature": 0.0,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "q091",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Momo Trust Display",
+    "cand": "Tilt Warp",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 10,
+      "details": 3,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.1159223,
+      "cos": 0.66883874,
+      "shape": 0.15564898,
+      "feature": 0.20811372,
+      "finish": 0.11473988
+    }
+  },
+  {
+    "id": "q089",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Momo Trust Display",
+    "cand": "Momo Trust Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.30614588,
+      "cos": 0.55971354,
+      "shape": 0.23734376,
+      "feature": 0.019166306,
+      "finish": 0.02695222
+    }
+  },
+  {
+    "id": "q090",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Momo Trust Display",
+    "cand": "Kripa",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.37028605,
+      "cos": 0.34907004,
+      "shape": 0.3344292,
+      "feature": 0.5193272,
+      "finish": 0.035472263
+    }
+  },
+  {
+    "id": "q092",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Momo Trust Display",
+    "cand": "Zalando Sans Expanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 52,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3896048,
+      "cos": 0.37475547,
+      "shape": 0.32801878,
+      "feature": 0.5065592,
+      "finish": 0.03644376
+    }
+  },
+  {
+    "id": "q034",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alumni Sans SC",
+    "cand": "Encode Sans Semi Expanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 31,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3740103,
+      "cos": 0.34156576,
+      "shape": 0.33817577,
+      "feature": 0.38021144,
+      "finish": 0.25627476
+    }
+  },
+  {
+    "id": "q032",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alumni Sans SC",
+    "cand": "Smooch Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 7,
+      "overall": 3,
+      "structure": 5
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.15051131,
+      "cos": 0.628366,
+      "shape": 0.17875588,
+      "feature": 0.5045523,
+      "finish": 0.045469604
+    }
+  },
+  {
+    "id": "q033",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alumni Sans SC",
+    "cand": "Alumni Sans Pinstripe",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 9,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.27232724,
+      "cos": 0.424378,
+      "shape": 0.28471425,
+      "feature": 0.06642671,
+      "finish": 0.0099128485
+    }
+  },
+  {
+    "id": "q031",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alumni Sans SC",
+    "cand": "Alumni Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.0,
+      "cos": 0.9999926,
+      "shape": 0.0000029563905,
+      "feature": 0.0,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "q111",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Mona Sans",
+    "cand": "Be Vietnam Pro",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 27,
+      "details": 3,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19207157,
+      "cos": 0.43151546,
+      "shape": 0.26580814,
+      "feature": 0.065545246,
+      "finish": 0.020871092
+    }
+  },
+  {
+    "id": "q109",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Mona Sans",
+    "cand": "Nata Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 9,
+      "overall": 7,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.17341426,
+      "cos": 0.6224034,
+      "shape": 0.1857215,
+      "feature": 0.51839346,
+      "finish": 0.044805426
+    }
+  },
+  {
+    "id": "q108",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Mona Sans",
+    "cand": "Kripa",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 6,
+      "overall": 4,
+      "structure": 9
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.16793303,
+      "cos": 0.7440169,
+      "shape": 0.13597985,
+      "feature": 0.5073635,
+      "finish": 0.008471254
+    }
+  },
+  {
+    "id": "q112",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Mona Sans",
+    "cand": "Anek Latin",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 57,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.24792297,
+      "cos": 0.404028,
+      "shape": 0.2879734,
+      "feature": 0.7876832,
+      "finish": 0.09820084
+    }
+  },
+  {
+    "id": "q110",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Mona Sans",
+    "cand": "Darker Grotesque",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 5,
+      "details": 1,
+      "overall": 1,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.25386903,
+      "cos": 0.58654094,
+      "shape": 0.21615742,
+      "feature": 0.038823258,
+      "finish": 0.016614936
+    }
+  },
+  {
+    "id": "q076",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Scoutie Sans",
+    "cand": "Anuphan",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 8,
+      "overall": 5,
+      "structure": 9
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19473305,
+      "cos": 0.54477453,
+      "shape": 0.2210368,
+      "feature": 0.1736138,
+      "finish": 0.035651382
+    }
+  },
+  {
+    "id": "q079",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Scoutie Sans",
+    "cand": "Baloo Tamma 2",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 41,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.19671538,
+      "cos": 0.37456003,
+      "shape": 0.28951907,
+      "feature": 0.5901437,
+      "finish": 0.19502708
+    }
+  },
+  {
+    "id": "q075",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Scoutie Sans",
+    "cand": "Cabin",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.24141172,
+      "cos": 0.62114877,
+      "shape": 0.19982284,
+      "feature": 0.34985483,
+      "finish": 0.10440004
+    }
+  },
+  {
+    "id": "q077",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Scoutie Sans",
+    "cand": "Bricolage Grotesque",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 3,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.13634942,
+      "cos": 0.5389225,
+      "shape": 0.21170089,
+      "feature": 0.017950146,
+      "finish": 0.014605265
+    }
+  },
+  {
+    "id": "q078",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Scoutie Sans",
+    "cand": "Hanken Grotesk",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 5,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.15077886,
+      "cos": 0.54248446,
+      "shape": 0.21316198,
+      "feature": 0.07800307,
+      "finish": 0.035351228
+    }
+  },
+  {
+    "id": "q122",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Braah One",
+    "cand": "REM",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 2,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.33930796,
+      "cos": 0.49993214,
+      "shape": 0.26788872,
+      "feature": 0.14715514,
+      "finish": 0.013866168
+    }
+  },
+  {
+    "id": "q123",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Braah One",
+    "cand": "Reddit Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 5,
+      "overall": 8,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.40815988,
+      "cos": 0.34343955,
+      "shape": 0.34425616,
+      "feature": 0.14492738,
+      "finish": 0.021426162
+    }
+  },
+  {
+    "id": "q124",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Braah One",
+    "cand": "Lalezar",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 40,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.1715968,
+      "cos": 0.44479853,
+      "shape": 0.25639993,
+      "feature": 0.037432093,
+      "finish": 0.005315359
+    }
+  },
+  {
+    "id": "q125",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Braah One",
+    "cand": "Overpass",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 33,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.36261332,
+      "cos": 0.27991164,
+      "shape": 0.36055803,
+      "feature": 0.1919055,
+      "finish": 0.032677677
+    }
+  },
+  {
+    "id": "q098",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Encode Sans Semi Expanded",
+    "cand": "Alexandria",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 56,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.30689526,
+      "cos": 0.4502105,
+      "shape": 0.28129485,
+      "feature": 0.25092068,
+      "finish": 0.04357006
+    }
+  },
+  {
+    "id": "q097",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Encode Sans Semi Expanded",
+    "cand": "Encode Sans Expanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.11477163,
+      "cos": 0.679613,
+      "shape": 0.15110913,
+      "feature": 0.04245288,
+      "finish": 0.00047473604
+    }
+  },
+  {
+    "id": "q096",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Encode Sans Semi Expanded",
+    "cand": "Encode Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.068749905,
+      "cos": 0.70814145,
+      "shape": 0.1304934,
+      "feature": 0.05474549,
+      "finish": 0.0005364054
+    }
+  },
+  {
+    "id": "q086",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Finlandica Text",
+    "cand": "Lunasima",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 17,
+      "details": 2,
+      "overall": 2,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.11191797,
+      "cos": 0.53085184,
+      "shape": 0.21004286,
+      "feature": 0.07413382,
+      "finish": 0.0047990377
+    }
+  },
+  {
+    "id": "q087",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Finlandica Text",
+    "cand": "Radio Canada",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 4,
+      "details": 1,
+      "overall": 3,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.20047222,
+      "cos": 0.49818486,
+      "shape": 0.2408205,
+      "feature": 0.026767256,
+      "finish": 0.0055596423
+    }
+  },
+  {
+    "id": "q085",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Finlandica Text",
+    "cand": "Encode Sans Expanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 12,
+      "details": 3,
+      "overall": 1,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.13598435,
+      "cos": 0.5686215,
+      "shape": 0.19974826,
+      "feature": 0.09530244,
+      "finish": 0.02163204
+    }
+  },
+  {
+    "id": "q084",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Finlandica Text",
+    "cand": "Zalando Sans SemiExpanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.22150059,
+      "cos": 0.63968873,
+      "shape": 0.18842462,
+      "feature": 0.4069513,
+      "finish": 0.055181306
+    }
+  },
+  {
+    "id": "q083",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Finlandica Text",
+    "cand": "Zalando Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.1910349,
+      "cos": 0.61973673,
+      "shape": 0.1903123,
+      "feature": 0.3633664,
+      "finish": 0.048110344
+    }
+  },
+  {
+    "id": "q088",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Finlandica Text",
+    "cand": "Akt",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 23,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3137059,
+      "cos": 0.4161959,
+      "shape": 0.29626283,
+      "feature": 0.36206082,
+      "finish": 0.029585112
+    }
+  },
+  {
+    "id": "q061",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alumni Sans",
+    "cand": "Smooch Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 7,
+      "overall": 3,
+      "structure": 5
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.15051131,
+      "cos": 0.628366,
+      "shape": 0.17875588,
+      "feature": 0.5045523,
+      "finish": 0.045469604
+    }
+  },
+  {
+    "id": "q062",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alumni Sans",
+    "cand": "Alumni Sans Pinstripe",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 9,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.27232724,
+      "cos": 0.424378,
+      "shape": 0.28471425,
+      "feature": 0.06642671,
+      "finish": 0.0099128485
+    }
+  },
+  {
+    "id": "q063",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alumni Sans",
+    "cand": "Sofia Sans Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 26,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.23161817,
+      "cos": 0.20476225,
+      "shape": 0.36441875,
+      "feature": 0.51171565,
+      "finish": 0.15717046
+    }
+  },
+  {
+    "id": "q060",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alumni Sans",
+    "cand": "Alumni Sans SC",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.0,
+      "cos": 0.9999926,
+      "shape": 0.0000029563905,
+      "feature": 0.0,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "q018",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "K2D",
+    "cand": "Barlow Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 48,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.20841913,
+      "cos": 0.37432775,
+      "shape": 0.29195273,
+      "feature": 0.1687539,
+      "finish": 0.22609006
+    }
+  },
+  {
+    "id": "q014",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "K2D",
+    "cand": "Momo Trust Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.21322241,
+      "cos": 0.527614,
+      "shape": 0.23159888,
+      "feature": 0.50947315,
+      "finish": 0.2275003
+    }
+  },
+  {
+    "id": "q017",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "K2D",
+    "cand": "Kodchasan",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 24,
+      "details": 1,
+      "overall": 4,
+      "structure": 10
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.3056949,
+      "cos": 0.45929062,
+      "shape": 0.27742273,
+      "feature": 0.0970021,
+      "finish": 0.07676596
+    }
+  },
+  {
+    "id": "q015",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "K2D",
+    "cand": "Geist",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 1,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19062814,
+      "cos": 0.53561056,
+      "shape": 0.2238814,
+      "feature": 0.086627275,
+      "finish": 0.22925651
+    }
+  },
+  {
+    "id": "q016",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "K2D",
+    "cand": "Bai Jamjuree",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 5,
+      "details": 3,
+      "overall": 2,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.18179995,
+      "cos": 0.50487375,
+      "shape": 0.2344105,
+      "feature": 0.07957803,
+      "finish": 0.22612885
+    }
+  },
+  {
+    "id": "q105",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alatsi",
+    "cand": "Fjalla One",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 45,
+      "details": 6,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.3123806,
+      "cos": 0.44460285,
+      "shape": 0.28463498,
+      "feature": 0.06317051,
+      "finish": 0.20278366
+    }
+  },
+  {
+    "id": "q107",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alatsi",
+    "cand": "Anuphan",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 36,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3253289,
+      "cos": 0.13151556,
+      "shape": 0.41245955,
+      "feature": 0.56020874,
+      "finish": 0.02928956
+    }
+  },
+  {
+    "id": "q106",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alatsi",
+    "cand": "Reddit Sans Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 3,
+      "details": 1,
+      "overall": 3,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2927473,
+      "cos": 0.3813173,
+      "shape": 0.30602255,
+      "feature": 0.0880537,
+      "finish": 0.013085952
+    }
+  },
+  {
+    "id": "q104",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alatsi",
+    "cand": "Cuprum",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 5,
+      "overall": 1,
+      "structure": 4
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2397222,
+      "cos": 0.49169075,
+      "shape": 0.25126815,
+      "feature": 0.2021707,
+      "finish": 0.06287562
+    }
+  },
+  {
+    "id": "q103",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Alatsi",
+    "cand": "Alata",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": 4,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.24644496,
+      "cos": 0.68161416,
+      "shape": 0.17664333,
+      "feature": 0.5043617,
+      "finish": 0.0001157764
+    }
+  },
+  {
+    "id": "q026",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fahkwang",
+    "cand": "Zalando Sans Expanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.16201574,
+      "cos": 0.391825,
+      "shape": 0.27567318,
+      "feature": 0.5010358,
+      "finish": 0.100179486
+    }
+  },
+  {
+    "id": "q030",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fahkwang",
+    "cand": "Akt",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 45,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.360694,
+      "cos": 0.24385425,
+      "shape": 0.37459707,
+      "feature": 0.5166094,
+      "finish": 0.12660357
+    }
+  },
+  {
+    "id": "q028",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fahkwang",
+    "cand": "Pathway Extreme",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 12,
+      "details": 1,
+      "overall": 1,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.3452195,
+      "cos": 0.44686434,
+      "shape": 0.29029816,
+      "feature": 0.06253091,
+      "finish": 0.0607947
+    }
+  },
+  {
+    "id": "q027",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fahkwang",
+    "cand": "Zalando Sans SemiExpanded",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": 8,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.17715892,
+      "cos": 0.5366222,
+      "shape": 0.2207829,
+      "feature": 0.5004789,
+      "finish": 0.10294099
+    }
+  },
+  {
+    "id": "q029",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fahkwang",
+    "cand": "Chivo",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 16,
+      "details": 2,
+      "overall": 2,
+      "structure": 5
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2942249,
+      "cos": 0.42796248,
+      "shape": 0.28765997,
+      "feature": 0.11438585,
+      "finish": 0.050484557
+    }
+  },
+  {
+    "id": "q044",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Barlow Semi Condensed",
+    "cand": "Manrope",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 1,
+      "overall": 1,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2230064,
+      "cos": 0.6156664,
+      "shape": 0.19833472,
+      "feature": 0.021498673,
+      "finish": 0.021445364
+    }
+  },
+  {
+    "id": "q043",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Barlow Semi Condensed",
+    "cand": "Encode Sans Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.29142523,
+      "cos": 0.68822044,
+      "shape": 0.18299687,
+      "feature": 0.42545053,
+      "finish": 0.10819341
+    }
+  },
+  {
+    "id": "q046",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Barlow Semi Condensed",
+    "cand": "Kripa",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 52,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.28190058,
+      "cos": 0.33228672,
+      "shape": 0.32346544,
+      "feature": 0.033402465,
+      "finish": 0.029410094
+    }
+  },
+  {
+    "id": "q045",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Barlow Semi Condensed",
+    "cand": "Barlow",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 4,
+      "details": 2,
+      "overall": 2,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.0851009,
+      "cos": 0.533337,
+      "shape": 0.20368539,
+      "feature": 0.054913446,
+      "finish": 0.0089382725
+    }
+  },
+  {
+    "id": "q069",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sarabun",
+    "cand": "REM",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 8,
+      "details": 3,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2146565,
+      "cos": 0.6511777,
+      "shape": 0.18246022,
+      "feature": 0.11180817,
+      "finish": 0.07347018
+    }
+  },
+  {
+    "id": "q070",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sarabun",
+    "cand": "Darker Grotesque",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 55,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.30599013,
+      "cos": 0.42106566,
+      "shape": 0.29277176,
+      "feature": 0.5895043,
+      "finish": 0.04211122
+    }
+  },
+  {
+    "id": "q067",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sarabun",
+    "cand": "Wix Madefor Text",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23198062,
+      "cos": 0.7216528,
+      "shape": 0.15773499,
+      "feature": 0.045216408,
+      "finish": 0.014037933
+    }
+  },
+  {
+    "id": "q068",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sarabun",
+    "cand": "Roboto Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": 6,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23917341,
+      "cos": 0.7059264,
+      "shape": 0.1654641,
+      "feature": 0.23248187,
+      "finish": 0.06165953
+    }
+  },
+  {
+    "id": "q139",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sigmar One",
+    "cand": "Ysabeau SC",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.53190917,
+      "cos": 0.27832502,
+      "shape": 0.39505184,
+      "feature": 0.07794228,
+      "finish": 0.40805876
+    }
+  },
+  {
+    "id": "q140",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sigmar One",
+    "cand": "Shojumaru",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 20,
+      "details": 1,
+      "overall": 1,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.16745211,
+      "cos": 0.32270065,
+      "shape": 0.3044102,
+      "feature": 0.07794228,
+      "finish": 0.07457594
+    }
+  },
+  {
+    "id": "q142",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sigmar One",
+    "cand": "Geist",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 51,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.5047178,
+      "cos": 0.028509034,
+      "shape": 0.48953995,
+      "feature": 0.7014509,
+      "finish": 0.30094093
+    }
+  },
+  {
+    "id": "q141",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sigmar One",
+    "cand": "Ga Maamli",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 34,
+      "details": 4,
+      "overall": 2,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.4821557,
+      "cos": 0.41783872,
+      "shape": 0.32929567,
+      "feature": 0.040414516,
+      "finish": 0.118586674
+    }
+  },
+  {
+    "id": "q138",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Sigmar One",
+    "cand": "Saira Stencil",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.5535869,
+      "cos": 0.1352503,
+      "shape": 0.45661724,
+      "feature": 0.5808327,
+      "finish": 0.30099496
+    }
+  },
+  {
+    "id": "q121",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Be Vietnam Pro",
+    "cand": "Familjen Grotesk",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 52,
+      "details": 3,
+      "overall": 5,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.30720282,
+      "cos": 0.5129082,
+      "shape": 0.2562773,
+      "feature": 0.01407803,
+      "finish": 0.026770761
+    }
+  },
+  {
+    "id": "q118",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Be Vietnam Pro",
+    "cand": "Plus Jakarta Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.18856563,
+      "cos": 0.60097545,
+      "shape": 0.19732295,
+      "feature": 0.5148053,
+      "finish": 0.01253943
+    }
+  },
+  {
+    "id": "q119",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Be Vietnam Pro",
+    "cand": "Momo Trust Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 23,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.08228512,
+      "cos": 0.49872512,
+      "shape": 0.21696697,
+      "feature": 0.021712804,
+      "finish": 0.020973371
+    }
+  },
+  {
+    "id": "q120",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Be Vietnam Pro",
+    "cand": "Lexend Exa",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 11,
+      "details": 5,
+      "overall": 2,
+      "structure": 4
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23989037,
+      "cos": 0.57816994,
+      "shape": 0.2167101,
+      "feature": 0.10683104,
+      "finish": 0.019280063
+    }
+  },
+  {
+    "id": "q117",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Be Vietnam Pro",
+    "cand": "Geist",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19856566,
+      "cos": 0.6950633,
+      "shape": 0.16168782,
+      "feature": 0.50045466,
+      "finish": 0.008821161
+    }
+  },
+  {
+    "id": "q048",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Exa",
+    "cand": "Lexend Mega",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.04858039,
+      "cos": 0.8004121,
+      "shape": 0.08955123,
+      "feature": 0.030326448,
+      "finish": 0.010509373
+    }
+  },
+  {
+    "id": "q049",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Exa",
+    "cand": "Montserrat Alternates",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 28,
+      "details": 10,
+      "overall": 8,
+      "structure": 9
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3129667,
+      "cos": 0.47956902,
+      "shape": 0.27076572,
+      "feature": 0.08725144,
+      "finish": 0.017573772
+    }
+  },
+  {
+    "id": "q047",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Exa",
+    "cand": "Lexend Giga",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.03760052,
+      "cos": 0.90054005,
+      "shape": 0.047304086,
+      "feature": 0.018197864,
+      "finish": 0.011032864
+    }
+  },
+  {
+    "id": "q037",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Arsenal",
+    "cand": "Fira Sans Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 3,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19225125,
+      "cos": 0.5797082,
+      "shape": 0.20656696,
+      "feature": 0.081580885,
+      "finish": 0.0060125296
+    }
+  },
+  {
+    "id": "q036",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Arsenal",
+    "cand": "Encode Sans Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.25276268,
+      "cos": 0.6217986,
+      "shape": 0.2018331,
+      "feature": 0.50578153,
+      "finish": 0.015439751
+    }
+  },
+  {
+    "id": "q038",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Arsenal",
+    "cand": "Marmelad",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 46,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.28035784,
+      "cos": 0.38912797,
+      "shape": 0.30042037,
+      "feature": 0.26054552,
+      "finish": 0.26064637
+    }
+  },
+  {
+    "id": "q035",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Arsenal",
+    "cand": "Arsenal SC",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.00044229717,
+      "cos": 0.9981642,
+      "shape": 0.0008227886,
+      "feature": 0.0012808093,
+      "finish": 0.0008436571
+    }
+  },
+  {
+    "id": "q042",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Inclusive Sans",
+    "cand": "Lexend",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 24,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.22507998,
+      "cos": 0.28491092,
+      "shape": 0.33105162,
+      "feature": 0.015167081,
+      "finish": 0.0027373102
+    }
+  },
+  {
+    "id": "q039",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Inclusive Sans",
+    "cand": "Momo Trust Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.18841307,
+      "cos": 0.6542128,
+      "shape": 0.1759975,
+      "feature": 0.161814,
+      "finish": 0.034929868
+    }
+  },
+  {
+    "id": "q040",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Inclusive Sans",
+    "cand": "Bai Jamjuree",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19093503,
+      "cos": 0.5399162,
+      "shape": 0.22222051,
+      "feature": 0.51512766,
+      "finish": 0.05118696
+    }
+  },
+  {
+    "id": "q041",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Inclusive Sans",
+    "cand": "Afacad Flux",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 18,
+      "details": 3,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.18139274,
+      "cos": 0.43250325,
+      "shape": 0.26327726,
+      "feature": 0.110070616,
+      "finish": 0.019979112
+    }
+  },
+  {
+    "id": "q050",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "GFS Neohellenic",
+    "cand": "SUSE",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": 9,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.1856339,
+      "cos": 0.5731906,
+      "shape": 0.20785053,
+      "feature": 0.5109586,
+      "finish": 0.16182332
+    }
+  },
+  {
+    "id": "q052",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "GFS Neohellenic",
+    "cand": "Finlandica Headline",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 7,
+      "details": 1,
+      "overall": 1,
+      "structure": 4
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.3800182,
+      "cos": 0.5012713,
+      "shape": 0.2754951,
+      "feature": 0.055105697,
+      "finish": 0.15952241
+    }
+  },
+  {
+    "id": "q051",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "GFS Neohellenic",
+    "cand": "Alata",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.3015652,
+      "cos": 0.5424741,
+      "shape": 0.2433234,
+      "feature": 0.51394546,
+      "finish": 0.16294049
+    }
+  },
+  {
+    "id": "q053",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "GFS Neohellenic",
+    "cand": "Nunito Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 5,
+      "details": 2,
+      "overall": 2,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.16814472,
+      "cos": 0.448798,
+      "shape": 0.25410974,
+      "feature": 0.12518941,
+      "finish": 0.1630534
+    }
+  },
+  {
+    "id": "q054",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "GFS Neohellenic",
+    "cand": "Libre Franklin",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 50,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3189611,
+      "cos": 0.18606627,
+      "shape": 0.38936573,
+      "feature": 0.58653224,
+      "finish": 0.29706243
+    }
+  },
+  {
+    "id": "q152",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Reddit Mono",
+    "cand": "Victor Mono",
+    "query_category": "MONOSPACE",
+    "ranks": {
+      "current": 2,
+      "details": 1,
+      "overall": 1,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.26227674,
+      "cos": 0.71005565,
+      "shape": 0.16843309,
+      "feature": 0.05106938,
+      "finish": 0.25911322
+    }
+  },
+  {
+    "id": "q151",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Reddit Mono",
+    "cand": "Roboto Mono",
+    "query_category": "MONOSPACE",
+    "ranks": {
+      "current": 1,
+      "details": 10,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.1175581,
+      "cos": 0.82272583,
+      "shape": 0.09442129,
+      "feature": 0.27314,
+      "finish": 0.37165317
+    }
+  },
+  {
+    "id": "q153",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Reddit Mono",
+    "cand": "Sometype Mono",
+    "query_category": "MONOSPACE",
+    "ranks": {
+      "current": 44,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.23128873,
+      "cos": 0.30388588,
+      "shape": 0.3247034,
+      "feature": 0.051541686,
+      "finish": 0.2675951
+    }
+  },
+  {
+    "id": "q154",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Allura",
+    "cand": "Ephesis",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.24917017,
+      "cos": 0.6568413,
+      "shape": 0.18709752,
+      "feature": 0.70718557,
+      "finish": 0.09849726
+    }
+  },
+  {
+    "id": "q158",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Allura",
+    "cand": "Grey Qo",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 30,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.35446754,
+      "cos": 0.47221464,
+      "shape": 0.28200766,
+      "feature": 0.5002686,
+      "finish": 0.24763662
+    }
+  },
+  {
+    "id": "q156",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Allura",
+    "cand": "Beau Rivage",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 14,
+      "details": 1,
+      "overall": 1,
+      "structure": 8
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.380594,
+      "cos": 0.5620915,
+      "shape": 0.2512822,
+      "feature": 0.046160262,
+      "finish": 0.2649103
+    }
+  },
+  {
+    "id": "q155",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Allura",
+    "cand": "Waterfall",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.32395697,
+      "cos": 0.69009376,
+      "shape": 0.18875389,
+      "feature": 0.70751935,
+      "finish": 0.3981259
+    }
+  },
+  {
+    "id": "q157",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Allura",
+    "cand": "Pinyon Script",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 12,
+      "details": 2,
+      "overall": 2,
+      "structure": 5
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2982342,
+      "cos": 0.5469744,
+      "shape": 0.24085706,
+      "feature": 0.027049579,
+      "finish": 0.4261367
+    }
+  },
+  {
+    "id": "q094",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Bricolage Grotesque",
+    "cand": "Public Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.22507833,
+      "cos": 0.5830707,
+      "shape": 0.21178739,
+      "feature": 0.0009362012,
+      "finish": 0.021705436
+    }
+  },
+  {
+    "id": "q095",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Bricolage Grotesque",
+    "cand": "Finlandica Text",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 44,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.16592778,
+      "cos": 0.3583685,
+      "shape": 0.28983814,
+      "feature": 0.6193652,
+      "finish": 0.07165119
+    }
+  },
+  {
+    "id": "q093",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Bricolage Grotesque",
+    "cand": "Work Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.15800111,
+      "cos": 0.70045066,
+      "shape": 0.15141995,
+      "feature": 0.048019554,
+      "finish": 0.0082337605
+    }
+  },
+  {
+    "id": "q162",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Arizonia",
+    "cand": "WindSong",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.15220737,
+      "cos": 0.5565567,
+      "shape": 0.2078188,
+      "feature": 0.70884234,
+      "finish": 0.2650533
+    }
+  },
+  {
+    "id": "q164",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Arizonia",
+    "cand": "Dancing Script",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 9,
+      "details": 1,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.25647843,
+      "cos": 0.4943189,
+      "shape": 0.2535681,
+      "feature": 0.020926258,
+      "finish": 0.17669904
+    }
+  },
+  {
+    "id": "q165",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Arizonia",
+    "cand": "Miss Fajardose",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 39,
+      "details": 2,
+      "overall": 8,
+      "structure": 4
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.24924062,
+      "cos": 0.35692495,
+      "shape": 0.30707812,
+      "feature": 0.013577388,
+      "finish": 0.15071355
+    }
+  },
+  {
+    "id": "q163",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Arizonia",
+    "cand": "Corinthia",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 2,
+      "details": 3,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.083358385,
+      "cos": 0.5417481,
+      "shape": 0.19997244,
+      "feature": 0.12519017,
+      "finish": 0.22596367
+    }
+  },
+  {
+    "id": "q114",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lalezar",
+    "cand": "Madhuban",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.35838196,
+      "cos": 0.42625973,
+      "shape": 0.3011725,
+      "feature": 0.5929687,
+      "finish": 0.005003411
+    }
+  },
+  {
+    "id": "q113",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lalezar",
+    "cand": "Baloo Paaji 2",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 9,
+      "overall": 7,
+      "structure": 10
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.35720444,
+      "cos": 0.34166348,
+      "shape": 0.33477548,
+      "feature": 0.1097151,
+      "finish": 0.1696418
+    }
+  },
+  {
+    "id": "q115",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lalezar",
+    "cand": "Braah One",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 11,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.1715968,
+      "cos": 0.4447985,
+      "shape": 0.2564,
+      "feature": 0.037432093,
+      "finish": 0.005315359
+    }
+  },
+  {
+    "id": "q116",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lalezar",
+    "cand": "Saira Stencil One",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 60,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2827066,
+      "cos": 0.35048604,
+      "shape": 0.3163469,
+      "feature": 0.02427329,
+      "finish": 0.0044332324
+    }
+  },
+  {
+    "id": "q131",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Moo Lah Lah",
+    "cand": "Rubik Broken Fax",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 48,
+      "details": 1,
+      "overall": 1,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.40095326,
+      "cos": 0.23168357,
+      "shape": 0.38751724,
+      "feature": 0.002345903,
+      "finish": 0.2896658
+    }
+  },
+  {
+    "id": "q129",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Moo Lah Lah",
+    "cand": "Danfo",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": 10
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.29630864,
+      "cos": 0.3982741,
+      "shape": 0.2999521,
+      "feature": 0.57735854,
+      "finish": 0.46289015
+    }
+  },
+  {
+    "id": "q133",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Moo Lah Lah",
+    "cand": "Bitcount Grid Single",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 44,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.49624974,
+      "cos": -0.039773952,
+      "shape": 0.51515955,
+      "feature": 0.6362892,
+      "finish": 0.7140301
+    }
+  },
+  {
+    "id": "q132",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Moo Lah Lah",
+    "cand": "Bungee Inline",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": null,
+      "details": 2,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.26027626,
+      "cos": 0.15022145,
+      "shape": 0.39196667,
+      "feature": 0.0021905033,
+      "finish": 0.2830489
+    }
+  },
+  {
+    "id": "q130",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Moo Lah Lah",
+    "cand": "Barriecito",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2917576,
+      "cos": 0.34084204,
+      "shape": 0.32201472,
+      "feature": 0.58747995,
+      "finish": 0.2696043
+    }
+  },
+  {
+    "id": "q057",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Niramit",
+    "cand": "Josefin Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 28,
+      "details": 1,
+      "overall": 1,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23975194,
+      "cos": 0.46128422,
+      "shape": 0.2634367,
+      "feature": 0.068729304,
+      "finish": 0.0045570456
+    }
+  },
+  {
+    "id": "q055",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Niramit",
+    "cand": "Be Vietnam Pro",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 6,
+      "overall": 5,
+      "structure": 8
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23243344,
+      "cos": 0.668907,
+      "shape": 0.1789239,
+      "feature": 0.37516457,
+      "finish": 0.0342242
+    }
+  },
+  {
+    "id": "q058",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Niramit",
+    "cand": "Mulish",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 5,
+      "details": 3,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.25706267,
+      "cos": 0.47348252,
+      "shape": 0.26201954,
+      "feature": 0.0838255,
+      "finish": 0.010242605
+    }
+  },
+  {
+    "id": "q059",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Niramit",
+    "cand": "Metrophobic",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 53,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.23056775,
+      "cos": 0.4131996,
+      "shape": 0.2808337,
+      "feature": 0.5833577,
+      "finish": 0.09676929
+    }
+  },
+  {
+    "id": "q056",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Niramit",
+    "cand": "Momo Trust Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 9,
+      "overall": 7,
+      "structure": 9
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19329733,
+      "cos": 0.6077541,
+      "shape": 0.19555783,
+      "feature": 0.38916656,
+      "finish": 0.05493905
+    }
+  },
+  {
+    "id": "q006",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Asap Condensed",
+    "cand": "Merriweather Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 4,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.20379692,
+      "cos": 0.628403,
+      "shape": 0.18939818,
+      "feature": 0.09847273,
+      "finish": 0.15528342
+    }
+  },
+  {
+    "id": "q008",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Asap Condensed",
+    "cand": "Chivo",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 54,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.2662799,
+      "cos": 0.3712883,
+      "shape": 0.30474067,
+      "feature": 0.58451027,
+      "finish": 0.1996783
+    }
+  },
+  {
+    "id": "q007",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Asap Condensed",
+    "cand": "Yanone Kaffeesatz",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 6,
+      "details": 1,
+      "overall": 1,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.16371818,
+      "cos": 0.50882953,
+      "shape": 0.22921182,
+      "feature": 0.026890328,
+      "finish": 0.021738334
+    }
+  },
+  {
+    "id": "q005",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Asap Condensed",
+    "cand": "Varta",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 7,
+      "overall": 5,
+      "structure": 9
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.24917905,
+      "cos": 0.546503,
+      "shape": 0.23123461,
+      "feature": 0.118668675,
+      "finish": 0.15881257
+    }
+  },
+  {
+    "id": "q102",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Libertinus Sans",
+    "cand": "Old Standard TT",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 39,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.20609625,
+      "cos": 0.40939122,
+      "shape": 0.27746275,
+      "feature": 0.37438262,
+      "finish": 0.21273367
+    }
+  },
+  {
+    "id": "q100",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Libertinus Sans",
+    "cand": "Lora",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": 8,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2489296,
+      "cos": 0.6756787,
+      "shape": 0.17951447,
+      "feature": 0.2324356,
+      "finish": 0.24384022
+    }
+  },
+  {
+    "id": "q101",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Libertinus Sans",
+    "cand": "GFS Didot",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 5,
+      "details": 1,
+      "overall": 2,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19950318,
+      "cos": 0.5858997,
+      "shape": 0.20554075,
+      "feature": 0.05754926,
+      "finish": 0.15891013
+    }
+  },
+  {
+    "id": "q099",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Libertinus Sans",
+    "cand": "Crimson Pro",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 2,
+      "overall": 1,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19460501,
+      "cos": 0.643391,
+      "shape": 0.1815646,
+      "feature": 0.1309984,
+      "finish": 0.12722556
+    }
+  },
+  {
+    "id": "q023",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Inconsolata",
+    "cand": "Lilex",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 3,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.2047215,
+      "cos": 0.76923764,
+      "shape": 0.13324924,
+      "feature": 0.12501267,
+      "finish": 0.022732314
+    }
+  },
+  {
+    "id": "q024",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Inconsolata",
+    "cand": "SUSE Mono",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 4,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.17768686,
+      "cos": 0.75316155,
+      "shape": 0.13427275,
+      "feature": 0.04553471,
+      "finish": 0.035640772
+    }
+  },
+  {
+    "id": "q022",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Inconsolata",
+    "cand": "Source Code Pro",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 4,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.14258395,
+      "cos": 0.7910312,
+      "shape": 0.11210431,
+      "feature": 0.03836044,
+      "finish": 0.36193058
+    }
+  },
+  {
+    "id": "q025",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Inconsolata",
+    "cand": "Familjen Grotesk",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 46,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.36002022,
+      "cos": 0.3540934,
+      "shape": 0.33036667,
+      "feature": 0.7805808,
+      "finish": 0.35803613
+    }
+  },
+  {
+    "id": "q012",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Madhuban",
+    "cand": "Bricolage Grotesque",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 16,
+      "details": 3,
+      "overall": 2,
+      "structure": 4
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.25983572,
+      "cos": 0.47922444,
+      "shape": 0.26027736,
+      "feature": 0.056266077,
+      "finish": 0.098768085
+    }
+  },
+  {
+    "id": "q013",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Madhuban",
+    "cand": "Reddit Sans Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 52,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.37690562,
+      "cos": 0.43401787,
+      "shape": 0.30177397,
+      "feature": 0.6474325,
+      "finish": 0.037270095
+    }
+  },
+  {
+    "id": "q010",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Madhuban",
+    "cand": "Work Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 3,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.25664565,
+      "cos": 0.45725563,
+      "shape": 0.2684269,
+      "feature": 0.039191686,
+      "finish": 0.09101957
+    }
+  },
+  {
+    "id": "q009",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Madhuban",
+    "cand": "Baloo Chettan 2",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.26838645,
+      "cos": 0.52439904,
+      "shape": 0.24391767,
+      "feature": 0.5717073,
+      "finish": 0.17005622
+    }
+  },
+  {
+    "id": "q011",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Madhuban",
+    "cand": "Hanken Grotesk",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 14,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.15038513,
+      "cos": 0.41712743,
+      "shape": 0.26322606,
+      "feature": 0.036382966,
+      "finish": 0.07901666
+    }
+  },
+  {
+    "id": "q020",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Tera",
+    "cand": "Lexend Peta",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.0069574676,
+      "cos": 0.8956485,
+      "shape": 0.0431321,
+      "feature": 0.016619088,
+      "finish": 0.004084738
+    }
+  },
+  {
+    "id": "q019",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Tera",
+    "cand": "Lexend Zetta",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.013188491,
+      "cos": 0.9001824,
+      "shape": 0.04256473,
+      "feature": 0.027246125,
+      "finish": 0.0023235274
+    }
+  },
+  {
+    "id": "q021",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Tera",
+    "cand": "Reddit Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 59,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.334679,
+      "cos": 0.30594325,
+      "shape": 0.3445585,
+      "feature": 0.5924732,
+      "finish": 0.031976253
+    }
+  },
+  {
+    "id": "q159",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fraunces",
+    "cand": "Brygada 1918",
+    "query_category": "SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.1412279,
+      "cos": 0.81846994,
+      "shape": 0.1008576,
+      "feature": 0.16692522,
+      "finish": 0.069987975
+    }
+  },
+  {
+    "id": "q160",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fraunces",
+    "cand": "Petrona",
+    "query_category": "SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 3,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.12541859,
+      "cos": 0.70601004,
+      "shape": 0.1426797,
+      "feature": 0.2030031,
+      "finish": 0.03421927
+    }
+  },
+  {
+    "id": "r03",
+    "kind": "repeat",
+    "repeat_of": "q068",
+    "query": "Sarabun",
+    "cand": "Roboto Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": 6,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23917341,
+      "cos": 0.7059264,
+      "shape": 0.1654641,
+      "feature": 0.23248187,
+      "finish": 0.06165953
+    }
+  },
+  {
+    "id": "q161",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fraunces",
+    "cand": "Lexend Exa",
+    "query_category": "SERIF",
+    "ranks": {
+      "current": 57,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.3802411,
+      "cos": 0.36521375,
+      "shape": 0.32996273,
+      "feature": 0.7092501,
+      "finish": 0.31696913
+    }
+  },
+  {
+    "id": "r01",
+    "kind": "repeat",
+    "repeat_of": "q062",
+    "query": "Alumni Sans",
+    "cand": "Alumni Sans Pinstripe",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 9,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.27232724,
+      "cos": 0.424378,
+      "shape": 0.28471425,
+      "feature": 0.06642671,
+      "finish": 0.0099128485
+    }
+  },
+  {
+    "id": "q149",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "David Libre",
+    "cand": "Aleo",
+    "query_category": "SERIF",
+    "ranks": {
+      "current": 5,
+      "details": 2,
+      "overall": 2,
+      "structure": 3
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.22331089,
+      "cos": 0.66294926,
+      "shape": 0.17948247,
+      "feature": 0.063759565,
+      "finish": 0.021092815
+    }
+  },
+  {
+    "id": "r02",
+    "kind": "repeat",
+    "repeat_of": "q121",
+    "query": "Be Vietnam Pro",
+    "cand": "Familjen Grotesk",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 52,
+      "details": 3,
+      "overall": 5,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.30720282,
+      "cos": 0.5129082,
+      "shape": 0.2562773,
+      "feature": 0.01407803,
+      "finish": 0.026770761
+    }
+  },
+  {
+    "id": "q146",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "David Libre",
+    "cand": "Yrsa",
+    "query_category": "SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 5,
+      "overall": 3,
+      "structure": 6
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23688388,
+      "cos": 0.70684814,
+      "shape": 0.16463752,
+      "feature": 0.11093868,
+      "finish": 0.087707244
+    }
+  },
+  {
+    "id": "q148",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "David Libre",
+    "cand": "Newsreader",
+    "query_category": "SERIF",
+    "ranks": {
+      "current": 4,
+      "details": 1,
+      "overall": 1,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.20824191,
+      "cos": 0.6912451,
+      "shape": 0.16515034,
+      "feature": 0.07782023,
+      "finish": 0.017329212
+    }
+  },
+  {
+    "id": "q147",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "David Libre",
+    "cand": "Rasa",
+    "query_category": "SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 6,
+      "overall": 4,
+      "structure": 7
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23688388,
+      "cos": 0.70684814,
+      "shape": 0.16463752,
+      "feature": 0.11093868,
+      "finish": 0.087707244
+    }
+  },
+  {
+    "id": "q150",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "David Libre",
+    "cand": "Prata",
+    "query_category": "SERIF",
+    "ranks": {
+      "current": 50,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.2921493,
+      "cos": 0.37199113,
+      "shape": 0.3096334,
+      "feature": 0.27264327,
+      "finish": 0.22666751
+    }
+  },
+  {
+    "id": "q002",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fira Sans",
+    "cand": "Open Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 5,
+      "overall": 5,
+      "structure": 5
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.20514022,
+      "cos": 0.5823473,
+      "shape": 0.20808913,
+      "feature": 0.09782924,
+      "finish": 0.009081541
+    }
+  },
+  {
+    "id": "q001",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fira Sans",
+    "cand": "Fira Sans Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.08054071,
+      "cos": 0.7582642,
+      "shape": 0.11280247,
+      "feature": 0.01536294,
+      "finish": 0.0063325143
+    }
+  },
+  {
+    "id": "q003",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fira Sans",
+    "cand": "Merriweather Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 3,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.14662166,
+      "cos": 0.62173784,
+      "shape": 0.1806292,
+      "feature": 0.072256505,
+      "finish": 0.009080877
+    }
+  },
+  {
+    "id": "q004",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Fira Sans",
+    "cand": "Fira Sans Extra Condensed",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 40,
+      "details": 6,
+      "overall": 6,
+      "structure": 4
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.11919127,
+      "cos": 0.37626955,
+      "shape": 0.27333042,
+      "feature": 0.028501077,
+      "finish": 0.005575966
+    }
+  },
+  {
+    "id": "q073",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lunasima",
+    "cand": "Finlandica Text",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 11,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.11191797,
+      "cos": 0.53085184,
+      "shape": 0.21004286,
+      "feature": 0.07413382,
+      "finish": 0.0047990377
+    }
+  },
+  {
+    "id": "q074",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lunasima",
+    "cand": "Space Grotesk",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 50,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.24793398,
+      "cos": 0.45360905,
+      "shape": 0.26814318,
+      "feature": 0.46185654,
+      "finish": 0.090121
+    }
+  },
+  {
+    "id": "q072",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lunasima",
+    "cand": "Arimo",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": 8,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.23931262,
+      "cos": 0.6776216,
+      "shape": 0.17681387,
+      "feature": 0.3025457,
+      "finish": 0.059262034
+    }
+  },
+  {
+    "id": "q071",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lunasima",
+    "cand": "Radio Canada",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.15738955,
+      "cos": 0.72989714,
+      "shape": 0.13951905,
+      "feature": 0.093393914,
+      "finish": 0.010356869
+    }
+  },
+  {
+    "id": "q145",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Baloo Bhaina 2",
+    "cand": "Lunasima",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 59,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.22112206,
+      "cos": 0.31337875,
+      "shape": 0.31887293,
+      "feature": 0.09931228,
+      "finish": 0.16939409
+    }
+  },
+  {
+    "id": "q143",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Baloo Bhaina 2",
+    "cand": "Baloo Paaji 2",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.0,
+      "cos": 0.799493,
+      "shape": 0.080202796,
+      "feature": 0.0,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "q144",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Baloo Bhaina 2",
+    "cand": "Baloo Bhaijaan 2",
+    "query_category": "DISPLAY",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.0,
+      "cos": 0.75784636,
+      "shape": 0.09686146,
+      "feature": 0.0,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "q080",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Zetta",
+    "cand": "Lexend Tera",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.013188491,
+      "cos": 0.90018237,
+      "shape": 0.042564753,
+      "feature": 0.027246125,
+      "finish": 0.0023235274
+    }
+  },
+  {
+    "id": "q082",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Zetta",
+    "cand": "Radio Canada",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 58,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.29525113,
+      "cos": 0.20548731,
+      "shape": 0.3768553,
+      "feature": 0.65085036,
+      "finish": 0.03202004
+    }
+  },
+  {
+    "id": "q081",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Zetta",
+    "cand": "Lexend Peta",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.020137165,
+      "cos": 0.78516674,
+      "shape": 0.08996074,
+      "feature": 0.04321092,
+      "finish": 0.0017613204
+    }
+  },
+  {
+    "id": "q135",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Cousine",
+    "cand": "Trispace",
+    "query_category": "MONOSPACE",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 1,
+      "structure": 4
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.24376675,
+      "cos": 0.7017349,
+      "shape": 0.1680594,
+      "feature": 0.09504658,
+      "finish": 0.023029108
+    }
+  },
+  {
+    "id": "q134",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Cousine",
+    "cand": "Overpass Mono",
+    "query_category": "MONOSPACE",
+    "ranks": {
+      "current": 1,
+      "details": 6,
+      "overall": 5,
+      "structure": 6
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.20827925,
+      "cos": 0.66749895,
+      "shape": 0.17465627,
+      "feature": 0.19190073,
+      "finish": 0.04072162
+    }
+  },
+  {
+    "id": "q136",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Cousine",
+    "cand": "JetBrains Mono",
+    "query_category": "MONOSPACE",
+    "ranks": {
+      "current": 5,
+      "details": 1,
+      "overall": 2,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.17853199,
+      "cos": 0.6183654,
+      "shape": 0.18836024,
+      "feature": 0.02833182,
+      "finish": 0.06845265
+    }
+  },
+  {
+    "id": "q137",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Cousine",
+    "cand": "League Spartan",
+    "query_category": "MONOSPACE",
+    "ranks": {
+      "current": 24,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.4566895,
+      "cos": 0.47048613,
+      "shape": 0.30314344,
+      "feature": 0.6109953,
+      "finish": 0.37381497
+    }
+  },
+  {
+    "id": "r04",
+    "kind": "repeat",
+    "repeat_of": "q117",
+    "query": "Be Vietnam Pro",
+    "cand": "Geist",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.19856566,
+      "cos": 0.6950633,
+      "shape": 0.16168782,
+      "feature": 0.50045466,
+      "finish": 0.008821161
+    }
+  },
+  {
+    "id": "q128",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Playwrite US Modern Guides",
+    "cand": "Playwrite CO Guides",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 42,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.18347576,
+      "cos": 0.50568354,
+      "shape": 0.23442174,
+      "feature": 0.045667574,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "q126",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Playwrite US Modern Guides",
+    "cand": "Playwrite DE Grund Guides",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.012749983,
+      "cos": 0.9452402,
+      "shape": 0.024453918,
+      "feature": 0.0012585394,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "q127",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Playwrite US Modern Guides",
+    "cand": "Playwrite NG Modern Guides",
+    "query_category": "HANDWRITING",
+    "ranks": {
+      "current": 2,
+      "details": 2,
+      "overall": 2,
+      "structure": 2
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.033967778,
+      "cos": 0.8852447,
+      "shape": 0.052695666,
+      "feature": 0.0124926185,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "q066",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Deca",
+    "cand": "Inclusive Sans",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 31,
+      "details": null,
+      "overall": null,
+      "structure": null
+    },
+    "control": true,
+    "parts": {
+      "shape_axes": 0.22507998,
+      "cos": 0.28491095,
+      "shape": 0.33105162,
+      "feature": 0.015167081,
+      "finish": 0.0027373102
+    }
+  },
+  {
+    "id": "q065",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Deca",
+    "cand": "Readex Pro",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 2,
+      "details": null,
+      "overall": 2,
+      "structure": 4
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.007140002,
+      "cos": 0.72681016,
+      "shape": 0.11070394,
+      "feature": 0.5,
+      "finish": 0.0
+    }
+  },
+  {
+    "id": "r05",
+    "kind": "repeat",
+    "repeat_of": "q035",
+    "query": "Arsenal",
+    "cand": "Arsenal SC",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.00044229717,
+      "cos": 0.9981642,
+      "shape": 0.0008227886,
+      "feature": 0.0012808093,
+      "finish": 0.0008436571
+    }
+  },
+  {
+    "id": "q064",
+    "kind": "main",
+    "repeat_of": null,
+    "query": "Lexend Deca",
+    "cand": "Lexend",
+    "query_category": "SANS_SERIF",
+    "ranks": {
+      "current": 1,
+      "details": 1,
+      "overall": 1,
+      "structure": 1
+    },
+    "control": false,
+    "parts": {
+      "shape_axes": 0.0,
+      "cos": 0.9991853,
+      "shape": 0.00032587053,
+      "feature": 0.0,
+      "finish": 0.0
+    }
+  }
+]
