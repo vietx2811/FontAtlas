@@ -92,3 +92,34 @@ fn figure_one_seven_and_m_legs_match_real_fonts() {
         println!("{file} dot {:?} {:?}", d.code, d.num);
     }
 }
+
+#[test]
+fn apexes_and_vietnamese_hat_on_real_fonts() {
+    for file in ["roboto.ttf", "open_sans.ttf"] {
+        let t = traits(file);
+        for id in ["apex_a", "apex_v", "apex_m", "apex_w"] {
+            let x = get(&t, id);
+            assert!(x.code.is_some() || x.reason == Some("low_confidence"), "{file} {x:?}");
+            println!("{file} {id} {:?} {:?}", x.code, x.num);
+        }
+        assert_eq!(get(&t, "apex_a").code, Some("flat"), "{file}");
+        let h = get(&t, "vi_hat_h_w_ratio").num.unwrap();
+        assert!((0.2..0.9).contains(&h), "{file} hat {h}");
+    }
+}
+
+#[test]
+fn display_and_script_faces_are_not_applicable_except_gsub_traits() {
+    use fontatlas_core::anatomy2::{measure_traits_for, shape_applicable};
+    use fontatlas_core::classify::Class;
+    assert!(!shape_applicable(Class::Script) && !shape_applicable(Class::Display) && !shape_applicable(Class::Handwriting));
+    assert!(shape_applicable(Class::Sans) && shape_applicable(Class::Uncertain));
+    let f = FontFile::open(&fixture("roboto.ttf")).unwrap();
+    let faces = f.faces().unwrap();
+    let t = measure_traits_for(faces[0].font(), Class::Script);
+    assert!(get(&t, "figures_optional").code.is_some());
+    for x in t.iter().filter(|x| x.id != "figures_optional") {
+        assert!(x.code.is_none() && x.num.is_none() && x.reason == Some("not_applicable"), "{x:?}");
+    }
+    assert_eq!(t.len(), measure_traits_for(faces[0].font(), Class::Sans).len());
+}

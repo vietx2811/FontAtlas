@@ -4,6 +4,7 @@ use kurbo::{BezPath, PathEl, Shape};
 use read_fonts::{FontRef, TableProvider};
 
 use crate::anatomy::standard_location;
+use crate::classify::Class;
 use crate::geom::{GlyphCtx, GlyphShape, hline, vline};
 use crate::metric::Quality;
 
@@ -31,6 +32,22 @@ pub fn measure_traits(font: &FontRef) -> Vec<TraitValue> {
     measure_traits_filtered(font, None)
 }
 
+/// Display / script / viết tay / blackletter / symbol: số đo hình dạng không có nghĩa (SPEC: `not_applicable`).
+pub fn shape_applicable(class: Class) -> bool {
+    !matches!(class, Class::Display | Class::Script | Class::Handwriting | Class::Blackletter | Class::Symbol)
+}
+
+/// Như `measure_traits`, có cổng theo phân loại. Đặc trưng đọc từ GSUB vẫn giữ.
+pub fn measure_traits_for(font: &FontRef, class: Class) -> Vec<TraitValue> {
+    let mut out = measure_traits(font);
+    if !shape_applicable(class) {
+        for t in out.iter_mut().filter(|t| t.id != "figures_optional") {
+            (t.code, t.num, t.reason) = (None, None, Some("not_applicable"));
+        }
+    }
+    out
+}
+
 pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>) -> Vec<TraitValue> {
     let mut ctx = GlyphCtx::new(font.clone(), standard_location(font));
     if let Some(f) = filter {
@@ -54,6 +71,11 @@ pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>)
         value("seven_bar", Quality::Estimated, seven_bar(&ctx)),
         value("m_legs", Quality::Estimated, m_legs(&ctx)),
         value("dot_shape", Quality::Estimated, dot_shape(&ctx)),
+        value("apex_a", Quality::Estimated, apex(&ctx, 'A', true)),
+        value("apex_m", Quality::Estimated, apex(&ctx, 'M', true)),
+        value("apex_v", Quality::Estimated, apex(&ctx, 'V', false)),
+        value("apex_w", Quality::Estimated, apex(&ctx, 'W', false)),
+        value("vi_hat_h_w_ratio", Quality::Measured, vi_hat(&ctx)),
     ]
 }
 
@@ -225,6 +247,34 @@ fn classify_dot(ratio: f64) -> Option<&'static str> {
         r if (0.45..=0.56).contains(&r) => Some("diamond"),
         _ => None,
     }
+}
+
+/// Đỉnh (`top`) hoặc đáy chữ hoa: bề rộng mực cách mép 0,5% cap ÷ thân của `H`. `overshoot`: vượt cap/baseline > 0,8% cap.
+fn apex(ctx: &GlyphCtx, ch: char, top: bool) -> Out {
+    let (g, h) = (glyph(ctx, ch)?, glyph(ctx, 'H')?);
+    let cap = h.bbox.y1;
+    let stem = hline(&h, cap * 0.25).first().map(|r| r.1 - r.0).filter(|s| *s > 0.0 && cap > 0.0).ok_or("low_confidence")?;
+    let (edge, beyond) = if top { (g.bbox.y1 - cap * 0.005, g.bbox.y1 - cap) } else { (g.bbox.y0 + cap * 0.005, -g.bbox.y0) };
+    let width = hline(&g, edge).iter().map(|r| r.1 - r.0).fold(0.0f64, f64::max);
+    let ratio = width / stem;
+    let code = if beyond > cap * 0.008 {
+        "overshoot"
+    } else if ratio <= 0.6 {
+        "pointed"
+    } else if ratio >= 0.85 {
+        "flat"
+    } else {
+        return Err("low_confidence");
+    };
+    Ok((Some(code), Some(ratio)))
+}
+
+/// Mũ `^` của `Â`: contour dấu duy nhất phía trên x-height lớn hơn thân chữ; cao ÷ rộng.
+fn vi_hat(ctx: &GlyphCtx) -> Out {
+    let a = glyph(ctx, 'Â')?;
+    let cap = glyph(ctx, 'H')?.bbox.y1;
+    let hat = crate::vietnamese::mark_contours(&a, cap).into_iter().max_by(|x, y| x.y0.total_cmp(&y.y0)).ok_or("low_confidence")?;
+    Ok((None, Some(hat.height() / hat.width())))
 }
 
 const GRID: usize = 160;
