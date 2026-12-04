@@ -56,6 +56,8 @@ struct Cand<'a> {
     role_reasons: Vec<Reason>,
     style_fit: Fit,
     styles: Vec<PairStyle>,
+    /// Điểm ghép liên tục 0..1 (`pairing::pair_score`).
+    score: f32,
     style_reasons: Vec<Reason>,
     warnings: Vec<Reason>,
     /// Phá hoà: băm của (seed, neo, ứng viên).
@@ -166,13 +168,17 @@ impl Scan<'_> {
             if a.gate == Gate::Blocked {
                 continue;
             }
-            out.push(Cand { p: c, gate: a.gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
+            let bonus = if rf.fit == Fit::Good { 0.05 } else { 0.0 };
+            let score = (pairing::pair_score(&at, ct, &ctx) + bonus).min(1.0);
+            out.push(Cand { p: c, score, gate: a.gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
         }
         out.sort_by(cand_order);
         let mut seen = HashSet::new();
         // trước hết một family một lần (các face cùng family có thể khác phân loại), rồi mới gộp theo superfamily
         let mut names = HashSet::new();
         out.retain(|c| names.insert(c.p.family.trim().to_lowercase()));
+        let key = |c: &Cand<'_>| dedupe_key(&c.p.family, &anchor.family, self.tr.get(&c.p.key).map(|t| t.class));
+        base_first(&mut out, key, |c| ((gate_rank(c.gate), c.role_fit, c.style_fit), c.score), |c| &c.p.family);
         out.retain(|c| seen.insert(dedupe_key(&c.p.family, &anchor.family, self.tr.get(&c.p.key).map(|t| t.class))));
         // combo chỉ lấy mức `good` khi đã đủ; khay đối tác vẫn giữ `ok`, xếp sau
         if !good_only {
@@ -181,6 +187,30 @@ impl Scan<'_> {
             out.retain(|c| c.role_fit == Fit::Good);
         }
         out
+    }
+}
+
+/// Trong một nhóm gộp, đưa họ GỐC (tên ít chữ nhất, rồi ngắn nhất) vào chỗ của ứng viên đứng đầu nhóm, khi cùng hạng và điểm lệch < .02.
+fn base_first<T, R: PartialEq>(items: &mut [T], key: impl Fn(&T) -> String, rank: impl Fn(&T) -> (R, f32), name: impl Fn(&T) -> &str) {
+    let keys: Vec<String> = items.iter().map(&key).collect();
+    let mut done = HashSet::new();
+    for lead in 0..items.len() {
+        if !done.insert(keys[lead].as_str()) {
+            continue;
+        }
+        let (top_rank, top_score) = rank(&items[lead]);
+        let size = |t: &T| (name(t).split_whitespace().count(), name(t).chars().count());
+        let best = (lead..items.len())
+            .filter(|&i| keys[i] == keys[lead])
+            .filter(|&i| {
+                let (r, s) = rank(&items[i]);
+                r == top_rank && top_score - s < 0.02
+            })
+            .min_by_key(|&i| size(&items[i]));
+        if let Some(i) = best {
+            // đổi chỗ trong cùng nhóm nên `keys` vẫn đúng
+            items.swap(lead, i);
+        }
     }
 }
 
@@ -212,13 +242,17 @@ fn non_latin_for_pairing(primary: bool, rtl_tags: bool, no_cyrillic_or_greek: bo
     primary || (rtl_tags && no_cyrillic_or_greek)
 }
 
-/// Chọn trong top-N theo thứ tự đã xếp: đổi sang họ ít dùng hơn chỉ khi KHÔNG kém ứng viên đầu (cổng, phong cách, vai, cảnh báo).
+/// Đổi sang họ ít dùng hơn được phép kém điểm ghép chừng này (chưa đo).
+const VARIETY_SLACK: f32 = 0.25;
+
+/// Chọn trong top-N theo thứ tự đã xếp: đổi sang họ ít dùng hơn chỉ khi KHÔNG kém ứng viên đầu về cổng, cảnh báo, và không thấp điểm ghép
+/// quá `VARIETY_SLACK`. Vai không chặn: bản `good` xếp trước nên vẫn được chọn trước, bản `ok` chỉ vào khi các họ `good` đã dùng.
 fn pick_varied<'a>(top: Vec<Cand<'a>>, usage: &HashMap<String, u32>) -> Option<Cand<'a>> {
     let first = top.first()?;
-    let (gate, style, role, warns) = (gate_rank(first.gate), first.style_fit, first.role_fit, first.warnings.len());
+    let (gate, score, warns) = (gate_rank(first.gate), first.score - VARIETY_SLACK, first.warnings.len());
     top.into_iter()
         .take(TOP_N)
-        .filter(|c| gate_rank(c.gate) <= gate && c.style_fit >= style && c.role_fit >= role && c.warnings.len() <= warns)
+        .filter(|c| gate_rank(c.gate) <= gate && c.score >= score && c.warnings.len() <= warns)
         .enumerate()
         .min_by_key(|(rank, c)| (usage.get(&family_key(&c.p.family)).copied().unwrap_or(0), *rank))
         .map(|x| x.1)
@@ -227,9 +261,9 @@ fn pick_varied<'a>(top: Vec<Cand<'a>>, usage: &HashMap<String, u32>) -> Option<C
 fn cand_order(x: &Cand<'_>, y: &Cand<'_>) -> std::cmp::Ordering {
     gate_rank(x.gate)
         .cmp(&gate_rank(y.gate))
-        .then(y.style_fit.cmp(&x.style_fit))
         .then(y.role_fit.cmp(&x.role_fit))
-        .then(y.styles.len().cmp(&x.styles.len()))
+        .then(y.score.total_cmp(&x.score))
+        .then(y.style_fit.cmp(&x.style_fit))
         .then(x.warnings.len().cmp(&y.warnings.len()))
         .then(x.tie.cmp(&y.tie))
         .then_with(|| x.p.key.cmp(&y.p.key))
@@ -635,7 +669,24 @@ pub fn mmr_select(items: &[(i64, Vec<String>)], k: usize, lambda: f32) -> Vec<us
 
 #[cfg(test)]
 mod tests {
-    use super::{Class, dedupe_key, family_key, non_latin_for_pairing};
+    use super::{Class, base_first, dedupe_key, family_key, non_latin_for_pairing};
+
+    #[test]
+    fn base_family_represents_its_group_only_when_it_is_not_worse() {
+        // (khoá gộp, hạng chất lượng, điểm, tên họ) theo thứ tự đã xếp
+        let run = |v: Vec<(&str, u8, f32, &str)>| {
+            let mut v = v;
+            base_first(&mut v, |x| x.0.to_string(), |x| (x.1, x.2), |x| x.3);
+            v.iter().map(|x| x.3.to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            run(vec![("encode", 0, 0.50, "Encode Sans Semi Expanded"), ("lato", 0, 0.495, "Lato"), ("encode", 0, 0.49, "Encode Sans")]),
+            ["Encode Sans", "Lato", "Encode Sans Semi Expanded"]
+        );
+        // kém điểm rõ hoặc kém hạng thì không thay
+        assert_eq!(run(vec![("e", 0, 0.50, "Encode Sans Expanded"), ("e", 0, 0.40, "Encode Sans")])[0], "Encode Sans Expanded");
+        assert_eq!(run(vec![("e", 0, 0.50, "Encode Sans Expanded"), ("e", 1, 0.50, "Encode Sans")])[0], "Encode Sans Expanded");
+    }
 
     #[test]
     fn the_anchors_own_superfamily_keeps_one_slot_per_class() {

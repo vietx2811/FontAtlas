@@ -81,6 +81,8 @@ pub struct Traits {
     pub family_rb: Option<bool>,
     /// Họ của face có kiểu nghiêng (`None` = chưa biết).
     pub family_italic: Option<bool>,
+    /// Xác suất khung xương [dynamic, rational, geometric] (`skeleton`); của bản đại diện họ.
+    pub skeleton: Option<[f32; 3]>,
 }
 
 impl Traits {
@@ -111,6 +113,7 @@ impl Default for Traits {
             has_tnum: None,
             family_rb: None,
             family_italic: None,
+            skeleton: None,
         }
     }
 }
@@ -716,6 +719,91 @@ pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> St
     StyleFit { fit, reasons, warnings }
 }
 
+// ---------------------------------------------------------------- khung xương và điểm liên tục (đợt 2)
+
+/// Đầu vào `skeleton`, đúng thứ tự: Aperture, ApertureE, StressDeg, Contrast, Counter, WidthCv, Width, XHeightCap.
+pub const SKEL_AXES_LEN: usize = 8;
+// Đo trên 62 family quen, nhãn do AI gán, CHƯA có người kiểm; tính lại khi có nhãn người.
+const SKEL_MEAN: [f32; SKEL_AXES_LEN] = [78.2419, 0.24727, 6.5, 1.93838, 0.48881, 0.27706, 0.97290, 0.70768];
+const SKEL_STD: [f32; SKEL_AXES_LEN] = [18.0623, 0.08027, 6.8228, 1.54300, 0.05154, 0.01821, 0.06653, 0.04862];
+const SKEL_CENTROIDS: [[f32; SKEL_AXES_LEN]; 3] = [
+    [0.872, 0.834, 0.419, 0.017, -0.139, -0.239, -0.110, -0.031],  // dynamic
+    [-0.615, -0.136, -0.400, 0.448, 0.116, -0.402, -0.560, 0.104], // rational
+    [-0.252, -0.765, 0.0, -0.537, 0.019, 0.729, 0.769, -0.087],    // geometric
+];
+/// Nhiệt độ softmax: đoán, chưa hiệu chỉnh.
+const SKEL_T: f32 = 2.0;
+/// Từ ngần này giá trị thiếu thì không đoán khung.
+const SKEL_MAX_MISSING: usize = 2;
+
+/// Chỉ serif, sans, slab có khung xương theo nghĩa này.
+pub fn skeleton_class(c: Class) -> bool {
+    matches!(c, Class::Serif | Class::Sans | Class::Slab)
+}
+
+/// Xác suất [dynamic, rational, geometric]. Giá trị thiếu tính như trung bình.
+pub fn skeleton(values: &[Option<f32>; SKEL_AXES_LEN]) -> Option<[f32; 3]> {
+    let v = values.map(|x| x.filter(|x| x.is_finite()));
+    if v.iter().filter(|x| x.is_none()).count() > SKEL_MAX_MISSING {
+        return None;
+    }
+    let d2 = SKEL_CENTROIDS.map(|c| (0..SKEL_AXES_LEN).map(|i| (v[i].map_or(0.0, |x| (x - SKEL_MEAN[i]) / SKEL_STD[i]) - c[i]).powi(2)).sum::<f32>());
+    let best = d2.into_iter().fold(f32::MAX, f32::min);
+    let e = d2.map(|d| (-(d - best) / SKEL_T).exp());
+    let sum: f32 = e.iter().sum();
+    Some(e.map(|x| x / sum))
+}
+
+fn near(delta: Option<f32>, t: f32) -> f32 {
+    delta.map_or(0.0, |d| (1.0 - d.abs() / t).max(0.0))
+}
+
+fn far(delta: Option<f32>, t: f32) -> f32 {
+    delta.map_or(0.0, |d| (d.abs() / t).min(1.0))
+}
+
+/// Điểm ghép liên tục 0..1: max theo kỹ thuật rồi cộng/trừ. Mọi hằng số là giá trị khởi đầu, chưa đo.
+pub fn pair_score(a: &Traits, b: &Traits, ctx: &PairCtx) -> f32 {
+    let diff = |x: Option<f32>, y: Option<f32>| Some(y? - x?);
+    let (ca, cb) = (a.eff(), b.eff());
+    let other_serif = ca != Class::Uncertain && cb != Class::Uncertain && serifish(ca) != serifish(cb);
+    let dct = diff(a.contrast, b.contrast);
+    let dxr = diff(a.x_height_cap, b.x_height_cap);
+    // "khác vỏ": khác serif hoặc khác tương phản
+    let shell = if other_serif { 1.0 } else { far(dct, 0.8) };
+    // cùng khung 0..1; `None` khi một bên không có khung
+    let same = a.skeleton.zip(b.skeleton).map(|(x, y)| x.iter().zip(y).map(|(p, q)| p * q).sum::<f32>());
+    let same_shell = ca != Class::Uncertain && cb != Class::Uncertain && serifish(ca) == serifish(cb) && dct.is_some_and(|d| d.abs() < 0.2);
+
+    let mut s = 0.0f32;
+    if ctx.same_family_root {
+        if other_serif {
+            s = s.max(0.5 * same.unwrap_or(0.5) + 0.5 * near(dxr, 0.06));
+        }
+    } else if let Some(same) = same {
+        if shell > 0.0 && !same_shell {
+            let width = a.width.zip(b.width).filter(|(x, _)| *x > 0.0).map(|(x, y)| y / x - 1.0);
+            s = s.max(same * (0.5 * near(dxr, 0.08) + 0.3 * near(width, 0.2) + 0.2 * shell));
+        }
+        if other_serif && same < 0.5 {
+            // "một bên trung tính": tạm lấy sans ít tương phản (đợt 2b thay bằng độ nổi bật từ vector ảnh)
+            let neutral = |t: &Traits| t.eff() == Class::Sans && t.contrast.is_some_and(|c| c <= 1.2);
+            let n = if neutral(a) != neutral(b) { 1.0 } else { 0.0 };
+            s = s.max((1.0 - same) * shell * (0.6 * near(dxr, 0.08) + 0.4 * n));
+        }
+    }
+    if ctx.same_foundry {
+        s += 0.08;
+    }
+    if same_shell && same.is_some_and(|x| x < 0.3) {
+        s -= 0.25;
+    }
+    if !ctx.same_family_root && ctx.embed_cos.is_some_and(|c| c > 0.92) {
+        s -= 0.3;
+    }
+    s.clamp(0.0, 1.0)
+}
+
 /// Dựng `Traits` từ báo cáo phân tích một face (phân loại bằng `classify_v2`). `has_tnum`/độ đầy đủ họ để `None`: báo cáo một face không biết cả họ.
 pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
     use crate::classify::{ClassifyInput, classify_v2};
@@ -743,6 +831,12 @@ pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
         has_tnum: None,
         family_rb: None,
         family_italic: None,
+        skeleton: if skeleton_class(c.class) {
+            let an = &face.anatomy;
+            skeleton(&[an.aperture, an.aperture_e, an.stress_deg, an.contrast, an.counter, an.width_cv, an.width, an.x_height_cap].map(|m| m.value))
+        } else {
+            None
+        },
     })
 }
 

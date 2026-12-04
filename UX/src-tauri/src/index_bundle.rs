@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant};
 
+use fontatlas_core::pairing;
 use fontatlas_describe::{FaceView, HardConstraint, evaluate};
 use fontatlas_embed::{StoreEmbeddingSource, Whitening, bundled_manifest, model_version, raw_version};
 use fontatlas_index::{AxisId, ExactEmbeddings, FaceKey as IxKey, FaceProfile, Index, Q, ReferenceTable, SuperfamilyTable};
@@ -43,6 +44,8 @@ pub struct FaceMeta {
     pub auto_traits: Vec<String>,
     /// name ID 5 (chuỗi phiên bản).
     pub version: Option<String>,
+    /// Khung xương của bản đại diện họ (đứng, weight gần 400), dùng cho mọi face trong họ.
+    pub skeleton: Option<[f32; 3]>,
 }
 
 /// OpenType script tags whose presence marks a font as designed primarily for that script.
@@ -116,6 +119,30 @@ impl ExactEmbeddings for StoreExact {
     }
 }
 
+/// Số đo bản đậm/hẹp/nghiêng lệch nhiều nên cả họ lấy khung của bản đại diện.
+fn assign_skeletons(profiles: &[FaceProfile], meta: &mut HashMap<IxKey, FaceMeta>) {
+    const AXES: [AxisId; pairing::SKEL_AXES_LEN] = [AxisId::Aperture, AxisId::ApertureE, AxisId::StressDeg, AxisId::Contrast, AxisId::Counter, AxisId::WidthCv, AxisId::Width, AxisId::XHeightCap];
+    let rank = |p: &FaceProfile| {
+        let style = p.style.to_lowercase();
+        let slanted = style.contains("italic") || style.contains("oblique") || p.get(AxisId::SlantDeg).value.is_some_and(|s| s.abs() >= 1.0);
+        let narrow_or_wide = ["condensed", "narrow", "expanded", "extended", "compressed"].iter().any(|w| style.contains(w));
+        (slanted, narrow_or_wide, (i32::from(p.weight_class.unwrap_or(400)) - 400).unsigned_abs(), p.key.clone())
+    };
+    let mut rep: HashMap<String, &FaceProfile> = HashMap::new();
+    for p in profiles {
+        let family = p.family.trim().to_lowercase();
+        if rep.get(&family).is_none_or(|o| rank(p) < rank(o)) {
+            rep.insert(family, p);
+        }
+    }
+    let by_family: HashMap<&String, Option<[f32; 3]>> = rep.iter().map(|(f, p)| (f, pairing::skeleton(&AXES.map(|a| p.get(a).value)))).collect();
+    for p in profiles {
+        if let Some(m) = meta.get_mut(&p.key) {
+            m.skeleton = by_family.get(&p.family.trim().to_lowercase()).copied().flatten();
+        }
+    }
+}
+
 impl IndexBundle {
     /// `store` PHẢI là kết nối từ `Store::open_reader` (không bao giờ là `AppState.store`).
     /// Dùng bản phân tích mới nhất có sẵn (bất kể `analyzer_version`).
@@ -146,6 +173,7 @@ impl IndexBundle {
                     auto_candidate: auto.candidate.map(|c| c.snake().to_string()),
                     auto_secondary: auto.secondary.as_ref().map(|x| (x.class.snake().to_string(), x.subclass.clone())),
                     auto_traits: auto.traits.clone(),
+                    skeleton: None,
                     version: m.get("version").and_then(Value::as_str).map(String::from),
                     face_id: a.face_id,
                     source_ids: a.source_ids,
@@ -172,6 +200,7 @@ impl IndexBundle {
                 used_version = Some(ver.to_string());
             }
         }
+        assign_skeletons(&profiles, &mut meta);
         let by_face_id = meta.iter().map(|(k, m)| (m.face_id, k.clone())).collect();
         let mut index = Index::new(profiles, ReferenceTable::bundled(), SuperfamilyTable::bundled());
         if let Some(ver) = &used_version
