@@ -376,7 +376,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
               const tq = smart && techniques.length > 0 && !c.fromPeek ? techniqueOfItem(c) : null;
               const head = tq && (i === 0 || cands[i - 1].fromPeek || techniqueOfItem(cands[i - 1]) !== tq);
               return (<Fragment key={`${c.face.hashHex}:${c.face.faceIndex}`}>
-              {head && <li role="presentation" className="fa-tech-group" data-testid="tech-group">{t(tq === 'other' ? 'tech.other' : `style.${tq}`)}</li>}
+              {head && <li role="presentation" className="fa-tech-group" data-testid="tech-group">{tq === 'other' ? t('tech.other') : <Tooltip label={t(`tech.${tq}.tip`)}><span tabIndex={0}>{t(`style.${tq}`)}</span></Tooltip>}</li>}
               <FontCard api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face) || !!c.alts?.some(a => a.row.fullName === c.row.fullName && same(current?.key, a.face))}
                 pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} ticked={ticked.has(keyStr(c.face))} onTick={() => tickFace(c.face)} onHover={() => setIdx(i)} onPick={() => setIdx(i)} onPlace={() => { setIdx(i); void place(); }}
                 onPin={() => { setIdx(i); void togglePin(c); }} onAdd={() => { setIdx(i); void placeFace(c.face, c.row); }} />
