@@ -424,7 +424,7 @@ impl Store {
                 Some(id) => (id, false),
                 None => match s.latest_case()? {
                     Some(id) => (id, false),
-                    None => (s.create_case("Case 1", None, Some(settings))?, true),
+                    None => (s.create_case("Pairing 1", None, Some(settings))?, true),
                 },
             };
             s.case(case_id)?;
@@ -466,7 +466,7 @@ impl Store {
         let run = |s: &mut Store| -> Result<(i64, usize, usize, bool), StoreError> {
             let (id, created) = match s.latest_case()? {
                 Some(id) => (id, false),
-                None => (s.create_case("Case 1", None, None)?, true),
+                None => (s.create_case("Pairing 1", None, None)?, true),
             };
             let (added, already) = s.add_to_case(id, keys, origin)?;
             s.touch_case(id)?;
