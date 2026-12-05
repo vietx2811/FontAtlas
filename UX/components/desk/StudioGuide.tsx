@@ -51,7 +51,7 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
   const term = (role: string) => <Tooltip label={roleGloss(role)!}><span className="fa-guide-term" tabIndex={0}>{roleLabel(role)}</span></Tooltip>;
   const steps = [
     { icon: 'plus', body: <>{t('guide.step1')} {term('display')}</> },
-    { icon: 'pair', body: <><Tooltip label={t('guide.smart.tip')}><span className="fa-guide-term" tabIndex={0}>{t('cs.smart')}</span></Tooltip> {t('guide.step2')} {term('body')}</> },
+    { icon: 'spark', body: <><Tooltip label={t('guide.smart.tip')}><span className="fa-guide-term" tabIndex={0}>{t('cs.smart')}</span></Tooltip> {t('guide.step2')} {term('body')}</> },
     { icon: 'check', body: <><Tooltip label={t('guide.combo.tip')}><span className="fa-guide-term" tabIndex={0}>{t('cs.save')}</span></Tooltip> {t('guide.step3')}</> },
   ] as const;
   return (

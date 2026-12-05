@@ -184,11 +184,15 @@
 
 /* Thanh Combo (trên danh sách vai, luôn thấy) + khung gợi ý combo nội tuyến + xem trước mọi vai. */
 .fa-desk-combobar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
-.fa-desk-combo-suggest { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font: 500 var(--text-sm)/1 var(--font-ui); color: var(--fg); transition: background-color .15s, border-color .15s, transform .1s; }
-.fa-desk-combo-suggest:hover { background: var(--chrome-active); }
+/* Smart Suggest (owner chọn "border beam"): bình thường tĩnh; đốm accent chỉ chạy quanh viền khi rê chuột hoặc đang gợi ý. */
+@property --fa-beam { syntax: '<angle>'; inherits: false; initial-value: 40deg; }
+.fa-desk-combo-suggest { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-md); font: 500 var(--text-sm)/1 var(--font-ui); color: var(--fg); --fa-beam-fill: linear-gradient(var(--card), var(--card)); background: var(--fa-beam-fill) padding-box, linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(var(--border), var(--border)) border-box; transition: transform .1s; }
+.fa-desk-combo-suggest:hover, .fa-desk-combo-suggest[data-busy] { background: var(--fa-beam-fill) padding-box, linear-gradient(var(--card), var(--card)) padding-box, conic-gradient(from var(--fa-beam), var(--border) 0 68%, var(--accent) 86%, var(--border) 100%) border-box; animation: fa-beam 2.4s linear infinite; }
+.fa-desk-combo-suggest:hover { --fa-beam-fill: linear-gradient(var(--chrome-active), var(--chrome-active)); }
 .fa-desk-combo-suggest:active { transform: scale(.97); }
-.fa-desk-combo-suggest[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
-@media (prefers-reduced-motion: reduce) { .fa-desk-combo-suggest { transition: none; } }
+.fa-desk-combo-suggest[aria-pressed="true"] { --fa-beam-fill: linear-gradient(var(--accent-soft), var(--accent-soft)); color: var(--accent-ink); }
+@keyframes fa-beam { to { --fa-beam: 400deg; } }
+@media (prefers-reduced-motion: reduce) { .fa-desk-combo-suggest, .fa-desk-combo-suggest:hover, .fa-desk-combo-suggest[data-busy] { animation: none; transition: none; } }
 .fa-desk-combohost { padding: 12px; }
 .fa-cs.inline { position: static; width: auto; max-width: none; max-height: none; padding: 0; border: 0; box-shadow: none; background: transparent; overflow: visible; }
 .fa-cs.inline .fa-cs-grid { grid-template-columns: minmax(0, 1fr); }
@@ -307,9 +311,6 @@
 .fa-prev-text[contenteditable]:focus { outline: 1px dashed var(--accent); outline-offset: 4px; }
 button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px dashed var(--accent); border-radius: var(--radius-md); color: var(--accent-ink); background: var(--accent-soft); }
 .fa-prev-role[data-drop-over="ok"] { outline: 2px solid var(--accent); outline-offset: 2px; }
-.fa-holo { background: linear-gradient(110deg, #7aa2ff55, #c58bff55, #6fe0d255, #7aa2ff55) 0 0 / 300% 100%; animation: fa-holo 6s linear infinite; }
-@keyframes fa-holo { to { background-position: -300% 0; } }
-@media (prefers-reduced-motion: reduce) { .fa-holo { animation: none; } }
 .fa-dock-wrap { flex: none; position: relative; padding-bottom: 8px; }
 .fa-dock { display: flex; align-items: center; gap: 12px; font-size: var(--text-xs); color: var(--muted); white-space: nowrap; min-width: 0; }
 .fa-dock-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--fg); }
@@ -439,3 +440,5 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 /* Combo nằm trong top bar: bước combo + gợi ý bên trái, hành động của Font List dồn phải. */
 .fa-desk-combobar .fa-desk-actions { margin-left: auto; }
 .fa-desk-combobar .fa-combo-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; }
+
+.fa-draft { border: 1px solid var(--border); background: var(--card); }

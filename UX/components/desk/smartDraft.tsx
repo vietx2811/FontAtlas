@@ -95,7 +95,7 @@ export function DraftBar({ smart, pinned, onUnpinAll }: { smart: ReturnType<type
     <Tooltip label={label}><button type="button" className="fa-desk-ibtn" data-testid={id} aria-label={label} aria-disabled={off || undefined} onClick={() => { if (!off) run(); }}>{body}</button></Tooltip>
   );
   return (
-    <div className="fa-draft fa-holo" role="region" aria-label={t('cs.dialog')} data-testid="draft-bar" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); smart.close(); } }}>
+    <div className="fa-draft" role="region" aria-label={t('cs.dialog')} data-testid="draft-bar" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); smart.close(); } }}>
       <div className="fa-draft-head">
       <b data-testid="draft-count" aria-live="polite">{draft.loading ? t('cs.loading') : n ? t('cs.draft', { i: formatNumber(draft.i + 1), n: formatNumber(n) }) : t('cs.empty')}</b><BetaBadge />
       {draft.error && <span role="alert" className="fa-desk-err">{t('cs.fail', { msg: draft.error })}</span>}
