@@ -440,13 +440,13 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
 
         {onlineSupported && online && (
           <NavSection title={t('on.group')} open={open.online} onToggle={() => toggleSection('online')}>
-            <NavItem icon="cloud" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
+            <NavItem icon="srcGoogle" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
               title={online.enabled ? t('on.gf.tip', { n: formatNumber(online.familyCount) }) : t('on.disabled.tip')} current={cur('gf')} navId="gf"
               onClick={() => (online.enabled ? setView('gf') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())}
               status={online.enabled && onlineUpdates > 0
                 ? <Tooltip label={t('on.state.updateAvailable.tip')}><span className="fa-status" data-testid="gf-updates" role="img" aria-label={`${t('on.state.updateAvailable')} ${onlineUpdates}`}><Icon name="download" size={12} />{onlineUpdates}</span></Tooltip>
                 : undefined} />
-            <NavItem icon="eye" label={t('on.adobe')} unavailable={!online.enabled} title={online.enabled ? t('on.adobe.tip') : t('on.disabled.tip')} current={cur('adobe')} navId="adobe"
+            <NavItem icon="srcAdobe" label={t('on.adobe')} unavailable={!online.enabled} title={online.enabled ? t('on.adobe.tip') : t('on.disabled.tip')} current={cur('adobe')} navId="adobe"
               onClick={() => (online.enabled ? setView('adobe') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())} />
           </NavSection>
         )}

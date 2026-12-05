@@ -60,7 +60,7 @@ export function AdobePage({ api }: { api: Api }): React.JSX.Element {
   return (
     <div className="fa-gf-page" data-testid="adobe-page">
       <header className="fa-gf-head">
-        <h2><Icon name="eye" size={18} /><span>{t('on.adobe')}</span></h2>
+        <h2><Icon name="srcAdobe" size={18} /><span>{t('on.adobe')}</span></h2>
         {list && <span className="fa-gf-count" data-testid="adobe-count">{t('on.adobe.count', { n: formatNumber(installed), m: formatNumber(list.length - installed) })}</span>}
         <Tooltip label={t('on.adobe.managed.tip')}><span className="fa-gf-offline" data-testid="adobe-managed" tabIndex={0}><Icon name="lock" size={12} />{t('on.adobe.managed')}</span></Tooltip>
         {scanning && <span className="fa-gf-count" role="status" data-testid="adobe-scanning">{t('on.adobe.scanning')}</span>}
