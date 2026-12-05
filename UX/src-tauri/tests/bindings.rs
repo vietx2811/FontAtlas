@@ -422,7 +422,7 @@ fn fixtures() -> Vec<(&'static str, Value)> {
         ("similar_hits", v(&vec![detail().similar_top[0].clone()])),
         (
             "similar_families",
-            v(&SimilarFamilyPageDto {
+            v(&SimilarFamilyPageDto { mode: None,
                 total: 1,
                 offset: 0,
                 items: vec![SimilarFamilyDto {

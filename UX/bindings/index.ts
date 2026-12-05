@@ -290,6 +290,7 @@ export type { SettingsPatchDto } from './SettingsPatchDto';
 export type { SimilarFamilyDto } from './SimilarFamilyDto';
 export type { SimilarFamilyPageDto } from './SimilarFamilyPageDto';
 export type { SimilarHitDto } from './SimilarHitDto';
+export type { SimilarModeDto } from './SimilarModeDto';
 export type { SimilarOptsDto } from './SimilarOptsDto';
 export type { SimilarSourceDto } from './SimilarSourceDto';
 export type { SortKeyDto } from './SortKeyDto';

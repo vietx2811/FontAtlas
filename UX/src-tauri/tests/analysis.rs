@@ -862,3 +862,25 @@ fn family_groups_agree_with_query_faces_under_every_scope_filter() {
         }
     }
 }
+
+#[test]
+fn similar_modes_keep_the_default_unchanged_and_report_what_was_used() {
+    use app_lib::dto::analysis::SimilarModeDto as M;
+    let d = tempfile::tempdir().unwrap();
+    let st = lib6(d.path());
+    let face = key(&find(&st, "Roboto"));
+    let q = FaceQueryDto { limit: 100, ..Default::default() };
+    let run = |mode: Option<M>, use_image: bool| {
+        analysis::similar_families(&st, &face, &SimilarOptsDto { mode, use_image, ..Default::default() }, &q).unwrap()
+    };
+    let default = run(None, true);
+    assert_eq!(default.mode, Some(M::Overall));
+    assert_eq!(run(Some(M::Overall), true), default);
+    for m in [M::Structure, M::Details] {
+        for use_image in [true, false] {
+            let p = run(Some(m), use_image);
+            assert_eq!(p.mode, Some(m));
+            assert!(p.total > 0 && p.items.iter().all(|g| g.family != "Roboto" && g.faces.contains(&g.representative.face)), "{p:?}");
+        }
+    }
+}
