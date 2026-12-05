@@ -42,6 +42,8 @@ pub struct Pass {
 pub struct LangSupervisor {
     /// Có lượt đang chạy hoặc đã được yêu cầu nhưng chưa xong.
     running: AtomicBool,
+    /// Còn việc ngôn ngữ (đang chờ hoặc đang tính); job giải phẫu chạy sau không tính.
+    backfilling: AtomicBool,
     stop: AtomicBool,
     spawned: AtomicBool,
     /// true = có yêu cầu chạy lượt mới.
@@ -90,6 +92,15 @@ impl LangSupervisor {
         self.running.load(Ordering::SeqCst)
     }
 
+    pub fn is_backfilling(&self) -> bool {
+        self.backfilling.load(Ordering::SeqCst)
+    }
+
+    /// Có yêu cầu tính ngôn ngữ chưa được nhận: việc ưu tiên thấp hơn phải trả luồng ngay.
+    pub(crate) fn has_signal(&self) -> bool {
+        *self.signal.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Số lượt đã chạy từ đầu phiên (test: luồng không quay vòng).
     pub fn passes(&self) -> usize {
         self.passes.load(Ordering::SeqCst)
@@ -111,6 +122,7 @@ pub fn ensure_started(state: &Arc<AppState>) {
     {
         let mut g = sup.signal.lock().unwrap_or_else(|e| e.into_inner());
         sup.running.store(true, Ordering::SeqCst);
+        sup.backfilling.store(true, Ordering::SeqCst);
         *g = true;
         sup.wake.notify_all();
     }
@@ -124,6 +136,7 @@ pub fn ensure_started(state: &Arc<AppState>) {
         Err(_) => {
             sup.spawned.store(false, Ordering::SeqCst);
             sup.running.store(false, Ordering::SeqCst);
+            sup.backfilling.store(false, Ordering::SeqCst);
         }
     }
 }
@@ -164,7 +177,10 @@ fn worker(state: &Arc<AppState>) {
             retry = p.skipped > 0;
             break;
         }
-        // giải phẫu (anatomy2) đo sau độ phủ ngôn ngữ, cùng luồng ưu tiên thấp
+        if !sup.has_signal() {
+            sup.backfilling.store(false, Ordering::SeqCst);
+        }
+        // giải phẫu (anatomy2) đo sau độ phủ ngôn ngữ, cùng luồng ưu tiên thấp; có font mới thì trả luồng ngay
         if !sup.stop.load(Ordering::SeqCst) {
             retry |= crate::services::traits::run_pass(state).skipped > 0;
         }
@@ -174,6 +190,7 @@ fn worker(state: &Arc<AppState>) {
         }
     }
     sup.running.store(false, Ordering::SeqCst);
+    sup.backfilling.store(false, Ordering::SeqCst);
 }
 
 /// Tính bù đồng bộ một lượt (luồng nền gọi). Trả số face đã ghi.

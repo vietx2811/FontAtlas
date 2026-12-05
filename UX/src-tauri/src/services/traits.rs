@@ -1,4 +1,4 @@
-//! Job nền đo giải phẫu (anatomy2) vào `face_traits`. Chạy trên cùng luồng nền với độ phủ ngôn ngữ, sau lượt ngôn ngữ.
+//! Job nền đo giải phẫu (anatomy2) vào `face_traits`. Chạy trên cùng luồng nền với độ phủ ngôn ngữ, sau lượt ngôn ngữ; trả luồng ngay khi có yêu cầu ngôn ngữ mới.
 //! Chưa có gì đọc ra UI/MCP cho tới khi đạt gold.
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,14 +27,13 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let Ok(store) = Store::open_library_only(&state.dirs.data) else { return pass };
     let Ok(pending) = store.traits_pending(TRAITS_VERSION, usize::MAX >> 1) else { return pass };
     for p in pending {
-        if state.langs.stopping() {
-            return pass;
-        }
         // nhường: đang quét, hoặc người dùng đang thao tác trong app
-        while (state.scans.is_busy() || state.activity.in_use()) && !state.langs.stopping() {
+        let give_up = || state.langs.stopping() || state.langs.has_signal();
+        while (state.scans.is_busy() || state.activity.in_use()) && !give_up() {
             std::thread::sleep(Duration::from_millis(250));
         }
-        if state.langs.stopping() {
+        // font mới cần ngôn ngữ (ưu tiên hơn): trả luồng, lượt sau đo tiếp phần còn chờ
+        if give_up() {
             return pass;
         }
         // font Adobe do CoreSync quản lý: không mở
