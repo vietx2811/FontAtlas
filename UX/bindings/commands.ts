@@ -14,6 +14,7 @@ import type { AiAppStatusDto } from './AiAppStatusDto';
 import type { AiApplyDto } from './AiApplyDto';
 import type { AiLogEntryDto } from './AiLogEntryDto';
 import type { AiLogPageDto } from './AiLogPageDto';
+import type { AiPresenceDto } from './AiPresenceDto';
 import type { AiPreviewDto } from './AiPreviewDto';
 import type { AiShareEntryDto } from './AiShareEntryDto';
 import type { AutoLogDto } from './AutoLogDto';
@@ -384,6 +385,7 @@ export interface TauriCommandMap {
   ai_connect_preview: { args: { appId: AiAppIdDto; action: AiActionDto }; result: AiPreviewDto };
   ai_connect_apply: { args: { token: string }; result: AiApplyDto };
   ai_config_snippet: { args: Record<string, never>; result: string };
+  ai_presence: { args: Record<string, never>; result: AiPresenceDto };
   gf_catalog_status: { args: Record<string, never>; result: GfCatalogStatusDto };
   gf_catalog_refresh: { args: { force: boolean }; result: GfCatalogStatusDto };
   query_families: { args: { query: FamilyQueryDto }; result: FamilyPageDto };

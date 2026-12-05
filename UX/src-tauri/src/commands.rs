@@ -10,6 +10,7 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::dto::activation::*;
+use crate::dto::ai_presence::AiPresenceDto;
 use crate::services::ai_control::{AiLogEntryDto, AiLogPageDto, AiShareEntryDto};
 use crate::dto::auto::*;
 use crate::dto::backup::{BackupItemDto, BackupRestoreDto, BackupStatusDto};
@@ -280,6 +281,7 @@ macro_rules! command_list {
             async ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> Result<AiPreviewDto, CmdError>;
             async ai_connect_apply(token: String) -> Result<AiApplyDto, CmdError>;
             async ai_config_snippet() -> Result<String, CmdError>;
+            async ai_presence() -> Result<AiPresenceDto, CmdError>;
             async gf_catalog_status() -> Result<GfCatalogStatusDto, CmdError>;
             async gf_catalog_refresh(force: bool) -> Result<GfCatalogStatusDto, CmdError>;
             async query_families(query: FamilyQueryDto) -> Result<FamilyPageDto, CmdError>;
@@ -570,6 +572,7 @@ cmd!(ai_apps_status() -> Vec<AiAppStatusDto> => |s| ai_connect::ai_apps_status(s
 cmd!(ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> AiPreviewDto => |s| ai_connect::ai_connect_preview(s, app_id, action));
 cmd!(ai_connect_apply(token: String) -> AiApplyDto => |s| ai_connect::ai_connect_apply(s, &token));
 cmd!(ai_config_snippet() -> String => |s| ai_connect::ai_config_snippet(s));
+cmd!(ai_presence() -> AiPresenceDto => |s| Ok(crate::services::ai_presence::snapshot(s)));
 cmd!(disk_free(target: String) -> u64 => |s| system::disk_free(s, &target));
 cmd!(get_ui_state() -> UiStateDto => |s| system::get_ui_state(s));
 cmd!(set_ui_state(state: UiStateDto) -> () => |s| system::set_ui_state(s, &state));
