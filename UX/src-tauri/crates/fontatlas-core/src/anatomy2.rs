@@ -172,18 +172,30 @@ fn vi_collision(ctx: &GlyphCtx) -> Out {
 }
 
 /// Cờ: mực nửa trên nhô trái hơn thân quá nửa bề dày thân. Chân: đáy rộng ≥ 1,8 thân.
+/// Kiểu chữ I (serif nhô đều hai bên, không cờ) là `bare`.
 fn one_flag(ctx: &GlyphCtx) -> Out {
     let g = glyph(ctx, '1')?;
     let at = |f: f64| hline(&g, g.bbox.y0 + g.bbox.height() * f);
     let [stem] = at(0.4)[..] else { return Err("low_confidence") };
+    let span = |v: &[(f64, f64)]| v.first().zip(v.last()).map(|(a, z)| (a.0, z.1));
+    let upper: Vec<(f64, f64)> = (11..=19).filter_map(|i| span(&at(i as f64 * 0.05))).collect();
+    let base = at(0.02);
+    let base_ink: f64 = base.iter().map(|r| r.1 - r.0).sum();
+    classify_one(stem, &upper, span(&base).unwrap_or(stem), base_ink).map(|c| (Some(c), None)).ok_or("low_confidence")
+}
+
+/// `upper`, `base`: (mép trái, mép phải) của mực ở các dòng nửa trên và ở đáy.
+fn classify_one(stem: (f64, f64), upper: &[(f64, f64)], base: (f64, f64), base_ink: f64) -> Option<&'static str> {
     let w = stem.1 - stem.0;
-    let flag = (11..=19).any(|i| at(i as f64 * 0.05).first().is_some_and(|r| r.0 < stem.0 - 0.5 * w));
-    let base: f64 = at(0.02).iter().map(|r| r.1 - r.0).sum();
-    match (flag, base >= 1.8 * w) {
-        (true, true) => Ok((Some("flag_foot"), None)),
-        (true, false) => Ok((Some("flag"), None)),
-        (false, false) => Ok((Some("bare"), None)),
-        (false, true) => Err("low_confidence"),
+    let (left, right) = (|r: &(f64, f64)| stem.0 - r.0, |r: &(f64, f64)| r.1 - stem.1);
+    let footed = base_ink >= 1.8 * w;
+    // có chân đế mà đỉnh nhô cả hai bên: serif kiểu chữ I, không phải cờ
+    let flag = upper.iter().any(|r| left(r) > 0.5 * w && !(footed && right(r) >= 0.5 * left(r)));
+    match (flag, footed) {
+        (true, true) => Some("flag_foot"),
+        (true, false) => Some("flag"),
+        (false, false) => Some("bare"),
+        (false, true) => ((left(&base) - right(&base)).abs() <= 0.5 * w).then_some("bare"),
     }
 }
 
@@ -385,7 +397,23 @@ fn classify_figures(b: &[(f64, f64)]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify_dot, classify_figures, figures_optional};
+    #[test]
+    fn one_with_symmetric_serifs_is_bare_but_a_left_only_protrusion_is_a_flag() {
+        let (stem, foot) = ((40.0, 60.0), (20.0, 80.0));
+        // kiểu chữ I: serif đỉnh nhô đều hai bên
+        assert_eq!(classify_one(stem, &[(40.0, 60.0), (20.0, 80.0)], foot, 60.0), Some("bare"));
+        // serif đỉnh mỏng nằm trên mọi dòng quét: chỉ thấy chân đối xứng
+        assert_eq!(classify_one(stem, &[(40.0, 60.0)], foot, 60.0), Some("bare"));
+        assert_eq!(classify_one(stem, &[(15.0, 60.0)], foot, 60.0), Some("flag_foot"));
+        assert_eq!(classify_one(stem, &[(15.0, 60.0)], stem, 20.0), Some("flag"));
+        assert_eq!(classify_one(stem, &[(40.0, 60.0)], stem, 20.0), Some("bare"));
+        // không chân thì không phải kiểu chữ I: thân nghiêng làm đỉnh lệch cả phải vẫn là cờ
+        assert_eq!(classify_one(stem, &[(15.0, 85.0)], stem, 20.0), Some("flag"));
+        // chân lệch một bên, không cờ: không đoán
+        assert_eq!(classify_one(stem, &[(40.0, 60.0)], (40.0, 90.0), 50.0), None);
+    }
+
+    use super::{classify_one, classify_dot, classify_figures, figures_optional};
 
     #[test]
     fn dot_ratio_bands_leave_gaps_unanswered() {
