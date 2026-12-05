@@ -28,6 +28,21 @@ fn value(id: &'static str, quality: Quality, out: Out) -> TraitValue {
     }
 }
 
+/// Giá trị facet cho face mà đặc trưng không có nghĩa (script, display…).
+pub const NOT_APPLICABLE: &str = "not_applicable";
+
+/// Đặc trưng đã qua gold (SPEC mục 10): CHỈ những cái này được làm facet, lọc, đưa ra MCP. Mã lớp ổn định, không dịch.
+pub const SHIPPED: &[(&str, &[&str])] = &[
+    ("cap_i_bars", &["yes", "no"]),
+    ("dot_shape", &["round", "square", "other"]),
+    ("figures_default", &["lining", "oldstyle"]),
+    ("four_top", &["open", "closed"]),
+    ("m_legs", &["vertical", "splayed"]),
+    ("one_flag", &["flag", "flag_foot", "bare"]),
+    ("seven_bar", &["yes", "no"]),
+    ("zero_style", &["plain", "slashed", "dotted"]),
+];
+
 pub fn measure_traits(font: &FontRef) -> Vec<TraitValue> {
     measure_traits_filtered(font, None)
 }

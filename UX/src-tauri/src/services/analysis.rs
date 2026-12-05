@@ -1,4 +1,5 @@
 //! Chi tiết face, Similar và Pairing trên Index (không cần model: thiếu ảnh thì chạy theo trục).
+use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -492,6 +493,41 @@ pub fn class_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<ClassFacet
         .collect();
     if unclassified > 0 {
         out.push(ClassFacetDto { class: "unclassified".into(), count: unclassified, subclasses: Vec::new() });
+    }
+    Ok(out)
+}
+
+/// Đếm face theo từng đặc trưng đã ship; mỗi đặc trưng bỏ bộ lọc của chính nó, giữ mọi bộ lọc khác.
+pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyFacetDto>, CmdError> {
+    let rows = state.with_store(|s| Ok(s.shipped_trait_values(TRAITS_VERSION)?))?;
+    let mut by: std::collections::HashMap<(String, fontatlas_index::FaceKey), Option<String>> = Default::default();
+    for (key, id, value) in rows {
+        let key = fontatlas_index::FaceKey { hash: blake3::Hash::from(key.hash).to_hex().to_string(), index: key.face_index };
+        by.insert((id, key), value);
+    }
+    let all = crate::services::library::matching_keys(state, q)?;
+    let mut out = Vec::new();
+    for (id, codes) in SHIPPED {
+        let own;
+        let allowed = if q.anatomy.iter().any(|a| a.trait_id == *id) {
+            let mut other = q.clone();
+            other.anatomy.retain(|a| a.trait_id != *id);
+            own = crate::services::library::matching_keys(state, &other)?;
+            &own
+        } else {
+            &all
+        };
+        let mut values: Vec<AnatomyValueDto> =
+            codes.iter().chain([&NOT_APPLICABLE]).map(|c| AnatomyValueDto { code: (*c).into(), count: 0 }).collect();
+        let mut unknown = 0u32;
+        for k in allowed {
+            let value = by.get(&(id.to_string(), k.clone())).and_then(Option::as_deref);
+            match value.and_then(|v| values.iter_mut().find(|x| x.code == v)) {
+                Some(x) => x.count += 1,
+                None => unknown += 1,
+            }
+        }
+        out.push(AnatomyFacetDto { trait_id: (*id).into(), values, unknown });
     }
     Ok(out)
 }

@@ -778,3 +778,24 @@ pub struct DuplicateSummaryDto {
     pub formats: u32,
     pub total: u32,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AnatomyValueDto {
+    /// Mã ổn định, không dịch; `not_applicable` = "Không áp dụng" (script, display…).
+    pub code: String,
+    pub count: u32,
+}
+
+/// Facet của một đặc trưng giải phẫu đã qua gold.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AnatomyFacetDto {
+    pub trait_id: String,
+    /// Đủ mọi mã của đặc trưng (kể cả count 0), `not_applicable` đứng cuối.
+    pub values: Vec<AnatomyValueDto>,
+    /// Face không có giá trị: chưa đo, thiếu chữ, hoặc lưng chừng. Không lọc được.
+    pub unknown: u32,
+}

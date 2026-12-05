@@ -1,7 +1,7 @@
 //! `face_traits` (anatomy2). Face chưa có dòng nào ở `traits_version` được coi là chờ đo.
 use std::path::PathBuf;
 
-use fontatlas_core::anatomy2::TraitValue;
+use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TraitValue};
 use rusqlite::params;
 
 use crate::error::StoreError;
@@ -60,6 +60,23 @@ impl Store {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// Giá trị facet của mọi face ở `version`, chỉ đặc trưng đã ship: (face, trait_id, mã | `not_applicable` | `None` = chưa biết).
+    pub fn shipped_trait_values(&self, version: &str) -> Result<Vec<(FaceKey, String, Option<String>)>, StoreError> {
+        let marks = vec!["?"; SHIPPED.len()].join(",");
+        let mut st = self.conn.prepare(&format!(
+            "SELECT hash, face_index, trait_id, COALESCE(code, CASE WHEN reason = '{NOT_APPLICABLE}' THEN reason END)
+             FROM face_traits WHERE traits_version = ? AND trait_id IN ({marks})"
+        ))?;
+        let args = std::iter::once(version).chain(SHIPPED.iter().map(|(id, _)| *id));
+        let rows = st.query_map(rusqlite::params_from_iter(args), |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?, r.get(2)?, r.get(3)?)))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (h, face_index, id, value) = r?;
+            out.push((FaceKey { hash: hash_from_blob(h)?, face_index }, id, value));
+        }
+        Ok(out)
     }
 
     pub fn face_traits(&self, key: &FaceKey, version: &str) -> Result<Vec<StoredTrait>, StoreError> {

@@ -16,6 +16,7 @@ import type { AiLogEntryDto } from './AiLogEntryDto';
 import type { AiLogPageDto } from './AiLogPageDto';
 import type { AiPreviewDto } from './AiPreviewDto';
 import type { AiShareEntryDto } from './AiShareEntryDto';
+import type { AnatomyFacetDto } from './AnatomyFacetDto';
 import type { AutoLogDto } from './AutoLogDto';
 import type { AutoStatusDto } from './AutoStatusDto';
 import type { AutoTargetDto } from './AutoTargetDto';
@@ -253,6 +254,7 @@ export interface TauriCommandMap {
   axis_stats: { args: { q: FaceQueryDto }; result: AxisStatsDto[] };
   axis_histogram: { args: { q: FaceQueryDto; bins: number }; result: AxisHistogramDto[] };
   class_facets: { args: { q: FaceQueryDto }; result: ClassFacetDto[] };
+  anatomy_facets: { args: { q: FaceQueryDto }; result: AnatomyFacetDto[] };
   pair_candidates: { args: { face: FaceKeyDto; opts: PairOptsDto }; result: PairCandidateDto[] };
   assess_pair: { args: { a: FaceKeyDto; b: FaceKeyDto; opts: PairOptsDto }; result: PairCandidateDto };
   role_fit: { args: { face: FaceKeyDto; role: RoleRefDto; projectVi: boolean | null }; result: RoleFitDto };

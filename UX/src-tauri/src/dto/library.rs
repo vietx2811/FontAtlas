@@ -403,6 +403,15 @@ pub struct RawAxisRangeDto {
     pub range: [f32; 2],
 }
 
+/// Lọc theo đặc trưng giải phẫu đã ship (xem `anatomyFacets`): OR giữa `codes` (gồm `not_applicable`), AND giữa các phần tử.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AnatomyFilterDto {
+    pub trait_id: String,
+    pub codes: Vec<String>,
+}
+
 /// Mọi trường `FaceQuery` của store + lọc theo trục + `faceKeys` ("Gần đây", "Đang bật").
 #[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -464,6 +473,7 @@ pub struct FaceQueryDto {
     /// match → điểm cao nhất; không có giá trị → cuối). Trong nhóm: Weight tăng → thẳng trước nghiêng → tên.
     /// `familyGroups` với cùng truy vấn trả khoảng `[start, start+count)` của từng nhóm trong thứ tự này.
     pub group_by_family: bool,
+    pub anatomy: Vec<AnatomyFilterDto>,
 }
 
 /// Bật/tắt khớp theo dải trục Variable. `wdth` (%) quy về class theo bảng OS/2.
