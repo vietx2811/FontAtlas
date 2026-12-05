@@ -213,7 +213,7 @@ fn seven_bar(ctx: &GlyphCtx) -> Out {
     Ok((Some(if max >= 2.0 * median { "yes" } else { "no" }), None))
 }
 
-/// Độ choãi trung bình của hai mép ngoài `M` (độ, dương = choãi ra phía đáy); `splayed` từ 4°.
+/// Độ choãi của CHÂN ÍT NGHIÊNG HƠN trong hai mép ngoài `M` (độ, dương = choãi ra phía đáy).
 fn m_legs(ctx: &GlyphCtx) -> Out {
     let g = glyph(ctx, 'M')?;
     let edges = |f: f64| {
@@ -222,8 +222,13 @@ fn m_legs(ctx: &GlyphCtx) -> Out {
     };
     let (low, high) = (edges(0.15)?, edges(0.65)?);
     let rise = g.bbox.height() * 0.5;
-    let deg = (((high.0 - low.0) + (low.1 - high.1)) / 2.0).atan2(rise).to_degrees();
-    Ok((Some(if deg >= 4.0 { "splayed" } else { "vertical" }), Some(deg)))
+    let (left, right) = ((high.0 - low.0).atan2(rise).to_degrees(), (low.1 - high.1).atan2(rise).to_degrees());
+    Ok((Some(classify_m(left, right)), Some(left.min(right))))
+}
+
+/// `splayed` khi cả hai chân choãi từ 2,5° (ngưỡng chỉnh trên gold dev).
+fn classify_m(left: f64, right: f64) -> &'static str {
+    if left.min(right) >= 2.5 { "splayed" } else { "vertical" }
 }
 
 fn contours(path: &BezPath) -> Vec<BezPath> {
@@ -254,9 +259,9 @@ fn dot_shape(ctx: &GlyphCtx) -> Out {
 
 fn classify_dot(ratio: f64) -> Option<&'static str> {
     match ratio {
-        r if r >= 0.95 => Some("square"),
-        r if (0.74..=0.83).contains(&r) => Some("round"),
-        r if (0.45..=0.56).contains(&r) => Some("diamond"),
+        r if r >= 0.86 => Some("square"),
+        r if (0.735..=0.845).contains(&r) => Some("round"),
+        r if (0.45..0.735).contains(&r) => Some("diamond"),
         _ => None,
     }
 }
@@ -397,6 +402,21 @@ fn classify_figures(b: &[(f64, f64)]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    // ngưỡng chỉnh trên 100 họ dev của gold anatomy2 (2026-12-05)
+    #[test]
+    fn dot_bands_follow_the_dev_gold_set() {
+        for (ratio, code) in [(0.5, Some("diamond")), (0.71, Some("diamond")), (0.76, Some("round")), (0.844, Some("round")), (0.853, None), (0.868, Some("square")), (1.0, Some("square")), (0.4, None)] {
+            assert_eq!(classify_dot(ratio), code, "{ratio}");
+        }
+    }
+
+    #[test]
+    fn m_is_splayed_only_when_both_outer_legs_lean() {
+        assert_eq!(classify_m(3.0, 2.9), "splayed");
+        assert_eq!(classify_m(8.0, 1.0), "vertical");
+        assert_eq!(classify_m(2.2, 2.2), "vertical");
+    }
+
     #[test]
     fn one_with_symmetric_serifs_is_bare_but_a_left_only_protrusion_is_a_flag() {
         let (stem, foot) = ((40.0, 60.0), (20.0, 80.0));
@@ -413,14 +433,14 @@ mod tests {
         assert_eq!(classify_one(stem, &[(40.0, 60.0)], (40.0, 90.0), 50.0), None);
     }
 
-    use super::{classify_one, classify_dot, classify_figures, figures_optional};
+    use super::{classify_one, classify_dot, classify_m, classify_figures, figures_optional};
 
     #[test]
     fn dot_ratio_bands_leave_gaps_unanswered() {
         assert_eq!(classify_dot(1.0), Some("square"));
         assert_eq!(classify_dot(std::f64::consts::FRAC_PI_4), Some("round"));
         assert_eq!(classify_dot(0.5), Some("diamond"));
-        assert_eq!(classify_dot(0.89), None);
+        assert_eq!(classify_dot(0.853), None);
     }
 
     #[test]
