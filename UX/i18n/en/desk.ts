@@ -191,7 +191,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'pick.profile.none': 'Not chosen',
   'tray.tabs': 'Font tray', 'tray.tab.added': 'Added', 'tray.tab.smart': 'Smart',
   'tray.tab.added.tip': 'Fonts you added to this Pairing', 'tray.tab.smart.tip': 'Suggested fonts for the selected role (Pairs, Role fit, Similar, Recent)',
-  'tray.tick': 'Select to compare fonts', 'tray.untick': 'Deselect', 'tray.compare': 'Compare fonts',
+  'tray.tick': 'Select to compare fonts', 'tray.untick': 'Deselect', 'tray.compare': 'Compare',
   'tray.compare.need': 'You need at least 2 fonts in the list to compare.',
   'tray.compare.tipAll': 'Compare the {n} fonts shown (up to {max}). Tick a few cards to compare only those.',
   'tray.compare.tipTicked': 'Compare the {n} ticked fonts (up to {max}).', 'tray.untickAll': 'Deselect {n}',
