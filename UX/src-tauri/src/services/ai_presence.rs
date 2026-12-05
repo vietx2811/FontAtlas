@@ -49,6 +49,9 @@ pub struct PresenceMsg {
     /// Chỉ ở `CallEnd`.
     #[serde(default)]
     pub ok: Option<bool>,
+    /// Bundle id của app đã mở tiến trình MCP (chỉ trong `ai_icon::KNOWN_BUNDLES`).
+    #[serde(default)]
+    pub bundle: Option<String>,
 }
 
 /// Chỉ chuỗi đã thấy thật trên máy mới được ánh xạ; còn lại là `Other` kèm tên client tự khai.
@@ -74,6 +77,7 @@ struct Session {
     heard: Instant,
     calls: HashMap<u64, Instant>,
     hold_until: Option<Instant>,
+    bundle: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,6 +90,9 @@ struct Seen {
     ok: Option<bool>,
     #[serde(skip)]
     calls: u32,
+    /// Nhớ để mục "đã dùng" vẫn có icon khi app AI đã đóng.
+    #[serde(default)]
+    bundle: Option<String>,
 }
 
 #[derive(Default)]
@@ -112,8 +119,12 @@ impl Registry {
         {
             self.sessions.remove(&old);
         }
-        let s = self.sessions.entry(msg.session).or_insert_with(|| Session { kind, name: name.clone(), heard: now, calls: HashMap::new(), hold_until: None });
+        let s = self.sessions.entry(msg.session).or_insert_with(|| Session { kind, name: name.clone(), heard: now, calls: HashMap::new(), hold_until: None, bundle: None });
         s.heard = now;
+        if let Some(b) = msg.bundle.as_ref().filter(|b| super::ai_icon::KNOWN_BUNDLES.contains(&b.as_str())) {
+            s.bundle = Some(b.clone());
+        }
+        let bundle = s.bundle.clone();
         (s.kind, s.name) = (kind, name.clone());
         match msg.event {
             PresenceEvent::CallStart => {
@@ -124,7 +135,7 @@ impl Registry {
                 if let Some(tool) = tool {
                     let calls = self.seen.iter().find(|e| e.kind == kind && e.name == name).map_or(0, |e| e.calls);
                     self.seen.retain(|e| !(e.kind == kind && e.name == name));
-                    self.seen.insert(0, Seen { kind, name, tool: tool.to_string(), at: epoch, ok: None, calls: calls.saturating_add(1) });
+                    self.seen.insert(0, Seen { kind, name, tool: tool.to_string(), at: epoch, ok: None, calls: calls.saturating_add(1), bundle });
                     self.seen.truncate(MAX_SEEN);
                     self.dirty = true;
                 }
@@ -148,7 +159,7 @@ impl Registry {
         let mut clients: Vec<AiClientDto> = self
             .seen
             .iter()
-            .map(|e| AiClientDto { kind: e.kind, name: e.name.clone(), open: false, busy: false, calls: e.calls, last_tool: Some(e.tool.clone()), last_ok: e.ok, last_used_at: Some(e.at) })
+            .map(|e| AiClientDto { kind: e.kind, name: e.name.clone(), open: false, busy: false, calls: e.calls, last_tool: Some(e.tool.clone()), last_ok: e.ok, last_used_at: Some(e.at), icon_png: icon(e.bundle.as_deref(), e.kind) })
             .collect();
         let mut live: Vec<&Session> = self.sessions.values().collect();
         live.sort_by(|a, b| a.name.cmp(&b.name));
@@ -157,9 +168,12 @@ impl Registry {
             match clients.iter_mut().find(|c| c.kind == s.kind && c.name == s.name) {
                 Some(c) => {
                     c.open = true;
+                    if c.icon_png.is_none() {
+                        c.icon_png = icon(s.bundle.as_deref(), s.kind);
+                    }
                     c.busy |= busy;
                 }
-                None => clients.push(AiClientDto { kind: s.kind, name: s.name.clone(), open: true, busy, calls: 0, last_tool: None, last_ok: None, last_used_at: None }),
+                None => clients.push(AiClientDto { kind: s.kind, name: s.name.clone(), open: true, busy, calls: 0, last_tool: None, last_ok: None, last_used_at: None, icon_png: icon(s.bundle.as_deref(), s.kind) }),
             }
         }
         // đang mở trước, rồi mới dùng nhất
@@ -192,6 +206,14 @@ impl Registry {
             self.dirty = false;
         }
     }
+}
+
+/// `claude_code` chạy trong terminal/trình soạn thảo: không mượn icon của app chứa nó.
+fn icon(parent: Option<&str>, kind: AiClientKindDto) -> Option<String> {
+    if kind == AiClientKindDto::ClaudeCode {
+        return None;
+    }
+    super::ai_icon::bundle_of_kind(kind).or(parent).and_then(super::ai_icon::icon_for)
 }
 
 pub type Presence = Mutex<Registry>;
@@ -245,7 +267,7 @@ mod tests {
     use super::*;
 
     fn msg(session: u64, client: &str, event: PresenceEvent, call: u64) -> PresenceMsg {
-        PresenceMsg { session, client: client.into(), event, tool: None, call, ok: None }
+        PresenceMsg { session, client: client.into(), event, tool: None, call, ok: None, bundle: None }
     }
 
     #[test]

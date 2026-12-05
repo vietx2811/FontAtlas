@@ -34,6 +34,8 @@ pub struct AiClientDto {
     /// Epoch giây; chỉ ghi khi FontAtlas đang mở. `None` = mới nối, chưa gọi.
     #[ts(type = "number | null")]
     pub last_used_at: Option<i64>,
+    /// PNG 32 px (base64, không có tiền tố `data:`) lấy từ app đã cài; `None` = giao diện dùng chữ viết tắt.
+    pub icon_png: Option<String>,
 }
 
 /// Cũng là payload sự kiện `ai-presence` (ảnh chụp đầy đủ).
