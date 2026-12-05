@@ -5,7 +5,7 @@
 .fa-fam-preview { width: 100%; overflow: hidden; white-space: nowrap; line-height: 1.5; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 .fa-fam-preview:has(.fa-spec-error) { -webkit-mask-image: none; mask-image: none; }
 .fa-fam-preview .fa-spec-error { font-family: var(--font-ui); }
-.fa-fam .fa-name b { font-weight: 500; color: inherit; }
+.fa-fam .fa-name b { font-weight: inherit; } /* tên cùng nét với thẻ kiểu đơn */
 .fa-fam-style { display: none; opacity: .7; }
 .fa-fam:hover .fa-fam-style, .fa-fam:focus-within .fa-fam-style { display: inline; }
 .fa-fam-count { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
