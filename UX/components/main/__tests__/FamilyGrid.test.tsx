@@ -15,7 +15,7 @@ const slots = () => screen.getAllByTestId('family-slot');
 async function mount(api: Api = createMockApi()) {
   render(<FaceActionsProvider api={api}><TopBar api={api} /><Library api={api} width={1300} height={800} /></FaceActionsProvider>);
   await settle();
-  fireEvent.click(screen.getByRole('button', { name: 'Theo họ' }));
+  act(() => useUiStore.getState().setGroupByFamily(true));
   await settle();
   return api;
 }
@@ -27,7 +27,7 @@ describe('Library: chế độ Theo họ', () => {
     const api = createMockApi();
     const total = (await api.queryFamilies({ sources: ['library'] })).total;
     await mount(api);
-    expect(useUiStore.getState().layout).toBe('family');
+    expect(useUiStore.getState()).toMatchObject({ layout: 'grid', sort: { group: true } });
     expect(cards().length).toBeGreaterThan(1);
     expect(cards().length).toBeLessThanOrEqual(total);
     const name = cards()[0].getAttribute('aria-label')!;
@@ -123,10 +123,10 @@ describe('Library: chế độ Theo họ', () => {
     await mount();
     const pickOne = () => act(() => { useUiStore.setState({ selectedId: 'x:0' }); });
     pickOne();
-    act(() => useUiStore.getState().setLayout('grid')); await settle();
+    act(() => useUiStore.getState().setGroupByFamily(false)); await settle();
     expect(useUiStore.getState().selectedId).toBeNull();
     pickOne();
-    act(() => useUiStore.getState().setLayout('family')); await settle();
+    act(() => useUiStore.getState().setGroupByFamily(true)); await settle();
     expect(useUiStore.getState().selectedId).toBeNull();
   });
   it('dữ liệu nạp lại: họ không còn thì rời vùng chọn', async () => {
@@ -159,5 +159,31 @@ describe('Library: chế độ Theo họ', () => {
     expect(sent.measured?.sourceIds).toEqual([1]);
     expect(sent.measured?.rawAxisRanges).toEqual([]);
     expect(sent.measured?.vi).toBeNull();
+  });
+});
+
+describe('Gộp theo family là tuỳ chọn của Lưới', () => {
+  beforeEach(() => useUiStore.setState(initial, true));
+
+  it('top bar chỉ còn Lưới | Danh sách; Danh sách giữ tiêu đề nhóm, không phải thẻ family', async () => {
+    await mount();
+    expect(screen.queryByRole('button', { name: 'Theo họ' })).toBeNull();
+    expect(screen.getByTestId('family-grid')).toBeTruthy();
+    act(() => useUiStore.getState().setLayout('list')); await settle();
+    expect(screen.queryByTestId('family-grid')).toBeNull();
+    expect(screen.getAllByTestId('group-head').length).toBeGreaterThan(0);
+  });
+
+  it("pref cũ layout 'family' → Lưới + gộp, và được ghi lại", async () => {
+    const api = createMockApi();
+    const base = await api.getUiState();
+    vi.spyOn(api, 'getUiState').mockResolvedValue({ ...base, layout: 'family' });
+    const saveUi = vi.spyOn(api, 'setUiState');
+    const saveSetting = vi.spyOn(api, 'setSetting');
+    await act(async () => { await useUiStore.getState().hydrate(api); });
+    expect(useUiStore.getState()).toMatchObject({ layout: 'grid', sort: { group: true } });
+    await act(async () => { await new Promise(r => setTimeout(r, 600)); });
+    expect(saveUi.mock.calls.at(-1)?.[0]).toMatchObject({ layout: 'grid' });
+    expect(saveSetting.mock.calls.some(c => String(c[1]).includes('group'))).toBe(true);
   });
 });

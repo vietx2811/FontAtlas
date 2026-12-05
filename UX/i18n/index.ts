@@ -38,7 +38,7 @@ export const MAIN_I18N = {
   'settings.title': 'Cài đặt',
   'filter.vi.full': 'Đủ dấu', 'filter.vi.supported': 'Có dấu cơ bản', 'filter.vi.clear': 'Bỏ',
   'filter.license.ofl': 'OFL', 'filter.license.apache': 'Apache', 'filter.license.other': 'Khác / thương mại', 'filter.license.unknown': 'Chưa rõ',
-  'main.byFamily': 'Theo họ', 'main.byFamilyTip': 'Theo họ: mỗi họ một thẻ, gồm mọi weight',
+ 
   'filter.favorites': 'Yêu thích', 'filter.variable': 'Variable', 'filter.variable.gloss': 'font biến thiên theo trục',
   'filter.italic': 'Italic', 'filter.italic.gloss': 'chữ nghiêng',
   'class.serif': 'Serif', 'class.sans': 'Sans', 'class.mono': 'Mono', 'class.script': 'Script', 'class.slab': 'Slab', 'class.handwriting': 'Handwriting', 'class.display': 'Display', 'class.blackletter': 'Blackletter', 'class.symbol': 'Symbol', 'class.uncertain': 'Uncertain', 'class.unclassified': 'Chưa phân loại',

@@ -11,13 +11,16 @@ import { FamilyCard } from '../../features/library-grid/FamilyCard';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
 import { t, tn } from '../../i18n';
+import { CARD_ROW2_H } from '../../features/library-grid/FaceCell';
+import { bucketFor, cellMinWidth, previewBox } from '../../features/library-grid/types';
+import { useCardFields } from '../../store/cardFields';
 import { useNoticeStore } from '../../store/notices';
 import { useScanStore } from '../../store/scan';
 import { useUiStore } from '../../store/ui';
 import { Modal } from '../Modal';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 
-const CARD_MIN = 250; const GAP = 10; const ROW_H = 188; const PAGE = 100; const OVERSCAN = 2;
+const GAP = 8; const PAGE = 100; const OVERSCAN = 2;
 /**
  * Có bộ lọc hay mục (nguồn, Font List, thẻ, Gần đây, Đang bật…) thu hẹp tập face không. Chỉ gửi `measured` khi cần: backend khớp một họ
  * khi có ít nhất một face lọt qua (chỉ bộ lọc ĐO mới loại họ chưa đo).
@@ -32,15 +35,14 @@ export const familyId = (k: FamilyKeyDto): string => `${k.source}\u0000${k.famil
 
 type Props = {
   api: Api; loader: FontFaceLoader | null; query: FaceQuery; sample: string; emptyState?: React.ReactNode;
-  width?: number; height?: number; bottomInset?: number;
+  width?: number; height?: number; bottomInset?: number; fontSize?: number;
 };
 
-export function FamilyGrid({ api, loader, query, sample, emptyState, width, height, bottomInset = 0 }: Props): React.JSX.Element {
+export function FamilyGrid({ api, loader, query, sample, emptyState, width, height, bottomInset = 0, fontSize = 30 }: Props): React.JSX.Element {
   const scanVersion = useScanStore(s => s.version);
   const libraryRev = useUiStore(s => s.libraryRev);
   const contentRev = useUiStore(s => s.contentRev);
   const favoritesView = useUiStore(s => s.view === 'star');
-  const filteredTags = useUiStore(s => s.filters.tagIds);
   const [cards, setCards] = useState<(FamilyCardDto | undefined)[] | null>(null);
   const [tags, setTags] = useState<TagDto[]>([]);
   const [selected, setSelected] = useState<ReadonlyMap<string, FamilyCardDto>>(() => new Map());
@@ -115,7 +117,11 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
 
   const total = cards?.length ?? 0;
-  const cols = Math.max(1, Math.floor((size.w - GAP) / (CARD_MIN + GAP)) || 1);
+  // Cùng công thức với lưới face (LibraryGrid): bật/tắt gộp thì thẻ giữ nguyên cỡ và cột.
+  const row2 = useCardFields(s => s.fields.includes('license') || s.fields.includes('variable'));
+  const boxHeight = Math.ceil(Math.max(132, previewBox(bucketFor(fontSize), fontSize).height + 78) + (row2 ? CARD_ROW2_H : 0));
+  const ROW_H = boxHeight + GAP;
+  const cols = Math.max(1, Math.floor((size.w - 28) / (cellMinWidth(fontSize) + GAP)) || 1);
   const rows = Math.ceil(total / cols);
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
   const last = Math.min(rows, Math.ceil((scrollTop + (size.h || 800)) / ROW_H) + OVERSCAN);
@@ -127,8 +133,6 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   }, [first, last, cols, total, cards, load]);
 
   const preview = useMemo(() => createPreviewSource(api, loader), [api, loader]);
-  const tagNames = useMemo(() => new Map(tags.map(x => [x.id, x.name])), [tags]);
-  const filtered = useMemo(() => new Set(filteredTags ?? []), [filteredTags]);
 
   const busy = useRef(false);
   const confirming = useRef(false); confirming.current = !!confirm;
@@ -226,7 +230,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
             <div key={r} className="fa-fam-row" style={{ top: r * ROW_H + GAP / 2, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
               {Array.from({ length: cols }, (_, i) => r * cols + i).filter(i => i < total).map(i => {
                 const c = cards![i];
-                if (!c) return <div key={`s${i}`} className="fa-fam skeleton" aria-hidden />;
+                if (!c) return <div key={`s${i}`} className="fa-cell fa-cell-skeleton" style={{ height: boxHeight }} aria-hidden />;
                 return (
                   <div key={familyId(c.key)} className="fa-fam-slot" data-selected={selected.has(familyId(c.key)) || undefined} data-testid="family-slot"
                     onClickCapture={e => { if (!(e.target as HTMLElement).closest('button') && pick(c, i, e)) e.stopPropagation(); }}
@@ -237,7 +241,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
                       const rect = e.currentTarget.getBoundingClientRect();
                       setMenu({ at: { rect }, targets: targetsOf(c), el: e.target as HTMLElement });
                     }}>
-                    <FamilyCard card={c} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} showLicense={!!query.license?.length}
+                    <FamilyCard card={c} preview={preview} sample={sample} showLicense={!!query.license?.length || row2} boxHeight={boxHeight} fontSize={fontSize}
                       onOpen={open} onToggleFavorite={x => void favorite([x], !x.isFavorite)} onToggleActive={x => void (x.availability === 'active' ? deactivate([x]) : activate([x]))} />
                   </div>
                 );

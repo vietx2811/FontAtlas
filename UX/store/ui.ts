@@ -37,7 +37,7 @@ export interface UiState {
   view: View;
   query: string;
   viOnly: boolean;
-  layout: 'grid' | 'list' | 'family';
+  layout: 'grid' | 'list';
   sample: string;
   sampleSize: number;
   selectedId: string | null; // `${hashHex}:${faceIndex}`
@@ -94,7 +94,7 @@ export interface UiActions {
   setTag(t: string | null): void;
   setQuery(q: string): void;
   setViOnly(on: boolean): void;
-  setLayout(l: 'grid' | 'list' | 'family'): void;
+  setLayout(l: 'grid' | 'list'): void;
   setSample(s: string): void;
   setSampleSize(n: number): void;
   select(id: string | null): void;
@@ -162,14 +162,14 @@ export function toMetadataQuery(s: Pick<UiState, 'view' | 'query' | 'viOnly'> & 
 }
 
 /** Gần đây/Đang bật/family giới hạn library bằng faceKeys; discovery dùng toMetadataQuery. */
-export function toGridQuery(s: Pick<UiState, 'view' | 'query' | 'viOnly' | 'recentViews' | 'active'> & Partial<Pick<UiState, 'filters' | 'familyScope' | 'sort'>>): GridQuery {
+export function toGridQuery(s: Pick<UiState, 'view' | 'query' | 'viOnly' | 'recentViews' | 'active'> & Partial<Pick<UiState, 'filters' | 'familyScope' | 'sort' | 'layout'>>): GridQuery {
   const q = toMetadataQuery(s);
   // Sắp xếp của người dùng; 'match' chỉ khi đang có chữ tìm. Gần đây / Đang bật ghi đè bên dưới (thứ tự đưa vào).
   // Khớp chỉ khi đang tìm (mặc định lúc tìm); Tên/Ngày/Weight tường minh xếp thuần theo trường. Match không có chiều.
   const so = s.sort && effectiveSort(s.sort, !!s.query.trim());
   if (so && so.by === 'match') q.sort = 'match';
   else if (so && (so.explicit || !isDefaultSort(so))) { q.sort = so.by; q.descending = so.desc; }
-  if (s.sort?.group) q.groupByFamily = true; // R3: các font cùng family liền nhau; tiêu đề nhóm lấy từ familyGroups
+  if (s.sort?.group && s.layout !== 'grid') q.groupByFamily = true; // Danh sách: tiêu đề nhóm (R3). Lưới gộp = một thẻ/family, không cần tiêu đề
   if (s.view === 'recent') {
     q.faceKeys = s.recentViews.slice(0, FACE_KEYS_MAX).map(r => parseFaceKey(r.face));
     q.sort = 'match';
@@ -200,7 +200,7 @@ const toDto = (s: UiState): UiStateDto => ({
 const fromDto = (d: UiStateDto): Pick<UiState, 'sidebarCollapsed' | 'openSections' | 'layout' | 'sampleSize' | 'infoExpanded'> => ({
   sidebarCollapsed: d.sidebarCollapsed,
   openSections: { col: d.openSections.includes('col'), src: d.openSections.includes('src'), tag: d.openSections.includes('tag'), case: !(d.closedSections ?? []).includes('case'), online: !(d.closedSections ?? []).includes('online') },
-  layout: d.layout === 'list' || d.layout === 'family' ? d.layout : 'grid',
+  layout: d.layout === 'list' ? 'list' : 'grid', // 'family' (≤0.7) = Lưới + gộp theo family, xem hydrate
   sampleSize: Math.min(SAMPLE_MAX, Math.max(SAMPLE_MIN, d.sampleSize)),
   infoExpanded: d.infoExpanded,
 });
@@ -318,7 +318,8 @@ export function createUiStore(): UiStore {
 
     async hydrate(api) {
       stop?.();
-      set(fromDto(await api.getUiState()));
+      const saved = await api.getUiState();
+      set(fromDto(saved));
       try {
         const parsed = JSON.parse((await api.getSetting(RECENT_KEY)) ?? '[]');
         set({ recentViews: Array.isArray(parsed) ? parsed.filter((r: RecentView) => typeof r?.face === 'string' && typeof r?.at === 'number').slice(0, RECENT_MAX) : [] });
@@ -363,6 +364,9 @@ export function createUiStore(): UiStore {
           api.setUiState(dto).catch(e => console.warn('set_ui_state failed', e));
         }, PERSIST_DEBOUNCE_MS);
       });
+      // Pref cũ layout 'family' → Lưới + gộp; đặt sau khi đã theo dõi để cả hai được ghi lại.
+      // `written = ''`: ép ghi lại ui state, nếu không 'family' còn nằm trong DB và lần mở sau lại bật gộp dù người dùng đã tắt.
+      if (saved.layout === 'family') { written = ''; set(s => ({ layout: 'grid', sort: { ...s.sort, group: true } })); }
       stop = () => { unsub(); clearTimeout(timer); clearTimeout(recentTimer); window.removeEventListener('pagehide', flushSort); flushSort(); };
     },
   }));

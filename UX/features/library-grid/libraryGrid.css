@@ -75,3 +75,8 @@ button.fa-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 .fa-gh-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
 .fa-gh-count { color: var(--muted); font-size: var(--text-xs); white-space: nowrap; }
 .fa-gh-count[data-filtered] { color: var(--accent-ink); }
+
+/* Đổi gộp/tách family: lưới mới mờ dần vào. */
+.fa-lib-body > * { animation: fa-lib-in .18s ease-out; }
+@keyframes fa-lib-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fa-lib-body > * { animation: none; } }

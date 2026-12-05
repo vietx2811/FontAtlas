@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import type { FamilyCardDto } from '../../../bindings';
 import { CmdError } from '../../../api/types';
-import { FamilyCard, SCRUB_LOAD_MS, cardTags } from '../FamilyCard';
+import { FamilyCard, SCRUB_LOAD_MS } from '../FamilyCard';
 import { defaultStyleIndex } from '../useHoverScrub';
 import { PREVIEW_FILES_MAX, createPreviewSource, type PreviewSource } from '../familyPreview';
 
@@ -12,16 +12,12 @@ const card = (o: Partial<FamilyCardDto> = {}): FamilyCardDto => ({
   axes: [], subsets: [], vi: 'full', viMissing: 0, styleCount: 3, styles: [style('Light', 300), style('Regular', 400), style('Bold', 700)], previewStyle: null, isFavorite: false, tagIds: [], updateAvailable: false, localCopy: false, dateAdded: null, ...o,
 });
 const preview: PreviewSource = async (_c, i) => ({ family: `f${i}`, weight: null, italic: false });
-const names = new Map([[1, 'Báo cáo'], [2, 'Việt hoá'], [3, 'Tạp chí']]);
 
 describe('FamilyCard', () => {
   it('style mặc định: Regular, không có thì gần 400 và thẳng', () => {
     expect(defaultStyleIndex([style('Light', 300), style('Regular', 400)], null)).toBe(1);
     expect(defaultStyleIndex([style('Italic', 400, true), style('Medium', 500)], null)).toBe(1);
     expect(defaultStyleIndex([style('A', 100), style('B', 900)], 1)).toBe(1);
-  });
-  it('tag: đang lọc trước, rồi của người dùng, rồi class', () => {
-    expect(cardTags(card({ tagIds: [1, 2] }), names, new Set([2])).map(x => [x.label, x.hot])).toEqual([['Việt hoá', true], ['Báo cáo', false], ['Serif', false]]);
   });
   it('rê ngang đổi style, rời chuột về mặc định; ←/→ bằng bàn phím', async () => {
     render(<FamilyCard card={card()} preview={preview} />);
@@ -36,21 +32,26 @@ describe('FamilyCard', () => {
     fireEvent.keyDown(el, { key: 'ArrowLeft' });
     expect(screen.getByTestId('family-style').textContent).toBe('Light');
   });
-  it('giấy phép chỉ khi lọc; cần xem lại có "!"; "+N" mở lớp phủ, Esc đóng; nút không mở thẻ', () => {
+  it('giấy phép chỉ khi bật; cần xem lại có "!"; nút không mở thẻ', () => {
     const open = vi.fn(); const fav = vi.fn();
-    const { rerender } = render(<FamilyCard card={card({ tagIds: [1, 2, 3] })} preview={preview} tagNames={names} onOpen={open} onToggleFavorite={fav} />);
+    const { rerender } = render(<FamilyCard card={card()} preview={preview} onOpen={open} onToggleFavorite={fav} />);
     expect(screen.queryByTestId('family-license')).toBeNull();
     expect(screen.queryByTestId('family-review')).toBeNull();
-    fireEvent.click(screen.getByTestId('family-more'));
-    expect(screen.getByTestId('family-tags-pop').children).toHaveLength(4);
-    fireEvent.keyDown(screen.getByTestId('family-more'), { key: 'Escape' });
-    expect(screen.queryByTestId('family-tags-pop')).toBeNull();
     fireEvent.click(screen.getByTestId('family-favorite'));
     expect(fav).toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     rerender(<FamilyCard card={card({ licenseReview: true, license: 'commercial' })} preview={preview} showLicense />);
     expect(screen.getByTestId('family-license').textContent).toBe('commercial');
     expect(screen.getByTestId('family-review').getAttribute('aria-label')).toContain('commercial');
+  });
+  it('cùng khung với thẻ kiểu: lớp chung, cỡ theo lưới, một kiểu thì không xếp chồng', () => {
+    const { rerender } = render(<FamilyCard card={card()} preview={preview} boxHeight={160} />);
+    const el = screen.getByTestId('family-card');
+    expect(el.classList.contains('fa-cell')).toBe(true);
+    expect(el.style.height).toBe('160px');
+    expect(el.dataset.stack).toBe('true');
+    rerender(<FamilyCard card={card({ styleCount: 1, styles: [style('Regular', 400)] })} preview={preview} />);
+    expect(screen.getByTestId('family-card').dataset.stack).toBeUndefined();
   });
   it('Google chưa tải: huy hiệu G, nút tải; lỗi offline nói rõ', async () => {
     const off: PreviewSource = async () => { throw new CmdError('offline', 'x'); };
