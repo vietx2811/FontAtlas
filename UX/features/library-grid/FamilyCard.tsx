@@ -20,13 +20,15 @@ type Props = {
   showLicense?: boolean; active?: boolean;
   /** Cùng cỡ với thẻ kiểu đơn trong lưới. */
   boxHeight?: number; fontSize?: number;
+  /** Family chỉ 1 kiểu hiện như thẻ đơn: nhãn định dạng của face đó (FamilyCardDto không mang đường dẫn file). */
+  loadFormat?: (card: FamilyCardDto) => Promise<string | null>;
   onOpen?(card: FamilyCardDto): void;
   onToggleFavorite?(card: FamilyCardDto): void;
   /** Thư viện: bật/tắt cả họ; Google chưa tải: tải rồi bật. */
   onToggleActive?(card: FamilyCardDto): void;
 };
 
-export function FamilyCard({ card, preview, sample, showLicense = false, boxHeight, fontSize, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
+export function FamilyCard({ card, preview, sample, showLicense = false, boxHeight, fontSize, loadFormat, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
   useLocale();
   const def = defaultStyleIndex(card.styles, card.previewStyle);
   const scrub = useHoverScrub(card.styles.length, def);
@@ -63,6 +65,16 @@ export function FamilyCard({ card, preview, sample, showLicense = false, boxHeig
 
   const cloud = card.availability === 'notDownloaded';
   const activeLabel = t(cloud ? 'fam.get' : active ? 'fam.off' : 'fam.on');
+  const single = card.styleCount < 2;
+  const [format, setFormat] = useState<{ id: string; value: string | null } | null>(null);
+  const formatId = `${card.key.source}:${card.family}`;
+  useEffect(() => {
+    if (!single || !loadFormat) return;
+    let alive = true;
+    loadFormat(card).then(value => { if (alive) setFormat({ id: formatId, value }); }, () => {});
+    return () => { alive = false; };
+  }, [single, loadFormat, formatId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownFormat = single && loadFormat && format?.id === formatId ? format.value : null;
   const stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
 
   const source = card.key.source;
@@ -114,12 +126,16 @@ export function FamilyCard({ card, preview, sample, showLicense = false, boxHeig
           </Tooltip>
         ) : <span className="fa-state" aria-hidden="true"><span className="fa-dot" data-scope={active ? 'session' : 'off'} /></span>}
         <span className="fa-name"><b>{card.family}</b> <span className="fa-fam-style" data-testid="family-style" aria-live="polite">{style?.name}</span></span>
-        <Tooltip label={t('fam.styles', { n: card.styleCount })}>
-          <span className="fa-fmt fa-fam-count" data-testid="family-count">
-            <svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>
-            {formatNumber(card.styleCount)}
-          </span>
-        </Tooltip>
+        {single
+          ? shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>
+          : (
+            <Tooltip label={t('fam.styles', { n: card.styleCount })}>
+            <span className="fa-fmt fa-fam-count" data-testid="family-count">
+              <svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>
+              {formatNumber(card.styleCount)}
+            </span>
+          </Tooltip>
+          )}
         {card.viMissing !== null && <LangBadge badge={viBadgeFromMissing(card.viMissing)} />}
         {source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
       </div>

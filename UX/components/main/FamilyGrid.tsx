@@ -11,7 +11,7 @@ import { FamilyCard } from '../../features/library-grid/FamilyCard';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
 import { t, tn } from '../../i18n';
-import { CARD_ROW2_H } from '../../features/library-grid/FaceCell';
+import { CARD_ROW2_H, fileFormat } from '../../features/library-grid/FaceCell';
 import { bucketFor, cellMinWidth, previewBox } from '../../features/library-grid/types';
 import { useCardFields } from '../../store/cardFields';
 import { useNoticeStore } from '../../store/notices';
@@ -133,6 +133,18 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   }, [first, last, cols, total, cards, load]);
 
   const preview = useMemo(() => createPreviewSource(api, loader), [api, loader]);
+  const showFormat = useCardFields(s => s.fields.includes('format')); // cùng ô "Định dạng file" trong View
+  const loadFormat = useMemo(() => {
+    const seen = new Map<string, Promise<string | null>>();
+    return (c: FamilyCardDto) => {
+      const face = c.styles[0]?.face;
+      if (!face) return Promise.resolve(null);
+      const id = `${face.hashHex}:${face.faceIndex}`;
+      let got = seen.get(id);
+      if (!got) { got = api.getFace(face, 'vi').then(d => fileFormat(d.row.path)); got.catch(() => seen.delete(id)); seen.set(id, got); }
+      return got;
+    };
+  }, [api]);
 
   const busy = useRef(false);
   const confirming = useRef(false); confirming.current = !!confirm;
@@ -241,7 +253,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
                       const rect = e.currentTarget.getBoundingClientRect();
                       setMenu({ at: { rect }, targets: targetsOf(c), el: e.target as HTMLElement });
                     }}>
-                    <FamilyCard card={c} preview={preview} sample={sample} showLicense={!!query.license?.length || row2} boxHeight={boxHeight} fontSize={fontSize}
+                    <FamilyCard card={c} preview={preview} sample={sample} showLicense={!!query.license?.length || row2} boxHeight={boxHeight} fontSize={fontSize} loadFormat={showFormat ? loadFormat : undefined}
                       onOpen={open} onToggleFavorite={x => void favorite([x], !x.isFavorite)} onToggleActive={x => void (x.availability === 'active' ? deactivate([x]) : activate([x]))} />
                   </div>
                 );

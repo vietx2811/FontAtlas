@@ -53,6 +53,15 @@ describe('FamilyCard', () => {
     rerender(<FamilyCard card={card({ styleCount: 1, styles: [style('Regular', 400)] })} preview={preview} />);
     expect(screen.getByTestId('family-card').dataset.stack).toBeUndefined();
   });
+  it('chỉ 1 kiểu: như thẻ đơn (nhãn định dạng, không badge); ≥2 kiểu mới có badge', async () => {
+    const one = card({ styleCount: 1, styles: [style('Regular', 400)] });
+    const { rerender } = render(<FamilyCard card={one} preview={preview} loadFormat={async () => 'TTF'} />);
+    expect((await screen.findByTestId('family-format')).textContent).toBe('TTF');
+    expect(screen.queryByTestId('family-count')).toBeNull();
+    rerender(<FamilyCard card={card()} preview={preview} loadFormat={async () => 'TTF'} />);
+    expect(screen.getByTestId('family-count').textContent).toBe('3');
+    expect(screen.queryByTestId('family-format')).toBeNull();
+  });
   it('Google chưa tải: huy hiệu G, nút tải; lỗi offline nói rõ', async () => {
     const off: PreviewSource = async () => { throw new CmdError('offline', 'x'); };
     render(<FamilyCard card={card({ key: { source: 'google', family: 'Lora' }, availability: 'notDownloaded' })} preview={off} onToggleActive={() => {}} />);
