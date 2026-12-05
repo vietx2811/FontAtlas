@@ -419,7 +419,7 @@
     const pcGroup = document.querySelector('.fa-selpill[role=group]');
     const actNames = [...(pcGroup?.querySelectorAll('button') ?? [])].map(b => b.getAttribute('aria-label'));
     await snap('topbar-actions-2');
-    await log('topbar-actions-two', !!pcGroup && actNames.includes('Compare') && actNames.includes('Pair these') && pcGroup.querySelector('[aria-label="Find similar"]')?.getAttribute('aria-disabled') === 'true' && actNames.includes('2 chọn'), { actNames, text: pcGroup?.textContent });
+    await log('topbar-actions-two', !!pcGroup && actNames.includes('So sánh') && actNames.includes('Ghép cặp') && pcGroup.querySelector('[aria-label="Tìm tương tự"]')?.getAttribute('aria-disabled') === 'true' && actNames.includes('2 chọn'), { actNames, text: pcGroup?.textContent });
 
     // ACTIVE (2c): công tắc có nhãn, trạng thái + phạm vi, nút trên thẻ, Top Bar, ⌘⇧A, cả family. Engine CoreText THẬT nhưng chỉ font fixture trong thư mục QA;
     // mọi bước trả về trạng thái "tắt" và cuối cùng kiểm tra không còn font nào bật (phạm vi Persistent chỉ bật thoáng qua rồi đổi lại).
@@ -504,7 +504,7 @@
     } catch (e) { await log('khối-lỗi: mọi bước trả về trạng thái tắt và cu', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
     // Compare (⇧C / nút) với 2 font: màn Compare thật, số đo thật, Esc quay lại giữ vùng chọn
-    const compareBtn = [...(pcGroup?.querySelectorAll('button') ?? [])].find(x => x.getAttribute('aria-label') === 'Compare');
+    const compareBtn = [...(pcGroup?.querySelectorAll('button') ?? [])].find(x => x.getAttribute('aria-label') === 'So sánh');
     compareBtn?.click();
     const tbl = await wait(() => document.querySelector('.cmp-tbl'), 30000);
     await wait(() => document.querySelectorAll('.cmp-tbl .cmp-metric, .cmp-tbl .cmp-na').length >= 8, 30000);
@@ -640,7 +640,7 @@
     await log('compare-close-keeps-selection', !document.querySelector('.cmp-tbl') && /^2 đã chọn$/.test(document.querySelector('[data-testid=selection-count]')?.textContent ?? ''), { count: document.querySelector('[data-testid=selection-count]')?.textContent });
 
     // Pair these (2 font): màn Combo thật từ command pair_these; Esc về thư viện giữ vùng chọn
-    const pairBtn = [...document.querySelectorAll('.fa-selpill[role=group] button')].find(x => x.getAttribute('aria-label') === 'Pair these');
+    const pairBtn = [...document.querySelectorAll('.fa-selpill[role=group] button')].find(x => x.getAttribute('aria-label') === 'Ghép cặp');
     pairBtn?.click();
     const prRoot = await wait(() => document.querySelector('.pr'), 20000);
     await wait(() => document.querySelector('[data-testid=pair-combo], [data-testid=zero-state], .pr-state[role=alert]'), 30000);

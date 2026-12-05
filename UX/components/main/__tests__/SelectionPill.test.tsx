@@ -19,42 +19,42 @@ beforeEach(() => { useUiStore.setState(ui0, true); useSelectionStore.getState().
 describe('SelectionPill', () => {
   it('shows nothing with no selection', () => {
     render(<SelectionPill />);
-    expect(screen.queryByRole('group', { name: 'Pair / Compare' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Ghép cặp / So sánh' })).toBeNull();
   });
 
   it('1 font: Pair and Find similar; Pair opens the Pair tab on that font', () => {
     render(<SelectionPill />); pick(1);
-    expect(screen.getByRole('button', { name: 'Pair' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Find similar' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Compare' }).getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Pair' }));
+    expect(screen.getByRole('button', { name: 'Ghép cặp' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tìm tương tự' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'So sánh' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Ghép cặp' }));
     expect(useUiStore.getState()).toMatchObject({ selectedId: rowKey(rows[0]), panelTab: 'pair' });
-    fireEvent.click(screen.getByRole('button', { name: 'Find similar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tìm tương tự' }));
     expect(useUiStore.getState().panelTab).toBe('sim');
   });
 
   it('2–4 fonts: Compare and Pair these, with the selection count', () => {
     render(<SelectionPill />); pick(3);
     expect(screen.getByRole('button', { name: '3 chọn' }).textContent).toBe('3');
-    expect(screen.getByRole('button', { name: 'Compare' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Pair these' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Find similar' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: 'So sánh' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ghép cặp' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tìm tương tự' }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.queryByText(/nên ≤ 4/)).toBeNull();
   });
 
   it('Compare opens the Compare screen with the selected faces, first one as the base', () => {
     render(<SelectionPill />); pick(3);
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+    fireEvent.click(screen.getByRole('button', { name: 'So sánh' }));
     expect(useUiStore.getState().compare).toEqual(rows.slice(0, 3).map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })));
     expect(useNoticeStore.getState().notices).toHaveLength(0);
   });
 
   it('more than 4: Compare stays enabled; a floating tag (not a layout row) offers cutting the selection to 4', () => {
     const { container } = render(<SelectionPill />); pick(6);
-    expect((screen.getByRole('button', { name: 'Compare' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'So sánh' }) as HTMLButtonElement).disabled).toBe(false);
     const tag = screen.getByTestId('narrow-tag');
     expect(tag.textContent).toBe('!6 · nên ≤ 4');
-    expect(tag.closest('.fa-selpill')?.querySelector('button[aria-label="Compare"]')).toBeTruthy(); // gắn vào pill
+    expect(tag.closest('.fa-selpill')?.querySelector('button[aria-label="So sánh"]')).toBeTruthy(); // gắn vào pill
     expect(container.querySelector('.fa-act-hint, [role=status]')).toBeNull(); // không còn dòng inline
     expect(screen.queryByTestId('narrow-pop')).toBeNull();
     fireEvent.focus(tag);
@@ -104,24 +104,24 @@ describe('SelectionPill', () => {
 
   it('buttons carry the shortcut in their tooltip', async () => {
     render(<SelectionPill />); pick(2);
-    expect(await tipOf(screen.getByRole('button', { name: 'Compare' }))).toContain('⇧C');
+    expect(await tipOf(screen.getByRole('button', { name: 'So sánh' }))).toContain('⇧C');
     expect(names().length).toBeGreaterThan(2);
   });
 
   it('Pair these (2+) opens the Pair these screen with the selected faces; single Pair opens the Pair tab quietly', () => {
     render(<SelectionPill />); pick(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Pair' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ghép cặp' }));
     expect(useNoticeStore.getState().notices).toHaveLength(0);
     expect(useUiStore.getState()).toMatchObject({ panelTab: 'pair', pairThese: null });
     pick(3);
-    fireEvent.click(screen.getByRole('button', { name: 'Pair these' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ghép cặp' }));
     expect(useUiStore.getState().pairThese).toEqual(rows.slice(0, 3).map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })));
     expect(useNoticeStore.getState().notices).toHaveLength(0);
   });
 
   it('Pair these takes at most four fonts and says so', () => {
     render(<SelectionPill />); pick(6);
-    fireEvent.click(screen.getByRole('button', { name: 'Pair these' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ghép cặp' }));
     expect(useUiStore.getState().pairThese).toHaveLength(4);
     expect(useNoticeStore.getState().notices[0].text).toMatch(/tối đa 4/);
   });
@@ -223,7 +223,7 @@ describe('NarrowTag focus and description', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Chỉ lấy 4 đầu' }));
       await act(async () => { await vi.advanceTimersByTimeAsync(10); });
       expect(screen.queryByTestId('narrow-tag')).toBeNull();
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Compare' }));
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'So sánh' }));
     } finally { vi.useRealTimers(); }
   });
 
