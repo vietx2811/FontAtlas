@@ -15,6 +15,11 @@ const toolName = (code: string): string => {
   const s = t(key);
   return s === key ? code : s;
 };
+/** Hai chữ để phân biệt các app trùng chữ đầu: "Claude Code" → Cc, "Cursor" → Cu. (DTO chưa có icon của .app.) */
+export function initials(name: string): string {
+  const [a = '', b] = name.trim().split(/\s+/);
+  return (a[0] ?? '?').toUpperCase() + (b ? b[0] : a[1] ?? '').toLowerCase();
+}
 function ago(at: number, now: number): string {
   const s = Math.max(0, now / 1000 - at);
   if (s < 60) return t('aip.now');
@@ -106,14 +111,15 @@ export function AiPresence({ api }: { api: Api }): React.JSX.Element | null {
           <ul>
             {clients.map(c => (
               <li key={`${c.kind}:${c.name}`}>
-                <span className="fa-aip-ava" aria-hidden="true">{[...c.name][0]?.toUpperCase()}</span>
+                <span className="fa-aip-ava" data-kind={c.kind} aria-hidden="true">{initials(c.name)}</span>
                 <span className="fa-aip-name">{c.name}</span>
-                <span className="fa-aip-when">{c.busy ? t('aip.working') : c.lastUsedAt === null ? t('aip.noCalls') : ago(c.lastUsedAt, now)}</span>
-                {c.lastTool && <span className="fa-aip-tool">{toolName(c.lastTool)}{c.lastOk === false && <b> · {t('aip.failed')}</b>}</span>}
+                {/* key theo nội dung: đổi trạng thái thì chữ mới mờ dần vào */}
+                {(when => <span key={when} className="fa-aip-when">{when}</span>)(c.busy ? t('aip.working') : c.lastUsedAt === null ? t('aip.noCalls') : ago(c.lastUsedAt, now))}
+                {c.lastTool && <span key={c.lastTool} className="fa-aip-tool">{toolName(c.lastTool)}{c.lastOk === false && <b> · {t('aip.failed')}</b>}</span>}
               </li>
             ))}
           </ul>
-          <button type="button" className="fa-aip-set" onClick={settings}>{t('aip.settings')}</button>
+          <button type="button" className="fa-aip-set" onClick={settings}><Icon name="gear" size={14} />{t('aip.settings')}</button>
         </div>, document.body)}
     </div>
   );

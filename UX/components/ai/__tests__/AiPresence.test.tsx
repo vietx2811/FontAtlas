@@ -5,7 +5,7 @@ import { pushMockPresence } from '../../../api/mockPresence';
 import type { AiClientDto } from '../../../bindings';
 import { useUiStore } from '../../../store/ui';
 import { takeSettingsGroup } from '../../settings/groupRequest';
-import { AiPresence } from '../AiPresence';
+import { AiPresence, initials } from '../AiPresence';
 
 const client = (o: Partial<AiClientDto> = {}): AiClientDto => ({ kind: 'claude_code', name: 'Claude Code', open: true, busy: false, calls: 0, lastTool: null, lastOk: null, lastUsedAt: null, ...o });
 const push = (...clients: AiClientDto[]) => act(() => pushMockPresence({ busy: clients.some(c => c.busy), clients }));
@@ -16,6 +16,10 @@ beforeEach(() => { vi.useFakeTimers(); pushMockPresence({ busy: false, clients: 
 afterEach(() => { vi.useRealTimers(); });
 
 describe('AiPresence', () => {
+  it('two-letter avatars tell apps with the same first letter apart', () => {
+    expect(['Claude Code', 'Cursor', 'Codex'].map(initials)).toEqual(['Cc', 'Cu', 'Co']);
+  });
+
   it('is hidden until an AI app is open, and hides again when it closes', async () => {
     await mount();
     expect(screen.queryByRole('button')).toBeNull();
@@ -42,12 +46,12 @@ describe('AiPresence', () => {
     push(client({ calls: 2, lastTool: 'find_similar', lastOk: false, lastUsedAt: Math.floor(Date.now() / 1000) - 180 }));
     fireEvent.click(btn());
     const pop = screen.getByRole('group', { name: 'Ứng dụng AI đang nối' });
-    expect(pop.textContent).toContain('Tìm font tương tự · không thành công');
+    expect(pop.textContent).toContain('Tìm tương tự · không thành công');
     expect(pop.textContent).toContain('3 phút trước');
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByRole('group')).toBeNull();
     fireEvent.click(btn());
-    fireEvent.click(screen.getByRole('button', { name: 'Cài đặt kết nối AI' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cài đặt AI' }));
     expect(useUiStore.getState().settingsOpen).toBe(true);
     expect(takeSettingsGroup()).toBe('ai');
   });
