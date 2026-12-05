@@ -504,7 +504,8 @@
     } catch (e) { await log('khối-lỗi: mọi bước trả về trạng thái tắt và cu', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
     // Compare (⇧C / nút) với 2 font: màn Compare thật, số đo thật, Esc quay lại giữ vùng chọn
-    const compareBtn = [...(pcGroup?.querySelectorAll('button') ?? [])].find(x => x.getAttribute('aria-label') === 'So sánh');
+    // Pill gỡ/dựng lại theo vùng chọn: tìm lại nút lúc bấm, không dùng phần tử đã giữ từ trước.
+    const compareBtn = document.querySelector('.fa-selpill button[aria-label="So sánh"]');
     compareBtn?.click();
     const tbl = await wait(() => document.querySelector('.cmp-tbl'), 30000);
     await wait(() => document.querySelectorAll('.cmp-tbl .cmp-metric, .cmp-tbl .cmp-na').length >= 8, 30000);
