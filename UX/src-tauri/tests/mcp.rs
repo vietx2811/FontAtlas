@@ -1147,3 +1147,32 @@ fn mcp_process_exits_when_stdin_closes() {
         }
     }
 }
+
+#[test]
+fn presence_reports_client_and_tool_to_the_running_app_without_arguments() {
+    use app_lib::services::ai_presence;
+    let lib = library_fixture();
+    let st = app_with_socket(&lib);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let wait = |f: &dyn Fn(&app_lib::dto::ai_presence::AiPresenceDto) -> bool| {
+        for _ in 0..200 {
+            let s = ai_presence::snapshot(&st);
+            if f(&s) {
+                return s;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        panic!("không đạt: {:?}", ai_presence::snapshot(&st));
+    };
+    let s = wait(&|s| s.clients.iter().any(|c| c.open));
+    assert_eq!((s.clients[0].name.as_str(), s.clients[0].last_tool.as_deref()), ("test", None));
+    m.ok("search_fonts", json!({ "query": "Playfair" }));
+    let s = wait(&|s| s.clients.iter().any(|c| c.last_tool.is_some()));
+    assert_eq!(s.clients[0].last_tool.as_deref(), Some("search_fonts"));
+    assert!(s.clients[0].last_used_at.is_some());
+    assert_eq!(s.clients[0].calls, 1);
+    wait(&|s| s.clients[0].last_ok == Some(true));
+    assert!(!format!("{s:?}").contains("Playfair"), "{s:?}");
+    drop(m.stdin.take());
+    wait(&|s| s.clients.iter().all(|c| !c.open));
+}
