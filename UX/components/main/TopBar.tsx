@@ -3,6 +3,7 @@ import type { Api } from '../../api';
 import { useUiStore } from '../../store/ui';
 import { useSelectionStore } from '../../store/selection';
 import { SelectionBar } from './SelectionBar';
+import { FamilyInfo } from './FamilyInfo';
 import { Icon } from '../sidebar/icons';
 import { SearchField } from './SearchField';
 import { useViewSummary } from './useViewSummary';
@@ -34,7 +35,9 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
   const chipRow = hasFilters || pinned;
   return (
     <header className={`fa-topbar${familyScope ? ' has-family' : ''}${familyScope || showSelection || chipRow ? ' has-row' : ''}`}>
-      <div className="fa-ttl"><h1>{familyScope ? t('main.library') : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
+      <div className="fa-ttl">
+        {familyScope && <><Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><Icon name="back" size={14} /><span>{t('main.library')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
+        <h1>{familyScope ? familyScope.name : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
       <SearchField />
       <AddFilterButton />
       <Tooltip label={t('main.viOnlyTip')}><button type="button" className="fa-vi-toggle" aria-pressed={viOnly} onClick={() => setViOnly(!viOnly)}>Ặ vi</button></Tooltip>
@@ -47,7 +50,7 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
       </div>
       {chipRow && <FilterBar api={api} count={count} />}
       {(familyScope || showSelection) && <div className="fa-family-row">
-        {familyScope && <Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><span>{t('main.familyChip', { name: familyScope.name })}{hasFilters ? t('main.filteredSuffix') : ''}</span><span aria-hidden>×</span></button></Tooltip>}
+        {familyScope && <FamilyInfo api={api} family={familyScope.name} />}
         {showSelection && <SelectionBar rows={selectedRows} />}
       </div>}
     </header>

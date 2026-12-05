@@ -194,11 +194,11 @@ describe('Library multi-select', () => {
     const [a, b] = cells();
     click(a); click(b, { metaKey: true });
     const row = screen.getByRole('toolbar').closest('.fa-family-row')!;
-    expect(row.querySelectorAll('.fa-family-chip')).toHaveLength(1);
-    // bỏ chọn → hàng chỉ còn chip; không còn chip → hàng biến mất
+    expect(document.querySelectorAll('.fa-family-chip')).toHaveLength(1); // nút "‹ Library" trên breadcrumb
+    // bỏ chọn → hàng chỉ còn thông tin family; rời family → hàng biến mất
     fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Bỏ chọn' }));
     expect(screen.queryByRole('toolbar')).toBeNull();
-    expect(row.querySelector('.fa-family-chip')).not.toBeNull();
+    expect(within(row as HTMLElement).getByTestId('family-info')).toBeTruthy();
   });
 
   it('unfavouriting in Yêu thích drops those cards from the selection (they leave the query) but keeps the rest', async () => {
