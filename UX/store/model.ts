@@ -12,6 +12,8 @@ export type ModelUi = {
   /** Dòng ở chân sidebar; null = không hiện. */
   text: string | null;
   detail?: string;
+  /** Dòng phụ mờ dưới trạng thái (thiết bị đang chạy phân tích). */
+  meta?: string;
   checking?: boolean;
   severity: 'info' | 'error';
   actions: Array<{ id: ModelAction; label: string }>;
@@ -66,6 +68,8 @@ export function formatEta(ms: number | null): string {
   if (ms < 3600_000) return t('mdl.eta.min', { n: Math.round(ms / 60_000) });
   return t('mdl.eta.hour', { n: Math.round(ms / 3600_000) });
 }
+/** Câu tiến độ phân tích; tách riêng để chân sidebar đếm số mượt. */
+export const embText = (done: number, total: number, etaMs: number | null): string => t('mdl.emb', { done: fmtInt(done), total: fmtInt(total), eta: formatEta(etaMs) }).replace(/ · $/, '');
 const MB = 1024 * 1024;
 // Nhãn đọc lúc dùng (getter) để đổi ngôn ngữ có hiệu lực ngay.
 const act = <I extends ModelAction>(id: I, key: Parameters<typeof t>[0]) => ({ id, get label(): string { return t(key); } });
@@ -110,8 +114,8 @@ export function deriveModelUi(i: ModelUiInput): ModelUi {
     const total = e.done + e.pending + e.failed;
     if (e.paused) return { ...ready, code: 'E9', text: t('mdl.embPaused', { done: fmtInt(e.done), total: fmtInt(total) }), actions: [A.resume], progress: e.done / total };
     return {
-      ...ready, code: 'E8', text: t('mdl.emb', { done: fmtInt(e.done), total: fmtInt(total), eta: formatEta(e.etaMs) }).replace(/ · $/, ''), actions: [A.pause], progress: e.done / total,
-      detail: e.device ? t('mdl.embDevice', { device: e.device === 'metal' ? 'Metal (GPU)' : 'CPU' }) : undefined,
+      ...ready, code: 'E8', text: embText(e.done, total, e.etaMs), actions: [A.pause], progress: e.done / total,
+      meta: e.device ? (e.device === 'metal' ? 'Metal · GPU' : 'CPU') : undefined,
     };
   }
   if (i.justFinished && e) return { ...ready, code: 'E10', text: tn('mdl.embDone', { n: fmtInt(e.done) }) };

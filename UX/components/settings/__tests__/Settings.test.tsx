@@ -224,7 +224,7 @@ describe('Settings', () => {
       await go('Phân tích hình ảnh');
       expect(screen.getByRole('switch', { name: 'Bật phân tích hình ảnh' }).getAttribute('aria-checked')).toBe('true');
       await waitFor(() => expect(screen.getByTestId('model-line').textContent).toMatch(/Phân tích hình ảnh 800\/3\.800/));
-      expect(await screen.findByText(/Metal \(GPU\)/)).toBeTruthy();
+      expect(await screen.findByText('Metal · GPU')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }));
       await settle();
       await waitFor(() => expect(screen.getByTestId('model-line').textContent).toMatch(/tạm dừng/));

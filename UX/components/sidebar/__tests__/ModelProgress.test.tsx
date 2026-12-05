@@ -50,11 +50,14 @@ describe('ModelProgress', () => {
     expect(screen.getByTestId('model-progress').textContent).toContain('Đang tải model');
   });
 
-  it('E8 shows the progress ring and device in the tooltip; ⏸ pauses to E9', async () => {
+  it('E8 shows the progress ring, the device as a meta line and an icon pause button; pauses to E9', async () => {
     await mount({ initial: { model: { state: 'ready' }, embed: { enabled: true, running: true, pending: 3000, done: 800, device: 'metal', etaMs: 120_000 } } });
     const row = screen.getByTestId('model-progress');
     expect(row.textContent).toContain('Phân tích hình ảnh 800/3.800');
-    expect(await tipOf(row)).toBe('Đang dùng: Metal (GPU)');
+    expect(screen.getByTestId('model-meta').textContent).toBe('Metal · GPU');
+    expect(row.querySelector('details')).toBeNull();
+    expect(await tipOf(screen.getByRole('button', { name: 'Tạm dừng' }))).toBe('Tạm dừng');
+    expect(screen.getByRole('button', { name: 'Tạm dừng' }).textContent).toBe('');
     expect(row.querySelector('[data-ring]')).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' })); });
     expect(screen.getByTestId('model-progress').textContent).toContain('tạm dừng');
