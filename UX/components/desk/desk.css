@@ -226,10 +226,11 @@
 .fa-tray-compare i { font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted); }
 .fa-tray-compare[aria-disabled="true"] { opacity: .5; cursor: default; }
 .fa-tray-untick { color: var(--muted); font-size: 12px; }
-.fa-studio-empty { height: 100%; overflow: auto; display: grid; place-content: safe center; justify-items: center; gap: 10px; padding: 24px; text-align: center; font-family: var(--font-ui); color: var(--fg); }
+.fa-studio-empty { height: 100%; overflow: auto; display: grid; grid-template-columns: minmax(0, 720px); place-content: safe center; justify-items: center; gap: 10px; padding: 24px; text-align: center; font-family: var(--font-ui); color: var(--fg); }
 .fa-studio-empty h1 { margin: 0; font-size: 18px; }
 .fa-studio-empty > p { margin: 0; max-width: 42ch; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.fa-studio-empty button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: inherit; cursor: pointer; }
+.fa-studio-empty > .fa-guide { width: 100%; } /* container-type: inline-size không có bề rộng nội tại */
+.fa-studio-empty > button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: inherit; cursor: pointer; }
 .fa-desk-cand-prev, .fa-desk-role-prev { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; line-height: 1.35; }
 .fa-desk-cand-prev { flex-basis: 100%; }
 .fa-tech { display: flex; align-items: center; gap: 6px; font-size: var(--text-2xs); font-family: var(--font-ui); }
