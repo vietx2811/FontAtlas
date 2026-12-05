@@ -244,7 +244,7 @@ fn contours(path: &BezPath) -> Vec<BezPath> {
     out
 }
 
-/// Dấu chấm `i`: contour cao nhất; diện tích ÷ bbox (tròn π/4, vuông 1, thoi 0,5). `num` giữ tỉ số thô; `slanted` chưa đo.
+/// Dấu chấm `i`: contour cao nhất; diện tích ÷ bbox (tròn π/4, vuông 1, thấp hơn là `other`: thoi/nghiêng).
 fn dot_shape(ctx: &GlyphCtx) -> Out {
     let g = glyph(ctx, 'i')?;
     let parts = contours(&g.path);
@@ -261,7 +261,8 @@ fn classify_dot(ratio: f64) -> Option<&'static str> {
     match ratio {
         r if r >= 0.86 => Some("square"),
         r if (0.735..=0.845).contains(&r) => Some("round"),
-        r if (0.45..0.735).contains(&r) => Some("diamond"),
+        // thoi + nghiêng gộp chung (gold không đủ mẫu để tách); `num` giữ tỉ số thô
+        r if (0.45..0.735).contains(&r) => Some("other"),
         _ => None,
     }
 }
@@ -405,7 +406,7 @@ mod tests {
     // ngưỡng chỉnh trên 100 họ dev của gold anatomy2 (2026-12-05)
     #[test]
     fn dot_bands_follow_the_dev_gold_set() {
-        for (ratio, code) in [(0.5, Some("diamond")), (0.71, Some("diamond")), (0.76, Some("round")), (0.844, Some("round")), (0.853, None), (0.868, Some("square")), (1.0, Some("square")), (0.4, None)] {
+        for (ratio, code) in [(0.5, Some("other")), (0.71, Some("other")), (0.76, Some("round")), (0.844, Some("round")), (0.853, None), (0.868, Some("square")), (1.0, Some("square")), (0.4, None)] {
             assert_eq!(classify_dot(ratio), code, "{ratio}");
         }
     }
@@ -439,7 +440,7 @@ mod tests {
     fn dot_ratio_bands_leave_gaps_unanswered() {
         assert_eq!(classify_dot(1.0), Some("square"));
         assert_eq!(classify_dot(std::f64::consts::FRAC_PI_4), Some("round"));
-        assert_eq!(classify_dot(0.5), Some("diamond"));
+        assert_eq!(classify_dot(0.5), Some("other"));
         assert_eq!(classify_dot(0.853), None);
     }
 
