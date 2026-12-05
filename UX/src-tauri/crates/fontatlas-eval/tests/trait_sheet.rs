@@ -25,3 +25,24 @@ fn export_writes_one_glyph_image_per_label_row_without_revealing_predictions() {
         assert!(bytes.starts_with(b"\x89PNG") && bytes.len() > 200, "{} {image}", &row[2]);
     }
 }
+
+#[test]
+fn salt_shuffles_the_sheet_for_a_second_rater_without_changing_rows() {
+    let d = tempfile::tempdir().unwrap();
+    let fonts = d.path().join("fonts");
+    std::fs::create_dir_all(&fonts).unwrap();
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../fontatlas-core/tests/fixtures/roboto.ttf"), fonts.join("roboto.ttf")).unwrap();
+    let sheet = |salt: &str| -> Vec<String> {
+        let out = d.path().join(salt);
+        let st = Command::new(env!("CARGO_BIN_EXE_traits_gold")).arg("export").arg(&fonts).arg(&out).arg(salt).status().unwrap();
+        assert!(st.success());
+        csv::Reader::from_path(out.join("labels.csv")).unwrap().records().map(|r| r.unwrap()[2].to_string()).collect()
+    };
+    let (a, b) = (sheet("rater-a"), sheet("rater-b"));
+    assert_ne!(a, b, "hai bộ phiếu phải khác thứ tự");
+    let sorted = |mut v: Vec<String>| {
+        v.sort();
+        v
+    };
+    assert_eq!(sorted(a), sorted(b));
+}

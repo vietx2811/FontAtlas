@@ -14,6 +14,7 @@ pub const CATEGORICAL: &[&str] = &[
 const SAMPLE_PX: f32 = 200.0;
 
 /// Chữ cần nhìn để chấm một đặc trưng; mỗi phần tử là một dòng.
+// apex: kèm `H` để thấy đỉnh có vượt cap-height/baseline không
 fn sample_lines(trait_id: &str) -> &'static [&'static str] {
     match trait_id {
         "four_top" => &["4"],
@@ -26,10 +27,10 @@ fn sample_lines(trait_id: &str) -> &'static [&'static str] {
         "seven_bar" => &["7"],
         "m_legs" => &["M"],
         "dot_shape" => &["i j ."],
-        "apex_a" => &["A"],
-        "apex_m" => &["M"],
-        "apex_v" => &["V"],
-        "apex_w" => &["W"],
+        "apex_a" => &["H A"],
+        "apex_m" => &["H M"],
+        "apex_v" => &["H V"],
+        "apex_w" => &["H W"],
         _ => &[],
     }
 }
@@ -125,6 +126,13 @@ pub fn score<'a>(rows: impl IntoIterator<Item = (&'a str, Option<&'a str>, &'a s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn apex_samples_show_a_flat_capital_to_judge_overshoot_against() {
+        for id in ["apex_a", "apex_m", "apex_v", "apex_w"] {
+            assert!(sample_lines(id)[0].starts_with("H "), "{id}");
+        }
+    }
 
     #[test]
     fn counts_accuracy_over_answered_and_recall_over_every_labelled_sample() {

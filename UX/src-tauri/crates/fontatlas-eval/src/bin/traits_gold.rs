@@ -1,6 +1,6 @@
 //! Khung gold anatomy2. CHỈ chạy trên fixture / Google Fonts, không dùng thư viện font thật của người dùng.
 //!
-//! `traits_gold export <thư-mục-font> <thư-mục-ra>` → predictions.csv và labels.csv (phiếu trống, xáo thứ tự, KHÔNG lộ số đo máy)
+//! `traits_gold export <thư-mục-font> <thư-mục-ra> [salt]` (salt khác → thứ tự phiếu khác) → predictions.csv và labels.csv (phiếu trống, xáo thứ tự, KHÔNG lộ số đo máy)
 //! kèm img/NNNNN.png vẽ glyph cần nhìn cho từng dòng phiếu (cột image trống khi font không có chữ).
 //! `traits_gold score <predictions.csv> <labels.csv>` → bảng theo đặc trưng.
 use std::collections::HashMap;
@@ -24,7 +24,7 @@ fn fonts(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-fn export(dir: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
+fn export(dir: &Path, out: &Path, salt: &str) -> Result<(), Box<dyn Error>> {
     let mut files = Vec::new();
     fonts(dir, &mut files)?;
     files.sort();
@@ -43,7 +43,7 @@ fn export(dir: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
                 let num = t.num.map(|v| v.to_string()).unwrap_or_default();
                 pred.write_record([&name, &index, t.id, t.code.unwrap_or(""), &num, t.reason.unwrap_or("")])?;
                 if CATEGORICAL.contains(&t.id) {
-                    let order = blake3::hash(format!("{name}|{index}|{}", t.id).as_bytes()).to_hex().to_string();
+                    let order = blake3::hash(format!("{salt}{name}|{index}|{}", t.id).as_bytes()).to_hex().to_string();
                     let png = sample_image(face, t.id).and_then(|g| encode_gray_png(&g).ok());
                     sheet.push((order, [name.clone(), index.clone(), t.id.to_string()], png));
                 }
@@ -103,8 +103,8 @@ fn report(pred: &Path, labels: &Path) -> Result<(), Box<dyn Error>> {
 fn main() -> Result<(), Box<dyn Error>> {
     let a: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     match (a.first().and_then(|x| x.to_str()), a.get(1), a.get(2)) {
-        (Some("export"), Some(dir), Some(out)) => export(dir, out),
+        (Some("export"), Some(dir), Some(out)) => export(dir, out, a.get(3).and_then(|x| x.to_str()).unwrap_or("")),
         (Some("score"), Some(p), Some(l)) => report(p, l),
-        _ => Err("dùng: traits_gold export <fonts> <out> | score <predictions.csv> <labels.csv>".into()),
+        _ => Err("dùng: traits_gold export <fonts> <out> [salt] | score <predictions.csv> <labels.csv>".into()),
     }
 }
