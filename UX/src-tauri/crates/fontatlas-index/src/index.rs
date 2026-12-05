@@ -11,8 +11,10 @@ use crate::pairing::{
 use crate::profile::{AxisId, FaceKey, FaceProfile, Q, Role};
 use crate::reference::{IndexError, ReferenceTable};
 use crate::similar::{
-    EMBED_WEIGHT, FamilyGroup, GroupWeights, MAX_EMBED_WEIGHT, MIN_SHARED_DIMS, SimilarHit,
-    SimilarOptions, SimilarSource, axis_distance, combine, embed_cos,
+    EMBED_WEIGHT, ExtraKind, FamilyGroup, GroupWeights, MAX_EMBED_WEIGHT, MIN_SHAPE_DIMS,
+    MIN_SHARED_DIMS, SimilarHit, SimilarMode, SimilarOptions, SimilarSource, Tier, TierParams,
+    TierParts, axis_distance, combine, embed_cos, extra_term, merge_terms, regularity,
+    tier_axis_distance, tiered_score,
 };
 use crate::superfamily::SuperfamilyTable;
 
@@ -169,7 +171,12 @@ impl Index {
     /// Hai face cùng siêu họ (bảng siêu họ + gốc tên họ): coi là MỘT họ khi đếm số họ của một bộ ghép.
     pub fn same_superfamily(&self, a: &FaceKey, b: &FaceKey) -> bool {
         match (self.by_key.get(a), self.by_key.get(b)) {
-            (Some(&i), Some(&j)) => i == j || self.superfamilies.related(&self.profiles[i], &self.profiles[j]),
+            (Some(&i), Some(&j)) => {
+                i == j
+                    || self
+                        .superfamilies
+                        .related(&self.profiles[i], &self.profiles[j])
+            }
             _ => false,
         }
     }
@@ -328,6 +335,245 @@ impl Index {
                     representative: rep,
                     faces,
                 })
+            })
+            .collect())
+    }
+
+    /// Face "gần Regular nhất" của một họ trong các face qua `filter` (đứng trước nghiêng, gần wght 400).
+    fn regular_idx(&self, family: &str, filter: &dyn Fn(&FaceProfile) -> bool) -> Option<usize> {
+        self.profiles
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.family == family && filter(p))
+            .map(|(j, p)| {
+                let r = regularity(p.weight_class, p.wght_range, face_italic(p), &p.style);
+                (r, j)
+            })
+            .min_by(|a, b| {
+                a.0.total_cmp(&b.0)
+                    .then_with(|| self.profiles[a.1].key.cmp(&self.profiles[b.1].key))
+            })
+            .map(|x| x.1)
+    }
+
+    /// Face đại diện Regular của họ (dùng cho tầng 1 và trang chấm mù).
+    pub fn regular_face(&self, family: &str) -> Option<FaceKey> {
+        self.regular_idx(family, &|_| true)
+            .map(|j| self.profiles[j].key.clone())
+    }
+
+    fn tier_parts_ij(&self, i: usize, j: usize, p: &TierParams) -> TierParts {
+        let (vi, ci, vj, cj) = (
+            &self.vectors[i],
+            &self.confs[i],
+            &self.vectors[j],
+            &self.confs[j],
+        );
+        let shape_axes = tier_axis_distance(
+            vi,
+            ci,
+            vj,
+            cj,
+            Tier::Shape,
+            &p.shape_weights,
+            MIN_SHAPE_DIMS,
+        )
+        .map(|x| x.0);
+        let ew = if p.embed_weight.is_finite() {
+            p.embed_weight.clamp(0.0, MAX_EMBED_WEIGHT)
+        } else {
+            self.embed_w
+        };
+        let cos = if ew > 0.0 { self.q8.cos(i, j) } else { None };
+        let shape = shape_axes.map(|d| match cos {
+            Some(c) => combine(d, c, ew),
+            None => d,
+        });
+        let unit = GroupWeights::default();
+        let axis_term = |t: Tier| {
+            tier_axis_distance(vi, ci, vj, cj, t, &unit, 1).map(|(d, n)| (d * d, n as f32))
+        };
+        let (a, b) = (&self.profiles[i], &self.profiles[j]);
+        let rd = |r: &crate::profile::Reading| (r.value, r.q.conf());
+        let mut fx = Vec::new();
+        for (x, y) in [
+            (rd(&a.a_storeys), rd(&b.a_storeys)),
+            (rd(&a.g_storeys), rd(&b.g_storeys)),
+        ] {
+            if let Some(t) = extra_term(x.0, x.1, y.0, y.1, ExtraKind::Storeys) {
+                fx.push(t);
+            }
+        }
+        let feature = merge_terms(axis_term(Tier::Feature), &fx);
+        let (x, y) = (rd(&a.terminal), rd(&b.terminal));
+        let gx: Vec<(f32, f32)> = extra_term(x.0, x.1, y.0, y.1, ExtraKind::Ratio)
+            .into_iter()
+            .collect();
+        let finish = merge_terms(axis_term(Tier::Finish), &gx);
+        TierParts {
+            shape_axes,
+            cos,
+            shape,
+            feature,
+            finish,
+        }
+    }
+
+    /// Thành phần khoảng cách 3 tầng giữa hai face cụ thể (không đổi sang Regular).
+    pub fn tier_parts(
+        &self,
+        a: &FaceKey,
+        b: &FaceKey,
+        mode: SimilarMode,
+    ) -> Result<TierParts, IndexError> {
+        Ok(self.tier_parts_ij(self.idx(a)?, self.idx(b)?, &mode.params()))
+    }
+
+    /// Similar 3 tầng, gom theo họ (PLAN2). Khác `similar_families`:
+    /// - So **bản Regular** của họ font gốc với bản Regular của từng họ khác (face đứng, gần wght 400),
+    ///   dù người dùng đang chọn Bold hay Italic.
+    /// - Tầng 1 (dáng tổng thể + ảnh) xếp mọi họ; tầng 2–3 chỉ xếp lại trong `top_k` họ đầu, điểm
+    ///   d₁ + λ₂·d₂ + λ₃·d₃; phần sau top-K giữ thứ tự tầng 1.
+    ///
+    /// Thiếu d₂/d₃ → dùng trung vị của các ứng viên top-K có số đo (không thưởng, không phạt).
+    /// CHƯA dùng trong app: chờ eval + chấm mù đợt 2.
+    pub fn similar_families_tiered(
+        &self,
+        q: &FaceKey,
+        mode: SimilarMode,
+        filter: &dyn Fn(&FaceProfile) -> bool,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<FamilyGroup>, IndexError> {
+        let p = mode.params();
+        self.similar_families_tiered_with(q, &p, filter, offset, limit)
+    }
+
+    pub fn similar_families_tiered_with(
+        &self,
+        q: &FaceKey,
+        p: &TierParams,
+        filter: &dyn Fn(&FaceProfile) -> bool,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Vec<FamilyGroup>, IndexError> {
+        let qi = self.idx(q)?;
+        let own = self.profiles[qi].family.clone();
+        let rq = self.regular_idx(&own, &|_| true).unwrap_or(qi);
+        let shape_dims = AxisId::ALL
+            .iter()
+            .enumerate()
+            .filter(|(k, a)| a.tier() == Tier::Shape && self.vectors[rq][*k].is_some())
+            .count();
+        if shape_dims < MIN_SHAPE_DIMS {
+            return Err(IndexError::NotComparable(q.clone()));
+        }
+        // Đại diện Regular của mỗi họ khác (trong các face qua filter).
+        let mut reps: HashMap<&str, usize> = HashMap::new();
+        for (j, pr) in self.profiles.iter().enumerate() {
+            if pr.family == own || !filter(pr) {
+                continue;
+            }
+            let r = regularity(pr.weight_class, pr.wght_range, face_italic(pr), &pr.style);
+            reps.entry(pr.family.as_str())
+                .and_modify(|cur| {
+                    let c = &self.profiles[*cur];
+                    let rc = regularity(c.weight_class, c.wght_range, face_italic(c), &c.style);
+                    if r < rc || (r == rc && pr.key < c.key) {
+                        *cur = j;
+                    }
+                })
+                .or_insert(j);
+        }
+        let ew = if p.embed_weight.is_finite() {
+            p.embed_weight.clamp(0.0, MAX_EMBED_WEIGHT)
+        } else {
+            self.embed_w
+        };
+        let mut parts: HashMap<usize, TierParts> = HashMap::new();
+        let mut cands: Vec<Cand> = Vec::new();
+        let mut img_cos: Vec<f32> = Vec::new();
+        for &j in reps.values() {
+            let t = self.tier_parts_ij(rq, j, p);
+            let Some(d1) = t.shape else { continue };
+            let src = if t.cos.is_some() {
+                img_cos.push(t.cos.unwrap_or(0.0));
+                SimilarSource::AxesAndImage
+            } else {
+                SimilarSource::Axes
+            };
+            cands.push((d1, t.shape_axes.unwrap_or(d1), j, src));
+            parts.insert(j, t);
+        }
+        // Ứng viên chưa có ảnh khi query có ảnh: cos trung tính = trung vị (như similar_with).
+        if ew > 0.0 && !img_cos.is_empty() {
+            let mid = img_cos.len() / 2;
+            let (_, m, _) = img_cos.select_nth_unstable_by(mid, |a, b| a.total_cmp(b));
+            let c_hat = *m;
+            for c in cands.iter_mut().filter(|c| c.3 == SimilarSource::Axes) {
+                c.0 = combine(c.1, c_hat, ew);
+            }
+        }
+        let by = |a: &Cand, b: &Cand| {
+            a.0.total_cmp(&b.0)
+                .then_with(|| self.profiles[a.2].key.cmp(&self.profiles[b.2].key))
+        };
+        cands.sort_by(by);
+        let k = p.top_k.min(cands.len());
+        let m = k.max(RERANK_CANDIDATES).min(cands.len());
+        self.rerank_exact(rq, &mut cands[..m], ew);
+        cands[..m].sort_by(by);
+        // Tầng 2–3 trong top-K.
+        let med = |xs: Vec<f32>| -> f32 {
+            let mut xs = xs;
+            if xs.is_empty() {
+                return 0.0;
+            }
+            xs.sort_by(|a, b| a.total_cmp(b));
+            xs[xs.len() / 2]
+        };
+        let top: Vec<usize> = cands[..k].iter().map(|c| c.2).collect();
+        let m2 = med(top.iter().filter_map(|j| parts[j].feature).collect());
+        let m3 = med(top.iter().filter_map(|j| parts[j].finish).collect());
+        for c in cands[..k].iter_mut() {
+            let t = &parts[&c.2];
+            c.0 = tiered_score(c.0, t.feature.unwrap_or(m2), t.finish.unwrap_or(m3), p);
+        }
+        cands[..k].sort_by(by);
+        let page: Vec<&Cand> = cands.iter().skip(offset).take(limit).collect();
+        let wanted: std::collections::HashSet<&str> = page
+            .iter()
+            .map(|c| self.profiles[c.2].family.as_str())
+            .collect();
+        let mut members: HashMap<&str, Vec<FaceKey>> = HashMap::new();
+        for pr in &self.profiles {
+            if wanted.contains(pr.family.as_str()) && filter(pr) {
+                members
+                    .entry(pr.family.as_str())
+                    .or_default()
+                    .push(pr.key.clone());
+            }
+        }
+        Ok(page
+            .into_iter()
+            .map(|&(d, _, j, source)| {
+                let fam = self.profiles[j].family.clone();
+                let mut faces = members.remove(fam.as_str()).unwrap_or_default();
+                faces.sort();
+                faces.dedup();
+                let (same, differ) = self.explain(rq, j);
+                FamilyGroup {
+                    count: faces.len().max(1),
+                    family: fam,
+                    representative: SimilarHit {
+                        key: self.profiles[j].key.clone(),
+                        distance: d,
+                        source,
+                        same,
+                        differ,
+                    },
+                    faces,
+                }
             })
             .collect())
     }

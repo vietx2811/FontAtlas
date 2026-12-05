@@ -791,3 +791,18 @@ fn shared_suffixes_never_make_unrelated_families_share_a_root() {
     }
     assert_eq!(family_root("Source Sans Pro"), family_root("Source Serif Pro"));
 }
+
+#[test]
+fn superfamily_reason_codes_separate_serif_contrast_extended_family_and_same_family() {
+    let code = |a: Class, b: Class, same_family: bool| {
+        let ctx = PairCtx { same_family_root: true, same_family, ..Default::default() };
+        pair_style(&face(a, DYNAMIC, 1.1), &face(b, DYNAMIC, 1.1), &ctx, PairStyle::Superfamily).reasons[0].code
+    };
+    assert_eq!(code(Class::Sans, Class::Serif, false), "same_superfamily");
+    assert_eq!(code(Class::Sans, Class::Slab, false), "same_superfamily");
+    assert_eq!(code(Class::Sans, Class::Sans, false), "same_family_extended");
+    assert_eq!(code(Class::Serif, Class::Slab, false), "same_family_extended");
+    // không biết lớp thì không khẳng định superfamily
+    assert_eq!(code(Class::Uncertain, Class::Serif, false), "same_family_extended");
+    assert_eq!(code(Class::Sans, Class::Sans, true), "same_family");
+}

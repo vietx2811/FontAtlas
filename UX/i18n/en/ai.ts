@@ -49,7 +49,7 @@ export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.share': 'Shared with AI',
   'ai.share.saveFail': 'Could not save. The switch is unchanged.',
   'ai.share.read': 'Let AI read the library', 'ai.share.read.note': 'When off, every request is refused, even from connected apps.',
-  'ai.share.cases': 'Cases, Collections and tags', 'ai.share.cases.note': 'Their names and font lists. Project or client names go with them.',
+  'ai.share.cases': 'Pairings, Font Lists and tags', 'ai.share.cases.note': 'Their names and font lists. Project or client names go with them.',
   'ai.share.preview': 'Let AI see type specimens', 'ai.share.preview.note': 'On by default. AI receives a picture of one line set in a font (not the font file); the picture goes to the AI provider.',
   'ai.share.open': 'Open-license fonts only', 'ai.share.open.kinds': 'Open licenses:', 'ai.share.open.note': 'AI only sees open-license fonts. Commercial fonts and fonts with unknown licenses are hidden.',
   // AI activates/deactivates fonts (MCP v2 M2)

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use fontatlas_index::{
+    SimilarMode,
     AxisId, Block, BodyWarning, ClashKind, FaceKey as IxKey, FaceProfile, Gate, GroupWeights,
     IndexError, Lang, PairAssessment, PairAxis, Q, Relation, Role, Side, SimilarHit,
     SimilarOptions, SimilarSource, explain_pair, fmt_num, summarize_face,
@@ -204,7 +205,30 @@ pub fn similar_families(
         embed_weight: if opts.use_image { None } else { Some(0.0) },
         k: 0,
     };
-    let mut groups = b.index.similar_families(&key, &o, &filter, 0, b.len())?;
+    let tiered = match opts.mode {
+        Some(SimilarModeDto::Structure) => Some((SimilarModeDto::Structure, SimilarMode::Structure)),
+        Some(SimilarModeDto::Details) => Some((SimilarModeDto::Details, SimilarMode::Details)),
+        // `overall` giữ nguyên cách so cũ cho tới khi đo tự động và chấm mù đều cho thấy 3 tầng lợi hơn
+        _ => None,
+    };
+    let tiered = match tiered {
+        Some((used, m)) => {
+            let mut p = m.params();
+            if !opts.use_image {
+                p.embed_weight = 0.0;
+            }
+            match b.index.similar_families_tiered_with(&key, &p, &filter, 0, b.len()) {
+                Ok(g) => Some((used, g)),
+                Err(IndexError::NotComparable(_)) => None,
+                Err(e) => return Err(e.into()),
+            }
+        }
+        None => None,
+    };
+    let (mode, mut groups) = match tiered {
+        Some(t) => t,
+        None => (SimilarModeDto::Overall, b.index.similar_families(&key, &o, &filter, 0, b.len())?),
+    };
     // macOS hidden system families (".Aqua Kana", ".New York", ".Hiragino … Interface") are UI
     // fonts that design apps do not list; never suggest them (seen on real /System/Library/Fonts).
     groups.retain(|g| !is_hidden_family(&g.family));
@@ -241,6 +265,7 @@ pub fn similar_families(
         })
         .collect();
     Ok(SimilarFamilyPageDto {
+        mode: Some(mode),
         total,
         offset: q.offset,
         items,

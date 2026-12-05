@@ -105,7 +105,6 @@ export const EN_MAIN: Record<MainKey, string> = {
   'topbar.compare.gloss': 'compare side by side',
   'topbar.similar.gloss': 'find similar fonts',
   'topbar.selected': '{n} selected',
-  'topbar.clear': 'Clear selection',
   'topbar.narrow': '{n} fonts selected — {max} or fewer compare more clearly.',
   'topbar.narrow.short': '{max} or fewer works best',
   'topbar.narrow.title': 'Too many selected to compare',

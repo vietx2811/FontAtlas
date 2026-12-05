@@ -10,6 +10,7 @@ import { faceKey, useUiStore } from '../../store/ui';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import { Menu, type MenuAnchor } from '../ui/Menu';
 import { NamePrompt } from '../ui/NamePrompt';
+import { compareRows, pairRows } from '../main/SelectionPill';
 import { buildFaceMenu, faceName, projectEntries, type FaceMenuActions } from './faceMenuModel';
 import { fetchFamilyScope } from './familyScope';
 import { t, formatNumber, tn } from '../../i18n';
@@ -133,6 +134,8 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     },
     findSimilar: r => { const ui = useUiStore.getState(); ui.select(faceKey(r)); ui.setPanelTab('sim'); },
     pairWith: r => { const ui = useUiStore.getState(); ui.select(faceKey(r)); ui.setPanelTab('pair'); },
+    compare: compareRows,
+    pairThese: pairRows,
     setFavorite: (rows, on) => void setFavorite(rows, on),
     addToProject: (rows, id, name) => void addToProject(rows, id, name),
     addToCase: (rows, id, name) => void dropFacesInto(api, rows, { kind: 'case', id, name }),

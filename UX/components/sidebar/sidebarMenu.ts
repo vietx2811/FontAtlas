@@ -59,7 +59,7 @@ export function buildSidebarMenu(kind: SidebarMenuKind, c: SidebarMenuCtx): Menu
     ];
     case 'recent': return [open(c), sep, { id: 'clear', label: t('smenu.clearRecent'), danger: true, disabled: !c.recentCount, reason: t('smenu.empty'), onSelect: c.clearRecent }];
     case 'active': return [open(c), sep, { id: 'off', label: t('smenu.deactivateAllN', { n: c.activeCount ?? 0 }), disabled: !c.activeCount, reason: t('smenu.empty'), onSelect: c.deactivateAll }];
-    case 'case': return [open(c), sep, { id: 'openWith', label: t('case.openWith'), onSelect: c.openWithApp }];
+    case 'case': return [open(c), { id: 'rename', label: t('smenu.rename'), hint: 'F2', onSelect: c.rename }, sep, { id: 'openWith', label: t('case.openWith'), onSelect: c.openWithApp }];
     case 'compare': return [{ id: 'resume', label: t('smenu.resume'), onSelect: c.open }, sep, { id: 'close', label: t('smenu.closeSession'), danger: true, onSelect: c.closeSession }];
   }
 }

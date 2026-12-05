@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react';
+import type { Api } from '../../api';
+import type { ComboSuggestionDto, FaceRowDto, RoleRefDto } from '../../bindings';
+import { getLocale, t } from '../../i18n';
+import { faceLabel } from '../../store/nameClash';
+import { Icon } from '../sidebar/icons';
+import { FaceTitle } from '../ui/FaceTitle';
+import { Tooltip } from '../ui/Tooltip';
+import { roleGloss, roleLabel } from './deskRoles';
+import { matchTexts, tooThin, warnTexts } from './pickerSources';
+import { NoteMark } from '../ui/noteMark';
+import { TechniqueMark } from './TechniqueMark';
+import { useUiStore } from '../../store/ui';
+import './studioGuide.css';
+
+const STARTERS = 3;
+const ref = (name: string): RoleRefDto => ({ name, profile: null, size: null });
+const kOf = (k: { hashHex: string; faceIndex: number }) => `${k.hashHex}:${k.faceIndex}`;
+
+/** Cặp khởi đầu từ thư viện người dùng: mốc Display là font yêu thích rồi font xem gần đây, bạn ghép do backend gợi ý; thiếu thì để backend tự chọn. */
+export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
+  const [fav, recent] = await Promise.all([
+    api.queryFaces({ favoritesOnly: true, limit: STARTERS }).then(r => r.items as unknown as FaceRowDto[], () => []),
+    api.recentViews(12).then(r => r.flatMap(v => (v.row && !v.row.missing ? [v.row] : [])), () => [] as FaceRowDto[]),
+  ]);
+  // Giao diện tiếng Việt: không mời một cặp thiếu ký tự tiếng Việt khi còn cặp đủ (xếp cặp đủ lên trước).
+  const vi = getLocale() === 'vi';
+  const out: ComboSuggestionDto[] = [], used = new Set<string>(), tried = new Set<string>();
+  const roles = [ref('display'), ref('body')];
+  const ask = (locked: Parameters<Api['suggestCombos']>[0]['locked'], k: number) =>
+    api.suggestCombos({ styles: [], roles, locked, scope: 'library', caseId: null, projectVi: vi, k, seed: 1, template: null }).then(r => (vi ? [...r].sort((a, b) => a.viMissing - b.viMissing) : r), () => []);
+  // Một cặp là hai HỌ khác nhau: không mời ghép một font (hay một họ) với chính nó.
+  const famsOf = (c: ComboSuggestionDto) => c.slots.map(s => s.row.family.trim().toLowerCase());
+  const usable = (c: ComboSuggestionDto) => { const f = famsOf(c); return f.length > 0 && new Set(f).size === f.length && !used.has(f.join('|')) && c.slots.every(s => s.role.name !== 'body' || !tooThin(s.row)); };
+  const take = (c: ComboSuggestionDto | undefined) => {
+    if (c && out.length < STARTERS && usable(c)) { used.add(famsOf(c).join('|')); out.push(c); }
+  };
+  for (const row of [...fav, ...recent]) {
+    if (out.length >= STARTERS || tried.has(row.family)) continue;
+    tried.add(row.family);
+    take((await ask([{ role: roles[0], face: { hashHex: row.hashHex, faceIndex: row.faceIndex } }], 6)).find(usable));
+  }
+  if (out.length < STARTERS) for (const c of await ask([], 12)) take(c);
+  return out;
+}
+
+/** Zero state của Pairing Studio: 3 bước, vài cặp khởi đầu kèm lý do ghép, và lối chọn font. */
+export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: ComboSuggestionDto): void; onPick(): void; busy?: boolean }): React.JSX.Element {
+  const [pairs, setPairs] = useState<ComboSuggestionDto[] | null>(null);
+  useEffect(() => { let alive = true; void loadStarters(api).then(p => { if (alive) setPairs(p); }); return () => { alive = false; }; }, [api]);
+  const term = (role: string) => <Tooltip label={roleGloss(role)!}><span className="fa-guide-term" tabIndex={0}>{roleLabel(role)}</span></Tooltip>;
+  const steps = [
+    { icon: 'plus', body: <>{t('guide.step1')} {term('display')}</> },
+    { icon: 'spark', body: <><Tooltip label={t('guide.smart.tip')}><span className="fa-guide-term" tabIndex={0}>{t('cs.smart')}</span></Tooltip> {t('guide.step2')} {term('body')}</> },
+    { icon: 'check', body: <><Tooltip label={t('guide.combo.tip')}><span className="fa-guide-term" tabIndex={0}>{t('cs.save')}</span></Tooltip> {t('guide.step3')}</> },
+  ] as const;
+  return (
+    <section className="fa-guide" data-testid="studio-guide" aria-label={t('guide.title')}>
+      <h2>{t('guide.title')}</h2>
+      <ol className="fa-guide-steps">
+        {steps.map((s, i) => <li key={i} data-testid="guide-step"><span className="fa-guide-ic" aria-hidden><Icon name={s.icon} size={15} /></span><span>{s.body}</span></li>)}
+      </ol>
+      <div className="fa-guide-pick">
+        <button type="button" className="fa-desk-place" data-testid="guide-pick" disabled={busy} onClick={onPick}>{t('guide.pick')}</button>
+        <span>{t('guide.drag')}</span>
+      </div>
+      <h3>{t('guide.starters')}</h3>
+      {pairs && pairs.length === 0 && <p className="fa-guide-none" data-testid="guide-none">{t('guide.none')}</p>}
+      <ul className="fa-guide-pairs" aria-busy={pairs === null}>
+        {(pairs ?? []).map(c => {
+          const all = [...c.reasons, ...c.slots.flatMap(s => s.reasons)];
+          const found = matchTexts(all);
+          const why = found.length ? found : all.length ? [t('why.neutral')] : [];
+          const warns = warnTexts([...all, ...c.warnings]);
+          const names = c.slots.map(s => `${roleLabel(s.role.name)}: ${faceLabel(s.row)}`).join(' · ');
+          return (
+            <li key={c.slots.map(s => kOf(s.face)).join('+')} data-testid="guide-pair" className="fa-note-host">
+              <NoteMark kind="warn" testId="guide-warn" text={warns.join(' · ')} />
+              <div className="fa-guide-sample">{c.slots.map((s, i) => <FaceTitle key={s.role.name} api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{i === 0 ? faceLabel(s.row) : t('guide.sample')}</FaceTitle>)}</div>
+              <Tooltip label={names}><span className="fa-guide-names" tabIndex={0}>{c.slots.map(s => faceLabel(s.row)).join(' + ')}</span></Tooltip>
+              <div className="fa-guide-meta">
+              <TechniqueMark reasons={[...c.reasons, ...c.warnings]} style={c.style} hideOff />
+              {why.length > 0 && <Tooltip label={why.join(' · ')}><span className="fa-guide-why" data-testid="guide-why" tabIndex={0}>{why.slice(0, 2).join(' · ')}</span></Tooltip>}
+              </div>
+              <button type="button" className="fa-guide-use" data-testid="guide-use" disabled={busy} onClick={() => onUse(c)}>{t('guide.use')}</button>
+            </li>
+          );
+        })}
+        {pairs && pairs.length > 0 && pairs.length < STARTERS && (
+          <li className="fa-guide-more" style={{ gridColumn: `span ${STARTERS - pairs.length}` }}><button type="button" data-testid="guide-more" onClick={() => useUiStore.getState().requestAddFolder()}><Icon name="plus" size={18} /><span>{t('guide.more')}</span></button></li>)}
+      </ul>
+    </section>
+  );
+}

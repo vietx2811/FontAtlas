@@ -22,8 +22,8 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
   const cases = new Map<number, Case>();
   let seq = 0, comboSeq = 0, tick = 0;
   const now = () => 1_700_000_000_000 + ++tick;
-  const live = (id: number) => { const c = cases.get(id); if (!c || c.deletedAt != null) throw new CmdError('not_found', `Case #${id}`); return c; };
-  const comboOf = (id: number) => { for (const c of cases.values()) { const b = c.combos.find(x => x.id === id); if (b) { if (c.deletedAt != null) throw new CmdError('not_found', `Case #${c.id} đã xoá`); return { c, b }; } } throw new CmdError('not_found', `Combo #${id}`); };
+  const live = (id: number) => { const c = cases.get(id); if (!c || c.deletedAt != null) throw new CmdError('not_found', `Pairing #${id}`); return c; };
+  const comboOf = (id: number) => { for (const c of cases.values()) { const b = c.combos.find(x => x.id === id); if (b) { if (c.deletedAt != null) throw new CmdError('not_found', `Pairing #${c.id} đã xoá`); return { c, b }; } } throw new CmdError('not_found', `Combo #${id}`); };
   const invalid = (m: string) => new CmdError('invalid_arg', m);
   const cleanName = (n: string, what: string) => { const t = n.trim(); if (!t || [...t].length > MAX_NAME) throw invalid(`tên ${what} rỗng hoặc quá dài (≤ ${MAX_NAME})`); return t; };
   const sameRole = (a: string, b: string) => a === b || a.toLowerCase() === b.toLowerCase();
@@ -49,13 +49,13 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
   const addFace = (c: Case, k: FaceKeyDto, origin: CaseOriginDto) => {
     const id = kOf(k);
     if (c.faces.has(id)) return false;
-    if (c.faces.size >= MAX_FACES) throw invalid(`Case tối đa ${MAX_FACES} font`);
+    if (c.faces.size >= MAX_FACES) throw invalid(`Pairing tối đa ${MAX_FACES} font`);
     c.faces.set(id, { key: { ...k }, origin, note: null, addedAt: now() });
     return true;
   };
   const renumber = (c: Case, order: Combo[]) => { c.combos = order; order.forEach((b, i) => { b.idx = i + 1; }); };
   const newCombo = (c: Case, name: string | null, from: Combo | null): Combo => {
-    if (c.combos.length >= MAX_COMBOS) throw invalid(`Case tối đa ${MAX_COMBOS} Combo`);
+    if (c.combos.length >= MAX_COMBOS) throw invalid(`Pairing tối đa ${MAX_COMBOS} Combo`);
     const idx = c.combos.length + 1;
     const b: Combo = { id: ++comboSeq, caseId: c.id, idx, name: name == null ? `Combo ${idx}` : cleanName(name, 'Combo'), isMain: c.combos.length === 0, note: null, template: from?.template ?? null, slots: from ? from.slots.map(s => ({ ...s })) : [], roles: from ? from.roles.map(r => ({ ...r })) : [] };
     c.combos.push(b);
@@ -65,7 +65,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
 
   const api: CaseApi = {
     async createCase(name, brief, settings) {
-      const n = cleanName(name ?? `Case ${cases.size + 1}`, 'Case');
+      const n = cleanName(name ?? `Pairing ${cases.size + 1}`, 'Pairing');
       const t = now();
       const c: Case = { id: ++seq, name: n.trim(), brief: brief ?? null, settings: settings ?? { vi: true, mode: null }, viewState: {}, samples: {}, createdAt: t, updatedAt: t, openedAt: t, deletedAt: null, faces: new Map(), combos: [] };
       cases.set(c.id, c);
@@ -77,7 +77,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
     async getCase(id) { return dto(live(id)); },
     async updateCase(id, p) {
       const c = live(id);
-      if (p.name != null) c.name = cleanName(p.name, 'Case');
+      if (p.name != null) c.name = cleanName(p.name, 'Pairing');
       if (p.clearBrief) c.brief = null; else if (p.brief) c.brief = p.brief;
       if (p.settings) c.settings = p.settings;
       if (p.samples) for (const [k, v] of Object.entries(p.samples)) { const key = k.trim().toLowerCase(); if (v == null) delete c.samples[key]; else c.samples[key] = v.trim(); }
@@ -85,8 +85,8 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
       bump(c);
       return dto(c);
     },
-    async deleteCase(id) { const c = cases.get(id); if (!c) throw new CmdError('not_found', `Case #${id}`); c.deletedAt ??= now(); },
-    async restoreCase(id) { const c = cases.get(id); if (!c) throw new CmdError('not_found', `Case #${id}`); c.deletedAt = null; open(c); return dto(c); },
+    async deleteCase(id) { const c = cases.get(id); if (!c) throw new CmdError('not_found', `Pairing #${id}`); c.deletedAt ??= now(); },
+    async restoreCase(id) { const c = cases.get(id); if (!c) throw new CmdError('not_found', `Pairing #${id}`); c.deletedAt = null; open(c); return dto(c); },
     async addToCase(caseId, faces, origin = 'added'): Promise<AddToCaseDto> {
       let created = false;
       let c: Case;
@@ -115,7 +115,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
     async createCombo(caseId, name, fromCombo) {
       const c = live(caseId);
       let from: Combo | null = null;
-      if (fromCombo != null) { from = comboOf(fromCombo).b; if (from.caseId !== caseId) throw invalid('Combo nguồn thuộc Case khác'); }
+      if (fromCombo != null) { from = comboOf(fromCombo).b; if (from.caseId !== caseId) throw invalid('Combo nguồn thuộc Pairing khác'); }
       const b = newCombo(c, name ?? null, from);
       bump(c);
       return comboDto(b);
@@ -138,7 +138,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
     },
     async reorderCombos(caseId, ids) {
       const c = live(caseId);
-      if (ids.length !== c.combos.length || new Set(ids).size !== ids.length || !ids.every(i => c.combos.some(b => b.id === i))) throw invalid('danh sách Combo không khớp Case');
+      if (ids.length !== c.combos.length || new Set(ids).size !== ids.length || !ids.every(i => c.combos.some(b => b.id === i))) throw invalid('danh sách Combo không khớp Pairing');
       renumber(c, ids.map(i => c.combos.find(b => b.id === i)!));
       bump(c);
     },
@@ -217,7 +217,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
     },
     async caseCompare(caseId, comboIds) {
       const c = live(caseId);
-      const picked = comboIds.length ? comboIds.map(id => { const b = c.combos.find(x => x.id === id); if (!b) throw new CmdError('not_found', `Combo #${id} không thuộc Case`); return b; }) : c.combos;
+      const picked = comboIds.length ? comboIds.map(id => { const b = c.combos.find(x => x.id === id); if (!b) throw new CmdError('not_found', `Combo #${id} không thuộc Pairing`); return b; }) : c.combos;
       if (picked.length > 8) throw invalid('so sánh tối đa 8 Combo');
       return {
         caseId,
@@ -243,7 +243,7 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
       let c: Case;
       if (p.caseId != null) c = live(p.caseId);
       else if (live0) c = live0;
-      else { c = cases.get((await api.createCase('Case 1', undefined, p.settings)).id)!; created = true; }
+      else { c = cases.get((await api.createCase('Pairing 1', undefined, p.settings)).id)!; created = true; }
       const before = { faces: new Map(c.faces), combos: c.combos.map(b => ({ ...b, slots: [...b.slots], roles: b.roles.map(r => ({ ...r })) })) };
       try {
         addFace(c, p.face, 'peek');

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { within, act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import type { Api } from '../../../api';
@@ -36,7 +36,12 @@ describe('Library: chế độ Theo họ', () => {
     expect(useUiStore.getState().familyScope?.name).toBe(name);
     expect(screen.queryByTestId('family-grid')).toBeNull();
     expect(screen.getAllByRole('gridcell').length).toBeGreaterThan(0);
-    fireEvent.click(document.querySelector('.fa-family-chip')!); // chip "Họ: … ×"
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(name);
+    const info = screen.getByTestId('family-info');
+    expect(within(info).getByTestId('faminfo-styles').textContent).toMatch(/\d+ style/);
+    expect(within(info).getByTestId('faminfo-weight')).toBeTruthy();
+    expect(within(info).getByTestId('faminfo-source')).toBeTruthy();
+    fireEvent.click(document.querySelector('.fa-family-chip')!); // breadcrumb "‹ Library"
     await settle();
     expect(screen.getByTestId('family-grid')).toBeTruthy();
   });

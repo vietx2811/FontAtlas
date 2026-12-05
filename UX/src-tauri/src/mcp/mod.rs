@@ -3,6 +3,7 @@
 
 mod adobe;
 pub mod out;
+mod presence;
 mod prompts;
 mod session;
 mod tools;
@@ -13,7 +14,7 @@ use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, GetPromptRequestParams, GetPromptResponse, Implementation, InitializeResult, ListPromptsResult, ListToolsResult,
     PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
 };
-use rmcp::service::RequestContext;
+use rmcp::service::{NotificationContext, RequestContext};
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{Value, json};
 
@@ -29,6 +30,12 @@ const MAX_RESPONSE_BYTES: usize = 256 * 1024;
 #[derive(Clone)]
 struct Server {
     session: Arc<Mutex<session::Session>>,
+    presence: presence::Reporter,
+}
+
+/// Mã tool có thật (app kiểm lại tin trạng thái nhận qua socket).
+pub(crate) fn is_tool(name: &str) -> bool {
+    tools::specs().iter().any(|s| s.name == name)
 }
 
 fn respond(session: &Mutex<session::Session>, name: &str, args: &serde_json::Map<String, Value>, client: &str) -> Result<(Value, Option<String>, Option<String>), tools::ToolError> {
@@ -81,6 +88,11 @@ impl ServerHandler for Server {
             )
     }
 
+    async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
+        let client = context.peer.peer_info().map(|i| i.client_info.name.clone()).unwrap_or_default();
+        self.presence.hello(&client);
+    }
+
     async fn list_prompts(&self, _request: Option<PaginatedRequestParams>, _context: RequestContext<RoleServer>) -> Result<ListPromptsResult, ErrorData> {
         Ok(ListPromptsResult::with_all_items(prompts::list()))
     }
@@ -115,9 +127,11 @@ impl ServerHandler for Server {
         }
         let client = context.peer.peer_info().map(|i| i.client_info.name.clone()).unwrap_or_default();
         let session = Arc::clone(&self.session);
+        let call = self.presence.call_start(&name);
         let result = tokio::task::spawn_blocking(move || respond(&session, &name, &args, &client))
             .await
             .unwrap_or_else(|_| Err(tools::ToolError::new("internal")));
+        self.presence.call_end(call, result.is_ok());
         match result {
             Ok((v, file, image)) => {
                 let uri = format!("fontatlas://file/{}", v["ref"].as_str().unwrap_or("font"));
@@ -157,8 +171,11 @@ pub fn run() -> Result<(), String> {
     let dirs = resolve_dirs().ok_or("cannot resolve the data directory")?;
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
     runtime.block_on(async {
-        let server = Server { session: Arc::new(Mutex::new(session::Session::new(dirs))) };
+        let presence = presence::Reporter::start(dirs.data.clone());
+        let server = Server { session: Arc::new(Mutex::new(session::Session::new(dirs))), presence: presence.clone() };
         let running = server.serve(rmcp::transport::stdio()).await.map_err(|e| e.to_string())?;
-        running.waiting().await.map(|_| ()).map_err(|e| e.to_string())
+        let done = running.waiting().await.map(|_| ()).map_err(|e| e.to_string());
+        presence.bye();
+        done
     })
 }

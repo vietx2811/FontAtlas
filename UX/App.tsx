@@ -3,6 +3,7 @@ import { getApi, type Api } from './api';
 import { DetailPanel } from './components/detail/DetailPanel';
 import { Library } from './components/main/Library';
 import { SampleComposer } from './components/main/SampleComposer';
+import { SelectionPill } from './components/main/SelectionPill';
 import { TopBar } from './components/main/TopBar';
 import { ComparePage } from './components/compare/ComparePage';
 import { DuplicatesPage } from './components/duplicates/DuplicatesPage';
@@ -10,6 +11,8 @@ import { GoogleFontsPage } from './components/online/GoogleFontsPage';
 import { AdobePage } from './components/online/AdobePage';
 import { PairThesePage } from './components/pair/PairThesePage';
 import { PairingDesk } from './components/desk/PairingDesk';
+import { PairingStudioEmpty } from './components/desk/PairingStudioEmpty';
+import { FontListsPage } from './components/fontlists/FontListsPage';
 import { Sidebar, SidebarToggle } from './components/sidebar/Sidebar';
 import { WindowShell } from './components/shell/WindowShell';
 import { SettingsOverlay } from './components/settings/SettingsOverlay';
@@ -59,6 +62,8 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
     const compare = useUiStore(s => s.compare);
     const pairThese = useUiStore(s => s.pairThese);
     const desk = useUiStore(s => s.desk);
+    const studio = useUiStore(s => s.studio);
+    const lists = useUiStore(s => s.view === 'fontlists');
     const dups = useUiStore(s => s.view) === 'dups';
     const online = useUiStore(s => s.view);
     useEffect(() => { void useUiStore.getState().hydrate(api); }, [api]);
@@ -96,23 +101,25 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
         <WindowShell collapsed={collapsed} sidebar={<Sidebar api={api} />} titlebarAccessory={<SidebarToggle />}>
             <div className="h-full flex text-[var(--foreground)] relative">
                 {/* Thư viện và Trùng lặp giữ nguyên (ẩn) khi đang Compare/Desk/Pair these: quay lại không mất trạng thái. */}
-                <div style={{ display: compare || pairThese || desk ? 'none' : 'contents' }}>
-                  {online === 'gf' || online === 'adobe' ? (
+                <div style={{ display: compare || pairThese || desk || studio ? 'none' : 'contents' }}>
+                  {lists ? <main className="flex-1 min-w-0 h-full"><FontListsPage api={api} /></main> : online === 'gf' || online === 'adobe' ? (
                     <main className="flex-1 min-w-0 h-full">{online === 'gf' ? <GoogleFontsPage api={api} /> : <AdobePage api={api} />}</main>
                   ) : dups ? <>
                     <main className="flex-1 min-w-0 h-full"><DuplicatesPage api={api} /></main>
                     <DetailPanel api={api} />
                   </> : <>
-                    <main className="flex-1 min-w-0 h-full flex flex-col relative">
+                    <main className="fa-main flex-1 min-w-0 h-full flex flex-col relative">
                         <TopBar api={api} />
                         <div className="flex-1 min-h-0"><Library api={api} /></div>
                         <SampleComposer />
+                        <SelectionPill api={api} />
                     </main>
                     <DetailPanel api={api} />
                   </>}
                 </div>
                 {compare && <main className="flex-1 min-w-0 h-full"><ComparePage api={api} faces={compare} /></main>}
                 {desk && <main className="flex-1 min-w-0 h-full"><PairingDesk api={api} desk={desk} /></main>}
+                {studio && <main className="flex-1 min-w-0 h-full"><PairingStudioEmpty api={api} /></main>}
                 {pairThese && <main className="flex-1 min-w-0 h-full"><PairThesePage api={api} faces={pairThese} /></main>}
                 <SettingsOverlay api={api} onRerunOnboarding={() => location.reload()} />
             </div>

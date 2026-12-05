@@ -36,11 +36,11 @@ describe('FaceCell — lý do bật ở màn «Đang bật»', () => {
     const [a, b, c] = await mount();
     expect(within(a).getByTestId('cell-reason').textContent).toBe('Thủ công');
     expect(within(a).queryByTestId('cell-reason-more')).toBeNull();
-    expect(within(b).getByTestId('cell-reason').textContent).toBe('Case Quán Q+1'); // Case xếp trước Dự án
+    expect(within(b).getByTestId('cell-reason').textContent).toBe('Pairing Quán Q+1'); // Case xếp trước Dự án
     expect(within(b).getByTestId('cell-reason').querySelector('svg')).toBeTruthy();
     expect(within(c).queryByTestId('cell-reason')).toBeNull();
     const tip = await tipOf(within(b).getByTestId('cell-reason'));
-    expect(tip).toMatch(/Bật cả Case «Quán Q»/); expect(tip).toMatch(/Từ «Khách X»/);
+    expect(tip).toMatch(/Bật cả Pairing «Quán Q»/); expect(tip).toMatch(/Từ «Khách X»/);
   });
 
   it('view khác (Tất cả…): không vẽ lý do', async () => {
@@ -49,7 +49,7 @@ describe('FaceCell — lý do bật ở màn «Đang bật»', () => {
     expect(within(a).queryByTestId('cell-reason')).toBeNull();
   });
 
-  it('tiếng Anh: «Manual» / «Project …» / «Auto-on»', async () => {
+  it('tiếng Anh: «Manual» / «Font List …» / «Auto-on»', async () => {
     setLocale('en');
     useUiStore.setState({ view: 'active', activeReasons: new Map([[rows[0].hashHex, [{ kind: 'collection', collectionId: 3 }]], [rows[1].hashHex, [{ kind: 'auto', app: 'Photoshop' }]], [rows[2].hashHex, [{ kind: 'manual' }]]]), activeReasonNames: new Map([[rows[0].hashHex, [{ collectionName: 'Acme', appNames: [] }]]]) } as never);
     const [a, b, c] = await mount();

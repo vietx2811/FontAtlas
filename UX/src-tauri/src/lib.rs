@@ -154,6 +154,14 @@ pub fn run() {
                     let _ = h.emit("ai-activation", crate::services::ai_control::AiEventDto::from(o));
                 });
             }
+            // chỉ báo AI đang nối / đang gọi ở góc cửa sổ
+            {
+                use tauri::Emitter;
+                let h = app.handle().clone();
+                crate::services::ai_presence::watch(state.clone(), move |p| {
+                    let _ = h.emit("ai-presence", p);
+                });
+            }
             // Creative Cloud bật/gỡ font → đọc lại danh sách Adobe Fonts (gộp yêu cầu, xem `adobe_watch`)
             {
                 // Observer đăng ký một lần cho cả tiến trình và không bao giờ gỡ, nên `Arc<AppState>` này cố ý sống tới khi thoát.

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useUiStore } from '../../store/ui';
-import { shortcutBlocked } from './TopBarActions';
+import { shortcutBlocked } from './SelectionPill';
 
 /** ⌥G: bật/tắt nhóm theo Family khi không gõ chữ / IME / hộp thoại. Đăng ký ở Library (luôn dựng cùng lưới), không phụ thuộc popover Hiển thị có đang dựng hay không. */
 export function useGroupShortcut(): void {

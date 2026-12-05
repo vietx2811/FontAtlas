@@ -10,6 +10,8 @@ export type FaceMenuActions = {
   viewFamily(row: FaceRow): void;
   findSimilar(row: FaceRow): void;
   pairWith(row: FaceRow): void;
+  compare?(rows: readonly FaceRow[]): void;
+  pairThese?(rows: readonly FaceRow[]): void;
   setFavorite(rows: readonly FaceRow[], on: boolean): void;
   addToProject(rows: readonly FaceRow[], id: number, name: string): void;
   newProject(rows: readonly FaceRow[]): void;
@@ -48,7 +50,7 @@ export function projectEntries(rows: readonly FaceRow[], ctx: Pick<FaceMenuCtx, 
     : collections.map(c => ({ id: `col-${c.id}`, label: c.name, hint: String(c.itemCount), disabled: c.id === here, reason: t('faces.hereReason'), onSelect: () => actions.addToProject(rows, c.id, c.name) }));
   const addCase = actions.addToCase;
   const caseList: MenuEntry[] = addCase && ctx.cases && ctx.cases.length
-    ? [{ type: 'sep' as const, id: 'sep-case' }, { type: 'label' as const, id: 'lbl-case', text: 'Case' }, ...ctx.cases.map(c => ({ id: `case-${c.id}`, label: c.name, hint: String(c.faceCount), onSelect: () => addCase(rows, c.id, c.name) }))]
+    ? [{ type: 'sep' as const, id: 'sep-case' }, { type: 'label' as const, id: 'lbl-case', text: 'Pairing' }, ...ctx.cases.map(c => ({ id: `case-${c.id}`, label: c.name, hint: String(c.faceCount), onSelect: () => addCase(rows, c.id, c.name) }))]
     : [];
   return [...list, ...(list.length ? [{ type: 'sep' as const, id: 'sep-new' }] : []), { id: 'new-project', label: t('faces.newProject'), onSelect: () => actions.newProject(rows) }, ...caseList];
 }
@@ -67,7 +69,14 @@ export function buildFaceMenu(rows: readonly FaceRow[], ctx: FaceMenuCtx): MenuE
       { id: 'pair', label: t('faces.pair'), onSelect: () => a.pairWith(one) },
       { type: 'sep', id: 'sep-nav' },
     );
-  } else out.push({ type: 'label', id: 'count', text: tn('faces.selectedN', { n: formatNumber(n) }) });
+  } else {
+    out.push({ type: 'label', id: 'count', text: tn('faces.selectedN', { n: formatNumber(n) }) });
+    if (a.compare && a.pairThese) out.push(
+      { id: 'compare', label: t('topbar.compare'), hint: '⇧C', onSelect: () => a.compare!(rows) },
+      { id: 'pair-these', label: t('topbar.pairThese'), hint: '⇧P', onSelect: () => a.pairThese!(rows) },
+      { type: 'sep', id: 'sep-nav' },
+    );
+  }
 
   const allFav = rows.every(ctx.isFavorite);
   out.push({ id: 'fav', label: allFav ? t('faces.unfav') : t('faces.fav'), onSelect: () => a.setFavorite(rows, !allFav) });

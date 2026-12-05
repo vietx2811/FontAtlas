@@ -551,6 +551,8 @@ impl PairStyle {
 pub struct PairCtx {
     /// Cùng gốc tên họ (`family_root` bằng nhau).
     pub same_family_root: bool,
+    /// Đúng cùng một họ (khác face).
+    pub same_family: bool,
     /// Cùng nhà thiết kế/nhà làm (tên hãng khớp).
     pub same_foundry: bool,
     /// Độ giống ảnh (embedding, cosine). `None` khi chưa có embedding.
@@ -633,7 +635,15 @@ pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> St
         }
         PairStyle::Superfamily => {
             if ctx.same_family_root {
-                reasons.push(Reason::new("same_superfamily"));
+                let (x, y) = (a.eff(), b.eff());
+                let other_serif = x != Class::Uncertain && y != Class::Uncertain && serifish(x) != serifish(y);
+                reasons.push(Reason::new(if ctx.same_family {
+                    "same_family"
+                } else if other_serif {
+                    "same_superfamily"
+                } else {
+                    "same_family_extended"
+                }));
                 Fit::Good
             } else if ctx.same_foundry {
                 reasons.push(Reason::new("same_designer"));

@@ -10,8 +10,19 @@ export type DropKind = 'col' | 'case' | 'active' | 'tag' | 'compare' | 'role';
 export type DropTarget = { kind: DropKind; id: number; /** Chỉ `role`: tên vai (khoá lưu) của ô nhận. */ role?: string; name: string; /** false = đích không hợp lệ (đang xem chính dự án đó). */ valid: boolean };
 /** `moveFrom` = id Dự án đang xem làm nguồn kéo (null: kéo từ nơi không phải Dự án, không có gì để chuyển khỏi); `move` = đang giữ ⌘ (chuyển thay vì thêm). */
 export type FaceDragState = { rows: readonly FaceRow[]; x: number; y: number; over: DropTarget | null; moveFrom: number | null; move: boolean; /** Kéo từ một vai trong Pairing Desk (đổi chỗ font giữa hai vai). */ fromRole?: string };
-type Store = { drag: FaceDragState | null };
-export const useFaceDragStore = create<Store>()(() => ({ drag: null }));
+/** Thả hụt: bản thẻ bật về chỗ bấm ban đầu trong BOUNCE_MS rồi mất (bỏ qua khi người dùng chọn giảm chuyển động). */
+export type FaceBounce = { id: number; rows: readonly FaceRow[]; x0: number; y0: number; x1: number; y1: number };
+type Store = { drag: FaceDragState | null; bounce: FaceBounce | null };
+export const BOUNCE_MS = 380;
+export const useFaceDragStore = create<Store>()(() => ({ drag: null, bounce: null }));
+let bounceId = 0;
+const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function startBounce(rows: readonly FaceRow[], x0: number, y0: number, x1: number, y1: number): void {
+  if (!rows.length || reducedMotion()) return;
+  const id = ++bounceId;
+  useFaceDragStore.setState({ bounce: { id, rows, x0, y0, x1, y1 } });
+  setTimeout(() => { if (useFaceDragStore.getState().bounce?.id === id) useFaceDragStore.setState({ bounce: null }); }, BOUNCE_MS + 40);
+}
 
 /** `moveFrom`: Dự án nguồn cần gỡ font khỏi khi người dùng giữ ⌘ lúc thả (chuyển); null = chỉ thêm. */
 export type DropHandler = (rows: readonly FaceRow[], target: DropTarget, opts: { moveFrom: number | null; fromRole?: string }) => void;
@@ -94,8 +105,9 @@ export function beginFaceDrag(e: { button: number; clientX: number; clientY: num
     swallowClick();
     const top = stack.at(-1);
     if (target?.valid && top) top.h(picked, target, { moveFrom: mv, fromRole: o.fromRole });
+    else startBounce(picked, ev.clientX, ev.clientY, sx, sy); // thả hụt / đích không hợp lệ → bật về
   };
-  const abort = () => { const was = dragging; end(); if (was) swallowClick(); };
+  const abort = () => { const was = dragging; const picked = rows; end(); if (was) { swallowClick(); startBounce(picked, lastX, lastY, sx, sy); } };
   const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && dragging) { ev.stopPropagation(); ev.preventDefault(); abort(); } };
   cancel = abort;
   window.addEventListener('pointermove', onMove, true);

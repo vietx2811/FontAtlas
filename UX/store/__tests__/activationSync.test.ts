@@ -24,7 +24,7 @@ describe('startActivationSync', () => {
     expect(useUiStore.getState().active.size).toBe(1); // đã huỷ đăng ký
   });
 
-  it('tells the user when a project change switched fonts off, and when the OS refused', async () => {
+  it('tells the user when a Font List change switched fonts off, and when the OS refused', async () => {
     const api = createMockApi();
     const [a, b] = (await api.queryFaces({ limit: 2 })).items;
     const col = await api.createCollection('Menu', null);

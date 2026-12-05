@@ -415,11 +415,11 @@
     const barBox = bar?.closest('.fa-selbar')?.getBoundingClientRect(); const gridBox = document.querySelector('[role=grid]')?.getBoundingClientRect(); const hdr = document.querySelector('header.fa-topbar');
     await log('selection-bar-in-row', !!barBox && !!gridBox && barBox.bottom <= gridBox.top + 1 && !!hdr?.contains(bar) && !!bar.closest('.fa-family-row'), { bar: barBox && [Math.round(barBox.top), Math.round(barBox.bottom)], gridTop: gridBox && Math.round(gridBox.top), header: hdr?.className });
 
-    // Top Bar: 2 font đang chọn → Compare · Pair these (không có Find similar)
-    const pcGroup = document.querySelector('header.fa-topbar [role=group][aria-label="Pair / Compare"]');
+    // Pill chọn: 2 font → Pair these · Compare dùng được, Find similar mờ
+    const pcGroup = document.querySelector('.fa-selpill[role=group]');
     const actNames = [...(pcGroup?.querySelectorAll('button') ?? [])].map(b => b.getAttribute('aria-label'));
     await snap('topbar-actions-2');
-    await log('topbar-actions-two', !!pcGroup && actNames.includes('Compare') && actNames.includes('Pair these') && !actNames.includes('Find similar') && /2 chọn/.test(pcGroup.textContent), { actNames, text: pcGroup?.textContent });
+    await log('topbar-actions-two', !!pcGroup && actNames.includes('So sánh') && actNames.includes('Ghép cặp') && pcGroup.querySelector('[aria-label="Tìm tương tự"]')?.getAttribute('aria-disabled') === 'true' && actNames.includes('2 chọn'), { actNames, text: pcGroup?.textContent });
 
     // ACTIVE (2c): công tắc có nhãn, trạng thái + phạm vi, nút trên thẻ, Top Bar, ⌘⇧A, cả family. Engine CoreText THẬT nhưng chỉ font fixture trong thư mục QA;
     // mọi bước trả về trạng thái "tắt" và cuối cùng kiểm tra không còn font nào bật (phạm vi Persistent chỉ bật thoáng qua rồi đổi lại).
@@ -504,7 +504,8 @@
     } catch (e) { await log('khối-lỗi: mọi bước trả về trạng thái tắt và cu', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
     // Compare (⇧C / nút) với 2 font: màn Compare thật, số đo thật, Esc quay lại giữ vùng chọn
-    const compareBtn = [...(pcGroup?.querySelectorAll('button') ?? [])].find(x => x.getAttribute('aria-label') === 'Compare');
+    // Pill gỡ/dựng lại theo vùng chọn: tìm lại nút lúc bấm, không dùng phần tử đã giữ từ trước.
+    const compareBtn = document.querySelector('.fa-selpill button[aria-label="So sánh"]');
     compareBtn?.click();
     const tbl = await wait(() => document.querySelector('.cmp-tbl'), 30000);
     await wait(() => document.querySelectorAll('.cmp-tbl .cmp-metric, .cmp-tbl .cmp-na').length >= 8, 30000);
@@ -636,11 +637,11 @@
     await log('sidebar-selected-contrast-dark', !!navSel && navBg && navBg.length >= 3 && (navBg[3] === undefined || navBg[3] === 1) && navRatio >= 4.5 && lumOf(navBg) < 0.12 && tbRatio !== null && tbRatio >= 3, { navBg, navFg, navRatio, tbBg, tbFg, tbRatio });
     if (prevTheme) document.documentElement.dataset.theme = prevTheme; else document.documentElement.removeAttribute('data-theme');
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    await wait(() => !document.querySelector('.cmp-tbl') && document.querySelector('[data-testid=selection-count]'), 8000);
+    await wait(() => !document.querySelector('.cmp-tbl') && document.querySelector('[data-testid=selection-count]'), 25000);
     await log('compare-close-keeps-selection', !document.querySelector('.cmp-tbl') && /^2 đã chọn$/.test(document.querySelector('[data-testid=selection-count]')?.textContent ?? ''), { count: document.querySelector('[data-testid=selection-count]')?.textContent });
 
     // Pair these (2 font): màn Combo thật từ command pair_these; Esc về thư viện giữ vùng chọn
-    const pairBtn = [...document.querySelectorAll('header.fa-topbar [role=group][aria-label="Pair / Compare"] button')].find(x => x.getAttribute('aria-label') === 'Pair these');
+    const pairBtn = [...document.querySelectorAll('.fa-selpill[role=group] button')].find(x => x.getAttribute('aria-label') === 'Ghép cặp');
     pairBtn?.click();
     const prRoot = await wait(() => document.querySelector('.pr'), 20000);
     await wait(() => document.querySelector('[data-testid=pair-combo], [data-testid=zero-state], .pr-state[role=alert]'), 30000);
@@ -920,7 +921,7 @@
       await wait(() => Number((document.querySelector('[data-testid=selection-count]')?.textContent ?? '').replace(/\D/g, '')) >= total, 15000);
       await wait(() => document.querySelector('[data-testid=narrow-tag]'), 5000);
       const topAll = gridTop(); const tag = document.querySelector('[data-testid=narrow-tag]');
-      const tagBox = tag?.getBoundingClientRect(); const wrapBox = tag?.closest('.fa-act-wrap')?.getBoundingClientRect(); const gb = document.querySelector('[role=grid]')?.getBoundingClientRect();
+      const tagBox = tag?.getBoundingClientRect(); const wrapBox = tag?.closest('.fa-selpill')?.getBoundingClientRect(); const gb = document.querySelector('[role=grid]')?.getBoundingClientRect();
       await snap('narrow-tag');
       await log('narrow-tag-no-layout-shift', noTag3 && !!tag && /^\d+ · nên ≤ 4$/.test(tag.textContent.replace('!', '')) && Math.abs(topAll - top3) <= 1 && !!wrapBox && !document.querySelector('.fa-act-hint'), { top3, topAll, noTag3, total, sel: document.querySelector('[data-testid=selection-count]')?.textContent, blockers: [...document.querySelectorAll('[role=menu],[role=dialog],[role=alertdialog]')].map(e => e.getAttribute('role') + ':' + (e.getAttribute('aria-label') ?? e.className)), active: document.activeElement?.tagName + '.' + document.activeElement?.className, text: tag?.textContent, tagBottom: tagBox && Math.round(tagBox.bottom), gridTop: gb && Math.round(gb.top) });
       tag?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); tag?.focus();
@@ -1021,7 +1022,7 @@
         await log('desk-combobar-above-roles', above, { above });
         await log('desk-preview-all-roles', !!listed && listed === previewed, { listed, previewed });
         // Bấm vai (ở xem trước; đúng vai đang chọn nên không đổi vai) → cột giữa là "Gợi ý cho: <vai>", chỉ một trạng thái chọn.
-        const selPrev = document.querySelector('[data-testid=desk-prev-role][data-selected=true] [data-testid=desk-prev-pick]') ?? document.querySelector('[data-testid=desk-prev-pick]');
+        const selPrev = document.querySelector('[data-testid=desk-prev-role][data-selected=true] [data-testid=desk-role]') ?? document.querySelector('[data-testid=desk-role]');
         selPrev?.click(); await settle(200);
         const h2 = [...document.querySelectorAll('.fa-desk-picker h2')].map(x => x.textContent ?? '').join('|');
         await log('desk-role-scope-title', /(Gợi ý cho|Suggestions for): /.test(h2) && document.querySelector('[data-testid=desk-combobar]')?.dataset.selected !== 'true', { h2 });
@@ -1031,7 +1032,7 @@
       if (desk) {
         document.documentElement.dataset.theme = 'light'; await settle(250); await snap('font-desk-light');
         pressOn(desk, 'Enter');
-        const nFilled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !/Chưa có font/.test(r.textContent)).length;
+        const nFilled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
         await wait(() => nFilled() >= 2, 20000); // ứng viên nạp bất đồng bộ: máy tải thì chậm hơn 6 s
         const filled = nFilled();
         await log('desk-enter-places', filled >= 2, { filled });
@@ -1041,25 +1042,36 @@
         for (let k = 0; k < 3 && !deltaOk(); k++) { pressOn(desk, 'ArrowDown'); await wait(deltaOk, 8000); } // phím có thể rơi khi Desk đang vẽ lại: bấm lại tối đa 3 lần
         const deltas = [...document.querySelectorAll('[data-testid=strip-delta]')].map(d => d.textContent);
         await log('desk-strip-delta', deltas.length === 8 && (nCand < 2 || deltas.some(x => /^[+−]|±0/.test(x))), { nCand, deltas });
-        pressOn(desk, 'i');
-        await wait(() => document.querySelector('[data-testid=detail-strip]')?.dataset.collapsed === 'true', 8000);
-        const collapsed = document.querySelector('[data-testid=detail-strip]')?.dataset.collapsed === 'true'; pressOn(desk, 'i');
-        await wait(() => document.querySelector('[data-testid=detail-strip]')?.dataset.collapsed !== 'true', 8000);
-        await log('desk-strip-collapses', collapsed && !!document.querySelector('[data-testid=strip-metrics]'), { collapsed });
-        document.querySelector('[data-testid=combo-label]')?.click();
-        (await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => /Combo mới/.test(i.textContent)), 5000))?.click();
-        await wait(() => /Combo 2\/2/.test(document.querySelector('[data-testid=combo-label]')?.textContent ?? ''), 8000);
+        // Dải thông số một hàng (SpecDock): phím I mở bảng số đo đầy đủ rồi đóng lại.
+        const dockFull = () => document.querySelector('[data-testid=dock-full]');
+        pressOn(desk, 'i'); await wait(() => dockFull() && !dockFull().hidden, 8000);
+        const opened = !!dockFull() && !dockFull().hidden && !!dockFull().querySelector('[data-testid=strip-metrics]');
+        pressOn(desk, 'i'); await wait(() => dockFull()?.hidden === true, 8000);
+        const closed = dockFull()?.hidden === true;
+        await log('desk-strip-collapses', opened && closed, { opened, closed });
+        // Máy tải: menu mở chậm thì bấm lại; đã bấm "Combo mới" thì KHÔNG bấm lại (tránh tạo hai), chỉ chờ nhãn đổi.
+        let newCombo = null;
+        for (let k = 0; k < 3 && !newCombo; k++) {
+          document.querySelector('[data-testid=combo-label]')?.click();
+          newCombo = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => /Combo mới/.test(i.textContent)), 8000);
+        }
+        newCombo?.click();
+        await wait(() => /Combo 2\/2/.test(document.querySelector('[data-testid=combo-label]')?.textContent ?? ''), 25000);
         const l2 = document.querySelector('[data-testid=combo-label]')?.textContent ?? '';
         pressOn(deskEl(), '[');
-        await wait(() => /Combo 1\/2/.test(document.querySelector('[data-testid=combo-label]')?.textContent ?? ''), 8000);
+        await wait(() => /Combo 1\/2/.test(document.querySelector('[data-testid=combo-label]')?.textContent ?? ''), 25000);
         const l1 = document.querySelector('[data-testid=combo-label]')?.textContent ?? '';
         await log('desk-combo-stepper', /Combo 2\/2/.test(l2) && /Combo 1\/2/.test(l1), { l2, l1 });
         document.querySelector('[data-testid=mode-combos]')?.click();
         await wait(() => document.querySelectorAll('[data-testid=cc-col]').length >= 2, 10000);
         const ccCols = document.querySelectorAll('[data-testid=cc-col]').length;
-        await log('desk-compare-combos', ccCols === 2 && document.querySelector('[data-testid=cc-col]')?.dataset.base === 'true' && document.querySelectorAll('[data-testid=cc-rel]').length === 2, { ccCols });
+        await log('desk-compare-combos', ccCols === 2 && document.querySelectorAll('[data-testid=cc-col][data-base]').length === 1 && document.querySelectorAll('[data-testid=cc-rel]').length === 2, { ccCols });
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('font-desk-compare-combos-' + th); }
-        document.querySelector('[data-testid=mode-fonts]')?.click();
+        document.querySelector('[data-testid=cc-save-list]')?.click();
+        await log('desk-compare-save-list', !!(await wait(() => [...document.querySelectorAll('.fa-toast')].some(x => /Font List/.test(x.textContent)), 8000)), {});
+        // Nút So sánh Font nằm ở khay, chỉ có trong chế độ Edit: rời Compare trước.
+        document.querySelector('[data-testid=mode-pairing]')?.click();
+        (await wait(() => document.querySelector('[data-testid=mode-fonts]'), 10000))?.click();
         await wait(() => document.querySelectorAll('[data-testid=fc-col]').length > 0, 20000); // cột nạp sau khi khung hiện
         await wait(() => document.querySelectorAll('tr[data-metric]').length >= 4, 10000);
         await log('desk-compare-fonts', !!document.querySelector('[data-testid=font-compare]') && document.querySelectorAll('tr[data-metric]').length >= 4 && !!document.querySelector('[data-testid=fc-sort]'), { cols: document.querySelectorAll('[data-testid=fc-col]').length });
@@ -1096,8 +1108,88 @@
         pressOn(deskEl(), 'Escape');
         await wait(() => !deskEl(), 8000);
         await log('desk-esc-leaves', !deskEl() && !!cells().length > 0, { dbg0, dbg1: dbg(), desk: !!deskEl(), cells: cells().length });
+        // Font Lists: view riêng — hàng của danh sách vừa lưu từ Compare; xoá ở menu ⋯ rồi Hoàn tác.
+        document.querySelector('[data-nav-id=fontlists]')?.click();
+        const flRows = () => [...document.querySelectorAll('[data-testid=fl-row]')];
+        const saved = () => flRows().find(r => /· /.test(r.querySelector('[data-testid=fl-open]')?.textContent ?? ''));
+        await wait(() => !!saved(), 10000);
+        const flName = saved()?.querySelector('[data-testid=fl-open]')?.textContent ?? '';
+        await log('fontlists-view', !!flName, { rows: flRows().length, flName });
+        for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('fontlists-' + th); }
+        saved()?.querySelector('[data-testid=fl-more]')?.click();
+        (await wait(() => [...document.querySelectorAll('[role=menuitem]')].pop(), 5000))?.click();
+        (await wait(() => document.querySelector('[data-testid=fl-delete-confirm]'), 5000))?.click();
+        await log('fontlists-delete-confirm', !!flName && !!(await wait(() => !saved(), 8000)), { flName });
+        const flUndo = await wait(() => [...document.querySelectorAll('.fa-toast')].filter(x => x.textContent.includes(flName)).flatMap(x => [...x.querySelectorAll('button')]).find(b => b.textContent.trim() === 'Hoàn tác'), 8000);
+        flUndo?.click();
+        await log('fontlists-delete-undo', !!flUndo && !!(await wait(() => !!saved(), 10000)), { flName, undo: !!flUndo });
+        document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
       }
     } catch (e) { await log('khối-lỗi: PAIRING DESK 2b lát 13 Pair từ peek', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
+
+    // Pairing Studio mở từ thanh bên ở 1400: ảnh dark + light khi đang chọn vai Display và vai Body (không toast).
+    try {
+      await inv('glass_probe', { resize: [1400, 900] }); await settle(400);
+      document.querySelector('[data-nav-id=studio]')?.click();
+      const desk = await wait(() => document.querySelector('[data-testid=pairing-desk]'), 15000);
+      const roleBtns = () => [...document.querySelectorAll('[data-testid=desk-role]')];
+      await wait(() => roleBtns().length >= 2, 10000);
+      const prevTheme = document.documentElement.dataset.theme;
+      // Mỗi trạng thái chụp ở 1400 và 1100, dark + light; trả cửa sổ về 1400.
+      const win = async r => { try { return await inv('glass_probe', { resize: r }); } catch (e) { return {}; } };
+      const studioShots = async name => {
+        for (const w of [1100, 1400]) {
+          await win([w, 900]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250);
+          for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(400); await snap('studio-' + name + (w === 1100 ? '-1100' : '') + '-' + th); }
+        }
+      };
+      for (const role of ['display', 'body']) {
+        const btn = () => roleBtns().find(b => b.dataset.role.toLowerCase() === role);
+        const filledNow = () => !!btn() && !btn().querySelector('.fa-desk-role-empty');
+        btn()?.click();
+        const candsReady = await wait(() => btn()?.getAttribute('aria-pressed') === 'true' && document.querySelector('[data-testid=desk-cand]'), 20000);
+        if (!filledNow()) { desk?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await wait(filledNow, 15000); }
+        await fontsReady();
+        document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
+        await wait(() => !document.querySelector('.fa-toast'), 5000);
+        await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth });
+        await studioShots(role);
+      }
+      // Bản nháp Smart Suggest thật: lý do dưới từng ô.
+      document.querySelector('[data-testid=desk-combo-suggest]')?.click();
+      const draftSave = await wait(() => document.querySelector('[data-testid=draft-save]:not([aria-disabled=true])'), 25000);
+      const whys = () => [...document.querySelectorAll('[data-testid=zone-why]')];
+      await wait(() => whys().length >= 2, 15000);
+      await fontsReady();
+      document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
+      await wait(() => !document.querySelector('.fa-toast'), 5000);
+      await log('studio-smart-draft', !!draftSave && whys().length >= 2, { whys: whys().map(w => w.textContent).slice(0, 4), cards: [...document.querySelectorAll('[data-testid=desk-cand] .fa-desk-cand-name')].map(x => x.textContent) });
+      await studioShots('draft');
+      document.querySelector('[data-testid=draft-discard]')?.click();
+      await wait(() => !document.querySelector('[data-testid=draft-bar]'), 8000);
+      // Thẻ gợi ý cùng một cỡ; Pairing mới chưa có font → zero state có hướng dẫn và cặp khởi đầu.
+      const sizes = [...new Set([...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.offsetWidth + 'x' + li.offsetHeight))];
+      await log('studio-cards-same-size', sizes.length === 1, { sizes });
+      const covered = [...document.querySelectorAll('[data-testid=desk-cand]')].filter(li => { const n = li.querySelector('.fa-desk-cand-name')?.getBoundingClientRect(); return n && [...li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin],[data-testid=desk-cand-add]')].some(b => { const r = b.getBoundingClientRect(); return r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); }).length;
+      await log('studio-cards-no-overlap', covered === 0, { covered });
+      const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
+      window.dispatchEvent(new Event('focus'));
+      (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"] button`), 10000))?.click();
+      const guide = await wait(() => document.querySelector('[data-testid=studio-guide]') && document.querySelector('[data-testid=guide-pair]'), 25000);
+      await fontsReady(); await settle(400);
+      document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
+      await wait(() => !document.querySelector('.fa-toast'), 5000);
+      const sheetBox = document.querySelector('.fa-desk-sheet')?.getBoundingClientRect(), zoneBox = document.querySelector('[data-testid=desk-prev-role]')?.getBoundingClientRect();
+      await log('studio-zero-fits', !!sheetBox && !!zoneBox && zoneBox.bottom <= sheetBox.bottom + 1, { zone: zoneBox && Math.round(zoneBox.bottom), sheet: sheetBox && Math.round(sheetBox.bottom), h: innerHeight });
+      await log('studio-starters-two-families', [...document.querySelectorAll('.fa-guide-names')].every(x => { const [a, b] = x.textContent.split(' + '); return a !== b; }), {});
+      await log('studio-zero-state', !!guide && document.querySelectorAll('[data-testid=guide-step]').length === 3, { pairs: document.querySelectorAll('[data-testid=guide-pair]').length, why: [...document.querySelectorAll('[data-testid=guide-why]')].map(x => x.textContent) });
+      await studioShots('zero');
+      await inv('delete_case', { id: blank.id }); window.dispatchEvent(new Event('focus'));
+      document.querySelector('[data-nav-id=studio]')?.click(); await settle(400);
+      document.documentElement.dataset.theme = prevTheme;
+      desk?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
+    } catch (e) { await log('studio-sidebar-error', false, String(e && e.stack || e).slice(0, 400)); }
 
     // 0.4.0 — G1: kéo font từ lưới vào Dự án và Case ở Sidebar, rồi Hoàn tác. Chỉ chờ theo điều kiện (có hạn).
     try {
@@ -1232,7 +1324,7 @@
       const setVal = (el, v) => { try { if (!el) return false; const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; } catch (e) { return false; } };
       const toastUndo = name => [...document.querySelectorAll('.fa-toast button')].filter(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && (b.closest('.fa-toast')?.textContent ?? '').includes(name)).pop();
       const roleNames = () => [...document.querySelectorAll('[data-testid=desk-role]')].map(r => r.dataset.role);
-      const filled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !/Chưa có font/.test(r.textContent)).length;
+      const filled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await wait(() => !document.querySelector('[data-testid=drag-layer]'), 5000);
       [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^Tất cả/.test(b.textContent.trim()))?.click();
@@ -1396,21 +1488,14 @@
         {
           const snapDesk = () => ({ label: document.querySelector('[data-testid=combo-label]')?.textContent ?? '', filled: filled(), roles: roleNames().join('|') });
           const before = snapDesk();
-          const name = document.querySelector('[data-testid=combo-name]');
-          document.querySelector('[data-testid=desk-combo-suggest]')?.click(); // nút luôn thấy trên thanh Combo (không phải bấm vào ô tên)
-          await settle(150);
-          await log('desk-combo-scope-title', /Gợi ý cho: Combo|Suggestions for: Combo/.test(document.querySelector('[data-testid=cs-title]')?.textContent ?? ''), { title: document.querySelector('[data-testid=cs-title]')?.textContent });
-          name?.focus();
-          const pop = await wait(() => document.querySelector('[data-testid=combo-suggest]'), 8000);
-          if (name) setVal(name, 'Editorial');
-          await wait(() => document.querySelectorAll('[data-testid=cs-card]').length > 0 || document.querySelector('[data-testid=cs-empty], [data-testid=cs-error], [role=alert]'), 25000);
-          const cards = document.querySelectorAll('[data-testid=cs-card]').length;
-          const empty = !!document.querySelector('[data-testid=cs-empty]');
-          if (!pop) await log('combo-suggest-take-all', false, 'popover không mở');
-          else if (!cards) await log('combo-suggest-take-all', empty, { note: 'thư viện fixture chưa đủ để gợi ý combo (cs-empty)', empty });
+          document.querySelector('[data-testid=desk-combo-suggest]')?.click();
+          const bar = await wait(() => document.querySelector('[data-testid=draft-bar]'), 8000);
+          const save = await wait(() => document.querySelector('[data-testid=draft-save]:not([aria-disabled=true])'), 25000);
+          await log('desk-draft-opens', !!bar && !!document.querySelector('[data-testid=tray-tabs]'), { text: document.querySelector('[data-testid=draft-count]')?.textContent });
+          if (!save) await log('combo-suggest-take-all', !!bar, { note: 'thư viện fixture chưa đủ để gợi ý combo', text: document.querySelector('[data-testid=draft-count]')?.textContent });
           else {
-            document.querySelector('[data-testid=cs-take-all]')?.click();
-            const u = await wait(() => toastUndo('Editorial') ?? toastUndo('Combo'), 15000);
+            save.click();
+            const u = await wait(() => toastUndo('Combo'), 15000);
             await wait(() => { const s = snapDesk(); return s.label !== before.label || s.filled !== before.filled || s.roles !== before.roles; }, 15000);
             const after = snapDesk();
             await log('combo-suggest-take-all', !!u && (after.label !== before.label || after.filled !== before.filled || after.roles !== before.roles), { before, after, undo: !!u });
@@ -1419,7 +1504,7 @@
             const undone = snapDesk();
             await log('combo-suggest-undo', undone.label === before.label && undone.filled === before.filled, { before, undone });
           }
-          pressOn(document.querySelector('[data-testid=combo-name]') ?? desk, 'Escape');
+          document.querySelector('[data-testid=draft-discard]')?.click();
         }
         pressOn(deskEl() ?? desk, 'Escape');
         await wait(() => !deskEl(), 8000);
@@ -1571,7 +1656,7 @@
       await wait(() => cells().length > 0 && document.querySelector('[data-testid=cell-reason]'), 15000);
       const badges = [...document.querySelectorAll('[data-testid=cell-reason]')].map(x => x.textContent.trim());
       await settle(200); await snap('active-reason-badge');
-      await log('reason-badge-case', badges.some(x => /^Case /.test(x)) && badges.length === cells().length, { badges: badges.slice(0, 4), cells: cells().length });
+      await log('reason-badge-case', badges.some(x => /^Pairing /.test(x)) && badges.length === cells().length, { badges: badges.slice(0, 4), cells: cells().length });
       deskR = await openDeskR();
       await wait(() => document.querySelector('[data-testid=desk-deactivate-all]'), 10000);
       document.querySelector('[data-testid=desk-deactivate-all]')?.click();

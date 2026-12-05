@@ -20,7 +20,7 @@ export const COMPARE_MIN = 2;
 export const OVERLAY_MAX = 4;
 export { defaultSample };
 
-export type View = 'all' | 'star' | 'recent' | 'active' | 'dups' | 'gf' | 'adobe' | `col:${string}` | `src:${string}`;
+export type View = 'all' | 'star' | 'recent' | 'active' | 'dups' | 'gf' | 'adobe' | 'fontlists' | `col:${string}` | `src:${string}`;
 export type RecentView = { face: string; at: number };
 export type PanelTab = 'spec' | 'vi' | 'anat' | 'sim' | 'pair';
 export type SectionKey = 'col' | 'src' | 'tag' | 'case' | 'online';
@@ -68,6 +68,8 @@ export interface UiState {
   pairThese: FaceKeyDto[] | null;
   /** Pairing Desk đang mở (Case + Combo + vai đang chọn + ứng viên đang thử); null = không mở. Loại trừ với `compare`/`pairThese`. */
   desk: DeskState | null;
+  /** Pairing Studio đang mở ở màn trống (chưa có Pairing nào). */
+  studio: boolean;
   /** Desk đang mở lúc vào Compare: đóng Compare thì quay về đúng chỗ. */
   deskReturn: DeskState | null;
   /** Cách sắp xếp thư viện (toàn cục); lưu ở setting `ui.sort`. Gần đây / Đang bật khoá thứ tự. */
@@ -129,6 +131,7 @@ export interface UiActions {
   toggleCompareOverlayFace(key: string): void;
   openPairThese(faces: FaceKeyDto[]): void;
   openDesk(desk: DeskState): void;
+  openStudio(): void;
   closeDesk(): void;
   closePairThese(): void;
   toggleSettings(): void;
@@ -212,13 +215,13 @@ export function createUiStore(): UiStore {
   let stop: (() => void) | undefined;
   const store: UiStore = create<UiState & UiActions>()((set, get) => ({
     filters: {}, familyScope: null, view: 'all', query: '', viOnly: false, sample: defaultSample(), sort: { ...DEFAULT_SORT }, groupCollapsed: new Set(), groupScope: '',
-    selectedId: null, style: null, panelTab: 'spec', active: new Map<string, readonly number[]>(), activeScope: new Map<string, 'session' | 'persistent'>(), activeReasons: new Map<string, readonly ReasonDto[]>(), activeReasonNames: new Map<string, readonly ReasonNamesDto[]>(), available: new Map<string, { owner: OwnerDto; path: string }>(), recentViews: [], addFolderRequest: 0, settingsOpen: false, compare: null, compareSession: null, pairThese: null, desk: null, deskReturn: null, libraryRev: 0, gridRev: 0, contentRev: 0, ...initial,
+    selectedId: null, style: null, panelTab: 'spec', active: new Map<string, readonly number[]>(), activeScope: new Map<string, 'session' | 'persistent'>(), activeReasons: new Map<string, readonly ReasonDto[]>(), activeReasonNames: new Map<string, readonly ReasonNamesDto[]>(), available: new Map<string, { owner: OwnerDto; path: string }>(), recentViews: [], addFolderRequest: 0, settingsOpen: false, compare: null, compareSession: null, pairThese: null, desk: null, deskReturn: null, libraryRev: 0, gridRev: 0, contentRev: 0, studio: false, ...initial,
 
     setFilters: filters => set({ filters, viOnly: filters.vi === 'full' }),
-    openFamily: familyScope => set(s => ({ filters: dropTags(s.filters), familyScope, view: 'all', query: '', selectedId: null, style: null, panelTab: 'spec', settingsOpen: false, compare: null, pairThese: null, desk: null })),
-    setView: v => set({ view: v, familyScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null }),
+    openFamily: familyScope => set(s => ({ filters: dropTags(s.filters), familyScope, view: 'all', query: '', selectedId: null, style: null, panelTab: 'spec', settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
+    setView: v => set({ view: v, familyScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false }),
     // Mục "Thẻ" ở thanh bên đặt tagIds = [id] (thay mọi thẻ đang chọn); bấm lại thẻ đang là thẻ duy nhất thì bỏ.
-    setTag: t => set(s => ({ filters: t === null ? dropTags(s.filters) : { ...s.filters, tagIds: [Number(t)] }, familyScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null })),
+    setTag: t => set(s => ({ filters: t === null ? dropTags(s.filters) : { ...s.filters, tagIds: [Number(t)] }, familyScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
     // Xoá hết chữ tìm: Khớp không còn nghĩa → về mặc định (không để sort treo ở Khớp).
     setQuery: q => set(s => ({ query: q, familyScope: null, ...(!q.trim() && s.sort.by === 'match' ? { sort: { ...DEFAULT_SORT } } : {}) })),
     setViOnly: on => set(s => { const { vi: _vi, ...rest } = s.filters; return { viOnly: on, filters: on ? { ...rest, vi: 'full' } : rest }; }),
@@ -239,7 +242,7 @@ export function createUiStore(): UiStore {
     openCompare: faces => {
       if (faces.length < COMPARE_MIN) return;
       const f = faces.slice(0, COMPARE_MAX);
-      set({ compare: f, compareSession: { faces: f, pinned: [], overlayOn: false, overlayIds: [] }, pairThese: null, desk: null, deskReturn: get().desk, settingsOpen: false });
+      set({ compare: f, compareSession: { faces: f, pinned: [], overlayOn: false, overlayIds: [] }, pairThese: null, desk: null, studio: false, deskReturn: get().desk, settingsOpen: false });
     },
     setSortBy: by => set(s => ({ sort: { by, desc: defaultDesc(by), explicit: true, ...(s.sort.group ? { group: true } : {}) } })),
     setSortDesc: desc => set(s => ({ sort: { ...s.sort, desc, explicit: true } })),
@@ -250,7 +253,7 @@ export function createUiStore(): UiStore {
     closeCompareSession: () => set({ compare: null, compareSession: null }),
     clearRecent: () => set({ recentViews: [] }),
     closeCompare: () => set(s => ({ compare: null, desk: s.deskReturn, deskReturn: null })),
-    resumeCompare: () => set(s => (s.compareSession ? { compare: s.compareSession.faces, pairThese: null, desk: null, settingsOpen: false } : s)),
+    resumeCompare: () => set(s => (s.compareSession ? { compare: s.compareSession.faces, pairThese: null, desk: null, studio: false, settingsOpen: false } : s)),
     addCompareFace: f => {
       const s = get(); const cs = s.compareSession;
       if (!cs || cs.faces.length >= COMPARE_MAX || cs.faces.some(x => faceKey(x) === faceKey(f))) return false;
@@ -291,10 +294,11 @@ export function createUiStore(): UiStore {
       if (cs.overlayIds.length >= OVERLAY_MAX) return s;
       return { compareSession: { ...cs, overlayIds: [...cs.overlayIds, key] } };
     }),
-    openPairThese: faces => { if (faces.length >= 2) set({ pairThese: faces.slice(0, 4), compare: null, desk: null, settingsOpen: false }); },
+    openPairThese: faces => { if (faces.length >= 2) set({ pairThese: faces.slice(0, 4), compare: null, desk: null, studio: false, settingsOpen: false }); },
     closePairThese: () => set({ pairThese: null }),
-    openDesk: desk => set({ desk, compare: null, pairThese: null, settingsOpen: false }),
-    closeDesk: () => set({ desk: null, deskReturn: null }),
+    openDesk: desk => set({ desk, studio: false, compare: null, pairThese: null, settingsOpen: false }),
+    openStudio: () => set({ studio: true, desk: null, deskReturn: null, compare: null, pairThese: null, settingsOpen: false }),
+    closeDesk: () => set({ desk: null, studio: false, deskReturn: null }),
     toggleSettings: () => set(s => ({ settingsOpen: !s.settingsOpen })),
     requestAddFolder: () => set(s => ({ addFolderRequest: s.addFolderRequest + 1 })),
     toggleInfo: () => set(s => ({ infoExpanded: !s.infoExpanded })),

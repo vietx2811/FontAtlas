@@ -26,7 +26,7 @@ export function NavItem({ icon, swatch, label, count, current, unavailable, titl
       <Tooltip label={title ?? label} disabled={!collapsed && title === undefined}>
       <button type="button" className={`fa-nav${unavailable ? ' fa-ejected' : ''}`} aria-current={current ? 'true' : undefined}
         data-unavailable={unavailable ? 'true' : undefined} aria-label={count != null ? `${label} ${count}` : label} onClick={onClick}
-        data-context={context ? 'true' : undefined} data-nav-id={navId}
+        data-context={context ? 'true' : undefined} data-nav-id={navId} onDoubleClick={onRename}
         onContextMenu={onContextMenu ? e => { e.preventDefault(); onContextMenu({ x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); } : undefined}
         onKeyDown={e => {
           if (onContextMenu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onContextMenu({ x: r.left + 24, y: r.bottom - 4, keyboard: true, el: e.currentTarget }); }

@@ -25,6 +25,7 @@
         "transparent": true,
         "center": true,
         "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
         "windowEffects": {
           "effects": [
             "sidebar"

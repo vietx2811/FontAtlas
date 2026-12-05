@@ -40,7 +40,6 @@ export const EN_UI: Record<keyof typeof UI_I18N, string> = {
   'mdl.loadError': 'Couldn’t run image analysis',
   'mdl.embPaused': 'Image analysis paused {done}/{total}',
   'mdl.emb': 'Analyzing images {done}/{total} · {eta}',
-  'mdl.embDevice': 'Using: {device}',
   'mdl.embDone': 'Analyzed images for {n} fonts',
   'mdl.embFailed': '{n} fonts couldn’t be analyzed',
   'zero.access': 'Font Atlas needs access to this folder',

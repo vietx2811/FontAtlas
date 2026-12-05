@@ -13,6 +13,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use super::ai_control::{self, AiOutcome, AiRequest, ShareRequest};
+use super::ai_presence::{self, PresenceMsg};
 use crate::state::AppState;
 
 pub const SOCKET_FILE: &str = "mcp.sock";
@@ -23,6 +24,7 @@ const IO_TIMEOUT: Duration = Duration::from_secs(60);
 /// Phía MCP chờ ngắn hơn: quá thời gian = app bận (khác "không chạy"), AI không nên thử lại ngay vì lệnh có thể vẫn đang chạy.
 const CLIENT_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const CLIENT_READ_TIMEOUT: Duration = Duration::from_secs(25);
+const NOTIFY_TIMEOUT: Duration = Duration::from_millis(200);
 
 /// Socket mà tiến trình này đã mở (để chỉ xoá đúng của mình khi thoát; app thứ hai không bind được thì không đụng).
 static OWNED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
@@ -72,6 +74,7 @@ fn check_parent(path: &Path) -> std::io::Result<()> {
 enum Wire {
     Ai { req: AiRequest },
     Share { req: ShareRequest },
+    Presence { msg: PresenceMsg },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -154,6 +157,10 @@ fn serve_one(state: &Arc<AppState>, on_outcome: &(dyn Fn(&AiOutcome) + Send + Sy
                 Ok(()) => Reply { ok: true, code: None, outcome: None },
                 Err(e) => Reply { ok: false, code: Some(e.code), outcome: None },
             },
+            Ok(Wire::Presence { msg }) => {
+                ai_presence::receive(state, &msg);
+                Reply { ok: true, code: None, outcome: None }
+            }
             Err(_) => Reply { ok: false, code: Some("invalid_arg".into()), outcome: None },
         },
         _ => Reply { ok: false, code: Some("invalid_arg".into()), outcome: None },
@@ -203,7 +210,16 @@ pub fn record_share(data: &Path, req: ShareRequest) -> Result<(), String> {
     roundtrip(data, &Wire::Share { req }).map(|_| ())
 }
 
+/// Tin trạng thái: chờ rất ngắn và nuốt mọi lỗi ở phía gọi. Vẫn đọc một dòng trả lời để app kịp kiểm uid trước khi ta đóng.
+pub fn notify(data: &Path, msg: &PresenceMsg) -> Result<(), String> {
+    exchange(data, &Wire::Presence { msg: msg.clone() }, NOTIFY_TIMEOUT, NOTIFY_TIMEOUT).map(|_| ())
+}
+
 fn roundtrip(data: &Path, wire: &Wire) -> Result<Option<AiOutcome>, String> {
+    exchange(data, wire, CLIENT_READ_TIMEOUT, CLIENT_WRITE_TIMEOUT)
+}
+
+fn exchange(data: &Path, wire: &Wire, read: Duration, write: Duration) -> Result<Option<AiOutcome>, String> {
     let path = socket_path(data);
     // chỉ nối vào socket của chính ta
     match std::fs::symlink_metadata(&path) {
@@ -211,8 +227,8 @@ fn roundtrip(data: &Path, wire: &Wire) -> Result<Option<AiOutcome>, String> {
         _ => return Err("app_not_running".into()),
     }
     let stream = UnixStream::connect(&path).map_err(|_| "app_not_running".to_string())?;
-    let _ = stream.set_read_timeout(Some(CLIENT_READ_TIMEOUT));
-    let _ = stream.set_write_timeout(Some(CLIENT_WRITE_TIMEOUT));
+    let _ = stream.set_read_timeout(Some(read));
+    let _ = stream.set_write_timeout(Some(write));
     let io_code = |e: std::io::Error| match e.kind() {
         std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => "app_busy".to_string(),
         _ => "app_not_running".to_string(),

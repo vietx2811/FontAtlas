@@ -464,11 +464,11 @@ describe('Sidebar', () => {
   describe('context menu (C6)', () => {
     it('right click opens the menu of the item WITHOUT changing the view; the item is marked; Esc returns focus to it', async () => {
       const api = createMockApi();
-      const c = await api.createCollection('Dự án A', null);
+      const c = await api.createCollection('Font List A', null);
       render(<Sidebar api={api} pickFolder={async () => null} />); await settle();
-      const item = screen.getByRole('button', { name: /^Dự án A/ });
+      const item = screen.getByRole('button', { name: /^Font List A/ });
       fireEvent.contextMenu(item, { clientX: 20, clientY: 40 }); await settle();
-      expect(screen.getByRole('menu', { name: 'Menu Dự án A' })).toBeTruthy();
+      expect(screen.getByRole('menu', { name: 'Menu Font List A' })).toBeTruthy();
       expect(item.getAttribute('data-context')).toBe('true');
       expect(useUiStore.getState().view).toBe('all');
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); await settle();
@@ -478,9 +478,9 @@ describe('Sidebar', () => {
     });
     it('keyboard: ContextMenu key opens it with the first item focused; F2 renames a collection inline', async () => {
       const api = createMockApi();
-      await api.createCollection('Dự án B', null);
+      await api.createCollection('Font List B', null);
       render(<Sidebar api={api} pickFolder={async () => null} />); await settle();
-      const item = screen.getByRole('button', { name: /^Dự án B/ });
+      const item = screen.getByRole('button', { name: /^Font List B/ });
       item.focus(); fireEvent.keyDown(item, { key: 'F10', shiftKey: true }); await settle();
       expect(document.activeElement?.textContent).toMatch(/Mở/);
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); await settle();
@@ -516,15 +516,15 @@ describe('Sidebar', () => {
     });
   });
 
-  describe('Dự án: Bật tất cả (R-activate)', () => {
+  describe('Font List: Bật tất cả (R-activate)', () => {
     it('menu has "Bật tất cả (N)" before Tắt tất cả; it activates the collection through the activation API', async () => {
       const { api } = await mount();
-      const col = await api.createCollection('Dự án B', null);
+      const col = await api.createCollection('Font List B', null);
       const rows = (await api.queryFaces({ limit: 3 })).items;
       await api.addToCollection(col.id, rows.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })));
       useUiStore.getState().bumpLibrary(false); await settle();
       const spy = vi.spyOn(api, 'activationActivateCollection');
-      fireEvent.contextMenu(screen.getByRole('button', { name: /^Dự án B/ })); await settle();
+      fireEvent.contextMenu(screen.getByRole('button', { name: /^Font List B/ })); await settle();
       const items = screen.getAllByRole('menuitem').map(i => i.textContent ?? '');
       expect(items.findIndex(x => /Bật tất cả \(3\)/.test(x))).toBeGreaterThan(-1);
       expect(items.findIndex(x => /Bật tất cả/.test(x))).toBeLessThan(items.findIndex(x => /Tắt tất cả/.test(x)));
@@ -547,7 +547,7 @@ describe('Sidebar', () => {
       expect(spy).toHaveBeenCalledTimes(1);
       await act(async () => { release(); }); await settle();
     });
-    it('an empty project: the entry is disabled with a reason', async () => {
+    it('an empty Font List: the entry is disabled with a reason', async () => {
       const { api } = await mount();
       await api.createCollection('Rỗng', null); useUiStore.getState().bumpLibrary(false); await settle();
       fireEvent.contextMenu(screen.getByRole('button', { name: /^Rỗng/ })); await settle();
@@ -719,8 +719,8 @@ describe('Sidebar', () => {
       const last = useNoticeStore.getState().notices.at(-1)!;
       expect(last.text).toMatch(/Đã tắt 2 font/); expect(last.text).not.toMatch(/bận/);
     });
-    it('Tắt cả Dự án gặp font bận: Thử lại chạy lại activation_deactivate_collection của đúng Dự án; lần thử lại không có gì mới thì chỉ nói đã xong', async () => {
-      const api = createMockApi(); const c = await api.createCollection('Dự án B', null);
+    it('Tắt cả Font List gặp font bận: Thử lại chạy lại activation_deactivate_collection của đúng Font List; lần thử lại không có gì mới thì chỉ nói đã xong', async () => {
+      const api = createMockApi(); const c = await api.createCollection('Font List B', null);
       const busy = report({ results: [{ hashHex: 'b1', requestedFaces: [0], outcome: { kind: 'busy' } }] as never });
       const col = vi.spyOn(api, 'activationDeactivateCollection').mockResolvedValueOnce(busy).mockResolvedValueOnce(report({}));
       const [f] = (await api.queryFaces({ limit: 1 })).items; const key = { hashHex: f.hashHex, faceIndex: f.faceIndex };
@@ -741,9 +741,9 @@ describe('Sidebar', () => {
     });
     it('collection menu counts ACTIVE fonts: disabled with a reason when none are on', async () => {
       const api = createMockApi();
-      const c = await api.createCollection('Dự án C', null);
+      const c = await api.createCollection('Font List C', null);
       render(<Sidebar api={api} pickFolder={async () => null} />); await settle();
-      fireEvent.contextMenu(screen.getByRole('button', { name: /^Dự án C/ })); await settle(); await settle();
+      fireEvent.contextMenu(screen.getByRole('button', { name: /^Font List C/ })); await settle(); await settle();
       const item = screen.getByRole('menuitem', { name: /Tắt tất cả/ });
       expect(item.getAttribute('aria-disabled')).toBe('true');
       void c;
@@ -780,7 +780,7 @@ describe('Sidebar', () => {
 
 describe('Sidebar: đích thả font (G1)', () => {
   beforeEach(() => { useUiStore.setState(initial, true); useFaceDragStore.setState({ drag: null }); });
-  it('mỗi dự án là đích thả; dự án đang xem đánh dấu "here"; rê qua khi đang kéo thì sáng lên (hợp lệ) hoặc mờ (đang xem)', async () => {
+  it('mỗi Font List là đích thả; Font List đang xem đánh dấu "here"; rê qua khi đang kéo thì sáng lên (hợp lệ) hoặc mờ (đang xem)', async () => {
     const api = createMockApi(); const a = await api.createCollection('Menu', null); const b = await api.createCollection('Poster', null);
     useUiStore.setState({ view: `col:${b.id}` as never });
     const { container } = render(<Sidebar api={api} pickFolder={async () => null} />); await settle();
@@ -795,9 +795,9 @@ describe('Sidebar: đích thả font (G1)', () => {
   });
 });
 
-describe('Sidebar: nhóm Case (G1)', () => {
+describe('Sidebar: nhóm Pairing (G1)', () => {
   beforeEach(() => { useUiStore.setState(initial, true); useFaceDragStore.setState({ drag: null }); });
-  it('không có Case thì không có nhóm; có Case thì liệt kê, là đích thả, bấm mở Case trong Pairing Desk ở Combo chính', async () => {
+  it('không có Pairing thì không có nhóm; có Pairing thì liệt kê, là đích thả, bấm mở Pairing trong Pairing Desk ở Combo chính', async () => {
     const api = createMockApi();
     const none = render(<Sidebar api={api} pickFolder={async () => null} />); await settle();
     expect(none.container.querySelector('[data-drop-case]')).toBeNull(); none.unmount();
@@ -813,7 +813,7 @@ describe('Sidebar: nhóm Case (G1)', () => {
     fireEvent.click(item.querySelector('button')!); await settle();
     expect(useUiStore.getState().desk?.caseId).toBe(res.case.id);
   });
-  it('Case/dự án tạo ngoài luồng thanh bên hiện ra khi cửa sổ lấy lại focus', async () => {
+  it('Pairing/Font List tạo ngoài luồng thanh bên hiện ra khi cửa sổ lấy lại focus', async () => {
     const api = createMockApi();
     const { container } = render(<Sidebar api={api} pickFolder={async () => null} />); await settle();
     expect(container.querySelector('[data-drop-case]')).toBeNull();

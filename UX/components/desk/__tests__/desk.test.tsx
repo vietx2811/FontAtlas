@@ -41,7 +41,7 @@ describe('Pair from peek (2d)', () => {
     expect(c.settings).toMatchObject({ vi: true, mode: 'safe' });
   });
 
-  it('is idempotent: opening twice neither duplicates the Case nor the font', async () => {
+  it('is idempotent: opening twice neither duplicates the Pairing nor the font', async () => {
     const api = createMockApi();
     const detail = await detailOf(api, 'Playfair Display');
     render(<PairTab api={api} detail={detail} css={{}} />); await settle();
@@ -123,7 +123,7 @@ describe('PairingDesk', () => {
     expect((await api.getCase(res.case.id)).combos[0].roles).toContain('label');
   });
 
-  it('G3: remove a role (font stays in the Case) and Undo brings back the role, its font and its position; reorder and rename work', async () => {
+  it('G3: remove a role (font stays in the Pairing) and Undo brings back the role, its font and its position; reorder and rename work', async () => {
     const { api, res } = await seeded();
     await api.addComboRole(res.comboId, 'caption'); await api.addComboRole(res.comboId, 'Tagline');
     await mount(api, res);
@@ -238,7 +238,7 @@ describe('PairingDesk', () => {
     render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role, trial: null }} />); await settle();
     return { api, res, desk: screen.getAllByTestId('pairing-desk').at(-1)! };
   };
-  const checked = () => screen.getAllByRole('radio').filter(r => r.getAttribute('aria-checked') === 'true').map(r => (r as HTMLElement).dataset.src);
+  const checked = () => screen.getAllByRole('radio', { hidden: true }).filter(r => r.getAttribute('aria-checked') === 'true').map(r => (r as HTMLElement).dataset.src);
 
   it('G5: opens on Role fit; keys 1–5 switch the source; a disabled source ignores its key; the radiogroup has five sources', async () => {
     const { desk } = await pickMount('body');
@@ -250,7 +250,24 @@ describe('PairingDesk', () => {
     expect(screen.getByTestId('pick-empty').textContent).toMatch(/Chưa có font nào được xem/);
   });
 
-  it('G5: Similar needs a font in the role (disabled otherwise); Pinned lists Case fonts; pin and unpin toggle with the in-use guard', async () => {
+  it('tray Compare fonts: no tick = all shown; ticks narrow it; ticking neither tries nor places; button count and tooltip follow', async () => {
+    const { desk } = await pickMount('body');
+    const cards = screen.getAllByTestId('desk-cand');
+    const cmp = screen.getByTestId('tray-compare');
+    expect(cmp.querySelector('i')!.textContent).toBe(String(Math.min(cards.length, 8)));
+    const trialBefore = screen.queryByTestId('desk-trying')?.textContent ?? null;
+    fireEvent.click(cards[1].querySelector('[data-testid=desk-cand-tick]')!); await settle();
+    fireEvent.click(cards[2].querySelector('[data-testid=desk-cand-tick]')!); await settle();
+    expect(cards[1].querySelector('[data-testid=desk-cand-tick]')!.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByTestId('desk-trying')?.textContent ?? null).toEqual(trialBefore); // tick không kích hoạt "đang thử"
+    expect(screen.getByTestId('tray-compare').querySelector('i')!.textContent).toBe('2');
+    fireEvent.keyDown(desk, { key: '3' }); await settle(); fireEvent.keyDown(desk, { key: '1' }); await settle(); // đổi nguồn: tick còn
+    expect(screen.getByTestId('tray-compare').querySelector('i')!.textContent).toBe('2');
+    fireEvent.click(screen.getByTestId('tray-compare')); await settle();
+    expect(useUiStore.getState().compare).toHaveLength(2);
+  });
+
+  it('G5: Similar needs a font in the role (disabled otherwise); Pinned lists Pairing fonts; pin and unpin toggle with the in-use guard', async () => {
     const { api, res, desk } = await pickMount('body');
     expect(screen.getByTestId('pick-src-sim').getAttribute('aria-disabled')).toBe('true');
     fireEvent.keyDown(desk, { key: '3' }); await settle(); expect(checked()).toEqual(['role']); // phím của nguồn mờ bị bỏ qua
@@ -272,11 +289,11 @@ describe('PairingDesk', () => {
     fireEvent.keyDown(desk, { key: '1' }); await settle();
     expect(spy).toHaveBeenCalled(); expect(spy.mock.calls.at(-1)![1].styles).toEqual([]);
     const row = screen.getAllByTestId('desk-cand').find(c => c.querySelector('[data-testid=cand-style]'))!;
-    expect(row.querySelector('[data-testid=cand-style]')!.textContent).toMatch(/Serif \+ Sans|Superfamily|Same structure/);
+    expect(row.querySelector('[data-testid=cand-style]')!.textContent).toMatch(/Serif \+ Sans|Superfamily|Cùng cấu trúc/);
     expect(row.textContent).not.toMatch(/\d\.\d|%/);
     fireEvent.change(screen.getAllByTestId('pick-style').at(-1)!, { target: { value: 'harmony' } }); await settle();
     expect(spy.mock.calls.at(-1)![1].styles).toEqual(['harmony']);
-    expect(screen.getAllByTestId('cand-style').every(x => x.textContent === 'Harmony')).toBe(true);
+    expect(screen.getAllByTestId('cand-style').every(x => x.textContent === 'Hài hoà')).toBe(true);
   });
 
   it('G5: class chips and the Vietnamese switch filter the list, survive a source change, and "Xoá lọc" resets them', async () => {
@@ -292,7 +309,7 @@ describe('PairingDesk', () => {
     expect(screen.queryByTestId('pick-clear')).toBeNull(); expect((screen.getByTestId('pick-vi') as HTMLInputElement).checked).toBe(false);
   });
 
-  it('thiếu tiếng Việt: Case bật "Đủ tiếng Việt" → nhãn Yếu có tooltip nêu lý do; tắt → chỉ dấu "!" + tooltip', async () => {
+  it('thiếu tiếng Việt: Pairing bật "Đủ tiếng Việt" → nhãn Yếu có tooltip nêu lý do; tắt → chỉ dấu "!" + tooltip', async () => {
     const { api, desk } = await pickMount('body');
     const real = api.suggestPartners.bind(api);
     vi.spyOn(api, 'suggestPartners').mockImplementation(async (...a) => {
@@ -368,9 +385,10 @@ describe('PairingDesk', () => {
     const { unmount } = render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'Tagline', trial: null }} />); await settle();
     expect(screen.getAllByTestId('pick-profile-row').length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('pick-profile-row').at(-1)!.textContent).toMatch(/Đoán: Heading/);
-    expect(screen.getAllByTestId('cand-why').at(-1)!.textContent).toMatch(/chưa biết hồ sơ vai/);
+    expect(screen.getAllByTestId('cand-why').at(-1)!.textContent).not.toBe('');
+    expect(screen.getAllByTestId('cand-warn').at(-1)!.getAttribute('aria-label')).toMatch(/chưa biết hồ sơ vai/); // cảnh báo ở dấu "!"
     fireEvent.change(screen.getAllByTestId('pick-profile').at(-1)!, { target: { value: 'heading' } }); await settle();
-    expect(screen.getAllByTestId('cand-why').at(-1)!.textContent).not.toMatch(/chưa biết hồ sơ vai/);
+    expect(screen.queryAllByTestId('cand-warn').at(-1)?.getAttribute('aria-label') ?? '').not.toMatch(/chưa biết hồ sơ vai/);
     void desk; unmount();
   });
 
@@ -391,17 +409,17 @@ describe('PairingDesk', () => {
     expect(useUiStore.getState().desk).toBeNull();
   });
 
-  it('Bật tất cả: activates the Case fonts through the normal flow, and says missing fonts were skipped (not as failures)', async () => {
+  it('Bật tất cả: activates the Pairing fonts through the normal flow, and says missing fonts were skipped (not as failures)', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     const missing = { hashHex: 'ff'.repeat(16), faceIndex: 0 };
     const real = api.activationActivateCase;
     const spyCase = vi.spyOn(api, 'activationActivateCase').mockImplementation(async (id, o) => { const r = await real.call(api, id, o); return { ...r, skippedMissing: [missing, missing] }; });
     fireEvent.click(screen.getByTestId('desk-activate-all')); await settle();
     expect(spyCase).toHaveBeenCalledWith(res.case.id);
-    expect(useNoticeStore.getState().notices.map(n => n.text).join(' ')).toMatch(/2 font của Case này đang thiếu/);
+    expect(useNoticeStore.getState().notices.map(n => n.text).join(' ')).toMatch(/2 font của Pairing này đang thiếu/);
     expect(useNoticeStore.getState().notices.some(n => n.kind === 'error')).toBe(false);
   });
-  it('Bật tất cả: a conflict in the Case goes to the shared conflict queue (not a private dialog); an API error is reported', async () => {
+  it('Bật tất cả: a conflict in the Pairing goes to the shared conflict queue (not a private dialog); an API error is reported', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     const row = (await rows(api))[0];
     vi.spyOn(api, 'activationActivateCase').mockResolvedValueOnce({ skippedMissing: [], report: { changed: 0, failed: 0, needsConfirmation: 1, results: [{ hashHex: row.hashHex, requestedFaces: [0], outcome: { kind: 'needs_confirmation', conflicts: [{ kind: 'name_clash', family: row.family, otherPath: '/x/y.otf', otherHashHex: 'ab'.repeat(16), otherVersion: '1', otherOwner: 'right_font' } as never] } } as never] } as never });
@@ -412,7 +430,7 @@ describe('PairingDesk', () => {
     fireEvent.click(screen.getByTestId('desk-activate-all')); await settle();
     expect(useNoticeStore.getState().notices.some(n => n.kind === 'error' && /engine down/.test(n.text))).toBe(true);
   });
-  it('Tắt cả Case: chỉ gỡ lý do của Case; font còn lý do khác vẫn bật và được báo bằng NoteMark', async () => {
+  it('Tắt cả Pairing: chỉ gỡ lý do của Pairing; font còn lý do khác vẫn bật và được báo bằng NoteMark', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     const spy = vi.spyOn(api, 'activationDeactivateCase');
     const first = (await api.getCase(res.case.id)).faces[0].key;
@@ -427,7 +445,7 @@ describe('PairingDesk', () => {
     expect(still?.reasons.some(r => r.kind === 'case')).toBe(false);
     expect(still?.reasons.some(r => r.kind === 'manual')).toBe(true);
   });
-  it('Tắt cả Case: không còn lý do nào khác thì không có ghi chú; lỗi API được báo', async () => {
+  it('Tắt cả Pairing: không còn lý do nào khác thì không có ghi chú; lỗi API được báo', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     await api.activationActivateCase(res.case.id); await settle();
     fireEvent.click(screen.getByTestId('desk-deactivate-all')); await settle();
@@ -502,17 +520,20 @@ describe('DetailStrip (slice 2)', () => {
   it('A4: card shows the Vietnamese ring x/total, Glyphs and the Variable tag with axis ranges; Glyphs row has a delta against the one in use', async () => {
     const api = createMockApi();
     const real = api.getFace.bind(api);
-    let n = 0;
+    let useHash = '';
     vi.spyOn(api, 'getFace').mockImplementation(async (f, lang) => {
-      const d = await real(f, lang); const k = n++ % 2; // lượt 1: đang dùng, lượt 2: đang thử (mỗi font đọc một lần)
+      const d = await real(f, lang); const k = f.hashHex === useHash ? 0 : 1; // theo font, không theo thứ tự đọc: 0 = đang dùng, 1 = đang thử
       return { ...d, file: { ...d.file, numGlyphs: k === 0 ? 1000 : 1200 }, vietnamese: { ...d.vietnamese, total: 186, missing: k === 0 ? [] : Array.from({ length: 12 }, () => 'ặ'), supports: k === 0 },
         metadata: { ...d.metadata, variableAxes: k === 1 ? [{ tag: 'wght', min: 100, default: 400, max: 900 }, { tag: 'wdth', min: 75, default: 100, max: 125 }, { tag: 'opsz', min: 8, default: 14, max: 144 }] : [] } };
     });
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
+    useHash = r.hashHex;
     const res = await api.openCaseFromPeek({ face: { hashHex: r.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
     useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
     const trialRow = (await rows(api)).find(x => x.family === 'Fraunces')!;
     const { unmount } = render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'display', trial: { hashHex: trialRow.hashHex, faceIndex: trialRow.faceIndex } }} />); await settle();
+    for (const el of screen.queryAllByTestId('role-trying')) expect(el.textContent).toMatch(/Fraunces/); // tên đúng font đang hiện trên trang
+    expect(screen.queryAllByTestId('role-trying').length).toBeGreaterThan(0);
     const use = screen.getAllByTestId('strip-card-use').at(-1)!; const tr = screen.getAllByTestId('strip-card-try').at(-1)!;
     expect(use.querySelector('[data-testid=vi-ring]')?.textContent).toBe('186/186');
     expect(tr.querySelector('[data-testid=vi-ring]')?.textContent).toBe('174/186');
@@ -527,14 +548,14 @@ describe('DetailStrip (slice 2)', () => {
     unmount();
   });
 
-  it('I collapses and reopens the strip', async () => {
+  it('I opens the full measurement panel under the dock, and its toggle closes it', async () => {
     await mounted();
     const desk = screen.getByTestId('pairing-desk');
+    expect(screen.getByTestId('dock-full').hidden).toBe(true);
     fireEvent.keyDown(desk, { key: 'i' });
-    expect(screen.getByTestId('detail-strip').dataset.collapsed).toBe('true');
-    expect(screen.queryByTestId('strip-metrics')).toBeNull();
+    expect(screen.getByTestId('dock-full').hidden).toBe(false);
     fireEvent.click(screen.getByTestId('strip-toggle'));
-    expect(screen.getByTestId('strip-metrics')).toBeTruthy();
+    expect(screen.getByTestId('dock-full').hidden).toBe(true);
   });
 });
 
@@ -558,6 +579,17 @@ describe('ComboStepper (slice 3)', () => {
     await open();
     expect(screen.getByTestId('combo-label').textContent).toMatch(/★ Combo 1\/1/);
     expect(screen.getByTestId('combo-prev')).toBeDisabled(); expect(screen.getByTestId('combo-next')).toBeDisabled();
+  });
+
+  it('with several Combos the menu lists them to jump straight to one', async () => {
+    const { api, res } = await open();
+    await pick(/Nhân bản/); await pick(/Nhân bản/); // 3 Combo, đang ở Combo 3
+    expect((await api.getCase(res.case.id)).combos).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('combo-label')); await settle();
+    const items = screen.getAllByRole('menuitem');
+    const first = items.find(i => /Combo 1/.test(i.textContent ?? ''))!;
+    fireEvent.click(first); await settle();
+    expect(screen.getByTestId('combo-label').textContent).toMatch(/Combo 1\/3/);
   });
 
   it('with the delete confirm open no Desk key runs and focus is not stolen from the dialog', async () => {
@@ -721,24 +753,28 @@ describe('Compare Combo (slice 4)', () => {
     return { api, res, c2 };
   }
 
-  it('lists a column per Combo with the current one first as the base; rows for fonts, relations, VI, license', async () => {
-    const { c2 } = await twoCombos();
+  it('một cột cho mỗi Combo theo thứ tự trong dropdown, đánh dấu Combo đang mở; đổi thứ tự và lưu thành Font List', async () => {
+    const { api, c2 } = await twoCombos();
     fireEvent.click(screen.getByTestId('mode-combos')); await settle();
     const cols = screen.getAllByTestId('cc-col');
     expect(cols.length).toBe(2);
-    expect(cols[0].dataset.base).toBe('true'); expect(cols[0].textContent).toMatch(new RegExp(`Combo ${2}`));
+    expect(cols[1].dataset.base).toBe('true'); expect(cols[1].textContent).toMatch(/Combo 2/);
     expect(screen.getAllByTestId('cc-rel').length).toBe(2);
     expect(screen.getAllByTestId('cc-vi').length).toBe(2);
     expect(screen.getAllByTestId('cc-page').length).toBe(2);
-    void c2;
+    fireEvent.click(screen.getAllByTestId('cc-save-list')[0]); await settle();
+    expect((await api.listCollections()).some(c => c.itemCount === 2)).toBe(true);
+    const reorder = vi.spyOn(api, 'reorderCombos');
+    fireEvent.click(screen.getAllByTestId('cc-right')[0]); await settle();
+    expect(reorder.mock.calls[0][1][0]).toBe(c2.id);
   });
 
   it('Dùng combo này makes it main; Mở trong Pairing returns to the desk on that Combo', async () => {
     const { api, res, c2 } = await twoCombos();
     fireEvent.click(screen.getByTestId('mode-combos')); await settle();
-    fireEvent.click(screen.getAllByTestId('cc-main')[0]); await settle();
+    fireEvent.click(screen.getAllByTestId('cc-main')[1]); await settle();
     expect((await api.getCase(res.case.id)).combos.find(c => c.id === c2.id)!.isMain).toBe(true);
-    fireEvent.click(screen.getAllByTestId('cc-open')[1]); await settle();
+    fireEvent.click(screen.getAllByTestId('cc-open')[0]); await settle();
     expect(screen.queryByTestId('combo-compare')).toBeNull();
     expect(useUiStore.getState().desk!.comboId).toBe(res.comboId);
   });

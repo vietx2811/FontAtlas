@@ -39,7 +39,6 @@ export const UI_I18N = {
   'mdl.loadError': 'Không chạy được phân tích hình ảnh',
   'mdl.embPaused': 'Phân tích hình ảnh tạm dừng {done}/{total}',
   'mdl.emb': 'Phân tích hình ảnh {done}/{total} · {eta}',
-  'mdl.embDevice': 'Đang dùng: {device}',
   'mdl.embDone': 'Đã phân tích hình ảnh {n} font',
   'mdl.embFailed': '{n} font không phân tích được hình ảnh',
   'zero.access': 'Cần quyền truy cập thư mục này',

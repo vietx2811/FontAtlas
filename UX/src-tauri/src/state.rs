@@ -137,6 +137,8 @@ pub struct AppState {
     pub cloud_watch: crate::services::cloud_watch::CloudWatch,
     pub app_sets: crate::services::app_sets::AppSets,
     pub ai: crate::services::ai_connect::AiConnect,
+    /// AI đang nối / đang gọi (từ `mcp.sock`).
+    pub ai_presence: crate::services::ai_presence::Presence,
     /// Online Sources (Google Fonts): danh mục trong bộ nhớ, các lần tải đang chạy.
     pub gf: crate::services::gf::GfState,
     /// Library M2: hàng đợi sao chép nền vào Thư viện.
@@ -195,6 +197,7 @@ impl AppState {
             cloud_watch: Default::default(),
             app_sets: Default::default(),
             ai: Default::default(),
+            ai_presence: Default::default(),
             gf: Default::default(),
             library_copy: Default::default(),
             backup_busy: Default::default(),
