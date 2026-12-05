@@ -1,0 +1,22 @@
+.fa-aip { position: relative; margin-right: auto; }
+.fa-side[data-collapsed="true"] .fa-aip { margin-right: 0; }
+.fa-aip-btn { position: relative; }
+/* Rỗi: chấm rỗng. Đang làm việc: chấm đặc (hình khác, không chỉ đổi màu) + nháy. */
+.fa-aip-dot { position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--accent); background: var(--chrome, var(--card)); }
+.fa-aip-btn[data-busy] { color: var(--fg); }
+.fa-aip-btn[data-busy] .fa-aip-dot { background: var(--accent); animation: fa-aip-blink .75s ease-in-out infinite; }
+@keyframes fa-aip-blink { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) {
+  .fa-aip-btn[data-busy] .fa-aip-dot { animation: none; width: 11px; height: 11px; right: 1px; bottom: 1px; }
+}
+.fa-aip-pop { position: fixed; z-index: 40; color: var(--fg); width: 232px; padding: 6px; border-radius: var(--radius-md); background: var(--card); border: 1px solid var(--border-2); box-shadow: 0 8px 28px rgba(0,0,0,.22); font-size: 12px; text-align: left; }
+.fa-aip-pop ul { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; }
+.fa-aip-pop li { display: grid; grid-template-columns: 24px 1fr auto; column-gap: 8px; align-items: center; padding: 6px; }
+.fa-aip-ava { grid-row: span 2; align-self: start; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--surface-2); font-weight: 700; }
+.fa-aip-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-aip-when { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fa-aip-tool { grid-column: 2 / -1; color: var(--muted); }
+.fa-aip-tool b { color: var(--fg); }
+.fa-aip-set { width: 100%; margin-top: 4px; height: 28px; border-radius: 6px; background: var(--surface-2); font-size: 12px; font-weight: 600; }
+.fa-aip-set:hover { background: var(--chrome-active); }
+.fa-aip-set:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
