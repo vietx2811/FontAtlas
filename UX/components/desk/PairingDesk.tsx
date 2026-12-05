@@ -3,11 +3,11 @@ import { Modal } from '../Modal';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import type { Api, FaceKeyDto, PairCandidateDto } from '../../api';
 import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto } from '../../bindings';
-import { t, tn, formatNumber, chooseLocale, getLocale } from '../../i18n';
+import { t, tn, formatNumber } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
 import { COMPARE_MAX, COMPARE_MIN, defaultSample, useUiStore, type DeskState } from '../../store/ui';
 import { Icon } from '../sidebar/icons';
-import { setWindowTitle, toggleDark } from '../../theme';
+import { setWindowTitle } from '../../theme';
 import { useFontFamily } from '../detail/useFontFamily';
 import { FaceTitle } from '../ui/FaceTitle';
 import { SUGGEST_LIMIT, TECHNIQUES, groupByTechnique, techniqueOfItem, type Technique } from './techniques';
@@ -302,7 +302,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const comboBar = data && combo ? (
         <div className="fa-desk-combobar" data-testid="desk-combobar">
           <ComboStepper data={data} combo={combo} ops={comboOps} />
-          <button type="button" className="fa-desk-combo-suggest fa-holo" data-testid="desk-combo-suggest" aria-pressed={!!draftCtl.draft} onClick={() => { setMode('pairing'); if (draftCtl.draft) draftCtl.close(); else void draftCtl.generate(); }}>✦ {t('cs.smart')}</button>
+          <button type="button" className="fa-desk-combo-suggest" data-testid="desk-combo-suggest" aria-pressed={!!draftCtl.draft} onClick={() => { setMode('pairing'); if (draftCtl.draft) draftCtl.close(); else void draftCtl.generate(); }}><Icon name="spark" size={14} />{t('cs.smart')}</button>
           <span className="fa-desk-actions" onClick={e => e.stopPropagation()}>
         {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="appwin" size={16} /></button></Tooltip>}
         {data && (
@@ -328,11 +328,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <Tooltip label={t('desk.mode.edit.tip')}><button type="button" data-testid="mode-pairing" aria-label={t('desk.mode.edit')} aria-pressed={mode === 'pairing'} onClick={() => setMode('pairing')}><Icon name="edit" size={15} /></button></Tooltip>
           <Tooltip label={t('desk.mode.compare.tip')}><button type="button" data-testid="mode-combos" aria-label={t('desk.mode.combos')} aria-pressed={mode === 'combos'} onClick={() => setMode('combos')}><Icon name="compare" size={15} /></button></Tooltip>
         </span>
-        <span className="fa-desk-spacer" />
-        <Tooltip label={t('side.themeToggle')}><button type="button" className="fa-desk-ibtn" data-testid="desk-theme" aria-label={t('side.themeToggle')} onClick={() => { toggleDark(); }}><Icon name="sun" size={16} /></button></Tooltip>
-        <Tooltip label={t('desk.lang')}><button type="button" className="fa-desk-ibtn" data-testid="desk-lang" aria-label={t('desk.lang')} onClick={() => { const next = getLocale() === 'vi' ? 'en' : 'vi'; chooseLocale(next); void api.setSettings({ uiLang: next }); }}><Icon name="lang" size={16} /></button></Tooltip>
+        {comboBar}
       </header>
-      {mode !== 'pairing' && comboBar}
       {error && <p role="alert" className="fa-desk-err">{t('desk.loadFail', { msg: error })}</p>}
       {mode === 'fonts' && data && combo ? (
         <FontCompare key={`${combo.id}:${role}`} api={api} role={role}
@@ -388,7 +385,6 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           </div>
         </section>
         <section className="fa-desk-page" aria-label={t('desk.sampleLabel')}>
-          {comboBar}
           <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
           <div className="fa-desk-sheet">
             {combo && !draftCtl.draft && data?.combos.every(c => c.slots.length === 0) && (

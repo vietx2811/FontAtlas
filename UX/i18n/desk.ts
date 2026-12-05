@@ -143,7 +143,6 @@ export const DESK_I18N = {
   'tech.harmony.tip': 'Hình dáng chữ gần nhau theo số đo.',
   'desk.mode.edit': 'Edit', 'desk.mode.edit.tip': 'Sửa một combo: điền font vào từng vai',
   'desk.mode.compare.tip': 'So sánh: đặt các combo cạnh nhau',
-  'desk.lang': 'Chuyển sang tiếng Anh',
   'tray.filter': 'Bộ lọc', 'tray.filter.n': 'Bộ lọc · {n} đang bật',
   'cs.smart': 'Smart Suggest',
   'combo.template': 'Template vai',

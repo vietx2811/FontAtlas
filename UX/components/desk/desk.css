@@ -71,12 +71,11 @@
 .fa-dstrip-table td.dl.zero { color: var(--muted); }
 @media (max-width: 1100px) { .fa-dstrip-meta { display: none; } }
 @container desk (max-width: 1000px) { .fa-dstrip-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .fa-dstrip-tablewrap { grid-column: 1 / -1; } }
-.fa-combo { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.fa-combo { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
 .fa-combo button { padding: 3px 8px; border-radius: 4px; color: var(--muted); }
 .fa-combo button:hover:not(:disabled) { background: var(--chrome-active); color: var(--fg); }
 .fa-combo button:disabled { opacity: .35; }
 .fa-combo .fa-combo-label { color: var(--fg); font-weight: 600; }
-.fa-combo { margin-left: auto; }
 .fa-dstrip-table td.sk i { display: block; height: 10px; width: 60%; border-radius: 3px; background: var(--border); opacity: .6; }
 
 .fa-desk-mode { display: inline-flex; margin-left: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
@@ -184,11 +183,12 @@
 .fa-desk-cand-tags [data-fit="weak"] { color: var(--danger, #c0392b); border-color: currentColor; }
 
 /* Thanh Combo (trên danh sách vai, luôn thấy) + khung gợi ý combo nội tuyến + xem trước mọi vai. */
-.fa-desk-combobar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--card); cursor: pointer; }
-.fa-desk-combobar[data-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
-.fa-desk-combobar-label { font-size: var(--text-2xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); cursor: help; }
-.fa-desk-combo-suggest { margin-left: auto; padding: 4px 12px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
-.fa-desk-combo-suggest[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+.fa-desk-combobar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.fa-desk-combo-suggest { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font: 500 var(--text-sm)/1 var(--font-ui); color: var(--fg); transition: background-color .15s, border-color .15s, transform .1s; }
+.fa-desk-combo-suggest:hover { background: var(--chrome-active); }
+.fa-desk-combo-suggest:active { transform: scale(.97); }
+.fa-desk-combo-suggest[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .fa-desk-combo-suggest { transition: none; } }
 .fa-desk-combohost { padding: 12px; }
 .fa-cs.inline { position: static; width: auto; max-width: none; max-height: none; padding: 0; border: 0; box-shadow: none; background: transparent; overflow: visible; }
 .fa-cs.inline .fa-cs-grid { grid-template-columns: minmax(0, 1fr); }
@@ -291,10 +291,7 @@
 .fa-desk-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 270px; grid-template-areas: "page" "tray"; }
 @container desk (max-width: 860px) { .fa-desk-body { grid-template-columns: minmax(0, 1fr); } }
 .fa-desk-page { overflow: hidden; width: 100%; }
-.fa-desk-page > .fa-desk-combobar, .fa-desk-page > .fa-desk-roles, .fa-desk-page > .fa-desk-sheet, .fa-desk-page > .fa-dock-wrap { box-sizing: border-box; width: min(920px, 100% - 24px); margin-inline: auto; }
-.fa-desk-page > .fa-desk-combobar { flex: none; border: 0; padding: 6px 0 2px; flex-wrap: wrap; }
-.fa-desk-page .fa-combo { margin-left: 0; }
-.fa-desk-page .fa-desk-actions { margin-left: auto; }
+.fa-desk-page > .fa-desk-roles, .fa-desk-page > .fa-desk-sheet, .fa-desk-page > .fa-dock-wrap { box-sizing: border-box; width: min(920px, 100% - 24px); margin-inline: auto; }
 .fa-desk-page > .fa-desk-roles { grid-area: auto; flex: none; border: 0; padding: 0; max-height: 76px; overflow: auto; }
 .fa-desk-page .fa-desk-roles ul { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fa-desk-page .fa-desk-role { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--border); }
@@ -433,3 +430,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-desk-sheet:not(:has(.fa-guide)) .fa-zones > li.fa-desk-roleitem:not(.fa-desk-roleadd) { flex: 1 0 auto; grid-template-rows: auto auto auto; align-content: center; }
 /* Khay cuộn ngang: mờ dần ở mép phải để biết còn thẻ; đệm cuối để thẻ chót không nằm dưới vùng mờ. */
 .fa-tray ul.fa-desk-cands { padding-right: 40px; scroll-padding-right: 40px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+
+/* Combo nằm trong top bar: bước combo + gợi ý bên trái, hành động của Font List dồn phải. */
+.fa-desk-combobar .fa-desk-actions { margin-left: auto; }
+.fa-desk-combobar .fa-combo-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; }

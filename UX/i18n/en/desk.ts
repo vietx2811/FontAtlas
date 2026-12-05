@@ -247,7 +247,6 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'tech.harmony.tip': 'Letter shapes that measure close to each other.',
   'desk.mode.edit': 'Edit', 'desk.mode.edit.tip': 'Edit one combo: fill each role with a font',
   'desk.mode.compare.tip': 'Compare: put combos side by side',
-  'desk.lang': 'Switch to Vietnamese',
   'tray.filter': 'Filters', 'tray.filter.n': 'Filters · {n} on',
   'cs.smart': 'Smart Suggest',
   'combo.template': 'Role template',

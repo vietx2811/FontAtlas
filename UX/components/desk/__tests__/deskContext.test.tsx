@@ -23,12 +23,14 @@ describe('Desk theo ngữ cảnh (Combo / vai)', () => {
   beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-  it('thanh Combo nằm TRÊN danh sách vai và thấy ngay, kèm nút gợi ý (không cần mở menu)', async () => {
+  it('thanh Combo nằm trong top bar, trên danh sách vai, kèm nút gợi ý; top bar không còn nút theme/ngôn ngữ', async () => {
     await mount();
     const bar = screen.getByTestId('desk-combobar'); const roles = screen.getAllByTestId('desk-role')[0];
     expect(bar.compareDocumentPosition(roles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(bar).getByTestId('combo-stepper')).toBeTruthy(); expect(within(bar).getByTestId('desk-combo-suggest')).toBeTruthy();
     expect(screen.getByTestId('pick-vi')).toBeTruthy();
+    expect(bar.closest('header.fa-desk-head')).toBeTruthy();
+    expect(screen.queryByTestId('desk-theme')).toBeNull(); expect(screen.queryByTestId('desk-lang')).toBeNull();
   });
 
   it('xem trước có đủ MỌI vai của Combo (kể cả vai trống) và bấm vai ở xem trước chọn vai đó', async () => {
