@@ -9,7 +9,6 @@ import { SearchField } from './SearchField';
 import { useViewSummary } from './useViewSummary';
 import './topbar.css';
 import { filterChips, useSources } from './FilterChips';
-import { TopBarActions } from './TopBarActions';
 import { Tooltip } from '../ui/Tooltip';
 import { ViewOptions } from './ViewOptions';
 import { t } from '../../i18n';
@@ -41,7 +40,6 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
       <SearchField />
       <AddFilterButton />
       <Tooltip label={t('main.viOnlyTip')}><button type="button" className="fa-vi-toggle" aria-pressed={viOnly} onClick={() => setViOnly(!viOnly)}>Ặ vi</button></Tooltip>
-      <TopBarActions api={api} />
       <ViewOptions />
       <div className="fa-seg" role="group" aria-label={t('main.layoutGroup')}>
         <Tooltip label={t('main.gridTip')}><button type="button" className="fa-iconbtn" aria-pressed={layout === 'grid'} aria-label={t('main.grid')} onClick={() => setLayout('grid')}><Icon name="grid" size={16} /></button></Tooltip>

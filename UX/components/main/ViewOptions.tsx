@@ -5,7 +5,7 @@ import { SORT_FIELDS, effectiveSort, isDefaultPrefs, type SortField } from '../.
 import { useUiStore } from '../../store/ui';
 import { CARD_FIELD_ORDER, DEFAULT_CARD_FIELDS, useCardFields, type CardField } from '../../store/cardFields';
 import { Icon } from '../sidebar/icons';
-import { shortcutBlocked } from './TopBarActions';
+import { shortcutBlocked } from './SelectionPill';
 import { Tooltip } from '../ui/Tooltip';
 import { NoteMark } from '../ui/noteMark';
 import './viewOptions.css';

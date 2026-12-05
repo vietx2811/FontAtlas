@@ -10,6 +10,8 @@ export type FaceMenuActions = {
   viewFamily(row: FaceRow): void;
   findSimilar(row: FaceRow): void;
   pairWith(row: FaceRow): void;
+  compare?(rows: readonly FaceRow[]): void;
+  pairThese?(rows: readonly FaceRow[]): void;
   setFavorite(rows: readonly FaceRow[], on: boolean): void;
   addToProject(rows: readonly FaceRow[], id: number, name: string): void;
   newProject(rows: readonly FaceRow[]): void;
@@ -67,7 +69,14 @@ export function buildFaceMenu(rows: readonly FaceRow[], ctx: FaceMenuCtx): MenuE
       { id: 'pair', label: t('faces.pair'), onSelect: () => a.pairWith(one) },
       { type: 'sep', id: 'sep-nav' },
     );
-  } else out.push({ type: 'label', id: 'count', text: tn('faces.selectedN', { n: formatNumber(n) }) });
+  } else {
+    out.push({ type: 'label', id: 'count', text: tn('faces.selectedN', { n: formatNumber(n) }) });
+    if (a.compare && a.pairThese) out.push(
+      { id: 'compare', label: t('topbar.compare'), hint: '⇧C', onSelect: () => a.compare!(rows) },
+      { id: 'pair-these', label: t('topbar.pairThese'), hint: '⇧P', onSelect: () => a.pairThese!(rows) },
+      { type: 'sep', id: 'sep-nav' },
+    );
+  }
 
   const allFav = rows.every(ctx.isFavorite);
   out.push({ id: 'fav', label: allFav ? t('faces.unfav') : t('faces.fav'), onSelect: () => a.setFavorite(rows, !allFav) });

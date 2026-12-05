@@ -7,6 +7,7 @@ import { useSelectionStore } from '../../../store/selection';
 import { useUiStore } from '../../../store/ui';
 import { Library } from '../../main/Library';
 import { TopBar } from '../../main/TopBar';
+import { SelectionPill } from '../../main/SelectionPill';
 import { ComparePage } from '../ComparePage';
 
 const initial = useUiStore.getState();
@@ -17,7 +18,7 @@ const cells = () => screen.getAllByRole('gridcell').filter(c => c.hasAttribute('
 function Shell({ api }: { api: ReturnType<typeof createMockApi> }) {
   const compare = useUiStore(s => s.compare);
   return <FaceActionsProvider api={api}>
-    <div style={{ display: compare ? 'none' : 'contents' }}><TopBar api={api} /><Library api={api} width={1300} height={800} /></div>
+    <div style={{ display: compare ? 'none' : 'contents' }}><TopBar api={api} /><Library api={api} width={1300} height={800} /><SelectionPill api={api} /></div>
     {compare && <ComparePage api={api} faces={compare} />}
   </FaceActionsProvider>;
 }

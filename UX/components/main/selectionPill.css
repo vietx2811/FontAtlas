@@ -1,0 +1,42 @@
+/* Pill chọn: nhóm riêng ở đáy, có nền riêng. Cột hẹp thì nằm trên thanh xem trước (mép phải); đủ rộng thì nằm bên phải. */
+.fa-main { container-type: inline-size; }
+.fa-selpill {
+  position: absolute; z-index: 11; bottom: 76px; right: max(16px, calc(50% - 320px));
+  display: flex; align-items: center; height: 44px; padding: 5px; border-radius: 22px;
+  background: var(--card); border: 1px solid var(--border-2); box-shadow: 0 8px 28px rgba(0,0,0,.18);
+  animation: fa-act-in .14s ease-out both;
+}
+@keyframes fa-act-in { from { opacity: 0; } to { opacity: 1; } }
+@container (min-width: 880px) {
+  .fa-main:has(.fa-selpill) .fa-composer { width: min(640px, calc(100% - 440px)); }
+  .fa-selpill { bottom: 20px; right: auto; left: calc(50% + min(320px, 50% - 220px) + 10px); }
+}
+.fa-selpill-n { display: inline-flex; align-items: center; gap: 5px; height: 32px; min-width: 52px; justify-content: center; padding: 0 10px; border-radius: 16px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fa-selpill-acts { display: grid; grid-template-columns: 0fr; transition: grid-template-columns .2s cubic-bezier(.2,.7,.2,1); }
+.fa-selpill-acts > div { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
+.fa-selpill:hover .fa-selpill-acts, .fa-selpill:focus-within .fa-selpill-acts { grid-template-columns: 1fr; }
+.fa-selpill-acts > div > :first-child { margin-left: 4px; }
+.fa-act { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 16px; }
+.fa-act:hover { background: var(--chrome-active); }
+.fa-act:active { transform: scale(.94); }
+.fa-act[aria-disabled] { opacity: .35; cursor: default; }
+.fa-act[aria-disabled]:hover { background: none; }
+.fa-act:focus-visible, .fa-selpill-n:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .fa-selpill { animation: none; } .fa-selpill-acts { transition: none; } .fa-act:active { transform: none; } }
+/* Tag nổi phía trên pill khi chọn quá nhiều để so. */
+.fa-narrow { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 30; }
+.fa-narrow-tag { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px 0 3px; border-radius: 10px; background: var(--card); border: 1px solid var(--border-2); color: var(--fg); font-size: 11px; font-weight: 600; white-space: nowrap; cursor: help; box-shadow: var(--shadow-1, 0 1px 3px rgba(0,0,0,.18)); }
+.fa-narrow-tag b { width: 14px; height: 14px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 10px/1 var(--font-ui); background: var(--note, var(--warn)); color: var(--note-ink, #fff); }
+.fa-narrow-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fa-narrow-pop { position: absolute; bottom: calc(100% + 4px); right: 0; width: 230px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--card); border: 1px solid var(--border-2); box-shadow: 0 6px 20px rgba(0,0,0,.25); font-size: 12px; }
+.fa-narrow-pop p { margin: 0 0 8px; line-height: 1.45; color: var(--fg); }
+.fa-narrow-pop button { height: 26px; padding: 0 10px; border-radius: 6px; background: var(--surface-2); font-size: 12px; font-weight: 600; }
+.fa-narrow-pop button:hover { background: var(--chrome-active); }
+.fa-narrow-pop button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Panel chi tiết mở thì Top Bar hẹp: tiêu đề co lại. */
+.fa-topbar { container-type: inline-size; }
+@container (max-width: 960px) {
+  .fa-topbar .fa-ttl { width: auto; max-width: 96px; }
+  .fa-topbar .fa-search { min-width: 100px; }
+  .fa-topbar .fa-search .fa-kbd { display: none; }
+}

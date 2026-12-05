@@ -3,6 +3,7 @@ import { getApi, type Api } from './api';
 import { DetailPanel } from './components/detail/DetailPanel';
 import { Library } from './components/main/Library';
 import { SampleComposer } from './components/main/SampleComposer';
+import { SelectionPill } from './components/main/SelectionPill';
 import { TopBar } from './components/main/TopBar';
 import { ComparePage } from './components/compare/ComparePage';
 import { DuplicatesPage } from './components/duplicates/DuplicatesPage';
@@ -107,10 +108,11 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
                     <main className="flex-1 min-w-0 h-full"><DuplicatesPage api={api} /></main>
                     <DetailPanel api={api} />
                   </> : <>
-                    <main className="flex-1 min-w-0 h-full flex flex-col relative">
+                    <main className="fa-main flex-1 min-w-0 h-full flex flex-col relative">
                         <TopBar api={api} />
                         <div className="flex-1 min-h-0"><Library api={api} /></div>
                         <SampleComposer />
+                        <SelectionPill api={api} />
                     </main>
                     <DetailPanel api={api} />
                   </>}
