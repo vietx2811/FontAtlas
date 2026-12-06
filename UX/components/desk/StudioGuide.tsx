@@ -49,9 +49,9 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
 }
 
 /** Zero state của Pairing Studio: 3 bước, vài cặp khởi đầu kèm lý do ghép, và lối chọn font. */
-export function StudioGuide({ api, onUse, onPick, busy, compact }: { api: Api; onUse(c: ComboSuggestionDto): void; onPick(): void; busy?: boolean; /** Đã mở một Pairing (còn trống): chỉ giữ 3 bước + nút chính, bỏ cặp mẫu. */ compact?: boolean }): React.JSX.Element {
+export function StudioGuide({ api, onUse, onPick, busy, compact }: { api: Api; onUse(c: ComboSuggestionDto): void; onPick(): void; busy?: boolean; /** Đã mở một Pairing (còn trống): guide gọn: cặp mẫu thành một hàng thấp, không tiêu đề. */ compact?: boolean }): React.JSX.Element {
   const [pairs, setPairs] = useState<ComboSuggestionDto[] | null>(null);
-  useEffect(() => { if (compact) return; let alive = true; void loadStarters(api).then(p => { if (alive) setPairs(p); }, () => { if (alive) setPairs([]); }); return () => { alive = false; }; }, [api, compact]);
+  useEffect(() => { let alive = true; void loadStarters(api).then(p => { if (alive) setPairs(p); }, () => { if (alive) setPairs([]); }); return () => { alive = false; }; }, [api]);
   const term = (role: string) => <Tooltip label={roleGloss(role)!}><span className="fa-guide-term" tabIndex={0}>{roleLabel(role)}</span></Tooltip>;
   const steps = [
     { icon: 'plus', body: <>{t('guide.step1')} {term('display')}</> },
@@ -69,8 +69,8 @@ export function StudioGuide({ api, onUse, onPick, busy, compact }: { api: Api; o
         <span>{t('guide.drag')}</span>
       </div>
       {!compact && <h3>{t('guide.starters')}</h3>}
-      {!compact && pairs && pairs.length === 0 && <p className="fa-guide-none" data-testid="guide-none">{t('guide.none')}</p>}
-      {!compact && <ul className="fa-guide-pairs" aria-busy={pairs === null}>
+      {pairs && pairs.length === 0 && <p className="fa-guide-none" data-testid="guide-none">{t('guide.none')}</p>}
+      {<ul className="fa-guide-pairs" aria-busy={pairs === null}>
         {(pairs ?? []).map(c => {
           const all = [...c.reasons, ...c.slots.flatMap(s => s.reasons)];
           const found = matchTexts(all);

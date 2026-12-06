@@ -76,3 +76,7 @@
 }
 .fa-guide[data-compact] { gap: 12px; margin-bottom: 12px; }
 .fa-guide[data-compact] h2 { font-size: 14px; }
+.fa-guide[data-compact] .fa-guide-pairs { gap: 8px; }
+.fa-guide[data-compact] .fa-guide-pairs li { padding: 8px 12px; gap: 2px; }
+.fa-guide[data-compact] .fa-guide-big { font-size: 16px; height: 22px; line-height: 22px; }
+.fa-guide[data-compact] .fa-guide-small, .fa-guide[data-compact] .fa-guide-meta { display: none; }
