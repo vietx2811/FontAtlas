@@ -83,7 +83,7 @@ fn anatomy_facets_and_filter_expose_only_the_shipped_traits() {
     }
     let facets = analysis::anatomy_facets(&st, &FaceQueryDto::default()).unwrap();
     let ids: Vec<&str> = facets.iter().map(|f| f.trait_id.as_str()).collect();
-    assert_eq!(ids, ["cap_i_bars", "dot_shape", "figures_default", "four_top", "m_legs", "one_flag", "seven_bar", "zero_style"]);
+    assert_eq!(ids, ["apex_a", "apex_m", "apex_v", "apex_w", "cap_i_bars", "dot_shape", "figures_default", "four_top", "m_legs", "one_flag", "seven_bar", "zero_style"]);
     let count = |fs: &[app_lib::dto::analysis::AnatomyFacetDto], id: &str, code: &str| fs.iter().find(|f| f.trait_id == id).unwrap().values.iter().find(|v| v.code == code).unwrap().count;
     assert_eq!((count(&facets, "zero_style", "plain"), count(&facets, "zero_style", "not_applicable"), count(&facets, "zero_style", "slashed")), (1, 1, 0));
 

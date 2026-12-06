@@ -33,6 +33,10 @@ pub const NOT_APPLICABLE: &str = "not_applicable";
 
 /// Đặc trưng đã qua gold (SPEC mục 10): CHỈ những cái này được làm facet, lọc, đưa ra MCP. Mã lớp ổn định, không dịch.
 pub const SHIPPED: &[(&str, &[&str])] = &[
+    ("apex_a", &["pointed", "flat", "round"]),
+    ("apex_m", &["pointed", "flat", "round"]),
+    ("apex_v", &["pointed", "flat", "round"]),
+    ("apex_w", &["pointed", "flat", "round"]),
     ("cap_i_bars", &["yes", "no"]),
     ("dot_shape", &["round", "square", "other"]),
     ("figures_default", &["lining", "oldstyle"]),
@@ -45,6 +49,19 @@ pub const SHIPPED: &[(&str, &[&str])] = &[
 
 /// Kết quả tập kín (held-out, 200 family, SHA 69026723, SPEC mục 10): (đặc trưng, mã, số đúng, số mẫu) theo nhãn gold.
 pub const HELDOUT: &[(&str, &str, u32, u32)] = &[
+    // apex (SHA d557c642, tập kín 147–150 họ, 2026-12-06; nhãn mắt, bỏ unclear/not_applicable)
+    ("apex_a", "flat", 91, 107),
+    ("apex_a", "round", 16, 36),
+    ("apex_a", "pointed", 4, 7),
+    ("apex_m", "flat", 110, 116),
+    ("apex_m", "round", 14, 28),
+    ("apex_m", "pointed", 1, 3),
+    ("apex_v", "flat", 80, 90),
+    ("apex_v", "round", 18, 31),
+    ("apex_v", "pointed", 7, 22),
+    ("apex_w", "flat", 77, 89),
+    ("apex_w", "round", 23, 38),
+    ("apex_w", "pointed", 7, 17),
     ("cap_i_bars", "yes", 114, 124),
     ("cap_i_bars", "no", 69, 72),
     ("dot_shape", "round", 120, 124),
@@ -573,9 +590,15 @@ mod tests {
         beta.sort();
         assert_eq!(
             beta,
-            ["dot_shape/other", "figures_default/oldstyle", "m_legs/splayed", "one_flag/bare", "one_flag/flag_foot", "seven_bar/yes", "zero_style/dotted"]
+            [
+                "apex_a/flat", "apex_a/pointed", "apex_a/round", "apex_m/pointed", "apex_m/round", "apex_v/flat", "apex_v/pointed", "apex_v/round", "apex_w/flat",
+                "apex_w/pointed", "apex_w/round", "dot_shape/other", "figures_default/oldstyle", "m_legs/splayed", "one_flag/bare", "one_flag/flag_foot",
+                "seven_bar/yes", "zero_style/dotted"
+            ]
         );
         assert!(!is_beta("zero_style", NOT_APPLICABLE) && !is_beta("nope", "x"));
+        // apex_m=flat là giá trị apex duy nhất không beta (110/116, 95%)
+        assert!(!is_beta("apex_m", "flat") && is_beta("apex_a", "flat"));
     }
 
     // ngưỡng chỉnh trên 100 họ dev của gold anatomy2 (2026-12-05)
