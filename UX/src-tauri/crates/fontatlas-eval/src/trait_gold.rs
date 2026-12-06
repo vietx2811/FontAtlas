@@ -62,6 +62,47 @@ pub fn sample_image(face: &fontatlas_core::Face<'_>, trait_id: &str) -> Option<G
     Some(GrayLine { width, height, pixels, baseline: pad as f32 - min as f32, missing: lines.iter().map(|(_, g)| g.missing).sum() })
 }
 
+/// Cỡ chữ ảnh crop đỉnh (giới hạn trên của `render_text`).
+const APEX_PX: f32 = 512.0;
+
+/// Crop đỉnh (`top`: A, M) hoặc đáy (V, W) ở 512 px/em, vị trí đo chuẩn như engine. Một vạch nét đứt xám đánh dấu mốc:
+/// cap-height của `H` (A, M) hoặc baseline (V, W). Dải cắt: 7% cap ngoài mốc … 17% cap vào trong; chiều ngang = mực trong dải + lề.
+/// `None` khi thiếu `H` hoặc chữ cần chấm, hoặc dải không có mực.
+pub fn apex_crop(face: &fontatlas_core::Face<'_>, ch: char, top: bool) -> Option<GrayLine> {
+    let opts = LineOpts { location: fontatlas_core::standard_location(face.font()), ..LineOpts::default() };
+    let render = |c: char| render_text(face, &c.to_string(), APEX_PX, &opts).ok().filter(|g| g.missing == 0);
+    let (h, g) = (render('H')?, render(ch)?);
+    let ink = |l: &GrayLine, y: usize| l.pixels[y * l.width as usize..(y + 1) * l.width as usize].iter().any(|&p| p < 128);
+    // cap-height = hàng mực trên cùng của H, tính theo baseline của H (đơn vị: điểm ảnh phía trên baseline)
+    let h_top = (0..h.height as usize).find(|&y| ink(&h, y))?;
+    let cap = (h.baseline - h_top as f32).round();
+    if cap < 50.0 {
+        return None;
+    }
+    let up_to_row = |up: f32| (g.baseline - up).round() as i64;
+    let (mark, a, b) = if top { (cap, cap + 0.07 * cap, cap - 0.17 * cap) } else { (0.0, 0.17 * cap, -0.07 * cap) };
+    let (r0, r1) = (up_to_row(a).max(0), (up_to_row(b) + 1).min(g.height as i64));
+    if r1 <= r0 {
+        return None;
+    }
+    let w = g.width as usize;
+    let cols: Vec<usize> = (0..w).filter(|&x| (r0..r1).any(|y| g.pixels[y as usize * w + x] < 200)).collect();
+    let (c0, c1) = (cols.first()?.saturating_sub(24), (cols.last()? + 25).min(w));
+    let (cw, ch_) = (c1 - c0, (r1 - r0) as usize);
+    let mut pixels = vec![255u8; cw * ch_];
+    for y in 0..ch_ {
+        pixels[y * cw..(y + 1) * cw].copy_from_slice(&g.pixels[(r0 as usize + y) * w + c0..(r0 as usize + y) * w + c1]);
+    }
+    let mark_row = up_to_row(mark) - r0;
+    if (0..ch_ as i64).contains(&mark_row) {
+        for x in (0..cw).filter(|x| x % 12 < 7) {
+            let p = &mut pixels[mark_row as usize * cw + x];
+            *p = (*p).min(150);
+        }
+    }
+    Some(GrayLine { width: cw as u32, height: ch_ as u32, pixels, baseline: (g.baseline - r0 as f32), missing: 0 })
+}
+
 /// Nhãn người chấm không tính vào mẫu.
 fn excluded(label: &str) -> bool {
     matches!(label, "" | "unclear" | "not_applicable")
@@ -126,6 +167,24 @@ pub fn score<'a>(rows: impl IntoIterator<Item = (&'a str, Option<&'a str>, &'a s
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn apex_crop_is_a_thin_band_with_a_dashed_reference_line_and_none_for_missing_glyphs() {
+        use fontatlas_core::FontFile;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fontatlas-core/tests/fixtures");
+        let file = FontFile::open(&dir.join("libre_baskerville.ttf")).unwrap();
+        let faces = file.faces().unwrap();
+        for (ch, top) in [('A', true), ('V', false)] {
+            let g = apex_crop(&faces[0], ch, top).expect("crop");
+            // dải ≈ 24% cap (cap ≈ 0,7 em × 512 px): thấp hơn 150 px, rộng hơn cao
+            assert!((40..150).contains(&g.height) && g.width > g.height / 2, "{ch}: {}x{}", g.width, g.height);
+            // có đúng một hàng chứa vạch nét đứt xám (150) dài gần hết bề ngang
+            let dashed = g.pixels.chunks_exact(g.width as usize).filter(|r| r.iter().filter(|&&p| p == 150).count() > g.width as usize / 3).count();
+            assert_eq!(dashed, 1, "{ch}");
+        }
+        // chữ không có trong font (Hán) → không có ảnh, không panic
+        assert!(apex_crop(&faces[0], '\u{4e2d}', true).is_none());
+    }
 
     #[test]
     fn apex_samples_show_a_flat_capital_to_judge_overshoot_against() {

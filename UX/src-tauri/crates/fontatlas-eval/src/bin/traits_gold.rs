@@ -3,13 +3,14 @@
 //! `traits_gold export <thư-mục-font> <thư-mục-ra> [salt]` (salt khác → thứ tự phiếu khác) → predictions.csv và labels.csv (phiếu trống, xáo thứ tự, KHÔNG lộ số đo máy)
 //! kèm img/NNNNN.png vẽ glyph cần nhìn cho từng dòng phiếu (cột image trống khi font không có chữ).
 //! `traits_gold score <predictions.csv> <labels.csv>` → bảng theo đặc trưng.
+//! `traits_gold apex-sheet <thư-mục-font> <danh-sách-file.txt> <thư-mục-ra> [salt]` → phiếu hình đỉnh A/M/V/W: ảnh crop đỉnh 512 px/em có vạch mốc (labels.csv + img/), không lộ số đo máy.
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use fontatlas_core::anatomy2::measure_traits_for;
 use fontatlas_core::{FontFile, analyze_path, pairing};
-use fontatlas_eval::trait_gold::{CATEGORICAL, sample_image, score, wilson_low};
+use fontatlas_eval::trait_gold::{CATEGORICAL, apex_crop, sample_image, score, wilson_low};
 use fontatlas_preview::encode_gray_png;
 
 fn fonts(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -70,6 +71,39 @@ fn export(dir: &Path, out: &Path, salt: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Phiếu hình đỉnh: mỗi file (face 0) × A, M, V, W một ảnh crop. `list`: mỗi dòng một tên file trong `dir`.
+fn apex_sheet(dir: &Path, list: &Path, out: &Path, salt: &str) -> Result<(), Box<dyn Error>> {
+    let names: Vec<String> = std::fs::read_to_string(list)?.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect();
+    let mut sheet: Vec<(String, [String; 3], Option<Vec<u8>>)> = Vec::new();
+    for name in names {
+        let Ok(file) = FontFile::open(&dir.join(&name)) else { continue };
+        let Ok(faces) = file.faces() else { continue };
+        let Some(face) = faces.first() else { continue };
+        for (id, ch, top) in [("apex_a", 'A', true), ("apex_m", 'M', true), ("apex_v", 'V', false), ("apex_w", 'W', false)] {
+            let order = blake3::hash(format!("{salt}{name}|0|{id}").as_bytes()).to_hex().to_string();
+            let png = apex_crop(face, ch, top).and_then(|g| encode_gray_png(&g).ok());
+            sheet.push((order, [name.clone(), "0".into(), id.into()], png));
+        }
+    }
+    sheet.sort();
+    std::fs::create_dir_all(out.join("img"))?;
+    let mut labels = csv::Writer::from_path(out.join("labels.csv"))?;
+    labels.write_record(["file", "face_index", "trait_id", "label", "image"])?;
+    for (n, (_, [f, i, t], png)) in sheet.into_iter().enumerate() {
+        let image = match png {
+            Some(bytes) => {
+                let image = format!("img/{:05}.png", n + 1);
+                std::fs::write(out.join(&image), bytes)?;
+                image
+            }
+            None => String::new(),
+        };
+        labels.write_record([f.as_str(), &i, &t, "", &image])?;
+    }
+    labels.flush()?;
+    Ok(())
+}
+
 fn report(pred: &Path, labels: &Path) -> Result<(), Box<dyn Error>> {
     let mut predicted: HashMap<(String, String, String), Option<String>> = HashMap::new();
     for r in csv::Reader::from_path(pred)?.records() {
@@ -105,6 +139,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     match (a.first().and_then(|x| x.to_str()), a.get(1), a.get(2)) {
         (Some("export"), Some(dir), Some(out)) => export(dir, out, a.get(3).and_then(|x| x.to_str()).unwrap_or("")),
         (Some("score"), Some(p), Some(l)) => report(p, l),
-        _ => Err("dùng: traits_gold export <fonts> <out> [salt] | score <predictions.csv> <labels.csv>".into()),
+        (Some("apex-sheet"), Some(dir), Some(list)) if a.len() >= 4 => apex_sheet(dir, list, &a[3], a.get(4).and_then(|x| x.to_str()).unwrap_or("")),
+        _ => Err("dùng: traits_gold export <fonts> <out> [salt] | score <predictions.csv> <labels.csv> | apex-sheet <fonts> <list.txt> <out> [salt]".into()),
     }
 }
