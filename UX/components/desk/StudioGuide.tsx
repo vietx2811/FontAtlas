@@ -42,7 +42,7 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
     take((await ask([{ role: roles[0], face: { hashHex: row.hashHex, faceIndex: row.faceIndex } }], 6)).find(c => usable(c)));
   }
   let pool: ComboSuggestionDto[] = [];
-  if (out.length < STARTERS) { pool = await ask([], 24); for (const c of pool) take(c); }
+  if (out.length < STARTERS) { pool = await ask([], 12); for (const c of pool) take(c); }
   // Thư viện không đủ cặp sạch: lấp chỗ trống bằng cặp còn lại (thẻ mẫu không hiện cảnh báo) để Studio không trống trơn.
   if (out.length < STARTERS) for (const c of pool) take(c, false);
   return out;
