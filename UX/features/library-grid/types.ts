@@ -26,7 +26,7 @@ export type FaceQuery = {
   anatomy?: AnatomyFilterDto[];
   /** 'family': bộ lọc anatomy khớp khi family có ≥ 1 kiểu khớp; `anatomyFacets` đếm family. Mặc định 'face'. */
   anatomyGroup?: AnatomyGroupDto;
-  /** Lọc "cần đo" (họ Google chưa tải bị loại): thẻ OpenType (any/all), font màu, định dạng file (OR), số kiểu trong họ [min,max]. */
+  /** 0.8.0 (bộ lọc nhóm kiểu): thẻ OpenType GSUB/GPOS (`otMode` all mặc định | any), font màu, định dạng file (OR), số kiểu của family [min, max]. Đếm: lệnh `filter_facets`. */
   otFeatures?: string[]; otMode?: 'all' | 'any'; color?: boolean; formats?: string[]; styleCount?: [number, number];
 };
 
