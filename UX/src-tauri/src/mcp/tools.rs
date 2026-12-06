@@ -39,8 +39,8 @@ const MAX_LIMIT_WITH_FIELDS: u32 = 20;
 /// Ngân sách byte của một lần `get_fonts` (trần phản hồi là 256 KB): ref chưa vừa được trả ở `deferred` để gọi lại.
 const BATCH_BYTE_BUDGET: usize = 200_000;
 /// Cột thêm có thể chọn bằng `fields[]` (ngoài `FaceSummary` luôn có).
-const DETAIL_FIELDS: [&str; 14] =
-    ["designer", "foundry", "version", "licenseText", "licenseUrl", "glyphCount", "languages", "axes", "variationAxes", "openType", "vietnamese", "otherCopies", "embedding", "anatomy"];
+const DETAIL_FIELDS: [&str; 15] =
+    ["designer", "foundry", "version", "licenseText", "licenseUrl", "glyphCount", "languages", "axes", "variationAxes", "openType", "vietnamese", "otherCopies", "embedding", "anatomy", "color"];
 /// Khoá trục đo hợp lệ cho `measures` (khớp `AxisId::key`) và các tên gọi ngắn.
 const MEASURE_ALIASES: [(&str, &str); 3] = [("x_height", "x_height_em"), ("stem_weight", "stem"), ("ascender", "ascender_em")];
 /// Chiều nhóm của `list_facets`.
@@ -157,6 +157,30 @@ const ANATOMY_TEXT: &[(&str, &str, &str)] = &[
 ];
 const ANATOMY_MAX_TRAITS: usize = 6;
 
+const FORMATS: [&str; 6] = ["ttf", "otf", "ttc", "otc", "woff", "woff2"];
+const MAX_OT_FEATURES: usize = 12;
+
+/// Tham số lọc nhóm kiểu: thẻ OpenType, font màu, định dạng file (dùng chung `search_fonts` và `list_facets`).
+fn filter_props() -> Map<String, Value> {
+    let Value::Object(m) = json!({
+        "otFeatures": { "type": "array", "maxItems": MAX_OT_FEATURES, "items": { "type": "string" }, "description": "OpenType feature tags the font must have, 4 characters each: liga, smcp, onum, lnum, tnum, frac, swsh, calt, ss01 to ss20. Lining and oldstyle figures are lnum and onum. See list_facets facet filters for the tags in the library." },
+        "otMode": { "type": "string", "enum": ["all", "any"], "description": "With otFeatures: all (default) needs every tag, any needs at least one." },
+        "color": { "type": "boolean", "description": "true: color fonts only (COLR, SVG, sbix or CBDT). false: no color fonts." },
+        "formats": { "type": "array", "maxItems": 6, "items": { "type": "string", "enum": FORMATS }, "description": "File format, any of the listed." },
+        "styleMin": { "type": "integer", "description": "Fonts whose family has at least this many styles." },
+        "styleMax": { "type": "integer", "description": "Fonts whose family has at most this many styles." }
+    }) else { unreachable!() };
+    m
+}
+
+/// Gộp `filter_props` vào object thuộc tính của một công cụ.
+fn with_filters(mut props: Value) -> Value {
+    if let Value::Object(o) = &mut props {
+        o.extend(filter_props());
+    }
+    props
+}
+
 fn anatomy_schema() -> Value {
     let props: Map<String, Value> = fontatlas_core::anatomy2::SHIPPED
         .iter()
@@ -192,7 +216,7 @@ pub fn specs() -> Vec<Spec> {
             name: "search_fonts",
             description: "Search the local font library. Returns metadata only, with an opaque ref per font. All filters are optional and combine with AND.",
             schema: object(
-                paging(json!({
+                paging(with_filters(json!({
                     "query": { "type": "string", "description": "Family or style name." },
                     "class": { "type": "array", "items": { "type": "string" }, "description": "serif, slab, sans, mono, script, handwriting, display, blackletter, symbol, uncertain." },
                     "weightMin": integer, "weightMax": integer,
@@ -206,7 +230,7 @@ pub fn specs() -> Vec<Spec> {
                     "anatomy": anatomy_schema(),
                     "anatomyGroup": { "type": "string", "enum": ["face", "family"], "description": "With anatomy: family keeps every style of a family when at least one style matches. Default face." },
                     "fields": fields_schema()
-                })),
+                }))),
                 &[],
             ),
             output: page_schema(),
@@ -225,6 +249,8 @@ pub fn specs() -> Vec<Spec> {
                     "license": { "type": "array", "items": { "type": "string" }, "description": "ofl, apache, other, unknown." },
                     "vietnamese": boolean,
                     "favorite": boolean,
+                    "styleMin": { "type": "integer", "description": "Families with at least this many styles." },
+                    "styleMax": { "type": "integer", "description": "Families with at most this many styles." },
                     "sort": { "type": "string", "enum": ["name", "added", "styleCount"] },
                     "descending": boolean
                 })),
@@ -270,9 +296,9 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "list_facets",
-            description: "Counts of classes, languages and licenses in the library (and tags when sharing is on); facet anatomy adds counts of anatomy traits. With groupBy (up to 3 of class, language, license, viStatus) and the same optional filters as search_fonts, returns cross-counts instead: cells of {keys, count}.",
+            description: "Counts of classes, languages and licenses in the library (and tags when sharing is on); facet anatomy adds counts of anatomy traits and facet filters adds counts of OpenType tags, color and file formats. With groupBy (up to 3 of class, language, license, viStatus) and the same optional filters as search_fonts, returns cross-counts instead: cells of {keys, count}.",
             schema: object(
-                json!({
+                with_filters(json!({
                     "groupBy": { "type": "array", "maxItems": 3, "items": { "type": "string", "enum": FACET_DIMS } },
                     "class": { "type": "array", "items": { "type": "string" } },
                     "weightMin": integer, "weightMax": integer,
@@ -283,15 +309,15 @@ pub fn specs() -> Vec<Spec> {
                     "measures": measures_schema(),
                     "anatomy": anatomy_schema(),
                     "anatomyGroup": { "type": "string", "enum": ["face", "family"], "description": "Count faces (default) or families in the anatomy facet." },
-                    "facet": { "type": "string", "enum": ["anatomy"], "description": "Add the anatomy facet: for each shipped trait, its values with count, beta flag, and the number of fonts without a measured value. Only returned when asked." }
-                }),
+                    "facet": { "type": "string", "enum": ["anatomy", "filters"], "description": "anatomy: for each shipped trait, its values with count, beta flag, and the number of fonts without a measured value. filters: the most common OpenType tags, color and non-color fonts, and file formats, each counted with every other filter applied. Only returned when asked." }
+                })),
                 &[],
             ),
-            output: open_returns(&[("anatomy", "array"), ("classes", "array"), ("languages", "array"), ("licenses", "array"), ("groupBy", "array"), ("total", "integer"), ("cells", "array"), ("truncated", "boolean")]),
+            output: open_returns(&[("anatomy", "array"), ("filters", "object"), ("classes", "array"), ("languages", "array"), ("licenses", "array"), ("groupBy", "array"), ("total", "integer"), ("cells", "array"), ("truncated", "boolean")]),
         },
         Spec {
             name: "get_font",
-            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies, activation state and anatomy (8 measured details such as zero style, each with code and beta flag; only those that could be measured).",
+            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies, color font flag, activation state and anatomy (measured details such as zero style, each with code and beta flag; only those that could be measured).",
             schema: object(json!({ "ref": font }), &["ref"]),
             output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "object"), ("openType", "array"), ("vietnamese", "object")]),
         },
@@ -633,6 +659,7 @@ fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>
         q.weight_class = Some([lo.unwrap_or(100).clamp(100, 900), hi.unwrap_or(900).clamp(100, 900)]);
     }
     apply_anatomy(a, &mut q)?;
+    apply_type_filters(a, &mut q)?;
     q.favorites_only = a.flag("favorite")?;
     q.tag_ids = tag.into_iter().collect();
     q.collection_id = collection;
@@ -662,6 +689,52 @@ fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>
         keep(ids, wanted);
     }
     Ok((q, within))
+}
+
+/// Số kiểu của họ: `styleMin`/`styleMax` → khoảng đóng; khoảng ngược → `invalid_arg`.
+fn style_range(a: &Args) -> Result<Option<[u32; 2]>, ToolError> {
+    let (lo, hi) = (a.parsed::<u32>("styleMin")?, a.parsed::<u32>("styleMax")?);
+    if lo.is_none() && hi.is_none() {
+        return Ok(None);
+    }
+    let r = [lo.unwrap_or(1), hi.unwrap_or(u32::MAX)];
+    if r[0] > r[1] {
+        return Err(ToolError::invalid());
+    }
+    Ok(Some(r))
+}
+
+/// `otFeatures`/`otMode`/`color`/`formats`/`styleMin`/`styleMax`. Thẻ không đúng 4 ký tự chữ-số, định dạng lạ hoặc khoảng ngược → `invalid_arg`.
+fn apply_type_filters(a: &Args, q: &mut FaceQueryDto) -> Result<(), ToolError> {
+    let tags: Vec<String> = a.parsed("otFeatures")?.unwrap_or_default();
+    if tags.len() > MAX_OT_FEATURES || tags.iter().any(|t| t.len() != 4 || !t.bytes().all(|b| b.is_ascii_alphanumeric())) {
+        return Err(ToolError::invalid());
+    }
+    q.ot_features = tags;
+    q.ot_mode = match a.parsed::<String>("otMode")?.as_deref() {
+        None | Some("all") => crate::dto::langs::LangModeDto::All,
+        Some("any") => crate::dto::langs::LangModeDto::Any,
+        _ => return Err(ToolError::invalid()),
+    };
+    q.color = a.parsed::<bool>("color")?;
+    let formats: Vec<String> = a.parsed("formats")?.unwrap_or_default();
+    if formats.iter().any(|f| !FORMATS.contains(&f.as_str())) {
+        return Err(ToolError::invalid());
+    }
+    q.formats = formats;
+    q.style_count = style_range(a)?;
+    Ok(())
+}
+
+/// Facet bộ lọc nhóm kiểu: thẻ OpenType phổ biến, font màu/không màu, định dạng (mỗi facet bỏ bộ lọc của chính nó).
+fn filters_block(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let (mut q, _) = build_filter(c, a)?;
+    if c.r.open_only && q.license.is_empty() {
+        q.license = OPEN_LICENSES.iter().map(|s| s.to_string()).collect();
+    }
+    let f = library::filter_facets(&c.r.state, &q)?;
+    let list = |v: &[crate::dto::library::FilterFacetValueDto]| v.iter().map(|x| json!({ "value": x.value, "count": x.count })).collect::<Vec<_>>();
+    Ok(json!({ "otFeatures": list(&f.ot_features), "color": { "yes": f.color_yes, "no": f.color_no }, "formats": list(&f.formats) }))
 }
 
 /// `anatomy{trait: [code]}` và `anatomyGroup`. Đặc trưng/mã lạ (kể cả đặc trưng chưa ship) → `invalid_arg`; tối đa 6 đặc trưng.
@@ -794,16 +867,22 @@ fn list_facets(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     if dims.len() > 3 {
         return Err(ToolError::invalid());
     }
-    let filtered = ["class", "weightMin", "weightMax", "language", "vietnamese", "license", "italic", "variable", "measures", "anatomy"].iter().any(|k| a.get(k).is_some());
-    let want_anatomy = match a.parsed::<String>("facet")?.as_deref() {
-        None => false,
-        Some("anatomy") => true,
+    let filtered = ["class", "weightMin", "weightMax", "language", "vietnamese", "license", "italic", "variable", "measures", "anatomy", "otFeatures", "otMode", "color", "formats", "styleMin", "styleMax"]
+        .iter()
+        .any(|k| a.get(k).is_some());
+    let (want_anatomy, want_filters) = match a.parsed::<String>("facet")?.as_deref() {
+        None => (false, false),
+        Some("anatomy") => (true, false),
+        Some("filters") => (false, true),
         _ => return Err(ToolError::invalid()),
     };
     if !dims.is_empty() || filtered {
         let mut out = facet_cells(c, a, &dims)?;
         if want_anatomy {
             out["anatomy"] = anatomy_block(c, a)?;
+        }
+        if want_filters {
+            out["filters"] = filters_block(c, a)?;
         }
         return Ok(out);
     }
@@ -837,6 +916,9 @@ fn list_facets(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     }
     if want_anatomy {
         out["anatomy"] = anatomy_block(c, a)?;
+    }
+    if want_filters {
+        out["filters"] = filters_block(c, a)?;
     }
     Ok(out)
 }
@@ -970,8 +1052,20 @@ fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>, row: Option
         Vec::new()
     };
     let anatomy = if want("anatomy") { anatomy_of(c, key)? } else { Value::Null };
+    // font màu (COLR/SVG/sbix/CBDT): chỉ khi được hỏi; `false` cũng trả để phân biệt với "chưa biết"
+    let color = if want("color") {
+        c.ids.get(&(key.hash_hex.clone(), key.face_index)).and_then(|id| {
+            c.r.state
+                .with_store(|s| Ok(s.conn().query_row("SELECT has_color FROM faces WHERE face_id = ?1", [id], |x| x.get::<_, i64>(0)).map_err(StoreError::from)?))
+                .ok()
+                .map(|v| v != 0)
+        })
+    } else {
+        None
+    };
     let mut extra = json!({
         "anatomy": anatomy,
+        "color": color,
         "designer": m.designer,
         "foundry": m.manufacturer,
         "version": m.version,
@@ -1395,6 +1489,7 @@ fn search_cards(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         license,
         vietnamese: a.flag("vietnamese")?,
         favorites_only: a.flag("favorite")?,
+        style_count: style_range(a)?,
         sort,
         descending: a.flag("descending")?,
         ..Default::default()

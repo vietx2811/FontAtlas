@@ -1261,3 +1261,56 @@ fn anatomy_filters_facet_and_similar_modes() {
     }
     assert_eq!(m.call("find_similar", json!({ "ref": any, "mode": "wild" }))["error"]["data"]["code"], "invalid_arg");
 }
+
+/// Bộ lọc nhóm kiểu (0.8.0): thẻ OpenType, font màu, định dạng, số kiểu; facet `filters` khớp với kết quả lọc; đầu vào xấu bị từ chối; apex có trong facet anatomy.
+#[test]
+fn type_filters_facet_and_validation() {
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let total = m.ok("search_fonts", json!({}))["total"].as_u64().unwrap();
+
+    let f = m.ok("list_facets", json!({ "facet": "filters" }));
+    assert!(f.get("anatomy").is_none(), "{f}");
+    let filters = &f["filters"];
+    let tags = filters["otFeatures"].as_array().unwrap();
+    assert!(!tags.is_empty(), "{filters}");
+    for t in tags.iter().take(3) {
+        let r = m.ok("search_fonts", json!({ "otFeatures": [t["value"]] }));
+        assert_eq!(r["total"], t["count"], "thẻ {t}");
+    }
+    let (yes, no) = (filters["color"]["yes"].as_u64().unwrap(), filters["color"]["no"].as_u64().unwrap());
+    assert_eq!(yes + no, total, "{filters}");
+    assert_eq!(m.ok("search_fonts", json!({ "color": true }))["total"], yes);
+    assert_eq!(m.ok("search_fonts", json!({ "color": false }))["total"], no);
+    let fmt = &filters["formats"].as_array().unwrap()[0];
+    assert_eq!(m.ok("search_fonts", json!({ "formats": [fmt["value"]] }))["total"], fmt["count"], "{fmt}");
+    // otMode any ≥ all; facet có lọc kèm vẫn trả filters
+    let two = json!([tags[0]["value"], "zzzz"]);
+    assert_eq!(m.ok("search_fonts", json!({ "otFeatures": two, "otMode": "all" }))["total"], 0);
+    assert_eq!(m.ok("search_fonts", json!({ "otFeatures": two, "otMode": "any" }))["total"], tags[0]["count"]);
+    assert!(m.ok("list_facets", json!({ "facet": "filters", "variable": false }))["filters"].is_object());
+
+    // số kiểu: khoảng rỗng → không ra gì; get_font nói rõ font màu hay không
+    assert_eq!(m.ok("search_fonts", json!({ "styleMin": 1000 }))["total"], 0);
+    assert_eq!(m.ok("search_fonts", json!({ "styleMin": 1, "styleMax": 1000 }))["total"], total);
+    let one = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
+    assert!(m.ok("get_font", json!({ "ref": one }))["color"].is_boolean());
+
+    for bad in [
+        json!({ "otFeatures": ["toolong"] }),
+        json!({ "otFeatures": ["li g"] }),
+        json!({ "otMode": "some" }),
+        json!({ "formats": ["exe"] }),
+        json!({ "styleMin": 5, "styleMax": 2 }),
+        json!({ "color": "yes" }),
+    ] {
+        assert_eq!(m.call("search_fonts", bad.clone())["error"]["data"]["code"], "invalid_arg", "{bad}");
+    }
+
+    // apex (anatomy2-2): có nhãn trong facet, lọc được, mã lạ bị từ chối
+    let a = m.ok("list_facets", json!({ "facet": "anatomy" }));
+    let apex = a["anatomy"].as_array().unwrap().iter().find(|t| t["id"] == "apex_m").expect("apex_m");
+    assert!(apex["label"].as_str().unwrap().contains("M") && apex["gloss"].as_str().unwrap().len() > 10, "{apex}");
+    m.ok("search_fonts", json!({ "anatomy": { "apex_a": ["flat", "round"] } }));
+    assert_eq!(m.call("search_fonts", json!({ "anatomy": { "apex_a": ["sharp"] } }))["error"]["data"]["code"], "invalid_arg");
+}
