@@ -1,5 +1,5 @@
 import type { LangBadgeDto } from '../../bindings';
-import { tn, t } from '../../i18n';
+import { getLocale, tn, t } from '../../i18n';
 import { NoteMark } from '../../components/ui/noteMark';
 import { langName } from '../../components/filter/langNames';
 
@@ -21,7 +21,9 @@ export const lacksLang = (badge: LangBadgeDto | null | undefined): boolean => !!
  */
 export function LangMissingNote({ badge }: { badge: LangBadgeDto | null | undefined }): React.JSX.Element | null {
   if (!badge || !lacksLang(badge)) return null;
-  const lang = langName({ code: badge.code, bcp47: badge.bcp47 });
+  // Giữa câu tiếng Việt, tên ngôn ngữ chữ "Tiếng" viết thường: "Thiếu 26 ký tự tiếng Việt".
+  const name = langName({ code: badge.code, bcp47: badge.bcp47 });
+  const lang = getLocale() === 'vi' ? name.replace(/^Tiếng /, 'tiếng ') : name;
   const n = Math.max(0, badge.total - badge.have);
   const base = n > 0 && badge.total > 0 ? tn('card.langMissing', { n, lang }) : t('card.langMissing.some', { lang });
   return <NoteMark inline kind="warn" testId="lang-note" text={base} />;

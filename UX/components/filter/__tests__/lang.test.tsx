@@ -76,7 +76,7 @@ describe('LangMissingNote', () => {
     expect(m.textContent).toBe('!'); expect(m.getAttribute('data-kind')).toBe('warn'); expect(screen.queryByTestId('vi-mark')).toBeNull();
   });
   it('the tooltip says how many characters of which language are missing', () => {
-    render(mk('partial', 120)); expect(screen.getByTestId('lang-note').getAttribute('aria-label')).toBe('Thiếu 14 ký tự Tiếng Việt');
+    render(mk('partial', 120)); expect(screen.getByTestId('lang-note').getAttribute('aria-label')).toBe('Thiếu 14 ký tự tiếng Việt');
   });
 });
 

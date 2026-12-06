@@ -39,7 +39,7 @@ describe('FaceCell skin (prototype)', () => {
     expect(within(a).queryByTestId('vi-mark')).toBeNull();
     const miss = within(b).getByTestId('lang-note');
     expect(miss.textContent).toBe('!');
-    expect(await tipOf(miss)).toBe('Thiếu 12 ký tự Tiếng Việt');
+    expect(await tipOf(miss)).toBe('Thiếu 12 ký tự tiếng Việt');
   });
 
   it('names the face: family on the title line, subfamily on the style line', async () => {
