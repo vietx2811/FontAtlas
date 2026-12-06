@@ -1,0 +1,20 @@
+/* Coach-mark: thẻ nổi có mũi tên trỏ đúng phần tử; không chặn thao tác bên dưới (không có lớp phủ). */
+.fa-coach { position: fixed; z-index: 60; box-sizing: border-box; padding: 12px 14px; border-radius: var(--radius-lg, 10px); background: var(--card); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(0, 0, 0, .22); font-family: var(--font-ui); font-size: 12px; line-height: 1.45; }
+@media (prefers-reduced-motion: no-preference) { .fa-coach { animation: fa-coach-in .18s ease-out; } }
+@keyframes fa-coach-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.fa-coach::before { content: ""; position: absolute; left: calc(var(--arrow, 24px) - 6px); width: 12px; height: 12px; background: var(--card); transform: rotate(45deg); }
+.fa-coach[data-side="bottom"]::before { top: -7px; border-left: 1px solid var(--border); border-top: 1px solid var(--border); }
+.fa-coach[data-side="top"]::before { bottom: -7px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.fa-coach-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.fa-coach-count { font-size: var(--text-2xs, 11px); font-variant-numeric: tabular-nums; color: var(--muted); letter-spacing: .04em; }
+.fa-coach-x { display: grid; place-items: center; width: 20px; height: 20px; margin-right: -4px; border-radius: var(--radius-md); color: var(--muted); }
+.fa-coach-x:hover { background: var(--chrome-active); color: var(--fg); }
+.fa-coach-body { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.fa-coach-sub { margin: 0 0 10px; color: var(--muted); }
+.fa-coach-term { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.fa-coach-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fa-coach-skip { color: var(--muted); }
+.fa-coach-skip:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.fa-coach-next { padding: 5px 14px; border-radius: var(--radius-md); background: var(--accent); color: var(--panel); font-weight: 600; }
+.fa-coach-next:hover { filter: brightness(1.08); }
+.fa-coach button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

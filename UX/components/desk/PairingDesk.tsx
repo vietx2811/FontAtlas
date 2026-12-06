@@ -18,11 +18,13 @@ import { useAppPickerStore } from '../../store/appPicker';
 import { useDeskDrop } from './useDeskDrop';
 import { beginFaceDrag } from '../../store/faceDrag';
 import type { FaceRow } from '../../features/library-grid/types';
+import { PairingTips } from './PairingTips';
+import { Menu, type MenuAnchor } from '../ui/Menu';
+import { usePairingTips } from '../../store/pairingTips';
 import { PickerBar } from './PickerBar';
 import { TrayFilter } from './TrayFilter';
 import { FontCard } from './FontCard';
 import type { ComboSuggestionDto } from '../../bindings';
-import { StudioGuide } from './StudioGuide';
 import { VerticalTabs, type TrayTab } from './VerticalTabs';
 import { DraftBar, useSmartDraft } from './smartDraft';
 import { SOURCES, guessProfile, keepClasses, groupFamilies, loadSource, notFamily, type PickItem, type PickSource, type Profile } from './pickerSources';
@@ -299,11 +301,13 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
 
   const pinnedRoles = (combo && pins[combo.id]) || [];
   const togglePinRole = (r: ComboRoleDto) => { if (combo) setPins(p => { const cur = p[combo.id] ?? []; return { ...p, [combo.id]: cur.includes(r) ? cur.filter(x => x !== r) : [...cur, r] }; }); };
+  const [helpAnchor, setHelpAnchor] = useState<MenuAnchor | null>(null);
   const comboBar = data && combo ? (
         <div className="fa-desk-combobar" data-testid="desk-combobar">
           <ComboStepper data={data} combo={combo} ops={comboOps} />
           <button type="button" className="fa-desk-combo-suggest" data-testid="desk-combo-suggest" aria-pressed={!!draftCtl.draft} data-busy={draftCtl.draft?.loading || undefined} onClick={() => { setMode('pairing'); if (draftCtl.draft) draftCtl.close(); else void draftCtl.generate(); }}><Icon name="spark" size={14} />{t('cs.smart')}</button>
           <span className="fa-desk-actions" onClick={e => e.stopPropagation()}>
+        <Tooltip label={t('tip.help')}><button type="button" className="fa-desk-help" data-testid="desk-help" aria-label={t('tip.help')} aria-haspopup="menu" aria-expanded={!!helpAnchor} onClick={e => { const rect = e.currentTarget.getBoundingClientRect(); setHelpAnchor(a => (a ? null : { rect })); }}><Icon name="help" size={16} /></button></Tooltip>
         {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="appwin" size={16} /></button></Tooltip>}
         {data && (
           <Tooltip label={t('desk.activateAll.tip')}>
@@ -322,6 +326,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         </div>) : null;
   return (
     <div ref={root} className="fa-desk" data-testid="pairing-desk" tabIndex={-1} onKeyDown={onKey}>
+      {combo && <PairingTips api={api} hasFont={combo.slots.some(sl => !sl.missing)} draftOpen={!!draftCtl.draft} />}
+      {helpAnchor && <Menu anchor={helpAnchor} label={t('tip.help')} onClose={() => setHelpAnchor(null)} entries={[{ id: 'replay', label: t('tip.replay'), onSelect: () => { setHelpAnchor(null); usePairingTips.getState().replay(api); } }]} />}
       <header className="fa-desk-head">
         <Tooltip label={t('desk.backTip')} shortcut="Esc"><button type="button" className="fa-desk-ibtn" data-testid="desk-back" aria-label={t('desk.back')} onClick={leave}><Icon name="back" size={16} /></button></Tooltip>
         <span className="fa-desk-mode" role="group" aria-label={t('desk.mode.tip')}>
@@ -387,9 +393,6 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         <section className="fa-desk-page" aria-label={t('desk.sampleLabel')}>
           <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
           <div className="fa-desk-sheet">
-            {combo && !draftCtl.draft && data?.combos.every(c => c.slots.length === 0) && (
-              <StudioGuide api={api} compact onPick={() => { selectRole(shownRoles.find(isHeadingLike) ?? shownRoles[0]); root.current?.focus(); }} onUse={c => void useStarter(c)} />
-            )}
             <RolePreview edits={edits} setEdits={setEdits} api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} trial={draftCtl.draft ? null : trial?.row ?? null} draft={draftCtl.current?.slots}
               headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} list={{ pinned: pinnedRoles, onTogglePin: togglePinRole, onCombo: (c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel, trial: null }); }, onRenamed: (from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to, trial: null }); } }} />
           </div>

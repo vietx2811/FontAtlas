@@ -28,7 +28,7 @@ export function PairingStudioEmpty({ api }: { api: Api }): React.JSX.Element {
       <h1>{t('side.studio')}</h1>
       <p>{t('studio.empty')}</p>
       <button type="button" data-testid="studio-create" disabled={busy} onClick={() => void create()}>{t('studio.create')}</button>
-      <StudioGuide api={api} busy={busy} onPick={() => void create()} onUse={c => void create(c)} />
+      <StudioGuide api={api} busy={busy} onUse={c => void create(c)} />
       {error && <p role="alert">{error}</p>}
     </div>
   );

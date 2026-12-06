@@ -4,6 +4,7 @@ import { createMockApi } from '../../../api/mock';
 import { useNoticeStore } from '../../../store/notices';
 import { useUiStore } from '../../../store/ui';
 import { PairingDesk } from '../PairingDesk';
+import { usePairingTips } from '../../../store/pairingTips';
 
 const initial = useUiStore.getState();
 const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
@@ -18,7 +19,7 @@ async function mount() {
 }
 
 describe('Smart Suggest = nháp combo trong Edit', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
   it('mở nháp trên trang, ‹ › đổi gợi ý, khay vẫn còn; Bỏ thì không lưu gì', async () => {
@@ -106,7 +107,7 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
 });
 
 describe('Sửa chữ mẫu tại chỗ (§9)', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
   it('chỉ chữ thuần; Enter thoát; phím gõ trong ô không chạy phím tắt; chữ đã sửa giữ theo vai', async () => {
@@ -126,7 +127,7 @@ describe('Sửa chữ mẫu tại chỗ (§9)', () => {
 });
 
 describe('vai là vùng trên trang', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
   it('không còn hàng chip: mỗi vùng có đầu vai và ⋯; ⋯ mở rồi Esc đóng, không rời Studio', async () => {

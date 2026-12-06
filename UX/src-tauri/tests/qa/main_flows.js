@@ -1136,6 +1136,7 @@
     // Pairing Studio mở từ thanh bên ở 1400: ảnh dark + light khi đang chọn vai Display và vai Body (không toast).
     try {
       await inv('glass_probe', { resize: [1400, 900] }); await settle(400);
+      await inv('set_setting', { key: 'ui.tips.pairing_done', value: '1' }); // tip tuần tự không che các bước QA bên dưới (Esc thoát desk); bước tip kiểm riêng bằng nút ? bên dưới
       document.querySelector('[data-nav-id=studio]')?.click();
       const desk = await wait(() => document.querySelector('[data-testid=pairing-desk]'), 15000);
       const roleBtns = () => [...document.querySelectorAll('[data-testid=desk-role]')];
@@ -1181,14 +1182,26 @@
       const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
       window.dispatchEvent(new Event('focus'));
       (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"] button`), 10000))?.click();
-      const guide = await wait(() => document.querySelector('[data-testid=studio-guide]') && document.querySelector('[data-testid=guide-pair]'), 25000);
+      await wait(() => document.querySelector('[data-testid=desk-combobar]') && document.querySelector('[data-testid=desk-prev-role]'), 25000);
       await fontsReady(); await settle(400);
       document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
       await wait(() => !document.querySelector('.fa-toast'), 5000);
       const sheetBox = document.querySelector('.fa-desk-sheet')?.getBoundingClientRect(), zoneBox = document.querySelector('[data-testid=desk-prev-role]')?.getBoundingClientRect();
       await log('studio-zero-fits', !!sheetBox && !!zoneBox && zoneBox.bottom <= sheetBox.bottom + 1, { zone: zoneBox && Math.round(zoneBox.bottom), sheet: sheetBox && Math.round(sheetBox.bottom), h: innerHeight });
-      await log('studio-starters-two-families', [...document.querySelectorAll('.fa-guide-names')].every(x => { const [a, b] = x.textContent.split(' + '); return a !== b; }), {});
-      await log('studio-zero-state', !!guide && document.querySelectorAll('[data-testid=guide-step]').length === 3, { pairs: document.querySelectorAll('[data-testid=guide-pair]').length, why: [...document.querySelectorAll('[data-testid=guide-why]')].map(x => x.textContent) });
+      // Hướng dẫn là tip tuần tự đóng được, không còn khối cố định; đã đóng (setting = 1) thì không hiện; nút ? mở lại từ bước 1.
+      await log('studio-zero-state', !document.querySelector('[data-testid=studio-guide]') && !document.querySelector('[data-testid=pairing-tip]') && !!document.querySelector('[data-testid=desk-help]'), {});
+      document.querySelector('[data-testid=desk-help]')?.click();
+      (await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(b => /replay|xem lại/i.test(b.textContent)), 5000))?.click();
+      const tip = await wait(() => document.querySelector('[data-testid=pairing-tip]'), 8000);
+      const tipBox = tip?.getBoundingClientRect();
+      await log('studio-tip-replay', !!tip && document.querySelector('[data-testid=pairing-tip-count]')?.textContent === '1/3', { count: document.querySelector('[data-testid=pairing-tip-count]')?.textContent });
+      await log('studio-tip-no-cover', !!tipBox && !!zoneBox && (tipBox.bottom <= zoneBox.top || tipBox.top >= zoneBox.bottom || tipBox.right <= zoneBox.left || tipBox.left >= zoneBox.right), { tip: tipBox && [tipBox.left, tipBox.top, tipBox.right, tipBox.bottom].map(Math.round), zone: zoneBox && [zoneBox.left, zoneBox.top, zoneBox.right, zoneBox.bottom].map(Math.round) });
+      await studioShots('tip1');
+      document.querySelector('[data-testid=pairing-tip-next]')?.click(); await settle(300);
+      await log('studio-tip-next', document.querySelector('[data-testid=pairing-tip-count]')?.textContent === '2/3', {});
+      await studioShots('tip2');
+      document.querySelector('[data-testid=pairing-tip-skip]')?.click(); await settle(300);
+      await log('studio-tip-dismiss', !document.querySelector('[data-testid=pairing-tip]') && (await inv('get_setting', { key: 'ui.tips.pairing_done' })) === '1', {});
       await studioShots('zero');
       await inv('delete_case', { id: blank.id }); window.dispatchEvent(new Event('focus'));
       document.querySelector('[data-nav-id=studio]')?.click(); await settle(400);
