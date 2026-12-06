@@ -13,7 +13,7 @@ import { useFaceActions } from '../faces/FaceActions';
 import { useLibrarySelection } from './useLibrarySelection';
 import { ZeroState } from '../zero/ZeroState';
 import { downloadTargets, libraryEmpty, notDownloadedOf, type Empty } from '../zero/zeroStates';
-import { CloudBanner, copyToLibrary, downloadAll } from '../zero/CloudBanner';
+import { copyToLibrary, downloadAll } from '../zero/CloudBanner';
 import { useCloudDownloadStore } from '../../store/cloudDownload';
 import { useFilterBar } from '../../store/filterBar';
 import { COMPOSER_INSET } from './SampleComposer';
@@ -154,11 +154,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   // Đích của dải = đúng nguồn của view đang xem; nguồn đang tải vẫn tính dù số còn lại đã về 0.
   const inView = aggregate ? sources.filter(x => view === 'all' || view === `src:${x.id}`) : [];
   const runs = useCloudDownloadStore(s => s.runs);
-  const pendingTargets = aggregate ? downloadTargets(view, sources, cloud) : [];
-  const cloudTargets = inView.filter(x => runs[x.id] || pendingTargets.includes(x));
-  const cloudCount = pendingTargets.reduce((n, x) => n + notDownloadedOf(x, cloud), 0);
   const cloudRunning = inView.some(x => runs[x.id]);
-  const showBanner = aggregate && (inView.some(x => x.faceCount > 0) || cloudRunning);
   const onEmptyAction = (id: string) => {
     const ui = useUiStore.getState();
     if (id === 'add-folder') ui.requestAddFolder();
@@ -182,8 +178,6 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const faceTags = useMemo(() => createFaceTagSource(api, new Set(filterTagIds ?? [])), [api, filterTagIds, libraryRev, contentRev]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={wrap} className="fa-lib" style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: width ?? '100%', height: height ?? '100%' }}>
-      {/* Dải đám mây nằm trong dòng chảy phía trên lưới: không che tên thẻ ở hàng đầu. */}
-      {showBanner && <CloudBanner api={api} targets={cloudTargets} count={cloudCount} />}
       <div className="fa-lib-body" style={{ flex: 1, minHeight: 0 }}>
       {byFamily
         ? <FamilyGrid key={gridRev} fontSize={fontSize} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />

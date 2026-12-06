@@ -18,3 +18,15 @@
 .fa-coach-next { padding: 5px 14px; border-radius: var(--radius-md); background: var(--accent); color: var(--panel); font-weight: 600; }
 .fa-coach-next:hover { filter: brightness(1.08); }
 .fa-coach button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Thẻ đặt bên cạnh nút (bước 2): mũi tên ở cạnh trái/phải; kiểu hàng: đếm · nội dung · Bỏ qua/Tiếp · × trên một dòng, bỏ dòng phụ. */
+.fa-coach[data-side="left"]::before { left: auto; right: -7px; top: calc(var(--arrow, 24px) - 6px); border-top: 1px solid var(--border); border-right: 1px solid var(--border); }
+.fa-coach[data-side="right"]::before { left: -7px; top: calc(var(--arrow, 24px) - 6px); border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.fa-coach[data-layout="row"] { display: flex; align-items: center; gap: 12px; padding: 0 12px; height: 44px; }
+.fa-coach[data-layout="row"] .fa-coach-head { display: contents; }
+.fa-coach[data-layout="row"] .fa-coach-count { order: 0; }
+.fa-coach[data-layout="row"] .fa-coach-body { order: 1; flex: 1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-coach[data-layout="row"] .fa-coach-sub { display: none; }
+.fa-coach[data-layout="row"] .fa-coach-actions { order: 2; gap: 12px; }
+.fa-coach[data-layout="row"] .fa-coach-x { order: 3; margin-right: 0; }
+.fa-coach[data-side="left"]:not([data-layout="row"]) .fa-coach-sub, .fa-coach[data-side="right"]:not([data-layout="row"]) .fa-coach-sub { display: none; }

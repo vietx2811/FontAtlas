@@ -20,6 +20,8 @@ export const CLOUD_I18N = {
   'cdl.menu': 'Tải về máy',
   'cdl.menu.cancel': 'Huỷ tải về máy',
   'cdl.menu.none': 'Không còn font nào chưa tải về',
+  'cloud.chip.tip': '{n} font đang ở trên cloud, chưa tải về máy',
+  'cloud.chip.note': 'Các font này còn trên cloud nên chưa có trong lưới đầy đủ. Tải về máy, hoặc chép vào Library để giữ lại.',
   'cloud.pending': '{n} font đang ở đám mây',
   'cloud.copyToLibrary': 'Chép vào Library',
   'cloud.copyQueued': 'Đã đưa vào hàng chép Library',

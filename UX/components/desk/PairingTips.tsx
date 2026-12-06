@@ -17,7 +17,7 @@ const TARGETS: Record<1 | 2 | 3, string[]> = {
 };
 const W = 272, GAP = 12, EDGE = 8;
 
-type Pos = { left: number; top: number; arrow: number; side: 'top' | 'bottom' };
+type Pos = { left: number; top: number; arrow: number; side: 'top' | 'bottom' | 'left' | 'right'; w: number; row: boolean };
 const find = (step: 1 | 2 | 3): HTMLElement | null => { for (const s of TARGETS[step]) { const el = document.querySelector<HTMLElement>(s); if (el) return el; } return null; };
 
 function place(target: HTMLElement, h: number, prefer: 'top' | 'bottom', align: 'center' | 'start'): Pos {
@@ -28,7 +28,25 @@ function place(target: HTMLElement, h: number, prefer: 'top' | 'bottom', align: 
   const cx = align === 'start' ? r.left + Math.min(r.width / 2, 36) : r.left + r.width / 2;
   const left = Math.min(Math.max(EDGE, align === 'start' ? r.left - 8 : cx - W / 2), window.innerWidth - W - EDGE);
   const top = side === 'bottom' ? r.bottom + GAP : Math.max(EDGE, r.top - GAP - h);
-  return { left, top, arrow: Math.min(Math.max(16, cx - left), W - 16), side };
+  return { left, top, arrow: Math.min(Math.max(16, cx - left), W - 16), side, w: W, row: false };
+}
+
+const ROW_W = 480, MIN_W = 240;
+/**
+ * Bước chỉ vào nút ở thanh trên: đặt thẻ BÊN CẠNH nút (không phủ preview ngay dưới thanh).
+ * Đủ chỗ thì một hàng ngang thấp (~44px, lọt trong thanh); hẹp quá thì thẻ xếp dọc bên trái nút, rộng vừa chỗ còn lại; lật sang phải khi bên trái không đủ.
+ */
+function placeBeside(target: HTMLElement, h: number): Pos {
+  const r = target.getBoundingClientRect();
+  const left = r.left - GAP - EDGE, right = window.innerWidth - r.right - GAP - EDGE;
+  const cy = r.top + r.height / 2;
+  const row = left >= ROW_W || right >= ROW_W;
+  const side: 'left' | 'right' = row ? (left >= ROW_W ? 'left' : 'right') : left >= right ? 'left' : 'right';
+  const w = row ? ROW_W : Math.min(W, Math.max(MIN_W, side === 'left' ? left : right));
+  const hh = row ? 44 : h;
+  const x = side === 'left' ? r.left - GAP - w : r.right + GAP;
+  const top = Math.max(EDGE / 2, cy - hh / 2);
+  return { left: Math.min(Math.max(EDGE, x), window.innerWidth - w - EDGE), top, arrow: Math.min(Math.max(14, cy - top), hh - 14), side, w, row };
 }
 
 const term = (role: string) => <Tooltip label={roleGloss(role)!}><span className="fa-coach-term" tabIndex={0}>{roleLabel(role)}</span></Tooltip>;
@@ -51,7 +69,7 @@ export function PairingTips({ api, hasFont, draftOpen }: { api: Api; hasFont: bo
 
   useLayoutEffect(() => {
     if (!active) return;
-    const update = () => { const el = find(step); const h = box.current?.offsetHeight ?? 150; setPos(el ? place(el, h, step === 1 ? 'top' : 'bottom', step === 1 ? 'start' : 'center') : null); };
+    const update = () => { const el = find(step); const h = box.current?.offsetHeight ?? 150; setPos(el ? (el.matches('[data-testid=desk-combo-suggest]') ? placeBeside(el, h) : place(el, h, step === 1 ? 'top' : 'bottom', step === 1 ? 'start' : 'center')) : null); };
     update();
     const timer = setInterval(update, 250); // layout đổi (khay nạp xong, nháp mở…) mà không có sự kiện chung
     window.addEventListener('resize', update); window.addEventListener('scroll', update, true);
@@ -70,7 +88,7 @@ export function PairingTips({ api, hasFont, draftOpen }: { api: Api; hasFont: bo
     : step === 2 ? <><Tooltip label={t('guide.smart.tip')}><span className="fa-coach-term" tabIndex={0}>{t('cs.smart')}</span></Tooltip> {t('guide.step2')} {term('body')}</>
     : <><Tooltip label={t('guide.combo.tip')}><span className="fa-coach-term" tabIndex={0}>{t('cs.save')}</span></Tooltip> {t('guide.step3')}</>;
   return createPortal(
-    <div ref={box} className="fa-coach" role="dialog" aria-label={t('tip.title')} data-testid="pairing-tip" data-step={step} data-side={pos.side} style={{ left: pos.left, top: pos.top, width: W, ['--arrow' as string]: `${pos.arrow}px` }}>
+    <div ref={box} className="fa-coach" role="dialog" aria-label={t('tip.title')} data-testid="pairing-tip" data-step={step} data-side={pos.side} data-layout={pos.row ? 'row' : 'stack'} style={{ left: pos.left, top: pos.top, width: pos.w, ['--arrow' as string]: `${pos.arrow}px` }}>
       <div className="fa-coach-head">
         <span className="fa-coach-count" data-testid="pairing-tip-count">{t('tip.count', { n: step, total: TOTAL })}</span>
         <button type="button" className="fa-coach-x" data-testid="pairing-tip-close" aria-label={t('tip.close')} onClick={finish}><Icon name="x" size={12} /></button>
