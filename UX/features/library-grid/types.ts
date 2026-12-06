@@ -117,3 +117,8 @@ export function previewBox(px: PxBucket, fontSize: number): { width: number; hei
   const width = 13 * fontSize;
   return { width, height: (width * Math.floor((7 * px) / 3)) / (13 * px) };
 }
+
+/** Phần cố định của thẻ lưới (bề mặt chung): đầu (tên + dòng kiểu) 42 + chân 32. */
+export const CARD_CHROME_H = 74;
+/** Chiều cao thẻ lưới theo cỡ chữ mẫu: vùng chữ mẫu = hộp ảnh + 6. Cỡ 42 → 178 (thẻ family cũ). */
+export const cardHeight = (px: PxBucket, fontSize: number): number => Math.ceil(CARD_CHROME_H + previewBox(px, fontSize).height + 6);

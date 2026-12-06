@@ -32,7 +32,8 @@ describe('card title in the UI font', () => {
   // Owner: tên trên mọi thẻ dùng font giao diện; chỉ vùng preview dùng font thật.
   it('never draws the name in the card font and loads no font just for it', async () => {
     const { loader } = await mount();
-    expect(names()[0].textContent).toBe('Playfair Display Bold');
+    expect(names()[0].textContent).toBe('Playfair Display');
+    expect(screen.getAllByTestId('face-style')[0].textContent).toBe('Bold');
     expect(names()[0].style.fontFamily).toBe('');
     expect(loader.acquire).not.toHaveBeenCalled();
   });

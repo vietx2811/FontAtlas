@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Api, SourceDto } from '../../api';
 import { LibraryGrid } from '../../features/library-grid';
+import { createFaceTagSource } from '../../features/library-grid/faceTags';
 import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import type { FaceRow } from '../../features/library-grid';
 import type { FamilyGroup, Ranges } from '../../features/library-grid/groupLayout';
@@ -176,6 +177,9 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
     if (hashHex && idx !== undefined && Number.isFinite(Number(idx))) void api.recordView({ hashHex, faceIndex: Number(idx) }).catch(() => undefined);
   }, [selectedKey, api]);
   const shared = useMemo(() => sharedFontLoader(api), [api]);
+  // Tag trên chân thẻ: một bản cho mỗi vòng đời dữ liệu (đổi tag/nội dung thì hỏi lại), tag đang lọc đứng đầu.
+  const filterTagIds = filters.tagIds;
+  const faceTags = useMemo(() => createFaceTagSource(api, new Set(filterTagIds ?? [])), [api, filterTagIds, libraryRev, contentRev]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={wrap} className="fa-lib" style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: width ?? '100%', height: height ?? '100%' }}>
       {/* Dải đám mây nằm trong dòng chảy phía trên lưới: không che tên thẻ ở hàng đầu. */}
@@ -184,7 +188,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
       {byFamily
         ? <FamilyGrid key={gridRev} fontSize={fontSize} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
         : (
-      <LibraryGrid key={gridRev} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
+      <LibraryGrid key={gridRev} faceTags={faceTags} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
         selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
         )}
       </div>

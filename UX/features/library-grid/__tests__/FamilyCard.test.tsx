@@ -41,17 +41,28 @@ describe('FamilyCard', () => {
     expect(fav).toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
     rerender(<FamilyCard card={card({ licenseReview: true, license: 'commercial' })} preview={preview} showLicense />);
-    expect(screen.getByTestId('family-license').textContent).toBe('commercial');
+    expect(screen.getByTestId('family-license').textContent).toBe('COMMERCIAL');
     expect(screen.getByTestId('family-review').getAttribute('aria-label')).toContain('commercial');
   });
-  it('cùng khung với thẻ kiểu: lớp chung, cỡ theo lưới, một kiểu thì không xếp chồng', () => {
-    const { rerender } = render(<FamilyCard card={card()} preview={preview} boxHeight={160} />);
+  it('cùng bề mặt với thẻ kiểu đơn: lớp .fa-fam, cỡ theo lưới, đủ đầu/thân/chân', () => {
+    render(<FamilyCard card={card()} preview={preview} boxHeight={160} />);
     const el = screen.getByTestId('family-card');
-    expect(el.classList.contains('fa-cell')).toBe(true);
+    expect(el.classList.contains('fa-fam')).toBe(true);
     expect(el.style.height).toBe('160px');
-    expect(el.dataset.stack).toBe('true');
-    rerender(<FamilyCard card={card({ styleCount: 1, styles: [style('Regular', 400)] })} preview={preview} />);
-    expect(screen.getByTestId('family-card').dataset.stack).toBeUndefined();
+    expect(el.querySelector('.fa-fam-head')).not.toBeNull();
+    expect(el.querySelector('.fa-fam-preview')).not.toBeNull();
+    expect(el.querySelector('.fa-fam-foot')).not.toBeNull();
+  });
+  it('chân thẻ: tag + class bên trái (một hàng, +n khi dư), nhãn và chấm trạng thái bên phải', async () => {
+    const names = new Map([[1, 'Brand'], [2, 'Một tag có tên rất dài không xuống dòng'], [3, 'Menu']]);
+    render(<FamilyCard card={card({ tagIds: [1, 2, 3] })} preview={preview} tagNames={names} filteredTags={new Set([3])} onToggleActive={() => {}} />);
+    const tags = screen.getAllByTestId('card-tag').map(e => e.textContent);
+    expect(tags).toEqual(['Menu', 'Brand']); // tag đang lọc lên đầu, tối đa 2 chip
+    expect(screen.getByTestId('card-tags-more').textContent).toBe('+2'); // tag dài + class
+    const foot = screen.getByTestId('family-card').querySelector('.fa-fam-foot')!;
+    expect(foot.querySelector('.fa-fam-right')!.lastElementChild!.contains(screen.getByTestId('family-active'))).toBe(true);
+    fireEvent.click(screen.getByTestId('card-tags-more'));
+    expect(screen.getByTestId('card-tags-pop').querySelectorAll('[data-testid="card-tag"]')).toHaveLength(4);
   });
   it('chỉ 1 kiểu: như thẻ đơn (nhãn định dạng, không badge); ≥2 kiểu mới có badge', async () => {
     const one = card({ styleCount: 1, styles: [style('Regular', 400)] });

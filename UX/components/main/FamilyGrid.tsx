@@ -11,8 +11,8 @@ import { FamilyCard } from '../../features/library-grid/FamilyCard';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
 import { t, tn } from '../../i18n';
-import { CARD_ROW2_H, fileFormat } from '../../features/library-grid/FaceCell';
-import { bucketFor, cellMinWidth, previewBox } from '../../features/library-grid/types';
+import { fileFormat } from '../../features/library-grid/FaceCell';
+import { bucketFor, cardHeight, cellMinWidth } from '../../features/library-grid/types';
 import { useCardFields } from '../../store/cardFields';
 import { useNoticeStore } from '../../store/notices';
 import { useScanStore } from '../../store/scan';
@@ -43,6 +43,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   const libraryRev = useUiStore(s => s.libraryRev);
   const contentRev = useUiStore(s => s.contentRev);
   const favoritesView = useUiStore(s => s.view === 'star');
+  const filteredTags = useUiStore(s => s.filters.tagIds);
   const [cards, setCards] = useState<(FamilyCardDto | undefined)[] | null>(null);
   const [tags, setTags] = useState<TagDto[]>([]);
   const [selected, setSelected] = useState<ReadonlyMap<string, FamilyCardDto>>(() => new Map());
@@ -118,8 +119,8 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
 
   const total = cards?.length ?? 0;
   // Cùng công thức với lưới face (LibraryGrid): bật/tắt gộp thì thẻ giữ nguyên cỡ và cột.
-  const row2 = useCardFields(s => s.fields.includes('license') || s.fields.includes('variable'));
-  const boxHeight = Math.ceil(Math.max(132, previewBox(bucketFor(fontSize), fontSize).height + 78) + (row2 ? CARD_ROW2_H : 0));
+  const showLicenseField = useCardFields(s => s.fields.includes('license'));
+  const boxHeight = cardHeight(bucketFor(fontSize), fontSize);
   const ROW_H = boxHeight + GAP;
   const cols = Math.max(1, Math.floor((size.w - 28) / (cellMinWidth(fontSize) + GAP)) || 1);
   const rows = Math.ceil(total / cols);
@@ -133,6 +134,8 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   }, [first, last, cols, total, cards, load]);
 
   const preview = useMemo(() => createPreviewSource(api, loader), [api, loader]);
+  const tagNames = useMemo(() => new Map(tags.map(x => [x.id, x.name])), [tags]);
+  const filtered = useMemo(() => new Set(filteredTags ?? []), [filteredTags]);
   const showFormat = useCardFields(s => s.fields.includes('format')); // cùng ô "Định dạng file" trong View
   const loadFormat = useMemo(() => {
     const seen = new Map<string, Promise<string | null>>();
@@ -253,7 +256,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
                       const rect = e.currentTarget.getBoundingClientRect();
                       setMenu({ at: { rect }, targets: targetsOf(c), el: e.target as HTMLElement });
                     }}>
-                    <FamilyCard card={c} preview={preview} sample={sample} showLicense={!!query.license?.length || row2} boxHeight={boxHeight} fontSize={fontSize} loadFormat={showFormat ? loadFormat : undefined}
+                    <FamilyCard card={c} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} showLicense={!!query.license?.length || showLicenseField} boxHeight={boxHeight} fontSize={fontSize} loadFormat={showFormat ? loadFormat : undefined}
                       onOpen={open} onToggleFavorite={x => void favorite([x], !x.isFavorite)} onToggleActive={x => void (x.availability === 'active' ? deactivate([x]) : activate([x]))} />
                   </div>
                 );

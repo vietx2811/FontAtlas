@@ -455,8 +455,8 @@
       const [cOn, cOff] = [cells()[0], cells()[1]].sort((x, y) => Number(pressed(y)) - Number(pressed(x)));
       const dot = cOn.querySelector('[data-testid=active-dot]');
       const powBtn = cOff.querySelector('[data-testid=cell-active]');
-      // Chấm là nút bật/tắt, đứng ĐẦU tên: xanh khi bật, xám khi tắt; badge ngôn ngữ không dùng màu xanh của chấm.
-      const firstOf = c => c.querySelector('.fa-meta')?.firstElementChild;
+      // Chấm là nút bật/tắt, đứng ở GÓC PHẢI chân thẻ (sau các nhãn): xanh khi bật, xám khi tắt; badge ngôn ngữ không dùng màu xanh của chấm.
+      const firstOf = c => c.querySelector('.fa-fam-right')?.lastElementChild;
       const bgOf = c => getComputedStyle(c.querySelector('.fa-dot')).backgroundColor;
       const badge = cOn.querySelector('.fa-lang-badge');
       await log('active-dot-first-and-badge-neutral', firstOf(cOn) === cOn.querySelector('[data-testid=cell-active]') && firstOf(cOff) === powBtn && powBtn.tagName === 'BUTTON' && bgOf(cOn) !== bgOf(cOff) && (!badge || getComputedStyle(badge).color !== bgOf(cOn)), { on: bgOf(cOn), off: bgOf(cOff), badge: badge && getComputedStyle(badge).color });
@@ -1524,10 +1524,10 @@
         await wait(() => !!document.querySelector('[data-testid=view-pop]'), 5000);
         const cellH = () => document.querySelector('[role=gridcell][data-face-id]')?.getBoundingClientRect().height ?? 0;
         const h0 = cellH();
-        const before = document.querySelectorAll('[data-testid=face-meta2]').length;
+        const before = document.querySelectorAll('[data-testid=face-license]').length;
         document.querySelector('[data-field=license] input')?.click();
         await wait(() => document.querySelectorAll('[data-testid=face-license]').length > 0, 8000);
-        const after = document.querySelectorAll('[data-testid=face-meta2]').length;
+        const after = document.querySelectorAll('[data-testid=face-license]').length;
         await settle(300); // layout lưới sau khi bật Giấy phép (hàng cao hơn) xong trước khi đo chiều cao hàng
         const h1 = cellH();
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('view-options-' + th); }
@@ -1535,7 +1535,7 @@
         await wait(() => document.querySelectorAll('[data-testid=face-license]').length === 0, 8000);
         (document.activeElement && document.querySelector('[data-testid=view-pop]')?.contains(document.activeElement) ? document.activeElement : document.querySelector('[data-testid=view-pop]') ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await wait(() => !document.querySelector('[data-testid=view-pop]'), 3000); // Esc đóng popover; chờ commit React khi máy tải nặng
-        await log('view-options', before === 0 && after > 0 && !document.querySelector('[data-testid=view-pop]'), { before, after, h0, h1, popOpen: !!document.querySelector('[data-testid=view-pop]'), tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true]')].map(e => (e.getAttribute('aria-label') ?? e.className)), active: document.activeElement?.outerHTML?.slice(0, 120) });
+        await log('view-options', before === 0 && after > 0 && Math.abs(h1 - h0) < 1 && !document.querySelector('[data-testid=view-pop]'), { before, after, h0, h1, popOpen: !!document.querySelector('[data-testid=view-pop]'), tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true]')].map(e => (e.getAttribute('aria-label') ?? e.className)), active: document.activeElement?.outerHTML?.slice(0, 120) });
         await wait(() => document.activeElement === vb(), 1000);
         await log('view-options-focus-returns', document.activeElement === vb(), { active: document.activeElement?.tagName + '.' + (document.activeElement?.getAttribute('data-testid') ?? '') });
         await log('view-options-row-height', h0 > 0 && Math.abs((h1 - h0) - 18) <= 2, { h0, h1 });

@@ -670,7 +670,7 @@ impl Default for UiStateDto {
             open_sections: vec!["col".into(), "src".into(), "tag".into()],
             closed_sections: vec![],
             layout: "grid".into(),
-            sample_size: 34,
+            sample_size: 42,
             info_expanded: false,
         }
     }

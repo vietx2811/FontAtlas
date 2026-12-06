@@ -45,9 +45,10 @@ describe('FaceCell skin (prototype)', () => {
     expect(miss.getAttribute('data-warn')).toBe('true');
   });
 
-  it('names the face tiny: family + subfamily', async () => {
+  it('names the face: family on the title line, subfamily on the style line', async () => {
     await mount();
-    expect(within(cells()[1]).getByTestId('face-name').textContent).toBe('Family 00001 Bold');
+    expect(within(cells()[1]).getByTestId('face-name').textContent).toBe('Family 00001');
+    expect(within(cells()[1]).getByTestId('face-style').textContent).toBe('Bold');
   });
 
   it('shows the activation dot only for active faces', async () => {

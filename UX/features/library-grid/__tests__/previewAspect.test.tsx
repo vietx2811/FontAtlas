@@ -40,7 +40,7 @@ describe('the drawn preview is never squeezed by the card', () => {
     expect(mask.parentElement).toBe(wrap);
     // Khung ngoài cắt phần tràn; chỉ khung ngoài có thể hẹp hơn ảnh.
     expect(wrap.style.width).toBe('');
-    expect(wrap.style.minHeight).toBe(`${h}px`); // chiều cao ảnh là sàn; phần dư của ô dùng để căn giữa chữ mẫu
+    expect(wrap.getAttribute('data-aligned')).toBe('middle'); // vùng chữ mẫu của thẻ căn giữa ảnh
   });
 
   it('img fallback keeps width and height attributes in the same ratio', async () => {
