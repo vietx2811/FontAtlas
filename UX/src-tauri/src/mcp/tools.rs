@@ -6,7 +6,7 @@ use fontatlas_index::FaceKey as IxKey;
 use fontatlas_store::{DesiredState, StoreError};
 use serde_json::{Map, Value, json};
 
-use crate::dto::analysis::{CompareOptsDto, LangDto, SimilarOptsDto};
+use crate::dto::analysis::{CompareOptsDto, LangDto, SimilarModeDto, SimilarOptsDto};
 use crate::dto::library::{FaceKeyDto, FaceQueryDto, FaceRowDto};
 use crate::dto::suggest::{LockedSlotDto, RoleRefDto, SuggestCombosReqDto, SuggestPartnersReqDto};
 use crate::error::CmdError;
@@ -39,8 +39,8 @@ const MAX_LIMIT_WITH_FIELDS: u32 = 20;
 /// Ngân sách byte của một lần `get_fonts` (trần phản hồi là 256 KB): ref chưa vừa được trả ở `deferred` để gọi lại.
 const BATCH_BYTE_BUDGET: usize = 200_000;
 /// Cột thêm có thể chọn bằng `fields[]` (ngoài `FaceSummary` luôn có).
-const DETAIL_FIELDS: [&str; 13] =
-    ["designer", "foundry", "version", "licenseText", "licenseUrl", "glyphCount", "languages", "axes", "variationAxes", "openType", "vietnamese", "otherCopies", "embedding"];
+const DETAIL_FIELDS: [&str; 14] =
+    ["designer", "foundry", "version", "licenseText", "licenseUrl", "glyphCount", "languages", "axes", "variationAxes", "openType", "vietnamese", "otherCopies", "embedding", "anatomy"];
 /// Khoá trục đo hợp lệ cho `measures` (khớp `AxisId::key`) và các tên gọi ngắn.
 const MEASURE_ALIASES: [(&str, &str); 3] = [("x_height", "x_height_em"), ("stem_weight", "stem"), ("ascender", "ascender_em")];
 /// Chiều nhóm của `list_facets`.
@@ -140,6 +140,34 @@ fn measures_schema() -> Value {
     })
 }
 
+/// 8 đặc trưng giải phẫu đã qua gold (nguồn: `anatomy2::SHIPPED`); nhãn/chú giải tiếng Anh để AI diễn đạt lại cho người dùng.
+const ANATOMY_TEXT: [(&str, &str, &str); 8] = [
+    ("cap_i_bars", "Capital I bars", "Whether the capital I has horizontal bars (serifs) at top and bottom."),
+    ("dot_shape", "Dot shape", "Shape of the dots on i and j: round, square or other."),
+    ("figures_default", "Default figures", "Whether the default numerals are lining (cap height) or oldstyle (varying heights)."),
+    ("four_top", "Top of the 4", "Whether the diagonal and vertical strokes of the 4 meet at a closed point or leave the top open."),
+    ("m_legs", "Legs of the m", "Whether the stems of the lowercase m are vertical or splayed outwards."),
+    ("one_flag", "Flag of the 1", "Shape of the figure 1: flag only, flag with a foot serif, or a bare stem."),
+    ("seven_bar", "Bar on the 7", "Whether the 7 has a crossbar through its stem."),
+    ("zero_style", "Zero style", "Whether the zero is plain, slashed or dotted."),
+];
+const ANATOMY_MAX_TRAITS: usize = 6;
+
+fn anatomy_schema() -> Value {
+    let props: Map<String, Value> = fontatlas_core::anatomy2::SHIPPED
+        .iter()
+        .map(|(id, codes)| {
+            let mut all: Vec<&str> = codes.to_vec();
+            all.push(fontatlas_core::anatomy2::NOT_APPLICABLE);
+            (id.to_string(), json!({ "type": "array", "items": { "type": "string", "enum": all } }))
+        })
+        .collect();
+    json!({
+        "type": "object", "maxProperties": ANATOMY_MAX_TRAITS, "properties": props, "additionalProperties": false,
+        "description": "Filter on anatomy traits: AND between traits, OR between the codes of one trait. not_applicable matches fonts the trait does not apply to (script, display, blackletter). Fonts without a measured value never match. Some values are beta (see list_facets with facet anatomy)."
+    })
+}
+
 fn fields_schema() -> Value {
     json!({ "type": "array", "maxItems": 20, "items": { "type": "string", "enum": DETAIL_FIELDS }, "description": "Extra columns beyond the summary." })
 }
@@ -171,6 +199,8 @@ pub fn specs() -> Vec<Spec> {
                     "tagId": integer, "fontListId": integer,
                     "sort": { "type": "string", "enum": ["auto", "family", "weight", "added", "released", "file_created"] },
                     "measures": measures_schema(),
+                    "anatomy": anatomy_schema(),
+                    "anatomyGroup": { "type": "string", "enum": ["face", "family"], "description": "With anatomy: family keeps every style of a family when at least one style matches. Default face." },
                     "fields": fields_schema()
                 })),
                 &[],
@@ -236,7 +266,7 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "list_facets",
-            description: "Counts of classes, languages and licenses in the library (and tags when sharing is on). With groupBy (up to 3 of class, language, license, viStatus) and the same optional filters as search_fonts, returns cross-counts instead: cells of {keys, count}.",
+            description: "Counts of classes, languages and licenses in the library (and tags when sharing is on); facet anatomy adds counts of anatomy traits. With groupBy (up to 3 of class, language, license, viStatus) and the same optional filters as search_fonts, returns cross-counts instead: cells of {keys, count}.",
             schema: object(
                 json!({
                     "groupBy": { "type": "array", "maxItems": 3, "items": { "type": "string", "enum": FACET_DIMS } },
@@ -246,15 +276,18 @@ pub fn specs() -> Vec<Spec> {
                     "vietnamese": { "type": "string", "enum": ["full", "supported"] },
                     "license": { "type": "array", "items": { "type": "string" } },
                     "italic": boolean, "variable": boolean,
-                    "measures": measures_schema()
+                    "measures": measures_schema(),
+                    "anatomy": anatomy_schema(),
+                    "anatomyGroup": { "type": "string", "enum": ["face", "family"], "description": "Count faces (default) or families in the anatomy facet." },
+                    "facet": { "type": "string", "enum": ["anatomy"], "description": "Add the anatomy facet: for each of 8 traits, its values with count, beta flag, and the number of fonts without a measured value. Only returned when asked." }
                 }),
                 &[],
             ),
-            output: open_returns(&[("classes", "array"), ("languages", "array"), ("licenses", "array"), ("groupBy", "array"), ("total", "integer"), ("cells", "array"), ("truncated", "boolean")]),
+            output: open_returns(&[("anatomy", "array"), ("classes", "array"), ("languages", "array"), ("licenses", "array"), ("groupBy", "array"), ("total", "integer"), ("cells", "array"), ("truncated", "boolean")]),
         },
         Spec {
             name: "get_font",
-            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies and activation state.",
+            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies, activation state and anatomy (8 measured details such as zero style, each with code and beta flag; only those that could be measured).",
             schema: object(json!({ "ref": font }), &["ref"]),
             output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "object"), ("openType", "array"), ("vietnamese", "object")]),
         },
@@ -278,9 +311,9 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "find_similar",
-            description: "Fonts that look like the given one, with the traits that match and differ.",
-            schema: object(json!({ "ref": font, "limit": integer, "sameFamily": boolean }), &["ref"]),
-            output: returns(&[("method", "string"), ("items", "array")]),
+            description: "Fonts that look like the given one, with the traits that match and differ. mode overall (default) is the overall look; structure (similar construction) and details (similar small features) are beta and return one best style per family.",
+            schema: object(json!({ "ref": font, "limit": integer, "sameFamily": boolean, "mode": { "type": "string", "enum": ["overall", "structure", "details"] } }), &["ref"]),
+            output: returns(&[("method", "string"), ("mode", "string"), ("items", "array")]),
         },
         Spec {
             name: "suggest_partners",
@@ -389,7 +422,17 @@ fn check_object(tool: &str, schema: &Value, args: &Map<String, Value>) -> Result
                     }
                 }
             }
-            // không tool nào nhận object trực tiếp
+            // chỉ `anatomy` nhận object: {đặc trưng: [mã]}, trần số đặc trưng/số mã/độ dài (mã lạ bị `apply_anatomy` từ chối)
+            Value::Object(o) if key == "anatomy" => {
+                let ok = o.len() <= ANATOMY_MAX_TRAITS
+                    && o.iter().all(|(k, v)| {
+                        k.chars().count() <= MAX_INPUT_STRING
+                            && v.as_array().is_some_and(|a| a.len() <= 8 && a.iter().all(|x| x.as_str().is_some_and(|s| s.chars().count() <= MAX_INPUT_STRING)))
+                    });
+                if !ok {
+                    return Err(ToolError::invalid());
+                }
+            }
             Value::Object(_) => return Err(ToolError::invalid()),
             _ => {}
         }
@@ -585,6 +628,7 @@ fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>
     if lo.is_some() || hi.is_some() {
         q.weight_class = Some([lo.unwrap_or(100).clamp(100, 900), hi.unwrap_or(900).clamp(100, 900)]);
     }
+    apply_anatomy(a, &mut q)?;
     q.favorites_only = a.flag("favorite")?;
     q.tag_ids = tag.into_iter().collect();
     q.collection_id = collection;
@@ -614,6 +658,49 @@ fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>
         keep(ids, wanted);
     }
     Ok((q, within))
+}
+
+/// `anatomy{trait: [code]}` và `anatomyGroup`. Đặc trưng/mã lạ (kể cả đặc trưng chưa ship) → `invalid_arg`; tối đa 6 đặc trưng.
+fn apply_anatomy(a: &Args, q: &mut FaceQueryDto) -> Result<(), ToolError> {
+    use crate::dto::library::{AnatomyFilterDto, AnatomyGroupDto};
+    if let Some(m) = a.parsed::<Map<String, Value>>("anatomy")? {
+        if m.len() > ANATOMY_MAX_TRAITS {
+            return Err(ToolError::invalid());
+        }
+        for (id, codes) in m {
+            let (_, valid) = fontatlas_core::anatomy2::SHIPPED.iter().find(|(t, _)| *t == id).ok_or_else(ToolError::invalid)?;
+            let codes: Vec<String> = serde_json::from_value(codes).map_err(|_| ToolError::invalid())?;
+            let known = |c: &String| valid.contains(&c.as_str()) || c == fontatlas_core::anatomy2::NOT_APPLICABLE;
+            if codes.is_empty() || codes.len() > 8 || !codes.iter().all(known) {
+                return Err(ToolError::invalid());
+            }
+            q.anatomy.push(AnatomyFilterDto { trait_id: id, codes });
+        }
+    }
+    q.anatomy_group = match a.parsed::<String>("anatomyGroup")?.as_deref() {
+        None | Some("face") => AnatomyGroupDto::Face,
+        Some("family") => AnatomyGroupDto::Family,
+        _ => return Err(ToolError::invalid()),
+    };
+    Ok(())
+}
+
+/// Facet giải phẫu (chỉ khi được hỏi đích danh): mỗi đặc trưng đã ship, giá trị kèm số đếm và cờ beta.
+fn anatomy_block(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
+    let (mut q, _) = build_filter(c, a)?;
+    if c.r.open_only && q.license.is_empty() {
+        q.license = OPEN_LICENSES.iter().map(|s| s.to_string()).collect();
+    }
+    let facets = analysis::anatomy_facets(&c.r.state, &q)?;
+    let out: Vec<Value> = facets
+        .iter()
+        .filter_map(|f| {
+            let (_, label, gloss) = ANATOMY_TEXT.iter().find(|(id, _, _)| *id == f.trait_id)?;
+            let values: Vec<Value> = f.values.iter().map(|v| json!({ "code": v.code, "count": v.count, "beta": v.beta })).collect();
+            Some(json!({ "id": f.trait_id, "label": label, "gloss": gloss, "values": values, "unknown": f.unknown }))
+        })
+        .collect();
+    Ok(Value::Array(out))
 }
 
 /// `measures[{axis, min?, max?, unit?}]` → khoảng đo thô (`raw`) hoặc bộ lọc phân vị (`percentile`). Trục lạ/khoảng ngược → `invalid_arg`.
@@ -703,9 +790,18 @@ fn list_facets(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     if dims.len() > 3 {
         return Err(ToolError::invalid());
     }
-    let filtered = ["class", "weightMin", "weightMax", "language", "vietnamese", "license", "italic", "variable", "measures"].iter().any(|k| a.get(k).is_some());
+    let filtered = ["class", "weightMin", "weightMax", "language", "vietnamese", "license", "italic", "variable", "measures", "anatomy"].iter().any(|k| a.get(k).is_some());
+    let want_anatomy = match a.parsed::<String>("facet")?.as_deref() {
+        None => false,
+        Some("anatomy") => true,
+        _ => return Err(ToolError::invalid()),
+    };
     if !dims.is_empty() || filtered {
-        return facet_cells(c, a, &dims);
+        let mut out = facet_cells(c, a, &dims)?;
+        if want_anatomy {
+            out["anatomy"] = anatomy_block(c, a)?;
+        }
+        return Ok(out);
     }
     let q = c.base_query();
     let classes = analysis::class_facets(&c.r.state, &q)?;
@@ -734,6 +830,9 @@ fn list_facets(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     if c.r.share_cases {
         let first = library::list_tags(&c.r.state)?.into_iter().take(MAX_FACET_TAGS).map(|x| (x.id, x.name)).collect();
         out["tags"] = Value::Array(named_counts(c, first, true)?);
+    }
+    if want_anatomy {
+        out["anatomy"] = anatomy_block(c, a)?;
     }
     Ok(out)
 }
@@ -819,6 +918,21 @@ fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
     Ok(json!({ "groupBy": dims, "total": total, "cells": cells, "truncated": truncated }))
 }
 
+/// Giá trị 8 đặc trưng giải phẫu đã ship của một font: `{trait: {code, beta, quality}}`; đặc trưng chưa đo/thất bại/mã ngoài bảng thì bỏ.
+fn anatomy_of(c: &Ctx, key: &FaceKeyDto) -> Result<Value, ToolError> {
+    use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION, is_beta};
+    let Ok(hash) = blake3::Hash::from_hex(&key.hash_hex) else { return Ok(Value::Null) };
+    let fk = fontatlas_store::FaceKey { hash: *hash.as_bytes(), face_index: key.face_index };
+    let stored = c.r.state.with_store(|s| Ok(s.face_traits(&fk, TRAITS_VERSION)?))?;
+    let mut out = Map::new();
+    for (id, codes) in SHIPPED {
+        let Some(t) = stored.iter().find(|t| t.id == *id && t.quality != "failed") else { continue };
+        let Some(code) = t.code.as_deref().filter(|x| codes.contains(x) || *x == NOT_APPLICABLE) else { continue };
+        out.insert(id.to_string(), json!({ "code": code, "beta": is_beta(id, code), "quality": t.quality }));
+    }
+    Ok(if out.is_empty() { Value::Null } else { Value::Object(out) })
+}
+
 /// Các cột chi tiết ngoài `FaceSummary`; `only` = chỉ giữ các khoá này (tên trong `DETAIL_FIELDS`).
 fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>, row: Option<&FaceRowDto>) -> Result<Value, ToolError> {
     let d = analysis::get_face_light(&c.r.state, key, LangDto::En, row.cloned())?;
@@ -851,7 +965,9 @@ fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>, row: Option
     } else {
         Vec::new()
     };
+    let anatomy = if want("anatomy") { anatomy_of(c, key)? } else { Value::Null };
     let mut extra = json!({
+        "anatomy": anatomy,
         "designer": m.designer,
         "foundry": m.manufacturer,
         "version": m.version,
@@ -972,15 +1088,39 @@ fn find_similar(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     let key = c.font(a.parsed("ref")?)?;
     let (limit, _) = a.page()?;
     let same_family = a.flag("sameFamily")?;
+    let mode = match a.parsed::<String>("mode")?.as_deref() {
+        None | Some("overall") => SimilarModeDto::Overall,
+        Some("structure") => SimilarModeDto::Structure,
+        Some("details") => SimilarModeDto::Details,
+        _ => return Err(ToolError::invalid()),
+    };
     let b = analysis::bundle(&c.r.state)?;
     let ix = IxKey { hash: key.hash_hex.clone(), index: key.face_index };
     let family = b.index.profile(&ix).map(|p| p.family.clone());
+    if mode != SimilarModeDto::Overall {
+        // beta: xếp theo tầng, mỗi family một đại diện; font thiếu số đo dáng rơi về overall (kết quả ghi mode đã dùng)
+        let q = FaceQueryDto { limit: limit.saturating_add(1).min(100), ..Default::default() };
+        let opts = SimilarOptsDto { mode: Some(mode), ..Default::default() };
+        let keep = |k: &IxKey| c.ids.contains_key(&(k.hash.clone(), k.index));
+        let found = analysis::similar_families_where(&c.r.state, &key, &opts, &q, &keep)?;
+        let used = found.mode.unwrap_or(SimilarModeDto::Overall);
+        let items: Vec<Value> = found
+            .items
+            .iter()
+            .filter(|g| same_family || Some(&g.family) != family.as_ref())
+            .take(limit as usize)
+            .map(|g| json!({ "face": c.summary(&g.representative.row), "similarOn": g.representative.same, "differsOn": g.representative.differ, "familyStyles": g.count }))
+            .collect();
+        let method = if b.model_version.is_some() && b.index.has_image(&ix) { "embedding+axes" } else { "axes_only" };
+        let mode_name = serde_json::to_value(used).unwrap_or(Value::Null);
+        return Ok(json!({ "method": method, "mode": mode_name, "beta": used != SimilarModeDto::Overall, "items": items }));
+    }
     let hits = analysis::similar_where(&c.r.state, &key, &SimilarOptsDto { k: limit, ..Default::default() }, &|k| {
         c.ids.contains_key(&(k.hash.clone(), k.index)) && (same_family || b.index.profile(k).map(|p| &p.family) != family.as_ref())
     })?;
     let method = if b.model_version.is_some() && b.index.has_image(&ix) { "embedding+axes" } else { "axes_only" };
     let items: Vec<Value> = hits.iter().map(|h| json!({ "face": c.summary(&h.row), "similarOn": h.same, "differsOn": h.differ })).collect();
-    Ok(json!({ "method": method, "items": items }))
+    Ok(json!({ "method": method, "mode": "overall", "items": items }))
 }
 
 fn suggest_partners(c: &Ctx, a: &Args) -> Result<Value, ToolError> {

@@ -174,6 +174,17 @@ pub fn similar_families(
     opts: &SimilarOptsDto,
     q: &FaceQueryDto,
 ) -> Result<SimilarFamilyPageDto, CmdError> {
+    similar_families_where(state, face, opts, q, &|_| true)
+}
+
+/// Như `similar_families`, thêm điều kiện giữ ứng viên (MCP: chỉ font nhìn thấy được qua công tắc giấy phép).
+pub(crate) fn similar_families_where(
+    state: &AppState,
+    face: &FaceKeyDto,
+    opts: &SimilarOptsDto,
+    q: &FaceQueryDto,
+    keep: &dyn Fn(&IxKey) -> bool,
+) -> Result<SimilarFamilyPageDto, CmdError> {
     if opts.weight_range.is_some_and(|[lo, hi]| lo > hi) {
         return Err(CmdError::invalid_arg("weightRange đảo ngược"));
     }
@@ -185,6 +196,7 @@ pub fn similar_families(
     let latin_source = !b.meta.get(&key).is_some_and(|m| m.non_latin_primary);
     let filter = |p: &FaceProfile| {
         allowed.contains(&p.key)
+            && keep(&p.key)
             && (!latin_source || !b.meta.get(&p.key).is_some_and(|m| m.non_latin_primary))
             && (!opts.vi_only || b.meta.get(&p.key).is_some_and(|m| m.vi_supported))
             && (opts.source_ids.is_empty()

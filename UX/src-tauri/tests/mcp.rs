@@ -1179,3 +1179,85 @@ fn presence_reports_client_and_tool_to_the_running_app_without_arguments() {
     drop(m.stdin.take());
     wait(&|s| s.clients.iter().all(|c| !c.open));
 }
+
+/// Anatomy (8 đặc trưng đã ship): lọc `search_fonts`, facet chỉ khi được hỏi, mã lạ bị từ chối, và `find_similar` có `mode`.
+#[test]
+fn anatomy_filters_facet_and_similar_modes() {
+    use fontatlas_core::anatomy2::{TRAITS_VERSION, TraitValue};
+    let lib = library_fixture();
+    setting(&lib, SETTING_CASES, "1");
+    let (s, _) = Store::open(&lib.data).unwrap();
+    let rows = {
+        let mut c = s.conn().prepare("SELECT fi.hash, f.face_index FROM faces f JOIN files fi ON fi.file_id = f.file_id ORDER BY f.family_name, f.face_index LIMIT 2").unwrap();
+        c.query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?))).unwrap().collect::<Result<Vec<_>, _>>().unwrap()
+    };
+    assert_eq!(rows.len(), 2);
+    let value = |code| TraitValue { id: "zero_style", code: Some(code), num: None, quality: fontatlas_core::Quality::Measured, reason: None };
+    for ((hash, idx), code) in rows.iter().zip(["slashed", "dotted"]) {
+        let key = fontatlas_store::FaceKey { hash: <[u8; 32]>::try_from(hash.as_slice()).unwrap(), face_index: *idx };
+        s.put_face_traits(&key, TRAITS_VERSION, &[value(code)]).unwrap();
+    }
+    drop(s);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+
+    // facet: không có thì không trả; có thì đủ 8 đặc trưng, nhãn tiếng Anh, cờ beta ở "dotted" (ít mẫu)
+    assert!(m.ok("list_facets", json!({})).get("anatomy").is_none());
+    let f = m.ok("list_facets", json!({ "facet": "anatomy" }));
+    let traits = f["anatomy"].as_array().unwrap();
+    assert_eq!(traits.len(), 8, "{f}");
+    let zero = traits.iter().find(|t| t["id"] == "zero_style").unwrap();
+    assert!(zero["label"].as_str().unwrap().len() > 3 && zero["gloss"].as_str().unwrap().len() > 10, "{zero}");
+    let count = |code: &str| zero["values"].as_array().unwrap().iter().find(|v| v["code"] == code).unwrap()["count"].as_u64().unwrap();
+    assert_eq!((count("slashed"), count("dotted")), (1, 1), "{zero}");
+    assert!(zero["values"].as_array().unwrap().iter().find(|v| v["code"] == "dotted").unwrap()["beta"].as_bool().unwrap());
+    assert!(!f.to_string().contains("vi_mark_collision"), "đặc trưng nội bộ không lộ ra");
+
+    // get_font / get_fonts: chỉ đặc trưng đã đo, có code + beta; font chưa đo thì không có khoá anatomy
+    let slashed = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
+    let detail = m.ok("get_font", json!({ "ref": slashed }));
+    assert_eq!(detail["anatomy"]["zero_style"]["code"], "slashed", "{detail}");
+    assert_eq!(detail["anatomy"]["zero_style"]["beta"], false, "{detail}");
+    assert_eq!(detail["anatomy"].as_object().unwrap().len(), 1, "{detail}");
+    let dotted = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["dotted"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
+    assert_eq!(m.ok("get_font", json!({ "ref": dotted }))["anatomy"]["zero_style"]["beta"], true);
+    let batch = m.ok("get_fonts", json!({ "refs": [slashed], "fields": ["anatomy"] }));
+    assert_eq!(batch["items"][0]["anatomy"]["zero_style"]["code"], "slashed", "{batch}");
+    let unmeasured = m.ok("search_fonts", json!({ "limit": 50 }))["items"].as_array().unwrap().iter().map(|i| i["ref"].as_str().unwrap().to_string()).find(|r| *r != slashed && *r != dotted).unwrap();
+    assert!(m.ok("get_font", json!({ "ref": unmeasured })).get("anatomy").is_none());
+
+    // lọc: OR trong một đặc trưng, đặc trưng chưa đo thì không khớp
+    let one = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"] } }));
+    assert_eq!(one["total"], 1, "{one}");
+    let both = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed", "dotted"] } }));
+    assert_eq!(both["total"], 2, "{both}");
+    assert_eq!(m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"], "seven_bar": ["yes"] } }))["total"], 0);
+    let cells = m.ok("list_facets", json!({ "groupBy": ["class"], "anatomy": { "zero_style": ["slashed"] }, "facet": "anatomy" }));
+    assert_eq!(cells["total"], 1, "{cells}");
+    assert!(cells["anatomy"].is_array());
+
+    // mã/đặc trưng lạ, đặc trưng chưa ship, quá 6 đặc trưng, facet lạ → invalid_arg
+    for bad in [
+        json!({ "anatomy": { "zero_style": ["wiggly"] } }),
+        json!({ "anatomy": { "vi_mark_collision": ["over_ascender"] } }),
+        json!({ "anatomy": { "zero_style": [] } }),
+        json!({ "anatomy": { "cap_i_bars": ["yes"], "dot_shape": ["round"], "figures_default": ["lining"], "four_top": ["open"], "m_legs": ["vertical"], "one_flag": ["bare"], "seven_bar": ["yes"] } }),
+        json!({ "anatomyGroup": "genus" }),
+    ] {
+        assert_eq!(m.call("search_fonts", bad.clone())["error"]["data"]["code"], "invalid_arg", "{bad}");
+    }
+    assert_eq!(m.call("list_facets", json!({ "facet": "tags" }))["error"]["data"]["code"], "invalid_arg");
+
+    // find_similar: mặc định overall; structure/details báo mode đã dùng (rơi về overall nếu thiếu số đo) + beta; mode lạ bị từ chối
+    let any = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
+    let base = m.ok("find_similar", json!({ "ref": any, "limit": 3 }));
+    assert_eq!(base["mode"], "overall", "{base}");
+    for mode in ["structure", "details"] {
+        let r = m.ok("find_similar", json!({ "ref": any, "limit": 3, "mode": mode }));
+        assert!(["overall", mode].contains(&r["mode"].as_str().unwrap()), "{r}");
+        assert!(r["items"].as_array().unwrap().len() <= 3 && !r.to_string().contains(lib.root.to_str().unwrap()), "{r}");
+        for it in r["items"].as_array().unwrap() {
+            assert!(it["face"]["ref"].is_string() && it["similarOn"].is_array() && it["differsOn"].is_array(), "{it}");
+        }
+    }
+    assert_eq!(m.call("find_similar", json!({ "ref": any, "mode": "wild" }))["error"]["data"]["code"], "invalid_arg");
+}
