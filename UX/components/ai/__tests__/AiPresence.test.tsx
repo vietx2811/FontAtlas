@@ -7,7 +7,7 @@ import { useUiStore } from '../../../store/ui';
 import { takeSettingsGroup } from '../../settings/groupRequest';
 import { AiPresence, initials } from '../AiPresence';
 
-const client = (o: Partial<AiClientDto> = {}): AiClientDto => ({ kind: 'claude_code', name: 'Claude Code', open: true, busy: false, calls: 0, lastTool: null, lastOk: null, lastUsedAt: null, ...o });
+const client = (o: Partial<AiClientDto> = {}): AiClientDto => ({ kind: 'claude_code', name: 'Claude Code', open: true, busy: false, calls: 0, lastTool: null, lastOk: null, lastUsedAt: null, iconPng: null, ...o });
 const push = (...clients: AiClientDto[]) => act(() => pushMockPresence({ busy: clients.some(c => c.busy), clients }));
 const mount = async () => { render(<AiPresence api={createMockApi()} />); await act(async () => { await vi.advanceTimersByTimeAsync(0); }); };
 const btn = () => screen.getByRole('button', { name: /^AI đang/ });
