@@ -109,6 +109,36 @@ fn apexes_and_vietnamese_hat_on_real_fonts() {
 }
 
 #[test]
+fn apex_shape_and_overshoot_are_separate_traits() {
+    for file in ["roboto.ttf", "open_sans.ttf", "libre_baskerville.ttf", "roboto_vf.ttf"] {
+        let t = traits(file);
+        for l in ["a", "m", "v", "w"] {
+            let shape = get(&t, &format!("apex_{l}"));
+            let id = format!("apex_{l}_overshoot_cap");
+            let over = get(&t, &id);
+            // hình đỉnh không bao giờ trả "overshoot" nữa; chỉ pointed|flat hoặc low_confidence
+            assert!(matches!(shape.code, Some("pointed" | "flat")) || shape.reason == Some("low_confidence"), "{file} {shape:?}");
+            let x = over.num.unwrap_or_else(|| panic!("{file} {id} {over:?}"));
+            assert!(over.code.is_none() && (-0.02..0.06).contains(&x), "{file} {id} {x}");
+            println!("{file} apex_{l} {:?} ratio {:?} overshoot {x:.4}", shape.code, shape.num);
+        }
+    }
+}
+
+#[test]
+fn pointed_apex_with_overshoot_keeps_its_shape_class() {
+    // Libre Baskerville: đáy V nhọn nhô ~1,3% cap — trước đây mã "overshoot" che mất hình đỉnh
+    let t = traits("libre_baskerville.ttf");
+    assert_eq!(get(&t, "apex_v").code, Some("pointed"));
+    assert_eq!(get(&t, "apex_w").code, Some("pointed"));
+    let o = get(&t, "apex_v_overshoot_cap").num.unwrap();
+    assert!((0.01..0.02).contains(&o), "{o}");
+    // đỉnh phẳng của Roboto đúng cap: số bằng 0, không âm không (-0)
+    let r = get(&traits("roboto.ttf"), "apex_v_overshoot_cap").num.unwrap();
+    assert!(r.is_sign_positive() && r.abs() < 0.001, "{r}");
+}
+
+#[test]
 fn display_and_script_faces_are_not_applicable_except_gsub_traits() {
     use fontatlas_core::anatomy2::{measure_traits_for, shape_applicable};
     use fontatlas_core::classify::Class;

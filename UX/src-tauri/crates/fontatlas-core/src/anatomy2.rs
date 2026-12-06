@@ -1,4 +1,4 @@
-//! Giải phẫu chữ đợt 1 (SPEC anatomy2, `traits_version` = "anatomy2-1"). Chưa nối vào phân tích/lưu trữ.
+//! Giải phẫu chữ đợt 1 (SPEC anatomy2, `traits_version` = "anatomy2-2"). Chưa nối vào phân tích/lưu trữ.
 //! Không đo được thì KHÔNG có giá trị, kèm mã lý do (`no_glyph` | `low_confidence`).
 use kurbo::{BezPath, PathEl, Shape};
 use read_fonts::{FontRef, TableProvider};
@@ -8,7 +8,7 @@ use crate::classify::Class;
 use crate::geom::{GlyphCtx, GlyphShape, hline, vline};
 use crate::metric::Quality;
 
-pub const TRAITS_VERSION: &str = "anatomy2-1";
+pub const TRAITS_VERSION: &str = "anatomy2-2";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TraitValue {
@@ -119,6 +119,10 @@ pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>)
         value("apex_m", Quality::Estimated, apex(&ctx, 'M', true)),
         value("apex_v", Quality::Estimated, apex(&ctx, 'V', false)),
         value("apex_w", Quality::Estimated, apex(&ctx, 'W', false)),
+        value("apex_a_overshoot_cap", Quality::Measured, apex_overshoot(&ctx, 'A', true)),
+        value("apex_m_overshoot_cap", Quality::Measured, apex_overshoot(&ctx, 'M', true)),
+        value("apex_v_overshoot_cap", Quality::Measured, apex_overshoot(&ctx, 'V', false)),
+        value("apex_w_overshoot_cap", Quality::Measured, apex_overshoot(&ctx, 'W', false)),
         value("vi_hat_h_w_ratio", Quality::Measured, vi_hat(&ctx)),
     ]
 }
@@ -311,17 +315,16 @@ fn classify_dot(ratio: f64) -> Option<&'static str> {
     }
 }
 
-/// Đỉnh (`top`) hoặc đáy chữ hoa: bề rộng mực cách mép 0,5% cap ÷ thân của `H`. `overshoot`: vượt cap/baseline > 0,8% cap.
+/// Hình đỉnh (`top`) hoặc đáy chữ hoa: bề rộng mực cách mép 0,5% cap ÷ thân của `H`. Chỉ phân hình dạng
+/// (`pointed` ≤ 0,6, `flat` ≥ 0,85, giữa = `low_confidence`); phần nhô qua cap/baseline tách riêng ở `apex_overshoot`.
 fn apex(ctx: &GlyphCtx, ch: char, top: bool) -> Out {
     let (g, h) = (glyph(ctx, ch)?, glyph(ctx, 'H')?);
     let cap = h.bbox.y1;
     let stem = hline(&h, cap * 0.25).first().map(|r| r.1 - r.0).filter(|s| *s > 0.0 && cap > 0.0).ok_or("low_confidence")?;
-    let (edge, beyond) = if top { (g.bbox.y1 - cap * 0.005, g.bbox.y1 - cap) } else { (g.bbox.y0 + cap * 0.005, -g.bbox.y0) };
+    let edge = if top { g.bbox.y1 - cap * 0.005 } else { g.bbox.y0 + cap * 0.005 };
     let width = hline(&g, edge).iter().map(|r| r.1 - r.0).fold(0.0f64, f64::max);
     let ratio = width / stem;
-    let code = if beyond > cap * 0.008 {
-        "overshoot"
-    } else if ratio <= 0.6 {
+    let code = if ratio <= 0.6 {
         "pointed"
     } else if ratio >= 0.85 {
         "flat"
@@ -329,6 +332,16 @@ fn apex(ctx: &GlyphCtx, ch: char, top: bool) -> Out {
         return Err("low_confidence");
     };
     Ok((Some(code), Some(ratio)))
+}
+
+/// Độ nhô của đỉnh `A`/`M` qua cap-height, hoặc của đáy `V`/`W` qua đường chân, ÷ cap-height của `H`.
+/// Số có dấu (âm = thấp hơn đường mốc), đo từ đường cong thật (`bounding_box` của kurbo là cực trị Bézier, không phải hộp điểm điều khiển).
+fn apex_overshoot(ctx: &GlyphCtx, ch: char, top: bool) -> Out {
+    let (g, cap) = (glyph(ctx, ch)?, glyph(ctx, 'H')?.bbox.y1);
+    if !(cap > 0.0) {
+        return Err("low_confidence");
+    }
+    Ok((None, Some((if top { g.bbox.y1 - cap } else { -g.bbox.y0 } / cap) + 0.0))) // +0.0: -0 → 0
 }
 
 /// Mũ `^` của `Â`: contour dấu duy nhất phía trên x-height lớn hơn thân chữ; cao ÷ rộng.
