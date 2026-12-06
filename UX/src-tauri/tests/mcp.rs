@@ -1212,6 +1212,19 @@ fn anatomy_filters_facet_and_similar_modes() {
     assert!(zero["values"].as_array().unwrap().iter().find(|v| v["code"] == "dotted").unwrap()["beta"].as_bool().unwrap());
     assert!(!f.to_string().contains("vi_mark_collision"), "đặc trưng nội bộ không lộ ra");
 
+    // get_font / get_fonts: chỉ đặc trưng đã đo, có code + beta; font chưa đo thì không có khoá anatomy
+    let slashed = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
+    let detail = m.ok("get_font", json!({ "ref": slashed }));
+    assert_eq!(detail["anatomy"]["zero_style"]["code"], "slashed", "{detail}");
+    assert_eq!(detail["anatomy"]["zero_style"]["beta"], false, "{detail}");
+    assert_eq!(detail["anatomy"].as_object().unwrap().len(), 1, "{detail}");
+    let dotted = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["dotted"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
+    assert_eq!(m.ok("get_font", json!({ "ref": dotted }))["anatomy"]["zero_style"]["beta"], true);
+    let batch = m.ok("get_fonts", json!({ "refs": [slashed], "fields": ["anatomy"] }));
+    assert_eq!(batch["items"][0]["anatomy"]["zero_style"]["code"], "slashed", "{batch}");
+    let unmeasured = m.ok("search_fonts", json!({ "limit": 50 }))["items"].as_array().unwrap().iter().map(|i| i["ref"].as_str().unwrap().to_string()).find(|r| *r != slashed && *r != dotted).unwrap();
+    assert!(m.ok("get_font", json!({ "ref": unmeasured })).get("anatomy").is_none());
+
     // lọc: OR trong một đặc trưng, đặc trưng chưa đo thì không khớp
     let one = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"] } }));
     assert_eq!(one["total"], 1, "{one}");

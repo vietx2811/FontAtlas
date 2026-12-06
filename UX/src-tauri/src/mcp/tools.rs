@@ -39,8 +39,8 @@ const MAX_LIMIT_WITH_FIELDS: u32 = 20;
 /// Ngân sách byte của một lần `get_fonts` (trần phản hồi là 256 KB): ref chưa vừa được trả ở `deferred` để gọi lại.
 const BATCH_BYTE_BUDGET: usize = 200_000;
 /// Cột thêm có thể chọn bằng `fields[]` (ngoài `FaceSummary` luôn có).
-const DETAIL_FIELDS: [&str; 13] =
-    ["designer", "foundry", "version", "licenseText", "licenseUrl", "glyphCount", "languages", "axes", "variationAxes", "openType", "vietnamese", "otherCopies", "embedding"];
+const DETAIL_FIELDS: [&str; 14] =
+    ["designer", "foundry", "version", "licenseText", "licenseUrl", "glyphCount", "languages", "axes", "variationAxes", "openType", "vietnamese", "otherCopies", "embedding", "anatomy"];
 /// Khoá trục đo hợp lệ cho `measures` (khớp `AxisId::key`) và các tên gọi ngắn.
 const MEASURE_ALIASES: [(&str, &str); 3] = [("x_height", "x_height_em"), ("stem_weight", "stem"), ("ascender", "ascender_em")];
 /// Chiều nhóm của `list_facets`.
@@ -287,7 +287,7 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "get_font",
-            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies and activation state.",
+            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies, activation state and anatomy (8 measured details such as zero style, each with code and beta flag; only those that could be measured).",
             schema: object(json!({ "ref": font }), &["ref"]),
             output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "object"), ("openType", "array"), ("vietnamese", "object")]),
         },
@@ -918,6 +918,21 @@ fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
     Ok(json!({ "groupBy": dims, "total": total, "cells": cells, "truncated": truncated }))
 }
 
+/// Giá trị 8 đặc trưng giải phẫu đã ship của một font: `{trait: {code, beta, quality}}`; đặc trưng chưa đo/thất bại/mã ngoài bảng thì bỏ.
+fn anatomy_of(c: &Ctx, key: &FaceKeyDto) -> Result<Value, ToolError> {
+    use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION, is_beta};
+    let Ok(hash) = blake3::Hash::from_hex(&key.hash_hex) else { return Ok(Value::Null) };
+    let fk = fontatlas_store::FaceKey { hash: *hash.as_bytes(), face_index: key.face_index };
+    let stored = c.r.state.with_store(|s| Ok(s.face_traits(&fk, TRAITS_VERSION)?))?;
+    let mut out = Map::new();
+    for (id, codes) in SHIPPED {
+        let Some(t) = stored.iter().find(|t| t.id == *id && t.quality != "failed") else { continue };
+        let Some(code) = t.code.as_deref().filter(|x| codes.contains(x) || *x == NOT_APPLICABLE) else { continue };
+        out.insert(id.to_string(), json!({ "code": code, "beta": is_beta(id, code), "quality": t.quality }));
+    }
+    Ok(if out.is_empty() { Value::Null } else { Value::Object(out) })
+}
+
 /// Các cột chi tiết ngoài `FaceSummary`; `only` = chỉ giữ các khoá này (tên trong `DETAIL_FIELDS`).
 fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>, row: Option<&FaceRowDto>) -> Result<Value, ToolError> {
     let d = analysis::get_face_light(&c.r.state, key, LangDto::En, row.cloned())?;
@@ -950,7 +965,9 @@ fn detail_extras(c: &Ctx, key: &FaceKeyDto, only: Option<&[String]>, row: Option
     } else {
         Vec::new()
     };
+    let anatomy = if want("anatomy") { anatomy_of(c, key)? } else { Value::Null };
     let mut extra = json!({
+        "anatomy": anatomy,
         "designer": m.designer,
         "foundry": m.manufacturer,
         "version": m.version,
