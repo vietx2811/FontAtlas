@@ -46,8 +46,10 @@
 .fa-fam-more { flex: none; border-style: dashed; }
 .fa-fam-right { margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; }
 /* Chấm bật/tắt luôn hiện, vùng bấm 24px; nửa tô = bật một phần (khác bằng hình, không chỉ màu). */
-.fa-fam-right .fa-state { width: 24px; height: 24px; margin: 0 -6px 0 0; }
-.fa-fam-right .fa-dot { width: 10px; height: 10px; }
+/* Vạch ngăn + chấm lớn hơn: không lẫn với vòng VI đứng ngay trước. */
+.fa-fam-right .fa-state { position: relative; width: 24px; height: 24px; margin: 0 -6px 0 8px; }
+.fa-fam-right .fa-state::before { content: ""; position: absolute; left: -7px; top: 50%; width: 1px; height: 14px; transform: translateY(-50%); background: var(--border); }
+.fa-fam-right .fa-dot { width: 12px; height: 12px; }
 .fa-dot[data-scope="some"] { background: linear-gradient(90deg, var(--on) 50%, color-mix(in srgb, var(--muted) 45%, transparent) 50%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--on) 55%, transparent); }
 .fa-fam-badge { font-weight: 600; padding: 2px 5px; border: 1px solid var(--border); border-radius: 5px; }
 .fa-fam-pop { position: absolute; left: 8px; right: 8px; bottom: 34px; max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); z-index: 2; }
