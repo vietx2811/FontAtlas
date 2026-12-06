@@ -1,7 +1,7 @@
 import { LangBadge, viBadgeFromMissing } from './LangBadge';
 import { memo, useEffect, useRef, useState } from 'react';
 import './libraryGrid.css';
-import { CardTagChips, faceTags, licenseLabel } from './cardParts';
+import { CardTagChips, faceTags } from './cardParts';
 import type { FaceTagSource } from './faceTags';
 import type { FontFaceLoader } from './fontFaceLoader';
 import { PreviewHttpError, type PreviewBlobs } from './previewBlobs';
@@ -181,7 +181,6 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
     </Tooltip>
   ) : <span className="fa-state" aria-hidden><span className="fa-dot" data-scope="off" /></span>;
   const extras = <>
-    {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
     {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
   </>;
   if (layout === 'grid') {
@@ -250,7 +249,6 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
         <div className="fa-fam-foot">
           <CardTagChips tags={chips} />
           <span className="fa-fam-right">
-            {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
             {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
             {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
             {fields.includes('lang') && <LangBadge badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}

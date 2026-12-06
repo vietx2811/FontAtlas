@@ -41,9 +41,9 @@ describe('FamilyCard', () => {
     fireEvent.click(screen.getByTestId('family-favorite'));
     expect(fav).toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
-    rerender(<FamilyCard card={card({ licenseReview: true, license: 'commercial' })} preview={preview} showLicense />);
-    expect(screen.getByTestId('family-license').textContent).toBe('COMMERCIAL');
-    expect(screen.getByTestId('family-review').getAttribute('aria-label')).toContain('commercial');
+    rerender(<FamilyCard card={card({ licenseReview: true, license: 'commercial' })} preview={preview} />);
+    expect(screen.queryByTestId('family-license')).toBeNull(); // giấy phép chỉ còn ở panel chi tiết
+    expect(screen.queryByTestId('family-review')).toBeNull();
   });
   it('cùng bề mặt với thẻ kiểu đơn: lớp .fa-fam, cỡ theo lưới, đủ đầu/thân/chân', () => {
     render(<FamilyCard card={card()} preview={preview} boxHeight={160} />);

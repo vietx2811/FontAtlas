@@ -21,14 +21,13 @@ describe('card fields on the font card', () => {
     expect(screen.queryAllByTestId('face-variable')).toHaveLength(0);
     expect(screen.getAllByTestId('vi-mark').length).toBeGreaterThan(0);
   });
-  it('license and Variable sit in the footer, right side, on the same single row; VAR only on variable faces; unchecking format hides it', async () => {
+  it('Variable sits in the footer, right side, on the same single row; VAR only on variable faces; unchecking format hides it', async () => {
     await mount();
-    act(() => useCardFields.getState().set(['format', 'lang', 'license', 'variable'])); await settle();
+    act(() => useCardFields.getState().set(['format', 'lang', 'variable'])); await settle();
     expect(screen.queryAllByTestId('face-meta2')).toHaveLength(0); // không còn hàng thứ hai
-    expect(screen.getAllByTestId('face-license').map(e => e.textContent)).toEqual(['OFL', 'Chưa rõ']);
-    expect(screen.getAllByTestId('face-license').every(e => !!e.closest('.fa-fam-foot .fa-fam-right'))).toBe(true);
+    expect(screen.queryAllByTestId('face-license')).toHaveLength(0); // giấy phép không còn trên thẻ
     expect(screen.getAllByTestId('face-variable')).toHaveLength(1);
-    act(() => useCardFields.getState().set(['license'])); await settle();
+    act(() => useCardFields.getState().set(['variable'])); await settle();
     expect(screen.queryAllByTestId('face-format')).toHaveLength(0);
     expect(screen.queryAllByTestId('vi-mark')).toHaveLength(0); // bỏ chọn Ngôn ngữ thì mất huy hiệu
   });

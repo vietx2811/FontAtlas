@@ -14,29 +14,32 @@ describe('card fields store', () => {
     expect(parseCardFields('{"v":1,"fields":[]}')).toEqual([]); // người dùng tắt hết là hợp lệ
     expect(JSON.parse(serializeCardFields(['variable', 'format']))).toEqual({ v: 1, fields: ['format', 'variable'] });
   });
+  it('pref cũ có khoá "license" được bỏ khoá đó khi đọc (giấy phép không còn trên thẻ)', () => {
+    expect(parseCardFields('{"v":1,"fields":["format","license","variable"]}')).toEqual(['format', 'variable']);
+  });
   it('hydrates from the setting and writes changes back debounced', async () => {
     const api = createMockApi();
-    await api.setSetting(CARD_FIELDS_KEY, serializeCardFields(['format', 'license']));
+    await api.setSetting(CARD_FIELDS_KEY, serializeCardFields(['format', 'variable']));
     const set = vi.spyOn(api, 'setSetting');
     const stop = await hydrateCardFields(api);
-    expect(useCardFields.getState().fields).toEqual(['format', 'license']);
-    useCardFields.getState().toggle('variable');
+    expect(useCardFields.getState().fields).toEqual(['format', 'variable']);
+    useCardFields.getState().toggle('lang');
     await settle(600);
-    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'license', 'variable']));
+    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'lang', 'variable']));
     stop();
   });
   it('flushes a pending change when stopped (unmount) and on pagehide, and retries after a failed write', async () => {
     const api = createMockApi();
     const set = vi.spyOn(api, 'setSetting');
     const stop = await hydrateCardFields(api);
-    useCardFields.getState().toggle('license');
+    useCardFields.getState().toggle('variable');
     stop(); // trong 400 ms: không được mất
-    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'lang', 'license']));
+    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'lang', 'variable']));
     set.mockClear();
     const stop2 = await hydrateCardFields(api);
-    useCardFields.getState().toggle('variable');
+    useCardFields.getState().toggle('format');
     window.dispatchEvent(new Event('pagehide'));
-    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'lang', 'license', 'variable']));
+    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['lang', 'variable']));
     stop2();
     set.mockClear();
     set.mockRejectedValueOnce(new Error('db locked'));
@@ -59,10 +62,11 @@ describe('ViewOptions', () => {
     expect(btn.getAttribute('aria-expanded')).toBe('true');
     const box = (k: string) => document.querySelector<HTMLInputElement>(`[data-field=${k}] input`)!;
     expect(box('format').checked).toBe(true); expect(box('lang').checked).toBe(true);
-    expect(box('license').checked).toBe(false); expect(box('variable').checked).toBe(false);
+    expect(box('variable').checked).toBe(false);
+    expect(document.querySelector('[data-field=license]')).toBeNull(); // ô Giấy phép đã bỏ
     expect(screen.getByTestId('view-reset').getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(box('license'));
-    expect(useCardFields.getState().fields).toEqual(['format', 'lang', 'license']);
+    fireEvent.click(box('variable'));
+    expect(useCardFields.getState().fields).toEqual(['format', 'lang', 'variable']);
     expect(screen.getByTestId('view-reset').getAttribute('aria-disabled')).toBe('false');
     fireEvent.click(screen.getByTestId('view-reset'));
     expect(useCardFields.getState().fields).toEqual([...DEFAULT_CARD_FIELDS]);
@@ -86,7 +90,7 @@ describe('ViewOptions', () => {
   it('after clicking Đặt lại the focus stays in the popover (button is aria-disabled, not disabled), so Esc still closes and returns focus', async () => {
     render(<ViewOptions />);
     fireEvent.click(screen.getByTestId('view-open'));
-    fireEvent.click(document.querySelector<HTMLInputElement>('[data-field=license] input')!);
+    fireEvent.click(document.querySelector<HTMLInputElement>('[data-field=variable] input')!);
     const reset = screen.getByTestId('view-reset'); reset.focus();
     fireEvent.click(reset);
     expect(reset.getAttribute('aria-disabled')).toBe('true');
