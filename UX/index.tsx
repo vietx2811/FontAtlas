@@ -8,7 +8,9 @@ import { withInflightDedupe } from './api/inflight';
 import { applyDevBoot, applyDevPreset, devInitial } from './store/devPreset';
 import { LocaleBoundary } from './i18n/LocaleBoundary';
 import { chooseLocale, initLocale, hasChosenThisSession } from './i18n';
+import { installScrollFade } from './components/ui/scrollFade';
 
+installScrollFade();
 // Trong cửa sổ Tauri: lệnh thật (UX/bindings). Ngoài Tauri hoặc VITE_FA_API=mock: mock, kèm preset trạng thái cho dev/QA.
 const dev = import.meta.env.DEV;
 const { api } = createApi(dev ? { initial: devInitial(location.hash), tickMs: 1500, firstRun: /[#&]first=1(&|$)/.test(location.hash) } : {}); // #first=1: mở như lần đầu (onboarding) — chỉ dev/QA

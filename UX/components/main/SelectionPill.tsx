@@ -72,8 +72,8 @@ function ActivationShortcut({ api, rows }: { api: Api; rows: SelRow[] }): null {
 }
 
 /**
- * Pill chọn ở đáy, cạnh thanh xem trước nhưng là nhóm riêng. Gọn: chỉ icon + số font đang chọn; rê chuột hoặc focus bàn phím
- * thì trượt mở Pair · Compare · Find similar (bỏ chọn đã có ở thanh chọn và Esc). Nút chưa dùng được chỉ mờ (aria-disabled) để vẫn đọc được tooltip.
+ * Pill chọn ở đáy, cạnh thanh xem trước nhưng là nhóm riêng. Hiện ngay khi có chọn (trượt lên + một nhịp sáng accent): số font đang chọn,
+ * Pair (nền accent, có nhãn), Compare (nền accent nhạt, có nhãn), Find similar (icon). Bỏ chọn đã có ở thanh chọn và Esc. Nút chưa dùng được chỉ mờ (aria-disabled) để vẫn đọc được tooltip.
  * 0 font → không hiện. >4 → thêm tag gợi ý thu hẹp nổi phía trên.
  */
 export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | null {
@@ -98,9 +98,9 @@ export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | 
   }, [n]);
 
   if (n === 0) return null;
-  const btn = (icon: IconName, key: 'pair' | 'pairThese' | 'compare' | 'similar', kbd: string | null, off: boolean, run: () => void) => (
+  const btn = (icon: IconName, key: 'pair' | 'pairThese' | 'compare' | 'similar', kbd: string | null, off: boolean, run: () => void, tone?: 'primary' | 'soft') => (
     <Tooltip label={`${t(`topbar.${key}`)} — ${t(`topbar.${key}.gloss`)}`} shortcut={kbd ?? undefined}>
-      <button type="button" className="fa-act" aria-label={t(`topbar.${key}`)} aria-disabled={off || undefined} onClick={run}><Icon name={icon} size={17} /></button>
+      <button type="button" className="fa-act" data-tone={tone} aria-label={t(`topbar.${key}`)} aria-disabled={off || undefined} onClick={run}><Icon name={icon} size={17} />{tone && <span className="fa-act-l" aria-hidden="true">{t(`topbar.${key}`)}</span>}</button>
     </Tooltip>
   );
   return (
@@ -108,8 +108,8 @@ export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | 
       <button type="button" className="fa-selpill-n" aria-label={t('topbar.selected', { n })}><Icon name="check" size={14} /><b>{n}</b></button>
       <div className="fa-selpill-acts">
         <div>
-          {btn('pair', n === 1 ? 'pair' : 'pairThese', '⇧P', false, doPair)}
-          {btn('compare', 'compare', '⇧C', n < 2, doCompare)}
+          {btn('pair', n === 1 ? 'pair' : 'pairThese', '⇧P', false, doPair, 'primary')}
+          {btn('compare', 'compare', '⇧C', n < 2, doCompare, 'soft')}
           {btn('similar', 'similar', null, n !== 1, doSimilar)}
         </div>
       </div>
