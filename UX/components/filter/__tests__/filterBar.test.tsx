@@ -44,7 +44,7 @@ describe('FilterBar', () => {
     mount();
     fireEvent.click(screen.getByTestId('add-filter'));
     const menu = screen.getByRole('menu', { name: 'Thêm filter' });
-    expect(within(menu).getAllByRole('menuitem')).toHaveLength(12);
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(13);
     for (const g of ['Weight & Width', 'Proportions', 'Contrast & Stress', 'Aperture', 'Spacing', 'Serif & Slant']) expect(menu.textContent).toContain(g);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); // Esc đầu đóng thẻ thuật ngữ của mục đang focus
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });

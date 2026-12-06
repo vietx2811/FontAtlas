@@ -12,6 +12,7 @@ export const TERM_NAMES: Record<string, string> = {
   hybrid: 'Hybrid',
   variable_font: 'Variable', static_font: 'Static', font_collection: 'TTC / OTC', opentype: 'OpenType (OTF)', truetype: 'TrueType (TTF)', revision: 'Revision', glyph: 'Glyph',
   ofl: 'OFL', apache: 'Apache', mcp: 'MCP', server: 'Server', cli: 'CLI', config: 'Config file',
+  anatomy: 'Anatomy', apex_a: 'A apex', apex_m: 'M apex', apex_v: 'V apex', apex_w: 'W apex', apex_pointed: 'Pointed apex', apex_flat: 'Flat apex', apex_round: 'Round apex',
   auto_activation: 'Auto-activation', beta: 'Beta', postscript_name: 'PostScript name',
   'class.slab': 'Slab',
   'class.handwriting': 'Handwriting',
