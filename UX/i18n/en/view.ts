@@ -8,8 +8,6 @@ export const EN_VIEW: Record<keyof typeof VIEW_I18N, string> = {
   'view.reset': 'Reset',
   'view.field.format': 'File format',
   'view.field.format.gloss': 'The font’s file extension: TTF, OTF, TTC, WOFF, WOFF2…',
-  'view.field.lang': 'Language',
-  'view.field.lang.gloss': 'A badge showing how fully the font covers the language being viewed (Vietnamese by default).',
   'view.field.variable': 'Variable',
   'view.field.variable.gloss': 'Variable font: one file holding many weights, widths… that vary continuously along axes.',
   'view.var.tip': 'Variable font: has variation axes',

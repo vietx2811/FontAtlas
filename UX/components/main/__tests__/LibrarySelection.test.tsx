@@ -116,7 +116,7 @@ describe('Library multi-select', () => {
     it('with a tooltip showing: the first Esc closes only the tooltip, wherever focus is', async () => {
       await mount();
       const c = select2();
-      fireEvent.pointerEnter(within(c[0]).getByTestId('vi-mark'));
+      fireEvent.pointerEnter(within(c[0]).getByRole('button', { name: 'Yêu thích' }));
       await act(async () => { await new Promise(r => setTimeout(r, 520)); });
       expect(screen.getByRole('tooltip')).toBeInTheDocument();
       esc(c[0]);

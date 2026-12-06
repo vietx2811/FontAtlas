@@ -15,20 +15,19 @@ async function mount() {
 
 describe('card fields on the font card', () => {
   beforeEach(() => { act(() => useCardFields.getState().reset()); });
-  it('default: format and language badge only', async () => {
+  it('default: format only; no license, no ring', async () => {
     await mount();
     expect(screen.queryAllByTestId('face-license')).toHaveLength(0);
     expect(screen.queryAllByTestId('face-variable')).toHaveLength(0);
-    expect(screen.getAllByTestId('vi-mark').length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId('vi-mark')).toHaveLength(0);
   });
   it('Variable sits in the footer, right side, on the same single row; VAR only on variable faces; unchecking format hides it', async () => {
     await mount();
-    act(() => useCardFields.getState().set(['format', 'lang', 'variable'])); await settle();
+    act(() => useCardFields.getState().set(['format', 'variable'])); await settle();
     expect(screen.queryAllByTestId('face-meta2')).toHaveLength(0); // không còn hàng thứ hai
     expect(screen.queryAllByTestId('face-license')).toHaveLength(0); // giấy phép không còn trên thẻ
     expect(screen.getAllByTestId('face-variable')).toHaveLength(1);
     act(() => useCardFields.getState().set(['variable'])); await settle();
     expect(screen.queryAllByTestId('face-format')).toHaveLength(0);
-    expect(screen.queryAllByTestId('vi-mark')).toHaveLength(0); // bỏ chọn Ngôn ngữ thì mất huy hiệu
   });
 });

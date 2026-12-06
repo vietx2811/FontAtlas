@@ -15,17 +15,17 @@ describe('card fields store', () => {
     expect(JSON.parse(serializeCardFields(['variable', 'format']))).toEqual({ v: 1, fields: ['format', 'variable'] });
   });
   it('pref cũ có khoá "license" được bỏ khoá đó khi đọc (giấy phép không còn trên thẻ)', () => {
-    expect(parseCardFields('{"v":1,"fields":["format","license","variable"]}')).toEqual(['format', 'variable']);
+    expect(parseCardFields('{"v":1,"fields":["format","license","lang","variable"]}')).toEqual(['format', 'variable']); // license và lang của bản cũ bị bỏ
   });
   it('hydrates from the setting and writes changes back debounced', async () => {
     const api = createMockApi();
-    await api.setSetting(CARD_FIELDS_KEY, serializeCardFields(['format', 'variable']));
+    await api.setSetting(CARD_FIELDS_KEY, serializeCardFields(['format']));
     const set = vi.spyOn(api, 'setSetting');
     const stop = await hydrateCardFields(api);
-    expect(useCardFields.getState().fields).toEqual(['format', 'variable']);
-    useCardFields.getState().toggle('lang');
+    expect(useCardFields.getState().fields).toEqual(['format']);
+    useCardFields.getState().toggle('variable');
     await settle(600);
-    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'lang', 'variable']));
+    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'variable']));
     stop();
   });
   it('flushes a pending change when stopped (unmount) and on pagehide, and retries after a failed write', async () => {
@@ -34,12 +34,12 @@ describe('card fields store', () => {
     const stop = await hydrateCardFields(api);
     useCardFields.getState().toggle('variable');
     stop(); // trong 400 ms: không được mất
-    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'lang', 'variable']));
+    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'variable']));
     set.mockClear();
     const stop2 = await hydrateCardFields(api);
     useCardFields.getState().toggle('format');
     window.dispatchEvent(new Event('pagehide'));
-    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['lang', 'variable']));
+    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['variable']));
     stop2();
     set.mockClear();
     set.mockRejectedValueOnce(new Error('db locked'));
@@ -61,12 +61,13 @@ describe('ViewOptions', () => {
     fireEvent.click(btn);
     expect(btn.getAttribute('aria-expanded')).toBe('true');
     const box = (k: string) => document.querySelector<HTMLInputElement>(`[data-field=${k}] input`)!;
-    expect(box('format').checked).toBe(true); expect(box('lang').checked).toBe(true);
+    expect(box('format').checked).toBe(true);
+    expect(document.querySelector('[data-field=lang]')).toBeNull(); // ô Ngôn ngữ đã bỏ: cảnh báo thiếu ký tự luôn hiện
     expect(box('variable').checked).toBe(false);
     expect(document.querySelector('[data-field=license]')).toBeNull(); // ô Giấy phép đã bỏ
     expect(screen.getByTestId('view-reset').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(box('variable'));
-    expect(useCardFields.getState().fields).toEqual(['format', 'lang', 'variable']);
+    expect(useCardFields.getState().fields).toEqual(['format', 'variable']);
     expect(screen.getByTestId('view-reset').getAttribute('aria-disabled')).toBe('false');
     fireEvent.click(screen.getByTestId('view-reset'));
     expect(useCardFields.getState().fields).toEqual([...DEFAULT_CARD_FIELDS]);

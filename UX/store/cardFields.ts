@@ -2,13 +2,13 @@ import { create } from 'zustand';
 import type { Api } from '../api';
 
 /** Thông tin hiện trên thẻ font (spec library-view-options A3). Lát L4: các trường đã có dữ liệu trong `FaceRow`. */
-export const CARD_FIELD_ORDER = ['format', 'lang', 'variable'] as const;
+export const CARD_FIELD_ORDER = ['format', 'variable'] as const;
 export type CardField = (typeof CARD_FIELD_ORDER)[number];
-export const DEFAULT_CARD_FIELDS: readonly CardField[] = ['format', 'lang'];
+export const DEFAULT_CARD_FIELDS: readonly CardField[] = ['format'];
 export const CARD_FIELDS_KEY = 'ui.card_fields';
 const PERSIST_MS = 400;
 const known = (x: unknown): x is CardField => typeof x === 'string' && (CARD_FIELD_ORDER as readonly string[]).includes(x);
-/** Chuẩn hoá theo thứ tự cố định, bỏ khoá lạ và trùng (cả 'license' của bản cũ: giấy phép chỉ còn ở panel chi tiết). */
+/** Chuẩn hoá theo thứ tự cố định, bỏ khoá lạ và trùng (cả 'license' và 'lang' của bản cũ: giấy phép chỉ còn ở panel chi tiết; cảnh báo thiếu ký tự luôn hiện). */
 const normalize = (xs: readonly unknown[]): CardField[] => CARD_FIELD_ORDER.filter(k => xs.includes(k));
 
 /** Dữ liệu hỏng, phiên bản lạ hoặc thiếu → mặc định (không báo lỗi). */

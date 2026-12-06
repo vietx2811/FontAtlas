@@ -2,7 +2,6 @@
 export const VIEW_I18N = {
   'view.title': 'Hiển thị', 'view.open': 'Mở Hiển thị', 'view.tip': 'Chọn thông tin hiện trên thẻ font', 'view.info': 'Thông tin trên thẻ', 'view.reset': 'Đặt lại',
   'view.field.format': 'Định dạng file', 'view.field.format.gloss': 'Đuôi file của font: TTF, OTF, TTC, WOFF, WOFF2…',
-  'view.field.lang': 'Ngôn ngữ', 'view.field.lang.gloss': 'Huy hiệu độ phủ của font với ngôn ngữ đang xem (tiếng Việt mặc định).',
   'view.field.variable': 'Variable', 'view.field.variable.gloss': 'Variable font: một file chứa nhiều độ đậm, độ rộng… chạy liên tục theo trục.',
   'view.var.tip': 'Variable font: có trục biến thiên',
   'clash.vf.tip': 'Tên bản Variable font (VF) này trùng tên PostScript với một bản static trong thư viện. Bật cả hai thì app thiết kế thấy hai mục giống nhau và hay chọn nhầm bản VF. Font Atlas chỉ thêm "VF" vào tên hiển thị trong app, không sửa file.',

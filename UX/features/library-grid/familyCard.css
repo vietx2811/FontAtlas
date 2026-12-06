@@ -60,3 +60,6 @@
 .fa-fam-slot > .fa-fam { margin: 0; width: 100%; }
 .fa-fam-slot[data-selected] .fa-fam { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .fa-fam-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* Ký tự mẫu mà font không có: xám nhạt (rơi về font dự phòng) */
+.fa-miss { color: var(--muted); opacity: .5; }

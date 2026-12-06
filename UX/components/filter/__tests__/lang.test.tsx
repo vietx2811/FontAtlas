@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useUiStore } from '../../../store/ui';
-import { LangBadge } from '../../../features/library-grid/LangBadge';
+import { LangMissingNote } from '../../../features/library-grid/LangBadge';
 import { LangPicker, langRank } from '../LangPicker';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -65,25 +65,18 @@ describe('language chips', () => {
   });
 });
 
-describe('LangBadge', () => {
-  const mk = (state: 'full' | 'near' | 'partial' | 'low' | 'unknown', have = 120, code = 'vie') => <LangBadge badge={{ code, bcp47: code === 'vie' ? 'vi' : 'fr', state, have, total: 134 }} />;
-  it.each(['full', 'near', 'partial', 'low'] as const)('%s renders a ring and no digits', state => {
-    render(mk(state)); const m = screen.getByTestId('vi-mark');
-    expect(m.dataset.state).toBe(state); expect(m.textContent).toBe('VI'); expect(m.querySelector('svg')).not.toBeNull();
+describe('LangMissingNote', () => {
+  const mk = (state: 'full' | 'near' | 'partial' | 'low' | 'below' | 'unknown', have = 120, code = 'vie') => <LangMissingNote badge={{ code, bcp47: code === 'vie' ? 'vi' : 'fr', state, have, total: 134 }} />;
+  it('full and unknown show nothing (font đủ ký tự thì thẻ không hiện gì)', () => {
+    expect(render(mk('full', 134)).container.firstChild).toBeNull();
+    expect(render(mk('unknown')).container.firstChild).toBeNull();
   });
-  it('the four states differ in shape, not only colour', () => {
-    const shape = (s: 'full' | 'near' | 'partial' | 'low') => { const { container, unmount } = render(mk(s, s === 'near' ? 125 : 60)); const r = container.querySelector('svg')!.innerHTML.replace(/stroke-dasharray="[^"]*"/, 'D'); unmount(); return r; };
-    expect(new Set([shape('full'), shape('near'), shape('low')]).size).toBe(3);
-    const arcs = (s: 'near' | 'partial') => { const { container, unmount } = render(mk(s, s === 'near' ? 125 : 60)); const d = container.querySelector('.arc')!.getAttribute('stroke-dasharray'); unmount(); return d; };
-    expect(arcs('near')).not.toBe(arcs('partial'));
+  it.each(['near', 'partial', 'low', 'below'] as const)('%s shows the red ! note, no ring', state => {
+    render(mk(state)); const m = screen.getByTestId('lang-note');
+    expect(m.textContent).toBe('!'); expect(m.getAttribute('data-kind')).toBe('warn'); expect(screen.queryByTestId('vi-mark')).toBeNull();
   });
-  it('unknown shows nothing', () => { const { container } = render(mk('unknown')); expect(container.firstChild).toBeNull(); });
-  it('only partial and low carry the warning flag', () => {
-    const { unmount } = render(mk('partial')); expect(screen.getByTestId('vi-mark').dataset.warn).toBe('true'); unmount();
-    render(mk('near')); expect(screen.getByTestId('vi-mark').dataset.warn).toBeUndefined();
-  });
-  it('shows the language code in capitals', () => {
-    render(mk('full', 134, 'fra')); expect(screen.getByTestId('vi-mark').querySelector('.fa-vi-code')?.textContent).toBe('FR');
+  it('the tooltip says how many characters of which language are missing', () => {
+    render(mk('partial', 120)); expect(screen.getByTestId('lang-note').getAttribute('aria-label')).toBe('Thiếu 14 ký tự Tiếng Việt');
   });
 });
 

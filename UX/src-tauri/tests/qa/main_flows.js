@@ -275,11 +275,12 @@
         document.documentElement.dataset.theme = 'dark'; await settle(250);
         await snap('lang-picker-dark');
         if (th2) document.documentElement.dataset.theme = th2; else delete document.documentElement.dataset.theme;
-        await closePop(); await wait(() => total() > 0 && document.querySelectorAll('[role=gridcell] [data-testid=vi-mark]').length > 0, 10000);
-        const marks = [...document.querySelectorAll('[role=gridcell] [data-testid=vi-mark]')];
+        await closePop(); await wait(() => total() > 0 && document.querySelectorAll('[role=gridcell] .fa-fam').length > 0, 10000);
+        // Lọc Tiếng Việt: mọi thẻ còn lại đủ ký tự → không thẻ nào có dấu "!" thiếu ký tự.
+        const marks = [...document.querySelectorAll('[role=gridcell] [data-testid=lang-note]')];
         const after = total();
-        const bad = marks.filter(m => !(m.dataset.lang === 'vie' && m.dataset.state === 'full')).map(m => m.dataset.state);
-        await log('lang-filter-narrows-and-badges', !!row && /(đủ|full)$/.test(labelFull) && after > 0 && after <= totalBefore && marks.length > 0 && bad.length === 0, { totalBefore, after, label: labelFull, marks: marks.length, bad });
+        const bad = marks.map(m => m.textContent);
+        await log('lang-filter-narrows-and-badges', !!row && /(đủ|full)$/.test(labelFull) && after > 0 && after <= totalBefore && bad.length === 0, { totalBefore, after, label: labelFull, marks: marks.length, bad });
         await clearChips();
         // Số đếm cập nhật bất đồng bộ sau khi bỏ lọc: đợi tới khi về đúng giá trị (tối đa 8 giây) thay vì đọc ngay sau một lần sleep cố định.
         const langCleared = await wait(() => !document.querySelector('[data-testid=filter-bar]') && total() === totalBefore, 8000);
@@ -368,7 +369,7 @@
     const ownMarked = names().filter(n => n.dataset.ownFont).length;
     await log('card-names-ui-font', names().length >= 3 && nameFams.length === 1 && ownMarked === 0, { names: names().length, families: nameFams.slice(0, 3), ownMarked });
     // Tooltip: rê chuột vào chấm tiếng Việt của thẻ đầu, rồi vào nút Cài đặt
-    const vi0 = cells()[0].querySelector('[data-testid=vi-mark]');
+    const vi0 = cells()[0].querySelector('.fa-star');
     hover(vi0);
     // Tất định: tooltip phải là của ĐÚNG phần tử (aria-describedby trỏ tới nó), và phải đóng hẳn trước khi sang phần tử kế; không dùng sleep cố định.
     const tipFor = el => () => { const x = tip(); return x && el.getAttribute('aria-describedby')?.split(' ').includes(x.id) ? x : null; };
