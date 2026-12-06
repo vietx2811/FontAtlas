@@ -5,7 +5,6 @@ import type { FaceDetailDto, FaceRowDto } from '../../bindings';
 import { t, getLocale, tn, formatNumber } from '../../i18n';
 import { deltaOf, deltaText } from '../compare/compareMath';
 import { numberText, unitText } from '../detail/tabs/measurements';
-import { LicenseMark } from '../ui/LicenseMark';
 import { NoteMark } from '../ui/noteMark';
 import { TermTip, termKey, termName } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
@@ -71,7 +70,6 @@ function Card({ title, row, face, tone, baseGlyphs }: { title: string; row: Face
       {row ? <>
         <div className="fa-dstrip-name">{about ? <Tooltip label={about}><span data-testid="strip-name">{nameOf(row)}</span></Tooltip> : nameOf(row)}<ClashNote faceId={row.faceId} inline face={{ hashHex: row.hashHex, faceIndex: row.faceIndex }} />{vi && <ViRing missing={vi.missing} total={vi.total} supports={vi.supports} />}</div>
         <div className="fa-dstrip-meta">
-          {face && <LicenseMark license={face.license} testId={`strip-license-${tone}`} />}
           {vi && <ViRing missing={vi.missing} total={vi.total} supports={vi.supports} />}
           {glyphs !== null && (
             <TermTip term="glyph"><span data-testid="strip-glyphs">{nf(glyphs)} {t('strip.glyphsRow')}{dg !== null && dg !== 0 && <b className={`fa-dstrip-dg ${dg > 0 ? 'up' : 'down'}`} data-testid="strip-glyphs-dg"> Δ {dg > 0 ? '+' : '−'}{nf(Math.abs(dg))}</b>}</span></TermTip>

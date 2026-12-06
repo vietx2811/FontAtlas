@@ -1,7 +1,7 @@
 import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
 import { memo, useEffect, useRef, useState } from 'react';
 import './libraryGrid.css';
-import { CardTagChips, faceTags } from './cardParts';
+import { CardTagChips, faceTags, licenseLabel } from './cardParts';
 import type { FaceTagSource } from './faceTags';
 import type { FontFaceLoader } from './fontFaceLoader';
 import { PreviewHttpError, type PreviewBlobs } from './previewBlobs';
@@ -224,7 +224,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
               <LibMark state={row.libraryState} pinned={active || !!favorite} />
             </span>
           </div>
-          <div className="fa-fam-style" data-testid="face-style">{row.subfamily}</div>
+          <div className="fa-fam-style" data-testid="face-style">{fields.includes('style') ? row.subfamily : null}</div>
         </div>
         <Tooltip label={favorite ? t('cell.unfavTip') : t('cell.favTip')}>
           <button type="button" className="fa-star" aria-label={t('cell.favTip')} aria-pressed={!!favorite}
@@ -247,11 +247,12 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
           )}
         </div>
         <div className="fa-fam-foot">
-          <CardTagChips tags={chips} />
+          <CardTagChips tags={fields.includes('tags') ? chips : []} />
           <span className="fa-fam-right">
             {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
+            {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
             {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-            <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />
+            {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
           </span>
         </div>
@@ -315,8 +316,9 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
         <Tooltip label={name} onlyIfTruncated>
           <span className="fa-name" data-testid="face-name">{name}</span>
         </Tooltip>
+        {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
         {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-        <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />
+        {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
         {extras}
         <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
       </div>

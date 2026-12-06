@@ -4,7 +4,6 @@ import { t, formatNumber } from '../../i18n';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
 import { Icon } from '../sidebar/icons';
-import { LicenseMark } from '../ui/LicenseMark';
 import { NoteMark } from '../ui/noteMark';
 import { TermTip } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
@@ -34,7 +33,6 @@ export function SpecDock({ api, inUse, trial, open: full, onOpen, canPlace, onPl
           {face?.vi && <ViRing missing={face.vi.missing} total={face.vi.total} supports={face.vi.supports} />}
           {face?.glyphs != null && <TermTip term="glyph"><span className="fa-dock-n"><Icon name="grid" size={13} />{formatNumber(face.glyphs)}</span></TermTip>}
           {axes > 0 && <TermTip term="variable_font"><span className="fa-dock-n"><Icon name="filter" size={13} />{formatNumber(axes)}</span></TermTip>}
-          {face && <LicenseMark license={face.license} testId="dock-license" />}
           {face?.vi?.stackedMarksOverflow && <NoteMark inline kind="warn" text={t('compare.viWarn')} />}
         </> : <span className="fa-dock-empty">{t('strip.tryHint')}</span>}
         <Tooltip label={t('desk.place')} shortcut="↵"><button type="button" className="fa-desk-place" data-testid="desk-place" aria-label={t('desk.place')} aria-disabled={!canPlace} onClick={() => { if (canPlace) onPlace(); }}><Icon name="check" size={15} /></button></Tooltip>

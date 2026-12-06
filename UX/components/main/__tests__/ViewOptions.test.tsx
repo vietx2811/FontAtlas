@@ -9,13 +9,14 @@ const settle = async (ms = 0) => { await act(async () => { await new Promise(r =
 describe('card fields store', () => {
   beforeEach(() => { useCardFields.getState().reset(); });
   it('parses valid JSON in fixed order, drops unknown keys, and falls back to the default on garbage', () => {
-    expect(parseCardFields('{"v":1,"fields":["variable","format","zzz","format"]}')).toEqual(['format', 'variable']);
-    for (const bad of [null, '', 'not json', '{"v":2,"fields":["format"]}', '{"v":1}', '{"v":1,"fields":"format"}']) expect(parseCardFields(bad as string | null)).toEqual([...DEFAULT_CARD_FIELDS]);
-    expect(parseCardFields('{"v":1,"fields":[]}')).toEqual([]); // người dùng tắt hết là hợp lệ
-    expect(JSON.parse(serializeCardFields(['variable', 'format']))).toEqual({ v: 1, fields: ['format', 'variable'] });
+    expect(parseCardFields('{"v":2,"fields":["variable","format","zzz","format","tags"]}')).toEqual(['tags', 'format', 'variable']);
+    for (const bad of [null, '', 'not json', '{"v":3,"fields":["format"]}', '{"v":2}', '{"v":2,"fields":"format"}']) expect(parseCardFields(bad as string | null)).toEqual([...DEFAULT_CARD_FIELDS]);
+    expect(parseCardFields('{"v":2,"fields":[]}')).toEqual([]); // người dùng tắt hết là hợp lệ
+    expect(JSON.parse(serializeCardFields(['variable', 'format']))).toEqual({ v: 2, fields: ['format', 'variable'] });
   });
-  it('pref cũ có khoá "license" được bỏ khoá đó khi đọc (giấy phép không còn trên thẻ)', () => {
-    expect(parseCardFields('{"v":1,"fields":["format","license","lang","variable"]}')).toEqual(['format', 'variable']); // license và lang của bản cũ bị bỏ
+  it('pref v1 được nâng lên: dòng kiểu, tag, cảnh báo thiếu ký tự (trước đây luôn hiện) giữ bật; khoá "lang" cũ bị bỏ; "license" cũ giữ', () => {
+    expect(parseCardFields('{"v":1,"fields":["format","license","lang","variable"]}')).toEqual(['style', 'tags', 'format', 'langMissing', 'variable', 'license']);
+    expect(parseCardFields('{"v":1,"fields":[]}')).toEqual(['style', 'tags', 'langMissing']);
   });
   it('hydrates from the setting and writes changes back debounced', async () => {
     const api = createMockApi();
@@ -34,12 +35,12 @@ describe('card fields store', () => {
     const stop = await hydrateCardFields(api);
     useCardFields.getState().toggle('variable');
     stop(); // trong 400 ms: không được mất
-    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['format', 'variable']));
+    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields([...DEFAULT_CARD_FIELDS, 'variable']));
     set.mockClear();
     const stop2 = await hydrateCardFields(api);
     useCardFields.getState().toggle('format');
     window.dispatchEvent(new Event('pagehide'));
-    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(['variable']));
+    expect(set).toHaveBeenCalledWith(CARD_FIELDS_KEY, serializeCardFields(DEFAULT_CARD_FIELDS.filter(k => k !== 'format').concat('variable')));
     stop2();
     set.mockClear();
     set.mockRejectedValueOnce(new Error('db locked'));
@@ -61,13 +62,12 @@ describe('ViewOptions', () => {
     fireEvent.click(btn);
     expect(btn.getAttribute('aria-expanded')).toBe('true');
     const box = (k: string) => document.querySelector<HTMLInputElement>(`[data-field=${k}] input`)!;
-    expect(box('format').checked).toBe(true);
-    expect(document.querySelector('[data-field=lang]')).toBeNull(); // ô Ngôn ngữ đã bỏ: cảnh báo thiếu ký tự luôn hiện
-    expect(box('variable').checked).toBe(false);
-    expect(document.querySelector('[data-field=license]')).toBeNull(); // ô Giấy phép đã bỏ
+    for (const k of ['style', 'tags', 'format', 'langMissing']) expect(box(k).checked).toBe(true);
+    for (const k of ['variable', 'license']) expect(box(k).checked).toBe(false); // giấy phép dạng chữ mặc định tắt
+    expect([...document.querySelectorAll('[data-field] input')].length).toBe(7); // 6 ô thẻ + gộp theo họ
     expect(screen.getByTestId('view-reset').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(box('variable'));
-    expect(useCardFields.getState().fields).toEqual(['format', 'variable']);
+    expect(useCardFields.getState().fields).toEqual([...DEFAULT_CARD_FIELDS, 'variable']);
     expect(screen.getByTestId('view-reset').getAttribute('aria-disabled')).toBe('false');
     fireEvent.click(screen.getByTestId('view-reset'));
     expect(useCardFields.getState().fields).toEqual([...DEFAULT_CARD_FIELDS]);

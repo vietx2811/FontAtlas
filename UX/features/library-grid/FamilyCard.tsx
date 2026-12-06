@@ -9,7 +9,7 @@ import type { PreviewFont, PreviewSource } from './familyPreview';
 import { useCardFields } from '../../store/cardFields';
 import './libraryGrid.css';
 import './familyCard.css';
-import { CardTagChips, cardTags, FAMILY_TAGS_SHOWN, type CardTag } from './cardParts';
+import { CardTagChips, cardTags, FAMILY_TAGS_SHOWN, licenseLabel, type CardTag } from './cardParts';
 import { GreyMissing } from './missingGlyphs';
 import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
 
@@ -125,7 +125,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
             </Tooltip>
           )}
         </div>
-        <div className="fa-fam-style" data-testid="family-style" aria-live="polite">{style?.name}</div>
+        <div className="fa-fam-style" data-testid="family-style" aria-live="polite">{fields.includes('style') ? style?.name : null}</div>
       </div>
       {onToggleFavorite && (
         <Tooltip label={t('fam.fav')}>
@@ -148,11 +148,12 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         </>
       )}
       <div className="fa-fam-foot">
-        <CardTagChips tags={tags} />
+        <CardTagChips tags={fields.includes('tags') ? tags : []} />
         <span className="fa-fam-right">
+          {fields.includes('license') && <Tooltip label={t('fam.license.tip', { license: card.license })}><span className="fa-fmt" data-testid="family-license" tabIndex={0}>{licenseLabel(card.license)}</span></Tooltip>}
           {fields.includes('variable') && card.axes.length > 0 && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="family-variable">VAR</span></Tooltip>}
           {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
-          {card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
+          {fields.includes('langMissing') && card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
           {source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
         </span>
       </div>

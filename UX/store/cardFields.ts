@@ -2,13 +2,15 @@ import { create } from 'zustand';
 import type { Api } from '../api';
 
 /** Thông tin hiện trên thẻ font (spec library-view-options A3). Lát L4: các trường đã có dữ liệu trong `FaceRow`. */
-export const CARD_FIELD_ORDER = ['format', 'variable'] as const;
+export const CARD_FIELD_ORDER = ['style', 'tags', 'format', 'langMissing', 'variable', 'license'] as const;
 export type CardField = (typeof CARD_FIELD_ORDER)[number];
-export const DEFAULT_CARD_FIELDS: readonly CardField[] = ['format'];
+export const DEFAULT_CARD_FIELDS: readonly CardField[] = ['style', 'tags', 'format', 'langMissing'];
+/** Bản v1 chỉ lưu format/variable; dòng kiểu, tag và cảnh báo thiếu ký tự khi đó luôn hiện → khi nâng lên v2 giữ chúng bật. */
+const V1_ALWAYS_ON: readonly CardField[] = ['style', 'tags', 'langMissing'];
 export const CARD_FIELDS_KEY = 'ui.card_fields';
 const PERSIST_MS = 400;
 const known = (x: unknown): x is CardField => typeof x === 'string' && (CARD_FIELD_ORDER as readonly string[]).includes(x);
-/** Chuẩn hoá theo thứ tự cố định, bỏ khoá lạ và trùng (cả 'license' và 'lang' của bản cũ: giấy phép chỉ còn ở panel chi tiết; cảnh báo thiếu ký tự luôn hiện). */
+/** Chuẩn hoá theo thứ tự cố định, bỏ khoá lạ và trùng (khoá 'lang' của bản cũ bị bỏ). */
 const normalize = (xs: readonly unknown[]): CardField[] => CARD_FIELD_ORDER.filter(k => xs.includes(k));
 
 /** Dữ liệu hỏng, phiên bản lạ hoặc thiếu → mặc định (không báo lỗi). */
@@ -16,11 +18,13 @@ export function parseCardFields(raw: string | null | undefined): CardField[] {
   if (!raw) return [...DEFAULT_CARD_FIELDS];
   try {
     const o = JSON.parse(raw) as { v?: unknown; fields?: unknown };
-    if (o?.v !== 1 || !Array.isArray(o.fields)) return [...DEFAULT_CARD_FIELDS];
+    if (!Array.isArray(o?.fields)) return [...DEFAULT_CARD_FIELDS];
+    if (o.v === 1) return normalize([...o.fields.filter(known), ...V1_ALWAYS_ON]);
+    if (o.v !== 2) return [...DEFAULT_CARD_FIELDS];
     return normalize(o.fields.filter(known));
   } catch { return [...DEFAULT_CARD_FIELDS]; }
 }
-export const serializeCardFields = (f: readonly CardField[]): string => JSON.stringify({ v: 1, fields: normalize(f) });
+export const serializeCardFields = (f: readonly CardField[]): string => JSON.stringify({ v: 2, fields: normalize(f) });
 
 type State = { fields: CardField[]; set(f: readonly CardField[]): void; toggle(k: CardField): void; reset(): void };
 export const useCardFields = create<State>()((set, get) => ({

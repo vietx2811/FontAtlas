@@ -23,6 +23,10 @@ export function faceTags(tags: ReadonlyArray<{ id: number; name: string }>, filt
   return tags.map(x => ({ label: x.name, hot: filtered.has(x.id) })).sort((a, b) => Number(b.hot) - Number(a.hot));
 }
 
+const LICENSE_KEY: Record<string, 'view.license.ofl' | 'view.license.apache' | 'view.license.other' | 'view.license.unknown'> = { ofl: 'view.license.ofl', apache: 'view.license.apache', other: 'view.license.other', unknown: 'view.license.unknown' };
+/** Nhãn giấy phép trung tính (chữ thường, không màu cảnh báo): OFL, Apache, Khác, Chưa rõ; lạ thì viết hoa nguyên văn. */
+export const licenseLabel = (raw: string): string => { const k = LICENSE_KEY[raw.toLowerCase()]; return k ? t(k) : raw.toUpperCase(); };
+
 const NO_TAGS: readonly CardTag[] = [];
 /** Ước lượng bề rộng chip (chữ 10px + padding + viền), trần theo CSS (max-width 96). */
 const chipWidth = (label: string): number => Math.min(96, 17 + label.length * 5.8);

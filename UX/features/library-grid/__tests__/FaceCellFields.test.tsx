@@ -30,4 +30,11 @@ describe('card fields on the font card', () => {
     act(() => useCardFields.getState().set(['variable'])); await settle();
     expect(screen.queryAllByTestId('face-format')).toHaveLength(0);
   });
+  it('license text is neutral and opt-in', async () => {
+    await mount();
+    expect(screen.queryAllByTestId('face-license')).toHaveLength(0);
+    act(() => useCardFields.getState().set(['license'])); await settle();
+    expect(screen.getAllByTestId('face-license').map(e => e.textContent)).toEqual(['OFL', 'Chưa rõ']);
+    expect(screen.getAllByTestId('face-license')[0].closest('[data-kind]')).toBeNull(); // không dấu cảnh báo
+  });
 });
