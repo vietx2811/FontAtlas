@@ -315,23 +315,100 @@ fn classify_dot(ratio: f64) -> Option<&'static str> {
     }
 }
 
-/// Hình đỉnh (`top`) hoặc đáy chữ hoa: bề rộng mực cách mép 0,5% cap ÷ thân của `H`. Chỉ phân hình dạng
-/// (`pointed` ≤ 0,6, `flat` ≥ 0,85, giữa = `low_confidence`); phần nhô qua cap/baseline tách riêng ở `apex_overshoot`.
+/// Hình đầu đỉnh (A, M: đỉnh; V, W: đáy): `flat` | `round` | `pointed` | `low_confidence`. `num` = bề rộng mực cách mép 0,5% cap ÷ thân H.
+/// Quy tắc theo `APEX_*` (chỉnh trên tập dev nhãn mắt, độ chính xác ưu tiên hơn độ phủ: vùng chưa chắc → `low_confidence`).
+/// Độ nhô qua cap/baseline KHÔNG ảnh hưởng (xem `apex_overshoot`).
 fn apex(ctx: &GlyphCtx, ch: char, top: bool) -> Out {
-    let (g, h) = (glyph(ctx, ch)?, glyph(ctx, 'H')?);
-    let cap = h.bbox.y1;
-    let stem = hline(&h, cap * 0.25).first().map(|r| r.1 - r.0).filter(|s| *s > 0.0 && cap > 0.0).ok_or("low_confidence")?;
-    let edge = if top { g.bbox.y1 - cap * 0.005 } else { g.bbox.y0 + cap * 0.005 };
-    let width = hline(&g, edge).iter().map(|r| r.1 - r.0).fold(0.0f64, f64::max);
-    let ratio = width / stem;
-    let code = if ratio <= 0.6 {
-        "pointed"
-    } else if ratio >= 0.85 {
-        "flat"
+    glyph(ctx, ch)?;
+    glyph(ctx, 'H')?;
+    let _ = top; // hướng suy ra từ chữ (A, M: đỉnh; V, W: đáy) trong `apex_features_in`
+    let f = apex_features_in(ctx, ch).ok_or("low_confidence")?;
+    let code = classify_apex(&f)?;
+    Ok((Some(code), Some(f.widths[1])))
+}
+
+/// Quyết định hình đỉnh từ đặc trưng (hàm thuần, có test riêng); `Err("low_confidence")` khi chưa chắc.
+fn classify_apex(f: &ApexFeatures) -> Result<&'static str, &'static str> {
+    let (tip, w05, w2) = (f.widths[0], f.widths[1], f.widths[3]);
+    if f.flat_extent >= APEX_FLAT_EXTENT {
+        Ok("flat")
+    } else if tip <= APEX_POINTED_TIP_MAX && f.depth_half.is_some_and(|d| d >= APEX_POINTED_DEPTH_MIN) {
+        Ok("pointed")
+    } else if f.flat_extent < APEX_ROUND_EXTENT_MAX && w2 / w05.max(0.05) >= APEX_ROUND_GROWTH_MIN {
+        Ok("round")
     } else {
-        return Err("low_confidence");
+        Err("low_confidence")
+    }
+}
+
+// Ngưỡng hình đỉnh — chỉnh CHỈ trên tập dev anatomy3 (112 họ, nhãn mắt phân xử 2026-12-06); tập kín chưa chạm.
+/// Dung sai thẳng của đường biên đỉnh (÷ cap).
+pub const APEX_FLAT_TOL: f64 = 0.001;
+/// Đoạn thẳng gần ngang ≥ ngưỡng này (÷ thân H) → `flat`.
+pub const APEX_FLAT_EXTENT: f64 = 0.55;
+/// `round`: không có đoạn thẳng đáng kể (< ngưỡng) và bề rộng tăng nhanh (w2%/w0,5% ≥ ngưỡng).
+pub const APEX_ROUND_EXTENT_MAX: f64 = 0.3;
+pub const APEX_ROUND_GROWTH_MIN: f64 = 1.3;
+/// `pointed` (chặt, sai pointed tệ hơn bỏ sót): mũi hẹp (w0,25% ≤ 0,3 thân) và phải xuống sâu ≥ 4% cap mới rộng nửa thân.
+pub const APEX_POINTED_TIP_MAX: f64 = 0.3;
+pub const APEX_POINTED_DEPTH_MIN: f64 = 0.04;
+
+/// Độ sâu (÷ cap) lấy bề rộng mực từ đỉnh/đáy chữ hoa để mô tả hình đầu đỉnh.
+pub const APEX_DEPTHS: [f64; 9] = [0.0025, 0.005, 0.01, 0.02, 0.03, 0.04, 0.06, 0.08, 0.12];
+
+/// Đặc trưng hình đầu đỉnh của chữ hoa `A`/`M` (đỉnh) hoặc `V`/`W` (đáy), mọi độ dài ÷ cap hoặc ÷ bề dày thân H.
+#[derive(Debug, Clone)]
+pub struct ApexFeatures {
+    /// Bề rộng mực ÷ thân ở `APEX_DEPTHS`.
+    pub widths: Vec<f64>,
+    /// Đoạn thẳng gần ngang dài nhất của đường biên đỉnh (độ lệch ≤ 0,1% cap, dốc ≤ 0,5), ÷ thân.
+    pub flat_extent: f64,
+    /// Độ sâu (÷ cap) từ đỉnh tới nơi bề rộng đạt 0,5 thân; `None` nếu không đạt trong 12% cap.
+    pub depth_half: Option<f64>,
+}
+
+pub fn apex_features(font: &FontRef, letter: char) -> Option<ApexFeatures> {
+    apex_features_in(&GlyphCtx::new(font.clone(), standard_location(font)), letter)
+}
+
+fn apex_features_in(ctx: &GlyphCtx, letter: char) -> Option<ApexFeatures> {
+    let top = matches!(letter, 'A' | 'M');
+    let (g, h) = (glyph(ctx, letter).ok()?, glyph(ctx, 'H').ok()?);
+    let cap = h.bbox.y1;
+    let stem = hline(&h, cap * 0.25).first().map(|r| r.1 - r.0).filter(|s| *s > 0.0 && cap > 0.0)?;
+    let at = |d: f64| if top { g.bbox.y1 - cap * d } else { g.bbox.y0 + cap * d };
+    let width = |d: f64| hline(&g, at(d)).iter().map(|r| r.1 - r.0).fold(0.0f64, f64::max) / stem;
+    let widths: Vec<f64> = APEX_DEPTHS.iter().map(|&d| width(d)).collect();
+    let depth_half = (0..=120).map(|i| i as f64 / 1000.0).find(|&d| width(d) >= 0.5);
+    // đường biên đỉnh của run đầu tiên ở 4% cap
+    let run = *hline(&g, at(0.04)).first()?;
+    let n = 96usize;
+    let depth_at = |x: f64| -> Option<f64> {
+        let v = vline(&g, x);
+        if top { v.iter().map(|r| r.1).fold(None, |m: Option<f64>, y| Some(m.map_or(y, |m| m.max(y)))).map(|y| (g.bbox.y1 - y) / cap) } else { v.iter().map(|r| r.0).fold(None, |m: Option<f64>, y| Some(m.map_or(y, |m| m.min(y)))).map(|y| (y - g.bbox.y0) / cap) }
     };
-    Ok((Some(code), Some(ratio)))
+    let xs: Vec<f64> = (0..n).map(|i| run.0 + (run.1 - run.0) * (i as f64 + 0.5) / n as f64).collect();
+    let us: Vec<Option<f64>> = xs.iter().map(|&x| depth_at(x)).collect();
+    let extent = |tol: f64| -> f64 {
+        let mut best = 0.0f64;
+        for i in 0..n {
+            let Some(ui) = us[i] else { continue };
+            for j in (i + 1..n).rev() {
+                let Some(uj) = us[j] else { continue };
+                let slope = (uj - ui) * cap / (xs[j] - xs[i]);
+                if slope.abs() > 0.5 || xs[j] - xs[i] <= best * stem {
+                    continue;
+                }
+                if (i..=j).all(|k| us[k].is_some_and(|u| (u - (ui + (uj - ui) * (xs[k] - xs[i]) / (xs[j] - xs[i]))).abs() <= tol)) {
+                    best = (xs[j] - xs[i]) / stem;
+                    break;
+                }
+            }
+        }
+        best
+    };
+    let best = extent(APEX_FLAT_TOL);
+    Some(ApexFeatures { widths, flat_extent: best, depth_half })
 }
 
 /// Độ nhô của đỉnh `A`/`M` qua cap-height, hoặc của đáy `V`/`W` qua đường chân, ÷ cap-height của `H`.
@@ -460,7 +537,30 @@ fn classify_figures(b: &[(f64, f64)]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_beta, HELDOUT, NOT_APPLICABLE, SHIPPED};
+    use super::{classify_apex, is_beta, ApexFeatures, HELDOUT, NOT_APPLICABLE, SHIPPED};
+    fn feat(widths: [f64; 4], flat_extent: f64, depth_half: Option<f64>) -> ApexFeatures {
+        let mut w = vec![0.0; 9];
+        w[..4].copy_from_slice(&widths);
+        ApexFeatures { widths: w, flat_extent, depth_half }
+    }
+
+    #[test]
+    fn apex_decision_follows_the_dev_tuned_thresholds() {
+        // phẳng: đoạn thẳng gần ngang dài ≥ 0,55 thân, dù mũi hẹp hay đỉnh nghiêng
+        assert_eq!(classify_apex(&feat([1.0, 1.0, 1.1, 1.2], 0.9, Some(0.0))), Ok("flat"));
+        assert_eq!(classify_apex(&feat([0.1, 0.2, 0.45, 0.9], 1.2, Some(0.011))), Ok("flat"));
+        // tròn: không có đoạn thẳng, bề rộng tăng nhanh (≥ 1,3× từ 0,5% đến 2%)
+        assert_eq!(classify_apex(&feat([0.28, 0.39, 0.55, 0.72], 0.17, Some(0.009))), Ok("round"));
+        // nhọn chặt: mũi hẹp và rộng nửa thân chỉ khi xuống ≥ 4% cap
+        assert_eq!(classify_apex(&feat([0.09, 0.12, 0.16, 0.22], 0.07, Some(0.056))), Ok("pointed"));
+        // mũi hẹp nhưng nửa thân đạt ở 2% cap → không chắc là nhọn (và không có đoạn thẳng)
+        assert_ne!(classify_apex(&feat([0.2, 0.3, 0.4, 0.5], 0.2, Some(0.02))), Ok("pointed"));
+        // vùng giữa: đoạn thẳng 0,3–0,55 thân → low_confidence; không bao giờ trả "overshoot"
+        assert_eq!(classify_apex(&feat([0.4, 0.45, 0.5, 0.55], 0.4, Some(0.002))), Err("low_confidence"));
+        // không bao giờ đạt nửa thân trong 12% cap (độ sâu None) thì không thể là pointed
+        assert_ne!(classify_apex(&feat([0.02, 0.03, 0.05, 0.08], 0.05, None)), Ok("pointed"));
+    }
+
     #[test]
     fn heldout_table_covers_every_shipped_code_and_marks_beta_values() {
         for (id, codes) in SHIPPED {

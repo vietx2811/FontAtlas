@@ -104,6 +104,34 @@ fn apex_sheet(dir: &Path, list: &Path, out: &Path, salt: &str) -> Result<(), Box
     Ok(())
 }
 
+/// Hồ sơ bề rộng đỉnh để chỉnh ngưỡng: file,letter,w0..w8 (÷ thân H). `list`: mỗi dòng một tên file.
+fn apex_profile(dir: &Path, list: &Path) -> Result<(), Box<dyn Error>> {
+    let mut w = csv::Writer::from_writer(std::io::stdout());
+    let mut head = vec!["file".to_string(), "letter".to_string()];
+    head.extend(fontatlas_core::anatomy2::APEX_DEPTHS.iter().map(|d| format!("w{}", (d * 10000.0).round())));
+    head.extend(["flat_ext", "depth_half"].map(String::from));
+    w.write_record(&head)?;
+    for name in std::fs::read_to_string(list)?.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let Ok(file) = FontFile::open(&dir.join(name)) else { continue };
+        let Ok(faces) = file.faces() else { continue };
+        let Some(face) = faces.first() else { continue };
+        for l in ['A', 'M', 'V', 'W'] {
+            let mut rec = vec![name.to_string(), l.to_string()];
+            match fontatlas_core::anatomy2::apex_features(face.font(), l) {
+                Some(f) => {
+                    rec.extend(f.widths.iter().map(|x| format!("{x:.4}")));
+                    rec.push(format!("{:.4}", f.flat_extent));
+                    rec.push(f.depth_half.map(|d| format!("{d:.4}")).unwrap_or_default());
+                }
+                None => rec.extend(std::iter::repeat_n(String::new(), head.len() - 2)),
+            }
+            w.write_record(&rec)?;
+        }
+    }
+    w.flush()?;
+    Ok(())
+}
+
 fn report(pred: &Path, labels: &Path) -> Result<(), Box<dyn Error>> {
     let mut predicted: HashMap<(String, String, String), Option<String>> = HashMap::new();
     for r in csv::Reader::from_path(pred)?.records() {
@@ -139,7 +167,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     match (a.first().and_then(|x| x.to_str()), a.get(1), a.get(2)) {
         (Some("export"), Some(dir), Some(out)) => export(dir, out, a.get(3).and_then(|x| x.to_str()).unwrap_or("")),
         (Some("score"), Some(p), Some(l)) => report(p, l),
+        (Some("apex-profile"), Some(dir), Some(list)) => apex_profile(dir, list),
         (Some("apex-sheet"), Some(dir), Some(list)) if a.len() >= 4 => apex_sheet(dir, list, &a[3], a.get(4).and_then(|x| x.to_str()).unwrap_or("")),
-        _ => Err("dùng: traits_gold export <fonts> <out> [salt] | score <predictions.csv> <labels.csv> | apex-sheet <fonts> <list.txt> <out> [salt]".into()),
+        _ => Err("dùng: traits_gold export <fonts> <out> [salt] | score <predictions.csv> <labels.csv> | apex-sheet <fonts> <list.txt> <out> [salt] | apex-profile <fonts> <list.txt>".into()),
     }
 }
