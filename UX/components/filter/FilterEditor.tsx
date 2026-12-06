@@ -13,6 +13,7 @@ import { LICENSE_OPTIONS, VI_OPTIONS, forcedFacets } from '../main/filterOptions
 import { Tooltip } from '../ui/Tooltip';
 import { roundedValue } from '../detail/tabs/measurements';
 import { AxisRow } from './AxisRow';
+import { AnatomyEditor } from './AnatomyEditor';
 import { Histogram } from './Histogram';
 import { LangPicker } from './LangPicker';
 import { WEIGHT_TICKS, WIDTH_TICKS, weightName, widthName } from './classNames';
@@ -39,9 +40,12 @@ function useQuery() {
   return useMemo(() => toMetadataQuery(ui), [ui.view, ui.query, ui.viOnly, ui.filters]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+function AnatomyHost({ api }: { api: Api }): React.JSX.Element { return <AnatomyEditor api={api} query={useQuery()} />; }
+
 export function FilterEditor({ api, type }: { api: Api; type: string }): React.JSX.Element {
   if (type === 'class') return <ClassEditor api={api} />;
   if (type === 'lang') return <LangEditor api={api} />;
+  if (type === 'anatomy') return <AnatomyHost api={api} />;
   if (isAxisType(type)) return <AxisEditor api={api} axis={type} />;
   return <ListEditor type={type} />;
 }

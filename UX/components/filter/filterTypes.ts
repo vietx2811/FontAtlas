@@ -7,7 +7,7 @@ import { termName } from '../ui/terms';
 import { AXIS_GROUPS } from './axisGroups';
 
 /** Thứ tự trong menu "+ Filter" (trên vạch ngăn); trục đo nằm trong menu con theo AXIS_GROUPS. */
-export const BASE_TYPES = ['class', 'style', 'vi', 'lang', 'library', 'license'] as const;
+export const BASE_TYPES = ['class', 'style', 'anatomy', 'vi', 'lang', 'library', 'license'] as const;
 export const isAxisType = (id: string): boolean => AXIS_GROUPS.some(g => g.axes.includes(id));
 
 export function typeLabel(id: string): string {
@@ -30,6 +30,7 @@ export const typeTerm = (id: string): string => (id === 'vi' ? 'vi_marks' : id);
 export function typeOfChip(id: string): string {
   const head = id.split(':')[0];
   if (head === 'class' || head === 'subclass') return 'class';
+  if (head === 'anatomy') return 'anatomy';
   if (id === 'variable' || id === 'italic') return 'style';
   if (id === 'vi') return 'vi';
   if (head === 'lang') return 'lang';
