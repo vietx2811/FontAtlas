@@ -143,6 +143,8 @@ export type { FileInfoDto } from './FileInfoDto';
 export type { FileLocationDto } from './FileLocationDto';
 export type { FileOutcomeDto } from './FileOutcomeDto';
 export type { FileResultDto } from './FileResultDto';
+export type { FilterFacetValueDto } from './FilterFacetValueDto';
+export type { FilterFacetsDto } from './FilterFacetsDto';
 export type { FitDto } from './FitDto';
 export type { FontManagerDto } from './FontManagerDto';
 export type { GfAutoFetchedDto } from './GfAutoFetchedDto';

@@ -80,6 +80,7 @@ export function toFaceQueryDto(q: FaceQuery): FaceQueryDto {
     groupByFamily: q.groupByFamily ?? false,
     anatomy: q.anatomy ?? [],
     anatomyGroup: q.anatomyGroup ?? 'face',
+    otFeatures: q.otFeatures ?? [], otMode: q.otMode ?? 'all', color: q.color ?? null, formats: q.formats ?? [], styleCount: q.styleCount ?? null,
   };
 }
 const similarOpts = (o: SimilarQuery = {}) => ({

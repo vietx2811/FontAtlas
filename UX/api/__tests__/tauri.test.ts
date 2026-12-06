@@ -32,6 +32,7 @@ describe('query_faces', () => {
       includeMissing: false, sort: 'auto', descending: false, offset: 0, limit: 100, axisFilters: [], hard: [], rawAxisRanges: [], faceKeys: null, classes: [], subclasses: [], traits: [], includeSecondary: false, confidentOnly: false, minConfidence: null,
       langs: [], langMode: 'all', badgeLang: null,
       weightClass: null, widthClass: null, varAxisMatch: { wght: true, wdth: true }, groupByFamily: false, anatomy: [], anatomyGroup: 'face',
+      otFeatures: [], otMode: 'all', color: null, formats: [], styleCount: null,
     });
   });
 
