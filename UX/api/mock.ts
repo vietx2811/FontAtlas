@@ -497,7 +497,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       return ['apex_a', 'apex_m', 'apex_v', 'apex_w'].map(traitId => {
         const counts = new Map<string, number>(CODES.map(c => [c, 0]));
         let unknown = 0;
-        for (const r of items) { const h = hash(`${traitId}:${r.family}`) % 10; if (h === 9) { unknown++; continue; } const code = h < 6 ? 'flat' : h < 8 ? 'round' : 'pointed'; counts.set(code, (counts.get(code) ?? 0) + 1); }
+        for (const r of items) { const h = hash(`${traitId}:${r.family}`) % 11; if (h === 10) { unknown++; continue; } const code = h < 6 ? 'flat' : h < 8 ? 'round' : 'pointed'; counts.set(code, (counts.get(code) ?? 0) + 1); }
         return { traitId, unknown, values: CODES.map(code => ({ code, count: counts.get(code) ?? 0, beta: !(traitId === 'apex_m' && code === 'flat') })) };
       });
     },
