@@ -84,4 +84,24 @@ groupByFamily: boolean, anatomy: Array<AnatomyFilterDto>,
 /**
  * `family`: bộ lọc `anatomy` khớp khi family có ≥ 1 kiểu khớp (lấy cả family); `anatomyFacets` đếm family thay vì kiểu.
  */
-anatomyGroup: AnatomyGroupDto, };
+anatomyGroup: AnatomyGroupDto, 
+/**
+ * Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
+ */
+otFeatures: Array<string>, 
+/**
+ * `all` (mặc định): có đủ mọi thẻ trong `otFeatures`; `any`: có ít nhất một.
+ */
+otMode: LangModeDto, 
+/**
+ * `true` = font màu (COLR, SVG, sbix hoặc CBDT); `false` = không phải font màu; `null` = không lọc.
+ */
+color: boolean | null, 
+/**
+ * Định dạng file (OR): ttf | otf | ttc | otc | woff | woff2 (suy từ container + outline; `dfont` hiện không khớp gì).
+ */
+formats: Array<string>, 
+/**
+ * Số kiểu của family (khoảng đóng [min, max]; face còn hiện diện): `FaceQuery` lọc theo family của face. Bucket 1, 2–4, 5–8… do UI.
+ */
+styleCount: [number, number] | null, };
