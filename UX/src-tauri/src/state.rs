@@ -153,6 +153,8 @@ pub struct AppState {
     pub model: ModelRuntime,
     pub embed: EmbedSupervisor,
     pub langs: crate::services::langs::LangSupervisor,
+    /// App có đang được dùng không (việc nền nặng chờ).
+    pub activity: crate::services::activity::Activity,
     pub preview: OnceLock<Arc<crate::services::preview::Service>>,
     /// Máy chủ broker localhost (None khi chưa mở hoặc đã tắt).
     pub broker: Mutex<Option<fontatlas_broker::Server>>,
@@ -206,6 +208,7 @@ impl AppState {
             model: ModelRuntime::default(),
             embed: EmbedSupervisor::default(),
             langs: Default::default(),
+            activity: Default::default(),
             preview: OnceLock::new(),
             broker: Mutex::new(None),
             fontreq: Mutex::new(None),

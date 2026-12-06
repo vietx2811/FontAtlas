@@ -35,7 +35,7 @@ fn settle(st: &Arc<AppState>) {
     let t = Instant::now();
     loop {
         let l = langs::language_list(st, &FaceQueryDto::default()).unwrap();
-        if l.complete && l.ready.total > 0 && !st.langs.is_running() {
+        if l.complete && l.ready.total > 0 && !st.langs.is_backfilling() {
             return;
         }
         assert!(t.elapsed() < Duration::from_secs(60), "backfill không xong: {:?}", l.ready);
@@ -360,4 +360,52 @@ fn level_thresholds_match_integer_arithmetic_for_any_total() {
     assert_eq!(miss_mark.level(), None);
     let miss_core = LangCoverage { base_have: 99, base_total: 100, marks_have: 2, marks_total: 2, core_ok: false, missing: vec![], missing_marks: vec![] };
     assert_eq!(miss_core.level(), None);
+}
+
+#[test]
+fn language_pass_keeps_running_while_app_is_in_use() {
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    // người dùng vừa thêm font là lọc theo ngôn ngữ ngay: lượt này không chờ, khác job giải phẫu
+    settle(&st);
+    st.activity.set_focused(true);
+    st.activity.set_idle_for_test(Some(0.0));
+    let more = td.path().join("More");
+    std::fs::create_dir_all(&more).unwrap();
+    std::fs::copy(fixture("dancing_script_vf.ttf"), more.join("dancing_script_vf.ttf")).unwrap();
+    sources::add_source(&st, more.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let version = fontatlas_core::langdata::langdb().version().to_string();
+    let t = Instant::now();
+    while !st.with_store(|s| Ok(s.lang_pending(&version, 1)?)).unwrap().is_empty() {
+        assert!(t.elapsed() < Duration::from_secs(20), "lượt độ phủ ngôn ngữ không được tạm dừng khi app đang được dùng");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Font mới thêm phải có ngôn ngữ ngay, kể cả khi job đo giải phẫu đang đứng chờ (app đang được dùng).
+#[test]
+fn new_font_gets_languages_while_trait_job_is_waiting() {
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    st.activity.set_focused(true);
+    st.activity.set_idle_for_test(Some(0.0));
+    let version = fontatlas_core::langdata::langdb().version().to_string();
+    let add = |dir: &str, font: &str| {
+        let d = td.path().join(dir);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::copy(fixture(font), d.join(font)).unwrap();
+        sources::add_source(&st, d.to_str().unwrap()).unwrap();
+        assert!(st.scans.wait_idle(Duration::from_secs(60)));
+        let t = Instant::now();
+        while !st.with_store(|s| Ok(s.lang_pending(&version, 1)?)).unwrap().is_empty() {
+            assert!(t.elapsed() < Duration::from_secs(30), "{font}: độ phủ ngôn ngữ bị job giải phẫu chặn");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    add("More", "dancing_script_vf.ttf");
+    // để luồng nền vào hẳn job giải phẫu và đứng chờ
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(st.with_store(|s| Ok(s.traits_pending(fontatlas_core::anatomy2::TRAITS_VERSION, 1)?)).unwrap().len(), 1, "job giải phẫu phải đang chờ");
+    add("Later", "bebas_neue.ttf");
 }

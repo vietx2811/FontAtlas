@@ -1,0 +1,483 @@
+//! Giải phẫu chữ đợt 1 (SPEC anatomy2, `traits_version` = "anatomy2-1"). Chưa nối vào phân tích/lưu trữ.
+//! Không đo được thì KHÔNG có giá trị, kèm mã lý do (`no_glyph` | `low_confidence`).
+use kurbo::{BezPath, PathEl, Shape};
+use read_fonts::{FontRef, TableProvider};
+
+use crate::anatomy::standard_location;
+use crate::classify::Class;
+use crate::geom::{GlyphCtx, GlyphShape, hline, vline};
+use crate::metric::Quality;
+
+pub const TRAITS_VERSION: &str = "anatomy2-1";
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TraitValue {
+    pub id: &'static str,
+    pub code: Option<&'static str>,
+    pub num: Option<f32>,
+    pub quality: Quality,
+    pub reason: Option<&'static str>,
+}
+
+type Out = Result<(Option<&'static str>, Option<f64>), &'static str>;
+
+fn value(id: &'static str, quality: Quality, out: Out) -> TraitValue {
+    match out {
+        Ok((code, num)) => TraitValue { id, code, num: num.map(|v| v as f32), quality, reason: None },
+        Err(r) => TraitValue { id, code: None, num: None, quality, reason: Some(r) },
+    }
+}
+
+/// Giá trị facet cho face mà đặc trưng không có nghĩa (script, display…).
+pub const NOT_APPLICABLE: &str = "not_applicable";
+
+/// Đặc trưng đã qua gold (SPEC mục 10): CHỈ những cái này được làm facet, lọc, đưa ra MCP. Mã lớp ổn định, không dịch.
+pub const SHIPPED: &[(&str, &[&str])] = &[
+    ("cap_i_bars", &["yes", "no"]),
+    ("dot_shape", &["round", "square", "other"]),
+    ("figures_default", &["lining", "oldstyle"]),
+    ("four_top", &["open", "closed"]),
+    ("m_legs", &["vertical", "splayed"]),
+    ("one_flag", &["flag", "flag_foot", "bare"]),
+    ("seven_bar", &["yes", "no"]),
+    ("zero_style", &["plain", "slashed", "dotted"]),
+];
+
+pub fn measure_traits(font: &FontRef) -> Vec<TraitValue> {
+    measure_traits_filtered(font, None)
+}
+
+/// Display / script / viết tay / blackletter / symbol: số đo hình dạng không có nghĩa (SPEC: `not_applicable`).
+pub fn shape_applicable(class: Class) -> bool {
+    !matches!(class, Class::Display | Class::Script | Class::Handwriting | Class::Blackletter | Class::Symbol)
+}
+
+/// Như `measure_traits`, có cổng theo phân loại. Đặc trưng đọc từ GSUB vẫn giữ.
+pub fn measure_traits_for(font: &FontRef, class: Class) -> Vec<TraitValue> {
+    let mut out = measure_traits(font);
+    if !shape_applicable(class) {
+        for t in out.iter_mut().filter(|t| t.id != "figures_optional") {
+            (t.code, t.num, t.reason) = (None, None, Some("not_applicable"));
+        }
+    }
+    out
+}
+
+pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>) -> Vec<TraitValue> {
+    let mut ctx = GlyphCtx::new(font.clone(), standard_location(font));
+    if let Some(f) = filter {
+        ctx = ctx.with_char_filter(f);
+    }
+    vec![
+        value("e_crossbar_h_xh", Quality::Measured, e_crossbar(&ctx)),
+        value("ascender_cap_ratio", Quality::Measured, ascender_cap(&ctx)),
+        value("four_top", Quality::Estimated, four_top(&ctx)),
+        value("zero_style", Quality::Estimated, zero_style(&ctx)),
+        value("figures_default", Quality::Estimated, figures_default(&ctx)),
+        value("figures_optional", Quality::Measured, Ok((Some(figures_optional(&crate::metadata::feature_tags(font).0)), None))),
+        value("a_cap_crossbar_h_cap", Quality::Measured, cap_bar(&ctx, 'A', 2)),
+        value("h_cap_crossbar_h_cap", Quality::Measured, cap_bar(&ctx, 'H', 1)),
+        value("o_overshoot_xh", Quality::Measured, o_overshoot(&ctx)),
+        value("cap_i_bars", Quality::Estimated, cap_i_bars(&ctx)),
+        value("vi_mark_h_cap", Quality::Measured, vi_mark_h(&ctx)),
+        value("vi_mark_over_asc_xh", Quality::Measured, vi_over_ascender(&ctx).map(|v| (None, Some(v)))),
+        value("vi_mark_collision", Quality::Estimated, vi_collision(&ctx)),
+        value("one_flag", Quality::Estimated, one_flag(&ctx)),
+        value("seven_bar", Quality::Estimated, seven_bar(&ctx)),
+        value("m_legs", Quality::Estimated, m_legs(&ctx)),
+        value("dot_shape", Quality::Estimated, dot_shape(&ctx)),
+        value("apex_a", Quality::Estimated, apex(&ctx, 'A', true)),
+        value("apex_m", Quality::Estimated, apex(&ctx, 'M', true)),
+        value("apex_v", Quality::Estimated, apex(&ctx, 'V', false)),
+        value("apex_w", Quality::Estimated, apex(&ctx, 'W', false)),
+        value("vi_hat_h_w_ratio", Quality::Measured, vi_hat(&ctx)),
+    ]
+}
+
+fn glyph(ctx: &GlyphCtx, ch: char) -> Result<GlyphShape, &'static str> {
+    ctx.glyph(ch, true).ok_or("no_glyph")
+}
+
+/// Tâm thanh ngang của `e` (đoạn mực giữa trên đường dọc qua tâm) ÷ x-height.
+fn e_crossbar(ctx: &GlyphCtx) -> Out {
+    let (e, x) = (glyph(ctx, 'e')?, glyph(ctx, 'x')?);
+    match vline(&e, e.bbox.center().x).as_slice() {
+        [_, bar, _] if x.bbox.y1 > 0.0 => Ok((None, Some((bar.0 + bar.1) / 2.0 / x.bbox.y1))),
+        _ => Err("low_confidence"),
+    }
+}
+
+fn ascender_cap(ctx: &GlyphCtx) -> Out {
+    let cap = glyph(ctx, 'H')?.bbox.y1;
+    let mut tops = ['b', 'd', 'h'].map(|c| glyph(ctx, c).map(|g| g.bbox.y1));
+    if tops.iter().any(Result::is_err) || cap <= 0.0 {
+        return Err("no_glyph");
+    }
+    tops.sort_by(|a, b| a.unwrap_or(0.0).total_cmp(&b.unwrap_or(0.0)));
+    Ok((None, Some(tops[1]? / cap)))
+}
+
+/// Tâm thanh ngang chữ hoa trên đường dọc giữa glyph ÷ cap-height. `A`: thanh + đỉnh (2 đoạn); `H`: chỉ thanh.
+fn cap_bar(ctx: &GlyphCtx, ch: char, runs: usize) -> Out {
+    let (g, cap) = (glyph(ctx, ch)?, glyph(ctx, 'H')?.bbox.y1);
+    let v = vline(&g, g.bbox.center().x);
+    match v.first() {
+        Some(bar) if v.len() == runs && cap > 0.0 => Ok((None, Some((bar.0 + bar.1) / 2.0 / cap))),
+        _ => Err("low_confidence"),
+    }
+}
+
+/// Trung bình phần `o` vượt trên và dưới so với `x`, ÷ x-height.
+fn o_overshoot(ctx: &GlyphCtx) -> Out {
+    let (o, x) = (glyph(ctx, 'o')?.bbox, glyph(ctx, 'x')?.bbox);
+    if x.y1 <= 0.0 {
+        return Err("low_confidence");
+    }
+    Ok((None, Some(((o.y1 - x.y1) + (x.y0 - o.y0)) / 2.0 / x.y1)))
+}
+
+/// `I` có ngạch/chân: bề rộng cả chữ ≥ 1,8 lần thân ở giữa.
+fn cap_i_bars(ctx: &GlyphCtx) -> Out {
+    let i = glyph(ctx, 'I')?;
+    match hline(&i, i.bbox.center().y).as_slice() {
+        [stem] if stem.1 > stem.0 => Ok((Some(if i.bbox.width() >= 1.8 * (stem.1 - stem.0) { "yes" } else { "no" }), None)),
+        _ => Err("low_confidence"),
+    }
+}
+
+fn figures_optional(gsub: &[String]) -> &'static str {
+    let has = |t: &str| gsub.iter().any(|x| x == t);
+    match (has("onum"), has("lnum")) {
+        (true, true) => "onum_lnum",
+        (true, false) => "onum",
+        (false, true) => "lnum",
+        (false, false) => "none",
+    }
+}
+
+fn vi_mark_h(ctx: &GlyphCtx) -> Out {
+    let (a, cap) = (glyph(ctx, 'Ấ')?.bbox.y1, glyph(ctx, 'H')?.bbox.y1);
+    if cap <= 0.0 {
+        return Err("low_confidence");
+    }
+    Ok((None, Some((a - cap) / cap)))
+}
+
+fn vi_lower_top(ctx: &GlyphCtx) -> Result<f64, &'static str> {
+    ['ắ', 'ế', 'ổ'].into_iter().try_fold(f64::MIN, |top, c| Ok(top.max(glyph(ctx, c)?.bbox.y1)))
+}
+
+/// (đỉnh dấu chữ thường − đỉnh `b`) ÷ x-height.
+fn vi_over_ascender(ctx: &GlyphCtx) -> Result<f64, &'static str> {
+    let top = vi_lower_top(ctx)?;
+    let (b, x) = (glyph(ctx, 'b')?.bbox.y1, glyph(ctx, 'x')?.bbox.y1);
+    if x <= 0.0 {
+        return Err("low_confidence");
+    }
+    Ok((top - b) / x)
+}
+
+/// `clipped`: dấu đè đuôi dòng trên ở line-height 1.0 (đỉnh dấu − đáy `p` > 1 em).
+fn vi_collision(ctx: &GlyphCtx) -> Out {
+    let over = vi_over_ascender(ctx)?;
+    let upm = ctx.font().head().ok().map(|h| h.units_per_em() as f64).filter(|u| *u > 0.0).ok_or("low_confidence")?;
+    let span = vi_lower_top(ctx)? - glyph(ctx, 'p')?.bbox.y0;
+    let code = if span > upm { "clipped" } else if over > 0.0 { "over_ascender" } else { "none" };
+    Ok((Some(code), None))
+}
+
+/// Cờ: mực nửa trên nhô trái hơn thân quá nửa bề dày thân. Chân: đáy rộng ≥ 1,8 thân.
+/// Kiểu chữ I (serif nhô đều hai bên, không cờ) là `bare`.
+fn one_flag(ctx: &GlyphCtx) -> Out {
+    let g = glyph(ctx, '1')?;
+    let at = |f: f64| hline(&g, g.bbox.y0 + g.bbox.height() * f);
+    let [stem] = at(0.4)[..] else { return Err("low_confidence") };
+    let span = |v: &[(f64, f64)]| v.first().zip(v.last()).map(|(a, z)| (a.0, z.1));
+    let upper: Vec<(f64, f64)> = (11..=19).filter_map(|i| span(&at(i as f64 * 0.05))).collect();
+    let base = at(0.02);
+    let base_ink: f64 = base.iter().map(|r| r.1 - r.0).sum();
+    classify_one(stem, &upper, span(&base).unwrap_or(stem), base_ink).map(|c| (Some(c), None)).ok_or("low_confidence")
+}
+
+/// `upper`, `base`: (mép trái, mép phải) của mực ở các dòng nửa trên và ở đáy.
+fn classify_one(stem: (f64, f64), upper: &[(f64, f64)], base: (f64, f64), base_ink: f64) -> Option<&'static str> {
+    let w = stem.1 - stem.0;
+    let (left, right) = (|r: &(f64, f64)| stem.0 - r.0, |r: &(f64, f64)| r.1 - stem.1);
+    let footed = base_ink >= 1.8 * w;
+    // có chân đế mà đỉnh nhô cả hai bên: serif kiểu chữ I, không phải cờ
+    let flag = upper.iter().any(|r| left(r) > 0.5 * w && !(footed && right(r) >= 0.5 * left(r)));
+    match (flag, footed) {
+        (true, true) => Some("flag_foot"),
+        (true, false) => Some("flag"),
+        (false, false) => Some("bare"),
+        (false, true) => ((left(&base) - right(&base)).abs() <= 0.5 * w).then_some("bare"),
+    }
+}
+
+/// Thanh ngang giữa thân `7`: một dòng ở khoảng giữa rộng ≥ 2 lần bề rộng điển hình.
+fn seven_bar(ctx: &GlyphCtx) -> Out {
+    let g = glyph(ctx, '7')?;
+    let mut w: Vec<f64> = (30..=70)
+        .map(|p| hline(&g, g.bbox.y0 + g.bbox.height() * p as f64 / 100.0).iter().map(|r| r.1 - r.0).sum())
+        .collect();
+    w.sort_by(f64::total_cmp);
+    let (median, max) = (w[w.len() / 2], w[w.len() - 1]);
+    if median <= 0.0 {
+        return Err("low_confidence");
+    }
+    Ok((Some(if max >= 2.0 * median { "yes" } else { "no" }), None))
+}
+
+/// Độ choãi của CHÂN ÍT NGHIÊNG HƠN trong hai mép ngoài `M` (độ, dương = choãi ra phía đáy).
+fn m_legs(ctx: &GlyphCtx) -> Out {
+    let g = glyph(ctx, 'M')?;
+    let edges = |f: f64| {
+        let v = hline(&g, g.bbox.y0 + g.bbox.height() * f);
+        v.first().zip(v.last()).map(|(a, z)| (a.0, z.1)).ok_or("low_confidence")
+    };
+    let (low, high) = (edges(0.15)?, edges(0.65)?);
+    let rise = g.bbox.height() * 0.5;
+    let (left, right) = ((high.0 - low.0).atan2(rise).to_degrees(), (low.1 - high.1).atan2(rise).to_degrees());
+    Ok((Some(classify_m(left, right)), Some(left.min(right))))
+}
+
+/// `splayed` khi cả hai chân choãi từ 2,5° (ngưỡng chỉnh trên gold dev).
+fn classify_m(left: f64, right: f64) -> &'static str {
+    if left.min(right) >= 2.5 { "splayed" } else { "vertical" }
+}
+
+fn contours(path: &BezPath) -> Vec<BezPath> {
+    let mut out: Vec<BezPath> = Vec::new();
+    for el in path.elements() {
+        if matches!(el, PathEl::MoveTo(_)) || out.is_empty() {
+            out.push(BezPath::new());
+        }
+        if let Some(c) = out.last_mut() {
+            c.push(*el);
+        }
+    }
+    out
+}
+
+/// Dấu chấm `i`: contour cao nhất; diện tích ÷ bbox (tròn π/4, vuông 1, thấp hơn là `other`: thoi/nghiêng).
+fn dot_shape(ctx: &GlyphCtx) -> Out {
+    let g = glyph(ctx, 'i')?;
+    let parts = contours(&g.path);
+    let dot = parts.iter().max_by(|a, b| a.bounding_box().y0.total_cmp(&b.bounding_box().y0)).filter(|_| parts.len() >= 2).ok_or("low_confidence")?;
+    let b = dot.bounding_box();
+    if b.area() <= 0.0 {
+        return Err("low_confidence");
+    }
+    let ratio = dot.area().abs() / b.area();
+    classify_dot(ratio).map(|c| (Some(c), Some(ratio))).ok_or("low_confidence")
+}
+
+fn classify_dot(ratio: f64) -> Option<&'static str> {
+    match ratio {
+        r if r >= 0.86 => Some("square"),
+        r if (0.735..=0.845).contains(&r) => Some("round"),
+        // thoi + nghiêng gộp chung (gold không đủ mẫu để tách); `num` giữ tỉ số thô
+        r if (0.45..0.735).contains(&r) => Some("other"),
+        _ => None,
+    }
+}
+
+/// Đỉnh (`top`) hoặc đáy chữ hoa: bề rộng mực cách mép 0,5% cap ÷ thân của `H`. `overshoot`: vượt cap/baseline > 0,8% cap.
+fn apex(ctx: &GlyphCtx, ch: char, top: bool) -> Out {
+    let (g, h) = (glyph(ctx, ch)?, glyph(ctx, 'H')?);
+    let cap = h.bbox.y1;
+    let stem = hline(&h, cap * 0.25).first().map(|r| r.1 - r.0).filter(|s| *s > 0.0 && cap > 0.0).ok_or("low_confidence")?;
+    let (edge, beyond) = if top { (g.bbox.y1 - cap * 0.005, g.bbox.y1 - cap) } else { (g.bbox.y0 + cap * 0.005, -g.bbox.y0) };
+    let width = hline(&g, edge).iter().map(|r| r.1 - r.0).fold(0.0f64, f64::max);
+    let ratio = width / stem;
+    let code = if beyond > cap * 0.008 {
+        "overshoot"
+    } else if ratio <= 0.6 {
+        "pointed"
+    } else if ratio >= 0.85 {
+        "flat"
+    } else {
+        return Err("low_confidence");
+    };
+    Ok((Some(code), Some(ratio)))
+}
+
+/// Mũ `^` của `Â`: contour dấu duy nhất phía trên x-height lớn hơn thân chữ; cao ÷ rộng.
+fn vi_hat(ctx: &GlyphCtx) -> Out {
+    let a = glyph(ctx, 'Â')?;
+    let cap = glyph(ctx, 'H')?.bbox.y1;
+    let hat = crate::vietnamese::mark_contours(&a, cap).into_iter().max_by(|x, y| x.y0.total_cmp(&y.y0)).ok_or("low_confidence")?;
+    Ok((None, Some(hat.height() / hat.width())))
+}
+
+const GRID: usize = 160;
+
+/// Số vùng trắng KÍN (không thông ra ngoài) trên lưới scanline; contour chồng của VF được gộp theo nonzero.
+/// Bỏ vùng nhỏ hơn 0,4% diện tích bbox.
+fn enclosed_regions(g: &GlyphShape) -> usize {
+    let b = g.path.bounding_box();
+    let (dx, dy) = (b.width() / GRID as f64, b.height() / GRID as f64);
+    // viền một ô quanh lưới luôn trắng để nền thông nhau
+    let n = GRID + 2;
+    let mut ink = vec![false; n * n];
+    for row in 0..GRID {
+        for (a, z) in hline(g, b.y0 + dy * (row as f64 + 0.5)) {
+            for col in 0..GRID {
+                let x = b.x0 + dx * (col as f64 + 0.5);
+                if x >= a && x <= z {
+                    ink[(row + 1) * n + col + 1] = true;
+                }
+            }
+        }
+    }
+    let mut seen = ink.clone();
+    let mut fill = |start: usize| {
+        let (mut stack, mut size) = (vec![start], 0usize);
+        seen[start] = true;
+        while let Some(i) = stack.pop() {
+            size += 1;
+            let (r, c) = (i / n, i % n);
+            let next = [(r > 0).then(|| i - n), (r + 1 < n).then(|| i + n), (c > 0).then(|| i - 1), (c + 1 < n).then(|| i + 1)];
+            for j in next.into_iter().flatten() {
+                if !seen[j] {
+                    seen[j] = true;
+                    stack.push(j);
+                }
+            }
+        }
+        size
+    };
+    fill(0);
+    let min = GRID * GRID / 250;
+    let mut visited = vec![false; n * n];
+    let mut count = 0;
+    for start in 0..n * n {
+        if ink[start] || visited[start] {
+            continue;
+        }
+        // gom vùng trắng chứa `start`
+        let (mut stack, mut size, mut outer) = (vec![start], 0usize, false);
+        visited[start] = true;
+        while let Some(i) = stack.pop() {
+            size += 1;
+            let (r, c) = (i / n, i % n);
+            outer |= r == 0 || c == 0 || r == n - 1 || c == n - 1;
+            for j in [(r > 0).then(|| i - n), (r + 1 < n).then(|| i + n), (c > 0).then(|| i - 1), (c + 1 < n).then(|| i + 1)].into_iter().flatten() {
+                if !ink[j] && !visited[j] {
+                    visited[j] = true;
+                    stack.push(j);
+                }
+            }
+        }
+        if !outer && size >= min {
+            count += 1;
+        }
+    }
+    count
+}
+
+fn four_top(ctx: &GlyphCtx) -> Out {
+    Ok((Some(if enclosed_regions(&glyph(ctx, '4')?) > 0 { "closed" } else { "open" }), None))
+}
+
+/// 0 trơn: một vùng kín, tâm trắng. Chấm: tâm có mực, vẫn một vùng. Gạch: counter bị chia đôi.
+fn zero_style(ctx: &GlyphCtx) -> Out {
+    let z = glyph(ctx, '0')?;
+    let c = z.bbox.center();
+    let center_ink = hline(&z, c.y).iter().any(|(a, b)| c.x >= *a && c.x <= *b);
+    match (enclosed_regions(&z), center_ink) {
+        (1, false) => Ok((Some("plain"), None)),
+        (1, true) => Ok((Some("dotted"), None)),
+        (2, _) => Ok((Some("slashed"), None)),
+        _ => Err("low_confidence"),
+    }
+}
+
+fn figures_default(ctx: &GlyphCtx) -> Out {
+    let cap = glyph(ctx, 'H')?.bbox.y1;
+    let mut boxes = Vec::with_capacity(10);
+    for d in '0'..='9' {
+        let g = glyph(ctx, d)?;
+        boxes.push((g.bbox.y0 / cap, g.bbox.y1 / cap));
+    }
+    classify_figures(&boxes).map(|c| (Some(c), None)).ok_or("low_confidence")
+}
+
+/// `(đáy, đỉnh)` của 0–9 tính theo cap-height.
+fn classify_figures(b: &[(f64, f64)]) -> Option<&'static str> {
+    if b.len() != 10 {
+        return None;
+    }
+    if b.iter().all(|&(lo, hi)| lo > -0.08 && hi > 0.9) {
+        return Some("lining");
+    }
+    let short_012 = [0, 1, 2].iter().all(|&i| b[i].1 < 0.85);
+    let descending = [3, 4, 5, 7, 9].iter().filter(|&&i| b[i].0 < -0.1).count() >= 4;
+    (short_012 && descending).then_some("oldstyle")
+}
+
+#[cfg(test)]
+mod tests {
+    // ngưỡng chỉnh trên 100 họ dev của gold anatomy2 (2026-12-05)
+    #[test]
+    fn dot_bands_follow_the_dev_gold_set() {
+        for (ratio, code) in [(0.5, Some("other")), (0.71, Some("other")), (0.76, Some("round")), (0.844, Some("round")), (0.853, None), (0.868, Some("square")), (1.0, Some("square")), (0.4, None)] {
+            assert_eq!(classify_dot(ratio), code, "{ratio}");
+        }
+    }
+
+    #[test]
+    fn m_is_splayed_only_when_both_outer_legs_lean() {
+        assert_eq!(classify_m(3.0, 2.9), "splayed");
+        assert_eq!(classify_m(8.0, 1.0), "vertical");
+        assert_eq!(classify_m(2.2, 2.2), "vertical");
+    }
+
+    #[test]
+    fn one_with_symmetric_serifs_is_bare_but_a_left_only_protrusion_is_a_flag() {
+        let (stem, foot) = ((40.0, 60.0), (20.0, 80.0));
+        // kiểu chữ I: serif đỉnh nhô đều hai bên
+        assert_eq!(classify_one(stem, &[(40.0, 60.0), (20.0, 80.0)], foot, 60.0), Some("bare"));
+        // serif đỉnh mỏng nằm trên mọi dòng quét: chỉ thấy chân đối xứng
+        assert_eq!(classify_one(stem, &[(40.0, 60.0)], foot, 60.0), Some("bare"));
+        assert_eq!(classify_one(stem, &[(15.0, 60.0)], foot, 60.0), Some("flag_foot"));
+        assert_eq!(classify_one(stem, &[(15.0, 60.0)], stem, 20.0), Some("flag"));
+        assert_eq!(classify_one(stem, &[(40.0, 60.0)], stem, 20.0), Some("bare"));
+        // không chân thì không phải kiểu chữ I: thân nghiêng làm đỉnh lệch cả phải vẫn là cờ
+        assert_eq!(classify_one(stem, &[(15.0, 85.0)], stem, 20.0), Some("flag"));
+        // chân lệch một bên, không cờ: không đoán
+        assert_eq!(classify_one(stem, &[(40.0, 60.0)], (40.0, 90.0), 50.0), None);
+    }
+
+    use super::{classify_one, classify_dot, classify_m, classify_figures, figures_optional};
+
+    #[test]
+    fn dot_ratio_bands_leave_gaps_unanswered() {
+        assert_eq!(classify_dot(1.0), Some("square"));
+        assert_eq!(classify_dot(std::f64::consts::FRAC_PI_4), Some("round"));
+        assert_eq!(classify_dot(0.5), Some("other"));
+        assert_eq!(classify_dot(0.853), None);
+    }
+
+    #[test]
+    fn optional_figures_come_from_gsub_tags() {
+        let t = |v: &[&str]| figures_optional(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(t(&["kern", "onum", "lnum"]), "onum_lnum");
+        assert_eq!(t(&["onum"]), "onum");
+        assert_eq!(t(&["liga"]), "none");
+    }
+
+    #[test]
+    fn oldstyle_needs_short_012_and_descending_odd_figures() {
+        let mut b = vec![(0.0, 0.7); 10];
+        for i in [3, 4, 5, 7, 9] {
+            b[i] = (-0.25, 0.7);
+        }
+        for i in [6, 8] {
+            b[i] = (0.0, 1.0);
+        }
+        assert_eq!(classify_figures(&b), Some("oldstyle"));
+        assert_eq!(classify_figures(&[(-0.01, 1.0); 10]), Some("lining"));
+        assert_eq!(classify_figures(&[(0.0, 0.7); 10]), None, "thấp mà không tụt: không đoán");
+    }
+}

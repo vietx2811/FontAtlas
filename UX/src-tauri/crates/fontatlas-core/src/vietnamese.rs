@@ -174,7 +174,7 @@ pub(crate) fn coverage(font: &FontRef) -> VietnameseCoverage {
 const MARK_RATIO_METHOD: &str = "acute_area_over_diag_div_n_stem";
 
 /// bbox từng contour nằm trên x-height (đáy > 1,05·xh) — coi là dấu.
-fn mark_contours(g: &GlyphShape, xh: f64) -> Vec<kurbo::Rect> {
+pub(crate) fn mark_contours(g: &GlyphShape, xh: f64) -> Vec<kurbo::Rect> {
     let mut out = Vec::new();
     let mut cur = kurbo::BezPath::new();
     let mut flush = |p: &mut kurbo::BezPath| {

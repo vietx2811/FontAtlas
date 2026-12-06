@@ -1,4 +1,5 @@
 //! Truy vấn lưới thư viện: tìm, lọc, sắp xếp, phân trang phía backend.
+use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION};
 use rusqlite::{OptionalExtension, ToSql};
 use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
@@ -90,6 +91,15 @@ pub struct FaceQuery {
     /// Xếp theo NHÓM family: mỗi family liền nhau (không bao giờ bị xé), thứ tự nhóm theo `sort`, trong nhóm Weight
     /// tăng → thẳng trước nghiêng → tên. `family_groups` trả đúng thứ tự này.
     pub group_by_family: bool,
+    /// Chỉ đặc trưng trong `anatomy2::SHIPPED`; đặc trưng hoặc mã khác không khớp face nào.
+    pub anatomy: Vec<TraitFilter>,
+}
+
+/// Một đặc trưng giải phẫu: OR giữa `codes` (gồm `not_applicable`); nhiều bộ lọc thì AND.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct TraitFilter {
+    pub id: String,
+    pub codes: Vec<String>,
 }
 
 /// `wdth` (%) ứng với usWidthClass 1..=9 theo OS/2.
@@ -293,6 +303,28 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
         };
         let parts: Vec<String> = q.langs.iter().map(|lf| one(lf, &mut p)).collect();
         w.push(if q.lang_any { format!("({})", parts.join(" OR ")) } else { parts.join(" AND ") });
+    }
+    for t in &q.anatomy {
+        let Some((id, known)) = SHIPPED.iter().find(|(id, _)| *id == t.id) else {
+            w.push("0".into());
+            continue;
+        };
+        let codes: Vec<&str> = t.codes.iter().map(String::as_str).filter(|c| known.contains(c)).collect();
+        let mut any = Vec::new();
+        p.push(Value::Text(TRAITS_VERSION.into()));
+        p.push(Value::Text((*id).into()));
+        if !codes.is_empty() {
+            any.push(format!("t.code IN ({})", vec!["?"; codes.len()].join(",")));
+            p.extend(codes.iter().map(|c| Value::Text((*c).into())));
+        }
+        if t.codes.iter().any(|c| c == NOT_APPLICABLE) {
+            any.push(format!("t.reason = '{NOT_APPLICABLE}'"));
+        }
+        let any = if any.is_empty() { "0".into() } else { any.join(" OR ") };
+        w.push(format!(
+            "EXISTS (SELECT 1 FROM face_traits t WHERE t.hash = fi.hash AND t.face_index = f.face_index \
+             AND t.traits_version = ? AND t.trait_id = ? AND ({any}))"
+        ));
     }
     if let Some(r) = q.weight_class {
         let c = weight_cond(r, q.var_weight, &mut p);

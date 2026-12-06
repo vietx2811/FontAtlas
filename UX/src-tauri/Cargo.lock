@@ -1890,10 +1890,12 @@ dependencies = [
  "fontatlas-core",
  "fontatlas-embed",
  "fontatlas-index",
+ "fontatlas-preview",
  "rayon",
  "serde",
  "serde_json",
  "skrifa",
+ "tempfile",
  "thiserror 2.0.17",
 ]
 

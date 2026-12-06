@@ -1,5 +1,6 @@
 // Mọi lệnh backend đi qua một interface; tên phương thức = tên lệnh 6a (camelCase).
 // Cài đặt thật: api/tauri.ts (invoke + Channel). Cài đặt giả: api/mock.ts (dev không có Tauri, Vitest).
+import type { AiPresenceDto } from '../bindings';
 import type { AiActivationApi } from './aiActivation';
 import type { FamilyCardsApi } from './familyCards';
 import type { TaskEvent, TaskListDto } from './taskTypes';
@@ -271,6 +272,9 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   aiConnectApply(token: string): Promise<AiApplyDto>;
   /** Khối cấu hình MCP để người dùng tự chép; không đụng file. Lỗi: isolated_build | unstable_location. */
   aiConfigSnippet(): Promise<string>;
+  // Chỉ báo AI: ảnh chụp lúc đầu + sự kiện `ai-presence` (mỗi lần là cả ảnh chụp).
+  aiPresence(): Promise<AiPresenceDto>;
+  aiPresenceSubscribe(onEvent: (p: AiPresenceDto) => void): Promise<() => void>;
   // AI bật/tắt font (MCP v2 M2; CHỜ 02 chốt lệnh): chưa có lệnh thì listAiLog/undoAiActivation/clearAiLog ném CmdError('unsupported').
   aiActivationSubscribe: AiActivationApi['aiActivationSubscribe'];
   undoAiActivation: AiActivationApi['undoAiActivation'];

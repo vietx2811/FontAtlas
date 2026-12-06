@@ -1,0 +1,110 @@
+//! Khung gold anatomy2. CHỈ chạy trên fixture / Google Fonts, không dùng thư viện font thật của người dùng.
+//!
+//! `traits_gold export <thư-mục-font> <thư-mục-ra> [salt]` (salt khác → thứ tự phiếu khác) → predictions.csv và labels.csv (phiếu trống, xáo thứ tự, KHÔNG lộ số đo máy)
+//! kèm img/NNNNN.png vẽ glyph cần nhìn cho từng dòng phiếu (cột image trống khi font không có chữ).
+//! `traits_gold score <predictions.csv> <labels.csv>` → bảng theo đặc trưng.
+use std::collections::HashMap;
+use std::error::Error;
+use std::path::{Path, PathBuf};
+
+use fontatlas_core::anatomy2::measure_traits_for;
+use fontatlas_core::{FontFile, analyze_path, pairing};
+use fontatlas_eval::trait_gold::{CATEGORICAL, sample_image, score, wilson_low};
+use fontatlas_preview::encode_gray_png;
+
+fn fonts(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for e in std::fs::read_dir(dir)? {
+        let p = e?.path();
+        if p.is_dir() {
+            fonts(&p, out)?;
+        } else if p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("ttf") || x.eq_ignore_ascii_case("otf")) {
+            out.push(p);
+        }
+    }
+    Ok(())
+}
+
+fn export(dir: &Path, out: &Path, salt: &str) -> Result<(), Box<dyn Error>> {
+    let mut files = Vec::new();
+    fonts(dir, &mut files)?;
+    files.sort();
+    std::fs::create_dir_all(out)?;
+    let mut pred = csv::Writer::from_path(out.join("predictions.csv"))?;
+    pred.write_record(["file", "face_index", "trait_id", "code", "num", "reason"])?;
+    let mut sheet: Vec<(String, [String; 3], Option<Vec<u8>>)> = Vec::new();
+    for path in files {
+        let (Ok(report), Ok(file)) = (analyze_path(&path), FontFile::open(&path)) else { continue };
+        let Ok(faces) = file.faces() else { continue };
+        let name = path.strip_prefix(dir).unwrap_or(&path).display().to_string();
+        for (face, r) in faces.iter().zip(&report.faces) {
+            let class = pairing::traits_from_face(r).map(|t| t.eff()).unwrap_or(fontatlas_core::classify::Class::Uncertain);
+            let index = face.index().to_string();
+            for t in measure_traits_for(face.font(), class) {
+                let num = t.num.map(|v| v.to_string()).unwrap_or_default();
+                pred.write_record([&name, &index, t.id, t.code.unwrap_or(""), &num, t.reason.unwrap_or("")])?;
+                if CATEGORICAL.contains(&t.id) {
+                    let order = blake3::hash(format!("{salt}{name}|{index}|{}", t.id).as_bytes()).to_hex().to_string();
+                    let png = sample_image(face, t.id).and_then(|g| encode_gray_png(&g).ok());
+                    sheet.push((order, [name.clone(), index.clone(), t.id.to_string()], png));
+                }
+            }
+        }
+    }
+    pred.flush()?;
+    sheet.sort();
+    let mut labels = csv::Writer::from_path(out.join("labels.csv"))?;
+    labels.write_record(["file", "face_index", "trait_id", "label", "image"])?;
+    std::fs::create_dir_all(out.join("img"))?;
+    for (n, (_, [f, i, t], png)) in sheet.into_iter().enumerate() {
+        let image = match png {
+            Some(bytes) => {
+                let image = format!("img/{:05}.png", n + 1);
+                std::fs::write(out.join(&image), bytes)?;
+                image
+            }
+            None => String::new(),
+        };
+        labels.write_record([f.as_str(), &i, &t, "", &image])?;
+    }
+    labels.flush()?;
+    Ok(())
+}
+
+fn report(pred: &Path, labels: &Path) -> Result<(), Box<dyn Error>> {
+    let mut predicted: HashMap<(String, String, String), Option<String>> = HashMap::new();
+    for r in csv::Reader::from_path(pred)?.records() {
+        let r = r?;
+        predicted.insert((r[0].into(), r[1].into(), r[2].into()), Some(r[3].to_string()).filter(|c| !c.is_empty()));
+    }
+    let mut rows = Vec::new();
+    for r in csv::Reader::from_path(labels)?.records() {
+        let r = r?;
+        let key = (r[0].to_string(), r[1].to_string(), r[2].to_string());
+        let p = predicted.get(&key).ok_or_else(|| format!("nhãn không khớp dòng dự đoán nào: {key:?}"))?.clone();
+        rows.push((key.2, p, r[3].trim().to_string()));
+    }
+    println!("trait\tapplicable\tanswered%\taccuracy%\twilson_low%\tmin_recall%\tship\tper_class(đúng/mẫu)");
+    for (id, s) in score(rows.iter().map(|(t, p, l)| (t.as_str(), p.as_deref(), l.as_str()))) {
+        let classes: Vec<String> = s.per_class.iter().map(|(c, (ok, n))| format!("{c} {ok}/{n}")).collect();
+        println!(
+            "{id}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{}\t{}",
+            s.applicable,
+            100.0 * s.answered_rate(),
+            100.0 * s.accuracy(),
+            100.0 * wilson_low(s.correct, s.answered),
+            100.0 * s.min_recall(),
+            if s.ships() { "yes" } else { "no" },
+            classes.join(", ")
+        );
+    }
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let a: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    match (a.first().and_then(|x| x.to_str()), a.get(1), a.get(2)) {
+        (Some("export"), Some(dir), Some(out)) => export(dir, out, a.get(3).and_then(|x| x.to_str()).unwrap_or("")),
+        (Some("score"), Some(p), Some(l)) => report(p, l),
+        _ => Err("dùng: traits_gold export <fonts> <out> [salt] | score <predictions.csv> <labels.csv>".into()),
+    }
+}

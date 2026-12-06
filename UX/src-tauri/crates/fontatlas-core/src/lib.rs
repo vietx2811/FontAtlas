@@ -2,6 +2,7 @@
 mod adobe;
 pub use adobe::is_adobe_cc_path;
 mod anatomy;
+pub mod anatomy2;
 pub mod axes;
 mod error;
 pub mod classify;

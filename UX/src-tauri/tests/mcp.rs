@@ -855,6 +855,9 @@ fn c_paths_and_files_stay_off_until_the_user_switches_them_on_and_every_send_is_
     // app chạy
     let st = AppState::new(AppDirs::under(&lib.data), Box::new(ActivationService::new(FakeEngine::new())));
     boot::run_boot(&st);
+    // boot xếp một lượt quét nền; phải xong trước khi test sửa tay `file_locations`, nếu không lượt quét thấy file gốc
+    // "mới" và chèn lại dòng với đường dẫn gốc (UNIQUE khi trả lại).
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
     ai_socket::start(st.clone(), |_| {}).expect("socket");
     let p = m.ok("get_font_path", json!({ "ref": a }));
     let path = p["path"].as_str().unwrap();

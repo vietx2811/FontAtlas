@@ -1,4 +1,4 @@
-import type { LangBadgeDto, LangFilterDto, RawAxisRangeDto } from '../../bindings';
+import type { AnatomyFilterDto, LangBadgeDto, LangFilterDto, RawAxisRangeDto } from '../../bindings';
 // Kiểu dữ liệu lưới thư viện — gương fontatlas-store (serde camelCase) trên dev/mvp.
 
 export type FaceQuery = {
@@ -22,6 +22,8 @@ export type FaceQuery = {
   weightClass?: [number, number]; widthClass?: [number, number]; varAxisMatch?: { wght: boolean; wdth: boolean };
   /** 0.3.0 (R3): true = `queryFaces` xếp theo nhóm family (mỗi family liền nhau, thứ tự nhóm theo `sort`/`descending`); `familyGroups(q)` trả khoảng của từng nhóm. */
   groupByFamily?: boolean;
+  /** anatomy2: chỉ đặc trưng đã qua gold (xem lệnh `anatomy_facets`); OR giữa mã, AND giữa đặc trưng. */
+  anatomy?: AnatomyFilterDto[];
 };
 
 export type FaceRow = {

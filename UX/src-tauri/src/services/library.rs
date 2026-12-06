@@ -50,6 +50,7 @@ pub(crate) fn to_store_query(q: &FaceQueryDto) -> FaceQuery {
         var_weight: q.var_axis_match.wght,
         var_width: q.var_axis_match.wdth,
         group_by_family: q.group_by_family,
+        anatomy: q.anatomy.iter().map(|a| fontatlas_store::TraitFilter { id: a.trait_id.clone(), codes: a.codes.clone() }).collect(),
         badge_lang: Some(q.badge_lang.clone().unwrap_or_else(|| crate::services::langs::DEFAULT_BADGE_LANG.to_string())),
     }
 }

@@ -437,7 +437,23 @@ pub(crate) const LIBRARY_V6: &str = r#"
 ALTER TABLE files ADD COLUMN font_revision REAL;
 "#;
 
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6];
+/// Library v7 (anatomy2): số đo giải phẫu dạng dài, một dòng/đặc trưng; dựng lại được từ file nên không đụng user.db.
+pub(crate) const LIBRARY_V7: &str = r#"
+CREATE TABLE face_traits (
+  hash           BLOB    NOT NULL CHECK (length(hash) = 32),
+  face_index     INTEGER NOT NULL,
+  traits_version TEXT    NOT NULL,
+  trait_id       TEXT    NOT NULL,
+  code           TEXT,
+  num            REAL,
+  quality        TEXT    NOT NULL CHECK (quality IN ('measured','estimated','failed')),
+  reason         TEXT,
+  PRIMARY KEY (hash, face_index, traits_version, trait_id)
+) WITHOUT ROWID;
+CREATE INDEX face_traits_code ON face_traits(trait_id, code);
+"#;
+
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7];
 /// Chỉ cho test: library.db ở v4 (trước năm phát hành/ngày tạo file).
 #[doc(hidden)]
 pub fn create_library_v4_for_test(c: &Connection) {

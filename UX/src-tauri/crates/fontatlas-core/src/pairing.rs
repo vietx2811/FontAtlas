@@ -87,7 +87,7 @@ pub struct Traits {
 
 impl Traits {
     /// Class hiệu lực: class đã chắc, nếu không thì candidate của bộ phân loại, nếu không thì Uncertain.
-    fn eff(&self) -> Class {
+    pub fn eff(&self) -> Class {
         if self.class == Class::Uncertain { self.candidate.unwrap_or(Class::Uncertain) } else { self.class }
     }
 }
