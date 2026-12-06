@@ -44,7 +44,6 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
       <div className="fa-seg" role="group" aria-label={t('main.layoutGroup')}>
         <Tooltip label={t('main.gridTip')}><button type="button" className="fa-iconbtn" aria-pressed={layout === 'grid'} aria-label={t('main.grid')} onClick={() => setLayout('grid')}><Icon name="grid" size={16} /></button></Tooltip>
         <Tooltip label={t('main.listTip')}><button type="button" className="fa-iconbtn" aria-pressed={layout === 'list'} aria-label={t('main.list')} onClick={() => setLayout('list')}><Icon name="list" size={16} /></button></Tooltip>
-        <Tooltip label={t('main.byFamilyTip')}><button type="button" className="fa-iconbtn" aria-pressed={layout === 'family'} aria-label={t('main.byFamily')} onClick={() => setLayout('family')}><Icon name="family" size={16} /></button></Tooltip>
       </div>
       {chipRow && <FilterBar api={api} count={count} />}
       {(familyScope || showSelection) && <div className="fa-family-row">

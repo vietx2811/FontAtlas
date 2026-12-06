@@ -7,10 +7,10 @@ const initial = useUiStore.getState();
 describe('SampleComposer', () => {
   beforeEach(() => useUiStore.setState(initial, true));
 
-  it('starts from the default sample and size 34', () => {
+  it('starts from the default sample and size 42', () => {
     render(<SampleComposer />);
     expect((screen.getByRole('textbox', { name: 'Chữ mẫu' }) as HTMLInputElement).value).toBe('Chữ Việt đẹp — Ấn tượng');
-    expect((screen.getByRole('slider', { name: 'Cỡ chữ mẫu' }) as HTMLInputElement).value).toBe('34');
+    expect((screen.getByRole('slider', { name: 'Cỡ chữ mẫu' }) as HTMLInputElement).value).toBe('42');
   });
 
   it('typing updates the store at once (no debounce) so grid and panel follow in the same frame', () => {

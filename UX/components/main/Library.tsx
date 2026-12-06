@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Api, SourceDto } from '../../api';
 import { LibraryGrid } from '../../features/library-grid';
+import { createFaceTagSource } from '../../features/library-grid/faceTags';
 import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import type { FaceRow } from '../../features/library-grid';
 import type { FamilyGroup, Ranges } from '../../features/library-grid/groupLayout';
@@ -56,12 +57,13 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const cloud = useScanStore(s => s.cloud);
   const [sources, setSources] = useState<SourceDto[]>([]);
   useEffect(() => { let alive = true; api.listSources().then(x => { if (alive) setSources(x); }, () => {}); return () => { alive = false; }; }, [api, scanVersion, sourcesRev]);
+  const groupPref = useUiStore(s => !!s.sort.group);
   const gridRev = useUiStore(s => s.gridRev); // bỏ sao trong view Yêu thích, gỡ khỏi dự án → nạp lại để thẻ biến mất ngay
   const favs = useFavoriteStore(s => s.overrides);
   const actions = useFaceActions();
   const wrap = useRef<HTMLDivElement>(null);
   // Đổi giữa lưới face và lưới họ: vùng chọn của chế độ kia không còn nhìn thấy → bỏ (lưới họ giữ vùng chọn riêng, mất khi gỡ).
-  const byFamily = layout === 'family' && !familyScope;
+  const byFamily = layout === 'grid' && groupPref && !familyScope;
   const wasByFamily = useRef(byFamily);
   useEffect(() => {
     if (wasByFamily.current === byFamily) return;
@@ -95,7 +97,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const inRecent = view === 'recent';
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const frozenRecents = useMemo(() => recentViews, [inRecent]);
-  const gridQueryRaw = useMemo(() => toGridQuery({ view, query, viOnly, recentViews: frozenRecents, active, filters, familyScope, sort }), [view, query, viOnly, frozenRecents, active, filters, familyScope, sort]);
+  const gridQueryRaw = useMemo(() => toGridQuery({ view, query, viOnly, recentViews: frozenRecents, active, filters, familyScope, sort, layout }), [view, query, viOnly, frozenRecents, active, filters, familyScope, sort, layout]);
   // So theo nội dung: `active` (Map) đổi tham chiếu mỗi lần nạp lại kích hoạt nhưng không đổi thành viên → không đổi truy vấn.
   const gridQuery = useStableByContent(gridQueryRaw);
   // Vùng chọn gắn với view/truy vấn; "Gần đây"/"Đang bật" đổi thành viên khi bấm chọn nên không tính vào khoá.
@@ -175,15 +177,18 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
     if (hashHex && idx !== undefined && Number.isFinite(Number(idx))) void api.recordView({ hashHex, faceIndex: Number(idx) }).catch(() => undefined);
   }, [selectedKey, api]);
   const shared = useMemo(() => sharedFontLoader(api), [api]);
+  // Tag trên chân thẻ: một bản cho mỗi vòng đời dữ liệu (đổi tag/nội dung thì hỏi lại), tag đang lọc đứng đầu.
+  const filterTagIds = filters.tagIds;
+  const faceTags = useMemo(() => createFaceTagSource(api, new Set(filterTagIds ?? [])), [api, filterTagIds, libraryRev, contentRev]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={wrap} className="fa-lib" style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: width ?? '100%', height: height ?? '100%' }}>
       {/* Dải đám mây nằm trong dòng chảy phía trên lưới: không che tên thẻ ở hàng đầu. */}
       {showBanner && <CloudBanner api={api} targets={cloudTargets} count={cloudCount} />}
       <div className="fa-lib-body" style={{ flex: 1, minHeight: 0 }}>
-      {layout === 'family' && !familyScope
-        ? <FamilyGrid key={gridRev} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
+      {byFamily
+        ? <FamilyGrid key={gridRev} fontSize={fontSize} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
         : (
-      <LibraryGrid key={gridRev} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
+      <LibraryGrid key={gridRev} faceTags={faceTags} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
         selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
         )}
       </div>
