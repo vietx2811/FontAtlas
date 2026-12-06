@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CmdError, type Api, type CollectionDto, type SourceDto, type TagDto } from '../../api';
 import type { CaseSummaryDto } from '../../bindings';
 import type { ActivationReportDto } from '../../bindings';
+import { AiPresence } from '../ai/AiPresence';
 import { savedTheme, setWindowTitle, syncNativeTheme, toggleDark } from '../../theme';
 import { useScanStore } from '../../store/scan';
 import { CloudDownloadControl } from './CloudDownload';
@@ -493,6 +494,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
         {scanning && cloudNow > 0 && <div className="fa-scan"><Tooltip label={cloudTip()}><span className="fa-scan-cloud" data-testid="scan-not-downloaded"><Icon name="cloud" size={12} />{tn('side.notDownloaded', { n: cloudNow })}</span></Tooltip></div>}
         <ModelProgress api={api} />
         <div className="fa-foot-actions">
+          <AiPresence api={api} />
           <TaskTray api={api} />
           <Tooltip label={dark ? t('side.themeLight') : t('side.themeDark')}><button type="button" className="fa-iconbtn" aria-label={t('side.themeToggle')} aria-pressed={dark} onClick={toggleTheme}><Icon name="moon" /></button></Tooltip>
           <Tooltip label={t('side.settings')} shortcut="⌘,"><button type="button" className="fa-iconbtn" aria-label={t('side.settings')} onClick={() => (onOpenSettings ?? useUiStore.getState().toggleSettings)()}><Icon name="gear" /></button></Tooltip>

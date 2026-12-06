@@ -3,6 +3,7 @@ import { COMPARE_MAX, COMPARE_MIN } from './compare';
 import { fromWire } from './compareWire';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { AiPresenceDto } from '../bindings';
 import type { AiActivationEvent } from './aiActivation';
 import { familyQuery } from './familyCards';
 import type { CommandName, FaceQueryDto, SettingsPatchDto, TauriCommandMap } from '../bindings';
@@ -264,6 +265,8 @@ export function createTauriApi(): Api {
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
     aiConfigSnippet: () => call('ai_config_snippet'),
+    aiPresence: () => call('ai_presence'),
+    aiPresenceSubscribe: async onEvent => listen<AiPresenceDto>('ai-presence', e => onEvent(e.payload)),
     // AI bật/tắt font (MCP v2 M2): sự kiện Tauri `ai-activation`; mã lỗi 'already_undone' đi thẳng qua CmdError.
     aiActivationSubscribe: async onEvent => listen<AiActivationEvent>('ai-activation', e => onEvent(e.payload)),
     undoAiActivation: logId => call('undo_ai_activation', { logId }),
