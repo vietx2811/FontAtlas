@@ -36,15 +36,15 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
   const take = (c: ComboSuggestionDto | undefined, strict = true) => {
     if (c && out.length < STARTERS && usable(c, strict)) { used.add(famsOf(c).join('|')); out.push(c); }
   };
-  for (const row of [...fav, ...recent]) {
-    if (out.length >= STARTERS || tried.has(row.family)) continue;
-    tried.add(row.family);
-    take((await ask([{ role: roles[0], face: { hashHex: row.hashHex, faceIndex: row.faceIndex } }], 6)).find(c => usable(c)));
-  }
+  // Song song và giới hạn số font mốc: lọc cặp sạch không được kéo dài chuỗi gọi backend tuần tự.
+  const seeds: FaceRowDto[] = [];
+  for (const row of [...fav, ...recent]) { if (seeds.length < STARTERS * 2 && !tried.has(row.family)) { tried.add(row.family); seeds.push(row); } }
+  const perSeed = await Promise.all(seeds.map(row => ask([{ role: roles[0], face: { hashHex: row.hashHex, faceIndex: row.faceIndex } }], 6)));
+  for (const r of perSeed) take(r.find(c => usable(c)));
   let pool: ComboSuggestionDto[] = [];
   if (out.length < STARTERS) { pool = await ask([], 12); for (const c of pool) take(c); }
   // Thư viện không đủ cặp sạch: lấp chỗ trống bằng cặp còn lại (thẻ mẫu không hiện cảnh báo) để Studio không trống trơn.
-  if (out.length < STARTERS) for (const c of pool) take(c, false);
+  if (out.length < STARTERS) for (const c of [...perSeed.flat(), ...pool]) take(c, false);
   return out;
 }
 
