@@ -32,16 +32,19 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
   const famsOf = (c: ComboSuggestionDto) => c.slots.map(s => s.row.family.trim().toLowerCase());
   // App tự gợi ý thì không kèm cảnh báo: cặp có cảnh báo (vd cùng nhóm, tương phản thấp) không đưa vào mốc khởi đầu; cảnh báo chỉ hiện khi người dùng tự ghép.
   const clean = (c: ComboSuggestionDto) => warnTexts([...c.reasons, ...c.slots.flatMap(s => s.reasons), ...c.warnings]).length === 0;
-  const usable = (c: ComboSuggestionDto) => { const f = famsOf(c); return f.length > 0 && new Set(f).size === f.length && !used.has(f.join('|')) && clean(c) && c.slots.every(s => s.role.name !== 'body' || !tooThin(s.row)); };
-  const take = (c: ComboSuggestionDto | undefined) => {
-    if (c && out.length < STARTERS && usable(c)) { used.add(famsOf(c).join('|')); out.push(c); }
+  const usable = (c: ComboSuggestionDto, strict = true) => { const f = famsOf(c); return f.length > 0 && new Set(f).size === f.length && !used.has(f.join('|')) && (!strict || clean(c)) && c.slots.every(s => s.role.name !== 'body' || !tooThin(s.row)); };
+  const take = (c: ComboSuggestionDto | undefined, strict = true) => {
+    if (c && out.length < STARTERS && usable(c, strict)) { used.add(famsOf(c).join('|')); out.push(c); }
   };
   for (const row of [...fav, ...recent]) {
     if (out.length >= STARTERS || tried.has(row.family)) continue;
     tried.add(row.family);
-    take((await ask([{ role: roles[0], face: { hashHex: row.hashHex, faceIndex: row.faceIndex } }], 6)).find(usable));
+    take((await ask([{ role: roles[0], face: { hashHex: row.hashHex, faceIndex: row.faceIndex } }], 6)).find(c => usable(c)));
   }
-  if (out.length < STARTERS) for (const c of await ask([], 12)) take(c);
+  let pool: ComboSuggestionDto[] = [];
+  if (out.length < STARTERS) { pool = await ask([], 24); for (const c of pool) take(c); }
+  // Thư viện không đủ cặp sạch: lấp chỗ trống bằng cặp còn lại (thẻ mẫu không hiện cảnh báo) để Studio không trống trơn.
+  if (out.length < STARTERS) for (const c of pool) take(c, false);
   return out;
 }
 
