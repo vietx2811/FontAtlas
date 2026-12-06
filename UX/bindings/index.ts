@@ -327,3 +327,5 @@ export type { VietnameseDto } from './VietnameseDto';
 export type { WhyDto } from './WhyDto';
 export type { WhyParamDto } from './WhyParamDto';
 export type { YearsDto } from './YearsDto';
+export type { FilterFacetsDto } from './FilterFacetsDto';
+export type { FilterFacetValueDto } from './FilterFacetValueDto';

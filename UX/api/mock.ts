@@ -489,6 +489,9 @@ export function createMockApi(o: MockOptions = {}): Api {
       });
       return out;
     },
+    async filterFacets() {
+      return { otFeatures: [{ value: 'liga', count: 60 }, { value: 'kern', count: 58 }, { value: 'onum', count: 14 }, { value: 'lnum', count: 22 }, { value: 'smcp', count: 9 }, { value: 'ss01', count: 7 }], colorNo: 90, colorYes: 4, formats: [{ value: 'ttf', count: 70 }, { value: 'otf', count: 22 }, { value: 'woff2', count: 2 }] };
+    },
     async anatomyFacets(q = {}) {
       const { items } = await this.queryFaces({ ...q, anatomy: [], offset: 0, limit: 1000 });
       const CODES = ['pointed', 'flat', 'round'];

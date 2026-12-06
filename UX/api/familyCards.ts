@@ -18,7 +18,7 @@ export interface FamilyCardsApi {
 
 export const familyQuery = (q: Partial<FamilyQueryDto>): FamilyQueryDto => ({
   text: null, sources: [], availability: [], categories: [], subsets: [], axes: [], license: [], vietnamese: false, favoritesOnly: false,
-  tagIds: [], updatesOnly: false, sort: 'name', descending: false, offset: 0, limit: null, measured: null, ...q,
+  tagIds: [], updatesOnly: false, sort: 'name', descending: false, offset: 0, limit: null, measured: null, styleCount: null, ...q,
 });
 
 export const unsupportedFamilyCards = (): FamilyCardsApi => {
