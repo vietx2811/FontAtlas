@@ -453,7 +453,48 @@ CREATE TABLE face_traits (
 CREATE INDEX face_traits_code ON face_traits(trait_id, code);
 "#;
 
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7];
+
+/// Library v8 (0.8.0, bộ lọc nhóm kiểu RightFont): thẻ OpenType GSUB/GPOS của từng face (`face_features`) và cờ font màu
+/// (`faces.has_color` = có COLR/SVG/sbix/CBDT). Dựng lại được từ `analyses.metadata_json` nên backfill ngay bằng SQL (không cần
+/// phân tích lại file); quét/phân tích mới ghi cùng lúc với `faces` (xem `ingest::write_report`).
+pub(crate) const LIBRARY_V8: &str = r#"
+CREATE TABLE face_features (
+  face_id INTEGER NOT NULL REFERENCES faces ON DELETE CASCADE,
+  tag     TEXT    NOT NULL,
+  PRIMARY KEY (face_id, tag)
+) WITHOUT ROWID;
+CREATE INDEX face_features_tag ON face_features(tag, face_id);
+ALTER TABLE faces ADD COLUMN has_color INTEGER NOT NULL DEFAULT 0;
+CREATE TEMP TABLE latest_meta8 AS
+  SELECT hash, face_index, mj FROM (
+    SELECT hash, face_index, CASE WHEN json_valid(metadata_json) THEN metadata_json END AS mj,
+           row_number() OVER (PARTITION BY hash, face_index ORDER BY analyzed_at DESC, rowid DESC) AS rn
+    FROM analyses)
+  WHERE rn = 1 AND mj IS NOT NULL;
+INSERT OR IGNORE INTO face_features(face_id, tag)
+  SELECT f.face_id, j.value
+  FROM faces f
+  JOIN files fi ON fi.file_id = f.file_id
+  JOIN latest_meta8 l ON l.hash = fi.hash AND l.face_index = f.face_index
+  JOIN json_each(l.mj, '$.gsub_features') j
+  WHERE j.type = 'text';
+INSERT OR IGNORE INTO face_features(face_id, tag)
+  SELECT f.face_id, j.value
+  FROM faces f
+  JOIN files fi ON fi.file_id = f.file_id
+  JOIN latest_meta8 l ON l.hash = fi.hash AND l.face_index = f.face_index
+  JOIN json_each(l.mj, '$.gpos_features') j
+  WHERE j.type = 'text';
+UPDATE faces SET has_color = 1 WHERE face_id IN (
+  SELECT f.face_id
+  FROM faces f
+  JOIN files fi ON fi.file_id = f.file_id
+  JOIN latest_meta8 l ON l.hash = fi.hash AND l.face_index = f.face_index
+  WHERE json_array_length(l.mj, '$.color_tables') > 0);
+DROP TABLE latest_meta8;
+"#;
+
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8];
 /// Chỉ cho test: library.db ở v4 (trước năm phát hành/ngày tạo file).
 #[doc(hidden)]
 pub fn create_library_v4_for_test(c: &Connection) {
@@ -1117,6 +1158,37 @@ pub(crate) fn prune_backups(dir: &Path, db: &str, keep: usize) -> std::io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn features_migration_backfills_tags_and_color_from_latest_analysis() {
+        let d = tempfile::tempdir().unwrap();
+        let c = Connection::open(d.path().join("library.db")).unwrap();
+        c.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        migrate(&c, "library", &LIBRARY_MIGRATIONS[..7], None).unwrap();
+        c.execute_batch(
+            "INSERT INTO files(file_id, hash, size, container, num_faces, first_seen_at) VALUES (1, zeroblob(32), 1, 'sfnt', 1, 0);
+             INSERT INTO faces(face_id, file_id, face_index, family_name, outline_format, license_class, vi_status, family_key, search_text)
+               VALUES (1, 1, 0, 'A', 'glyf', 'ofl', 'full', 'a', 'a');
+             INSERT INTO analyses(hash, face_index, analyzer_version, source, metadata_json, vietnamese_json, anatomy_json, analyzed_at) VALUES
+               (zeroblob(32), 0, 'old', 'local', '{\"gsub_features\":[\"zzzz\"],\"gpos_features\":[],\"color_tables\":[\"COLR\"]}', '{}', '{}', 1),
+               (zeroblob(32), 0, 'new', 'local', '{\"gsub_features\":[\"liga\",\"smcp\"],\"gpos_features\":[\"kern\",\"liga\"],\"color_tables\":[]}', '{}', '{}', 2);",
+        )
+        .unwrap();
+        migrate(&c, "library", LIBRARY_MIGRATIONS, Some(d.path())).unwrap();
+        let tags: Vec<String> = c
+            .prepare("SELECT tag FROM face_features WHERE face_id = 1 ORDER BY tag")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(tags, ["kern", "liga", "smcp"], "bản mới nhất, trùng liga chỉ một");
+        let color: i64 = c.query_row("SELECT has_color FROM faces WHERE face_id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(color, 0);
+        c.execute("DELETE FROM faces WHERE face_id = 1", []).unwrap();
+        let n: i64 = c.query_row("SELECT count(*) FROM face_features", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0, "xoá face xoá luôn thẻ");
+    }
 
     #[test]
     fn share_specimen_migration_keeps_old_log_rows_and_kinds() {

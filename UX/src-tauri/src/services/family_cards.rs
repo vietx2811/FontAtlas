@@ -453,6 +453,7 @@ pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Skip {
     None,
+    StyleCount,
     Source,
     Availability,
     Category,
@@ -514,6 +515,12 @@ fn keep(c: &FamilyCardDto, q: &FamilyQueryDto, measured_ok: Option<&Measured>, s
     if q.updates_only && !c.update_available {
         return false;
     }
+    if skip != Skip::StyleCount
+        && let Some(r) = q.style_count
+        && !(r[0].min(r[1])..=r[0].max(r[1])).contains(&c.style_count)
+    {
+        return false;
+    }
     // facet class bỏ chính bộ lọc đo của nó, nhưng vẫn giữ phạm vi thành viên
     if let Some(m) = measured_ok
         && !(skip == Skip::Class && m.needs_measure)
@@ -542,6 +549,9 @@ fn needs_measure(m: &FaceQueryDto) -> bool {
         || !m.axis_filters.is_empty()
         || !m.raw_axis_ranges.is_empty()
         || !m.hard.is_empty()
+        || !m.ot_features.is_empty()
+        || m.color.is_some()
+        || !m.formats.is_empty()
 }
 
 /// Bộ lọc "thành viên" (nguồn, Gần đây, Active, Font List, Tag, yêu thích…): tập face, kể cả chưa đo.
@@ -555,6 +565,7 @@ fn filters_membership(m: &FaceQueryDto) -> bool {
         || m.variable.is_some()
         || m.italic.is_some()
         || !m.classes.is_empty()
+        || m.style_count.is_some()
 }
 
 struct Measured {
@@ -684,6 +695,7 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
         FacetDto { id: "axis".into(), needs_measure: false, values: count_by(sel(Skip::Axis), |c| c.axes.iter().map(|a| a.tag.clone()).collect()), unmeasured: 0 },
         FacetDto { id: "vi".into(), needs_measure: false, values: count_by(sel(Skip::Vi), vi), unmeasured: 0 },
         FacetDto { id: "tag".into(), needs_measure: false, values: count_by(sel(Skip::Tag), |c| c.tag_ids.iter().map(|t| t.to_string()).collect()), unmeasured: 0 },
+        FacetDto { id: "styleCount".into(), needs_measure: false, values: count_by(sel(Skip::StyleCount), |c| vec![c.style_count.to_string()]), unmeasured: 0 },
         FacetDto { id: "favorite".into(), needs_measure: false, values: count_by(sel(Skip::Favorite), |c| if c.is_favorite { vec!["true".into()] } else { vec![] }), unmeasured: 0 },
     ];
     Ok(FamilyFacetsDto { total, facets })

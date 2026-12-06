@@ -77,6 +77,7 @@ import type { FamilyQueryDto } from './FamilyQueryDto';
 import type { FamilyStyleDto } from './FamilyStyleDto';
 import type { FamilyStylePreviewDto } from './FamilyStylePreviewDto';
 import type { FamilyTagReqDto } from './FamilyTagReqDto';
+import type { FilterFacetsDto } from './FilterFacetsDto';
 import type { FontManagerDto } from './FontManagerDto';
 import type { GfAutoFetchedDto } from './GfAutoFetchedDto';
 import type { GfCatalogStatusDto } from './GfCatalogStatusDto';
@@ -256,6 +257,7 @@ export interface TauriCommandMap {
   axis_histogram: { args: { q: FaceQueryDto; bins: number }; result: AxisHistogramDto[] };
   class_facets: { args: { q: FaceQueryDto }; result: ClassFacetDto[] };
   anatomy_facets: { args: { q: FaceQueryDto }; result: AnatomyFacetDto[] };
+  filter_facets: { args: { q: FaceQueryDto }; result: FilterFacetsDto };
   pair_candidates: { args: { face: FaceKeyDto; opts: PairOptsDto }; result: PairCandidateDto[] };
   assess_pair: { args: { a: FaceKeyDto; b: FaceKeyDto; opts: PairOptsDto }; result: PairCandidateDto };
   role_fit: { args: { face: FaceKeyDto; role: RoleRefDto; projectVi: boolean | null }; result: RoleFitDto };

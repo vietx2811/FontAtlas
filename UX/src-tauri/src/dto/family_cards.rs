@@ -152,6 +152,8 @@ pub struct FamilyQueryDto {
     pub tag_ids: Vec<i64>,
     /// Chỉ họ đã tải mà danh mục có bản mới.
     pub updates_only: bool,
+    /// Số kiểu của họ, khoảng đóng [min, max] (mọi nguồn; thẻ Google dùng số kiểu của danh mục).
+    pub style_count: Option<[u32; 2]>,
     pub sort: FamilySortDto,
     pub descending: bool,
     pub offset: u32,

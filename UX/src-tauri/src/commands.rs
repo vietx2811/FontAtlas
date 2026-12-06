@@ -151,6 +151,7 @@ macro_rules! command_list {
             async axis_histogram(q: FaceQueryDto, bins: u32) -> Result<Vec<AxisHistogramDto>, CmdError>;
             async class_facets(q: FaceQueryDto) -> Result<Vec<ClassFacetDto>, CmdError>;
             async anatomy_facets(q: FaceQueryDto) -> Result<Vec<AnatomyFacetDto>, CmdError>;
+            async filter_facets(q: FaceQueryDto) -> Result<FilterFacetsDto, CmdError>;
             async pair_candidates(face: FaceKeyDto, opts: PairOptsDto) -> Result<Vec<PairCandidateDto>, CmdError>;
             async assess_pair(a: FaceKeyDto, b: FaceKeyDto, opts: PairOptsDto) -> Result<PairCandidateDto, CmdError>;
             async role_fit(face: FaceKeyDto, role: RoleRefDto, project_vi: Option<bool>) -> Result<RoleFitDto, CmdError>;
@@ -586,6 +587,7 @@ cmd!(axis_stats(q: FaceQueryDto) -> Vec<AxisStatsDto> => |s| analysis::axis_stat
 cmd!(axis_histogram(q: FaceQueryDto, bins: u32) -> Vec<AxisHistogramDto> => |s| analysis::axis_histograms(s, &q, bins));
 cmd!(class_facets(q: FaceQueryDto) -> Vec<ClassFacetDto> => |s| analysis::class_facets(s, &q));
 cmd!(anatomy_facets(q: FaceQueryDto) -> Vec<AnatomyFacetDto> => |s| analysis::anatomy_facets(s, &q));
+cmd!(filter_facets(q: FaceQueryDto) -> FilterFacetsDto => |s| library::filter_facets(s, &q));
 cmd!(pair_candidates(face: FaceKeyDto, opts: PairOptsDto) -> Vec<PairCandidateDto> => |s| analysis::pair_candidates(s, &face, &opts));
 cmd!(role_fit(face: FaceKeyDto, role: RoleRefDto, project_vi: Option<bool>) -> RoleFitDto => |s| suggest::role_fit(s, &face, &role, project_vi.unwrap_or(false)));
 cmd!(role_fit_faces(role: RoleRefDto, opts: RoleFitListOptsDto) -> RoleFitPageDto => |s| suggest::role_fit_faces(s, &role, &opts));
