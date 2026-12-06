@@ -105,6 +105,15 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
       }}>
       <div className="fa-fam-head">
         <div className="fa-fam-name">
+        {onToggleActive ? (
+          <Tooltip label={stateTip ? `${actionLabel} · ${stateTip}` : actionLabel}>
+            <button type="button" className="fa-state" aria-label={activeLabel} aria-pressed={cloud ? undefined : dotState === 'all' ? true : dotState === 'some' ? 'mixed' : false} data-state={dotState} data-testid="family-active" onClick={stop(() => onToggleActive(card))} onKeyDown={e => e.stopPropagation()}>
+              {cloud
+                ? <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>
+                : <span className="fa-dot" data-scope={dotState === 'all' ? 'session' : dotState === 'some' ? 'some' : 'off'} />}
+            </button>
+          </Tooltip>
+        ) : <span className="fa-state" aria-hidden="true"><span className="fa-dot" data-scope={active ? 'session' : 'off'} /></span>}
           <b>{card.family}</b>
           {!single && (
             <Tooltip label={t('fam.styles', { n: card.styleCount })}>
@@ -146,15 +155,6 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
           {fields.includes('lang') && card.viMissing !== null && <LangBadge badge={viBadgeFromMissing(card.viMissing)} />}
           {source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
-          {onToggleActive ? (
-            <Tooltip label={stateTip ? `${actionLabel} · ${stateTip}` : actionLabel}>
-              <button type="button" className="fa-state" aria-label={activeLabel} aria-pressed={cloud ? undefined : dotState === 'all' ? true : dotState === 'some' ? 'mixed' : false} data-state={dotState} data-testid="family-active" onClick={stop(() => onToggleActive(card))} onKeyDown={e => e.stopPropagation()}>
-                {cloud
-                  ? <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>
-                  : <span className="fa-dot" data-scope={dotState === 'all' ? 'session' : dotState === 'some' ? 'some' : 'off'} />}
-              </button>
-            </Tooltip>
-          ) : <span className="fa-state" aria-hidden="true"><span className="fa-dot" data-scope={active ? 'session' : 'off'} /></span>}
         </span>
       </div>
     </div>

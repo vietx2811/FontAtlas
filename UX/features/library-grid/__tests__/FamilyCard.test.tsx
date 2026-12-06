@@ -61,7 +61,8 @@ describe('FamilyCard', () => {
     expect(tags).toEqual(['Menu', 'Brand']); // tag đang lọc lên đầu, tối đa 2 chip
     expect(screen.getByTestId('card-tags-more').textContent).toBe('+2'); // tag dài + class
     const foot = screen.getByTestId('family-card').querySelector('.fa-fam-foot')!;
-    expect(foot.querySelector('.fa-fam-right')!.lastElementChild!.contains(screen.getByTestId('family-active'))).toBe(true);
+    expect(screen.getByTestId('family-active').closest('.fa-fam-name')!.firstElementChild).toBe(screen.getByTestId('family-active')); // chấm đứng đầu dòng tên
+    expect(foot.contains(screen.getByTestId('family-active'))).toBe(false); // chân thẻ không còn chấm
     fireEvent.click(screen.getByTestId('card-tags-more'));
     expect(screen.getByTestId('card-tags-pop').querySelectorAll('[data-testid="card-tag"]')).toHaveLength(4);
   });

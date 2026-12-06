@@ -212,6 +212,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
       >
         <div className="fa-fam-head">
           <div className="fa-fam-name">
+            {stateDot}
             <Tooltip label={name} onlyIfTruncated><b data-testid="face-name">{nameOnly}</b></Tooltip>
             <span className="fa-fam-notes">
               {/* theo trạng thái của ẢNH preview (state), không phải `shownState`: hover mở FontFace sống không được đổi ghi chú */}
@@ -254,7 +255,6 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
             {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
             {fields.includes('lang') && <LangBadge badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
-            {stateDot}
           </span>
         </div>
       </div>

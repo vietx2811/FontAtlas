@@ -455,11 +455,11 @@
       const [cOn, cOff] = [cells()[0], cells()[1]].sort((x, y) => Number(pressed(y)) - Number(pressed(x)));
       const dot = cOn.querySelector('[data-testid=active-dot]');
       const powBtn = cOff.querySelector('[data-testid=cell-active]');
-      // Chấm là nút bật/tắt, đứng ở GÓC PHẢI chân thẻ (sau các nhãn): xanh khi bật, xám khi tắt; badge ngôn ngữ không dùng màu xanh của chấm.
-      const firstOf = c => c.querySelector('.fa-fam-right')?.lastElementChild;
+      // Chấm là nút bật/tắt, đứng ĐẦU dòng tên (trước tên), phẳng không quầng: xanh khi bật, xám khi tắt; badge ngôn ngữ không dùng màu xanh của chấm.
+      const firstOf = c => c.querySelector('.fa-fam-name')?.firstElementChild;
       const bgOf = c => getComputedStyle(c.querySelector('.fa-dot')).backgroundColor;
       const badge = cOn.querySelector('.fa-lang-badge');
-      await log('active-dot-first-and-badge-neutral', firstOf(cOn) === cOn.querySelector('[data-testid=cell-active]') && firstOf(cOff) === powBtn && powBtn.tagName === 'BUTTON' && bgOf(cOn) !== bgOf(cOff) && (!badge || getComputedStyle(badge).color !== bgOf(cOn)), { on: bgOf(cOn), off: bgOf(cOff), badge: badge && getComputedStyle(badge).color });
+      await log('active-dot-first-and-badge-neutral', firstOf(cOn) === cOn.querySelector('[data-testid=cell-active]') && firstOf(cOff) === powBtn && powBtn.tagName === 'BUTTON' && bgOf(cOn) !== bgOf(cOff) && getComputedStyle(cOn.querySelector('.fa-dot')).boxShadow === 'none' && !cOn.querySelector('.fa-fam-foot [data-testid=cell-active]') && (!badge || getComputedStyle(badge).color !== bgOf(cOn)), { on: bgOf(cOn), off: bgOf(cOff), badge: badge && getComputedStyle(badge).color });
       await log('active-card-controls', pressed(cOn) && !pressed(cOff) && !!dot && !cOff.querySelector('[data-testid=active-dot]') && !!powBtn, { onHasDot: !!dot, offPressed: pressed(cOff), onPressed: pressed(cOn) });
       powBtn.click();
       st = await waitActive(x => x.length === 2);
