@@ -6,7 +6,7 @@ import { faceLabel } from '../../store/nameClash';
 import { Icon } from '../sidebar/icons';
 import { FaceTitle } from '../ui/FaceTitle';
 import { Tooltip } from '../ui/Tooltip';
-import { roleLabel } from './deskRoles';
+import { roleGloss, roleLabel } from './deskRoles';
 import { matchTexts, tooThin, warnTexts } from './pickerSources';
 import { TechniqueMark } from './TechniqueMark';
 import { useUiStore } from '../../store/ui';
@@ -64,7 +64,11 @@ export function StudioGuide({ api, onUse, busy }: { api: Api; onUse(c: ComboSugg
           const names = c.slots.map(s => `${roleLabel(s.role.name)}: ${faceLabel(s.row)}`).join(' · ');
           return (
             <li key={c.slots.map(s => kOf(s.face)).join('+')} data-testid="guide-pair" className="fa-note-host">
-              <div className="fa-guide-sample" title={names}>{c.slots.map((s, i) => <FaceTitle key={s.role.name} api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{i === 0 ? faceLabel(s.row) : t('guide.sample')}</FaceTitle>)}</div>
+              <div className="fa-guide-sample" title={names}>{c.slots.map((s, i) => (
+                <div key={s.role.name} className="fa-guide-slot" data-testid="guide-slot">
+                  <Tooltip label={roleGloss(s.role.name) ?? ''}><span className="fa-guide-role" tabIndex={0}>{roleLabel(s.role.name)}</span></Tooltip>
+                  <FaceTitle api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{faceLabel(s.row)}</FaceTitle>
+                </div>))}</div>
               <div className="fa-guide-meta">
               <TechniqueMark reasons={[...c.reasons, ...c.warnings]} style={c.style} hideOff />
               {why.length > 0 && <Tooltip label={why.join(' · ')}><span className="fa-guide-why" data-testid="guide-why" tabIndex={0}>{why[0]}</span></Tooltip>}

@@ -8,3 +8,7 @@ export const SAMPLE_LEGACY = 'Phở bò Hà Nội';
 export const defaultSample = (loc: Locale = getLocale()): string => SAMPLE_DEFAULT[loc];
 /** Chữ mẫu người dùng CHƯA đổi (mặc định của bất kỳ ngôn ngữ nào, hoặc mặc định cũ): đổi theo ngôn ngữ; chữ do người dùng gõ thì không bao giờ bị ghi đè. */
 export const isDefaultSample = (s: string): boolean => s === SAMPLE_LEGACY || s === SAMPLE_DEFAULT.vi || s === SAMPLE_DEFAULT.en;
+
+/** Chữ mẫu ngắn cho thẻ hẹp (khay Pairing): vừa một ô, vẫn có dấu tiếng Việt; chữ người dùng tự gõ thì giữ nguyên. */
+export const SAMPLE_CARD: Record<Locale, string> = { vi: 'Chữ Việt Ấn', en: 'Aa Chữ Việt' };
+export const cardSample = (s: string, loc: Locale = getLocale()): string => (s && !isDefaultSample(s) ? s : SAMPLE_CARD[loc]);
