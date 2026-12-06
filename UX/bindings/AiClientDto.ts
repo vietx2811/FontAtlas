@@ -25,4 +25,8 @@ lastOk: boolean | null,
 /**
  * Epoch giây; chỉ ghi khi FontAtlas đang mở. `None` = mới nối, chưa gọi.
  */
-lastUsedAt: number | null, };
+lastUsedAt: number | null, 
+/**
+ * PNG 32 px (base64, không có tiền tố `data:`) lấy từ app đã cài; `None` = giao diện dùng chữ viết tắt.
+ */
+iconPng: string | null, };
