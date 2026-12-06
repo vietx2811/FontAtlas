@@ -4,4 +4,12 @@ export type AnatomyValueDto = {
 /**
  * Mã ổn định, không dịch; `not_applicable` = "Không áp dụng" (script, display…).
  */
-code: string, count: number, };
+code: string, 
+/**
+ * Số face (hoặc số family khi `anatomyGroup = family`).
+ */
+count: number, 
+/**
+ * Còn beta: recall lớp này < 90% hoặc < 20 mẫu trên tập kín (`anatomy2::HELDOUT`). UI gắn nhãn Beta.
+ */
+beta: boolean, };

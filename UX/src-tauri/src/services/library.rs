@@ -52,6 +52,10 @@ pub(crate) fn to_store_query(q: &FaceQueryDto) -> FaceQuery {
         group_by_family: q.group_by_family,
         anatomy: q.anatomy.iter().map(|a| fontatlas_store::TraitFilter { id: a.trait_id.clone(), codes: a.codes.clone() }).collect(),
         badge_lang: Some(q.badge_lang.clone().unwrap_or_else(|| crate::services::langs::DEFAULT_BADGE_LANG.to_string())),
+        anatomy_group: match q.anatomy_group {
+            crate::dto::library::AnatomyGroupDto::Face => fontatlas_store::AnatomyGroup::Face,
+            crate::dto::library::AnatomyGroupDto::Family => fontatlas_store::AnatomyGroup::Family,
+        },
     }
 }
 

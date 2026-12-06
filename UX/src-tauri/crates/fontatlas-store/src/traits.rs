@@ -79,6 +79,18 @@ impl Store {
         Ok(out)
     }
 
+    /// Khoá family của mọi face (để đếm facet theo family).
+    pub fn face_family_keys(&self) -> Result<Vec<(FaceKey, String)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT fi.hash, f.face_index, f.family_key FROM faces f JOIN files fi ON fi.file_id = f.file_id")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?, r.get::<_, String>(2)?)))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (h, face_index, fam) = r?;
+            out.push((FaceKey { hash: hash_from_blob(h)?, face_index }, fam));
+        }
+        Ok(out)
+    }
+
     pub fn face_traits(&self, key: &FaceKey, version: &str) -> Result<Vec<StoredTrait>, StoreError> {
         let mut st = self.conn.prepare("SELECT trait_id, code, num, quality, reason FROM face_traits WHERE hash = ?1 AND face_index = ?2 AND traits_version = ?3 ORDER BY trait_id")?;
         let rows = st.query_map(params![&key.hash[..], key.face_index, version], |r| {

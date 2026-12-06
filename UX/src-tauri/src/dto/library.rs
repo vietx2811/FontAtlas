@@ -474,6 +474,18 @@ pub struct FaceQueryDto {
     /// `familyGroups` với cùng truy vấn trả khoảng `[start, start+count)` của từng nhóm trong thứ tự này.
     pub group_by_family: bool,
     pub anatomy: Vec<AnatomyFilterDto>,
+    /// `family`: bộ lọc `anatomy` khớp khi family có ≥ 1 kiểu khớp (lấy cả family); `anatomyFacets` đếm family thay vì kiểu.
+    pub anatomy_group: AnatomyGroupDto,
+}
+
+/// Đơn vị khớp/đếm của đặc trưng giải phẫu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum AnatomyGroupDto {
+    #[default]
+    Face,
+    Family,
 }
 
 /// Bật/tắt khớp theo dải trục Variable. `wdth` (%) quy về class theo bảng OS/2.

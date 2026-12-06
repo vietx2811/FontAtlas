@@ -93,6 +93,16 @@ pub struct FaceQuery {
     pub group_by_family: bool,
     /// Chỉ đặc trưng trong `anatomy2::SHIPPED`; đặc trưng hoặc mã khác không khớp face nào.
     pub anatomy: Vec<TraitFilter>,
+    /// `Family`: mỗi bộ lọc `anatomy` khớp khi family có ≥ 1 kiểu khớp (mặc định `Face`: từng kiểu).
+    pub anatomy_group: AnatomyGroup,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnatomyGroup {
+    #[default]
+    Face,
+    Family,
 }
 
 /// Một đặc trưng giải phẫu: OR giữa `codes` (gồm `not_applicable`); nhiều bộ lọc thì AND.
@@ -321,10 +331,18 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
             any.push(format!("t.reason = '{NOT_APPLICABLE}'"));
         }
         let any = if any.is_empty() { "0".into() } else { any.join(" OR ") };
-        w.push(format!(
-            "EXISTS (SELECT 1 FROM face_traits t WHERE t.hash = fi.hash AND t.face_index = f.face_index \
-             AND t.traits_version = ? AND t.trait_id = ? AND ({any}))"
-        ));
+        w.push(match q.anatomy_group {
+            AnatomyGroup::Face => format!(
+                "EXISTS (SELECT 1 FROM face_traits t WHERE t.hash = fi.hash AND t.face_index = f.face_index \
+                 AND t.traits_version = ? AND t.trait_id = ? AND ({any}))"
+            ),
+            // family khớp khi ≥ 1 kiểu của nó khớp: lấy cả family (các bộ lọc khác vẫn áp từng kiểu)
+            AnatomyGroup::Family => format!(
+                "EXISTS (SELECT 1 FROM faces f2 JOIN files fi2 ON fi2.file_id = f2.file_id \
+                 JOIN face_traits t ON t.hash = fi2.hash AND t.face_index = f2.face_index \
+                 WHERE f2.family_key = f.family_key AND t.traits_version = ? AND t.trait_id = ? AND ({any}))"
+            ),
+        });
     }
     if let Some(r) = q.weight_class {
         let c = weight_cond(r, q.var_weight, &mut p);

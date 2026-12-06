@@ -522,14 +522,27 @@ pub fn class_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<ClassFacet
     Ok(out)
 }
 
-/// Đếm face theo từng đặc trưng đã ship; mỗi đặc trưng bỏ bộ lọc của chính nó, giữ mọi bộ lọc khác.
+/// Đếm theo từng đặc trưng đã ship; mỗi đặc trưng bỏ bộ lọc của chính nó, giữ mọi bộ lọc khác.
+/// `anatomy_group = family`: đếm family; một family tính vào giá trị `v` (hoặc `unknown`) nếu ≥ 1 kiểu của nó mang giá trị đó,
+/// nên tổng các giá trị có thể lớn hơn số family (family có kiểu khác nhau).
 pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyFacetDto>, CmdError> {
+    use crate::dto::library::AnatomyGroupDto;
     let rows = state.with_store(|s| Ok(s.shipped_trait_values(TRAITS_VERSION)?))?;
     let mut by: std::collections::HashMap<(String, fontatlas_index::FaceKey), Option<String>> = Default::default();
     for (key, id, value) in rows {
         let key = fontatlas_index::FaceKey { hash: blake3::Hash::from(key.hash).to_hex().to_string(), index: key.face_index };
         by.insert((id, key), value);
     }
+    let by_family = q.anatomy_group == AnatomyGroupDto::Family;
+    let family_of: std::collections::HashMap<fontatlas_index::FaceKey, String> = if by_family {
+        state
+            .with_store(|s| Ok(s.face_family_keys()?))?
+            .into_iter()
+            .map(|(k, fam)| (fontatlas_index::FaceKey { hash: blake3::Hash::from(k.hash).to_hex().to_string(), index: k.face_index }, fam))
+            .collect()
+    } else {
+        Default::default()
+    };
     let all = crate::services::library::matching_keys(state, q)?;
     let mut out = Vec::new();
     for (id, codes) in SHIPPED {
@@ -542,12 +555,24 @@ pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyF
         } else {
             &all
         };
-        let mut values: Vec<AnatomyValueDto> =
-            codes.iter().chain([&NOT_APPLICABLE]).map(|c| AnatomyValueDto { code: (*c).into(), count: 0 }).collect();
+        let mut values: Vec<AnatomyValueDto> = codes
+            .iter()
+            .chain([&NOT_APPLICABLE])
+            .map(|c| AnatomyValueDto { code: (*c).into(), count: 0, beta: fontatlas_core::anatomy2::is_beta(id, c) })
+            .collect();
+        // (family, giá trị) đã đếm; face mode: mỗi face một lần
+        let mut seen: std::collections::HashSet<(String, Option<String>)> = Default::default();
         let mut unknown = 0u32;
         for k in allowed {
             let value = by.get(&(id.to_string(), k.clone())).and_then(Option::as_deref);
-            match value.and_then(|v| values.iter_mut().find(|x| x.code == v)) {
+            let slot = value.filter(|v| values.iter().any(|x| x.code == *v));
+            if by_family {
+                let Some(fam) = family_of.get(k) else { continue };
+                if !seen.insert((fam.clone(), slot.map(str::to_string))) {
+                    continue;
+                }
+            }
+            match slot.and_then(|v| values.iter_mut().find(|x| x.code == v)) {
                 Some(x) => x.count += 1,
                 None => unknown += 1,
             }

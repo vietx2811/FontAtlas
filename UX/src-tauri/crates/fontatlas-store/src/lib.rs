@@ -51,7 +51,7 @@ pub use derived::{DerivedFont, DerivedRemoval};
 pub use organized::{OrganizeCandidate, OrganizedFile, OrganizedMove};
 pub use pack::{ImportReport, MANIFEST_FILE, PACK_FORMAT, PackCounts, PackFile, PackManifest, import_pack, restore_pack, verify_pack};
 pub use rescan::{FileImportOutcome, MISSING_RETENTION_MS, RebuildReport, SourceRemovalReport};
-pub use query::{ClassAxis, ClassHistogram, DEFAULT_LIMIT, FacePage, FaceQuery, FaceRow, FamilyGroup, LangFilter, LangHit, MAX_LIMIT, SortKey, TraitFilter, ViFilter, WIDTH_PCT, width_pct_span};
+pub use query::{AnatomyGroup, ClassAxis, ClassHistogram, DEFAULT_LIMIT, FacePage, FaceQuery, FaceRow, FamilyGroup, LangFilter, LangHit, MAX_LIMIT, SortKey, TraitFilter, ViFilter, WIDTH_PCT, width_pct_span};
 pub use name_clash::NameClash;
 pub use library::{EnqueueReport, SETTING_LIBRARY_ROOT, LibState, OriginStat, QUEUE_MAX_TRIES, QueueItem, QueueStats, SyncPlan};
 pub use traits::{StoredTrait, TraitPending};

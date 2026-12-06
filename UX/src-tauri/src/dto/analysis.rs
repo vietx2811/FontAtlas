@@ -805,7 +805,10 @@ pub struct DuplicateSummaryDto {
 pub struct AnatomyValueDto {
     /// Mã ổn định, không dịch; `not_applicable` = "Không áp dụng" (script, display…).
     pub code: String,
+    /// Số face (hoặc số family khi `anatomyGroup = family`).
     pub count: u32,
+    /// Còn beta: recall lớp này < 90% hoặc < 20 mẫu trên tập kín (`anatomy2::HELDOUT`). UI gắn nhãn Beta.
+    pub beta: bool,
 }
 
 /// Facet của một đặc trưng giải phẫu đã qua gold.

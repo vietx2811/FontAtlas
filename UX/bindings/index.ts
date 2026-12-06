@@ -31,6 +31,7 @@ export type { AiShareEntryDto } from './AiShareEntryDto';
 export type { AiStatusDto } from './AiStatusDto';
 export type { AnatomyFacetDto } from './AnatomyFacetDto';
 export type { AnatomyFilterDto } from './AnatomyFilterDto';
+export type { AnatomyGroupDto } from './AnatomyGroupDto';
 export type { AnatomyValueDto } from './AnatomyValueDto';
 export type { AppSetEventDto } from './AppSetEventDto';
 export type { AppSetEventKindDto } from './AppSetEventKindDto';

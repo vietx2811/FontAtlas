@@ -79,6 +79,7 @@ export function toFaceQueryDto(q: FaceQuery): FaceQueryDto {
     weightClass: q.weightClass ?? null, widthClass: q.widthClass ?? null, varAxisMatch: q.varAxisMatch ?? { wght: true, wdth: true },
     groupByFamily: q.groupByFamily ?? false,
     anatomy: q.anatomy ?? [],
+    anatomyGroup: q.anatomyGroup ?? 'face',
   };
 }
 const similarOpts = (o: SimilarQuery = {}) => ({

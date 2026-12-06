@@ -43,6 +43,35 @@ pub const SHIPPED: &[(&str, &[&str])] = &[
     ("zero_style", &["plain", "slashed", "dotted"]),
 ];
 
+/// Kết quả tập kín (held-out, 200 family, SHA 69026723, SPEC mục 10): (đặc trưng, mã, số đúng, số mẫu) theo nhãn gold.
+pub const HELDOUT: &[(&str, &str, u32, u32)] = &[
+    ("cap_i_bars", "yes", 114, 124),
+    ("cap_i_bars", "no", 69, 72),
+    ("dot_shape", "round", 120, 124),
+    ("dot_shape", "square", 34, 35),
+    ("dot_shape", "other", 9, 11),
+    ("figures_default", "lining", 155, 170),
+    ("figures_default", "oldstyle", 23, 27),
+    ("four_top", "open", 48, 51),
+    ("four_top", "closed", 138, 145),
+    ("m_legs", "vertical", 126, 132),
+    ("m_legs", "splayed", 20, 23),
+    ("one_flag", "flag", 56, 62),
+    ("one_flag", "flag_foot", 104, 116),
+    ("one_flag", "bare", 17, 18),
+    ("seven_bar", "yes", 4, 4),
+    ("seven_bar", "no", 184, 196),
+    ("zero_style", "plain", 151, 161),
+    ("zero_style", "slashed", 20, 22),
+    ("zero_style", "dotted", 14, 15),
+];
+
+/// Giá trị còn ở mức beta: recall từng lớp < 90% hoặc dưới 20 mẫu trên tập kín (độ tin cậy chưa đủ để giữ nguyên lời hứa).
+/// `not_applicable` và mã ngoài bảng: không beta (không phải lớp đo hình dạng).
+pub fn is_beta(trait_id: &str, code: &str) -> bool {
+    HELDOUT.iter().find(|(t, c, _, _)| *t == trait_id && *c == code).is_some_and(|&(_, _, ok, n)| ok * 10 < n * 9 || n < 20)
+}
+
 pub fn measure_traits(font: &FontRef) -> Vec<TraitValue> {
     measure_traits_filtered(font, None)
 }
@@ -418,6 +447,24 @@ fn classify_figures(b: &[(f64, f64)]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use super::{is_beta, HELDOUT, NOT_APPLICABLE, SHIPPED};
+    #[test]
+    fn heldout_table_covers_every_shipped_code_and_marks_beta_values() {
+        for (id, codes) in SHIPPED {
+            for c in *codes {
+                assert!(HELDOUT.iter().any(|(t, k, _, _)| t == id && k == c), "thiếu số liệu held-out cho {id}/{c}");
+            }
+        }
+        assert_eq!(HELDOUT.len(), SHIPPED.iter().map(|(_, c)| c.len()).sum::<usize>());
+        let mut beta: Vec<String> = HELDOUT.iter().filter(|(t, c, _, _)| is_beta(t, c)).map(|(t, c, _, _)| format!("{t}/{c}")).collect();
+        beta.sort();
+        assert_eq!(
+            beta,
+            ["dot_shape/other", "figures_default/oldstyle", "m_legs/splayed", "one_flag/bare", "one_flag/flag_foot", "seven_bar/yes", "zero_style/dotted"]
+        );
+        assert!(!is_beta("zero_style", NOT_APPLICABLE) && !is_beta("nope", "x"));
+    }
+
     // ngưỡng chỉnh trên 100 họ dev của gold anatomy2 (2026-12-05)
     #[test]
     fn dot_bands_follow_the_dev_gold_set() {
