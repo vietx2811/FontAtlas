@@ -1,10 +1,12 @@
-/* Note-mark: dấu "!" đỏ nhỏ ở góc ô; chi tiết nằm trong tooltip. */
+/* Note-mark: dấu "!" nhẹ — chỉ một vòng viền mảnh + chữ màu cảnh báo, không tô nền đặc. Chi tiết nằm trong tooltip. */
 .fa-note-host { position: relative; }
 .fa-note {
-  position: absolute; top: 3px; right: 3px; z-index: 1; width: 14px; height: 14px; border-radius: 50%;
-  display: inline-grid; place-items: center; font: 700 10px/1 var(--font-ui); cursor: help;
-  background: var(--note, var(--warn)); color: var(--note-ink, #fff); user-select: none;
+  position: absolute; top: 3px; right: 3px; z-index: 1; width: 13px; height: 13px; border-radius: 50%;
+  display: inline-grid; place-items: center; font: 600 9px/1 var(--font-ui); cursor: help;
+  background: transparent; color: var(--note, var(--warn)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 55%, transparent);
+  opacity: .75; transition: opacity .15s, background-color .15s; user-select: none;
 }
+.fa-note:hover, .fa-note:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
 .fa-note.inline { position: static; vertical-align: middle; margin-left: 5px; }
-.fa-note[data-kind="info"] { background: var(--faint); }
+.fa-note[data-kind="info"] { color: var(--faint); }
 .fa-note:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

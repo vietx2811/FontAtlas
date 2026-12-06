@@ -1,11 +1,13 @@
 /** Chuỗi panel "Hiển thị" (spec library-view-options A3). */
 export const VIEW_I18N = {
   'view.title': 'Hiển thị', 'view.open': 'Mở Hiển thị', 'view.tip': 'Chọn thông tin hiện trên thẻ font', 'view.info': 'Thông tin trên thẻ', 'view.reset': 'Đặt lại',
-  'view.field.format': 'Định dạng file', 'view.field.format.gloss': 'Đuôi file của font: TTF, OTF, TTC, WOFF, WOFF2…',
-  'view.field.lang': 'Ngôn ngữ', 'view.field.lang.gloss': 'Huy hiệu độ phủ của font với ngôn ngữ đang xem (tiếng Việt mặc định).',
-  'view.field.license': 'Giấy phép', 'view.field.license.gloss': 'Nhóm giấy phép: OFL, Apache, Khác, Chưa rõ. Chỉ để tham khảo, không chặn bật font.',
-  'view.field.variable': 'Variable', 'view.field.variable.gloss': 'Variable font: một file chứa nhiều độ đậm, độ rộng… chạy liên tục theo trục.',
+  'view.field.style': 'Dòng kiểu', 'view.field.style.gloss': 'Tên kiểu của font dưới tên họ: Regular, Bold Italic…',
+  'view.field.tags': 'Tag', 'view.field.tags.gloss': 'Các tag bạn gán cho font, ở chân thẻ bên trái.',
+  'view.field.langMissing': 'Cảnh báo thiếu ký tự', 'view.field.langMissing.gloss': 'Dấu "!" đỏ khi font thiếu ký tự của ngôn ngữ mẫu đang chọn (nút Á trên thanh tìm kiếm).',
+  'view.field.license': 'Giấy phép', 'view.field.license.gloss': 'Nhóm giấy phép dạng chữ: OFL, Apache, Khác, Chưa rõ. Chỉ để tham khảo, không chặn bật font.',
   'view.license.ofl': 'OFL', 'view.license.apache': 'Apache', 'view.license.other': 'Khác', 'view.license.unknown': 'Chưa rõ',
+  'view.field.format': 'Định dạng file', 'view.field.format.gloss': 'Đuôi file của font: TTF, OTF, TTC, WOFF, WOFF2…',
+  'view.field.variable': 'Variable', 'view.field.variable.gloss': 'Variable font: một file chứa nhiều độ đậm, độ rộng… chạy liên tục theo trục.',
   'view.var.tip': 'Variable font: có trục biến thiên',
   'clash.vf.tip': 'Tên bản Variable font (VF) này trùng tên PostScript với một bản static trong thư viện. Bật cả hai thì app thiết kế thấy hai mục giống nhau và hay chọn nhầm bản VF. Font Atlas chỉ thêm "VF" vào tên hiển thị trong app, không sửa file.',
   'clash.vf.tipGuess': 'Tên named instance của Variable font (VF) này có vẻ trùng tên PostScript với một bản static trong thư viện (suy ra từ tên, chưa chắc). Bật cả hai thì app thiết kế có thể thấy hai mục giống nhau. Font Atlas chỉ thêm "VF" vào tên hiển thị, không sửa file.',

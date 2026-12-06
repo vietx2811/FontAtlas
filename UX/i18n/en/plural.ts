@@ -30,6 +30,7 @@ export const EN_ONE: Record<string, string> = {
   'cs.pins': 'Keeping {n} role',
   'cdl.done': 'Downloaded {n} font from “{name}”; rescanning so it appears.',
   'strip.viMissing': 'Missing {n} Vietnamese character',
+  'card.langMissing': 'Missing {n} {lang} character',
   'compare.viMissing': 'Missing {n} character',
 
   'act.held.title': 'This font is held by {n} Font List',

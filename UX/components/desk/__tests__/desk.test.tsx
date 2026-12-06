@@ -517,7 +517,7 @@ describe('DetailStrip (slice 2)', () => {
     unmount();
   });
 
-  it('A4: card shows the Vietnamese ring x/total, Glyphs and the Variable tag with axis ranges; Glyphs row has a delta against the one in use', async () => {
+  it('A4: card shows Glyphs and the Variable tag with axis ranges; Glyphs row has a delta against the one in use', async () => {
     const api = createMockApi();
     const real = api.getFace.bind(api);
     let useHash = '';
@@ -535,16 +535,28 @@ describe('DetailStrip (slice 2)', () => {
     for (const el of screen.queryAllByTestId('role-trying')) expect(el.textContent).toMatch(/Fraunces/); // tên đúng font đang hiện trên trang
     expect(screen.queryAllByTestId('role-trying').length).toBeGreaterThan(0);
     const use = screen.getAllByTestId('strip-card-use').at(-1)!; const tr = screen.getAllByTestId('strip-card-try').at(-1)!;
-    expect(use.querySelector('[data-testid=vi-ring]')?.textContent).toBe('186/186');
-    expect(tr.querySelector('[data-testid=vi-ring]')?.textContent).toBe('174/186');
-    expect(tr.querySelector('[data-testid=vi-ring]')?.getAttribute('data-tone')).toBe('mid'); // thiếu 12 ký tự: hổ phách, không xanh
-    expect(use.querySelector('[data-testid=vi-ring]')?.getAttribute('data-tone')).toBe('ok');
+    for (const c of [use, tr]) expect(c.querySelector('[data-testid=vi-ring]')).toBeNull(); // không còn vòng VI cố định; cảnh báo thiếu ký tự theo ngôn ngữ mẫu (lang-note) lấy từ hàng font
     expect(use.querySelector('[data-testid=strip-glyphs]')?.textContent).toMatch(/1[.,\s]?000 Glyphs/);
     expect(tr.querySelector('[data-testid=strip-glyphs-dg]')?.textContent).toMatch(/Δ \+200/);
     expect(tr.querySelector('[data-testid=strip-variable]')?.textContent).toMatch(/wght 100–900 · wdth 75–125/);
     expect(tr.querySelector('[data-testid=strip-variable]')?.textContent).toMatch(/\+1/);
     expect(use.querySelector('[data-testid=strip-variable]')).toBeNull();
     expect(screen.getAllByTestId('strip-glyphs-delta').at(-1)?.textContent).toMatch(/^\+20%$/);
+    unmount();
+  });
+
+  it('dock: no fixed Vietnamese ring; a font lacking the sample language shows a red ! saying how many characters are missing', async () => {
+    const api = createMockApi();
+    const all = await rows(api);
+    const lacking = all.find(x => x.viMissing > 0)!; const complete = all.find(x => x.viMissing === 0 && x.family !== lacking.family)!;
+    const res = await api.openCaseFromPeek({ face: { hashHex: complete.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
+    const desk = (trial: typeof lacking | null) => ({ caseId: res.case.id, comboId: res.comboId, role: 'display' as const, trial: trial ? { hashHex: trial.hashHex, faceIndex: trial.faceIndex } : null });
+    const { rerender, unmount } = render(<PairingDesk api={api} desk={desk(lacking)} />); await settle();
+    const dock = screen.getAllByTestId('spec-dock').at(-1)!;
+    expect(dock.querySelector('[data-testid=vi-ring]')).toBeNull();
+    expect(dock.querySelector('[data-testid=lang-note]')?.textContent).toBe('!');
+    rerender(<PairingDesk api={api} desk={desk(null)} />); await settle();
+    expect(screen.getAllByTestId('spec-dock').at(-1)!.querySelector('[data-testid=lang-note]')).toBeNull();
     unmount();
   });
 

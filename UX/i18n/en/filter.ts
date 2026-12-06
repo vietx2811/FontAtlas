@@ -47,6 +47,8 @@ export const EN_FILTER_3: Record<keyof typeof FILTER_I18N_3, string> = {
   'lang.full': 'full',
   'lang.near': 'near-full',
 
+  'card.langMissing': 'Missing {n} {lang} characters',
+  'card.langMissing.some': 'Missing {lang} characters',
   'badge.full': '{lang} · all characters',
   'badge.near': '{lang} · nearly complete ({have}/{total} characters)',
   'badge.partial': '{lang} · missing {miss}/{total} characters',

@@ -86,7 +86,7 @@ export function ViewOptions(): React.JSX.Element {
     <>
       <Tooltip label={t('view.tip')} shortcut="⌘J">
         <button ref={btn} type="button" className="fa-iconbtn" data-testid="view-open" onKeyDown={e => { if (open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); } }} aria-label={t('view.open')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-          <Icon name="sliders" size={16} />
+          <Icon name="eye" size={16} />
         </button>
       </Tooltip>
       {open && createPortal(

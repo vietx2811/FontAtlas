@@ -51,7 +51,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
       <FaceTitle api={api} face={c.row} className="fa-desk-cand-prev" data-testid="cand-preview">{sample || faceLabel(c.row)}</FaceTitle>
       {source !== 'pin' && source !== 'recent' && <TechniqueMark reasons={c.reasons ?? []} style={c.styles?.[0]} testId="cand-style" hideOff />}
       {c.summary && <Tooltip label={whyFull(c)}><span className="fa-desk-cand-why" data-testid="cand-why" tabIndex={0}>{c.summary}</span></Tooltip>}
-      {!!c.alts?.length && <Tooltip label={t('pick.sameFamily', { n: c.alts.length, list: c.alts.map(a => faceLabel(a.row)).join(', ') })}><span className="fa-desk-cand-more" data-testid="cand-more" tabIndex={0}>+{c.alts.length}</span></Tooltip>}
+      {!!c.alts?.length && <Tooltip label={t('pick.sameFamily', { n: c.alts.length, list: c.alts.map(a => faceLabel(a.row)).join(', ') })}><span className="fa-desk-cand-more" data-testid="cand-more" tabIndex={0}><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>{c.alts.length}</span></Tooltip>}
       <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
         <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}
           onClick={e => { e.stopPropagation(); onPin(); }} onDoubleClick={e => e.stopPropagation()}>{pinned ? '★' : '☆'}</button>

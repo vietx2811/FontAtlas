@@ -119,7 +119,6 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
 
   const total = cards?.length ?? 0;
   // Cùng công thức với lưới face (LibraryGrid): bật/tắt gộp thì thẻ giữ nguyên cỡ và cột.
-  const showLicenseField = useCardFields(s => s.fields.includes('license'));
   const boxHeight = cardHeight(bucketFor(fontSize), fontSize);
   const ROW_H = boxHeight + GAP;
   const cols = Math.max(1, Math.floor((size.w - 28) / (cellMinWidth(fontSize) + GAP)) || 1);
@@ -256,7 +255,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
                       const rect = e.currentTarget.getBoundingClientRect();
                       setMenu({ at: { rect }, targets: targetsOf(c), el: e.target as HTMLElement });
                     }}>
-                    <FamilyCard card={c} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} showLicense={!!query.license?.length || showLicenseField} boxHeight={boxHeight} fontSize={fontSize} loadFormat={showFormat ? loadFormat : undefined}
+                    <FamilyCard card={c} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} boxHeight={boxHeight} fontSize={fontSize} lang={query.badgeLang ?? query.langs?.[0]?.code} loadFormat={showFormat ? loadFormat : undefined}
                       onOpen={open} onToggleFavorite={x => void favorite([x], !x.isFavorite)} onToggleActive={x => void (x.availability === 'active' ? deactivate([x]) : activate([x]))} />
                   </div>
                 );

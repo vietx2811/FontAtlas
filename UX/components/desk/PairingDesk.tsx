@@ -388,7 +388,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
           <div className="fa-desk-sheet">
             {combo && !draftCtl.draft && data?.combos.every(c => c.slots.length === 0) && (
-              <StudioGuide api={api} onPick={() => { selectRole(shownRoles.find(isHeadingLike) ?? shownRoles[0]); root.current?.focus(); }} onUse={c => void useStarter(c)} />
+              <StudioGuide api={api} compact onPick={() => { selectRole(shownRoles.find(isHeadingLike) ?? shownRoles[0]); root.current?.focus(); }} onUse={c => void useStarter(c)} />
             )}
             <RolePreview edits={edits} setEdits={setEdits} api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} trial={draftCtl.draft ? null : trial?.row ?? null} draft={draftCtl.current?.slots}
               headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} list={{ pinned: pinnedRoles, onTogglePin: togglePinRole, onCombo: (c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel, trial: null }); }, onRenamed: (from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to, trial: null }); } }} />

@@ -10,7 +10,8 @@ import { useCardFields } from '../../store/cardFields';
 import './libraryGrid.css';
 import './familyCard.css';
 import { CardTagChips, cardTags, FAMILY_TAGS_SHOWN, licenseLabel, type CardTag } from './cardParts';
-import { LangBadge, viBadgeFromMissing } from './LangBadge';
+import { GreyMissing } from './missingGlyphs';
+import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
 
 export { cardTags, FAMILY_TAGS_SHOWN, type CardTag };
 
@@ -21,7 +22,7 @@ type Props = {
   card: FamilyCardDto; preview: PreviewSource; sample?: string;
   tagNames?: ReadonlyMap<number, string>; filteredTags?: ReadonlySet<number>;
   /** Giấy phép ở chân thẻ: khi đang lọc theo giấy phép hoặc bật trường đó trong View. */
-  showLicense?: boolean; active?: boolean;
+  /** Ngôn ngữ mẫu đang chọn (mã Hyperglot); chỉ `vie` có dữ liệu thiếu ký tự trên thẻ family. */ lang?: string; active?: boolean;
   /** Cùng cỡ với thẻ kiểu đơn trong lưới. */
   boxHeight?: number; fontSize?: number;
   /** Family chỉ 1 kiểu hiện như thẻ đơn: nhãn định dạng của face đó (FamilyCardDto không mang đường dẫn file). */
@@ -35,7 +36,7 @@ type Props = {
 const NO_NAMES: ReadonlyMap<number, string> = new Map();
 const NO_FILTER: ReadonlySet<number> = new Set();
 
-export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, showLicense = false, boxHeight, fontSize, loadFormat, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
+export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, boxHeight, fontSize, loadFormat, lang, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
   useLocale();
   const fields = useCardFields(s => s.fields);
   const def = defaultStyleIndex(card.styles, card.previewStyle);
@@ -94,7 +95,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const source = card.key.source;
 
   return (
-    <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-stack={!single || undefined} data-active={active || undefined} data-review={card.licenseReview || undefined} style={{ height: boxHeight }}
+    <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-stack={!single || undefined} data-active={active || undefined} style={{ height: boxHeight }}
       onPointerMove={scrub.onPointerMove} onPointerLeave={() => scrub.reset()}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) scrub.reset(); }}
       onClick={() => onOpen?.(card)}
@@ -123,9 +124,8 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
               </span>
             </Tooltip>
           )}
-          {card.licenseReview && <span className="fa-fam-notes"><NoteMark inline className="" testId="family-review" text={t('fam.review', { license: card.license })} /></span>}
         </div>
-        <div className="fa-fam-style" data-testid="family-style" aria-live="polite">{style?.name}</div>
+        <div className="fa-fam-style" data-testid="family-style" aria-live="polite">{fields.includes('style') ? style?.name : null}</div>
       </div>
       {onToggleFavorite && (
         <Tooltip label={t('fam.fav')}>
@@ -138,7 +138,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         style={{ ...(fontSize ? { fontSize } : {}), ...(font ? { fontFamily: `"${font.family}", var(--font-ui)`, fontWeight: font.weight ?? 400, fontStyle: font.italic ? 'italic' : 'normal' } : {}) }}>
         {error
           ? <span className="fa-fam-err" data-testid="family-error">{t(error === 'offline' ? 'fam.offline' : 'fam.noPreview')}</span>
-          : sample || t('fam.sample')}
+          : <GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} />}
       </div>
       {!single && (
         <>
@@ -148,12 +148,12 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         </>
       )}
       <div className="fa-fam-foot">
-        <CardTagChips tags={tags} />
+        <CardTagChips tags={fields.includes('tags') ? tags : []} />
         <span className="fa-fam-right">
-          {showLicense && <Tooltip label={t('fam.license.tip', { license: card.license })}><span className="fa-fmt" data-testid="family-license" tabIndex={0}>{licenseLabel(card.license)}</span></Tooltip>}
+          {fields.includes('license') && <Tooltip label={t('fam.license.tip', { license: card.license })}><span className="fa-fmt" data-testid="family-license" tabIndex={0}>{licenseLabel(card.license)}</span></Tooltip>}
           {fields.includes('variable') && card.axes.length > 0 && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="family-variable">VAR</span></Tooltip>}
           {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
-          {fields.includes('lang') && card.viMissing !== null && <LangBadge badge={viBadgeFromMissing(card.viMissing)} />}
+          {fields.includes('langMissing') && card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
           {source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
         </span>
       </div>

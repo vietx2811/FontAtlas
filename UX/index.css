@@ -286,6 +286,13 @@
 }
 
 /* ============================================================ */
+/* THANH CUỘN OVERLAY (mảnh, không track; hiện khi đang cuộn, mờ dần sau ~1s — components/ui/scrollFade.ts) */
+/* ============================================================ */
+:where(*) { scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color .35s ease; }
+:where([data-scrolling]) { scrollbar-color: color-mix(in srgb, var(--fg, #888) 42%, transparent) transparent; transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { :where(*) { transition: none; } }
+
+/* ============================================================ */
 /* UTILITIES */
 /* ============================================================ */
 @layer utilities {
@@ -300,30 +307,6 @@
 
     .no-drag {
         -webkit-app-region: no-drag;
-    }
-
-    /* Sleek Scrollbars */
-    .custom-scroll {
-        scrollbar-width: thin;
-        scrollbar-color: var(--muted) transparent;
-    }
-
-    .custom-scroll::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-    }
-
-    .custom-scroll::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    .custom-scroll::-webkit-scrollbar-thumb {
-        background: var(--border);
-        border-radius: 10px;
-    }
-
-    .custom-scroll::-webkit-scrollbar-thumb:hover {
-        background: var(--muted);
     }
 
     /* Custom Range Sliders */
