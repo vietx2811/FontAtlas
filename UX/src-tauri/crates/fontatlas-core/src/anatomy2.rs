@@ -338,7 +338,7 @@ fn apex(ctx: &GlyphCtx, ch: char, top: bool) -> Out {
 /// Số có dấu (âm = thấp hơn đường mốc), đo từ đường cong thật (`bounding_box` của kurbo là cực trị Bézier, không phải hộp điểm điều khiển).
 fn apex_overshoot(ctx: &GlyphCtx, ch: char, top: bool) -> Out {
     let (g, cap) = (glyph(ctx, ch)?, glyph(ctx, 'H')?.bbox.y1);
-    if !(cap > 0.0) {
+    if cap.is_nan() || cap <= 0.0 {
         return Err("low_confidence");
     }
     Ok((None, Some((if top { g.bbox.y1 - cap } else { -g.bbox.y0 } / cap) + 0.0))) // +0.0: -0 → 0
