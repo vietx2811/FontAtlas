@@ -72,7 +72,12 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   useEffect(() => () => loaded?.font.release?.(), [loaded]);
 
   const cloud = card.availability === 'notDownloaded';
-  const activeLabel = t(cloud ? 'fam.get' : active ? 'fam.off' : 'fam.on');
+  const total = card.styleCount;
+  const nOn = active ? total : Math.min(total, card.styles.filter(s => s.availability === 'active').length);
+  const dotState: 'all' | 'some' | 'none' = nOn >= total && total > 0 ? 'all' : nOn > 0 ? 'some' : 'none';
+  const actionLabel = t(cloud ? 'fam.get' : active ? 'fam.off' : 'fam.on');
+  const stateTip = cloud ? '' : dotState === 'none' ? t('fam.dot.none', { total }) : t('fam.dot.n', { n: nOn, total });
+  const activeLabel = actionLabel;
   // Họ chỉ 1 kiểu hiện như thẻ đơn: không số kiểu, không lướt kiểu; nhãn định dạng của face đó.
   const single = card.styleCount < 2;
   const [format, setFormat] = useState<{ id: string; value: string | null } | null>(null);
@@ -89,7 +94,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const source = card.key.source;
 
   return (
-    <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-active={active || undefined} data-review={card.licenseReview || undefined} style={{ height: boxHeight }}
+    <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-stack={!single || undefined} data-active={active || undefined} data-review={card.licenseReview || undefined} style={{ height: boxHeight }}
       onPointerMove={scrub.onPointerMove} onPointerLeave={() => scrub.reset()}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) scrub.reset(); }}
       onClick={() => onOpen?.(card)}
@@ -142,11 +147,11 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           {fields.includes('lang') && card.viMissing !== null && <LangBadge badge={viBadgeFromMissing(card.viMissing)} />}
           {source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
           {onToggleActive ? (
-            <Tooltip label={activeLabel}>
-              <button type="button" className="fa-state" aria-label={activeLabel} aria-pressed={cloud ? undefined : active} data-testid="family-active" onClick={stop(() => onToggleActive(card))} onKeyDown={e => e.stopPropagation()}>
+            <Tooltip label={stateTip ? `${actionLabel} · ${stateTip}` : actionLabel}>
+              <button type="button" className="fa-state" aria-label={activeLabel} aria-pressed={cloud ? undefined : dotState === 'all' ? true : dotState === 'some' ? 'mixed' : false} data-state={dotState} data-testid="family-active" onClick={stop(() => onToggleActive(card))} onKeyDown={e => e.stopPropagation()}>
                 {cloud
                   ? <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>
-                  : <span className="fa-dot" data-scope={active ? 'session' : 'off'} />}
+                  : <span className="fa-dot" data-scope={dotState === 'all' ? 'session' : dotState === 'some' ? 'some' : 'off'} />}
               </button>
             </Tooltip>
           ) : <span className="fa-state" aria-hidden="true"><span className="fa-dot" data-scope={active ? 'session' : 'off'} /></span>}

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FamilyCardDto } from '../../../bindings';
 import { CmdError } from '../../../api/types';
 import { FamilyCard, SCRUB_LOAD_MS } from '../FamilyCard';
+import { tipOf } from '../../../test/tip';
 import { defaultStyleIndex } from '../useHoverScrub';
 import { PREVIEW_FILES_MAX, createPreviewSource, type PreviewSource } from '../familyPreview';
 
@@ -72,6 +73,29 @@ describe('FamilyCard', () => {
     rerender(<FamilyCard card={card()} preview={preview} loadFormat={async () => 'TTF'} />);
     expect(screen.getByTestId('family-count').textContent).toBe('3');
     expect(screen.queryByTestId('family-format')).toBeNull();
+  });
+  it('lớp thẻ chồng chỉ có ở family ≥ 2 kiểu', () => {
+    const { rerender } = render(<FamilyCard card={card()} preview={preview} />);
+    expect(screen.getByTestId('family-card').dataset.stack).toBe('true');
+    rerender(<FamilyCard card={card({ styleCount: 1, styles: [style('Regular', 400)] })} preview={preview} />);
+    expect(screen.getByTestId('family-card').dataset.stack).toBeUndefined();
+  });
+  it('chấm bật/tắt: 3 trạng thái, tooltip có số kiểu đang bật, bấm gọi một lần', async () => {
+    const on = (n: number) => card({ styles: [style('Light', 300), style('Regular', 400), style('Bold', 700)].map((x, i) => ({ ...x, availability: i < n ? 'active' as const : 'local' as const })) });
+    const toggle = vi.fn();
+    const { rerender } = render(<FamilyCard card={on(1)} preview={preview} onToggleActive={toggle} />);
+    const btn = () => screen.getByTestId('family-active');
+    expect(btn().dataset.state).toBe('some');
+    expect(btn().getAttribute('aria-pressed')).toBe('mixed');
+    expect(btn().querySelector('.fa-dot')!.getAttribute('data-scope')).toBe('some');
+    expect(await tipOf(btn())).toBe('Bật cả họ · Đang bật 1/3');
+    fireEvent.click(btn()); expect(toggle).toHaveBeenCalledTimes(1);
+    rerender(<FamilyCard card={on(0)} preview={preview} onToggleActive={toggle} />);
+    expect(btn().dataset.state).toBe('none');
+    expect(await tipOf(btn())).toBe('Bật cả họ · Chưa bật · 3 kiểu');
+    rerender(<FamilyCard card={{ ...on(3), availability: 'active' }} preview={preview} onToggleActive={toggle} />);
+    expect(btn().dataset.state).toBe('all');
+    expect(await tipOf(btn())).toBe('Tắt cả họ · Đang bật 3/3');
   });
   it('Google chưa tải: huy hiệu G, nút tải; lỗi offline nói rõ', async () => {
     const off: PreviewSource = async () => { throw new CmdError('offline', 'x'); };
