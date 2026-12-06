@@ -8,7 +8,6 @@ import { FaceTitle } from '../ui/FaceTitle';
 import { Tooltip } from '../ui/Tooltip';
 import { roleGloss, roleLabel } from './deskRoles';
 import { matchTexts, tooThin, warnTexts } from './pickerSources';
-import { NoteMark } from '../ui/noteMark';
 import { TechniqueMark } from './TechniqueMark';
 import { useUiStore } from '../../store/ui';
 import './studioGuide.css';
@@ -31,7 +30,9 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
     api.suggestCombos({ styles: [], roles, locked, scope: 'library', caseId: null, projectVi: vi, k, seed: 1, template: null }).then(r => (vi ? [...r].sort((a, b) => a.viMissing - b.viMissing) : r), () => []);
   // Một cặp là hai HỌ khác nhau: không mời ghép một font (hay một họ) với chính nó.
   const famsOf = (c: ComboSuggestionDto) => c.slots.map(s => s.row.family.trim().toLowerCase());
-  const usable = (c: ComboSuggestionDto) => { const f = famsOf(c); return f.length > 0 && new Set(f).size === f.length && !used.has(f.join('|')) && c.slots.every(s => s.role.name !== 'body' || !tooThin(s.row)); };
+  // App tự gợi ý thì không kèm cảnh báo: cặp có cảnh báo (vd cùng nhóm, tương phản thấp) không đưa vào mốc khởi đầu; cảnh báo chỉ hiện khi người dùng tự ghép.
+  const clean = (c: ComboSuggestionDto) => warnTexts([...c.reasons, ...c.slots.flatMap(s => s.reasons), ...c.warnings]).length === 0;
+  const usable = (c: ComboSuggestionDto) => { const f = famsOf(c); return f.length > 0 && new Set(f).size === f.length && !used.has(f.join('|')) && clean(c) && c.slots.every(s => s.role.name !== 'body' || !tooThin(s.row)); };
   const take = (c: ComboSuggestionDto | undefined) => {
     if (c && out.length < STARTERS && usable(c)) { used.add(famsOf(c).join('|')); out.push(c); }
   };
@@ -71,11 +72,9 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
           const all = [...c.reasons, ...c.slots.flatMap(s => s.reasons)];
           const found = matchTexts(all);
           const why = found.length ? found : all.length ? [t('why.neutral')] : [];
-          const warns = warnTexts([...all, ...c.warnings]);
           const names = c.slots.map(s => `${roleLabel(s.role.name)}: ${faceLabel(s.row)}`).join(' · ');
           return (
             <li key={c.slots.map(s => kOf(s.face)).join('+')} data-testid="guide-pair" className="fa-note-host">
-              <NoteMark kind="warn" testId="guide-warn" text={warns.join(' · ')} />
               <div className="fa-guide-sample">{c.slots.map((s, i) => <FaceTitle key={s.role.name} api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{i === 0 ? faceLabel(s.row) : t('guide.sample')}</FaceTitle>)}</div>
               <Tooltip label={names}><span className="fa-guide-names" tabIndex={0}>{c.slots.map(s => faceLabel(s.row)).join(' + ')}</span></Tooltip>
               <div className="fa-guide-meta">
