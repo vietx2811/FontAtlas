@@ -46,9 +46,9 @@ export async function loadStarters(api: Api): Promise<ComboSuggestionDto[]> {
 }
 
 /** Zero state của Pairing Studio: 3 bước, vài cặp khởi đầu kèm lý do ghép, và lối chọn font. */
-export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: ComboSuggestionDto): void; onPick(): void; busy?: boolean }): React.JSX.Element {
+export function StudioGuide({ api, onUse, onPick, busy, compact }: { api: Api; onUse(c: ComboSuggestionDto): void; onPick(): void; busy?: boolean; /** Đã mở một Pairing (còn trống): chỉ giữ 3 bước + nút chính, bỏ cặp mẫu. */ compact?: boolean }): React.JSX.Element {
   const [pairs, setPairs] = useState<ComboSuggestionDto[] | null>(null);
-  useEffect(() => { let alive = true; void loadStarters(api).then(p => { if (alive) setPairs(p); }); return () => { alive = false; }; }, [api]);
+  useEffect(() => { if (compact) return; let alive = true; void loadStarters(api).then(p => { if (alive) setPairs(p); }); return () => { alive = false; }; }, [api, compact]);
   const term = (role: string) => <Tooltip label={roleGloss(role)!}><span className="fa-guide-term" tabIndex={0}>{roleLabel(role)}</span></Tooltip>;
   const steps = [
     { icon: 'plus', body: <>{t('guide.step1')} {term('display')}</> },
@@ -56,18 +56,18 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
     { icon: 'check', body: <><Tooltip label={t('guide.combo.tip')}><span className="fa-guide-term" tabIndex={0}>{t('cs.save')}</span></Tooltip> {t('guide.step3')}</> },
   ] as const;
   return (
-    <section className="fa-guide" data-testid="studio-guide" aria-label={t('guide.title')}>
+    <section className="fa-guide" data-compact={compact || undefined} data-testid="studio-guide" aria-label={t('guide.title')}>
       <h2>{t('guide.title')}</h2>
       <ol className="fa-guide-steps">
-        {steps.map((s, i) => <li key={i} data-testid="guide-step"><span className="fa-guide-ic" aria-hidden><Icon name={s.icon} size={15} /></span><span>{s.body}</span></li>)}
+        {steps.map((s, i) => <li key={i} data-testid="guide-step"><span className="fa-guide-ic" aria-hidden>{i + 1}</span><span>{s.body}</span></li>)}
       </ol>
       <div className="fa-guide-pick">
         <button type="button" className="fa-desk-place" data-testid="guide-pick" disabled={busy} onClick={onPick}>{t('guide.pick')}</button>
         <span>{t('guide.drag')}</span>
       </div>
-      <h3>{t('guide.starters')}</h3>
-      {pairs && pairs.length === 0 && <p className="fa-guide-none" data-testid="guide-none">{t('guide.none')}</p>}
-      <ul className="fa-guide-pairs" aria-busy={pairs === null}>
+      {!compact && <h3>{t('guide.starters')}</h3>}
+      {!compact && pairs && pairs.length === 0 && <p className="fa-guide-none" data-testid="guide-none">{t('guide.none')}</p>}
+      {!compact && <ul className="fa-guide-pairs" aria-busy={pairs === null}>
         {(pairs ?? []).map(c => {
           const all = [...c.reasons, ...c.slots.flatMap(s => s.reasons)];
           const found = matchTexts(all);
@@ -75,11 +75,10 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
           const names = c.slots.map(s => `${roleLabel(s.role.name)}: ${faceLabel(s.row)}`).join(' · ');
           return (
             <li key={c.slots.map(s => kOf(s.face)).join('+')} data-testid="guide-pair" className="fa-note-host">
-              <div className="fa-guide-sample">{c.slots.map((s, i) => <FaceTitle key={s.role.name} api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{i === 0 ? faceLabel(s.row) : t('guide.sample')}</FaceTitle>)}</div>
-              <Tooltip label={names}><span className="fa-guide-names" tabIndex={0}>{c.slots.map(s => faceLabel(s.row)).join(' + ')}</span></Tooltip>
+              <div className="fa-guide-sample" title={names}>{c.slots.map((s, i) => <FaceTitle key={s.role.name} api={api} face={s.row} className={i === 0 ? 'fa-guide-big' : 'fa-guide-small'}>{i === 0 ? faceLabel(s.row) : t('guide.sample')}</FaceTitle>)}</div>
               <div className="fa-guide-meta">
               <TechniqueMark reasons={[...c.reasons, ...c.warnings]} style={c.style} hideOff />
-              {why.length > 0 && <Tooltip label={why.join(' · ')}><span className="fa-guide-why" data-testid="guide-why" tabIndex={0}>{why.slice(0, 2).join(' · ')}</span></Tooltip>}
+              {why.length > 0 && <Tooltip label={why.join(' · ')}><span className="fa-guide-why" data-testid="guide-why" tabIndex={0}>{why[0]}</span></Tooltip>}
               </div>
               <button type="button" className="fa-guide-use" data-testid="guide-use" disabled={busy} onClick={() => onUse(c)}>{t('guide.use')}</button>
             </li>
@@ -87,7 +86,7 @@ export function StudioGuide({ api, onUse, onPick, busy }: { api: Api; onUse(c: C
         })}
         {pairs && pairs.length > 0 && pairs.length < STARTERS && (
           <li className="fa-guide-more" style={{ gridColumn: `span ${STARTERS - pairs.length}` }}><button type="button" data-testid="guide-more" onClick={() => useUiStore.getState().requestAddFolder()}><Icon name="plus" size={18} /><span>{t('guide.more')}</span></button></li>)}
-      </ul>
+      </ul>}
     </section>
   );
 }

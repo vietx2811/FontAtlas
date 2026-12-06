@@ -48,3 +48,31 @@
 .fa-guide-pairs li.fa-guide-more { padding: 0; align-items: stretch; }
 .fa-guide-more button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: var(--radius-md); color: inherit; }
 .fa-guide-more button:hover, .fa-guide-more button:focus-visible { color: var(--accent-ink); background: var(--accent-soft); }
+
+/* Chính / phụ: một nút chính (Chọn font), bước hướng dẫn thành một dòng nhẹ, thẻ cặp hiện đủ hai font, nhiều khoảng thở. */
+.fa-guide { gap: 20px; margin-bottom: 24px; }
+.fa-guide h2 { font-size: 17px; font-weight: 600; }
+.fa-guide-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.fa-guide-steps li { padding: 0; border: 0; border-radius: 0; font-size: 12px; color: var(--muted); }
+.fa-guide-ic { width: 18px; height: 18px; font-size: 10px; font-weight: 600; background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); }
+.fa-guide-pick { gap: 14px; }
+.fa-guide .fa-guide-pick .fa-desk-place { padding: 8px 18px; background: var(--accent); color: var(--panel); font-weight: 600; }
+.fa-guide .fa-guide-pick .fa-desk-place:hover { filter: brightness(1.08); }
+.fa-guide h3 { margin: 4px 0 -8px; font-weight: 500; }
+.fa-guide-pairs { gap: 16px; }
+.fa-guide-pairs li { gap: 10px; padding: 16px; border-color: color-mix(in srgb, var(--border) 70%, transparent); }
+.fa-guide-sample { gap: 2px; }
+.fa-guide-big { font-size: 22px; height: 30px; line-height: 30px; }
+.fa-guide-small { display: block; font-size: 13px; height: 19px; line-height: 19px; color: var(--muted); }
+.fa-guide-meta { padding-top: 0; border-top: 0; }
+.fa-guide-why { color: var(--muted); }
+.fa-guide-use { padding: 4px 0; background: none; color: var(--accent-ink); font-weight: 600; }
+.fa-guide-use:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-height: 960px) {
+  .fa-guide { gap: 14px; margin-bottom: 14px; }
+  .fa-guide-small { display: block; }
+  .fa-guide-pairs li { gap: 6px; padding: 12px 14px; }
+  .fa-guide-big { font-size: 20px; height: 26px; line-height: 26px; }
+}
+.fa-guide[data-compact] { gap: 12px; margin-bottom: 12px; }
+.fa-guide[data-compact] h2 { font-size: 14px; }

@@ -31,7 +31,7 @@ export function SpecDock({ api, inUse, trial, open: full, onOpen, canPlace, onPl
             <small>{trying ? t('desk.trying') : t('desk.inUse')}</small> <b>{faceLabel(row)}</b><ClashNote faceId={row.faceId} inline face={keyOf(row)} />
           </span>
           <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />
-          {face?.glyphs != null && <TermTip term="glyph"><span className="fa-dock-n"><Icon name="grid" size={13} />{formatNumber(face.glyphs)}</span></TermTip>}
+          {face?.glyphs != null && <TermTip term="glyph"><span className="fa-dock-n">{t('det.glyphs', { n: face.glyphs })}</span></TermTip>}
           {axes > 0 && <TermTip term="variable_font"><span className="fa-dock-n"><Icon name="filter" size={13} />{formatNumber(axes)}</span></TermTip>}
           {face?.vi?.stackedMarksOverflow && <NoteMark inline kind="warn" text={t('compare.viWarn')} />}
         </> : <span className="fa-dock-empty">{t('strip.tryHint')}</span>}
