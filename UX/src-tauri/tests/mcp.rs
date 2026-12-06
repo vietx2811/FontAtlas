@@ -1204,7 +1204,7 @@ fn anatomy_filters_facet_and_similar_modes() {
     assert!(m.ok("list_facets", json!({})).get("anatomy").is_none());
     let f = m.ok("list_facets", json!({ "facet": "anatomy" }));
     let traits = f["anatomy"].as_array().unwrap();
-    assert_eq!(traits.len(), 8, "{f}");
+    assert_eq!(traits.len(), fontatlas_core::anatomy2::SHIPPED.len(), "{f}");
     let zero = traits.iter().find(|t| t["id"] == "zero_style").unwrap();
     assert!(zero["label"].as_str().unwrap().len() > 3 && zero["gloss"].as_str().unwrap().len() > 10, "{zero}");
     let count = |code: &str| zero["values"].as_array().unwrap().iter().find(|v| v["code"] == code).unwrap()["count"].as_u64().unwrap();

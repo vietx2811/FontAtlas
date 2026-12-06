@@ -140,8 +140,12 @@ fn measures_schema() -> Value {
     })
 }
 
-/// 8 đặc trưng giải phẫu đã qua gold (nguồn: `anatomy2::SHIPPED`); nhãn/chú giải tiếng Anh để AI diễn đạt lại cho người dùng.
-const ANATOMY_TEXT: [(&str, &str, &str); 8] = [
+/// Đặc trưng giải phẫu đã qua gold (nguồn: `anatomy2::SHIPPED`); nhãn/chú giải tiếng Anh để AI diễn đạt lại cho người dùng.
+const ANATOMY_TEXT: &[(&str, &str, &str)] = &[
+    ("apex_a", "Apex of the A", "Top of the capital A: pointed, flat (truncated) or round."),
+    ("apex_m", "Apex of the M", "Outer top corners of the capital M where the stems meet the diagonals: pointed, flat or round."),
+    ("apex_v", "Apex of the V", "Bottom vertex of the capital V: pointed, flat or round."),
+    ("apex_w", "Apex of the W", "Bottom vertices of the capital W: pointed, flat or round."),
     ("cap_i_bars", "Capital I bars", "Whether the capital I has horizontal bars (serifs) at top and bottom."),
     ("dot_shape", "Dot shape", "Shape of the dots on i and j: round, square or other."),
     ("figures_default", "Default figures", "Whether the default numerals are lining (cap height) or oldstyle (varying heights)."),
@@ -279,7 +283,7 @@ pub fn specs() -> Vec<Spec> {
                     "measures": measures_schema(),
                     "anatomy": anatomy_schema(),
                     "anatomyGroup": { "type": "string", "enum": ["face", "family"], "description": "Count faces (default) or families in the anatomy facet." },
-                    "facet": { "type": "string", "enum": ["anatomy"], "description": "Add the anatomy facet: for each of 8 traits, its values with count, beta flag, and the number of fonts without a measured value. Only returned when asked." }
+                    "facet": { "type": "string", "enum": ["anatomy"], "description": "Add the anatomy facet: for each shipped trait, its values with count, beta flag, and the number of fonts without a measured value. Only returned when asked." }
                 }),
                 &[],
             ),
@@ -918,7 +922,7 @@ fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
     Ok(json!({ "groupBy": dims, "total": total, "cells": cells, "truncated": truncated }))
 }
 
-/// Giá trị 8 đặc trưng giải phẫu đã ship của một font: `{trait: {code, beta, quality}}`; đặc trưng chưa đo/thất bại/mã ngoài bảng thì bỏ.
+/// Giá trị các đặc trưng giải phẫu đã ship của một font: `{trait: {code, beta, quality}}`; đặc trưng chưa đo/thất bại/mã ngoài bảng thì bỏ.
 fn anatomy_of(c: &Ctx, key: &FaceKeyDto) -> Result<Value, ToolError> {
     use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION, is_beta};
     let Ok(hash) = blake3::Hash::from_hex(&key.hash_hex) else { return Ok(Value::Null) };
