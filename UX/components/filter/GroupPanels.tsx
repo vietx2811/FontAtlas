@@ -23,7 +23,7 @@ export function Section({ api, id }: { api: Api; id: string }): React.JSX.Elemen
   return (
     <section className="fa-fg-sec" data-section={id} data-self={SELF_TITLED.includes(id)}>
       <div className="fa-fg-sechead">
-        {!SELF_TITLED.includes(id) && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('fgrp.scripts') : name}</h4></TermTip>}
+        {!SELF_TITLED.includes(id) && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('lang.quick') : name}</h4></TermTip>}
         <button type="button" className="fa-fg-pin" aria-pressed={pinned} data-testid={`pin-${id}`} aria-label={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} title={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} onClick={() => useFilterBar.getState().togglePin(id)}>
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"><path d="M5.5 2h5l-.7 4 2.2 2.5H4l2.2-2.5zM8 8.5V14" /></svg>
         </button>
