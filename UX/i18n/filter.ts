@@ -16,6 +16,7 @@ export const FILTER_I18N_3 = {
   'adv.lang': 'Ngôn ngữ', 'lang.search': 'Tìm ngôn ngữ', 'lang.incomplete': 'Đang tính độ phủ ngôn ngữ ({done}/{total} font): số đếm chỉ là phần đã tính.',
   'lang.mode': 'Cách ghép ngôn ngữ', 'lang.mode.all': 'Đủ tất cả', 'lang.mode.any': 'Một trong các ngôn ngữ', 'lang.counts': '{full} font đủ 100% · {near} font gần đủ (≥ 90%) trở lên',
   'lang.levels': '● đủ 100% · ◐ gần đủ (≥ 90%, đủ dấu và chữ riêng)', 'lang.full': 'đủ', 'lang.near': 'gần đủ',
+  'lang.vie.full.tip': 'Đủ chữ dựng sẵn: cả 186 chữ tiếng Việt có sẵn trong font.', 'lang.vie.near.tip': 'Gần đủ (gồm cả font đủ): có thể thiếu chữ dựng sẵn, dấu ghép từ dấu rời. Nên xem thử trước khi dùng.',
 
   'card.langMissing': 'Thiếu {n} ký tự {lang}', 'card.langMissing.some': 'Thiếu ký tự {lang}',
   'badge.full': '{lang} · đủ ký tự', 'badge.near': '{lang} · gần đủ ({have}/{total} ký tự)', 'badge.partial': '{lang} · thiếu {miss}/{total} ký tự', 'badge.low': '{lang} · thiếu hầu hết ({have}/{total} ký tự)', 'badge.below': '{lang} · chưa đủ ký tự (dưới 90%)', 'badge.unknown': '{lang} · chưa phân tích',

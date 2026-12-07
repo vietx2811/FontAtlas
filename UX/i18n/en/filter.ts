@@ -47,6 +47,8 @@ export const EN_FILTER_3: Record<keyof typeof FILTER_I18N_3, string> = {
   'lang.counts': '{full} fonts at 100% · {near} fonts at 90% or more',
   'lang.levels': '● full 100% · ◐ near-full (≥ 90%, with all accents and special letters)',
   'lang.full': 'full',
+  'lang.vie.full.tip': 'Complete precomposed set: all 186 Vietnamese letters are in the font.',
+  'lang.vie.near.tip': 'Near-full (includes full fonts): precomposed letters may be missing and built from combining marks. Check a sample first.',
   'lang.near': 'near-full',
 
   'card.langMissing': 'Missing {n} {lang} characters',

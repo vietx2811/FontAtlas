@@ -90,7 +90,7 @@ export function LangPicker({ api, query, refreshKey, scripts }: { api: Api; quer
               <li key={i.code} data-lead={lead || undefined} data-level={level ?? 'off'}>
                 <LangRow name={langName(i)} sub={lead && i.autonym !== langName(i) ? i.autonym : undefined} level={level} full={i.full} near={i.near} code={i.code} onClick={() => pick(i.code, level ? null : 'full')} />
                 {lead && <span className="fa-lang-levels" role="group" aria-label={langName(i)}>
-                  {(['full', 'near'] as const).map(l => <button key={l} type="button" data-testid={`lang-level-${l}`} aria-pressed={level === l} onClick={() => pick(i.code, l)}><span aria-hidden>{l === 'full' ? '● ' : '◐ '}</span>{t(l === 'full' ? 'lang.full' : 'lang.near')}</button>)}
+                  {(['full', 'near'] as const).map(l => <Tooltip key={l} label={t(l === 'full' ? 'lang.vie.full.tip' : 'lang.vie.near.tip')}><button type="button" data-testid={`lang-level-${l}`} aria-pressed={level === l} onClick={() => pick(i.code, l)}><span aria-hidden>{l === 'full' ? '● ' : '◐ '}</span>{t(l === 'full' ? 'lang.full' : 'lang.near')}</button></Tooltip>)}
                 </span>}
               </li>
             );
