@@ -7,7 +7,11 @@
   display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px;
   border-radius: var(--radius-md); background: var(--surface-2); color: var(--muted); border: 1px solid transparent;
 }
-.fa-search:focus-within { background: var(--card); border-color: var(--accent); }
+.fa-search { cursor: text; transition: background-color .12s, border-color .12s, box-shadow .12s; }
+.fa-search:hover { background: var(--chrome-active); border-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.fa-search:focus-within { background: var(--card); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fa-search .fa-clear { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .fa-search { transition: none; } }
 .fa-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13px; outline: none; }
 .fa-search .fa-kbd { font-size: var(--text-2xs); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
 .fa-clear { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; }
