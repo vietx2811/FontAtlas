@@ -1,13 +1,7 @@
 name: ci
-# Hai tầng: "fast" (ubuntu, mỗi push/PR) và "full" (macOS: workspace đầy đủ + tauri debug build).
-# Đây là cổng chính: hook tools/ci/pre-push đòi workflow `ci` (sự kiện push) xanh trên đúng SHA trước khi vào dev/mvp, main (push lên int/** trước).
-# CI máy (tools/ci/local_ci.sh, chế độ light) bổ sung native QA; xem tools/ci/README.md.
-on:
-  push:
-    branches: [main, 'dev/**', 'int/**']
-    paths-ignore: ['**/*.md', 'docs/**', '.claude/**', 'LICENSE*']
-  pull_request:
-    paths-ignore: ['**/*.md', 'docs/**', '.claude/**', 'LICENSE*']
+# CHỈ CHẠY TAY (repo private: không tốn phút Actions, nhất là macOS). Cổng thật là CI máy (tools/ci/local_ci.sh + hook pre-push), xem tools/ci/README.md.
+# Hai tầng khi chạy tay: "fast" (ubuntu) và "full" (macOS: workspace đầy đủ + tauri debug build).
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -74,6 +68,8 @@ jobs:
         run: bash tools/ci/test_dev_identifier.sh
       - name: Script cài trong DMG (app giả, thư mục tạm)
         run: bash tools/release/test_install.sh
+      - name: DMG phát hành ký cả bundle (app giả, mount chỉ đọc)
+        run: bash tools/release/test_make_dmg.sh
       - name: Online Sources mock server + bộ kiểm (chỉ loopback, không mạng thật)
         run: |
           bash tools/ci/test_online_sources_mock.sh
