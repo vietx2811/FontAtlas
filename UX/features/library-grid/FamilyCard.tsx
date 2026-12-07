@@ -72,7 +72,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     let alive = true;
     const load = () => {
       // Giữ font cũ (và quyền giữ nó) cho tới khi font mới sẵn sàng: không chớp khi lướt.
-      preview(card, scrub.index).then(
+      preview(card, scrub.index, scrub.scrubbing ? { urgent: true } : undefined).then(
         f => {
           if (!alive) { f?.release?.(); return; }
           if (f) { setLoaded({ key: keyId, font: f }); setFailed(null); } else if (f === null) setFailed({ key: keyId, why: 'none' });

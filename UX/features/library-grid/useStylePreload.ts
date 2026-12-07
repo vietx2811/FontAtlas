@@ -31,7 +31,7 @@ export function useStylePreload(card: FamilyCardDto, preview: PreviewSource, key
     const mine = run.current;
     timer.current = setTimeout(() => {
       for (const i of preloadOrder(card.styles, current)) {
-        preview(card, i).then(f => {
+        preview(card, i, { idle: true }).then(f => {
           if (!f) return;
           if (mine !== run.current) { f.release?.(); return; }
           warm.current.add(i);

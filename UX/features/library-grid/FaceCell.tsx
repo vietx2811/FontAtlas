@@ -132,7 +132,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
   const startLive = () => {
     if (!row || !loader || acquired.current) return;
     acquired.current = true;
-    loader.acquire(row).then(fam => { if (fam && (hovering.current || selected)) setLive(fam); });
+    loader.acquire(row, { urgent: true }).then(fam => { if (fam && (hovering.current || selected)) setLive(fam); });
   };
   const stopLive = () => {
     if (hoverTimer.current) { clearTimeout(hoverTimer.current); hoverTimer.current = null; }
