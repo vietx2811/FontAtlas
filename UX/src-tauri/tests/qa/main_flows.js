@@ -1114,6 +1114,11 @@
         document.querySelector('[data-testid=mode-pairing]')?.click(); await wait(() => deskEl() && !document.querySelector('[data-testid=font-compare], [data-testid=cc-col]'), 8000);
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('font-desk-' + th); }
         const dbg = () => ({ tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true],[role=menu]')].map(e => e.getAttribute('aria-label') ?? e.className), active: document.activeElement?.outerHTML?.slice(0, 140), fixed: [...document.body.children].map(e => e.tagName + '.' + e.className).slice(0, 12) });
+        // Lần đầu vào Studio có coach-mark: Esc đầu tiên chỉ đóng tip (ở lại Desk), Esc kế tiếp mới về Thư viện.
+        const coach = () => document.querySelector('[data-testid=pairing-tip]');
+        const hadTip = !!coach();
+        if (hadTip) { pressOn(deskEl(), 'Escape'); await wait(() => !coach(), 5000); await settle(300); }
+        await log('desk-esc-closes-tip-first', hadTip && !coach() && !!deskEl(), { hadTip, tip: !!coach(), desk: !!deskEl() });
         const dbg0 = dbg();
         pressOn(deskEl(), 'Escape');
         await wait(() => !deskEl(), 8000);
