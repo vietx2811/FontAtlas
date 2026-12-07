@@ -320,7 +320,25 @@ doc_crates() {
     awk '/^\[package\]/{p=1;next} /^\[/{p=0} p && /^name[[:space:]]*=/{gsub(/^name[[:space:]]*=[[:space:]]*"|"[[:space:]]*$/,""); print; exit}' "$d/Cargo.toml"
   done | sort -u
 }
+# macOS (XProtect/syspolicyd) xét mỗi binary MỚI BUILD ở lần chạy đầu: 4–15 s/binary, tải cao 60–100 s; ~190 binary test làm
+# cargo test chậm gấp nhiều lần dù bản thân test chỉ vài phút. Chạy `--list` (không chạy test nào) cho các binary song song trước,
+# để việc xét diễn ra chồng nhau (đo: 4,1 → 1,7 s/binary); cargo test sau đó khởi động ngay. Chỉ làm nóng: lỗi ở đây không làm đỏ lượt.
+prewarm_test_bins() {
+  [ "$(uname)" = Darwin ] || return 0
+  local t0=$SECONDS t1 list
+  list="$(env UPDATE_BINDINGS=1 cargo test --workspace --locked --lib --bins --tests --no-run --message-format=json 2>/dev/null \
+    | python3 -c 'import json,sys
+for l in sys.stdin:
+    try: m=json.loads(l)
+    except ValueError: continue
+    if m.get("reason")=="compiler-artifact" and m.get("executable") and m.get("profile",{}).get("test"): print(m["executable"])')" || return 0
+  [ -n "$list" ] || return 0
+  t1=$SECONDS
+  printf '%s\n' "$list" | tr '\n' '\0' | xargs -0 -n 1 -P "${FONTATLAS_PREWARM_JOBS:-8}" sh -c '"$0" --list >/dev/null 2>&1 || true'
+  echo "prewarm: $(printf '%s\n' "$list" | wc -l | tr -d ' ') binary test — build $((t1 - t0)) s, làm nóng $((SECONDS - t1)) s"
+}
 rust_tests() {
+  prewarm_test_bins || true
   env UPDATE_BINDINGS=1 cargo test --workspace --locked --lib --bins --tests 2>&1 | python3 "$WT/tools/ci/ts_filter.py" || return 1
   # Kiểm lệch bindings NGAY trong đơn vị cache của cargo-test: bindings chỉ được sinh lại ở bước này, nên "PASS" của cargo-test chỉ được cache khi bindings cũng khớp.
   git -C "$WT" diff --exit-code -- UX/bindings || { echo "bindings-drift: UX/bindings lệch so với bản sinh ra"; return 1; }
