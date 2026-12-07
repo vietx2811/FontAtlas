@@ -4,6 +4,8 @@
 .fa-boot code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; }
 .fa-boot button { height: 32px; padding: 0 16px; border-radius: 8px; background: var(--accent-ink); color: var(--sheet); font-size: 13px; }
 .fa-boot-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.fa-boot button.fa-boot-second { background: transparent; color: var(--fg); border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); }
 .fa-boot details { font-size: 12px; color: var(--muted); }
+.fa-boot details p { margin: 8px auto 0; font-size: 12px; }
 .fa-boot summary { cursor: pointer; }
 .fa-boot code { overflow-wrap: anywhere; }

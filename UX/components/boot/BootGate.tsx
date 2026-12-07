@@ -70,13 +70,17 @@ function NewerLibrary({ api, gate }: { api: Api; gate: { code: string; message: 
     <div className="fa-boot" role="alert">
       <h1>{t('boot.newer.title')}</h1>
       <p>{t('boot.newer.body')}</p>
-      {gate.backupDir && <p>{t('boot.newer.restore')} <code>{gate.backupDir}</code></p>}
+      {gate.backupDir && <p>{t('boot.newer.orRestore')}</p>}
       <div className="fa-boot-actions">
-        {gate.backupDir && <button type="button" onClick={() => { setOpenFailed(false); api.revealBackups().catch(() => setOpenFailed(true)); }}>{t('boot.newer.open')}</button>}
         <button type="button" onClick={() => location.reload()}>{t('boot.retry')}</button>
+        {gate.backupDir && <button type="button" className="fa-boot-second" onClick={() => { setOpenFailed(false); api.revealBackups().catch(() => setOpenFailed(true)); }}>{t('boot.newer.open')}</button>}
       </div>
       {openFailed && <p>{t('boot.newer.openFail')}</p>}
-      <details><summary>{t('boot.details')}</summary><p><code>{gate.code}</code> · {gate.message}</p></details>
+      <details>
+        <summary>{t('boot.details')}</summary>
+        {gate.backupDir && <p>{t('boot.newer.restore')} <code>{gate.backupDir}</code></p>}
+        <p><code>{gate.code}</code> · {gate.message}</p>
+      </details>
     </div>
   );
 }
