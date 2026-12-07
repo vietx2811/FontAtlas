@@ -8,7 +8,11 @@ import { useScanStore } from '../../store/scan';
 import { useSourcesStore } from '../../store/sources';
 import { useTagsStore } from '../../store/tags';
 import { TermTip, classTermKey, subclassTermKey } from '../ui/terms';
-import { CLASS_ORDER, classLabel, subclassLabel } from '../main/classLabels';
+import { CLASS_ORDER, classLabel, subclassLabel, traitLabel } from '../main/classLabels';
+import { formatNumber } from '../../i18n';
+import { OT_FEATURES, otName } from './otFeatures';
+import { ALL_TRAITS, BACKSLANT, CONTRAST_TRAITS, STYLE_RANGES, TRAITS, WEIGHT_PRESETS, WIDTH_PRESETS, XHEIGHT_PRESETS, styleRangeLabel, type Preset } from './presets';
+import { useFilterFacets } from './useFilterFacets';
 import { LICENSE_OPTIONS, VI_OPTIONS, forcedFacets } from '../main/filterOptions';
 import { Tooltip } from '../ui/Tooltip';
 import { roundedValue } from '../detail/tabs/measurements';
@@ -27,10 +31,11 @@ function patch(next: Partial<LibraryFilters>): void {
   if (!(merged.classes as unknown[] | undefined)?.length && !(merged.subclasses as unknown[] | undefined)?.length) delete merged.includeSecondary;
   // "Font Variable cũng khớp" chỉ có nghĩa khi có khoảng weight/width; không còn khoảng thì cờ cũng đi (không chip nào hiện để gỡ).
   if (!merged.weightClass && !merged.widthClass) delete merged.varAxisMatch;
+  if (((merged.otFeatures as unknown[] | undefined)?.length ?? 0) < 2) delete merged.otMode;
   for (const k of Object.keys(merged)) if (merged[k] === undefined || (Array.isArray(merged[k]) && (merged[k] as unknown[]).length === 0)) delete merged[k];
   useUiStore.getState().setFilters(merged as LibraryFilters);
 }
-function toggle(key: 'license' | 'classes' | 'sourceIds' | 'tagIds', v: string | number, on: boolean): void {
+function toggle(key: 'license' | 'classes' | 'sourceIds' | 'tagIds' | 'traits' | 'otFeatures' | 'formats', v: string | number, on: boolean): void {
   const cur = (useUiStore.getState().filters[key] ?? []) as Array<string | number>;
   patch({ [key]: on ? [...cur, v] : cur.filter(x => x !== v) } as Partial<LibraryFilters>);
 }
@@ -44,6 +49,13 @@ function AnatomyHost({ api }: { api: Api }): React.JSX.Element { return <Anatomy
 
 export function FilterEditor({ api, type }: { api: Api; type: string }): React.JSX.Element {
   if (type === 'class') return <ClassEditor api={api} />;
+  if (type === 'ot') return <OtEditor api={api} />;
+  if (type === 'tech' || type === 'color') return <TechEditor api={api} />;
+  if (type === 'format') return <FormatEditor api={api} />;
+  if (type === 'styles') return <StylesEditor />;
+  if (type === 'traits') return <TraitsEditor />;
+  if (type === 'contrast') return <><AxisEditor api={api} axis={type} /><ContrastQuick /></>;
+  if (type === 'slant_deg') return <><SlantQuick /><AxisEditor api={api} axis={type} /></>;
   if (type === 'lang') return <LangEditor api={api} />;
   if (type === 'anatomy') return <AnatomyHost api={api} />;
   if (isAxisType(type)) return <AxisEditor api={api} axis={type} />;
@@ -89,7 +101,7 @@ function ListEditor({ type }: { type: string }): React.JSX.Element {
 function LangEditor({ api }: { api: Api }): React.JSX.Element {
   const query = useQuery();
   const version = useScanStore(s => s.version);
-  return <LangPicker api={api} query={query} refreshKey={version} />;
+  return <LangPicker api={api} query={query} refreshKey={version} scripts />;
 }
 
 function ClassEditor({ api }: { api: Api }): React.JSX.Element {
@@ -121,18 +133,43 @@ function ClassEditor({ api }: { api: Api }): React.JSX.Element {
     const cur = useUiStore.getState().filters.subclasses ?? [];
     patch({ subclasses: on ? [...cur, sub] : cur.filter(x => x !== sub) });
   };
+  const picked = (c: string) => filters.classes?.includes(c) ?? false;
+  // Ô Unknown = uncertain + unclassified (theo mock đã duyệt).
+  const UNKNOWN = ['uncertain', 'unclassified'];
+  const unknownRows = rows.filter(r => UNKNOWN.includes(r.class));
+  const tiles: ClassFacetDto[] = [
+    ...rows.filter(r => !UNKNOWN.includes(r.class)),
+    ...(unknownRows.length ? [{ class: 'uncertain', count: unknownRows.reduce((n, r) => n + r.count, 0), subclasses: [] }] : []),
+  ];
+  const tileOn = (c: string) => (c === 'uncertain' ? UNKNOWN.some(picked) : picked(c));
+  const toggleTile = (f: ClassFacetDto, on: boolean) => {
+    if (f.class !== 'uncertain') return toggleClass(f, on);
+    const rest = (useUiStore.getState().filters.classes ?? []).filter(c => !UNKNOWN.includes(c));
+    patch({ classes: on ? [...rest, ...UNKNOWN] : rest });
+  };
+  const subs = rows.filter(f => picked(f.class) && f.subclasses.length > 0);
   return (
     <div role="group" aria-label={t('adv.class')}>
-      {rows.map(f => (
-        <div key={f.class} className="fa-class-opt">
-          <TermTip term={classTermKey(f.class)}>
-            <label><input type="checkbox" data-testid={`class-facet-${f.class}`} checked={filters.classes?.includes(f.class) ?? false} onChange={e => toggleClass(f, e.target.checked)} />{classLabel(f.class)} <span className="fa-count">{f.count}</span></label>
-          </TermTip>
-          {filters.classes?.includes(f.class) && f.subclasses.length > 0 && <div className="fa-sub-opts">
-            {f.subclasses.map(sc => <TermTip key={sc.subclass} term={subclassTermKey(sc.subclass)}>
-              <label><input type="checkbox" checked={filters.subclasses?.includes(sc.subclass) ?? false} onChange={e => toggleSub(sc.subclass, e.target.checked)} />{subclassLabel(sc.subclass)} <span className="fa-count">{sc.count}</span></label>
-            </TermTip>)}
-          </div>}
+      <div className="fa-fg-tiles">
+        {tiles.map(f => {
+          const unknown = f.class === 'uncertain';
+          return (
+            <TermTip key={f.class} term={classTermKey(f.class)}>
+              <label className="fa-fg-tile" data-on={tileOn(f.class)} data-class={f.class}>
+                <input type="checkbox" className="fa-sr-only" data-testid={`class-facet-${f.class}`} checked={tileOn(f.class)} onChange={e => toggleTile(f, e.target.checked)} />
+                <span className="fa-fg-ag" aria-hidden>{f.class === 'symbol' ? '★❖' : unknown ? '?' : 'Ag'}</span>
+                <span className="fa-fg-tname">{unknown ? t('fgrp.unknown') : classLabel(f.class)}</span>
+                <span className="fa-count">{formatNumber(f.count)}</span>
+              </label>
+            </TermTip>
+          );
+        })}
+      </div>
+      {subs.map(f => (
+        <div key={f.class} className="fa-sub-opts">
+          {f.subclasses.map(sc => <TermTip key={sc.subclass} term={subclassTermKey(sc.subclass)}>
+            <label><input type="checkbox" checked={filters.subclasses?.includes(sc.subclass) ?? false} onChange={e => toggleSub(sc.subclass, e.target.checked)} />{subclassLabel(sc.subclass)} <span className="fa-count">{sc.count}</span></label>
+          </TermTip>)}
         </div>
       ))}
       <div className="fa-class-switches">
@@ -149,6 +186,121 @@ function ClassEditor({ api }: { api: Api }): React.JSX.Element {
 const removed = (axis: string): boolean => { const d = useFilterBar.getState().dropped; return d === axis || d === '*'; };
 
 const stepFor = (unit: string): number => unit === 'deg' ? 0.1 : 0.001;
+
+/** Nút chọn nhanh một giá trị/trait: aria-pressed, bấm lại thì bỏ. */
+function Opt({ on, onClick, children, count, testId }: { on: boolean; onClick(): void; children: React.ReactNode; count?: number; testId?: string }): React.JSX.Element {
+  return <button type="button" className="fa-fg-opt" aria-pressed={on} data-testid={testId} onClick={onClick}>{children}{count !== undefined && <span className="fa-count">{formatNumber(count)}</span>}</button>;
+}
+
+const sameRange = (a: readonly number[] | undefined, b: readonly number[]): boolean => !!a && a[0] === b[0] && a[1] === b[1];
+const setAxisRange = (axis: string, range: [number, number] | null): void => {
+  const others = (useUiStore.getState().filters.rawAxisRanges ?? []).filter(a => a.axis !== axis);
+  patch({ rawAxisRanges: range ? [...others, { axis, range }] : others });
+};
+
+function Presets({ presets, value, onPick }: { presets: Preset[]; value: readonly number[] | undefined; onPick(r: [number, number] | null): void }): React.JSX.Element {
+  return <div className="fa-fg-chips">{presets.map(p => <Opt key={p.id} testId={`preset-${p.id}`} on={sameRange(value, p.range)} onClick={() => onPick(sameRange(value, p.range) ? null : p.range)}>{p.label}</Opt>)}</div>;
+}
+
+/** Mẫu chữ minh hoạ độ tương phản (không phải chuỗi giao diện). */
+const HG = 'Hg';
+
+function ContrastQuick(): React.JSX.Element {
+  const traits = useUiStore(s => s.filters.traits);
+  return (
+    <div className="fa-fg-chips">
+      {CONTRAST_TRAITS.map(v => <Opt key={v} testId={`trait-${v}`} on={!!traits?.includes(v)} onClick={() => toggle('traits', v, !traits?.includes(v))}>
+        <span className="fa-fg-hg" data-contrast={v} aria-hidden>{HG}</span>{t(v === 'monoline' ? 'filter.monoline' : 'filter.highContrast')}
+      </Opt>)}
+    </div>
+  );
+}
+
+function SlantQuick(): React.JSX.Element {
+  const italic = useUiStore(s => s.filters.italic);
+  const slant = useUiStore(s => s.filters.rawAxisRanges?.find(r => r.axis === 'slant_deg')?.range);
+  const back = sameRange(slant, BACKSLANT);
+  return (
+    <div className="fa-fg-chips">
+      <Opt testId="slant-italic" on={italic === true} onClick={() => patch({ italic: italic === true ? undefined : true })}>{t('filter.italic')}</Opt>
+      <Opt testId="slant-upright" on={italic === false} onClick={() => patch({ italic: italic === false ? undefined : false })}>{t('filter.upright')}</Opt>
+      <Tooltip label={t('filter.backslant.gloss')}><Opt testId="slant-back" on={back} onClick={() => setAxisRange('slant_deg', back ? null : BACKSLANT)}>{t('filter.backslant')}</Opt></Tooltip>
+    </div>
+  );
+}
+
+function TraitsEditor(): React.JSX.Element {
+  const traits = useUiStore(s => s.filters.traits);
+  // Trait Contrast chỉ hiện ở đây khi đang bật (popover của chip), để còn bỏ được.
+  const list = ALL_TRAITS.filter(v => (TRAITS as readonly string[]).includes(v) || traits?.includes(v));
+  return (
+    <div className="fa-fg-chips" role="group" aria-label={t('adv.traits')}>
+      {list.map(v => {
+        const gloss = (TRAITS as readonly string[]).includes(v) ? t(`filter.trait.${v}.gloss` as 'filter.trait.pixel.gloss') : undefined;
+        const b = <Opt testId={`trait-${v}`} on={!!traits?.includes(v)} onClick={() => toggle('traits', v, !traits?.includes(v))}>{traitLabel(v)}</Opt>;
+        return gloss ? <Tooltip key={v} label={gloss}>{b}</Tooltip> : <span key={v}>{b}</span>;
+      })}
+    </div>
+  );
+}
+
+function OtEditor({ api }: { api: Api }): React.JSX.Element {
+  const facets = useFilterFacets(api);
+  const selected = useUiStore(s => s.filters.otFeatures) ?? [];
+  const mode = useUiStore(s => s.filters.otMode) ?? 'all';
+  const count = new Map(facets?.otFeatures.map(v => [v.value, v.count]));
+  const list = OT_FEATURES.filter(d => (count.get(d.tag) ?? 0) > 0 || selected.includes(d.tag));
+  return (
+    <div role="group" aria-label={t('adv.ot')}>
+      <div className="fa-fg-ot">
+        {list.map(d => (
+          <button key={d.tag} type="button" className="fa-fg-otrow" data-testid={`ot-${d.tag}`} aria-pressed={selected.includes(d.tag)} title={`${otName(d.tag)} (${d.tag})`} onClick={() => toggle('otFeatures', d.tag, !selected.includes(d.tag))}>
+            <span className="fa-fg-otsample" style={d.css} aria-hidden>{d.sample}</span>
+            <span className="fa-fg-otname">{d.name}</span>
+            <span className="fa-count">{formatNumber(count.get(d.tag) ?? 0)}</span>
+          </button>
+        ))}
+      </div>
+      {selected.length > 1 && (
+        <div className="fa-lang-mode" role="radiogroup" aria-label={t('adv.ot')}>
+          {(['all', 'any'] as const).map(m => <label key={m}><input type="radio" name="fa-ot-mode" checked={mode === m} onChange={() => patch({ otMode: m === 'any' ? 'any' : undefined })} />{t(m === 'all' ? 'lang.mode.all' : 'lang.mode.any')}</label>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TechEditor({ api }: { api: Api }): React.JSX.Element {
+  const facets = useFilterFacets(api);
+  const variable = useUiStore(s => s.filters.variable);
+  const color = useUiStore(s => s.filters.color);
+  return (
+    <div className="fa-fg-chips" role="group" aria-label={t('adv.tech')}>
+      <Tooltip label={t('filter.variable.gloss')}><Opt testId="tech-variable" on={variable === true} onClick={() => patch({ variable: variable === true ? undefined : true })}>{t('filter.variable')}</Opt></Tooltip>
+      {(color === true || (facets?.colorYes ?? 0) > 0) && <Tooltip label={t('filter.color.gloss')}><Opt testId="tech-color" on={color === true} count={facets?.colorYes} onClick={() => patch({ color: color === true ? undefined : true })}>{t('filter.color')}</Opt></Tooltip>}
+    </div>
+  );
+}
+
+function FormatEditor({ api }: { api: Api }): React.JSX.Element {
+  const facets = useFilterFacets(api);
+  const selected = useUiStore(s => s.filters.formats) ?? [];
+  const values = [...(facets?.formats ?? []), ...selected.filter(v => !facets?.formats.some(x => x.value === v)).map(value => ({ value, count: 0 }))];
+  return (
+    <div className="fa-fg-chips" role="group" aria-label={t('adv.format')}>
+      {values.map(v => <Opt key={v.value} testId={`format-${v.value}`} on={selected.includes(v.value)} count={v.count} onClick={() => toggle('formats', v.value, !selected.includes(v.value))}>{v.value.toUpperCase()}</Opt>)}
+    </div>
+  );
+}
+
+function StylesEditor(): React.JSX.Element {
+  const value = useUiStore(s => s.filters.styleCount);
+  return (
+    <div className="fa-fg-chips" role="group" aria-label={t('adv.styles')}>
+      {STYLE_RANGES.map(r => <Opt key={r[0]} testId={`styles-${r[0]}`} on={sameRange(value, r)} onClick={() => patch({ styleCount: sameRange(value, r) ? undefined : r })}>{styleRangeLabel(r)}</Opt>)}
+    </div>
+  );
+}
 
 function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Element {
   const filters = useUiStore(s => s.filters);
@@ -167,12 +319,13 @@ function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Elemen
       const hasRange = !!(isW ? filters.weightClass : filters.widthClass);
       const setVar = (on: boolean) => { const next = { ...varMatch, [which]: on }; patch({ varAxisMatch: next.wght && next.wdth ? undefined : next }); };
       return (
-        <AxisRow axis={axis} source={t('adv.osClass')} min={isW ? 100 : 1} max={isW ? 900 : 9} step={isW ? 100 : 1} ticks={isW ? WEIGHT_TICKS : WIDTH_TICKS}
+        <><AxisRow axis={axis} source={t('adv.osClass')} min={isW ? 100 : 1} max={isW ? 900 : 9} step={isW ? 100 : 1} ticks={isW ? WEIGHT_TICKS : WIDTH_TICKS}
           value={((isW ? filters.weightClass : filters.widthClass) ?? null) as [number, number] | null} format={isW ? weightName : widthName} count={h?.count}
           onChange={r => { if (!removed(axis)) patch(isW ? { weightClass: r ?? undefined } : { widthClass: r ?? undefined }); }}
           extra={<button type="button" className="fa-varbtn" data-testid={`varmatch-${which}`} aria-pressed={varMatch[which]} aria-disabled={!hasRange} title={t('adv.varMatch', { axis: which })} onClick={() => { if (hasRange) setVar(!varMatch[which]); }}>{which}</button>}>
           {h && <Histogram hist={h} />}
         </AxisRow>
+        <Presets presets={isW ? WEIGHT_PRESETS : WIDTH_PRESETS} value={isW ? filters.weightClass : filters.widthClass} onPick={r => patch(isW ? { weightClass: r ?? undefined } : { widthClass: r ?? undefined })} /></>
       );
     }
     const sel = filters.rawAxisRanges?.find(r => r.axis === axis)?.range ?? null;
@@ -184,7 +337,7 @@ function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Elemen
       <AxisRow axis={axis} source={t('adv.measured')} min={domain.current?.lo ?? 0} max={domain.current?.hi ?? 1} step={stepFor(unit)} digits={unit === 'deg' ? 1 : 3}
         fullMin={ext?.min != null ? roundedValue(ext.min, unit, 'down') : undefined} fullMax={ext?.max != null ? roundedValue(ext.max, unit, 'up') : undefined}
         value={sel as [number, number] | null} empty={!!h && h.empty && !sel} count={h?.count}
-        onChange={r => { if (removed(axis)) return; const others = (useUiStore.getState().filters.rawAxisRanges ?? []).filter(a => a.axis !== axis); patch({ rawAxisRanges: r ? [...others, { axis, range: r }] : others }); }}>
+        onChange={r => { if (!removed(axis)) setAxisRange(axis, r as [number, number] | null); }}>
         {h && <Histogram hist={h} />}
       </AxisRow>
     );
@@ -193,6 +346,7 @@ function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Elemen
     <div aria-busy={loading}>
       {error && <p role="alert" className="fa-fb-err">{t('adv.error', { msg: error })} <button type="button" onClick={retry}>{t('adv.retry')}</button></p>}
       {body}
+      {axis === 'x_height_em' && <Presets presets={XHEIGHT_PRESETS} value={filters.rawAxisRanges?.find(r => r.axis === axis)?.range} onPick={r => setAxisRange(axis, r)} />}
     </div>
   );
 }

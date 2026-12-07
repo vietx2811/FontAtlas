@@ -1,0 +1,92 @@
+// Bốn popover nhóm: chia cột, mỗi mục là một Section (ghim được thành nút riêng trên thanh).
+import type { Api } from '../../api';
+import { t } from '../../i18n';
+import { useUiStore } from '../../store/ui';
+import { useTagsStore } from '../../store/tags';
+import { useSourcesStore } from '../../store/sources';
+import { useFilterBar } from '../../store/filterBar';
+import { TermTip, termKey } from '../ui/terms';
+import { AXIS_GROUPS } from './axisGroups';
+import { FilterEditor } from './FilterEditor';
+import { useFilterFacets } from './useFilterFacets';
+import { typeLabel, typeTerm, type GroupId } from './filterTypes';
+
+/** Mục đã có chỗ riêng trong Properties; phần còn lại nằm ở "Số đo khác". */
+const SHOWN_AXES = ['weight_class', 'width_class', 'x_height_em', 'contrast', 'slant_deg'];
+/** Mục tự vẽ tên (AxisRow, AnatomyEditor) thì không lặp tiêu đề. */
+const SELF_TITLED = ['weight_class', 'width_class', 'x_height_em', 'contrast'];
+
+export function Section({ api, id }: { api: Api; id: string }): React.JSX.Element {
+  const pinned = useFilterBar(s => s.pins.includes(id));
+  const name = typeLabel(id);
+  return (
+    <section className="fa-fg-sec" data-section={id} data-self={SELF_TITLED.includes(id)}>
+      <div className="fa-fg-sechead">
+        {!SELF_TITLED.includes(id) && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('fgrp.scripts') : name}</h4></TermTip>}
+        <button type="button" className="fa-fg-pin" aria-pressed={pinned} data-testid={`pin-${id}`} aria-label={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} title={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} onClick={() => useFilterBar.getState().togglePin(id)}>
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"><path d="M5.5 2h5l-.7 4 2.2 2.5H4l2.2-2.5zM8 8.5V14" /></svg>
+        </button>
+      </div>
+      <FilterEditor api={api} type={id} />
+    </section>
+  );
+}
+
+export function GroupPanel({ api, group }: { api: Api; group: GroupId }): React.JSX.Element {
+  if (group === 'category') return <Section api={api} id="class" />;
+  if (group === 'language') return <Section api={api} id="lang" />;
+  if (group === 'properties') return <Properties api={api} />;
+  return <More api={api} />;
+}
+
+function Properties({ api }: { api: Api }): React.JSX.Element {
+  const rest = AXIS_GROUPS.flatMap(g => g.axes).filter(a => !SHOWN_AXES.includes(a));
+  return (
+    <>
+      <div className="fa-fg-cols" data-cols="2">
+        <div className="fa-fg-col">
+          <Section api={api} id="weight_class" />
+          <Section api={api} id="width_class" />
+          <Section api={api} id="x_height_em" />
+        </div>
+        <div className="fa-fg-col">
+          <Section api={api} id="contrast" />
+          <Section api={api} id="slant_deg" />
+          <Section api={api} id="anatomy" />
+        </div>
+      </div>
+      <details className="fa-fg-other">
+        <summary>{t('fgrp.otherAxes')}</summary>
+        <div className="fa-fg-chips">
+          {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} onClick={() => useFilterBar.getState().add(a)}>{typeLabel(a)}</button></TermTip>)}
+        </div>
+      </details>
+    </>
+  );
+}
+
+function More({ api }: { api: Api }): React.JSX.Element {
+  const facets = useFilterFacets(api);
+  const filters = useUiStore(s => s.filters);
+  const tags = useTagsStore(s => s.tags);
+  const sources = useSourcesStore(s => s.sources);
+  // Chỉ hiện mục có dữ liệu thật (hoặc đang lọc, để bỏ được).
+  const hasOt = !!filters.otFeatures?.length || !!facets?.otFeatures.length;
+  const hasFormat = !!filters.formats?.length || !!facets?.formats.length;
+  return (
+    <div className="fa-fg-cols" data-cols="3">
+      <div className="fa-fg-col">{hasOt && <Section api={api} id="ot" />}</div>
+      <div className="fa-fg-col">
+        <Section api={api} id="tech" />
+        {hasFormat && <Section api={api} id="format" />}
+        <Section api={api} id="styles" />
+      </div>
+      <div className="fa-fg-col">
+        <Section api={api} id="traits" />
+        {tags.length > 0 && <Section api={api} id="tags" />}
+        {sources.length > 0 && <Section api={api} id="library" />}
+        <Section api={api} id="license" />
+      </div>
+    </div>
+  );
+}

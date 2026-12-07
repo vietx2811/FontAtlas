@@ -1,4 +1,4 @@
-import type { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4 } from '../filter';
+import type { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4, FILTER_I18N_5 } from '../filter';
 
 export const EN_FILTER: Record<keyof typeof FILTER_I18N, string> = {
 
@@ -69,4 +69,16 @@ export const EN_FILTER_4: Record<keyof typeof FILTER_I18N_4, string> = {
   'lang.state.full': 'full',
   'lang.state.near': 'near-full',
   'lang.row': '{name}: {state}',
+};
+
+export const EN_FILTER_5: Record<keyof typeof FILTER_I18N_5, string> = {
+  'fgrp.category': 'Category', 'fgrp.properties': 'Properties', 'fgrp.language': 'Language', 'fgrp.more': 'More',
+  'fgrp.bar': 'Filter groups', 'fgrp.pins': 'Pinned filters', 'fgrp.reset': 'Reset', 'fgrp.toastReset': 'Reset the “{label}” group',
+  'fgrp.pin': 'Pin {name} to the filter bar', 'fgrp.unpin': 'Unpin {name}', 'fgrp.pinHint': 'Drag to reorder (or ⌥← / ⌥→)',
+  'fgrp.otherAxes': 'Other measurements', 'fgrp.unknown': 'Unknown', 'fgrp.scripts': 'Scripts', 'fgrp.script.other': 'Other', 'fgrp.empty': 'No languages in this script yet.',
+  'adv.contrast': 'Contrast', 'adv.slant': 'Slant', 'adv.traits': 'Shape traits', 'adv.ot': 'OpenType', 'adv.tech': 'Technology', 'adv.format': 'Format', 'adv.styles': 'Styles in family',
+  'filter.color': 'Color', 'filter.color.gloss': 'font with multicolor glyphs', 'filter.upright': 'Upright', 'filter.backslant': 'Backslant', 'filter.backslant.gloss': 'letters leaning left',
+  'filter.monoline': 'Low', 'filter.highContrast': 'High', 'filter.styles': '{range} styles',
+  'filter.trait.stencil.gloss': 'strokes broken like a spray template', 'filter.trait.inline_outline.gloss': 'a line inside the strokes, or outline only', 'filter.trait.rounded.gloss': 'rounded stroke ends',
+  'filter.trait.fat_face.gloss': 'very heavy main strokes, hairline thins', 'filter.trait.pixel.gloss': 'built from square cells', 'filter.trait.decorative.gloss': 'ornamental, for headlines', 'filter.trait.reverse_contrast.gloss': 'horizontals heavier than verticals',
 };
