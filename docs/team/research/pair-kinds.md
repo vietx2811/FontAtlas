@@ -80,3 +80,64 @@ Gợi ý gom theo cách người thiết kế nghĩ, dùng id đang có; mục "
 | Tương phản | `contrast`, `display_vs_neutral`, `mono_companion` (mới) | khác rõ để phân cấp |
 | Đồng điệu | `same_structure`, `same_era`, `harmony` | gần nhau về khung, thời kỳ hoặc hình |
 | Điều kiện (bộ lọc, không phải kiểu) | tiếng Việt đủ, x-height khớp | áp lên mọi nhóm |
+
+## 6. Đã làm trên `feat/081-pair-kinds` (0.8.1)
+
+Mục 1–3 ở trên mô tả 0.8.0. Trên nhánh này:
+
+- Mục 3.1–3.4 đã sửa; 3.5 sửa cho riêng `weight_width` (chỉ khi hỏi đúng một kiểu đó). 3.6 và tooltip Hài hoà do 05 làm.
+- Superfamily dùng một định nghĩa ở cổng Pairs, nhãn ghép và đếm số họ. Khoá gộp ứng viên (`family_key`) vẫn theo gốc tên.
+- Hai kiểu mới, ngưỡng là **giả thuyết chưa kiểm**:
+
+| Kiểu | Điều kiện | good | ok |
+|---|---|---|---|
+| `weight_width` | cùng superfamily, cùng class (trừ khi đúng cùng họ), cùng đứng hoặc cùng nghiêng | weight cách ≥ 300, hoặc bề ngang ≥ 1,2 lần | weight cách ≥ 200, hoặc bề ngang ≥ 1,1 lần |
+| `mono_companion` | đúng một bên là Mono | cùng superfamily; hoặc lệch x-height ≤ 0,025 em và stem ≤ 0,02 | x-height ≤ 0,041 em và stem ≤ 0,04 |
+
+Cảnh báo chung (`xheight_mismatch`, `too_close_not_same`) vẫn hạ trần xuống ok.
+
+Giới hạn đã biết:
+
+- `weight_width` chỉ so giữa các **tệp/face** riêng. Một variable font chỉ có một face nên không tự ghép Regular với Bold của chính nó.
+- Mono khác bộ thường ra cổng `experimental`, nên Pairing để chế độ "An toàn" sẽ ẩn chúng.
+- Ví dụ từ font mẫu: Roboto (x 0,528) và Source Code Pro (x 0,486) lệch 0,042 nên bị từ chối, sát ngưỡng.
+
+## 7. Bộ kiểm mù MỚI cho hai kiểu mới (đăng ký trước, chưa dựng, chưa chấm)
+
+Chấm **một lần**. Không dùng lại và không chỉnh gì theo bộ 2026-11-16.
+
+- Nguồn: google/fonts (ghi rõ commit khi dựng), chỉ OFL, đủ tiếng Việt cho cả hai bên. Loại mọi họ đã xuất hiện trong `docs/team/eval/pairing/blind/key.json`. Seed mới, ghi vào README của bộ.
+- 40 thẻ, xáo trộn, người chấm không thấy kiểu, mức hay nhóm:
+
+| Nhóm | Thẻ | Cách chọn |
+|---|---|---|
+| `weight_width`, mô hình | 14 | cùng họ, mô hình cho good hoặc ok; ít nhất 4 thẻ theo bề ngang |
+| `weight_width`, đối chứng | 6 | cùng họ, bước weight/width ngẫu nhiên mà mô hình cho weak |
+| `mono_companion`, mô hình | 14 | một mono + một font chữ nền khác bộ cho good/ok; tối đa 3 thẻ cùng bộ |
+| `mono_companion`, đối chứng | 6 | mono và font chữ nền ngẫu nhiên mà mô hình cho weak |
+
+- Thang: Hợp / Tạm / Không.
+- Ngưỡng đạt, tính riêng từng kiểu: mô hình Hợp+Tạm ≥ 70% (≥ 10/14); mô hình Không ≤ 15% (≤ 2/14); Hợp+Tạm của mô hình cao hơn đối chứng ≥ 20 điểm phần trăm.
+- Không đạt: giữ nhãn "Thử nghiệm", ghi nguyên nhân, **không** chỉnh theo bộ này; muốn chỉnh thì cần bộ mới.
+- Mẫu nhỏ, một người chấm: là kiểm khói, không phải thống kê.
+- Còn phải làm trước khi dựng: thêm chế độ hai kiểu mới vào `pairing_blind` (thẻ `weight_width` cần hai face cùng họ). Nếu kho font eval không còn trên đĩa thì việc tải lại cần chủ app đồng ý.
+
+## 8. Đề xuất gán thời kỳ (chờ chủ app duyệt, CHƯA vào code)
+
+Bốn nhóm hiện có: **A** Phục hưng (venetian, garalde), **B** chuyển tiếp thế kỷ 18 (transitional), **C** thế kỷ 19 (didone, clarendon, egyptian, grotesque), **D** thế kỷ 20 trở đi (neo-grotesque, geometric, humanist sans, humanist slab, flared, rounded, squarish). Subclass ngoài bảng hiện ra "chưa rõ". Đề xuất dưới đây là phán đoán nghề của 02, chưa đối chiếu tài liệu trong phiên này.
+
+| Subclass | Đề xuất | Lý do ngắn | Độ chắc |
+|---|---|---|---|
+| `glyphic` | không gán | phỏng chữ khắc đá; mẫu trải từ cổ điển La Mã tới thiết kế thế kỷ 20 (Trajan, Albertus) | chắc là không nên gán |
+| `wedge` | C | serif tam giác gắn với chữ Latin/Latinesque thế kỷ 19 | thấp |
+| `slab` (nhãn cũ trên Serif) | C | slab serif ra đời đầu thế kỷ 19 | vừa; nhiều slab hiện đại vẽ theo lối humanist |
+| `typewriter` (Slab, Mono) | C | máy chữ từ cuối thế kỷ 19, dạng slab đều nét | vừa |
+| `serif_mono` | không gán | hình serif của mono rất đa dạng | vừa |
+| `sans_mono`, `coding` | D | sans đơn cách phần lớn là thiết kế thời màn hình | vừa |
+| `formal_copperplate` | B | chữ viết đĩa đồng thịnh thế kỷ 18 | vừa |
+| `calligraphic_unjoined` | A | gốc chữ viết bút dẹt Phục hưng | thấp |
+| `brush`, `casual_brush`, `monoline_script`, `signature`, `upright_script`, `handwritten` | D | phong cách quảng cáo và viết tay thế kỷ 20 | vừa |
+| Blackletter (không có subclass) | không gán | trước cả bốn nhóm; muốn gán phải thêm nhóm "Trung cổ" | chắc là cần quyết định riêng |
+| Display, Handwriting | không gán | theo mốt, không theo thời kỳ chữ in | vừa |
+
+Câu hỏi cho chủ app: (1) có chấp nhận gán theo **kiểu dáng gốc** thay vì năm phát hành của font không; (2) các dòng "độ chắc thấp" giữ hay để "chưa rõ".
