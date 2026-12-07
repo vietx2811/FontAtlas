@@ -37,5 +37,7 @@ export const ERR_I18N = {
   'err.role_not_found': 'Vai này không còn trong Combo.',
   'err.role_limit': 'Một Combo tối đa 30 vai.',
   'err.role_set_mismatch': 'Danh sách vai đã đổi: hãy thử lại.',
+  'err.pairing_face_limit': 'Một Pairing tối đa 500 font.',
+  'err.pairing_combo_limit': 'Một Pairing tối đa 50 Combo.',
   'err.generic': 'Đã xảy ra lỗi ({code}).',
 } as const;
