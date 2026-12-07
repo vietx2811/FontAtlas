@@ -91,6 +91,26 @@ fn family_cards_bench() {
         family_cards::query_families(&st, &FamilyQueryDto::default()).unwrap();
     });
     println!("N={n} query_families(mặc định, 100)     p50={a:8.1}ms p95={b:8.1}ms");
+    // người dùng ngừng tay rồi gõ tiếp: đo lượt đầu sau 2,5 s không gọi
+    let mut idle: Vec<f64> = (0..3)
+        .map(|_| {
+            std::thread::sleep(Duration::from_millis(2500));
+            let t = Instant::now();
+            family_cards::query_families(&st, &FamilyQueryDto::default()).unwrap();
+            t.elapsed().as_secs_f64() * 1e3
+        })
+        .collect();
+    idle.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    println!("N={n} query_families sau 2,5 s nghỉ       p50={:8.1}ms", idle[1]);
+    // gõ tìm kiếm: giao diện vừa lưu trạng thái của nó rồi hỏi tiếp
+    let (mut s, _) = fontatlas_store::Store::open(&st.dirs.data).unwrap();
+    let mut i = 0;
+    let (a, b) = time(|| {
+        i += 1;
+        s.set_setting("ui.state", &i.to_string()).unwrap();
+        family_cards::query_families(&st, &FamilyQueryDto::default()).unwrap();
+    });
+    println!("N={n} query_families sau khi lưu ui.state p50={a:8.1}ms p95={b:8.1}ms (gồm cả lượt ghi)");
     let q = FamilyQueryDto { text: Some("bench family 17".into()), categories: vec!["serif".into()], ..Default::default() };
     let (a, b) = time(|| {
         family_cards::query_families(&st, &q).unwrap();
