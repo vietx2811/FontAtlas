@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
-import { MethodPicker } from '../MethodPicker';
+import { METHOD_GROUPS, MethodPicker } from '../MethodPicker';
+import { setLocale, t } from '../../../i18n';
 import { techniqueOf } from '../techniques';
 import { isHeadingLike, presetKey } from '../deskRoles';
 
@@ -36,6 +37,16 @@ describe('popover Cách ghép', () => {
     cleanup();
     await open('ready', [{ style: 'harmony', code: 'harmony_not_embedded' }]);
     expect(screen.getByTestId('method-harmony').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('đủ 8 cách và Tự động đều có tooltip nói là gì, dựa trên gì, dùng khi nào (vi và en)', () => {
+    const ids = METHOD_GROUPS.flatMap(([, list]) => [...list]);
+    expect(ids).toHaveLength(8);
+    for (const locale of ['vi', 'en'] as const) {
+      setLocale(locale);
+      for (const key of [...ids.map(id => `tech.${id}.tip` as const), 'method.auto.tip' as const]) expect(t(key)).toMatch(locale === 'vi' ? /Dựa trên: .+Dùng khi: / : /Based on: .+Use when: /);
+    }
+    setLocale('vi');
   });
 
   it('hai kiểu mới và ba vai mới được nhận ra', () => {

@@ -38,7 +38,7 @@ export function MethodPicker({ api, value, onChange, unavailable }: { api: Api; 
     const off = id ? why(id) : null;
     const name = id ? t(`style.${id}`) : t('method.auto');
     return (
-      <Tooltip key={id || 'auto'} label={off ?? (id ? t(`tech.${id}.tip`) : t('pick.style.auto'))}>
+      <Tooltip key={id || 'auto'} label={off ? `${off} ${t('tech.harmony.tip')}` : id ? t(`tech.${id}.tip`) : t('method.auto.tip')}>
         <button type="button" role="menuitemradio" className="fa-method-opt" data-testid={`method-${id || 'auto'}`} data-method={id || 'auto'} aria-checked={value === id} aria-disabled={off ? true : undefined}
           onClick={() => { if (off) return; onChange(id); close(); }}>
           <span className="fa-method-art" aria-hidden data-art={id || 'auto'}>{id ? <><b>Aa</b><i>Aa</i></> : '✦'}</span>
