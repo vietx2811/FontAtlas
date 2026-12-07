@@ -50,9 +50,18 @@ impl AppDirs {
 /// Hậu tố thư mục dữ liệu/cache của bản debug khi không có `FONTATLAS_DATA_DIR`.
 pub const DEV_DIR_SUFFIX: &str = "-dev";
 
+/// Hậu tố identifier của bản debug/QA: WebKit (LocalStorage), Logs, Caches của macOS đi theo identifier nên không được trùng bản cài.
+pub const DEV_ID_SUFFIX: &str = ".dev";
+
+pub fn dev_identifier(identifier: &str) -> String {
+    if identifier.ends_with(DEV_ID_SUFFIX) { identifier.to_string() } else { format!("{identifier}{DEV_ID_SUFFIX}") }
+}
+
+/// `<id>-dev`, kể cả khi thư mục theo identifier dev (`<id>.dev`): GUI và `app --mcp` phải ra cùng một chỗ.
 fn dev_sibling(p: &Path) -> PathBuf {
-    let mut name = p.file_name().unwrap_or_default().to_os_string();
-    name.push(DEV_DIR_SUFFIX);
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let mut name = name.strip_suffix(DEV_ID_SUFFIX).unwrap_or(&name).to_string();
+    name.push_str(DEV_DIR_SUFFIX);
     p.with_file_name(name)
 }
 

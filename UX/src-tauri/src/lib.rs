@@ -127,6 +127,15 @@ mod qa {
 }
 
 pub fn run() {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    // Lưới an toàn cho bản debug dựng không kèm tauri.dev.conf.json (vd. gõ tay `cargo tauri dev`): thư mục Tauri vẫn theo identifier dev.
+    // WebKit thì theo Info.plist của bundle, nên script build vẫn phải truyền --config (tools/ci/test_dev_identifier.sh).
+    #[cfg(debug_assertions)]
+    {
+        let id = crate::state::dev_identifier(&context.config().identifier);
+        context.config_mut().identifier = id;
+    }
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol(fontatlas_preview::PREVIEW_SCHEME, |ctx, request, responder| {
             scheme(ctx.app_handle(), request, responder, false)
@@ -211,7 +220,7 @@ pub fn run() {
             }
         })
         .invoke_handler(app_handler!())
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("không dựng được FontAtlas")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event

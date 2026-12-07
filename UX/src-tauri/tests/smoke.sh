@@ -6,9 +6,10 @@ UX="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$UX"
 npm ci
 npm run build
-cargo tauri build --debug --bundles app
+cargo tauri build --debug --bundles app --config src-tauri/tauri.dev.conf.json
 APP="$UX/src-tauri/target/debug/bundle/macos/Font Atlas.app"
 test -d "$APP" || { echo "thiếu $APP"; exit 1; }
+bash "$UX/../tools/ci/assert_dev_bundle.sh" "$APP"
 DATA="$(mktemp -d)"
 FONTATLAS_DATA_DIR="$DATA" "$APP/Contents/MacOS/app" >"$DATA/stdout.log" 2>&1 &
 PID=$!
