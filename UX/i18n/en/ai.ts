@@ -3,8 +3,8 @@ import type { AI_I18N } from '../ai';
 export const AI_EN: Record<keyof typeof AI_I18N, string> = {
   'ai.group': 'AI connections',
   'ai.beta': 'Beta',
-  'ai.beta.tip': 'Experimental: may change or have rough edges. AI can only read your library.',
-  'ai.intro': 'AI apps on this computer can ask about your font library: read-only. What is sent: information written in the font (names, maker, license) and measurements, never font files.',
+  'ai.beta.tip': 'Experimental: may change or have rough edges. AI reads your library and can activate or deactivate fonts (with Undo); sending font paths and files is off by default.',
+  'ai.intro': 'AI apps on this computer can ask about your font library. By default only information written in the font (names, maker, license), measurements and type specimen pictures are sent. Font paths and files are sent only if you turn on two separate switches (off by default). AI can also activate or deactivate fonts, with Undo.',
   'ai.scan': 'Check for AI apps', 'ai.rescan': 'Check again', 'ai.scanning': 'Checking…',
   'ai.apps': 'AI apps',
   'ai.status.not_installed': 'Not installed', 'ai.status.not_connected': 'Installed', 'ai.status.connected': 'Connected', 'ai.status.needs_relink': 'Needs relink',
