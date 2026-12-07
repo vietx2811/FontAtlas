@@ -507,6 +507,35 @@ fn same_era_uses_the_subclass_table() {
     assert_eq!(pair_style(&garalde, &none, &PairCtx::default(), PairStyle::SameEra).fit, Fit::Unknown);
 }
 
+/// Bảng thời kỳ chủ app duyệt (pair-kinds.md §8): gán theo kiểu dáng gốc; không chắc thì để trống.
+#[test]
+fn era_labels_only_the_confident_subclasses() {
+    let fit = |a: &str, b: &str| {
+        let (mut x, mut y) = (old_serif(), old_serif());
+        x.subclass = Some(a.into());
+        y.subclass = Some(b.into());
+        pair_style(&x, &y, &PairCtx::default(), PairStyle::SameEra).fit
+    };
+    // mỗi subclass mới đứng cùng nhóm với một subclass đã có nhãn từ trước
+    for (new, known) in [
+        ("slab", "clarendon"),
+        ("typewriter", "egyptian"),
+        ("formal_copperplate", "transitional"),
+        ("sans_mono", "neo_grotesque"),
+        ("coding", "geometric"),
+        ("brush", "humanist"),
+        ("casual_brush", "humanist"),
+        ("signature", "humanist"),
+        ("handwritten", "humanist"),
+    ] {
+        assert_eq!(fit(new, known), Fit::Good, "{new} cùng nhóm {known}");
+    }
+    for blank in ["wedge", "calligraphic_unjoined", "glyphic", "serif_mono", "monoline_script", "upright_script"] {
+        assert_eq!(fit(blank, blank), Fit::Unknown, "{blank} để trống");
+        assert_eq!(fit(blank, "transitional"), Fit::Unknown, "{blank}: cần cả hai bên có nhãn");
+    }
+}
+
 #[test]
 fn display_vs_neutral_wants_one_expressive_and_one_neutral() {
     let ctx = PairCtx::default();

@@ -600,12 +600,15 @@ pub fn family_root(name: &str) -> String {
     if root.is_empty() { name.trim().to_lowercase() } else { root }
 }
 
+/// Thời kỳ theo KIỂU DÁNG GỐC của subclass (không phải năm phát hành font): 0 Phục hưng, 1 thế kỷ 18,
+/// 2 thế kỷ 19, 3 thế kỷ 20 trở đi. Không chắc thì để trống (pair-kinds.md §8).
 fn era(sub: &str) -> Option<u8> {
     Some(match sub {
         "venetian_oldstyle" | "garalde" | "humanist_oldstyle" => 0,
-        "transitional" => 1,
-        "didone" | "clarendon" | "egyptian" | "grotesque" => 2,
-        "neo_grotesque" | "geometric" | "humanist" | "flared" | "rounded" | "squarish" | "humanist_slab" => 3,
+        "transitional" | "formal_copperplate" => 1,
+        "didone" | "clarendon" | "egyptian" | "grotesque" | "slab" | "typewriter" => 2,
+        "neo_grotesque" | "geometric" | "humanist" | "flared" | "rounded" | "squarish" | "humanist_slab" | "sans_mono"
+        | "coding" | "brush" | "casual_brush" | "signature" | "handwritten" => 3,
         _ => return None,
     })
 }
