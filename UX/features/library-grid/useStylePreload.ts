@@ -4,42 +4,62 @@ import type { PreviewSource } from './familyPreview';
 
 /** Con trỏ chỉ lướt qua thì không nạp gì. */
 export const PRELOAD_AFTER_MS = 80;
-/** Tối đa số style nạp trước cho một thẻ (gần style đang hiện nhất trước). */
-export const PRELOAD_MAX = 12;
 
-/** Thứ tự nạp trước: gần style đang hiện trước. Font trên mạng (chưa có file) chỉ lấy hai style kề. */
-export function preloadOrder(styles: readonly { face: unknown }[], from: number): number[] {
-  return styles.map((_, i) => i).filter(i => i !== from && (!!styles[i].face || Math.abs(i - from) === 1))
-    .sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || a - b).slice(0, PRELOAD_MAX);
+/** Chỉ nạp trước hai style kề style đang hiện (cùng style đang hiện: giữ tối đa 3 mỗi thẻ). */
+export function preloadOrder(styles: readonly unknown[], from: number): number[] {
+  return [from - 1, from + 1].filter(i => i >= 0 && i < styles.length);
 }
 
-/** Rê/focus vào thẻ → nạp trước các style sẽ lướt tới; `isWarm(i)`: đổi sang style đó không cần chờ. */
+/** Cả lưới chỉ một thẻ được nạp trước: thẻ mới bắt đầu thì thẻ cũ trả font. */
+let owner: (() => void) | null = null;
+
+type Held = { release?: () => void };
+
+/** Rê/focus vào thẻ → nạp trước style kề; `isWarm(i)`: đổi sang style đó không cần chờ. */
 export function useStylePreload(card: FamilyCardDto, preview: PreviewSource, keyId: string, current: number) {
+  const held = useRef(new Map<number, Held>());
   const warm = useRef(new Set<number>());
-  const held = useRef<(() => void)[]>([]);
-  const run = useRef(0);
+  const on = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const at = useRef({ card, preview, current });
+  at.current = { card, preview, current };
+
+  const drop = (i: number) => {
+    held.current.get(i)?.release?.();
+    held.current.delete(i);
+    warm.current.delete(i);
+  };
+  const fill = useCallback(() => {
+    const { card, preview, current } = at.current;
+    for (const i of [...held.current.keys()]) if (Math.abs(i - current) > 1) drop(i);
+    for (const i of preloadOrder(card.styles, current)) {
+      if (held.current.has(i)) continue;
+      const slot: Held = {};
+      held.current.set(i, slot);
+      preview(card, i, { idle: true }).then(f => {
+        if (!f) return;
+        if (held.current.get(i) !== slot) { f.release?.(); return; }
+        slot.release = f.release;
+        warm.current.add(i);
+      }, () => {});
+    }
+  }, []);
+
   const stop = useCallback(() => {
-    run.current += 1;
+    if (owner === stop) owner = null;
+    on.current = false;
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
-    held.current.splice(0).forEach(r => r());
-    warm.current.clear();
+    for (const i of [...held.current.keys()]) drop(i);
   }, []);
   const start = () => {
-    if (timer.current !== null || card.styles.length < 2) return;
-    const mine = run.current;
-    timer.current = setTimeout(() => {
-      for (const i of preloadOrder(card.styles, current)) {
-        preview(card, i, { idle: true }).then(f => {
-          if (!f) return;
-          if (mine !== run.current) { f.release?.(); return; }
-          warm.current.add(i);
-          if (f.release) held.current.push(f.release);
-        }, () => {});
-      }
-    }, PRELOAD_AFTER_MS);
+    if (on.current || timer.current !== null || card.styles.length < 2) return;
+    if (owner !== stop) owner?.();
+    owner = stop;
+    timer.current = setTimeout(() => { timer.current = null; on.current = true; fill(); }, PRELOAD_AFTER_MS);
   };
+  // Lướt sang style khác: dời cửa sổ theo. Chạy trước effect nạp của thẻ nên style đang hiện vẫn còn được giữ.
+  useEffect(() => { if (on.current) fill(); }, [current, fill]);
   // Thẻ đổi sang họ khác hoặc bị gỡ: trả hết.
   useEffect(() => stop, [keyId, preview, stop]);
   const isWarm = useCallback((i: number) => warm.current.has(i), []);

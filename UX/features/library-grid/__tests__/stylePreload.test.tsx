@@ -18,9 +18,33 @@ describe('nạp trước và chuyển style trên thẻ family', () => {
     expect(variationOf([], { weight: 400, italic: false })).toBeUndefined();
   });
 
-  it('gần style đang hiện nạp trước; font chưa có file chỉ lấy hai style kề', () => {
-    expect(preloadOrder([1, 2, 3, 4].map(() => ({ face: {} })), 1)).toEqual([0, 2, 3]);
-    expect(preloadOrder([1, 2, 3, 4, 5].map(() => ({ face: null })), 2)).toEqual([1, 3]);
+  it('chỉ nạp trước hai style kề', () => {
+    expect(preloadOrder([1, 2, 3, 4, 5], 2)).toEqual([1, 3]);
+    expect(preloadOrder([1, 2, 3], 0)).toEqual([1]);
+    expect(preloadOrder([1, 2, 3], 2)).toEqual([1]);
+  });
+
+  it('lướt thì cửa sổ nạp trước dời theo, và cả lưới chỉ một thẻ được nạp trước', async () => {
+    const five = { ...card, styles: [100, 300, 400, 700, 900].map(style), styleCount: 5, previewStyle: 2 } as FamilyCardDto;
+    const live = new Map<string, number>();
+    const preview = vi.fn(async (c: FamilyCardDto, i: number, o?: { idle?: boolean }) => {
+      const k = `${c.family}${i}`;
+      if (o?.idle) live.set(k, (live.get(k) ?? 0) + 1);
+      return { family: `f${k}`, weight: null, italic: false, release: () => { if (o?.idle) live.set(k, live.get(k)! - 1); } };
+    });
+    const other = { ...five, key: { source: 'library', family: 'Hai' }, family: 'Hai' } as FamilyCardDto;
+    render(<><FamilyCard card={five} preview={preview} /><FamilyCard card={other} preview={preview} /></>);
+    await act(async () => {});
+    const [a, b] = screen.getAllByTestId('family-card');
+    const heldKeys = () => [...live].filter(([, n]) => n > 0).map(([k]) => k).sort();
+    fireEvent.pointerEnter(a);
+    await act(async () => { vi.advanceTimersByTime(PRELOAD_AFTER_MS); });
+    expect(heldKeys()).toEqual(['Demo1', 'Demo3']);
+    for (let n = 0; n < 2; n++) { fireEvent.keyDown(a, { key: 'ArrowRight' }); await act(async () => { vi.advanceTimersByTime(STYLE_FADE_MS); }); }
+    expect(heldKeys()).toEqual(['Demo3', 'Demo4']); // đang ở style 4: style 1 đã trả, chỉ giữ style kề và style đang hiện
+    fireEvent.pointerEnter(b);
+    await act(async () => { vi.advanceTimersByTime(PRELOAD_AFTER_MS); });
+    expect(heldKeys()).toEqual(['Hai1', 'Hai3']);
   });
 
   it('rê vào thẻ nạp trước, đổi style hiện ngay kèm lớp mờ, rời thẻ trả font', async () => {
@@ -31,7 +55,7 @@ describe('nạp trước và chuyển style trên thẻ family', () => {
     const el = screen.getByTestId('family-card');
     fireEvent.pointerEnter(el);
     await act(async () => { vi.advanceTimersByTime(PRELOAD_AFTER_MS); });
-    expect(preview.mock.calls.map(c => c[1])).toEqual([1, 0, 2]);
+    expect(preview.mock.calls.map(c => c[1])).toEqual([1, 0, 2]); // style đang hiện + hai style kề
     fireEvent.keyDown(el, { key: 'ArrowRight' });
     await act(async () => {}); // đã nạp trước: không chờ SCRUB_LOAD_MS
     expect(screen.getByTestId('family-preview').dataset.loaded).toBe('f2');
