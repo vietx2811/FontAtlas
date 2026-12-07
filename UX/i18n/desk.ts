@@ -1,6 +1,7 @@
 /** Chuỗi Pairing Studio (2b). Tên vai là thuật ngữ EN; giải thích (gloss) theo locale. */
 export const DESK_I18N = {
   'desk.title': 'Pairing Studio', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing', 'desk.newPairing': 'Pairing mới',
+  'desk.trying': 'Đang thử', 'desk.trying.stop': 'Thôi thử', 'fc.try': 'Thử trong Pairing',
   'method.label': 'Cách ghép', 'method.auto': 'Tự động', 'method.tip': 'Chọn cách ghép dùng để gợi ý', 'method.auto.line': 'Trộn mọi cách, khớp nhất đứng trước',
   'method.group.family': 'Cùng hệ · an toàn', 'method.group.contrast': 'Tương phản · rõ cấp bậc', 'method.group.harmony': 'Đồng điệu · một giọng',
   'method.superfamily.line': 'Vẽ chung một hệ', 'method.weight_width.line': 'Cùng hệ, khác xa độ đậm', 'method.contrast.line': 'Khác class', 'method.display_vs_neutral.line': 'Tiêu đề nổi, chữ nền êm', 'method.mono_companion.line': 'Mono cho số liệu, code',

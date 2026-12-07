@@ -76,6 +76,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [source, setSourceState] = useState<PickSource>('role');
   const setSource = useCallback((s: PickSource, r?: string) => { srcByRole.current.set(r ?? desk.role, s); setSourceState(s); }, [desk.role]);
   const [pairStyle, setPairStyle] = useState('');
+  /** "Thử trong Pairing" từ màn so font: hiện lên trang, chưa lưu gì. */
+  const [tried, setTried] = useState<{ comboId: number; role: ComboRoleDto; face: FaceKeyDto; row: FaceRowDto } | null>(null);
   const [unavailable, setUnavailable] = useState<StyleUnavailableDto[]>([]);
   const [classes, setClasses] = useState<string[]>([]);
   const [viOnly, setViOnly] = useState(false);
@@ -192,6 +194,12 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   }, [cands]);
 
   const current = slotOf(role);
+  // Đổi Combo hoặc vai thì hết thử; font thử chỉ thay vào bản sao dùng để vẽ trang.
+  const trying = tried && combo && tried.comboId === combo.id && tried.role === role ? tried : null;
+  useEffect(() => { if (tried && !trying && combo) setTried(null); }, [tried, trying, combo]);
+  const previewCombo = trying && combo
+    ? { ...combo, slots: [...combo.slots.filter(x => x.role !== trying.role), { role: trying.role, key: trying.face, row: trying.row, missing: false, note: null, style: combo.slots.find(x => x.role === trying.role)?.style ?? null }] }
+    : combo;
   const pinnedKeys = useMemo(() => new Set((data?.faces ?? []).map(f => keyStr(f.key))), [data]);
   const chooseSource = (src: PickSource) => { userPicked.current = true; if (src !== 'pin') lastSmart.current = src; setSource(src); };
   // Khay: tab dọc Added (= nguồn Đã ghim) / Smart (nguồn gợi ý gần nhất, mặc định Hợp vai hoặc Ghép).
@@ -324,7 +332,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     // Sự kiện nổi bọt từ portal (menu, hộp đổi tên) hoặc từ ô nhập không thuộc phím tắt của Desk.
     if (!root.current?.contains(tgt) || tgt.closest('input, textarea, select, [contenteditable]')) return;
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
-    if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else leave(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else if (trying) setTried(null); else leave(); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
     else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
     else if (e.key === 'Enter' && onList && !tgt.closest('button') && !e.repeat && picking && picked && !inUseSame) { e.preventDefault(); void place(); }
@@ -393,7 +401,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         <FontCompare key={`${combo.id}:${role}`} api={api} role={role}
           base={current && !current.missing ? { face: current.key, row: current.row } : null}
           partner={(anchor?.row ?? null)} suggestions={cands.map(c => ({ face: c.face, row: c.row }))}
-          onPlace={f => placeFace(f.face, f.row)} />
+          onPlace={f => placeFace(f.face, f.row)}
+          onTry={f => { setTried({ comboId: combo.id, role, face: f.face, row: f.row }); setMode('pairing'); }} />
       ) : mode === 'combos' && data && combo ? (
         <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} edits={edits} onMove={ids => { void api.reorderCombos(desk.caseId, ids).then(async () => { await refreshCase(); }).catch(fail); }} onSaveList={c => void saveAsList(c)} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
@@ -445,9 +454,15 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           </div>
         </section>
         <section className="fa-desk-page" aria-label={t('desk.sampleLabel')}>
+          {trying && (
+            <div className="fa-trying" data-testid="desk-trying" role="status">
+              <span>{t('desk.trying')} <b>{nameOf(trying.row)}</b> · {roleName(trying.role)}</span>
+              <button type="button" data-testid="trying-place" onClick={() => { void placeIn(trying.role, trying.face, nameOf(trying.row)).then(ok => { if (ok) setTried(null); }); }}>{t('desk.place')}</button>
+              <button type="button" data-testid="trying-stop" aria-label={t('desk.trying.stop')} onClick={() => setTried(null)}>×</button>
+            </div>)}
           <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
           <div className="fa-desk-sheet">
-            <RolePreview added={data?.faces ?? []} onFont={(r, face, label) => void placeIn(r, face, label)} onSize={(r, n) => void setSize(r, n)} edits={edits} setEdits={setEdits} api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} draft={draftCtl.current?.slots}
+            <RolePreview added={data?.faces ?? []} onFont={(r, face, label) => void placeIn(r, face, label)} onSize={(r, n) => void setSize(r, n)} edits={edits} setEdits={setEdits} api={api} trying={trying?.role} combo={previewCombo} roles={shownRoles} role={role} selected={!draftCtl.draft} draft={draftCtl.current?.slots}
               headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} list={{ pinned: pinnedRoles, onTogglePin: togglePinRole, onCombo: (c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel }); }, onRenamed: (from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to }); } }} />
           </div>
           <SpecDock api={api} inUse={current && !current.missing ? current.row : null} open={dockOpen} onOpen={setDockOpen} />

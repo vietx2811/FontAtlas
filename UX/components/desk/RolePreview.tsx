@@ -36,10 +36,10 @@ function SlotWhy({ s }: { s: ComboSlotSuggestionDto }): React.JSX.Element | null
  * Xem trước MỌI vai của Combo (Heading, Body, Caption… đúng bộ vai đang có), mỗi vai bằng font của nó.
  * Vai chưa có font hiện ô trống. Bấm một vai = chọn vai đó (cột giữa chuyển sang gợi ý cho vai đó).
  */
-export function RolePreview({ api, combo, roles, role, selected, draft, headline, body, onSelect, list, edits, setEdits, added, onFont, onSize }: {
+export function RolePreview({ api, combo, roles, role, selected, draft, headline, body, onSelect, list, edits, setEdits, added, onFont, onSize, trying }: {
   api: Api; combo: ComboDto | undefined; roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** Có đang chọn một vai (không phải Combo). */ selected: boolean;
   list: Omit<React.ComponentProps<typeof RoleList>, 'api' | 'combo' | 'roles' | 'role' | 'selected' | 'onSelect' | 'renderBody' | 'emptyRoles' | 'drafted'>; /** Nháp Smart Suggest đang xem: thay font trên trang, chưa lưu. */ draft?: ReadonlyArray<ComboSlotSuggestionDto>; headline: string; body: string; onSelect(r: ComboRoleDto): void; /** Chữ mẫu đã sửa theo vai (giữ ở Desk để Compare cùng hiện). */ edits: Readonly<Record<string, string>>; setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
-  added: readonly CaseFaceDto[]; onFont(r: ComboRoleDto, face: FaceKeyDto, label: string): void; onSize(r: ComboRoleDto, size: number): void;
+  added: readonly CaseFaceDto[]; onFont(r: ComboRoleDto, face: FaceKeyDto, label: string): void; onSize(r: ComboRoleDto, size: number): void; /** Vai đang xem thử: công cụ của slot đã lưu không áp cho font thử. */ trying?: ComboRoleDto | null;
 }): React.JSX.Element {
   // Nháp có thể có vai combo chưa có: hiện thêm trên trang.
   const extra = (draft ?? []).map(d => d.role.name).filter(n => !roles.some(r => (presetKey(r) ?? r).toLowerCase() === (presetKey(n) ?? n).toLowerCase()));
@@ -56,7 +56,7 @@ export function RolePreview({ api, combo, roles, role, selected, draft, headline
   const sizeFor = (r: ComboRoleDto) => slotSize(combo?.slots.find(s => s.role === r)?.style) ?? sizeOf(r);
   const tools = (r: ComboRoleDto) => {
     const slot = combo?.slots.find(s => s.role === r);
-    if (!slot || slot.missing || draftedOf(r)) return null;
+    if (!slot || slot.missing || draftedOf(r) || trying === r) return null;
     return <ZoneTools api={api} role={r} row={slot.row} face={slot.key} size={sizeFor(r)} added={added} onFont={(f, l) => onFont(r, f, l)} onSize={n => onSize(r, n)} />;
   };
   const part = (r: ComboRoleDto) => {

@@ -13,7 +13,7 @@ const settle = async (n = 8) => { for (let i = 0; i < n; i++) await act(async ()
 type Api = ReturnType<typeof createMockApi>;
 const faces = async (api: Api, n: number): Promise<FcFace[]> => (await api.queryFaces({ limit: 200 })).items.filter(r => r.faceIndex === 0 && !r.isItalic && r.weightClass === 400).slice(0, n).map(r => ({ face: { hashHex: r.hashHex, faceIndex: r.faceIndex }, row: r }));
 const mountFc = (api: Api, o: Partial<React.ComponentProps<typeof FontCompare>> = {}) =>
-  render(<div className="fa-desk" tabIndex={-1}><FontCompare api={api} role="body" base={null} partner={null} suggestions={[]} onPlace={async () => true} {...o} /></div>);
+  render(<div className="fa-desk" tabIndex={-1}><FontCompare api={api} role="body" base={null} partner={null} suggestions={[]} onPlace={async () => true} onTry={() => {}} {...o} /></div>);
 
 describe('FontCompare (review fixes)', () => {
   beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
@@ -22,7 +22,7 @@ describe('FontCompare (review fixes)', () => {
     const api = createMockApi(); const fs = await faces(api, 4);
     const { rerender } = mountFc(api);
     expect(screen.queryAllByTestId('fc-col')).toHaveLength(0);
-    rerender(<div className="fa-desk" tabIndex={-1}><FontCompare api={api} role="body" base={null} partner={null} suggestions={fs} onPlace={async () => true} /></div>);
+    rerender(<div className="fa-desk" tabIndex={-1}><FontCompare api={api} role="body" base={null} partner={null} suggestions={fs} onPlace={async () => true} onTry={() => {}} /></div>);
     await settle();
     expect(screen.getAllByTestId('fc-col')).toHaveLength(4);
   });
@@ -37,7 +37,7 @@ describe('FontCompare (review fixes)', () => {
     expect(onPlace).toHaveBeenCalledWith(fs[0]);
     expect(screen.getAllByTestId('fc-col')).toHaveLength(2);
     // Desk đặt xong → font thành mốc; gợi ý có thể vẫn còn font đó
-    rerender(<div className="fa-desk" tabIndex={-1}><FontCompare api={api} role="body" base={fs[0]} partner={null} suggestions={fs} onPlace={onPlace} /></div>);
+    rerender(<div className="fa-desk" tabIndex={-1}><FontCompare api={api} role="body" base={fs[0]} partner={null} suggestions={fs} onPlace={onPlace} onTry={() => {}} /></div>);
     await settle();
     const names = screen.getAllByTestId('fc-col').map(c => c.textContent);
     expect(new Set(names).size).toBe(names.length);

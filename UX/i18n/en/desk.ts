@@ -4,6 +4,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'desk.back': 'Library',
   'desk.backTip': 'Back to Library',
   'desk.case': 'Pairing', 'desk.newPairing': 'New Pairing',
+  'desk.trying': 'Trying', 'desk.trying.stop': 'Stop trying', 'fc.try': 'Try in Pairing Studio',
   'method.label': 'Method', 'method.auto': 'Auto', 'method.tip': 'Choose the pairing method behind the suggestions', 'method.auto.line': 'Mix of all methods, best matches first',
   'method.group.family': 'Same family · safest', 'method.group.contrast': 'Contrast · clear hierarchy', 'method.group.harmony': 'Harmony · one voice',
   'method.superfamily.line': 'Drawn as one system', 'method.weight_width.line': 'Same system, far apart', 'method.contrast.line': 'Different classes', 'method.display_vs_neutral.line': 'Loud headline, quiet text', 'method.mono_companion.line': 'Mono for data, code',

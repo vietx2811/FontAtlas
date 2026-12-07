@@ -331,6 +331,24 @@ describe('PairingDesk', () => {
     expect(screen.getAllByTestId('desk-cand')).toHaveLength(3);
   });
 
+  it('so font: "Thử trong Pairing" hiện lên trang mà chưa lưu; Đặt thì lưu, Esc thì thôi', async () => {
+    const { api, desk, res } = await pickMount('body');
+    const setSlot = vi.spyOn(api, 'setComboSlot');
+    const tryFirst = async () => {
+      fireEvent.click(screen.getAllByTestId('mode-fonts').at(-1)!); await settle();
+      fireEvent.click(screen.getAllByTestId('fc-try')[0]); await settle();
+    };
+    await tryFirst();
+    expect(screen.getByTestId('desk-trying').textContent).toMatch(/Đang thử/);
+    expect(setSlot).not.toHaveBeenCalled();
+    fireEvent.keyDown(desk.isConnected ? desk : screen.getAllByTestId('pairing-desk').at(-1)!, { key: 'Escape' }); await settle();
+    expect(screen.queryByTestId('desk-trying')).toBeNull();
+    await tryFirst();
+    fireEvent.click(screen.getByTestId('trying-place')); await settle();
+    expect(setSlot).toHaveBeenCalledWith(res.comboId, 'body', expect.anything());
+    expect(screen.queryByTestId('desk-trying')).toBeNull();
+  });
+
   it('G5: class chips and the Vietnamese switch filter the list, survive a source change, and "Xoá lọc" resets them', async () => {
     const { api, desk } = await pickMount('body');
     const spy = vi.spyOn(api, 'queryFaces');

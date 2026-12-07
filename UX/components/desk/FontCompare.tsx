@@ -75,8 +75,8 @@ function MetricCell({ m, base }: { m: CompareMetric | undefined; base: CompareMe
 }
 
 /** Compare Font trong Desk (06 §3.1): mốc = font đang dùng cho vai; cột ghim đứng sau mốc; sắp theo số đo; Bảng | Song bản. */
-export function FontCompare({ api, role, base, partner, suggestions, onPlace }: {
-  api: Api; role: ComboRoleDto; base: FcFace | null; partner: FaceRowDto | null; suggestions: FcFace[]; /** true = đã đặt (cột sẽ bị bỏ vì font thành mốc); false = lỗi, giữ cột. */ onPlace(f: FcFace): Promise<boolean>;
+export function FontCompare({ api, role, base, partner, suggestions, onPlace, onTry }: {
+  api: Api; role: ComboRoleDto; base: FcFace | null; partner: FaceRowDto | null; suggestions: FcFace[]; /** true = đã đặt (cột sẽ bị bỏ vì font thành mốc); false = lỗi, giữ cột. */ onPlace(f: FcFace): Promise<boolean>; /** Xem font này trên trang mà chưa đặt. */ onTry(f: FcFace): void;
 }): React.JSX.Element {
   useNameClashes();
   const [cols, setCols] = useState<FcFace[]>(() => suggestions.slice(0, 4));
@@ -181,6 +181,7 @@ export function FontCompare({ api, role, base, partner, suggestions, onPlace }: 
               {!isBase && (
                 <div className="fa-cc-actions">
                   <button type="button" data-testid="fc-pin" aria-pressed={pin} onClick={() => togglePin(c)}>{pin ? t('fc.unpin') : t('fc.pin')}</button>
+                  <button type="button" data-testid="fc-try" onClick={() => onTry(c)}>{t('fc.try')}</button>
                   <button type="button" data-testid="fc-place" onClick={() => void place(c)}>{t('desk.place')}</button>
                   <button type="button" data-testid="fc-remove" aria-label={t('fc.remove')} onClick={() => remove(c)}>×</button>
                 </div>)}
