@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 # Hook pre-push: (1) mọi nhánh: chặn ảnh mới ngoài danh sách cho phép (tools/ci/check_images.sh);
-# (2) dev/mvp và main cần CẢ HAI: (a) note PASS có native QA của CI máy (tools/ci/local_ci.sh) cho SHA đó: dev/mvp nhận light, main đòi mode=full;
-#     (b) một lượt GitHub workflow `ci` (sự kiện push) THÀNH CÔNG trên đúng SHA đó. Luồng: push SHA lên int/<chủ đề>, đợi xanh, rồi fast-forward.
-# Nếu mọi file đổi so với nhánh đích trên remote đều là docs/** hoặc *.md (ci.yml bỏ qua theo paths-ignore) thì chỉ cần (a),
-# trừ khi một file đó được Rust include_str!/include_bytes! hoặc UX import ?raw (khi đó đổi nó là đổi mã).
-# (a): commit merge được chấp nhận nếu cây (tree) của nó trùng cây của một cha đã xanh.
-# Bỏ qua có chủ đích: FONTATLAS_CI_SKIP=1 git push ...   (sẽ in cảnh báo). FONTATLAS_GH đổi lệnh gh (chỉ cho test).
+# (2) dev/mvp và main cần note PASS có native QA của CI máy (tools/ci/local_ci.sh) cho đúng SHA: dev/mvp nhận light, main đòi mode=full.
+#     Commit merge được chấp nhận nếu cây (tree) của nó trùng cây của một cha đã xanh. Không hỏi GitHub (repo private, CI chỉ chạy trên máy).
+# Bỏ qua có chủ đích: FONTATLAS_CI_SKIP=1 git push ...   (sẽ in cảnh báo).
 set -uo pipefail
 ZERO=0000000000000000000000000000000000000000
 
@@ -24,72 +21,8 @@ green() {
   return 1
 }
 
-# included_in_code <sha> <file...> → 0 nếu một file được Rust include_str!/include_bytes! hoặc UX import ?raw (tại <sha>); in tên file.
-# Không chạy được phép kiểm thì cũng trả 0 (đóng khi không chắc).
-included_in_code() {
-  python3 - "$@" <<'PY'
-import posixpath, re, subprocess, sys
-sha, changed = sys.argv[1], sys.argv[2:]
-def git(*a):
-    r = subprocess.run(["git"] + list(a), capture_output=True)
-    if r.returncode not in (0, 1): print("không đọc được cây %s" % sha); sys.exit(0)
-    return r.stdout.decode("utf-8", "replace")
-def files(pattern, *paths):
-    return [l.split(":", 1)[1] for l in git("grep", "-l", "-z", "-E", pattern, sha, "--", *paths).split("\0") if l]
-refs = []   # (đường dẫn đã giải, khớp theo hậu tố?)
-for f in files(r"include_(str|bytes)!", "*.rs"):
-    src = git("show", "%s:%s" % (sha, f))
-    for arg in re.findall(r"include_(?:str|bytes)!\s*[\(\[\{]((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)", src):
-        lits = re.findall(r'"((?:[^"\\]|\\.)*)"', arg)
-        if not lits: continue
-        if "env!" in arg or "concat!" in arg: refs.append((re.sub(r"^(\.\.?/|/)+", "", lits[-1]), True))
-        else: refs.append((posixpath.normpath(posixpath.join(posixpath.dirname(f), lits[0])), False))
-for f in files(r"\?raw", "UX", ":!UX/src-tauri"):
-    for spec in re.findall(r"""['"]([^'"\n]+)\?raw['"]""", git("show", "%s:%s" % (sha, f))):
-        if spec.startswith("."): refs.append((posixpath.normpath(posixpath.join(posixpath.dirname(f), spec)), False))
-        else: refs.append((re.sub(r"^(@/|~/|/)+", "", spec), True))
-for c in changed:
-    for r, suffix in refs:
-        if c == r or (suffix and c.endswith("/" + r)): print(c); sys.exit(0)
-sys.exit(1)
-PY
-}
-# docs_only <sha trên remote> <sha đẩy> → 0 nếu mọi file đổi đều là docs/** hoặc *.md. Không biết nhánh đích đang ở đâu thì trả 1.
-docs_only() {
-  local f all=()
-  [ "$1" != "$ZERO" ] && git cat-file -e "$1^{commit}" 2>/dev/null || return 1
-  git diff --quiet --no-renames "$1" "$2" 2>/dev/null; [ $? -le 1 ] || return 1
-  while IFS= read -r -d '' f; do
-    case "$f" in docs/*|*.md) all+=("$f") ;; *) return 1 ;; esac
-  done < <(git diff --name-only --no-renames -z "$1" "$2")
-  [ ${#all[@]} -eq 0 ] && return 0
-  if f="$(included_in_code "$2" "${all[@]}")"; then echo "cổng CI: $f được mã include/import → không miễn GitHub ci"; return 1; fi
-  return 0
-}
-# owner/repo từ URL remote GitHub; rỗng nếu không phải GitHub.
-slug_of() { sed -nE 's#^(https://([^@/]*@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([^/]+/[^/]+)/?$#\3#p' <<<"$1" | sed 's/\.git$//'; }
-# gh_green <owner/repo> <sha> → 0 nếu lượt `ci` (push) mới nhất không bị huỷ trên SHA đó thành công; in lý do nếu không. Không hỏi được → 1.
-gh_green() {
-  local out
-  [ -n "$1" ] || { echo "  remote không phải GitHub: không kiểm được lượt ci"; return 1; }
-  out="$("${FONTATLAS_GH:-gh}" run list --repo "$1" --workflow ci.yml --commit "$2" --event push --limit 30 --json status,conclusion,createdAt)" \
-    || { echo "  không hỏi được GitHub (gh run list lỗi; kiểm: gh auth status)"; return 1; }
-  python3 -c '
-import json, sys
-try: runs = json.load(sys.stdin)
-except ValueError: sys.exit("  GitHub trả về dữ liệu không đọc được")
-runs = sorted((r for r in runs if r.get("conclusion") not in ("cancelled", "skipped")), key=lambda r: r.get("createdAt") or "")
-if not runs: sys.exit("  chưa có lượt ci nào trên SHA này (push SHA lên int/<chủ đề> rồi đợi)")
-r = runs[-1]
-if r.get("status") != "completed": sys.exit("  lượt ci đang chạy (%s): đợi xong" % r.get("status"))
-if r.get("conclusion") != "success": sys.exit("  lượt ci kết thúc: %s" % r.get("conclusion"))
-' <<<"$out" 2>&1
-}
-
 bad=0
 ROOT="$(git rev-parse --show-toplevel)"
-URL="${2:-}"; [ -n "$URL" ] || URL="$(git remote get-url "${1:-origin}" 2>/dev/null)"
-SLUG="$(slug_of "$URL")"
 while read -r lref lsha rref rsha; do
   # Repo công khai: ảnh mới ngoài danh sách cho phép chặn MỌI nhánh, không chỉ dev/mvp/main (không có cách bỏ qua).
   if [ "$lsha" != "$ZERO" ] && [ -f "$ROOT/tools/ci/check_images.sh" ]; then
@@ -101,20 +34,15 @@ while read -r lref lsha rref rsha; do
   fi
   case "$rref" in refs/heads/dev/mvp|refs/heads/main) ;; *) continue ;; esac
   [ "$lsha" = "$ZERO" ] && continue  # xoá nhánh: không phải việc của CI
-  name="${rref#refs/heads/}"; why=""
+  name="${rref#refs/heads/}"
   need=""; [ "$name" = main ] && need=full
-  local_ok=0; green "$lsha" $need && local_ok=1
-  github_ok=0; github_note="GitHub ci ✓"
-  if docs_only "$rsha" "$lsha"; then github_ok=1; github_note="chỉ đổi docs/*.md, không cần GitHub ci"
-  elif why="$(gh_green "$SLUG" "$lsha")"; then github_ok=1; fi
-  if [ $local_ok = 1 ] && [ $github_ok = 1 ]; then
-    echo "cổng CI: $name ${lsha:0:9} · CI máy ✓ · $github_note"
+  if green "$lsha" $need; then
+    echo "cổng CI: $name ${lsha:0:9} · CI máy ✓"
   elif [ "${FONTATLAS_CI_SKIP:-}" = 1 ]; then
     echo "cổng CI: CẢNH BÁO — push $name ${lsha:0:9} khi chưa đạt (FONTATLAS_CI_SKIP=1)"
   else
     echo "cổng CI: $name ${lsha:0:9} CHƯA đạt."
-    [ $local_ok = 1 ] || { echo "  (a) chưa có note CI máy xanh kèm QA native${need:+, mode=full (main)} → bash tools/ci/local_ci.sh ${lsha:0:9}${need:+ --full}"; }
-    [ $github_ok = 1 ] || { echo "  (b) GitHub ci chưa xanh trên đúng SHA này:"; echo "$why"; }
+    echo "  chưa có note CI máy xanh kèm QA native${need:+, mode=full (main)} → bash tools/ci/local_ci.sh ${lsha:0:9}${need:+ --full}"
     bad=1
   fi
 done

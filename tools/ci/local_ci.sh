@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# CI trên máy Mac của dự án. Cổng chính là GitHub Actions (.github/workflows/ci.yml); CI máy bổ sung phần GitHub không làm được (native QA)
-# và hook pre-push đòi CẢ HAI cho dev/mvp, main.
+# CI trên máy Mac của dự án, là cổng DUY NHẤT: hook pre-push đòi note xanh của script này cho dev/mvp, main.
+# (.github/workflows/ci.yml chỉ còn chạy tay.)
 #
 #   bash tools/ci/local_ci.sh [ref] [--full] [--no-qa] [--qa-only] [--no-cache] [--print-keys] [--no-wait] [--priority]
 #   bash tools/ci/local_ci.sh --status
@@ -8,8 +8,8 @@
 # - ref mặc định là dev/mvp. Kiểm đúng commit đã commit (checkout sạch trong ~/.fontatlas-ci/worktree-shared),
 #   không bao giờ kiểm cây đang sửa dở.
 # - Chế độ light (MẶC ĐỊNH): npm ci + vite build, tsc, vitest, notices, qa-prep-test, install-test, tauri debug build, QA trên app native thật
-#   (bản debug, dữ liệu tạm). KHÔNG chạy cargo test, bindings-drift, clippy: ci.yml trên GitHub đã chạy (ubuntu, macOS, Windows).
-# - --full: hành vi cũ, thêm cargo test --workspace (sinh lại bindings và bắt lệch) và clippy -D warnings. Dùng khi phát hành hoặc không có GitHub.
+#   (bản debug, dữ liệu tạm). KHÔNG chạy cargo test, bindings-drift, clippy (chỉ có ở --full).
+# - --full: thêm cargo test --workspace (sinh lại bindings và bắt lệch) và clippy -D warnings. Bắt buộc cho main; dùng khi đổi mã Rust.
 # - Rust build vào cache dùng chung CARGO_TARGET_DIR=$FONTATLAS_CARGO_TARGET (mặc định ~/.fontatlas-ci/cargo-target-shared).
 #   Cấu hình riêng của máy (không commit): ~/.fontatlas-ci/env, được nạp nếu có và chưa đặt FONTATLAS_CI_HOME; đặt ở đó các ổ đĩa muốn dùng.
 #   Bundle debug được chép về thư mục riêng của CI (UX/src-tauri/target của checkout CI là symlink tới đó; FONTATLAS_CI_BUNDLE_HOME để đổi)
@@ -368,7 +368,7 @@ fetch_bundle() {
 }
 
 if [ $MODE = light ]; then
-  for s in cargo-test bindings-drift clippy; do skip "$s" "light: GitHub ci.yml chạy"; done
+  for s in cargo-test bindings-drift clippy; do skip "$s" "light: chỉ chạy ở --full"; done
 elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
   cstep cargo-test "$RUST_KEY" UX/src-tauri rust_tests
   # drift chỉ được SKIP khi cargo-test cũng được lấy từ cache (cùng một đơn vị, xem rust_tests); nếu cargo-test chạy thật thì drift chạy thật.
