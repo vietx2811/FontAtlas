@@ -9,7 +9,7 @@ import { tipOf } from '../../../test/tip';
 import { defaultStyleIndex } from '../useHoverScrub';
 import { PREVIEW_FILES_MAX, createPreviewSource, type PreviewSource } from '../familyPreview';
 
-const style = (name: string, weight: number, italic = false) => ({ name, weight, italic, postscriptName: null, face: null, availability: 'local' as const });
+const style = (name: string, weight: number, italic = false) => ({ name, weight, italic, postscriptName: null, face: null, availability: 'local' as const, coords: [], instances: [], fileSize: null });
 const card = (o: Partial<FamilyCardDto> = {}): FamilyCardDto => ({
   key: { source: 'library', family: 'Lora' }, family: 'Lora', availability: 'local', measured: true, category: null, class: 'serif', designers: [], license: 'OFL', licenseReview: false,
   axes: [], subsets: [], vi: 'full', viMissing: 0, styleCount: 3, styles: [style('Light', 300), style('Regular', 400), style('Bold', 700)], previewStyle: null, isFavorite: false, tagIds: [], updateAvailable: false, localCopy: false, dateAdded: null, ...o,

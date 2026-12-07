@@ -36,6 +36,7 @@ pub fn snapshot(state: &AppState) -> BootStatusDto {
 pub fn start(state: Arc<AppState>) {
     let _ = std::thread::Builder::new().name("fontatlas-boot".into()).spawn(move || {
         run_boot(&state);
+        crate::services::family_cards::warm_in_background(&state);
     });
 }
 

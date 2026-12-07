@@ -12,6 +12,7 @@ use fontatlas_store::FaceKey;
 use crate::dto::family_cards::*;
 use crate::dto::library::{FaceKeyDto, FaceQueryDto, FaceRowDto};
 use crate::error::CmdError;
+use crate::services::card_variation::{Variation, catalogue_coords};
 use crate::services::{gf, library};
 use crate::state::AppState;
 
@@ -87,7 +88,7 @@ fn license_of(rows: &[&FaceRowDto]) -> (String, bool) {
 }
 
 /// Trục fvar và nhà thiết kế (name ID 9) của từng face, theo `face_id`: một truy vấn cho cả Library.
-type Extras = HashMap<i64, (Option<String>, Vec<CardAxisDto>)>;
+type Extras = HashMap<i64, (Option<String>, Vec<CardAxisDto>, Variation)>;
 
 fn extras(state: &AppState) -> Extras {
     state
@@ -98,16 +99,20 @@ fn extras(state: &AppState) -> Extras {
                     "SELECT f.face_id, f.designer,
                             CASE WHEN f.is_variable = 1 THEN (SELECT json_extract(a.metadata_json, '$.axes') FROM analyses a
                                  WHERE a.hash = fi.hash AND a.face_index = f.face_index AND json_valid(a.metadata_json)
+                                 ORDER BY a.analyzed_at DESC, a.rowid DESC LIMIT 1) END,
+                            CASE WHEN f.is_variable = 1 THEN (SELECT json_extract(a.metadata_json, '$.named_instance_coords') FROM analyses a
+                                 WHERE a.hash = fi.hash AND a.face_index = f.face_index AND json_valid(a.metadata_json)
                                  ORDER BY a.analyzed_at DESC, a.rowid DESC LIMIT 1) END
                      FROM faces f JOIN files fi ON fi.file_id = f.file_id
                      WHERE f.is_variable = 1 OR f.designer IS NOT NULL",
                 )
                 .map_err(fontatlas_store::StoreError::from)?;
             let rows = q
-                .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?)))
+                .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, Option<String>>(3)?)))
                 .map_err(fontatlas_store::StoreError::from)?;
             let mut out = Extras::new();
-            for (id, designer, axes) in rows.flatten() {
+            for (id, designer, axes, instances) in rows.flatten() {
+                let variation = Variation::parse(axes.as_deref(), instances.as_deref());
                 let ax: Vec<CardAxisDto> = axes
                     .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
                     .map(|v| {
@@ -116,7 +121,7 @@ fn extras(state: &AppState) -> Extras {
                             .collect()
                     })
                     .unwrap_or_default();
-                out.insert(id, (designer.map(|d| d.trim().to_string()).filter(|d| !d.is_empty()), ax));
+                out.insert(id, (designer.map(|d| d.trim().to_string()).filter(|d| !d.is_empty()), ax, variation));
             }
             Ok(out)
         })
@@ -128,7 +133,7 @@ fn merge_extras(rows: &[&FaceRowDto], ex: &Extras) -> (Vec<String>, Vec<CardAxis
     let mut designers: Vec<String> = Vec::new();
     let mut axes: Vec<CardAxisDto> = Vec::new();
     for r in rows {
-        let Some((d, ax)) = ex.get(&r.face_id) else { continue };
+        let Some((d, ax, _)) = ex.get(&r.face_id) else { continue };
         if let Some(d) = d
             && !designers.iter().any(|x| x.eq_ignore_ascii_case(d))
         {
@@ -252,6 +257,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
         counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0))).map(|(c, _)| c.to_string())
     };
     let is_active = |r: &FaceRowDto| key_of(r).is_some_and(|k| active.contains(&k.hash[..]));
+    let variation_of = |r: &FaceRowDto| ex.get(&r.face_id).map(|(_, _, v)| v).filter(|v| !v.axes.is_empty());
 
     let mut out: Vec<FamilyCardDto> = Vec::with_capacity(lib_by_fam.len() + cat.as_ref().map(|c| c.catalog.families.len()).unwrap_or(0));
 
@@ -285,6 +291,9 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                 postscript_name: None,
                 face: Some(FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index }),
                 availability: if is_active(r) { FamilyAvailabilityDto::Active } else { FamilyAvailabilityDto::Local },
+                coords: variation_of(r).map(Variation::default_coords).unwrap_or_default(),
+                instances: variation_of(r).map(Variation::capped_instances).unwrap_or_default(),
+                file_size: Some(r.file_size),
             })
             .collect();
         let any_active = rs.iter().any(|r| is_active(r));
@@ -329,6 +338,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                 (true, false) => FamilyAvailabilityDto::Downloaded,
             };
             let class = if downloaded { class_of(&rs) } else { None };
+            let catalogue_axes: Vec<(String, f64, f64)> = fam.axes.iter().map(|a| (a.tag.clone(), a.min, a.max)).collect();
             let styles_all: Vec<CardStyleDto> = fam
                 .styles
                 .iter()
@@ -339,8 +349,14 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                         .iter()
                         .find(|r| r.is_italic == italic && r.weight_class == Some(s.weight as u16))
                         .or_else(|| rs.iter().find(|r| r.is_italic == italic && r.is_variable))
-                        .or_else(|| rs.iter().find(|r| r.is_variable))
-                        .map(|r| FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index });
+                        .or_else(|| rs.iter().find(|r| r.is_variable));
+                    let weight = s.weight as u16;
+                    let (coords, instances) = match face {
+                        Some(r) => variation_of(r).map(|v| (v.style_coords(weight, italic), v.capped_instances())).unwrap_or_default(),
+                        None => (catalogue_coords(&catalogue_axes, weight, italic), Vec::new()),
+                    };
+                    let file_size = face.map(|r| r.file_size);
+                    let face = face.map(|r| FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index });
                     CardStyleDto {
                         name: s.full_name.clone(),
                         weight: Some(s.weight as u16),
@@ -348,6 +364,9 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                         postscript_name: Some(s.post_script_name.clone()),
                         availability: if face.is_some() { availability } else { FamilyAvailabilityDto::NotDownloaded },
                         face,
+                        coords,
+                        instances,
+                        file_size,
                     }
                 })
                 .collect();
@@ -482,6 +501,12 @@ const LIBRARY_READS: &[&str] = &[
     "SELECT hash, face_index, analyzer_version, source, analyzed_at, length(metadata_json) FROM analyses",
 ];
 
+/// Tên các bảng trong `LIBRARY_READS` (test đối chiếu với bảng truy vấn thẻ thật sự đọc).
+#[doc(hidden)]
+pub fn library_read_tables() -> Vec<&'static str> {
+    LIBRARY_READS.iter().filter_map(|q| q.split(" FROM ").nth(1)?.split_whitespace().next()).collect()
+}
+
 /// user.db: mọi bảng TRỪ những thứ không vào thẻ (cài đặt giao diện `ui.*`, lịch sử xem, nhật ký AI).
 /// Bảng mới thêm sau này mặc định được tính (chậm hơn một chút còn hơn hiện dữ liệu cũ).
 fn user_reads(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<String>> {
@@ -565,6 +590,31 @@ fn stamp(state: &AppState) -> Option<Stamp> {
     })
 }
 
+static BUILDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Dữ liệu thẻ còn đổi vài lần trong lúc khởi động (danh mục, chỉ mục phân loại, quét): dựng sẵn trên luồng nền
+/// để lượt tìm đầu của người dùng không phải trả giá dựng. Lượt trúng đệm chỉ tốn một lần so dấu.
+const WARM_FOR: std::time::Duration = std::time::Duration::from_secs(30);
+const WARM_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
+
+pub fn warm_in_background(state: &Arc<AppState>) {
+    let st = state.clone();
+    let spawned = std::thread::Builder::new().name("fontatlas-cards-warm".into()).spawn(move || {
+        let started = std::time::Instant::now();
+        while started.elapsed() < WARM_FOR {
+            if st.store.get().is_some()
+                && let Err(e) = build_cards(&st)
+            {
+                log::warn!("làm ấm đệm thẻ lỗi: {}", e.message);
+            }
+            std::thread::sleep(WARM_EVERY);
+        }
+    });
+    if let Err(e) = spawned {
+        log::warn!("không mở được luồng làm ấm đệm thẻ: {e}");
+    }
+}
+
 /// Số lần dựng lại toàn bộ thẻ trong tiến trình (test đếm lượt trúng đệm).
 static BUILDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -575,13 +625,18 @@ pub fn builds() -> u64 {
 
 /// Toàn bộ thẻ, đệm tới khi dữ liệu đổi. Dấu lấy TRƯỚC khi dựng: ghi xen giữa lúc dựng làm lượt sau dựng lại.
 pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
+    let hit = |now: &Option<Stamp>| {
+        let now = now.as_ref()?;
+        CACHE.lock().ok()?.as_ref().filter(|c| c.stamp == *now).map(|c| c.built.clone())
+    };
+    if let Some(v) = hit(&stamp(state)) {
+        return Ok(v);
+    }
+    // một lượt dựng tại một thời điểm; lượt chờ lấy dấu lại rồi dùng kết quả vừa dựng
+    let _one = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
     let now = stamp(state);
-    if let Some(now) = &now
-        && let Ok(g) = CACHE.lock()
-        && let Some(c) = g.as_ref()
-        && c.stamp == *now
-    {
-        return Ok(c.built.clone());
+    if let Some(v) = hit(&now) {
+        return Ok(v);
     }
     BUILDS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let v = Arc::new(build_cards_uncached(state)?);
@@ -856,8 +911,9 @@ pub fn get_family_card(state: &AppState, key: &FamilyKeyDto) -> Result<FamilyCar
         && let Some(f) = ix.family(&c.family)
     {
         let have: HashSet<String> = c.styles.iter().filter_map(|s| s.postscript_name.clone()).collect();
+        let axes: Vec<(String, f64, f64)> = f.axes.iter().map(|a| (a.tag.clone(), a.min, a.max)).collect();
         for s in f.styles.iter().filter(|s| !have.contains(&s.post_script_name)) {
-            c.styles.push(CardStyleDto { name: s.full_name.clone(), weight: Some(s.weight as u16), italic: s.style == "italic", postscript_name: Some(s.post_script_name.clone()), face: None, availability: FamilyAvailabilityDto::NotDownloaded });
+            c.styles.push(CardStyleDto { name: s.full_name.clone(), weight: Some(s.weight as u16), italic: s.style == "italic", postscript_name: Some(s.post_script_name.clone()), face: None, availability: FamilyAvailabilityDto::NotDownloaded, coords: catalogue_coords(&axes, s.weight as u16, s.style == "italic"), instances: Vec::new(), file_size: None });
         }
     }
     Ok(c)

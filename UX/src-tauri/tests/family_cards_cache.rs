@@ -118,4 +118,26 @@ fn cache_lives_until_data_changes() {
         s.set_setting("some_data_setting", "1").unwrap();
     });
     s.set_setting("ui.state", "{\"a\":1}").unwrap();
+
+    // nhiều lượt hỏi cùng lúc khi đệm trống: chỉ MỘT lượt dựng, các lượt kia chờ rồi dùng chung
+    family_cards::invalidate();
+    let before = family_cards::builds();
+    std::thread::scope(|sc| {
+        for _ in 0..6 {
+            sc.spawn(|| cards());
+        }
+    });
+    assert_eq!(family_cards::builds(), before + 1, "không dựng song song");
+
+    // làm ấm sau khi mở app: không ai hỏi mà đệm vẫn được dựng, lượt hỏi đầu trúng đệm
+    family_cards::invalidate();
+    let before = family_cards::builds();
+    family_cards::warm_in_background(&st);
+    let t = std::time::Instant::now();
+    while family_cards::builds() == before {
+        assert!(t.elapsed() < Duration::from_secs(10), "luồng làm ấm không dựng đệm");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    cards();
+    assert_eq!(family_cards::builds(), before + 1, "lượt hỏi đầu phải trúng đệm đã làm ấm");
 }
