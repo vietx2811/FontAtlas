@@ -4,6 +4,7 @@ import { useActivationQueue } from '../../../store/activationFlow';
 import { createMockApi } from '../../../api/mock';
 import type { FaceDetailDto } from '../../../api';
 import { useNoticeStore } from '../../../store/notices';
+import { usePairingTips } from '../../../store/pairingTips';
 import { useUiStore } from '../../../store/ui';
 import { PairTab } from '../../detail/tabs/PairTab';
 import { PairingDesk } from '../PairingDesk';
@@ -26,7 +27,7 @@ describe('role groups', () => {
 });
 
 describe('Pair from peek (2d)', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
 
   it('opens the Pairing Desk on the other role with the candidate as the trial; nothing is placed yet', async () => {
     const api = createMockApi();
@@ -73,7 +74,7 @@ describe('Pair from peek (2d)', () => {
 });
 
 describe('PairingDesk', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   async function seeded() {
     const api = createMockApi();
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
@@ -402,6 +403,18 @@ describe('PairingDesk', () => {
     expect(first.dataset.trial).toBe('peek'); expect(first.textContent).toMatch(/Fraunces/);
   });
 
+  it('nút ? mở menu và "Xem lại hướng dẫn" hiện lại tip 1/3 (không crash)', async () => {
+    const { api, res } = await seeded(); await mount(api, res);
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
+    await settle();
+    expect(screen.queryByTestId('pairing-tip')).toBeNull(); // beforeEach đã đặt done
+    fireEvent.click(await screen.findByTestId('desk-help'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Xem lại hướng dẫn|Replay/i }));
+    await settle();
+    expect(usePairingTips.getState().done).toBe(false);
+    expect(await screen.findByTestId('pairing-tip')).toBeTruthy();
+  });
+
   it('Esc leaves the desk', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
@@ -485,7 +498,7 @@ describe('PairingDesk', () => {
 });
 
 describe('DetailStrip (slice 2)', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   async function mounted() {
     const api = createMockApi();
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
@@ -572,7 +585,7 @@ describe('DetailStrip (slice 2)', () => {
 });
 
 describe('ComboStepper (slice 3)', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   function Host({ api }: { api: ReturnType<typeof createMockApi> }) {
     const desk = useUiStore(s => s.desk);
     return desk ? <PairingDesk api={api} desk={desk} /> : null;
@@ -669,7 +682,7 @@ describe('ComboStepper (slice 3)', () => {
 });
 
 describe('candidates exclude the anchor itself', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   it('the anchor font is never offered as its own pair', async () => {
     const api = createMockApi();
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
@@ -680,7 +693,7 @@ describe('candidates exclude the anchor itself', () => {
 });
 
 describe('review fixes (slices 1-3)', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   async function mountBody() {
     const api = createMockApi();
     const rs = await rows(api);
@@ -748,7 +761,7 @@ describe('review fixes (slices 1-3)', () => {
 });
 
 describe('Compare Combo (slice 4)', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   function Host({ api }: { api: ReturnType<typeof createMockApi> }) {
     const desk = useUiStore(s => s.desk);
     return desk ? <PairingDesk api={api} desk={desk} /> : null;
@@ -793,7 +806,7 @@ describe('Compare Combo (slice 4)', () => {
 });
 
 describe('review fixes (slices 1-3)', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   async function mountBody() {
     const api = createMockApi();
     const rs = await rows(api);

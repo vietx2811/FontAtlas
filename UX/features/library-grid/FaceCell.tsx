@@ -61,6 +61,7 @@ export type PickMods = { meta: boolean; shift: boolean };
 function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSelect, onStale, fontSize, layout = 'grid', active = false, activeScope, onToggleActive, favorite, onToggleFavorite, boxHeight, index = 0, onPick, onContextMenu, faceTags: tagSource }: Props): React.JSX.Element {
   useNameClashes();
   const fields = useCardFields(s => s.fields);
+  const density = useCardFields(s => s.density);
   useLocale(); // memo: vẽ lại khi đổi ngôn ngữ
   const avail = useUiStore(st => (activeScope === 'available' ? st.available.get(row?.hashHex ?? '') : undefined));
   // Màn «Đang bật»: lý do chính trên từng thẻ (icon + tên ngắn + «+N»).
@@ -188,7 +189,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
     const nameOnly = faceLabel({ faceId: row.faceId, family: row.family, subfamily: null });
     return (
       <div
-        role="gridcell" tabIndex={0} aria-selected={selected} className="fa-fam fa-note-host" data-layout="grid"
+        role="gridcell" tabIndex={0} aria-selected={selected} className="fa-fam fa-note-host" data-layout="grid" data-density={density}
         data-face-id={row.faceId} data-state={shownState} data-shown-url={shownUrl} style={{ height: boxHeight }}
         onClick={pick}
         onPointerDown={e => beginFaceDrag(e, row)} onDragStart={e => e.preventDefault()}
@@ -239,7 +240,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
             <span className="fa-spec-error">{t('cell.noPreview')}</span>
           ) : mode === 'mask' ? (
             shown
-              ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")`, transform: `translateY(${(ch * 0.14).toFixed(1)}px)` }} />
+              ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")`, transform: `translateY(${(ch * (density === 'compact' ? 0.2 : 0.14)).toFixed(1)}px)` }} />
               : row.onCloudOnly && state === 'loading' && <div data-cloud-skeleton aria-hidden className="fa-cloud-skeleton" style={{ width: Math.min(cw, 160), height: Math.max(10, Math.round(ch * 0.4)) }} />
           ) : (
             url && <img className="fa-preview-img" src={url} width={cw} height={ch} alt=""

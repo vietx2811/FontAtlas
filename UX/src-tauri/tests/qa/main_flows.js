@@ -14,20 +14,26 @@
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
   // Ngôn ngữ giao diện cố định cho cả lượt QA (mặc định vi; QA_LANG=en cho lượt chụp ảnh tiếng Anh). Không phụ thuộc ngôn ngữ của máy.
   await wait(() => window.__faLocale, 20000); window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__' || document.querySelector('[data-testid=splash], .fa-onb, .fa-lib'), 8000);
-  // Bộ lọc là hàng chip dưới Top Bar: "+ Filter" (data-testid=add-filter) chọn loại, mỗi chip mở popover (data-testid=chip-popover) chỉ chỉnh loại đó.
-  const pop = () => document.querySelector('[data-testid=chip-popover]');
+  // Bộ lọc: bốn nút nhóm dưới Top Bar (data-group) mở popover nhóm (data-testid=group-popover), mỗi mục là một [data-section];
+  // chip đang bật nằm ở hàng filter-bar, mỗi chip mở popover riêng (data-testid=chip-popover). `pop()` = mục vừa mở, hoặc popover của chip.
+  let section = null;
+  const anyPop = () => document.querySelector('[data-testid=group-popover], [data-testid=chip-popover]');
+  const pop = () => (section?.isConnected ? section : document.querySelector('[data-testid=chip-popover]'));
   const chipOf = type => document.querySelector(`[data-testid=filter-bar] [data-chip="${type}"]`);
-  const closePop = async () => { if (pop()) document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })); await wait(() => !pop(), 5000); };
-  // group: id menu con của trục đo (axisGroups), bỏ trống với loại cơ bản.
-  const addFilter = async (type, group) => {
+  const closePop = async () => { if (anyPop()) document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })); await wait(() => !anyPop(), 5000); section = null; };
+  // Loại lọc → [nhóm, mục]. Trục đo không có mục riêng thì thêm từ "Số đo khác" của Properties (mở thành chip).
+  const SECTIONS = { class: ['category', 'class'], lang: ['language', 'lang'], style: ['properties', 'slant_deg'], x_height_em: ['properties', 'x_height_em'], contrast: ['properties', 'contrast'], weight_class: ['properties', 'weight_class'] };
+  const addFilter = async type => {
     await closePop();
-    document.querySelector('[data-testid=add-filter]')?.click();
-    if (group) (await wait(() => document.querySelector(`.fa-mi[data-id="g-${group}"]`), 5000))?.click();
-    (await wait(() => document.querySelector(`.fa-mi[data-id="${type}"]`), 5000))?.click();
+    const [group, id] = SECTIONS[type] ?? ['properties', null];
+    document.querySelector(`[data-group="${group}"]`)?.click();
+    const box = await wait(() => document.querySelector('[data-testid=group-popover]'), 5000);
+    if (id) { section = await wait(() => box?.querySelector(`[data-section="${id}"]`), 8000); return section; }
+    (await wait(() => box?.querySelector(`[data-axis-add="${type}"]`), 5000))?.click();
     return await wait(() => (pop()?.dataset.type === type ? pop() : null), 8000);
   };
   const clearChips = async () => { await closePop(); document.querySelector('[data-testid=filter-bar] .fa-fb-clear')?.click(); await wait(() => !document.querySelector('[data-testid=filter-bar]'), 8000); };
-  const popPair = () => [...(pop()?.querySelectorAll('.fa-axrow-nums input') ?? [])].map(i => i.value).join('–');
+  const popPair = () => pop()?.querySelector('.fa-axrow-nums[data-plain] .fa-axrow-words')?.textContent ?? [...(pop()?.querySelectorAll('.fa-axrow-nums input') ?? [])].map(i => i.value).join('–');
   const btn = (text, root = document) => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text && !b.disabled);
   // Cửa sổ QA có thể không ở trước nên WKWebView không chạy animation/transition: chốt về trạng thái cuối trước khi chụp.
   const settleAnims = () => { try { document.getAnimations().forEach(x => { try { x.finish(); } catch (e) {} }); } catch (e) {} };
@@ -211,11 +217,11 @@
     await snap('family-chip');
     await log('view-family', !!chip, { chip: chip?.textContent, title: chip?.getAttribute('aria-label'), target, cells: cells().length, cellNames: cells().slice(0, 6).map(c => c.textContent.replace(/\s+/g, ' ').slice(-40)) });
     // LỌC
-    const fbtn = document.querySelector('[data-testid=add-filter]');
-    await log('add-filter-button-on-topbar', !!fbtn && !!fbtn.closest('.fa-topbar') && !!fbtn.getAttribute('aria-label') && !document.querySelector('[data-testid=filter-bar] [data-chip]:not([data-chip="tags"])'), { label: fbtn?.getAttribute('aria-label') });
+    const groups = [...document.querySelectorAll('.fa-topbar [data-group]')].map(b => b.dataset.group);
+    await log('filter-groups-on-topbar', ['category', 'properties', 'language', 'more'].every(g => groups.includes(g)) && !document.querySelector('[data-testid=filter-bar] [data-chip]:not([data-chip="tags"])'), { groups });
     const before = cells().length;
     const sp = await addFilter('style');
-    const it = sp && [...sp.querySelectorAll('label')].find(l => l.textContent.includes('Italic'))?.querySelector('input');
+    const it = sp?.querySelector('[data-testid=slant-italic]');
     it?.click();
     await wait(() => cells().length !== before || chipOf('style')?.dataset.set === 'true', 15000); await fontsReady(); await settle(300);
     const chip2 = document.querySelector('.fa-family-chip');
@@ -226,7 +232,7 @@
     // BỘ LỌC trên toàn thư viện: khoảng slider lấy p1–p99 của chính thư viện, không phải 0–1
     document.querySelector('.fa-family-chip')?.click(); await wait(() => !document.querySelector('.fa-family-chip'), 8000);
     const rangesAll = [];
-    for (const [axis, group] of [['x_height_em', 'proportions'], ['contrast', 'contrast'], ['stem', 'contrast']]) { await addFilter(axis, group); await wait(() => popPair().length > 1, 20000); rangesAll.push(popPair()); } // popover chỉ có ô số khi khoảng của thư viện đã về
+    for (const axis of ['x_height_em', 'contrast', 'stem']) { await addFilter(axis); await wait(() => popPair().length > 1, 20000); rangesAll.push(popPair()); } // popover chỉ có ô số khi khoảng của thư viện đã về
     await fontsReady(); await settle(300); await snap('filter-full-library');
     await log('filter-full-library', rangesAll.filter(r => r.length > 1).length >= 3 && rangesAll.some(r => r !== '0–1') && !document.querySelector('.fa-family-chip'), { cells: cells().length, rangesAll });
     await clearChips();
@@ -237,18 +243,17 @@
       await wait(() => total() > 0, 8000);
       const base = total();
       key(document, { key: 'f', code: 'KeyF', metaKey: true, altKey: true });
-      const menu = await wait(() => document.querySelector('[role=menu]'), 8000);
-      await log('shortcut-opens-add-filter-menu', !!menu && !!menu.querySelector('.fa-mi[data-id="class"]') && !!menu.querySelector('.fa-mi[data-id="g-weightwidth"]'), { items: menu?.querySelectorAll('.fa-mi').length });
-      // Mục đang focus hiện thẻ thuật ngữ: Esc đầu đóng thẻ, Esc sau đóng menu.
-      for (let i = 0; i < 3 && document.querySelector('[role=menu]'); i++) { key(document.activeElement ?? document, { key: 'Escape' }); await sleep(300); }
-      await wait(() => !document.querySelector('[role=menu]'), 5000);
-      await addFilter('x_height_em', 'proportions');
+      const opened = await wait(() => document.querySelector('[data-testid=group-popover][data-type=category]'), 8000);
+      await log('shortcut-opens-filter-group', !!opened, null);
+      // Mục đang focus có thể hiện thẻ thuật ngữ: Esc đầu đóng thẻ, Esc sau đóng popover.
+      for (let i = 0; i < 3 && anyPop(); i++) { key(document.activeElement ?? document, { key: 'Escape' }); await sleep(300); }
+      await addFilter('x_height_em');
       await wait(() => pop()?.querySelector('.fa-axis-name[data-term]'), 20000); // tên trục chỉ vẽ khi khoảng của thư viện đã về
-      const tt = await termCheck('[data-testid=chip-popover] .fa-axis-name[data-term]');
+      const tt = await termCheck('[data-testid=group-popover] [data-section=x_height_em] .fa-axis-name[data-term]');
       await log('filter-term-tooltips', tt.n >= 1 && tt.bad.length === 0 && tt.art > 0, tt);
       await clearChips();
       // Weight bằng bàn phím: lưới đổi số lượng, chip hiện giá trị, nháy đúp thanh = bỏ lọc
-      await addFilter('weight_class', 'weightwidth');
+      await addFilter('weight_class');
       const lo = await wait(() => pop()?.querySelector('[data-testid=rs-lo]'), 20000);
       lo?.focus(); for (let i = 0; i < 5; i++) { const v0 = lo?.getAttribute('aria-valuenow'); key(lo, { key: 'ArrowRight' }); await wait(() => lo?.getAttribute('aria-valuenow') !== v0, 3000); } // mỗi phím phải được React nhận (giá trị đổi) trước phím kế, không bắn dồn
       await wait(() => chipOf('weight_class')?.dataset.set === 'true' && total() > 0 && total() < base, 10000);
@@ -258,10 +263,10 @@
       if (th0) document.documentElement.dataset.theme = th0; else delete document.documentElement.dataset.theme;
       await log('weight-chip-filters-grid', chipOf('weight_class')?.dataset.set === 'true' && after > 0 && after < base, { base, after, chip: chipOf('weight_class')?.textContent });
       pop()?.querySelector('[data-testid=rs-track]')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-      await wait(() => chipOf('weight_class')?.dataset.set === 'false' && total() === base, 10000);
-      await log('weight-dblclick-resets', chipOf('weight_class')?.dataset.set === 'false' && total() === base, { total: total(), base });
+      await wait(() => !chipOf('weight_class') && total() === base, 10000); // chip chỉ do giá trị sinh ra nên mất theo giá trị
+      await log('weight-dblclick-resets', !chipOf('weight_class') && total() === base, { total: total(), base });
       await closePop();
-      await log('chip-popover-esc-closes', !pop() && !!chipOf('weight_class'), null);
+      await log('filter-popover-esc-closes', !anyPop(), null);
       await clearChips();
       // LỌC NGÔN NGỮ (Hyperglot): chọn Tiếng Việt "đủ" → lưới còn font đủ dấu, mọi badge là vie/full; ảnh picker (dark)
       {
@@ -288,7 +293,7 @@
       }
       // ⌫ ở ô tìm trống → focus chip cuối; ⌫ lần nữa → gỡ, toast Hoàn tác; ⌘⌫ → xoá hết
       const sp2 = await addFilter('style');
-      [...(sp2?.querySelectorAll('label') ?? [])].find(l => l.textContent.includes('Italic'))?.querySelector('input')?.click();
+      sp2?.querySelector('[data-testid=slant-italic]')?.click();
       await wait(() => chipOf('style')?.dataset.set === 'true', 10000);
       await closePop();
       const sinput = document.querySelector('.fa-search input');
@@ -389,7 +394,7 @@
     const measure = label => {
       const sc = document.querySelector('[data-testid=library-grid-scroller]'); const grid = document.querySelector('[role=grid]');
       const lib = document.querySelector('.fa-lib'); const panel = document.querySelector('aside.fa-panel');
-      const size = Number(document.querySelector('.fa-composer input[type=range]')?.value ?? 34);
+      const size = Number(document.querySelector('[data-testid=sample-open]')?.dataset.size ?? 34);
       const cols = Number(grid?.getAttribute('aria-colcount'));
       const expected = grid ? Math.max(1, Math.floor((grid.getBoundingClientRect().width - 28) / (140 + size * 2.6 + 8))) : null;
       const sr = sc?.getBoundingClientRect(); const pr = panel?.getBoundingClientRect();
@@ -724,8 +729,7 @@
     const countNow = () => Number((document.querySelector('[data-testid=view-count]')?.textContent ?? '').replace(/\D/g, ''));
     // Tổng ban đầu: đợi tới khi > 0 và đứng yên qua hai lần đọc (thư viện còn đang tải thì số chưa ổn định).
     let total0 = 0; for (let i = 0, prev = -1; i < 40; i++) { total0 = countNow(); if (total0 > 0 && total0 === prev) break; prev = total0; await sleep(300); }
-    await addFilter('class');
-    const grp = await wait(() => (pop()?.dataset.type === 'class' ? pop() : null), 10000); // theo data-type, không theo chữ (QA chạy cả tiếng Anh)
+    const grp = await addFilter('class'); // theo data-section, không theo chữ (QA chạy cả tiếng Anh)
     await wait(() => grp?.querySelectorAll('[data-testid^="class-facet-"]').length > 0, 30000); // facet tải sau debounce; máy chậm có thể lâu hơn 15 giây
     const boxes = [...(grp?.querySelectorAll('[data-testid^="class-facet-"]') ?? [])]; // chỉ hàng class (bỏ công tắc hybrid/confident và subclass)
     const label0 = boxes[0]?.closest('label')?.textContent ?? '';
@@ -1136,6 +1140,7 @@
     // Pairing Studio mở từ thanh bên ở 1400: ảnh dark + light khi đang chọn vai Display và vai Body (không toast).
     try {
       await inv('glass_probe', { resize: [1400, 900] }); await settle(400);
+      await inv('set_setting', { key: 'ui.tips.pairing_done', value: '1' }); // tip tuần tự không che các bước QA bên dưới (Esc thoát desk); bước tip kiểm riêng bằng nút ? bên dưới
       document.querySelector('[data-nav-id=studio]')?.click();
       const desk = await wait(() => document.querySelector('[data-testid=pairing-desk]'), 15000);
       const roleBtns = () => [...document.querySelectorAll('[data-testid=desk-role]')];
@@ -1181,14 +1186,26 @@
       const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
       window.dispatchEvent(new Event('focus'));
       (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"] button`), 10000))?.click();
-      const guide = await wait(() => document.querySelector('[data-testid=studio-guide]') && document.querySelector('[data-testid=guide-pair]'), 25000);
+      await wait(() => document.querySelector('[data-testid=desk-combobar]') && document.querySelector('[data-testid=desk-prev-role]'), 25000);
       await fontsReady(); await settle(400);
       document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
       await wait(() => !document.querySelector('.fa-toast'), 5000);
       const sheetBox = document.querySelector('.fa-desk-sheet')?.getBoundingClientRect(), zoneBox = document.querySelector('[data-testid=desk-prev-role]')?.getBoundingClientRect();
       await log('studio-zero-fits', !!sheetBox && !!zoneBox && zoneBox.bottom <= sheetBox.bottom + 1, { zone: zoneBox && Math.round(zoneBox.bottom), sheet: sheetBox && Math.round(sheetBox.bottom), h: innerHeight });
-      await log('studio-starters-two-families', [...document.querySelectorAll('.fa-guide-names')].every(x => { const [a, b] = x.textContent.split(' + '); return a !== b; }), {});
-      await log('studio-zero-state', !!guide && document.querySelectorAll('[data-testid=guide-step]').length === 3, { pairs: document.querySelectorAll('[data-testid=guide-pair]').length, why: [...document.querySelectorAll('[data-testid=guide-why]')].map(x => x.textContent) });
+      // Hướng dẫn là tip tuần tự đóng được, không còn khối cố định; đã đóng (setting = 1) thì không hiện; nút ? mở lại từ bước 1.
+      await log('studio-zero-state', !document.querySelector('[data-testid=studio-guide]') && !document.querySelector('[data-testid=pairing-tip]') && !!document.querySelector('[data-testid=desk-help]'), {});
+      document.querySelector('[data-testid=desk-help]')?.click();
+      (await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(b => /replay|xem lại/i.test(b.textContent)), 5000))?.click();
+      const tip = await wait(() => document.querySelector('[data-testid=pairing-tip]'), 8000);
+      const tipBox = tip?.getBoundingClientRect();
+      await log('studio-tip-replay', !!tip && document.querySelector('[data-testid=pairing-tip-count]')?.textContent === '1/3', { count: document.querySelector('[data-testid=pairing-tip-count]')?.textContent });
+      await log('studio-tip-no-cover', !!tipBox && !!zoneBox && (tipBox.bottom <= zoneBox.top || tipBox.top >= zoneBox.bottom || tipBox.right <= zoneBox.left || tipBox.left >= zoneBox.right), { tip: tipBox && [tipBox.left, tipBox.top, tipBox.right, tipBox.bottom].map(Math.round), zone: zoneBox && [zoneBox.left, zoneBox.top, zoneBox.right, zoneBox.bottom].map(Math.round) });
+      await studioShots('tip1');
+      document.querySelector('[data-testid=pairing-tip-next]')?.click(); await settle(300);
+      await log('studio-tip-next', document.querySelector('[data-testid=pairing-tip-count]')?.textContent === '2/3', {});
+      await studioShots('tip2');
+      document.querySelector('[data-testid=pairing-tip-skip]')?.click(); await settle(300);
+      await log('studio-tip-dismiss', !document.querySelector('[data-testid=pairing-tip]') && (await inv('get_setting', { key: 'ui.tips.pairing_done' })) === '1', {});
       await studioShots('zero');
       await inv('delete_case', { id: blank.id }); window.dispatchEvent(new Event('focus'));
       document.querySelector('[data-nav-id=studio]')?.click(); await settle(400);

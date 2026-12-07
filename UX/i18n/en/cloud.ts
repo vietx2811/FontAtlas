@@ -21,6 +21,8 @@ export const EN_CLOUD: Record<keyof typeof CLOUD_I18N, string> = {
   'cdl.menu': 'Download now',
   'cdl.menu.cancel': 'Cancel download',
   'cdl.menu.none': 'Nothing left to download',
+  'cloud.chip.tip': '{n} fonts are in the cloud, not downloaded to this Mac yet',
+  'cloud.chip.note': 'These fonts are still in the cloud, so they are not fully usable yet. Download them to this Mac, or copy them into the Library to keep them.',
   'cloud.pending': '{n} fonts are in the cloud',
   'cloud.copyToLibrary': 'Copy to Library',
   'cloud.copyQueued': 'Queued to copy to Library',

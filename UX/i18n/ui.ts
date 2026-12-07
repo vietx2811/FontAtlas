@@ -1,6 +1,6 @@
 /** Chuỗi giao diện khu «ui» (vi). */
 export const UI_I18N = {
-  'fbar.add': 'Thêm filter', 'fbar.addShort': 'Filter', 'fbar.any': 'bất kỳ', 'fbar.loading': 'Đang lấy khoảng của thư viện', 'fbar.bar': 'Filter đang dùng', 'fbar.remove': 'Gỡ filter {name}', 'fbar.count': '{n} font khớp',
+  'fbar.any': 'bất kỳ', 'fbar.loading': 'Đang lấy khoảng của thư viện', 'fbar.bar': 'Filter đang dùng', 'fbar.remove': 'Gỡ filter {name}', 'fbar.count': '{n} font khớp',
   'mdl.rate.sec': 'Máy chủ đang giới hạn yêu cầu. Thử lại sau {n} giây.',
   'mdl.rate.at': 'Máy chủ đang giới hạn yêu cầu. Thử lại lúc {at}.',
   'mdl.rate.later': 'Máy chủ đang giới hạn yêu cầu. Hãy thử lại sau.',

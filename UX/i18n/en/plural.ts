@@ -12,6 +12,7 @@ export const EN_ONE: Record<string, string> = {
   'act.busy': '{n} font busy, will retry',
   'faces.nFonts': '{n} font',
   'cloud.pending': '{n} font is in the cloud',
+  'cloud.chip.tip': '{n} font is in the cloud, not downloaded to this Mac yet',
   'faces.selectedN': '{n} font selected',
   'meta.faces': '{n} style',
   'act.family.on': 'Deactivate the whole family ({n} style)',

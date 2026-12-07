@@ -1,6 +1,7 @@
 import type { Api } from '../../api';
 import type { FaceRow } from '../../features/library-grid/types';
 import { t } from '../../i18n';
+import { cardSample } from '../../i18n/sample';
 import { beginFaceDrag } from '../../store/faceDrag';
 import { faceLabel } from '../../store/nameClash';
 import { useUiStore } from '../../store/ui';
@@ -48,7 +49,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
             : <span data-testid="cand-fit" data-fit={c.fit}>{t(`pick.fit.${c.fit}` as 'pick.fit.good')}</span>)}
           {c.gate && c.gate !== 'safe' && <span data-testid="cand-gate">{t(`pick.gate.${c.gate}` as 'pick.gate.controlled')}</span>}
         </span>)}
-      <FaceTitle api={api} face={c.row} className="fa-desk-cand-prev" data-testid="cand-preview">{sample || faceLabel(c.row)}</FaceTitle>
+      <FaceTitle api={api} face={c.row} className="fa-desk-cand-prev" data-testid="cand-preview">{sample ? cardSample(sample) : faceLabel(c.row)}</FaceTitle>
       {source !== 'pin' && source !== 'recent' && <TechniqueMark reasons={c.reasons ?? []} style={c.styles?.[0]} testId="cand-style" hideOff />}
       {c.summary && <Tooltip label={whyFull(c)}><span className="fa-desk-cand-why" data-testid="cand-why" tabIndex={0}>{c.summary}</span></Tooltip>}
       {!!c.alts?.length && <Tooltip label={t('pick.sameFamily', { n: c.alts.length, list: c.alts.map(a => faceLabel(a.row)).join(', ') })}><span className="fa-desk-cand-more" data-testid="cand-more" tabIndex={0}><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>{c.alts.length}</span></Tooltip>}

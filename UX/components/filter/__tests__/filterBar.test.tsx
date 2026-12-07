@@ -8,7 +8,7 @@ import { useNoticeStore } from '../../../store/notices';
 import { useUiStore } from '../../../store/ui';
 import { filterChips } from '../../main/FilterChips';
 import { ALL_AXES } from '../axisGroups';
-import { AddFilterButton, ANNOUNCE_MS, FilterBar } from '../FilterBar';
+import { ANNOUNCE_MS, FilterBar } from '../FilterBar';
 import { SearchField } from '../../main/SearchField';
 import { FilterEditor } from '../FilterEditor';
 import { DRAG_EMIT_MS, KEY_COMMIT_MS, RangeSlider } from '../RangeSlider';
@@ -18,11 +18,12 @@ const initial = useUiStore.getState();
 const settle = async (ms = HISTOGRAM_DEBOUNCE_MS + 50) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); };
 const filters = () => useUiStore.getState().filters;
 const set = (f: object) => act(() => { useUiStore.getState().setFilters(f); });
-const reset = () => { useUiStore.setState(initial, true); useFilterBar.setState({ chips: [], open: null, menuOpen: false, dropped: null }); useNoticeStore.setState({ notices: [] }); };
+const reset = () => { useUiStore.setState(initial, true); useFilterBar.setState({ chips: [], open: null, group: null, pins: [], dropped: null }); useNoticeStore.setState({ notices: [] }); };
 const chips = () => [...document.querySelectorAll<HTMLElement>('.fa-fb-chip')].map(c => c.dataset.chip);
 const main = (id: string) => document.querySelector<HTMLButtonElement>(`[data-chip="${id}"] .fa-fb-main`)!;
-const mount = (api = createMockApi(), count: number | null = 9) => render(<><AddFilterButton /><FilterBar api={api} count={count} /></>);
-const pickFromMenu = (label: string) => { fireEvent.click(screen.getByTestId('add-filter')); fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(`^${label}`) })); };
+const mount = (api = createMockApi(), count: number | null = 9) => render(<FilterBar api={api} count={count} />);
+/** Chip rỗng do người dùng thêm (như "Số đo khác" trong Properties). */
+const addChip = (id: string) => act(() => { useFilterBar.getState().add(id); });
 
 describe('FilterBar', () => {
   beforeEach(reset);
@@ -40,17 +41,11 @@ describe('FilterBar', () => {
     expect(screen.queryByTestId('filter-bar')).toBeNull();
   });
 
-  it('"+ Filter" lists the base types and the six axis groups; picking one adds an empty chip and opens its popover', async () => {
+  it('a chip added by hand starts empty with its popover open', () => {
     mount();
-    fireEvent.click(screen.getByTestId('add-filter'));
-    const menu = screen.getByRole('menu', { name: 'Thêm filter' });
-    expect(within(menu).getAllByRole('menuitem')).toHaveLength(12);
-    for (const g of ['Weight & Width', 'Proportions', 'Contrast & Stress', 'Aperture', 'Spacing', 'Serif & Slant']) expect(menu.textContent).toContain(g);
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); // Esc đầu đóng thẻ thuật ngữ của mục đang focus
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).toBeNull();
-    pickFromMenu('Style');
-    expect(chips()).toEqual(['style']);
+    set({ classes: ['serif'] });
+    addChip('style');
+    expect(chips()).toEqual(['class', 'style']);
     expect(main('style').textContent).toContain('bất kỳ');
     fireEvent.click(within(screen.getByTestId('chip-popover')).getByRole('checkbox', { name: 'Italic' }));
     expect(filters().italic).toBe(true);
@@ -59,7 +54,7 @@ describe('FilterBar', () => {
   it('new chips go to the end; earlier chips never move; chips made only by a value disappear with it, picked ones stay', () => {
     mount();
     set({ classes: ['serif'] });
-    pickFromMenu('Style');
+    addChip('style');
     act(() => useFilterBar.getState().setOpen(null));
     set({ ...filters(), license: ['ofl'] });
     expect(chips()).toEqual(['class', 'style', 'license']);
@@ -111,7 +106,7 @@ describe('FilterBar review follow-ups', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
   const tip = () => document.querySelector('[role=tooltip]');
 
-  it('keyboard focus on a chip shows its term card; every base type and the tags chip have a gloss; menu items too', async () => {
+  it('keyboard focus on a chip shows its term card; every base type and the tags chip have a gloss', async () => {
     mount();
     set({ classes: ['serif'], italic: true, license: ['ofl'], favoritesOnly: true, tagIds: [1], langs: [{ code: 'vie', level: 'full' }] });
     for (const id of ['class', 'style', 'lang', 'library', 'license', 'tags']) {
@@ -119,10 +114,6 @@ describe('FilterBar review follow-ups', () => {
       expect(tip()?.querySelector('[data-term-card]'), id).toBeTruthy();
       act(() => { main(id).blur(); });
     }
-    set({});
-    fireEvent.click(screen.getByTestId('add-filter'));
-    act(() => { document.querySelector<HTMLElement>('.fa-mi[data-id="license"]')!.focus(); });
-    expect(tip()?.textContent).toMatch(/Giấy phép/);
   });
 
   it('Esc is left to a text field that still has text (search, language search); elsewhere it closes the popover', async () => {
@@ -145,10 +136,8 @@ describe('FilterBar review follow-ups', () => {
 
   it('removing a chip mid-drag (or with a pending key step) never writes its value back', async () => {
     mount();
-    pickFromMenu('Phân loại'); act(() => useFilterBar.getState().setOpen(null));
-    fireEvent.click(screen.getByTestId('add-filter'));
-    fireEvent.click(document.querySelector('.fa-mi[data-id="g-weightwidth"]')!);
-    fireEvent.click(document.querySelector('.fa-mi[data-id="weight_class"]')!);
+    addChip('class'); act(() => useFilterBar.getState().setOpen(null));
+    addChip('weight_class');
     await settle();
     const track = screen.getByTestId('rs-track');
     vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 800 } as DOMRect);
@@ -161,9 +150,7 @@ describe('FilterBar review follow-ups', () => {
     await settle(DRAG_EMIT_MS + 60);
     expect(filters().weightClass).toBeUndefined();
     // phím đang gộp rồi gỡ chip
-    fireEvent.click(screen.getByTestId('add-filter'));
-    fireEvent.click(document.querySelector('.fa-mi[data-id="g-weightwidth"]')!);
-    fireEvent.click(document.querySelector('.fa-mi[data-id="weight_class"]')!);
+    addChip('weight_class');
     await settle();
     fireEvent.keyDown(screen.getByTestId('rs-lo'), { key: 'ArrowRight' });
     fireEvent.click(screen.getByRole('button', { name: 'Gỡ filter Weight' }));
@@ -232,9 +219,10 @@ describe('filter editors', () => {
     for (const el of document.querySelectorAll('.fa-axis-name')) { expect((el as HTMLElement).dataset.term).toBeTruthy(); expect(el.textContent).not.toMatch(/[À-ỹ]/); }
   });
 
-  it('Weight is labelled OS/2 class and hops 100 per arrow key; wght toggles varAxisMatch', async () => {
+  it('Weight keeps technical terms out of the labels, hops 100 per arrow key; wght toggles varAxisMatch', async () => {
     await axis('weight_class');
-    expect(document.querySelector('.fa-axrow-src')?.textContent).toBe('OS/2 class');
+    expect(document.querySelector('.fa-axrow-head')?.textContent).not.toMatch(/OS\/2|wght/);
+    expect(screen.getByTestId('varmatch-wght').textContent).toBe('VAR');
     const lo = screen.getByTestId('rs-lo');
     for (let i = 0; i < 3; i++) fireEvent.keyDown(lo, { key: 'ArrowRight' });
     await settle(KEY_COMMIT_MS + 60);
@@ -247,13 +235,20 @@ describe('filter editors', () => {
 
   it('typing numbers into a measured axis writes rawAxisRanges; the full range removes it', async () => {
     await axis('stem');
-    expect(document.querySelector('.fa-axrow-src')?.textContent).toBe('measured');
+    expect(document.querySelector('.fa-axrow-head')?.textContent).not.toMatch(/measured/);
     const [lo, hi] = document.querySelectorAll<HTMLInputElement>('input');
     const a = Number(lo.value.replace(',', '.')); const b = Number(hi.value.replace(',', '.'));
     fireEvent.change(lo, { target: { value: String((a + b) / 2).replace('.', ',') } }); fireEvent.keyDown(lo, { key: 'Enter' });
     expect(filters().rawAxisRanges?.[0].axis).toBe('stem');
     fireEvent.change(lo, { target: { value: String(a).replace('.', ',') } }); fireEvent.keyDown(lo, { key: 'Enter' });
     expect(filters().rawAxisRanges ?? []).toEqual([]);
+  });
+
+  it.each([['x_height_em', 'X-height', /^\d+% – \d+%$/], ['contrast', 'Contrast', /^1:[\d.,]+ – 1:[\d.,]+$/], ['slant_deg', 'Slant', /° – .*°$/]])('%s: plain name, readable units, no number boxes', async (id, name, words) => {
+    await axis(id);
+    expect(document.querySelector('.fa-axis-name')?.textContent).toBe(name);
+    expect(document.querySelector('.fa-axrow-words')?.textContent).toMatch(words);
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
   });
 
   it('an end left at the display edge (p1–p99) is stored as the TRUE extreme', async () => {
@@ -288,7 +283,7 @@ describe('filter editors', () => {
     ] as never);
     useUiStore.setState({ filters: { classes: ['display'] } });
     await axis('class', api);
-    const names = [...document.querySelectorAll('.fa-class-opt label')].map(l => l.textContent!.replace(/\d+$/, '').trim());
+    const names = [...document.querySelectorAll('.fa-fg-tname, .fa-sub-opts label')].map(l => l.textContent!.replace(/\d+$/, '').trim());
     expect(names.filter(n => !['Stencil', 'Pixel / bitmap'].includes(n))).toEqual(['Serif', 'Slab', 'Sans', 'Display', 'zzz']);
     expect(names).toContain('Stencil'); expect(names).toContain('Pixel / bitmap');
   });

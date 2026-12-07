@@ -18,7 +18,9 @@
 .fa-vi-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 @media (max-width: 1180px) { .fa-ttl { width: auto; max-width: 140px; } }
 
-.fa-topbar.has-row { height: auto; min-height: 48px; flex-wrap: wrap; padding-block: 8px; }
+.fa-topbar.has-groups, .fa-topbar.has-row { height: auto; min-height: 48px; flex-wrap: wrap; padding-block: 8px; }
+/* Hàng nhóm lọc cần flex-wrap, nên ô tìm phải co được (basis 0) để nút grid/list không rớt xuống hàng riêng khi mở inspector ở 960px. */
+.fa-topbar.has-groups .fa-search { flex-basis: 0; min-width: 96px; }
 .fa-family-row { flex-basis: 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; animation: fa-row-in .12s ease-out both; }
 @keyframes fa-row-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fa-family-row { animation: none; } }

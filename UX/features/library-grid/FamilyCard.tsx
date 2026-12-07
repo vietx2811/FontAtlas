@@ -39,6 +39,7 @@ const NO_FILTER: ReadonlySet<number> = new Set();
 export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, boxHeight, fontSize, loadFormat, lang, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
   useLocale();
   const fields = useCardFields(s => s.fields);
+  const compact = useCardFields(s => s.density === 'compact');
   const def = defaultStyleIndex(card.styles, card.previewStyle);
   const scrub = useHoverScrub(card.styles.length, def);
   const style = card.styles[scrub.index];
@@ -95,7 +96,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const source = card.key.source;
 
   return (
-    <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-stack={!single || undefined} data-active={active || undefined} style={{ height: boxHeight }}
+    <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-density={compact ? 'compact' : 'comfortable'} data-stack={!single || undefined} data-active={active || undefined} style={{ height: boxHeight }}
       onPointerMove={scrub.onPointerMove} onPointerLeave={() => scrub.reset()}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) scrub.reset(); }}
       onClick={() => onOpen?.(card)}
@@ -119,8 +120,8 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           {!single && (
             <Tooltip label={t('fam.styles', { n: card.styleCount })}>
               <span className="fa-fam-count" data-testid="family-count">
-                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>
-                {formatNumber(card.styleCount)}
+                {!compact && <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>}
+                {compact ? t('fam.moreStyles', { n: formatNumber(card.styleCount - 1) }) : formatNumber(card.styleCount)}
               </span>
             </Tooltip>
           )}

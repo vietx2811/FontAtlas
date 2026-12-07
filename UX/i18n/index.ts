@@ -6,7 +6,7 @@ import { CLOUD_I18N } from './cloud';
 import { REPLACE_I18N } from './replace';
 import { VFPAIR_I18N } from './vfpair';
 import { ONBOARDING_I18N } from './onboarding';
-import { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4 } from './filter';
+import { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4, FILTER_I18N_5 } from './filter';
 import { DESK_I18N } from './desk';
 import { VIEW_I18N } from './view';
 import { FAMILY_I18N } from './familyCard';
@@ -104,6 +104,7 @@ export const vi = {
   ...FILTER_I18N_2,
   ...FILTER_I18N_3,
   ...FILTER_I18N_4,
+  ...FILTER_I18N_5,
   ...DESK_I18N,
   ...VIEW_I18N,
   ...FAMILY_I18N,

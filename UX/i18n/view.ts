@@ -1,5 +1,6 @@
 /** Chuỗi panel "Hiển thị" (spec library-view-options A3). */
 export const VIEW_I18N = {
+  'view.density': 'Mật độ', 'view.density.compact': 'Gọn', 'view.density.comfortable': 'Thoáng',
   'view.title': 'Hiển thị', 'view.open': 'Mở Hiển thị', 'view.tip': 'Chọn thông tin hiện trên thẻ font', 'view.info': 'Thông tin trên thẻ', 'view.reset': 'Đặt lại',
   'view.field.style': 'Dòng kiểu', 'view.field.style.gloss': 'Tên kiểu của font dưới tên họ: Regular, Bold Italic…',
   'view.field.tags': 'Tag', 'view.field.tags.gloss': 'Các tag bạn gán cho font, ở chân thẻ bên trái.',

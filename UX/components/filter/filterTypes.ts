@@ -3,11 +3,11 @@ import type { SourceDto } from '../../api';
 import type { LibraryFilters } from '../../store/ui';
 import { t } from '../../i18n';
 import { filterChips } from '../main/FilterChips';
-import { termName } from '../ui/terms';
+import { PLAIN_AXIS_NAMES, termName } from '../ui/termNames';
 import { AXIS_GROUPS } from './axisGroups';
 
-/** Thứ tự trong menu "+ Filter" (trên vạch ngăn); trục đo nằm trong menu con theo AXIS_GROUPS. */
-export const BASE_TYPES = ['class', 'style', 'vi', 'lang', 'library', 'license'] as const;
+/** Thứ tự chip khi nhiều loại xuất hiện cùng lúc; trục đo theo AXIS_GROUPS. */
+export const BASE_TYPES = ['class', 'style', 'anatomy', 'vi', 'lang', 'library', 'license', 'traits', 'ot', 'color', 'format', 'styles'] as const;
 export const isAxisType = (id: string): boolean => AXIS_GROUPS.some(g => g.axes.includes(id));
 
 export function typeLabel(id: string): string {
@@ -19,7 +19,13 @@ export function typeLabel(id: string): string {
     case 'library': return t('adv.library');
     case 'license': return t('adv.license');
     case 'tags': return t('fgroup.tags');
-    default: return termName(id);
+    case 'traits': return t('adv.traits');
+    case 'ot': return t('adv.ot');
+    case 'color': return t('filter.color');
+    case 'tech': return t('adv.tech');
+    case 'format': return t('adv.format');
+    case 'styles': return t('adv.styles');
+    default: return PLAIN_AXIS_NAMES[id] ?? termName(id);
   }
 }
 
@@ -30,6 +36,7 @@ export const typeTerm = (id: string): string => (id === 'vi' ? 'vi_marks' : id);
 export function typeOfChip(id: string): string {
   const head = id.split(':')[0];
   if (head === 'class' || head === 'subclass') return 'class';
+  if (head === 'anatomy') return 'anatomy';
   if (id === 'variable' || id === 'italic') return 'style';
   if (id === 'vi') return 'vi';
   if (head === 'lang') return 'lang';
@@ -39,7 +46,22 @@ export function typeOfChip(id: string): string {
   if (id === 'weightClass') return 'weight_class';
   if (id === 'widthClass') return 'width_class';
   if (head === 'axis') return id.slice(5);
+  if (head === 'trait') return 'traits';
+  if (head === 'ot') return 'ot';
+  if (head === 'format') return 'format';
+  if (id === 'styleCount') return 'styles';
   return id;
+}
+
+export const GROUPS = ['category', 'properties', 'language', 'more'] as const;
+export type GroupId = (typeof GROUPS)[number];
+/** Nhóm nào đếm chip này (id của filterChips). */
+export function groupOfChip(id: string): GroupId {
+  const type = typeOfChip(id);
+  if (type === 'class') return 'category';
+  if (type === 'lang' || type === 'vi') return 'language';
+  if (type === 'anatomy' || id === 'italic' || id === 'weightClass' || id === 'widthClass' || id.startsWith('axis:') || id === 'trait:monoline' || id === 'trait:high_contrast') return 'properties';
+  return 'more';
 }
 
 const TYPE_ORDER: readonly string[] = [...BASE_TYPES, 'tags', ...AXIS_GROUPS.flatMap(g => g.axes)];

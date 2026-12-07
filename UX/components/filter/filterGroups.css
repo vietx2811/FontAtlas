@@ -1,0 +1,69 @@
+/* Thanh nhóm lọc và bốn popover chia cột. */
+.fa-fgroups { flex-basis: 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.fa-fg-btn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; touch-action: none; }
+.fa-fg-btn:hover { background: var(--chrome-active); }
+.fa-fg-btn[data-set="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
+.fa-fg-btn[aria-expanded="true"] { border-color: var(--accent); }
+.fa-fg-n { color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.fa-fg-caret { color: var(--muted); font-size: 11px; line-height: 1; }
+.fa-fg-sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+.fa-fg-btn:focus-visible, .fa-fg-opt:focus-visible, .fa-fg-pin:focus-visible, .fa-fg-otrow:focus-visible, .fa-fg-tile:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.fa-fg-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+.fa-fg-head h3 { margin: 0; font-size: var(--text-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.fa-fg-head button:disabled { opacity: .4; }
+.fa-fg-cols { display: grid; gap: 0 16px; align-items: start; }
+.fa-fg-cols[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fa-fg-cols[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fa-fg-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fa-fg-col + .fa-fg-col { border-left: 1px solid var(--border); padding-left: 16px; }
+.fa-fg-col:empty { display: none; }
+.fa-fg-sec { position: relative; min-width: 0; }
+.fa-fg-sechead { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 20px; }
+.fa-fg-sechead h4 { margin: 0 0 4px; font-size: var(--text-xs); font-weight: 700; }
+.fa-fg-sec[data-self="true"] > .fa-fg-sechead { position: absolute; top: 0; right: 0; z-index: 1; }
+.fa-fg-sec[data-self="true"] .fa-axrow-head { padding-right: 22px; }
+.fa-fg-sec[data-section="x_height_em"] .fa-axrow-head, .fa-fg-sec[data-section="contrast"] .fa-axrow-head { padding-right: 22px; }
+.fa-fg-pin { margin-left: auto; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius-sm); color: var(--muted); opacity: .45; }
+.fa-fg-sec:hover .fa-fg-pin, .fa-fg-pin:focus-visible, .fa-fg-pin[aria-pressed="true"] { opacity: 1; }
+.fa-fg-pin[aria-pressed="true"] { color: var(--accent-ink); }
+
+.fa-fg-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+.fa-fg-opt { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--text-xs); white-space: nowrap; }
+.fa-fg-opt:hover { background: var(--chrome-active); }
+.fa-fg-opt[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.fa-fg-hg { font-size: 14px; line-height: 1; }
+.fa-fg-hg[data-contrast="monoline"] { font-family: "Helvetica Neue", sans-serif; font-weight: 500; }
+.fa-fg-hg[data-contrast="high_contrast"] { font-family: Didot, "Bodoni 72", serif; }
+
+.fa-fg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.fa-fg-tile { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 5px; border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; min-width: 0; }
+.fa-fg-tile:hover { background: var(--chrome-active); }
+.fa-fg-tile[data-on="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.fa-fg-ag { font-size: 24px; line-height: 1.25; font-family: "Helvetica Neue", Helvetica, sans-serif; }
+.fa-fg-tile[data-class="serif"] .fa-fg-ag { font-family: Georgia, "Times New Roman", serif; }
+.fa-fg-tile[data-class="slab"] .fa-fg-ag { font-family: Rockwell, "American Typewriter", serif; }
+.fa-fg-tile[data-class="mono"] .fa-fg-ag { font-family: Menlo, Consolas, monospace; }
+.fa-fg-tile[data-class="script"] .fa-fg-ag { font-family: "Snell Roundhand", "Segoe Script", cursive; }
+.fa-fg-tile[data-class="handwriting"] .fa-fg-ag { font-family: "Bradley Hand", Noteworthy, "Segoe Print", cursive; }
+.fa-fg-tile[data-class="display"] .fa-fg-ag { font-family: Impact, "Arial Black", sans-serif; }
+.fa-fg-tile[data-class="blackletter"] .fa-fg-ag { font-family: Luminari, "Old English Text MT", fantasy; }
+.fa-fg-tname { font-size: var(--text-2xs); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-fg-tiles + .fa-sub-opts { margin-top: 8px; }
+.fa-sub-opts label { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: var(--text-sm); }
+
+.fa-fg-ot { display: flex; flex-direction: column; max-height: 300px; overflow: auto; }
+.fa-fg-otrow { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 4px; text-align: left; font-size: var(--text-xs); }
+.fa-fg-otrow:hover { background: var(--chrome-active); }
+.fa-fg-otrow[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.fa-fg-otsample { flex: none; width: 30px; text-align: center; font-size: 14px; font-family: "Hoefler Text", Georgia, serif; white-space: nowrap; overflow: hidden; }
+.fa-fg-otname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.fa-fg-other { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; font-size: var(--text-xs); }
+.fa-fg-other summary { cursor: pointer; color: var(--muted); }
+.fa-fg-other .fa-fg-chips { margin-top: 6px; }
+
+.fa-lang-cols { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; margin-top: 6px; }
+.fa-lang-scripts { list-style: none; margin: 0; padding: 0 10px 0 0; border-right: 1px solid var(--border); }
+.fa-lang-scripts .fa-lang-row[aria-current="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.fa-lang-cols .fa-lang-list { margin-top: 0; max-height: 260px; }

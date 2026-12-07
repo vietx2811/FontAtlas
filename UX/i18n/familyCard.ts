@@ -1,5 +1,7 @@
 /** Chuỗi thẻ family. "Styles" giữ tiếng Anh, chú giải trong tooltip. */
 export const FAMILY_I18N = {
+
+  'fam.moreStyles': '+{n} kiểu',
   'fam.styles': 'Styles: {n} kiểu (độ đậm × nghiêng) trong họ font', 'fam.fav': 'Yêu thích', 'fam.on': 'Bật cả họ', 'fam.off': 'Tắt cả họ', 'fam.get': 'Tải và bật',
   'fam.class.tip': '{name}: kiểu chữ (class) của họ',
   'fam.license.tip': 'Giấy phép của họ: {license}. Chỉ để tham khảo, không chặn bật font.', 'fam.prev': 'Style trước', 'fam.dot.n': 'Đang bật {n}/{total}', 'fam.dot.none': 'Chưa bật · {total} kiểu', 'fam.next': 'Style sau', 'fam.more': 'Xem thêm {n} tag', 'fam.src.google': 'Nguồn: Google Fonts', 'fam.src.adobe': 'Nguồn: Adobe Fonts',

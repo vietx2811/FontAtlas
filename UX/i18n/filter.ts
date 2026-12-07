@@ -8,7 +8,7 @@ export const FILTER_I18N = {
 export const FILTER_I18N_2 = {
  'adv.error': 'Không tải được miền số đo: {msg}', 'adv.retry': 'Thử lại',
   'adv.class': 'Phân loại', 'adv.style': 'Style', 'adv.library': 'Thư viện', 'adv.license': 'Giấy phép', 'adv.vi': 'Tiếng Việt',
-  'adv.measured': 'measured', 'adv.osClass': 'OS/2 class', 'adv.varMatch': 'Font Variable cũng khớp khi dải trục {axis} giao khoảng này',
+  'adv.measured': 'measured', 'adv.osClass': 'OS/2 class', 'adv.unit.xheight': '% của em', 'adv.unit.contrast': '1 : N = nét mảnh : nét đậm', 'adv.varMatch': 'Font Variable cũng khớp khi dải trục {axis} giao khoảng này',
 
 } as const;
 
@@ -26,4 +26,16 @@ export const FILTER_I18N_4 = {
  'fgroup.lang.all': 'đủ tất cả', 'fgroup.lang.any': 'một trong',
   'search.placeholder': 'Tìm font', 'search.clear': 'Xoá tìm kiếm', 'slider.min': 'tối thiểu', 'slider.max': 'tối đa',
   'lang.state.off': 'chưa chọn', 'lang.state.full': 'đủ', 'lang.state.near': 'gần đủ', 'lang.row': '{name}: {state}',
+} as const;
+
+export const FILTER_I18N_5 = {
+  'fgrp.category': 'Category', 'fgrp.properties': 'Properties', 'fgrp.language': 'Language', 'fgrp.more': 'More',
+  'fgrp.bar': 'Nhóm bộ lọc', 'fgrp.pins': 'Bộ lọc đã ghim', 'fgrp.reset': 'Đặt lại', 'fgrp.toastReset': 'Đã đặt lại nhóm “{label}”',
+  'fgrp.pin': 'Ghim {name} lên thanh lọc', 'fgrp.unpin': 'Bỏ ghim {name}', 'fgrp.pinHint': 'Kéo để đổi thứ tự (hoặc ⌥← / ⌥→)',
+  'fgrp.otherAxes': 'Số đo khác', 'fgrp.unknown': 'Unknown', 'fgrp.scripts': 'Hệ chữ', 'fgrp.script.other': 'Khác', 'fgrp.empty': 'Chưa có ngôn ngữ nào trong hệ chữ này.',
+  'adv.contrast': 'Contrast', 'adv.slant': 'Slant', 'adv.traits': 'Shape traits', 'adv.ot': 'OpenType', 'adv.tech': 'Công nghệ', 'adv.format': 'Định dạng', 'adv.styles': 'Số kiểu trong họ',
+  'filter.color': 'Color', 'filter.color.gloss': 'font có glyph nhiều màu', 'filter.upright': 'Upright', 'filter.backslant': 'Backslant', 'filter.backslant.gloss': 'chữ ngả về bên trái',
+  'filter.monoline': 'Low', 'filter.highContrast': 'High', 'filter.styles': '{range} kiểu',
+  'filter.trait.stencil.gloss': 'nét bị ngắt như khuôn phun', 'filter.trait.inline_outline.gloss': 'có đường kẻ trong nét hoặc chỉ viền', 'filter.trait.rounded.gloss': 'đầu nét bo tròn',
+  'filter.trait.fat_face.gloss': 'nét chính cực dày, nét phụ mảnh', 'filter.trait.pixel.gloss': 'dựng từ ô vuông', 'filter.trait.decorative.gloss': 'trang trí, dùng cho tiêu đề', 'filter.trait.reverse_contrast.gloss': 'nét ngang dày hơn nét dọc',
 } as const;

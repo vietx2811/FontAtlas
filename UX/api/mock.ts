@@ -59,11 +59,11 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{Mn}/gu, '').replace(/
 const keyOf = (k: FaceKeyDto) => `${k.hashHex}:${k.faceIndex}`;
 const ok = <T,>(v: T): Promise<T> => Promise.resolve(structuredClone(v));
 
-/** Ảnh preview giả: SVG chữ đen trên nền trong suốt (dùng làm mask như PNG alpha thật). */
+/** Ảnh preview giả: SVG chữ đen trên nền trong suốt (dùng làm mask như PNG alpha thật). Baseline ở 0.445 chiều cao như renderer thật (vpad + ascent ≈ 0.95 em trên canvas cao 7/3 em). */
 function svgPreview(text: string, px: PxBucket, family: string, weight: number, italic: boolean): string {
   const { width, height } = cssSize(px);
   const esc = (s: string) => s.replace(/[<>&"']/g, c => `&#${c.charCodeAt(0)};`);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><text x="4" y="${height * 0.68}" font-size="${px / 2}" font-family="${esc(SYSTEM_FONTS[family] ?? family)}, sans-serif" font-weight="${weight}" font-style="${italic ? 'italic' : 'normal'}" fill="#000">${esc(text)}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><text x="4" y="${height * 0.445}" font-size="${px / 2}" font-family="${esc(SYSTEM_FONTS[family] ?? family)}, sans-serif" font-weight="${weight}" font-style="${italic ? 'italic' : 'normal'}" fill="#000">${esc(text)}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
@@ -489,6 +489,21 @@ export function createMockApi(o: MockOptions = {}): Api {
         out.push({ family: r.family, start: i, count: 1, matchCount: 1, styleTotal: totals.get(fold(r.family)) ?? 1 });
       });
       return out;
+    },
+    async filterFacets() {
+      return { otFeatures: [{ value: 'liga', count: 60 }, { value: 'kern', count: 58 }, { value: 'onum', count: 14 }, { value: 'lnum', count: 22 }, { value: 'smcp', count: 9 }, { value: 'ss01', count: 7 }], colorNo: 90, colorYes: 4, formats: [{ value: 'ttf', count: 70 }, { value: 'otf', count: 22 }, { value: 'woff2', count: 2 }] };
+    },
+    async anatomyFacets(q = {}) {
+      const { items } = await this.queryFaces({ ...q, anatomy: [], offset: 0, limit: 1000 });
+      const CODES = ['pointed', 'flat', 'round'];
+      const hash = (str: string) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+      // Mock: mã suy ra từ hash tên family (ổn định giữa các lần gọi); beta theo bảng held-out của backend (chỉ M-flat đã đủ chuẩn).
+      return ['apex_a', 'apex_m', 'apex_v', 'apex_w'].map(traitId => {
+        const counts = new Map<string, number>(CODES.map(c => [c, 0]));
+        let unknown = 0;
+        for (const r of items) { const h = hash(`${traitId}:${r.family}`) % 11; if (h === 10) { unknown++; continue; } const code = h < 6 ? 'flat' : h < 8 ? 'round' : 'pointed'; counts.set(code, (counts.get(code) ?? 0) + 1); }
+        return { traitId, unknown, values: CODES.map(code => ({ code, count: counts.get(code) ?? 0, beta: !(traitId === 'apex_m' && code === 'flat') })) };
+      });
     },
     async classFacets(q = {}) {
       const { items } = await this.queryFaces({ ...q, classes: [], subclasses: [], offset: 0, limit: 1000 });

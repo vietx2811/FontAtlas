@@ -53,6 +53,23 @@
 .fa-fam-badge { font-weight: 600; padding: 2px 5px; border: 1px solid var(--border); border-radius: 5px; }
 .fa-fam-pop { position: absolute; left: 8px; right: 8px; bottom: 34px; max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); z-index: 2; }
 .fa-fam-pop .fa-fam-tag { max-width: none; }
+/* Mật độ gọn: "Tên · Kiểu" và meta cùng một hàng, chữ mẫu chiếm phần còn lại. */
+.fa-fam[data-density="compact"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 26px minmax(0, 1fr); padding-bottom: 6px; }
+.fa-fam[data-density="compact"] .fa-fam-head { grid-area: 1 / 1; display: flex; align-items: center; gap: 5px; padding: 4px 4px 0 var(--pad-l); }
+.fa-fam[data-density="compact"] .fa-fam-name { flex: 0 1 auto; min-width: 0; gap: 6px; }
+.fa-fam[data-density="compact"] .fa-fam-name .fa-state { top: 3px; }
+.fa-fam[data-density="compact"] .fa-fam-style { flex: 0 100 auto; min-width: 0; }
+.fa-fam[data-density="compact"] .fa-fam-style:not(:empty)::before { content: "·"; margin-right: 5px; }
+.fa-fam[data-density="compact"] .fa-fam-foot { grid-area: 1 / 2; height: auto; max-width: 190px; padding: 4px 8px 0 0; overflow: hidden; }
+.fa-fam[data-density="compact"] .fa-fam-tags { flex: 0 1 auto; }
+.fa-fam[data-density="compact"] .fa-fam-right { gap: 4px; }
+.fa-fam[data-density="compact"] .fa-fam-preview { grid-area: 2 / 1 / 3 / 3; padding-right: 8px; }
+/* Sao xuống góc dưới phải để không đè meta. */
+.fa-fam[data-density="compact"] .fa-star { top: auto; bottom: 4px; right: 4px; width: 24px; height: 24px; background: var(--card); }
+.fa-fam[data-density="compact"] .fa-fam-ticks { bottom: 1px; right: 34px; }
+.fa-fam[data-density="compact"] .fa-fam-step { bottom: 10px; }
+.fa-fam[data-density="compact"] .fa-fam-step.next { right: 30px; }
+.fa-fam[data-density="compact"] .fa-fam-pop { top: 28px; bottom: auto; }
 @media (prefers-reduced-motion: reduce) { .fa-fam { transition: none; } .fa-fam:hover .fa-fam-step { opacity: 1; pointer-events: auto; } }
 .fa-fam-grid { position: relative; padding: 0 4px; box-sizing: border-box; } /* mép cột trùng lưới face */
 .fa-fam-row { position: absolute; left: 0; right: 0; display: grid; gap: 8px; }
