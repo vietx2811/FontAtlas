@@ -16,6 +16,8 @@ const TARGETS: Record<1 | 2 | 3, string[]> = {
   3: ['[data-testid=draft-save]', '[data-testid=desk-combo-suggest]'],
 };
 const W = 272, GAP = 12, EDGE = 8;
+/** Các lớp nằm trên coach-mark: menu, hộp thoại, popover, tooltip, popover lọc khay, menu của một vai. */
+const ABOVE_TIP = '[role="menu"], [role="dialog"]:not(.fa-coach), [role="alertdialog"], [aria-modal="true"], [role="tooltip"], .fa-tray-pop:not([hidden]), [data-menu="open"]';
 
 type Pos = { left: number; top: number; arrow: number; side: 'top' | 'bottom' | 'left' | 'right'; w: number; row: boolean };
 const find = (step: 1 | 2 | 3): HTMLElement | null => { for (const s of TARGETS[step]) { const el = document.querySelector<HTMLElement>(s); if (el) return el; } return null; };
@@ -77,7 +79,12 @@ export function PairingTips({ api, hasFont, draftOpen }: { api: Api; hasFont: bo
   }, [active, step]);
   useEffect(() => {
     if (!active) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); usePairingTips.getState().finish(api); } };
+    // Nghe ở capture để Esc đóng tip trước khi Desk coi là "rời bàn"; nhưng còn lớp nào nằm trên tip (hoặc đang gõ) thì nhường phím cho nó.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if ((e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]') || document.querySelector(ABOVE_TIP)) return;
+      e.stopPropagation(); usePairingTips.getState().finish(api);
+    };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [active, api]);
