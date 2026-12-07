@@ -1,7 +1,6 @@
 import type { Api } from '../../api';
 import type { FaceRowDto } from '../../bindings';
-import { numberText, unitText } from '../detail/tabs/measurements';
-import { formatDecimal } from '../../i18n';
+import { numberText, plainAxisValue, unitText } from '../detail/tabs/measurements';
 import { TermTip, termName } from '../ui/terms';
 import { useStripFaces } from './DetailStrip';
 
@@ -12,8 +11,8 @@ const ART: Record<string, React.ReactNode> = {
 };
 const METRICS = ['x_height_em', 'contrast', 'aperture'] as const;
 const LABEL: Record<string, string> = { x_height_em: 'x-height', contrast: 'Contrast', aperture: 'Aperture' };
-/** Độ tương phản là tỷ số dày/mảnh: in dạng "8,6∶1" cho dễ đọc. */
-const valueText = (k: string, v: number, unit: string | null): string => (k === 'contrast' ? `${formatDecimal(v, 1)}∶1` : numberText(v, unit) + unitText(unit));
+/** Contrast in dạng "1:8,6" (mảnh : đậm), cùng một hàm với bộ lọc. */
+const valueText = (k: string, v: number, unit: string | null): string => (k === 'contrast' ? plainAxisValue(k)!(v) : numberText(v, unit) + unitText(unit));
 
 /** Số đo chính của font trong một vai: icon + số, thuật ngữ có tooltip. Số chưa đo được thì không hiện. */
 export function ZoneMeta({ api, row }: { api: Api; row: FaceRowDto }): React.JSX.Element | null {

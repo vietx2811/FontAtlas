@@ -3,8 +3,8 @@ import { vi } from '..';
 import { en } from '../en';
 
 /** Từ điển đổi tên (Pairing v2 SPEC §1): "Case" → Pairing, "Dự án/Project" (collection) → Font List.
- *  Hai ngoại lệ có chủ đích: "Case" của OpenType (hoa/thường) và "dự án dùng tiếng Việt" (khái niệm công việc thiết kế). */
-const ALLOWED = new Set(['ot.case', 'pt.projectVi', 'pt.turnOffVi', 'pair.vi', 'pair.emptyVi', 'set.projectVi', 'ai.share.cases.note']);
+ *  Hai ngoại lệ có chủ đích: "Case" của OpenType (hoa/thường) và ghi chú chia sẻ AI (ai.share.cases.note). */
+const ALLOWED = new Set(['ot.case', 'ai.share.cases.note']);
 
 describe('đổi tên hiển thị: Pairing / Font List', () => {
   it('vi: không còn "Case" hay "Dự án" trong chuỗi hiển thị', () => {
