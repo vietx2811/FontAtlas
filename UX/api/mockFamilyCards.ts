@@ -18,7 +18,7 @@ export function createMockFamilyCards(rows: readonly FaceRow[]): FamilyCardsApi 
         key, family, availability: active ? 'active' : 'local', measured: true, category: null, class: null, designers: [],
         license: faces[0].licenseClass, licenseReview: !['ofl', 'apache'].includes(faces[0].licenseClass), axes: [], subsets: [],
         vi: miss === 0 ? 'full' : 'partial', viMissing: miss, styleCount: faces.length,
-        styles: faces.map(f => ({ name: f.subfamily ?? 'Regular', weight: f.weightClass, italic: f.isItalic, postscriptName: null, face: { hashHex: f.hashHex, faceIndex: f.faceIndex }, availability: 'local' as const })),
+        styles: faces.map(f => ({ name: f.subfamily ?? 'Regular', weight: f.weightClass, italic: f.isItalic, postscriptName: null, face: { hashHex: f.hashHex, faceIndex: f.faceIndex }, availability: 'local' as const, coords: [], instances: [], fileSize: null })),
         previewStyle: null, isFavorite: favorites.has(id(key)), tagIds: [...(tags.get(id(key)) ?? [])], updateAvailable: false, localCopy: false, dateAdded: null,
       };
     });
