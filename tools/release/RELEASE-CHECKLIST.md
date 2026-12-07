@@ -6,6 +6,6 @@ Chạy từ gốc repo, trên nhánh phát hành đã qua `local_ci` (PASS, kèm
 2. **Giấy phép bên thứ ba:** `bash tools/release/third_party_notices.sh` để tạo lại `UX/src-tauri/resources/THIRD-PARTY-NOTICES.txt`, commit nếu đổi, rồi chạy `bash tools/release/third_party_notices.sh --check`. Bước này phải xanh: nó thất bại khi có giấy phép ngoài danh sách cho phép (GPL/LGPL/AGPL, không khai báo…), khi có tệp dữ liệu mới trong `UX/public`, `crates/*/data`, `resources` chưa được kiểm giấy phép (thêm vào `DATA_ITEMS`), hoặc khi file đã commit lệch `Cargo.lock`/`node_modules`. Cần `npm ci` trong `UX/` và cargo đã fetch. Không tải gì.
 3. **CI đầy đủ** trên đúng SHA sẽ phát hành: `bash tools/ci/local_ci.sh <ref> --full --no-cache` (note `pass` cùng cây, `mode=full`) và lượt GitHub `ci` xanh trên SHA đó.
 4. **Build release:** `bash tools/release/build_release.sh`. Nó chạy `third_party_notices.sh --check` và `bump_version.sh --check`, rồi `cd UX && cargo tauri build --bundles app`. Script kiểm `Contents/Resources/THIRD-PARTY-NOTICES.txt` có mặt. Không mở app vừa build (dữ liệu thật của người dùng).
-5. **Đóng DMG:** `bash tools/release/make_dmg.sh "<Font Atlas.app>" <out.dmg>`; script từ chối app thiếu `THIRD-PARTY-NOTICES.txt`.
+5. **Đóng DMG:** `bash tools/release/make_dmg.sh "<Font Atlas.app>" <out.dmg>`; script từ chối app thiếu `THIRD-PARTY-NOTICES.txt`, ký ad-hoc cả bundle và kiểm chữ ký trước khi đóng.
 
 Màn Credits trong app trỏ tới `Contents/Resources/THIRD-PARTY-NOTICES.txt` (cạnh `NOTICE-hyperglot.md`, `LICENSE-hyperglot.txt`).
