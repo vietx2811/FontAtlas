@@ -394,7 +394,7 @@
     const measure = label => {
       const sc = document.querySelector('[data-testid=library-grid-scroller]'); const grid = document.querySelector('[role=grid]');
       const lib = document.querySelector('.fa-lib'); const panel = document.querySelector('aside.fa-panel');
-      const size = Number(document.querySelector('.fa-composer input[type=range]')?.value ?? 34);
+      const size = Number(document.querySelector('[data-testid=sample-open]')?.dataset.size ?? 34);
       const cols = Number(grid?.getAttribute('aria-colcount'));
       const expected = grid ? Math.max(1, Math.floor((grid.getBoundingClientRect().width - 28) / (140 + size * 2.6 + 8))) : null;
       const sr = sc?.getBoundingClientRect(); const pr = panel?.getBoundingClientRect();
