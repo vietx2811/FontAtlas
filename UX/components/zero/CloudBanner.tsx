@@ -101,9 +101,8 @@ export function CloudBanner({ api, targets, count }: { api: Api; targets: Source
   );
 }
 
-/** Chip đặt trên thanh tiêu đề: tự lấy nguồn + trạng thái cloud của view đang xem ("Tất cả" hoặc một nguồn Library). */
-export function CloudChip({ api }: { api: Api }): React.JSX.Element | null {
-  const view = useUiStore(s => s.view);
+/** Chip đặt trên hàng Sidebar: `view` = phạm vi của hàng đó ("Tất cả" hoặc nguồn Library). */
+export function CloudChip({ api, view }: { api: Api; view: string }): React.JSX.Element | null {
   const sources = useSourcesStore(s => s.sources);
   const cloud = useScanStore(s => s.cloud);
   const runs = useCloudDownloadStore(s => s.runs);

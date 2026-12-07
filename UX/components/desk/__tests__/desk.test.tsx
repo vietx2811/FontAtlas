@@ -29,47 +29,48 @@ describe('role groups', () => {
 describe('Pair from peek (2d)', () => {
   beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
 
-  it('opens the Pairing Desk on the other role with the candidate as the trial; nothing is placed yet', async () => {
+  it('New Combo: đặt cả hai font thành một Combo trong Pairing mới, mở ở vai còn lại', async () => {
     const api = createMockApi();
     const detail = await detailOf(api, 'Playfair Display');
     render(<PairTab api={api} detail={detail} css={{}} />); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
     const d = useUiStore.getState().desk!;
     expect(d).toMatchObject({ role: 'body' });
-    expect(d.trial).not.toBeNull();
     const c = await api.getCase(d.caseId);
-    expect(c.combos[0].slots.map(s => s.role)).toEqual(['display']);
+    expect(c.combos).toHaveLength(1);
+    expect(c.combos[0].slots.map(s => s.role).sort()).toEqual(['body', 'display']);
     expect(c.settings).toMatchObject({ vi: true, mode: 'safe' });
   });
 
-  it('is idempotent: opening twice neither duplicates the Pairing nor the font', async () => {
+  it('bấm hai lần không nhân đôi Pairing hay Combo', async () => {
     const api = createMockApi();
     const detail = await detailOf(api, 'Playfair Display');
     render(<PairTab api={api} detail={detail} css={{}} />); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
-    expect((await api.listCases()).length).toBe(1);
+    const list = await api.listCases();
+    expect(list).toHaveLength(1);
+    expect(list[0].comboCount).toBe(1);
   });
 
-  it('an occupied anchor role asks first; Giữ opens without replacing, Thay replaces', async () => {
+  it('cặp khác thành Combo riêng, Combo cũ giữ nguyên; menu thêm vào Pairing có sẵn hoặc Pairing mới', async () => {
     const api = createMockApi();
     const a = await detailOf(api, 'Playfair Display'); const b = await detailOf(api, 'Source Serif 4');
-    const { unmount } = render(<PairTab api={api} detail={a} css={{}} />); await settle();
+    const first = render(<PairTab api={api} detail={a} css={{}} />); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
-    const caseId = useUiStore.getState().desk!.caseId; unmount();
-    useUiStore.setState({ desk: null });
+    const caseId = useUiStore.getState().desk!.caseId; first.unmount();
     render(<PairTab api={api} detail={b} css={{}} />); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
-    expect(useUiStore.getState().desk).toBeNull();
-    expect(screen.getByRole('dialog').textContent).toMatch(/Playfair Display/);
-    fireEvent.click(screen.getByTestId('occupied-keep')); await settle();
-    expect(useUiStore.getState().desk?.caseId).toBe(caseId);
-    expect((await api.getCase(caseId)).combos[0].slots[0].row?.family).toBe('Playfair Display');
-    useUiStore.setState({ desk: null });
-    fireEvent.click(screen.getByTestId('open-desk')); await settle();
-    fireEvent.click(screen.getByTestId('occupied-replace')); await settle();
-    expect((await api.getCase(caseId)).combos[0].slots[0].row?.family).toBe('Source Serif 4');
-    expect(useUiStore.getState().desk).not.toBeNull();
+    let c = await api.getCase(caseId);
+    expect(c.combos).toHaveLength(2);
+    expect(c.combos[0].slots.find(s => s.role === 'display')?.row?.family).toBe('Playfair Display');
+    expect(c.combos[1].slots.find(s => s.role === 'display')?.row?.family).toBe('Source Serif 4');
+    fireEvent.click(screen.getByTestId('pair-add-to')); await settle();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Pairing mới/ })); await settle();
+    expect(await api.listCases()).toHaveLength(2);
+    expect(useUiStore.getState().desk!.caseId).not.toBe(caseId);
+    c = await api.getCase(caseId);
+    expect(c.combos).toHaveLength(2);
   });
 });
 
@@ -82,7 +83,7 @@ describe('PairingDesk', () => {
     return { api, res };
   }
   const mount = async (api: ReturnType<typeof createMockApi>, res: Awaited<ReturnType<ReturnType<typeof createMockApi>['openCaseFromPeek']>>) => {
-    const desk = { caseId: res.case.id, comboId: res.comboId, role: res.otherRole, trial: res.trial };
+    const desk = { caseId: res.case.id, comboId: res.comboId, role: res.otherRole };
     render(<PairingDesk api={api} desk={desk} />); await settle();
   };
 
@@ -93,15 +94,17 @@ describe('PairingDesk', () => {
     expect(roles[0].textContent).toMatch(/Playfair Display/);
     expect(roles[1].getAttribute('aria-pressed')).toBe('true');
     expect(screen.getAllByTestId('desk-cand').length).toBeGreaterThan(0);
-    expect(screen.getByTestId('desk-place').getAttribute('aria-disabled')).toBe('false');
+    expect(screen.queryByTestId('desk-trying')).toBeNull(); // không còn "thử": trang chỉ hiện font đã đặt
   });
 
-  it('ArrowDown tries the next candidate; Enter places it in the role through setComboSlot', async () => {
+  it('↑↓ chỉ trỏ thẻ, không đổi trang; Enter đặt thẻ đang trỏ vào vai', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     const desk = screen.getByTestId('pairing-desk');
-    const before = screen.getByTestId('desk-trying').textContent;
+    const page = screen.getByTestId('desk-preview').textContent;
     fireEvent.keyDown(desk, { key: 'ArrowDown' }); await settle();
-    expect(screen.getByTestId('desk-trying').textContent).not.toBe(before);
+    fireEvent.keyDown(desk, { key: 'ArrowDown' }); await settle();
+    expect(screen.getAllByTestId('desk-cand')[1].getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('desk-preview').textContent).toBe(page);
     fireEvent.keyDown(desk, { key: 'Enter' }); await settle();
     const c = await api.getCase(res.case.id);
     expect(c.combos[0].slots.map(s => s.role)).toEqual(['display', 'body']);
@@ -145,17 +148,36 @@ describe('PairingDesk', () => {
     expect(await rolesNow()).toContain('Hero'); expect(await rolesNow()).not.toContain(victim);
   });
 
-  it('G2: the + button on a candidate places that font in the selected role; click on the row alone does not', async () => {
+  it('bấm thẻ là đặt ngay vào vai đang chọn; Hoàn tác trả vai và danh sách font của Pairing về như cũ', async () => {
+    const { api, res } = await seeded(); await mount(api, res);
+    const before = await api.getCase(res.case.id);
+    const spy = vi.spyOn(api, 'setComboSlot');
+    expect(screen.queryByTestId('desk-cand-add')).toBeNull(); // không có nút phụ
+    fireEvent.click(screen.getAllByTestId('desk-cand')[0]); await settle();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((await api.getCase(res.case.id)).combos[0].slots.map(s => s.role)).toEqual(['display', 'body']);
+    const n = useNoticeStore.getState().notices.at(-1)!;
+    expect(n.text).toMatch(/Đã đặt .* vào vai Body/); expect(n.action?.label).toBe('Hoàn tác');
+    n.action!.run(); await settle();
+    const after = await api.getCase(res.case.id);
+    expect(after.combos[0].slots.map(s => s.role)).toEqual(['display']);
+    expect(after.faces.map(f => f.key)).toEqual(before.faces.map(f => f.key));
+  });
+
+  it('bấm đôi vào chữ mẫu trên thẻ thì sửa chữ dùng chung, không đặt font; bấm một lần vào chữ vẫn đặt', async () => {
     const { api, res } = await seeded(); await mount(api, res);
     const spy = vi.spyOn(api, 'setComboSlot');
-    const cands = screen.getAllByTestId('desk-cand');
-    fireEvent.click(cands[0]); await settle();
-    expect(spy).not.toHaveBeenCalled(); // click chỉ chọn/thử
-    const add = cands[0].querySelector('[data-testid=desk-cand-add]') as HTMLButtonElement;
-    expect(add.getAttribute('aria-label')).toBe('Thêm vào vai Body');
-    fireEvent.click(add); await settle();
-    expect(spy).toHaveBeenCalledTimes(1); // đúng một lần, không lặp với Enter/double-click
-    expect(useNoticeStore.getState().notices[0].text).toMatch(/Đã đặt .* vào vai Body/);
+    const wait = () => act(async () => { await new Promise(r => setTimeout(r, 320)); });
+    const text = () => screen.getAllByTestId('cand-sample')[0];
+    fireEvent.click(text(), { detail: 1 }); fireEvent.click(text(), { detail: 2 }); fireEvent.doubleClick(text()); await wait();
+    expect(spy).not.toHaveBeenCalled();
+    const input = screen.getByTestId('cand-sample-input');
+    fireEvent.change(input, { target: { value: 'Phở sáng' } }); fireEvent.keyDown(input, { key: 'Enter' }); await settle();
+    expect(useUiStore.getState().sample).toBe('Phở sáng');
+    for (const p of screen.getAllByTestId('cand-preview').slice(0, 2)) expect(p.getAttribute('aria-label') ?? p.textContent).toMatch(/Phở sáng/);
+    expect(spy).not.toHaveBeenCalled();
+    fireEvent.click(text(), { detail: 1 }); await wait(); await settle();
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   const dragTo = (from: HTMLElement, drop: Element) => {
@@ -209,7 +231,7 @@ describe('PairingDesk', () => {
 
   it('G8: kéo vai này thả lên vai kia đổi chỗ hai font, Hoàn tác đổi lại', async () => {
     const { api, res } = await seeded(); await mount(api, res);
-    fireEvent.click(screen.getAllByTestId('desk-cand')[0].querySelector('[data-testid=desk-cand-add]')!); await settle();
+    fireEvent.click(screen.getAllByTestId('desk-cand')[0]); await settle();
     const slots = async () => Object.fromEntries((await api.getCase(res.case.id)).combos[0].slots.map(s => [s.role, s.key.hashHex]));
     const was = await slots(); expect(Object.keys(was).sort()).toEqual(['body', 'display']);
     const btn = (r: string) => screen.getAllByTestId('desk-role').find(b => b.dataset.role === r)!;
@@ -220,23 +242,21 @@ describe('PairingDesk', () => {
     expect(await slots()).toEqual(was);
   });
 
-  it('G2: the + key places the selected candidate; Enter on the + button does not place twice; the in-use font has no + button', async () => {
+  it('phím + đặt thẻ đang trỏ; bấm thẻ đang dùng thì không đặt lại', async () => {
     const { api, res } = await seeded(); await mount(api, res);
-    const spy = vi.spyOn(api, 'setComboSlot');
     const desk = screen.getByTestId('pairing-desk');
-    const add0 = screen.getAllByTestId('desk-cand-add')[0];
-    fireEvent.keyDown(add0, { key: 'Enter' }); await settle();
-    expect(spy).not.toHaveBeenCalled(); // phím Enter trên nút để nút tự xử lý (click)
+    const spy = vi.spyOn(api, 'setComboSlot');
+    fireEvent.keyDown(desk, { key: 'ArrowDown' }); await settle();
     fireEvent.keyDown(desk, { key: '+' }); await settle();
     expect(spy).toHaveBeenCalledTimes(1);
-    // sau khi đặt, font đó là "đang dùng" và không còn nút + ở hàng của nó
-    const inUse = screen.getAllByTestId('desk-cand').filter(c => !c.querySelector('[data-testid=desk-cand-add]'));
-    expect(inUse.length).toBeLessThanOrEqual(1);
+    const used = screen.getAllByTestId('desk-cand').find(c => c.querySelector('[data-testid=cand-inuse]'))!;
+    fireEvent.click(used); await settle();
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   const pickMount = async (role: string, setup?: (api: ReturnType<typeof createMockApi>, res: Awaited<ReturnType<ReturnType<typeof createMockApi>['openCaseFromPeek']>>) => Promise<void>) => {
     const { api, res } = await seeded(); if (setup) await setup(api, res);
-    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role, trial: null }} />); await settle();
+    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role }} />); await settle();
     return { api, res, desk: screen.getAllByTestId('pairing-desk').at(-1)! };
   };
   const checked = () => screen.getAllByRole('radio', { hidden: true }).filter(r => r.getAttribute('aria-checked') === 'true').map(r => (r as HTMLElement).dataset.src);
@@ -292,9 +312,41 @@ describe('PairingDesk', () => {
     const row = screen.getAllByTestId('desk-cand').find(c => c.querySelector('[data-testid=cand-style]'))!;
     expect(row.querySelector('[data-testid=cand-style]')!.textContent).toMatch(/Serif \+ Sans|Superfamily|Cùng cấu trúc/);
     expect(row.textContent).not.toMatch(/\d\.\d|%/);
-    fireEvent.change(screen.getAllByTestId('pick-style').at(-1)!, { target: { value: 'harmony' } }); await settle();
+    vi.spyOn(api, 'modelStatus').mockResolvedValue({ state: 'ready' } as never);
+    fireEvent.click(screen.getAllByTestId('pick-style').at(-1)!); await settle();
+    fireEvent.click(screen.getByTestId('method-harmony')); await settle();
     expect(spy.mock.calls.at(-1)![1].styles).toEqual(['harmony']);
     expect(screen.getAllByTestId('cand-style').every(x => x.textContent === 'Hài hoà')).toBe(true);
+  });
+
+  it('Weight / Width: mỗi face một thẻ, kể cả cùng họ với font mốc; vai nội dung bỏ nét quá mảnh', async () => {
+    const { api, desk } = await pickMount('body');
+    const faces = (await rows(api)).filter(r => r.family === 'Playfair Display' || r.family === 'Be Vietnam Pro');
+    const picks = faces.filter(r => r.family === 'Be Vietnam Pro' && !r.isItalic && ['Thin', 'Regular', 'Bold', 'Black'].includes(r.subfamily ?? ''));
+    expect(picks).toHaveLength(4);
+    vi.spyOn(api, 'suggestPartners').mockImplementation(async () => ({ total: picks.length, unavailable: [], items: picks.map(r => ({ face: { hashHex: r.hashHex, faceIndex: r.faceIndex }, row: r, gate: 'safe', styles: ['weight_width'], roleFit: 'ok', styleFit: 'ok', reasons: [], warnings: [] })) }) as never);
+    fireEvent.keyDown(desk, { key: '1' }); await settle();
+    fireEvent.click(screen.getAllByTestId('pick-style').at(-1)!); await settle();
+    fireEvent.click(screen.getByTestId('method-weight_width')); await settle();
+    expect(screen.getAllByTestId('desk-cand')).toHaveLength(3);
+  });
+
+  it('so font: "Thử trong Pairing" hiện lên trang mà chưa lưu; Đặt thì lưu, Esc thì thôi', async () => {
+    const { api, desk, res } = await pickMount('body');
+    const setSlot = vi.spyOn(api, 'setComboSlot');
+    const tryFirst = async () => {
+      fireEvent.click(screen.getAllByTestId('mode-fonts').at(-1)!); await settle();
+      fireEvent.click(screen.getAllByTestId('fc-try')[0]); await settle();
+    };
+    await tryFirst();
+    expect(screen.getByTestId('desk-trying').textContent).toMatch(/Đang thử/);
+    expect(setSlot).not.toHaveBeenCalled();
+    fireEvent.keyDown(desk.isConnected ? desk : screen.getAllByTestId('pairing-desk').at(-1)!, { key: 'Escape' }); await settle();
+    expect(screen.queryByTestId('desk-trying')).toBeNull();
+    await tryFirst();
+    fireEvent.click(screen.getByTestId('trying-place')); await settle();
+    expect(setSlot).toHaveBeenCalledWith(res.comboId, 'body', expect.anything());
+    expect(screen.queryByTestId('desk-trying')).toBeNull();
   });
 
   it('G5: class chips and the Vietnamese switch filter the list, survive a source change, and "Xoá lọc" resets them', async () => {
@@ -310,7 +362,7 @@ describe('PairingDesk', () => {
     expect(screen.queryByTestId('pick-clear')).toBeNull(); expect((screen.getByTestId('pick-vi') as HTMLInputElement).checked).toBe(false);
   });
 
-  it('thiếu tiếng Việt: Pairing bật "Đủ tiếng Việt" → nhãn Yếu có tooltip nêu lý do; tắt → chỉ dấu "!" + tooltip', async () => {
+  it('thiếu tiếng Việt: Pairing bật "Cần tiếng Việt" → nhãn Yếu có tooltip nêu lý do; tắt → chỉ dấu "!" + tooltip', async () => {
     const { api, desk } = await pickMount('body');
     const real = api.suggestPartners.bind(api);
     vi.spyOn(api, 'suggestPartners').mockImplementation(async (...a) => {
@@ -323,11 +375,11 @@ describe('PairingDesk', () => {
     expect(row().querySelector('[data-testid=cand-fit]')!.textContent).toBe('Yếu');
     expect(row().querySelector('[data-testid=cand-vi-note]')).toBeNull(); // weak + bật: tooltip trên nhãn là đủ
     expect(row().querySelector('[data-testid=cand-why]')!.textContent).not.toMatch(/tiếng Việt/); // lý do không lặp thành chữ
-    fireEvent.keyDown(desk, { key: 'v' }); await settle(); // tắt "Đủ tiếng Việt"
+    fireEvent.keyDown(desk, { key: 'v' }); await settle(); // tắt "Cần tiếng Việt"
     expect(row().querySelector('[data-testid=cand-vi-note]')!.getAttribute('aria-label')).toBe('Thiếu ký tự tiếng Việt');
   });
 
-  it('thiếu tiếng Việt ngoài nguồn Ghép: nhãn mức không vẽ nên dấu "!" vẫn hiện dù Đủ tiếng Việt bật và mức Yếu', async () => {
+  it('thiếu tiếng Việt ngoài nguồn Ghép: nhãn mức không vẽ nên dấu "!" vẫn hiện dù Cần tiếng Việt bật và mức Yếu', async () => {
     const { api, desk } = await pickMount('body');
     const real = api.deskSuggest.bind(api);
     vi.spyOn(api, 'deskSuggest').mockImplementation(async (...a) => {
@@ -342,7 +394,7 @@ describe('PairingDesk', () => {
     expect(rows[0].querySelector('[data-testid=cand-vi-note]')).not.toBeNull();
   });
 
-  it('đổi "Đủ tiếng Việt" gọi lại backend với projectVi mới (checkbox và phím V)', async () => {
+  it('đổi "Cần tiếng Việt" gọi lại backend với projectVi mới (checkbox và phím V)', async () => {
     const { api, desk } = await pickMount('body');
     const spy = vi.spyOn(api, 'deskSuggest');
     fireEvent.keyDown(desk, { key: '1' }); await settle(); fireEvent.keyDown(desk, { key: '2' }); await settle();
@@ -353,7 +405,7 @@ describe('PairingDesk', () => {
     expect(spy.mock.calls.at(-1)![0].projectVi).toBe(true);
   });
 
-  it('nguồn Đã ghim: font thiếu tiếng Việt mức Ổn khi Đủ tiếng Việt bật vẫn có dấu "!"', async () => {
+  it('nguồn Đã ghim: font thiếu tiếng Việt mức Ổn khi Cần tiếng Việt bật vẫn có dấu "!"', async () => {
     const { api, desk } = await pickMount('body');
     fireEvent.click(screen.getAllByTestId('desk-cand')[0].querySelector('[data-testid=desk-cand-pin]')!); await settle();
     const real = api.deskSuggest.bind(api);
@@ -382,8 +434,8 @@ describe('PairingDesk', () => {
   it('G5: a custom role asks for a profile (guess is offered); choosing one makes Role fit return fits instead of unknown', async () => {
     const { api, res, desk } = await pickMount('body');
     await api.addComboRole(res.comboId, 'Tagline');
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'Tagline', trial: null });
-    const { unmount } = render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'Tagline', trial: null }} />); await settle();
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'Tagline' });
+    const { unmount } = render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'Tagline' }} />); await settle();
     expect(screen.getAllByTestId('pick-profile-row').length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('pick-profile-row').at(-1)!.textContent).toMatch(/Đoán: Heading/);
     expect(screen.getAllByTestId('cand-why').at(-1)!.textContent).not.toBe('');
@@ -393,19 +445,9 @@ describe('PairingDesk', () => {
     void desk; unmount();
   });
 
-  it('the peek trial leads the list and is marked', async () => {
-    const api = createMockApi();
-    const rs = await rows(api);
-    const a = rs.find(x => x.family === 'Playfair Display')!; const t = rs.find(x => x.family === 'Fraunces')!;
-    const res = await api.openCaseFromPeek({ face: { hashHex: a.hashHex, faceIndex: 0 }, as: 'heading', candidate: { hashHex: t.hashHex, faceIndex: t.faceIndex }, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-    await mount(api, res);
-    const first = screen.getAllByTestId('desk-cand')[0];
-    expect(first.dataset.trial).toBe('peek'); expect(first.textContent).toMatch(/Fraunces/);
-  });
-
   it('nút ? mở menu và "Xem lại hướng dẫn" hiện lại tip 1/3 (không crash)', async () => {
     const { api, res } = await seeded(); await mount(api, res);
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body' });
     await settle();
     expect(screen.queryByTestId('pairing-tip')).toBeNull(); // beforeEach đã đặt done
     fireEvent.click(await screen.findByTestId('desk-help'));
@@ -417,7 +459,7 @@ describe('PairingDesk', () => {
 
   it('Esc leaves the desk', async () => {
     const { api, res } = await seeded(); await mount(api, res);
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body' });
     fireEvent.keyDown(screen.getByTestId('pairing-desk'), { key: 'Escape' });
     expect(useUiStore.getState().desk).toBeNull();
   });
@@ -472,7 +514,7 @@ describe('PairingDesk', () => {
     const c = await api.getCase(res.case.id);
     vi.spyOn(api, 'getCase').mockResolvedValue({ ...c, faces: Array.from({ length: 250 }, (_, i) => ({ ...c.faces[0], key: { hashHex: String(i).padStart(32, '0'), faceIndex: 0 } })) });
     const spyCase = vi.spyOn(api, 'activationActivateCase');
-    cleanup(); render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: res.otherRole, trial: null }} />); await settle();
+    cleanup(); render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: res.otherRole }} />); await settle();
     fireEvent.click(screen.getByTestId('desk-activate-all')); await settle();
     expect(screen.getByText('Bật tất cả 250 font?')).toBeTruthy();
     fireEvent.click(screen.getByTestId('desk-activate-cancel')); await settle();
@@ -484,12 +526,12 @@ describe('PairingDesk', () => {
 
   it('with no font on the opposite role it says so instead of listing candidates', async () => {
     const { api, res } = await seeded();
-    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'display', trial: null }} />); await settle();
+    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'display' }} />); await settle();
     // display is filled; ask for a role whose opposite group is empty
     useUiStore.setState({ desk: null });
     const api2 = createMockApi();
     const c = await api2.createCase('Vắng'); const combo = await api2.createCombo(c.id);
-    const { unmount } = render(<PairingDesk api={api2} desk={{ caseId: c.id, comboId: combo.id, role: 'body', trial: null }} />); await settle();
+    const { unmount } = render(<PairingDesk api={api2} desk={{ caseId: c.id, comboId: combo.id, role: 'body' }} />); await settle();
     // Không có font ở vai đối diện: nguồn Ghép mờ đi (nói rõ lý do), Role fit vẫn dùng được
     const pair = screen.getAllByTestId('pick-src-pair').at(-1)!; expect(pair.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getAllByTestId('pick-src-role').at(-1)!.getAttribute('aria-checked')).toBe('true');
@@ -503,74 +545,51 @@ describe('DetailStrip (slice 2)', () => {
     const api = createMockApi();
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
     const res = await api.openCaseFromPeek({ face: { hashHex: r.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'display', trial: null }} />); await settle();
+    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'display' }} />); await settle();
     return { api, res };
   }
 
-  it('lists the metric rows; the trial card hints until there is a trial different from the one in use', async () => {
-    const { res } = await mounted();
-    expect(screen.getByTestId('detail-strip')).toBeTruthy();
-    expect(screen.getAllByTestId('strip-delta').length).toBe(8);
+  it('bảng số đo chỉ nói về font đang dùng: một cột, không có cột thử hay Δ', async () => {
+    await mounted();
     expect(screen.getByTestId('strip-card-use').textContent).toMatch(/Playfair Display/);
-    void res;
+    expect(screen.getByTestId('strip-metrics').querySelectorAll('thead th')).toHaveLength(2);
+    expect(screen.queryByTestId('strip-card-try')).toBeNull();
+    expect(screen.queryByTestId('strip-delta')).toBeNull();
   });
 
-  it('after placing a font, trying another shows the signed delta against the one in use', async () => {
-    const { api, res } = await mounted();
-    // body is empty: place the first candidate, then step to the next.
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
-    const { unmount } = render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null }} />); await settle();
-    const desks = screen.getAllByTestId('pairing-desk'); const desk = desks[desks.length - 1];
-    fireEvent.keyDown(desk, { key: 'Enter' }); await settle();
-    fireEvent.keyDown(desk, { key: 'ArrowDown' }); await settle();
-    const cards = screen.getAllByTestId('strip-card-try');
-    expect(cards[cards.length - 1].textContent).not.toMatch(/Rê chuột/);
-    const deltas = screen.getAllByTestId('strip-delta').slice(-8).map(d => d.textContent);
-    expect(deltas.some(x => /^[+−]|±0/.test(x ?? ''))).toBe(true);
-    unmount();
-  });
-
-  it('A4: card shows Glyphs and the Variable tag with axis ranges; Glyphs row has a delta against the one in use', async () => {
+  it('A4: thẻ hiện Glyphs và nhãn Variable kèm khoảng trục', async () => {
     const api = createMockApi();
     const real = api.getFace.bind(api);
-    let useHash = '';
     vi.spyOn(api, 'getFace').mockImplementation(async (f, lang) => {
-      const d = await real(f, lang); const k = f.hashHex === useHash ? 0 : 1; // theo font, không theo thứ tự đọc: 0 = đang dùng, 1 = đang thử
-      return { ...d, file: { ...d.file, numGlyphs: k === 0 ? 1000 : 1200 }, vietnamese: { ...d.vietnamese, total: 186, missing: k === 0 ? [] : Array.from({ length: 12 }, () => 'ặ'), supports: k === 0 },
-        metadata: { ...d.metadata, variableAxes: k === 1 ? [{ tag: 'wght', min: 100, default: 400, max: 900 }, { tag: 'wdth', min: 75, default: 100, max: 125 }, { tag: 'opsz', min: 8, default: 14, max: 144 }] : [] } };
+      const d = await real(f, lang);
+      return { ...d, file: { ...d.file, numGlyphs: 1200 }, metadata: { ...d.metadata, variableAxes: [{ tag: 'wght', min: 100, default: 400, max: 900 }, { tag: 'wdth', min: 75, default: 100, max: 125 }, { tag: 'opsz', min: 8, default: 14, max: 144 }] } };
     });
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
-    useHash = r.hashHex;
     const res = await api.openCaseFromPeek({ face: { hashHex: r.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
-    const trialRow = (await rows(api)).find(x => x.family === 'Fraunces')!;
-    const { unmount } = render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'display', trial: { hashHex: trialRow.hashHex, faceIndex: trialRow.faceIndex } }} />); await settle();
-    for (const el of screen.queryAllByTestId('role-trying')) expect(el.textContent).toMatch(/Fraunces/); // tên đúng font đang hiện trên trang
-    expect(screen.queryAllByTestId('role-trying').length).toBeGreaterThan(0);
-    const use = screen.getAllByTestId('strip-card-use').at(-1)!; const tr = screen.getAllByTestId('strip-card-try').at(-1)!;
-    for (const c of [use, tr]) expect(c.querySelector('[data-testid=vi-ring]')).toBeNull(); // không còn vòng VI cố định; cảnh báo thiếu ký tự theo ngôn ngữ mẫu (lang-note) lấy từ hàng font
-    expect(use.querySelector('[data-testid=strip-glyphs]')?.textContent).toMatch(/1[.,\s]?000 Glyphs/);
-    expect(tr.querySelector('[data-testid=strip-glyphs-dg]')?.textContent).toMatch(/Δ \+200/);
-    expect(tr.querySelector('[data-testid=strip-variable]')?.textContent).toMatch(/wght 100–900 · wdth 75–125/);
-    expect(tr.querySelector('[data-testid=strip-variable]')?.textContent).toMatch(/\+1/);
-    expect(use.querySelector('[data-testid=strip-variable]')).toBeNull();
-    expect(screen.getAllByTestId('strip-glyphs-delta').at(-1)?.textContent).toMatch(/^\+20%$/);
-    unmount();
+    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'display' }} />); await settle();
+    const card = screen.getByTestId('strip-card-use');
+    expect(card.querySelector('[data-testid=vi-ring]')).toBeNull();
+    expect(card.querySelector('[data-testid=strip-glyphs]')?.textContent).toMatch(/1[.,\s]?200 Glyphs/);
+    expect(card.querySelector('[data-testid=strip-variable]')?.textContent).toMatch(/wght 100–900 · wdth 75–125/);
+    expect(card.querySelector('[data-testid=strip-variable]')?.textContent).toMatch(/\+1/);
   });
 
-  it('dock: no fixed Vietnamese ring; a font lacking the sample language shows a red ! saying how many characters are missing', async () => {
+  it('dải dưới trang: font đang dùng thiếu ký tự của ngôn ngữ mẫu thì có "!", đủ thì không', async () => {
     const api = createMockApi();
     const all = await rows(api);
     const lacking = all.find(x => x.viMissing > 0)!; const complete = all.find(x => x.viMissing === 0 && x.family !== lacking.family)!;
-    const res = await api.openCaseFromPeek({ face: { hashHex: complete.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-    const desk = (trial: typeof lacking | null) => ({ caseId: res.case.id, comboId: res.comboId, role: 'display' as const, trial: trial ? { hashHex: trial.hashHex, faceIndex: trial.faceIndex } : null });
-    const { rerender, unmount } = render(<PairingDesk api={api} desk={desk(lacking)} />); await settle();
-    const dock = screen.getAllByTestId('spec-dock').at(-1)!;
+    const open = async (face: typeof lacking) => {
+      const c = await api.createCase('Thử'); const combo = await api.createCombo(c.id);
+      await api.setComboSlot(combo.id, 'display', { hashHex: face.hashHex, faceIndex: face.faceIndex });
+      return render(<PairingDesk api={api} desk={{ caseId: c.id, comboId: combo.id, role: 'display' }} />);
+    };
+    const first = await open(lacking); await settle();
+    const dock = screen.getByTestId('spec-dock');
     expect(dock.querySelector('[data-testid=vi-ring]')).toBeNull();
     expect(dock.querySelector('[data-testid=lang-note]')?.textContent).toBe('!');
-    rerender(<PairingDesk api={api} desk={desk(null)} />); await settle();
-    expect(screen.getAllByTestId('spec-dock').at(-1)!.querySelector('[data-testid=lang-note]')).toBeNull();
-    unmount();
+    first.unmount();
+    await open(complete); await settle();
+    expect(screen.getByTestId('spec-dock').querySelector('[data-testid=lang-note]')).toBeNull();
   });
 
   it('I opens the full measurement panel under the dock, and its toggle closes it', async () => {
@@ -594,7 +613,7 @@ describe('ComboStepper (slice 3)', () => {
     const api = createMockApi();
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
     const res = await api.openCaseFromPeek({ face: { hashHex: r.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body' });
     render(<Host api={api} />); await settle();
     return { api, res };
   }
@@ -687,7 +706,7 @@ describe('candidates exclude the anchor itself', () => {
     const api = createMockApi();
     const r = (await rows(api)).find(x => x.family === 'Playfair Display')!;
     const res = await api.openCaseFromPeek({ face: { hashHex: r.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null }} />); await settle();
+    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body' }} />); await settle();
     expect(screen.queryAllByTestId('desk-cand').some(c => /Playfair Display Regular/.test(c.textContent ?? ''))).toBe(false);
   });
 });
@@ -699,7 +718,7 @@ describe('review fixes (slices 1-3)', () => {
     const rs = await rows(api);
     const a = rs.find(x => x.family === 'Playfair Display')!;
     const res = await api.openCaseFromPeek({ face: { hashHex: a.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body' });
     function Host() { const d = useUiStore(s => s.desk); return d ? <PairingDesk api={api} desk={d} /> : null; }
     render(<Host />); await settle();
     return { api, res };
@@ -730,12 +749,14 @@ describe('review fixes (slices 1-3)', () => {
     const desk = screen.getByTestId('pairing-desk');
     if (screen.getAllByTestId('desk-cand').length < 2) return; // thư viện mock chỉ có một ứng viên: không có gì để giữ
     fireEvent.keyDown(desk, { key: 'ArrowDown' }); await settle();
-    const before = screen.getByTestId('desk-trying').textContent;
+    const sel = () => screen.getAllByTestId('desk-cand').findIndex(c => c.getAttribute('aria-selected') === 'true');
+    const before = sel();
+    expect(before).toBeGreaterThanOrEqual(0);
     fireEvent.click(screen.getByTestId('combo-label')); await settle();
     fireEvent.click(screen.getByRole('menuitem', { name: /Đổi tên Combo/ })); await settle();
     fireEvent.change(screen.getByRole('textbox', { name: /Đổi tên Combo/ }), { target: { value: 'X' } });
     fireEvent.keyDown(screen.getByRole('textbox', { name: /Đổi tên Combo/ }), { key: 'Enter' }); await settle();
-    expect(screen.getByTestId('desk-trying').textContent).toBe(before);
+    expect(sel()).toBe(before);
     void api; void res;
   });
 
@@ -748,7 +769,7 @@ describe('review fixes (slices 1-3)', () => {
   });
 
   it('resumeCompare and openCompare leave no Desk behind', async () => {
-    useUiStore.setState({ desk: { caseId: 1, comboId: 1, role: 'body', trial: null }, compareSession: { faces: [{ hashHex: 'a', faceIndex: 0 }, { hashHex: 'b', faceIndex: 0 }], pinned: [], overlayOn: false, overlayIds: [] } });
+    useUiStore.setState({ desk: { caseId: 1, comboId: 1, role: 'body' }, compareSession: { faces: [{ hashHex: 'a', faceIndex: 0 }, { hashHex: 'b', faceIndex: 0 }], pinned: [], overlayOn: false, overlayIds: [] } });
     useUiStore.getState().resumeCompare();
     expect(useUiStore.getState().desk).toBeNull();
   });
@@ -773,7 +794,7 @@ describe('Compare Combo (slice 4)', () => {
     const res = await api.openCaseFromPeek({ face: { hashHex: a.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
     await api.setComboSlot(res.comboId, 'body', { hashHex: b.hashHex, faceIndex: 0 });
     const c2 = await api.createCombo(res.case.id, 'B', res.comboId);
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: c2.id, role: 'body', trial: null });
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: c2.id, role: 'body' });
     render(<Host api={api} />); await settle();
     return { api, res, c2 };
   }
@@ -812,7 +833,7 @@ describe('review fixes (slices 1-3)', () => {
     const rs = await rows(api);
     const a = rs.find(x => x.family === 'Playfair Display')!;
     const res = await api.openCaseFromPeek({ face: { hashHex: a.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body' });
     function Host() { const d = useUiStore(s => s.desk); return d ? <PairingDesk api={api} desk={d} /> : null; }
     render(<Host />); await settle();
     return { api, res };
@@ -843,12 +864,14 @@ describe('review fixes (slices 1-3)', () => {
     const desk = screen.getByTestId('pairing-desk');
     if (screen.getAllByTestId('desk-cand').length < 2) return; // thư viện mock chỉ có một ứng viên: không có gì để giữ
     fireEvent.keyDown(desk, { key: 'ArrowDown' }); await settle();
-    const before = screen.getByTestId('desk-trying').textContent;
+    const sel = () => screen.getAllByTestId('desk-cand').findIndex(c => c.getAttribute('aria-selected') === 'true');
+    const before = sel();
+    expect(before).toBeGreaterThanOrEqual(0);
     fireEvent.click(screen.getByTestId('combo-label')); await settle();
     fireEvent.click(screen.getByRole('menuitem', { name: /Đổi tên Combo/ })); await settle();
     fireEvent.change(screen.getByRole('textbox', { name: /Đổi tên Combo/ }), { target: { value: 'X' } });
     fireEvent.keyDown(screen.getByRole('textbox', { name: /Đổi tên Combo/ }), { key: 'Enter' }); await settle();
-    expect(screen.getByTestId('desk-trying').textContent).toBe(before);
+    expect(sel()).toBe(before);
     void api; void res;
   });
 
@@ -861,7 +884,7 @@ describe('review fixes (slices 1-3)', () => {
   });
 
   it('resumeCompare and openCompare leave no Desk behind', async () => {
-    useUiStore.setState({ desk: { caseId: 1, comboId: 1, role: 'body', trial: null }, compareSession: { faces: [{ hashHex: 'a', faceIndex: 0 }, { hashHex: 'b', faceIndex: 0 }], pinned: [], overlayOn: false, overlayIds: [] } });
+    useUiStore.setState({ desk: { caseId: 1, comboId: 1, role: 'body' }, compareSession: { faces: [{ hashHex: 'a', faceIndex: 0 }, { hashHex: 'b', faceIndex: 0 }], pinned: [], overlayOn: false, overlayIds: [] } });
     useUiStore.getState().resumeCompare();
     expect(useUiStore.getState().desk).toBeNull();
   });

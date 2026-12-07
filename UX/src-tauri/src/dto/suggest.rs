@@ -117,7 +117,8 @@ pub struct RecentViewDto {
 
 // ---- suggest_partners (G4/G5): font hợp đi cùng một font đang chọn ----
 
-/// Id phong cách pair: contrast | superfamily | same_structure | same_era | display_vs_neutral | harmony.
+/// Id phong cách pair: weight_width | mono_companion | superfamily | contrast | display_vs_neutral | same_structure | same_era | harmony.
+/// `styles == ["weight_width"]` trả nhiều face của một họ (mỗi weight/bề ngang một face); mọi trường hợp khác một face mỗi họ.
 #[derive(Debug, Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export, rename_all = "camelCase")]
@@ -145,7 +146,7 @@ impl Default for SuggestPartnersReqDto {
 pub struct PartnerDto {
     pub face: FaceKeyDto,
     pub row: FaceRowDto,
-    /// "safe" | "controlled" | "experimental" (cổng va chạm của Pairs; không có "blocked").
+    /// "safe" | "controlled" | "experimental" (cổng va chạm của Pairs; không có "blocked"). Cặp đạt `mono_companion` luôn "safe".
     pub gate: String,
     /// Các phong cách (id) mà cặp này đạt ≥ ok.
     pub styles: Vec<String>,
@@ -162,6 +163,17 @@ pub struct PartnerPageDto {
     pub items: Vec<PartnerDto>,
     #[ts(type = "number")]
     pub total: u64,
+    /// Phong cách chưa chạy được với font neo này, kèm mã lý do (UI khoá lựa chọn và giải thích).
+    pub unavailable: Vec<StyleUnavailableDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct StyleUnavailableDto {
+    pub style: String,
+    /// `harmony_no_model` (chưa tải model) | `harmony_not_embedded` (có model, font neo chưa có vector ảnh).
+    pub code: String,
 }
 
 // ---- desk_suggest (G5): các nguồn của cột 2 ----

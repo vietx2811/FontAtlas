@@ -41,6 +41,26 @@ pub fn missing_set(font: &FontRef<'_>, graphemes: &[String]) -> std::collections
     missing_graphemes(font, graphemes).into_iter().collect()
 }
 
+/// Độ phủ của font với một ngôn ngữ (`missing` từ `missing_set`). Nguồn duy nhất cho mức đã lưu và tooltip.
+pub fn lang_coverage_of(
+    font: &FontRef<'_>,
+    e: &fontatlas_core::langdata::LangEntry,
+    missing: &std::collections::HashSet<String>,
+) -> fontatlas_core::langdata::LangCoverage {
+    let mut c = e.evaluate(missing);
+    if e.id == "vie" {
+        let raw = fontatlas_core::vi_missing_precomposed(font);
+        let composed = e
+            .base
+            .iter()
+            .filter(|g| !missing.contains(*g) && g.nfc().any(|ch| raw.contains(&ch)))
+            .cloned()
+            .collect();
+        c.require_precomposed(composed);
+    }
+    c
+}
+
 /// Ngôn ngữ (Hyperglot) mà font đạt ít nhất mức near, theo cmap thật: một lần tính cho mọi ngôn ngữ.
 pub fn supported_langs(font: &FontRef<'_>) -> Vec<(String, fontatlas_core::langdata::LangCoverage, fontatlas_core::langdata::LangLevel)> {
     let db = fontatlas_core::langdata::langdb();
@@ -48,7 +68,7 @@ pub fn supported_langs(font: &FontRef<'_>) -> Vec<(String, fontatlas_core::langd
     db.entries
         .iter()
         .filter_map(|e| {
-            let c = e.evaluate(&missing);
+            let c = lang_coverage_of(font, e, &missing);
             let l = c.level()?;
             Some((e.id.clone(), c, l))
         })

@@ -125,7 +125,7 @@ describe('Desk ↔ Compare wiring', () => {
     const a = rs.find(x => x.family === 'Playfair Display')!; const b = rs.find(x => x.family === 'Source Serif 4')!;
     const res = await api.openCaseFromPeek({ face: { hashHex: a.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
     if (withBody) await api.setComboSlot(res.comboId, 'body', { hashHex: b.hashHex, faceIndex: 0 });
-    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null });
+    useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: 'body' });
     function Host() { const d = useUiStore(s => s.desk); return d ? <PairingDesk api={api} desk={d} /> : null; }
     render(<Host />); await settle();
     return { api, res };

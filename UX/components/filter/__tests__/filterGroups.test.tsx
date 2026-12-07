@@ -16,14 +16,14 @@ const filters = () => useUiStore.getState().filters;
 const set = (f: object) => act(() => { useUiStore.getState().setFilters(f); });
 const btn = (g: string) => document.querySelector<HTMLButtonElement>(`[data-group="${g}"]`)!;
 const pop = () => screen.queryByTestId('group-popover');
-const open = async (g: string, api = createMockApi()) => { render(<FilterGroups api={api} />); fireEvent.click(btn(g)); await settle(); return api; };
+const open = async (g: string, api = createMockApi()) => { render(<FilterGroups api={api} count={null} />); fireEvent.click(btn(g)); await settle(); return api; };
 
 describe('filter groups', () => {
-  beforeEach(() => { localStorage.clear(); useUiStore.setState(initial, true); useFilterBar.setState({ chips: [], open: null, group: null, pins: [], dropped: null }); useNoticeStore.setState({ notices: [] }); });
+  beforeEach(() => { localStorage.clear(); useUiStore.setState(initial, true); useFilterBar.setState({ group: null, pins: [], dropped: null }); useNoticeStore.setState({ notices: [] }); });
   afterEach(() => { vi.restoreAllMocks(); });
 
   it('four group buttons; each counts only its own active filters', () => {
-    render(<FilterGroups api={createMockApi()} />);
+    render(<FilterGroups api={createMockApi()} count={null} />);
     expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Category▾', 'Properties▾', 'Language▾', 'More▾']);
     set({ classes: ['serif'], weightClass: [400, 500], italic: true, traits: ['monoline', 'pixel'], langs: [{ code: 'vie', level: 'full' }], color: true, formats: ['otf'] });
     expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Category· 1▾', 'Properties· 3▾', 'Language· 1▾', 'More· 3▾']);
@@ -71,11 +71,17 @@ describe('filter groups', () => {
     expect(filterChips(filters(), [], 'all').map(c => c.label)).toEqual(expect.arrayContaining(['Upright', 'Backslant', 'Contrast High']));
   });
 
-  it('properties: other measured axes stay reachable and open as their own chip', async () => {
+  it('properties: other measured axes open inside the popover, and stay there while filtering', async () => {
     await open('properties');
+    const stem = () => document.querySelector('[data-section="stem"]');
     fireEvent.click(document.querySelector<HTMLElement>('[data-axis-add="stem"]')!);
-    expect(useFilterBar.getState().open).toBe('stem');
-    expect(useFilterBar.getState().group).toBeNull();
+    await settle();
+    expect(stem()).not.toBeNull();
+    expect(useFilterBar.getState().group).toBe('properties');
+    fireEvent.click(document.querySelector<HTMLElement>('[data-axis-add="stem"]')!);
+    expect(stem()).toBeNull();
+    set({ rawAxisRanges: [{ axis: 'stem', range: [0.1, 0.2] }] });
+    expect(stem()).not.toBeNull();
   });
 
   it('properties: slant is three buttons; the angle slider sits under other measurements', async () => {
@@ -84,11 +90,24 @@ describe('filter groups', () => {
     expect(sec.querySelectorAll('.fa-fg-opt')).toHaveLength(3);
     expect(sec.querySelector('[data-testid=axis-filter-row]')).toBeNull();
     fireEvent.click(document.querySelector<HTMLElement>('[data-axis-add="slant_deg"]')!);
-    expect(useFilterBar.getState().open).toBe('slant_deg');
+    expect(document.querySelector('.fa-fg-other [data-section="slant_deg"]')).not.toBeNull();
   });
 
-  it('language: a script column, Vietnamese first under Latin', async () => {
+  it('language: common languages apply in one click, Vietnamese first with its full/near level', async () => {
     await open('language');
+    const rows = () => [...document.querySelectorAll<HTMLElement>('.fa-lang-quick [data-code]')];
+    expect(rows()[0].dataset.code).toBe('vie');
+    fireEvent.click(rows()[0]);
+    expect(filters().langs).toEqual([{ code: 'vie', level: 'full' }]);
+    fireEvent.click(screen.getByTestId('lang-level-near'));
+    expect(filters().langs).toEqual([{ code: 'vie', level: 'near' }]);
+    fireEvent.click(rows()[0]);
+    expect(filters().langs).toBeUndefined();
+  });
+
+  it('language: "All languages…" shows the script column, Vietnamese first under Latin', async () => {
+    await open('language');
+    fireEvent.click(screen.getByTestId('lang-all'));
     const scripts = [...document.querySelectorAll<HTMLElement>('[data-script]')].map(b => b.dataset.script);
     expect(scripts[0]).toBe('latin');
     expect(document.querySelector<HTMLElement>('.fa-lang-list [data-code]')!.dataset.code).toBe('vie');

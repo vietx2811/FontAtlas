@@ -332,3 +332,34 @@ fn gate_filter_applies_before_top_k() {
     let want = all.iter().filter(|(_, x)| x.gate == other).count().min(3);
     assert_eq!(got.len(), want);
 }
+
+#[test]
+fn one_superfamily_definition_names_table_and_metadata_but_not_the_designer_alone() {
+    let t = SuperfamilyTable::from_csv("group,family,source\n").unwrap();
+    let mk = |f: &str, m: Option<&str>, d: Option<&str>| {
+        let mut p = synth_full(f, "Regular", 0.15);
+        p.manufacturer = m.map(String::from);
+        p.designer = d.map(String::from);
+        p
+    };
+    // cùng designer, tên không liên quan: không phải superfamily
+    assert!(!t.related(&mk("Lora", None, Some("X")), &mk("Brygada", None, Some("X"))));
+    // gốc tên (bỏ chữ chỉ vai): cùng bộ, kể cả khi hãng ghi khác nhau
+    assert!(t.related(&mk("Playfair", Some("A"), None), &mk("Playfair Display", Some("B"), None)));
+    assert!(t.related(&mk("Fira Sans", Some("m"), None), &mk("Fira Code", Some("M"), None)));
+    // chỉ trùng từ đầu mà hãng khác nhau: không đủ
+    assert!(!t.related(&mk("Love Light", Some("A"), None), &mk("Love Ya Like A Sister", Some("B"), None)));
+    assert!(t.related(&mk("Love Light", Some("A"), Some("X")), &mk("Love Ya Like A Sister", Some("B"), Some("x"))));
+}
+
+#[test]
+fn same_designer_keeps_the_safe_gate_without_being_a_superfamily() {
+    let mut a = synth_full("Helvetica", "Regular", 0.168);
+    let mut b = synth_full("Arial", "Regular", 0.169);
+    a.designer = Some("X".into());
+    b.designer = Some("X".into());
+    let x = assess(&a, Role::Heading, &b, Role::Body, Some(&FACTS_OK), &ctx(false));
+    assert!(!x.related);
+    assert!(x.same_designer);
+    assert_eq!(x.gate, Gate::Safe);
+}

@@ -806,3 +806,81 @@ fn superfamily_reason_codes_separate_serif_contrast_extended_family_and_same_fam
     assert_eq!(code(Class::Uncertain, Class::Serif, false), "same_family_extended");
     assert_eq!(code(Class::Sans, Class::Sans, true), "same_family");
 }
+
+// ---------------------------------------------------------------- 0.8.1: đủ kiểu ghép
+
+fn codes_of(r: &fontatlas_core::pairing::StyleFit) -> Vec<&'static str> {
+    r.reasons.iter().map(|x| x.code).collect()
+}
+
+fn weighted(w: u16, width: f32) -> Traits {
+    Traits { weight_class: Some(w), width: Some(width), slant_deg: Some(0.0), ..roboto_like() }
+}
+
+fn superfamily_ctx() -> PairCtx {
+    PairCtx { same_family_root: true, same_family: true, ..PairCtx::default() }
+}
+
+#[test]
+fn designer_gives_the_designer_reason_but_a_shared_foundry_alone_does_not() {
+    let (a, b) = (old_serif(), roboto_like());
+    let by = pair_style(&a, &b, &PairCtx { same_designer: true, ..PairCtx::default() }, PairStyle::Superfamily);
+    assert_eq!((by.fit, codes_of(&by)), (Fit::Ok, vec!["same_designer"]));
+    let foundry = pair_style(&a, &b, &PairCtx { same_foundry: true, ..PairCtx::default() }, PairStyle::Superfamily);
+    assert_eq!((foundry.fit, codes_of(&foundry)), (Fit::Weak, vec!["not_same_family"]));
+}
+
+#[test]
+fn weight_width_needs_the_same_family_system_and_a_clear_step() {
+    let run = |a: &Traits, b: &Traits, ctx: &PairCtx| {
+        let r = pair_style(a, b, ctx, PairStyle::WeightWidth);
+        (r.fit, codes_of(&r))
+    };
+    let ctx = superfamily_ctx();
+    let regular = weighted(400, 0.92);
+    assert_eq!(run(&regular, &weighted(700, 0.94), &ctx), (Fit::Good, vec!["weight_contrast"]));
+    assert_eq!(run(&regular, &weighted(600, 0.93), &ctx), (Fit::Ok, vec!["weight_contrast"]));
+    assert_eq!(run(&regular, &weighted(500, 0.92), &ctx), (Fit::Weak, vec!["weight_width_similar"]));
+    // cùng weight, khác bề ngang
+    assert_eq!(run(&regular, &weighted(400, 0.72), &ctx), (Fit::Good, vec!["width_contrast"]));
+    assert_eq!(run(&regular, &weighted(400, 0.81), &ctx), (Fit::Ok, vec!["width_contrast"]));
+    // khác hệ chữ: không phải ghép weight/width
+    assert_eq!(run(&regular, &weighted(700, 0.92), &PairCtx::default()), (Fit::Weak, vec!["not_same_family"]));
+    // cùng bộ nhưng khác vỏ (serif + sans) là superfamily, không phải weight/width
+    let serif = Traits { class: Class::Serif, ..weighted(700, 0.92) };
+    let sibling = PairCtx { same_family_root: true, ..PairCtx::default() };
+    assert_eq!(run(&regular, &serif, &sibling).0, Fit::Weak);
+    // đứng với nghiêng không tính
+    let italic = Traits { slant_deg: Some(11.0), ..weighted(700, 0.92) };
+    assert_eq!(run(&regular, &italic, &ctx).0, Fit::Weak);
+    // chưa biết weight → không đoán
+    assert_eq!(run(&regular, &Traits { weight_class: None, ..weighted(400, 0.92) }, &ctx).0, Fit::Unknown);
+}
+
+#[test]
+fn mono_companion_needs_exactly_one_mono_side() {
+    let mono = |x: f32, stem: f32| Traits { class: Class::Mono, subclass: None, x_height_em: Some(x), stem: Some(stem), ..roboto_like() };
+    let text = roboto_like(); // x 0.53, stem 0.16
+    let run = |a: &Traits, b: &Traits, ctx: &PairCtx| {
+        let r = pair_style(a, b, ctx, PairStyle::MonoCompanion);
+        (r.fit, codes_of(&r))
+    };
+    let none = PairCtx::default();
+    assert_eq!(run(&text, &mono(0.54, 0.17), &none), (Fit::Good, vec!["mono_companion_match"]));
+    assert_eq!(run(&mono(0.565, 0.19), &text, &none), (Fit::Ok, vec!["mono_companion_match"]));
+    assert_eq!(run(&text, &mono(0.44, 0.17), &none), (Fit::Weak, vec!["mono_companion_mismatch"]));
+    // cùng bộ (IBM Plex Mono + IBM Plex Sans): hợp sẵn dù số đo lệch nhẹ
+    let sibling = PairCtx { same_family_root: true, ..PairCtx::default() };
+    assert_eq!(run(&text, &mono(0.55, 0.19), &sibling), (Fit::Good, vec!["mono_companion_family"]));
+    assert_eq!(run(&text, &text, &none), (Fit::Weak, vec!["no_mono_side"]));
+    assert_eq!(run(&mono(0.53, 0.16), &mono(0.53, 0.16), &none), (Fit::Weak, vec!["both_mono"]));
+    let unknown = Traits { class: Class::Uncertain, candidate: None, ..roboto_like() };
+    assert_eq!(run(&unknown, &mono(0.53, 0.16), &none).0, Fit::Unknown);
+    assert_eq!(run(&text, &Traits { stem: None, ..mono(0.53, 0.16) }, &none).0, Fit::Unknown);
+}
+
+#[test]
+fn the_most_specific_style_comes_first() {
+    let ids: Vec<&str> = PairStyle::ALL.iter().map(|s| s.id()).collect();
+    assert_eq!(ids, ["weight_width", "mono_companion", "superfamily", "contrast", "display_vs_neutral", "same_structure", "same_era", "harmony"]);
+}

@@ -1,5 +1,5 @@
 // English strings for onboarding / splash / shortcuts overlay. Same keys as ../onboarding.ts (the test keeps them in step).
-// Terms of the trade (cap height, x-height, baseline, Pair, Compare, Pairing Desk…) stay as they are.
+// Terms of the trade (cap height, x-height, baseline, Pair, Compare, Pairing Studio…) stay as they are.
 import type { ONBOARDING_I18N } from '../onboarding';
 
 export const EN_ONBOARDING: Record<keyof typeof ONBOARDING_I18N, string> = {
@@ -131,11 +131,11 @@ export const EN_ONBOARDING: Record<keyof typeof ONBOARDING_I18N, string> = {
   'tips.activate': 'Activate / deactivate',
   'tips.activate.d': 'Turn the selected fonts on or off for use in design apps.',
   'tips.pair': 'Pair',
-  'tips.pair.d': 'Open the Pairing Desk: match the selected font with suitable candidates, with explanations.',
+  'tips.pair.d': 'Open the Pairing Studio: match the selected font with suitable candidates, with explanations.',
   'tips.compare': 'Compare',
   'tips.compare.d': 'Compare 2–8 selected fonts with measurements side by side (select at least 2).',
   'tips.desk': 'Browse candidates',
-  'tips.desk.d': 'In the Pairing Desk: step back and forth through candidates.',
+  'tips.desk.d': 'In the Pairing Studio: step back and forth through candidates.',
   'tips.auto': 'Auto-activation',
   'tips.auto.d': 'Let your open design app find and turn on the fonts it needs, so you don’t activate them by hand first.',
   'tips.openSettings': 'Open Settings →',

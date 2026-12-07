@@ -41,7 +41,7 @@ describe('shortcut text', () => {
     expect(SHORTCUTS.some(s => s.keys.includes('⌘'))).toBe(true); // nguồn vẫn viết bằng ký hiệu mac
   });
   it('the first filter group opens with Ctrl+Alt+F on Windows, not ⌘⌥F; on mac only ⌘⌥F', () => {
-    render(<FilterGroups api={createMockApi()} />);
+    render(<FilterGroups count={null} api={createMockApi()} />);
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', metaKey: true, altKey: true });
     expect(useFilterBar.getState().group).toBe('category');
     act(() => useFilterBar.setState({ group: null }));

@@ -1,7 +1,7 @@
 import type { UI_I18N } from '../ui';
 
 export const EN_UI: Record<keyof typeof UI_I18N, string> = {
-  'fbar.any': 'any', 'fbar.loading': 'Reading the library’s range', 'fbar.bar': 'Active filters', 'fbar.remove': 'Remove {name} filter', 'fbar.count': '{n} fonts match',
+  'fbar.loading': 'Reading the library’s range', 'fbar.remove': 'Remove {name} filter', 'fbar.count': '{n} fonts match',
   'mdl.rate.sec': 'The server is rate-limiting requests. Try again in {n} seconds.',
   'mdl.rate.at': 'The server is rate-limiting requests. Try again at {at}.',
   'mdl.rate.later': 'The server is rate-limiting requests. Please try again later.',
@@ -57,7 +57,7 @@ export const EN_UI: Record<keyof typeof UI_I18N, string> = {
   'zero.noMatchQ': 'No fonts match “{q}”',
   'zero.clearFilters': 'Clear filters',
   'zero.noMatchVi': 'No fonts have full Vietnamese marks',
-  'zero.clearVi': 'Turn off the Ặ vi filter',
+  'zero.clearVi': 'Turn off the Vietnamese filter',
   'zero.noMatchFam': 'No styles in {name} match the filters',
   'zero.noMatch': 'No fonts match the filters',
   'zero.tagEmpty': 'No fonts have this tag yet',

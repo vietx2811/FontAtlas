@@ -4,9 +4,9 @@ import { createMockApi } from '../../../api/mock';
 import { useUiStore } from '../../../store/ui';
 import { LangMissingNote } from '../../../features/library-grid/LangBadge';
 import { LangPicker, langRank } from '../LangPicker';
+import { setLocale, t } from '../../../i18n';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { filterValues, removeType } from '../filterTypes';
 
 const initial = useUiStore.getState();
 const settle = async () => { await act(async () => { await new Promise(r => setTimeout(r, 260)); }); };
@@ -55,13 +55,23 @@ describe('LangPicker', () => {
   });
 });
 
-describe('language chips', () => {
-  it('langs form their own filter type, removed together', () => {
-    const f = { langs: [{ code: 'vie', level: 'full' as const }, { code: 'fra', level: 'near' as const }], langMode: 'any' as const };
-    const v = filterValues(f, [], 'all', []);
-    expect([...v.keys()]).toEqual(['lang']);
-    expect(v.get('lang')).toHaveLength(2);
-    expect(removeType(f, 'lang', [], 'all')).toEqual({});
+describe('mức tiếng Việt: full nghĩa là đủ chữ dựng sẵn', () => {
+  beforeEach(() => { useUiStore.setState(initial, true); });
+
+  it('nút đủ / gần đủ nói rõ khác nhau ở chữ dựng sẵn (vi và en)', async () => {
+    render(<LangPicker api={createMockApi()} query={{}} scripts />); await settle();
+    for (const [level, text] of [['full', /Đủ chữ dựng sẵn/], ['near', /có thể thiếu chữ dựng sẵn, dấu ghép/]] as const) {
+      const button = screen.getByTestId(`lang-level-${level}`);
+      await act(async () => { button.focus(); });
+      expect((await screen.findByRole('tooltip')).textContent).toMatch(text);
+      await act(async () => { button.blur(); });
+    }
+    for (const key of ['lang.vie.full.tip', 'lang.vie.near.tip'] as const) { setLocale('en'); expect(t(key)).toMatch(/precomposed/i); setLocale('vi'); }
+  });
+
+  it('font ghép được Ơ/Ư nhưng thiếu dựng sẵn (near 182/186) vẫn báo thiếu 4 ký tự trên thẻ', () => {
+    render(<LangMissingNote badge={{ code: 'vie', bcp47: 'vi', state: 'near', have: 182, total: 186 }} />);
+    expect(screen.getByTestId('lang-note').getAttribute('aria-label') ?? screen.getByTestId('lang-note').textContent).toMatch(/4 ký tự/);
   });
 });
 

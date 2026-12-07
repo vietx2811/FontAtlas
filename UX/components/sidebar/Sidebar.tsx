@@ -7,6 +7,7 @@ import { savedTheme, setWindowTitle, syncNativeTheme, toggleDark } from '../../t
 import { useScanStore } from '../../store/scan';
 import { CloudDownloadControl } from './CloudDownload';
 import { cancelSourceDownload, downloadSourceToMac, useCloudDownloadStore } from '../../store/cloudDownload';
+import { CloudChip } from '../zero/CloudBanner';
 import { cloudHint, notDownloadedOf } from '../zero/zeroStates';
 import { dropTags, singleTagId, useUiStore } from '../../store/ui';
 import { useTagsStore } from '../../store/tags';
@@ -19,7 +20,7 @@ import { TaskTray } from './TaskTray';
 import { NestedSourceDialog, type Nesting } from './NestedSourceDialog';
 import { CloudAsk } from './CloudAsk';
 import { NavItem } from './NavItem';
-import { openPairing } from '../desk/openPairing';
+import { newPairing, openPairing } from '../desk/openPairing';
 import { t, tn } from '../../i18n';
 import { NavSection } from './NavSection';
 import { Icon } from './icons';
@@ -390,7 +391,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     <nav className="fa-side" data-testid="sidebar" data-collapsed={collapsed} aria-label={t('side.nav')}>
       <div className="fa-side-scroll">
         <NavItem icon="plus" label={t('side.addFont')} onClick={onAddFont} />
-        <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
+        <div className="fa-cloudrow">
+          <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
+          <span className="fa-cloudrow-slot" style={{ right: `calc(${String(counts.all ?? '').length}ch + 16px)` }}><CloudChip api={api} view="all" /></span>
+        </div>
         <NavItem icon="star" label={t('side.favorites')} count={counts.star} current={cur('star')} onClick={() => setView('star')} />
         <NavItem icon="clock" label={t('side.recent')} current={cur('recent')} onClick={() => setView('recent')} onContextMenu={openCtx('recent', null, t('side.recent'))} context={ctx?.kind === 'recent'} />
         <NavItem icon="power" label={t('side.active')} count={activeCount} current={cur('active')} onClick={() => setView('active')} onContextMenu={openCtx('active', null, t('side.active'))} context={ctx?.kind === 'active'} drop={{ kind: 'active', id: 0, name: t('side.active'), here: false }} />
@@ -407,14 +411,18 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
 
         {library && (
           <div className="fa-lib-top" data-testid="library-top">
-          <NavItem icon="book" label={t('lib.name')} count={library.faceCount} title={t('lib.tip', { n: formatNumber(library.faceCount) })} navId="library" current={cur(`src:${library.id}`)} onClick={() => setView(`src:${library.id}`)} />
+          <div className="fa-cloudrow">
+            <NavItem icon="book" label={t('lib.name')} count={library.faceCount} title={t('lib.tip', { n: formatNumber(library.faceCount) })} navId="library" current={cur(`src:${library.id}`)} onClick={() => setView(`src:${library.id}`)} />
+            <span className="fa-cloudrow-slot" style={{ right: `calc(${String(library.faceCount).length}ch + 16px)` }}><CloudChip api={api} view={`src:${library.id}`} /></span>
+          </div>
           </div>
         )}
 
         {/* Pairing Studio là nhóm riêng, ngang hàng Font Lists; các Pairing nằm ngay dưới mục này. */}
         <div className="fa-studio-group" data-testid="studio-group">
         <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
-          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }} />
+          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }}
+          more={<Tooltip label={t('desk.newPairing')}><button type="button" className="fa-more fa-studio-add" data-testid="side-new-pairing" aria-label={t('desk.newPairing')} onClick={() => void newPairing(api)}><Icon name="plus" size={14} /></button></Tooltip>} />
           <div className="fa-studio-sub">
             {cases.map(c => renamingCase === c.id ? (
               <input key={c.id} className="fa-inline-input" data-testid="case-rename" aria-label={t('side.renamePairing')} autoFocus defaultValue={c.name} onFocus={e => e.currentTarget.select()}

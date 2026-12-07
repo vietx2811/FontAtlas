@@ -15,13 +15,14 @@
   // Ngôn ngữ giao diện cố định cho cả lượt QA (mặc định vi; QA_LANG=en cho lượt chụp ảnh tiếng Anh). Không phụ thuộc ngôn ngữ của máy.
   await wait(() => window.__faLocale, 20000); window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__' || document.querySelector('[data-testid=splash], .fa-onb, .fa-lib'), 8000);
   // Bộ lọc: bốn nút nhóm dưới Top Bar (data-group) mở popover nhóm (data-testid=group-popover), mỗi mục là một [data-section];
-  // chip đang bật nằm ở hàng filter-bar, mỗi chip mở popover riêng (data-testid=chip-popover). `pop()` = mục vừa mở, hoặc popover của chip.
+  // không còn hàng chip: nhóm đang lọc có data-set=true, mục đang lọc gỡ ở dòng [data-chip-remove] đầu popover. `pop()` = mục vừa mở.
   let section = null;
-  const anyPop = () => document.querySelector('[data-testid=group-popover], [data-testid=chip-popover]');
-  const pop = () => (section?.isConnected ? section : document.querySelector('[data-testid=chip-popover]'));
-  const chipOf = type => document.querySelector(`[data-testid=filter-bar] [data-chip="${type}"]`);
+  const anyPop = () => document.querySelector('[data-testid=group-popover]');
+  const pop = () => (section?.isConnected ? section : null);
+  const GROUP_OF = { style: 'properties', weight_class: 'properties', lang: 'language', class: 'category' };
+  const chipOf = type => document.querySelector(`.fa-topbar [data-group="${GROUP_OF[type]}"][data-set="true"]`); // nút nhóm đang có lọc
   const closePop = async () => { if (anyPop()) document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })); await wait(() => !anyPop(), 5000); section = null; };
-  // Loại lọc → [nhóm, mục]. Trục đo không có mục riêng thì thêm từ "Số đo khác" của Properties (mở thành chip).
+  // Loại lọc → [nhóm, mục]. Trục đo không có mục riêng thì mở từ "Số đo khác" của Properties (hiện ngay trong popover).
   const SECTIONS = { class: ['category', 'class'], lang: ['language', 'lang'], style: ['properties', 'slant_deg'], x_height_em: ['properties', 'x_height_em'], contrast: ['properties', 'contrast'], weight_class: ['properties', 'weight_class'] };
   const addFilter = async type => {
     await closePop();
@@ -30,9 +31,10 @@
     const box = await wait(() => document.querySelector('[data-testid=group-popover]'), 5000);
     if (id) { section = await wait(() => box?.querySelector(`[data-section="${id}"]`), 8000); return section; }
     (await wait(() => box?.querySelector(`[data-axis-add="${type}"]`), 5000))?.click();
-    return await wait(() => (pop()?.dataset.type === type ? pop() : null), 8000);
+    section = await wait(() => box?.querySelector(`[data-section="${type}"]`), 8000); return section;
   };
-  const clearChips = async () => { await closePop(); document.querySelector('[data-testid=filter-bar] .fa-fb-clear')?.click(); await wait(() => !document.querySelector('[data-testid=filter-bar]'), 8000); };
+  const noFilters = () => !document.querySelector('[data-testid=filter-clear-all]');
+  const clearChips = async () => { await closePop(); document.querySelector('[data-testid=filter-clear-all]')?.click(); await wait(noFilters, 8000); };
   const popPair = () => pop()?.querySelector('.fa-axrow-nums[data-plain] .fa-axrow-words')?.textContent ?? [...(pop()?.querySelectorAll('.fa-axrow-nums input') ?? [])].map(i => i.value).join('–');
   const btn = (text, root = document) => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text && !b.disabled);
   // Cửa sổ QA có thể không ở trước nên WKWebView không chạy animation/transition: chốt về trạng thái cuối trước khi chụp.
@@ -218,7 +220,7 @@
     await log('view-family', !!chip, { chip: chip?.textContent, title: chip?.getAttribute('aria-label'), target, cells: cells().length, cellNames: cells().slice(0, 6).map(c => c.textContent.replace(/\s+/g, ' ').slice(-40)) });
     // LỌC
     const groups = [...document.querySelectorAll('.fa-topbar [data-group]')].map(b => b.dataset.group);
-    await log('filter-groups-on-topbar', ['category', 'properties', 'language', 'more'].every(g => groups.includes(g)) && !document.querySelector('[data-testid=filter-bar] [data-chip]:not([data-chip="tags"])'), { groups });
+    await log('filter-groups-on-topbar', ['category', 'properties', 'language', 'more'].every(g => groups.includes(g)) && !document.querySelector('.fa-topbar [data-group="category"][data-set="true"], .fa-topbar [data-group="language"][data-set="true"]'), { groups });
     const before = cells().length;
     const sp = await addFilter('style');
     const it = sp?.querySelector('[data-testid=slant-italic]');
@@ -288,28 +290,27 @@
         await log('lang-filter-narrows-and-badges', !!row && /(đủ|full)$/.test(labelFull) && after > 0 && after <= totalBefore && bad.length === 0, { totalBefore, after, label: labelFull, marks: marks.length, bad });
         await clearChips();
         // Số đếm cập nhật bất đồng bộ sau khi bỏ lọc: đợi tới khi về đúng giá trị (tối đa 8 giây) thay vì đọc ngay sau một lần sleep cố định.
-        const langCleared = await wait(() => !document.querySelector('[data-testid=filter-bar]') && total() === totalBefore, 8000);
+        const langCleared = await wait(() => noFilters() && total() === totalBefore, 8000);
         await log('lang-filter-cleared', !!langCleared, { total: total(), totalBefore });
       }
-      // ⌫ ở ô tìm trống → focus chip cuối; ⌫ lần nữa → gỡ, toast Hoàn tác; ⌘⌫ → xoá hết
+      // Gỡ MỘT mục từ dòng "đang lọc" trong popover nhóm → toast Hoàn tác; ⌘⌫ ở ô tìm trống → xoá hết
       const sp2 = await addFilter('style');
       sp2?.querySelector('[data-testid=slant-italic]')?.click();
       await wait(() => chipOf('style')?.dataset.set === 'true', 10000);
-      await closePop();
-      const sinput = document.querySelector('.fa-search input');
       const withFilter = total();
-      sinput?.focus(); key(sinput, { key: 'Backspace' });
-      const focused = !!(await wait(() => document.activeElement === chipOf('style')?.querySelector('.fa-fb-main'), 5000));
-      key(document.activeElement, { key: 'Backspace' });
+      const rm = await wait(() => document.querySelector('[data-testid=group-popover] [data-chip-remove=italic]'), 5000);
+      rm?.click();
       await wait(() => !chipOf('style'), 5000);
-      // Đúng toast của lần gỡ này (nêu tên "Style"): toast "xoá tất cả" của các bước trước có thể còn trên màn hình.
-      const undoBtn = await wait(() => [...document.querySelectorAll('.fa-toast')].find(x => x.textContent.includes('Style'))?.querySelector('button:not([aria-label])'), 5000);
-      await log('backspace-removes-last-chip', focused && !chipOf('style') && !!undoBtn, { focused, undo: !!undoBtn });
+      // Đúng toast của lần gỡ này (nêu tên "Italic"): toast "xoá tất cả" của các bước trước có thể còn trên màn hình.
+      const undoBtn = await wait(() => [...document.querySelectorAll('.fa-toast')].find(x => x.textContent.includes('Italic'))?.querySelector('button:not([aria-label])'), 5000);
+      await log('popover-removes-one-filter', !!rm && !chipOf('style') && !!undoBtn, { remove: !!rm, undo: !!undoBtn });
+      await closePop();
       undoBtn?.click(); await wait(() => !!chipOf('style') && total() === withFilter, 10000);
       await log('toast-undo-restores', !!chipOf('style') && total() === withFilter, { total: total(), withFilter });
       // dọn: bỏ lọc để các bước sau chạy trên thư viện đầy đủ
-      sinput?.focus(); key(sinput ?? document, { key: 'Backspace', metaKey: true }); await wait(() => !document.querySelector('[data-testid=filter-bar]'), 10000);
-      await log('chips-clear-all', !document.querySelector('[data-testid=filter-bar]'), null);
+      const sinput = document.querySelector('.fa-search input');
+      sinput?.focus(); key(sinput ?? document, { key: 'Backspace', metaKey: true }); await wait(noFilters, 10000);
+      await log('chips-clear-all', noFilters(), null);
     } catch (e) { await log('khối-lỗi: HÀNG CHIP LỌC', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
     // CÀI ĐẶT → SIDEBAR
     document.querySelector('button[aria-label="Cài đặt"]')?.click();
@@ -743,7 +744,7 @@
     await closePop();
     const sIn = document.querySelector('.fa-search input'); sIn?.focus();
     sIn?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', metaKey: true, bubbles: true, cancelable: true }));
-    await wait(() => !document.querySelector('[data-testid=filter-bar]'), 5000);
+    await wait(noFilters, 5000);
     await wait(() => countNow() === total0, 8000); // số đếm làm mới bất đồng bộ sau khi bỏ nhóm lọc
     await log('class-filter-removed', countNow() === total0, { total0, now: countNow() });
     // Trùng lặp: mục sidebar khớp duplicate_summary thật; trang mới: thẻ hai bản cạnh nhau cùng dòng mẫu, câu thường, Giải quyết (Ẩn, không đụng tệp) → Đã giải quyết → Hoàn tác
@@ -1034,24 +1035,25 @@
         // Bấm vai (ở xem trước; đúng vai đang chọn nên không đổi vai) → cột giữa là "Gợi ý cho: <vai>", chỉ một trạng thái chọn.
         const selPrev = document.querySelector('[data-testid=desk-prev-role][data-selected=true] [data-testid=desk-role]') ?? document.querySelector('[data-testid=desk-role]');
         selPrev?.click(); await settle(200);
-        const h2 = [...document.querySelectorAll('.fa-desk-picker h2')].map(x => x.textContent ?? '').join('|');
+        const h2 = [...document.querySelectorAll('.fa-desk-picker h2')].map(x => x.getAttribute('aria-label') ?? '').join('|');
         await log('desk-role-scope-title', /(Gợi ý cho|Suggestions for): /.test(h2) && document.querySelector('[data-testid=desk-combobar]')?.dataset.selected !== 'true', { h2 });
       }
       const tb = document.querySelector('header.fa-topbar');
       await log('desk-is-the-only-page', !!desk && (!tb || tb.offsetParent === null) && !document.querySelector('.cmp-tbl, .pr') && !document.querySelector('[data-testid=duplicates-page]')?.offsetParent, { topbarHidden: !tb || tb.offsetParent === null });
       if (desk) {
         document.documentElement.dataset.theme = 'light'; await settle(250); await snap('font-desk-light');
-        pressOn(desk, 'Enter');
-        const nFilled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
-        await wait(() => nFilled() >= 2, 20000); // ứng viên nạp bất đồng bộ: máy tải thì chậm hơn 6 s
-        const filled = nFilled();
-        await log('desk-enter-places', filled >= 2, { filled });
+        // ↑↓ trỏ thẻ (không xem thử), Enter đặt vào vai đang chọn: thẻ đó thành "đang dùng".
         await wait(() => document.querySelectorAll('[data-testid=desk-cand]').length > 0 || document.querySelector('[data-testid=pick-empty]'), 20000); // máy tải: danh sách ứng viên về muộn
-        const nCand = document.querySelectorAll('[data-testid=desk-cand]').length;
-        const deltaOk = () => { const d = [...document.querySelectorAll('[data-testid=strip-delta]')].map(x => x.textContent); return d.length === 8 && (nCand < 2 || d.some(x => /^[+−]|±0/.test(x))); };
-        for (let k = 0; k < 3 && !deltaOk(); k++) { pressOn(desk, 'ArrowDown'); await wait(deltaOk, 8000); } // phím có thể rơi khi Desk đang vẽ lại: bấm lại tối đa 3 lần
-        const deltas = [...document.querySelectorAll('[data-testid=strip-delta]')].map(d => d.textContent);
-        await log('desk-strip-delta', deltas.length === 8 && (nCand < 2 || deltas.some(x => /^[+−]|±0/.test(x))), { nCand, deltas });
+        const cardsN = () => [...document.querySelectorAll('[data-testid=desk-cand]')];
+        const target = () => cardsN().findIndex(li => li.getAttribute('aria-selected') === 'true');
+        for (let k = 0; k < 4 && (target() < 0 || cardsN()[target()]?.querySelector('[data-testid=cand-inuse]')); k++) { pressOn(desk, 'ArrowDown'); await settle(200); }
+        const wanted = cardsN()[target()]?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
+        pressOn(desk, 'Enter');
+        const used = await wait(() => cardsN().find(li => li.querySelector('.fa-desk-cand-name')?.textContent === wanted && li.querySelector('[data-testid=cand-inuse]')), 20000);
+        const filled = [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
+        await log('desk-enter-places', !!wanted && !!used && filled >= 2, { wanted, used: !!used, filled });
+        const heads = document.querySelectorAll('[data-testid=strip-metrics] thead th').length;
+        await log('desk-strip-one-column', heads === 2 && !document.querySelector('[data-testid=strip-delta]'), { heads });
         // Dải thông số một hàng (SpecDock): phím I mở bảng số đo đầy đủ rồi đóng lại.
         const dockFull = () => document.querySelector('[data-testid=dock-full]');
         pressOn(desk, 'i'); await wait(() => dockFull() && !dockFull().hidden, 8000);
@@ -1114,11 +1116,14 @@
         document.querySelector('[data-testid=mode-pairing]')?.click(); await wait(() => deskEl() && !document.querySelector('[data-testid=font-compare], [data-testid=cc-col]'), 8000);
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('font-desk-' + th); }
         const dbg = () => ({ tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true],[role=menu]')].map(e => e.getAttribute('aria-label') ?? e.className), active: document.activeElement?.outerHTML?.slice(0, 140), fixed: [...document.body.children].map(e => e.tagName + '.' + e.className).slice(0, 12) });
+        // Lần đầu vào Studio có coach-mark: Esc đầu tiên chỉ đóng tip (ở lại Desk), Esc kế tiếp mới về Thư viện.
+        // Tip nhường Esc cho lớp nằm trên nó, nên tooltip còn hiện thì đóng tooltip trước.
+        const coach = () => document.querySelector('[data-testid=pairing-tip]');
+        const hadTip = !!coach();
+        if (hadTip && document.querySelector('[role=tooltip]')) { pressOn(deskEl(), 'Escape'); await wait(() => !document.querySelector('[role=tooltip]'), 4000); }
+        if (hadTip) { pressOn(deskEl(), 'Escape'); await wait(() => !coach(), 5000); await settle(300); }
+        await log('desk-esc-closes-tip-first', hadTip && !coach() && !!deskEl(), { hadTip, tip: !!coach(), desk: !!deskEl() });
         const dbg0 = dbg();
-        // Esc đóng từng lớp: mẹo hướng dẫn (fa-coach) đang mở thì Esc đầu đóng mẹo, Esc sau mới rời bàn.
-        const coach = () => document.querySelector('.fa-coach');
-        if (coach()) { pressOn(deskEl(), 'Escape'); await wait(() => !coach(), 4000); }
-        dbg0.coachClosedFirst = !coach() && !!deskEl();
         pressOn(deskEl(), 'Escape');
         await wait(() => !deskEl(), 8000);
         await log('desk-esc-leaves', !deskEl() && !!cells().length > 0, { dbg0, dbg1: dbg(), desk: !!deskEl(), cells: cells().length });
@@ -1185,7 +1190,7 @@
       // Thẻ gợi ý cùng một cỡ; Pairing mới chưa có font → zero state có hướng dẫn và cặp khởi đầu.
       const sizes = [...new Set([...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.offsetWidth + 'x' + li.offsetHeight))];
       await log('studio-cards-same-size', sizes.length === 1, { sizes });
-      const covered = [...document.querySelectorAll('[data-testid=desk-cand]')].filter(li => { const n = li.querySelector('.fa-desk-cand-name')?.getBoundingClientRect(); return n && [...li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin],[data-testid=desk-cand-add]')].some(b => { const r = b.getBoundingClientRect(); return r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); }).length;
+      const covered = [...document.querySelectorAll('[data-testid=desk-cand]')].filter(li => { const n = li.querySelector('.fa-desk-cand-name')?.getBoundingClientRect(); return n && [...li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin]')].some(b => { const r = b.getBoundingClientRect(); return r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); }).length;
       await log('studio-cards-no-overlap', covered === 0, { covered });
       const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
       window.dispatchEvent(new Event('focus'));
@@ -1362,21 +1367,19 @@
       await wait(() => document.querySelectorAll('[data-testid=desk-cand]').length > 0 || document.querySelector('[data-testid=desk-noanchor]'), 20000);
       if (!desk) await log('desk-040-opens', false, { why: 'không mở được Desk', cellP: !!cellP, pairTab: !!pairTab, openBtn: !!openBtn, dragLayer: !!document.querySelector('[data-testid=drag-layer]'), sel: document.querySelector('[data-testid=selection-count]')?.textContent ?? null });
       else {
-        // G2: nút "+" ở ứng viên (rê chuột vào thì hiện): bấm đặt font vào vai đang chọn; có nhãn và nhận focus bàn phím.
+        // Bấm thẻ là đặt ngay vào vai đang chọn (không nút phụ), có Hoàn tác.
         {
           try {
-            const rowOf = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('[data-testid=desk-cand-add]') && li.querySelector('.fa-desk-cand-name')?.textContent);
-            // Máy bận: danh sách ứng viên/nút "+" có thể chưa kịp vẽ. Rê chuột lại mỗi vòng đến khi thấy hàng có nút "+".
-            const row = await wait(() => { const r = rowOf(); if (r) return r; document.querySelector('[data-testid=desk-cand]')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); return null; }, 15000);
+            const rowOf = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.textContent);
+            const row = await wait(rowOf, 15000);
             const name = row?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
-            row?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-            const add = row?.querySelector('[data-testid=desk-cand-add]');
-            const focusable = !!add && !!(await wait(() => { add.focus(); return document.activeElement === add; }, 10000));
-            const labelled = !!add && !!(await wait(() => (add.getAttribute('aria-label') ?? '').length > 0, 10000));
-            add?.click();
-            const inUse = await wait(() => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('.fa-desk-cand-name')?.textContent === name && li.querySelector('[data-testid=cand-inuse]')), 15000);
-            await log('desk-cand-plus', !!row && !!add && labelled && focusable && !!inUse, { name, labelled, focusable, inUse: !!inUse, cands: document.querySelectorAll('[data-testid=desk-cand]').length });
-          } catch (e) { await log('desk-cand-plus', false, { error: String(e && e.message || e) }); }
+            const labelled = (row?.getAttribute('aria-label') ?? '').length > 0;
+            row?.click();
+            const find = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('.fa-desk-cand-name')?.textContent === name);
+            const inUse = await wait(() => find()?.querySelector('[data-testid=cand-inuse]'), 15000);
+            const undo = await wait(() => [...document.querySelectorAll('button')].find(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim())), 8000);
+            await log('desk-cand-click-places', !!row && labelled && !!inUse && !!undo, { name, labelled, inUse: !!inUse, undo: !!undo });
+          } catch (e) { await log('desk-cand-click-places', false, { error: String(e && e.message || e) }); }
         }
         // G8: kéo ứng viên thả lên một vai (đặt font, Hoàn tác trả lại) rồi kéo vai này sang vai kia (đổi chỗ, Hoàn tác).
         {
@@ -1499,17 +1502,19 @@
             const candsN = () => document.querySelectorAll('[data-testid=desk-cand]').length;
             const tagsNow = () => [...document.querySelectorAll('[data-testid=cand-style]')].map(x => x.textContent);
             const settled = () => { const t = tagsNow(); const n = candsN(); return !document.querySelector('[data-testid=pick-loading]') && ((n > 0 && t.length === n && t.every(x => x === 'Serif + Sans')) || (n === 0 && document.querySelector('[data-testid=pick-empty], [data-testid=pick-filtered]'))); };
-            const set = setVal(sel, 'contrast');
-            await wait(() => document.querySelector('[data-testid=pick-style]')?.value === 'contrast', 10000);
+            sel?.click();
+            const opt = await wait(() => document.querySelector('[data-testid=method-contrast]'), 8000);
+            opt?.click();
+            const set = !!(await wait(() => document.querySelector('[data-testid=pick-style]')?.dataset.value === 'contrast', 10000));
             // Chờ ĐÚNG trạng thái cần kiểm (mọi ứng viên có nhãn "Serif + Sans", hoặc danh sách rỗng đúng nghĩa), không đoán theo "đang tải": pick-loading chỉ hiện khi danh sách đang rỗng.
             await wait(settled, 20000);
             const tags = tagsNow();
-            await log('picker-pair-style', set && !!sel && document.querySelector('[data-testid=pick-style]')?.value === 'contrast' && settled(), { set, value: document.querySelector('[data-testid=pick-style]')?.value ?? null, tags: tags.slice(0, 6), n: candsN() });
+            await log('picker-pair-style', set && !!sel && settled(), { set, value: document.querySelector('[data-testid=pick-style]')?.dataset.value ?? null, tags: tags.slice(0, 6), n: candsN() });
           } catch (e) { await log('picker-pair-style', false, { error: String(e && e.message || e) }); }
           const candText = [...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.textContent).join(' | ');
           const scoreLike = /(\d{1,3}\s*(%|\/\s*100|điểm|pts?|points?)\b)|\b(score|điểm)\b/i.test(candText) || !!document.querySelector('[data-testid=desk-cand] meter, [data-testid=desk-cand] progress, [data-testid*=score]');
           await log('picker-no-scores', !scoreLike, { scoreLike, sample: candText.slice(0, 160) });
-          setVal(document.querySelector('[data-testid=pick-style]'), ''); // an toàn: không ném lỗi nếu Picker đã đổi
+          document.querySelector('[data-testid=pick-style]')?.click(); await settle(200); document.querySelector('[data-testid=method-auto]')?.click(); // an toàn: không ném lỗi nếu Picker đã đổi
         }
         // G6: gợi ý combo từ tên combo; "Nhận cả combo" rồi Hoàn tác.
         {

@@ -62,7 +62,7 @@ describe('PairTab', () => {
     expect(spy.mock.calls.at(-1)![1].role).toBe('body');
   });
 
-  it('a heading font missing Vietnamese, with "Dự án dùng tiếng Việt" on, says why and offers the missing characters', async () => {
+  it('a heading font missing Vietnamese, with "Cần tiếng Việt" on, says why and offers the missing characters', async () => {
     const { api, detail } = await setup(r => r.viMissing > 0);
     render(<PairTab api={api} detail={detail} css={{}} />);
     await settle();
@@ -71,12 +71,12 @@ describe('PairTab', () => {
     expect(useUiStore.getState().panelTab).toBe('vi');
   });
 
-  it('turning off "Dự án dùng tiếng Việt" brings candidates back for that font', async () => {
+  it('turning off "Cần tiếng Việt" brings candidates back for that font', async () => {
     const { api, detail } = await setup(r => r.viMissing > 0);
     render(<PairTab api={api} detail={detail} css={{}} />);
     await settle();
     expect(screen.queryByTestId('pair-counter')).toBeNull();
-    fireEvent.click(screen.getByRole('switch', { name: 'Dự án dùng tiếng Việt' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Cần tiếng Việt' }));
     await settle();
     expect(screen.getByTestId('pair-counter')).toBeTruthy();
   });
@@ -94,7 +94,7 @@ describe('PairTab', () => {
     expect(screen.getByRole('button', { name: 'Có kiểm soát', pressed: true })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Thử Thử nghiệm' }));
     await settle();
-    expect(screen.getByRole('button', { name: 'Tắt dự án tiếng Việt' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tắt “Cần tiếng Việt”' })).toBeTruthy();
   });
 
   it('previews heading and body text, with no numeric score anywhere', async () => {

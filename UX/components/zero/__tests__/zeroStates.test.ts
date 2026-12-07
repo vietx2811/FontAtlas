@@ -36,7 +36,7 @@ describe('libraryEmpty', () => {
   it('only the Vietnamese filter on: says so', () => {
     const e = libraryEmpty(ctx({ viOnly: true }));
     expect(e.kind).toBe('no-match-vi');
-    expect(e.action).toEqual({ id: 'clear-filters', label: 'Bỏ lọc Ặ vi' });
+    expect(e.action).toEqual({ id: 'clear-filters', label: 'Bỏ lọc tiếng Việt' });
   });
   it('favorites, recent and active are friendly one-liners with no scary action', () => {
     for (const [view, kind] of [['star', 'favorites-empty'], ['recent', 'recent-empty'], ['active', 'active-empty']] as const) {

@@ -83,14 +83,10 @@ describe('TopBar', () => {
     expect(warm).toHaveBeenCalledWith({ sources: ['library'], limit: 1 });
   });
 
-  it('vi-toggle and layout segmented control write to the store', async () => {
+  it('has no Vietnamese header toggle (it lives under Language); layout control writes to the store', async () => {
     render(<TopBar api={createMockApi()} />);
     await settle();
-    const vi_ = screen.getByRole('button', { name: /Ặ vi/ });
-    expect(vi_.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(vi_);
-    expect(useUiStore.getState().viOnly).toBe(true);
-    expect(vi_.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: /Ặ vi/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Danh sách' }));
     expect(useUiStore.getState().layout).toBe('list');
     expect(screen.getByRole('button', { name: 'Lưới' }).getAttribute('aria-pressed')).toBe('false');

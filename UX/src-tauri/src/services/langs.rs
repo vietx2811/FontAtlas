@@ -204,6 +204,10 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let version = langdb().version().to_string();
     // kết nối chỉ library.db: không giành khoá `state.store` với giao diện
     let Ok(store) = Store::open_library_only(&state.dirs.data) else { return Pass::default() };
+    // hàng lưu bởi luật cũ của face chưa đọc lại được (iCloud chưa tải) cũng phải khớp luật mới ngay
+    if store.demote_vie_without_precomposed().is_ok_and(|n| n > 0) {
+        state.langs.bump();
+    }
     let Ok(pending) = store.lang_pending(&version, usize::MAX >> 1) else { return Pass::default() };
     let mut pass = Pass::default();
     let _low = crate::services::activity::LowPriority::enter();
@@ -401,5 +405,5 @@ pub fn lang_coverage(state: &AppState, face_id: i64, code: &str) -> Result<LangC
         .ok_or_else(|| CmdError::not_found("không có face này trong file"))?;
     let graphemes: Vec<String> = e.base.iter().chain(&e.marks).cloned().collect();
     let missing = fontatlas_preview::missing_set(face.font(), &graphemes);
-    Ok(coverage_dto(code, &e.evaluate(&missing)))
+    Ok(coverage_dto(code, &fontatlas_preview::lang_coverage_of(face.font(), e, &missing)))
 }

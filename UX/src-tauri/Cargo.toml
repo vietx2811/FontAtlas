@@ -72,6 +72,7 @@ tempfile = "3.27"
 tiny_http = "0.12"
 # authorizer: test ghi lại bảng nào truy vấn thẻ họ thật sự đọc
 rusqlite = { version = "=0.31.0", features = ["bundled", "hooks"] }
+skrifa = "=0.48.0"
 
 [workspace]
 members = [".", "crates/fontatlas-core", "crates/fontatlas-store", "crates/fontatlas-embed", "crates/fontatlas-index", "crates/fontatlas-eval", "crates/fontatlas-preview", "crates/fontatlas-activate", "crates/fontatlas-broker", "crates/fontatlas-fontreq", "crates/fontatlas-cep", "crates/fontatlas-indesign", "crates/fontatlas-describe", "crates/fontatlas-gfonts"]

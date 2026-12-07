@@ -4,9 +4,9 @@ import { t } from '../../i18n';
 
 export const ROLE_ORDER: ComboRoleDto[] = ['display', 'heading', 'subheading', 'body', 'caption', 'accent', 'quote'];
 /** Nhóm "tiêu đề" (heading-like) và nhóm "nội dung" (body-like): ghép luôn là một font của nhóm này với một font của nhóm kia. */
-export const HEADING_LIKE: ReadonlySet<ComboRoleDto> = new Set<ComboRoleDto>(['display', 'heading', 'subheading', 'accent', 'quote']);
+export const HEADING_LIKE: ReadonlySet<ComboRoleDto> = new Set<ComboRoleDto>(['display', 'heading', 'subheading', 'accent', 'quote', 'logo']);
 /** Tên vai gợi sẵn trong "+ Role" (G3). Vai tuỳ ý thì gõ tên riêng. `label`/`numerals` thuộc nhóm nội dung. */
-export const SUGGESTED_ROLES: readonly string[] = [...ROLE_ORDER, 'label', 'numerals'];
+export const SUGGESTED_ROLES: readonly string[] = [...ROLE_ORDER, 'label', 'numerals', 'ui', 'mono', 'logo'];
 /** Khoá preset của một tên vai (không phân biệt hoa thường, nhận cả tên đã dịch: "Body"/"Nội dung"); không phải preset → null. */
 export const presetKey = (r: string): string | null => {
   const k = r.trim().toLowerCase();

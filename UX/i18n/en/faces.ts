@@ -44,7 +44,6 @@ export const EN_FACES: Record<keyof typeof FACES_I18N, string> = {
   'faces.famNoStyles': 'This family has no usable styles yet.',
   'faces.famTooBig': 'This family has more than 2,000 styles; open its representative font instead.',
   'main.library': 'Library',
-  'main.viOnlyTip': 'Only fonts with full Vietnamese marks',
   'main.layoutGroup': 'Layout',
   'main.gridTip': 'Show as a grid',
   'main.grid': 'Grid',

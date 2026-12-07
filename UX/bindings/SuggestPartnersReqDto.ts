@@ -3,7 +3,8 @@ import type { FaceQueryDto } from "./FaceQueryDto";
 import type { RoleRefDto } from "./RoleRefDto";
 
 /**
- * Id phong cách pair: contrast | superfamily | same_structure | same_era | display_vs_neutral | harmony.
+ * Id phong cách pair: weight_width | mono_companion | superfamily | contrast | display_vs_neutral | same_structure | same_era | harmony.
+ * `styles == ["weight_width"]` trả nhiều face của một họ (mỗi weight/bề ngang một face); mọi trường hợp khác một face mỗi họ.
  */
 export type SuggestPartnersReqDto = { anchorRole: RoleRefDto, targetRole: RoleRefDto, 
 /**

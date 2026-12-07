@@ -41,7 +41,7 @@ impl Store {
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM u.cases WHERE id=?1 AND deleted_at IS NULL)", [case_id], |r| r.get(0))?;
         if !exists {
-            return Err(StoreError::NotFound(format!("Case #{case_id}")));
+            return Err(StoreError::NotFound(format!("Pairing #{case_id}")));
         }
         tx.execute("DELETE FROM u.case_apps WHERE case_id=?1", [case_id])?;
         let now = now_ms();

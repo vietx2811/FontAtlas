@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { PickerBar } from '../PickerBar';
+import { SourceTabs } from '../PickerBar';
 import { whyText } from '../pickerSources';
 import { setLocale, t } from '../../../i18n';
 
@@ -11,7 +11,7 @@ describe('why.distinctiveness_low và nhãn Beta', () => {
   });
 
   it('Beta chỉ cạnh nguồn "Hợp vai" trong Picker, có thẻ giải thích riêng (khoá term.beta, không phải pick.gate.experimental)', () => {
-    render(<PickerBar source="role" onSource={() => {}} pairStyle="" onPairStyle={() => {}} disabled={{}} counts={{}} classes={[]} onClasses={() => {}} viOnly={false} onViOnly={() => {}} shown={0} hidden={0} profile={null} profileGuess={null} onProfile={() => {}} showProfile={false} />);
+    render(<SourceTabs source="role" onSource={() => {}} disabled={{}} counts={{}} />);
     const badges = screen.getAllByTestId('beta-badge');
     expect(badges).toHaveLength(1);
     expect(badges[0].closest('.fa-pick-beta')?.querySelector('[data-testid=pick-src-role]')).toBeTruthy();

@@ -1,12 +1,11 @@
+import { useEffect, useRef } from 'react';
 import type { Api } from '../../api';
 import type { FaceRow } from '../../features/library-grid/types';
 import { t } from '../../i18n';
-import { cardSample } from '../../i18n/sample';
 import { beginFaceDrag } from '../../store/faceDrag';
 import { faceLabel } from '../../store/nameClash';
-import { useUiStore } from '../../store/ui';
 import { ClashNote } from '../ui/ClashNote';
-import { FaceTitle } from '../ui/FaceTitle';
+import { CardSample, DOUBLE_MS } from './CardSample';
 import { NoteMark } from '../ui/noteMark';
 import { Icon } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
@@ -21,18 +20,22 @@ const whyFull = (c: PickItem): string => {
   return [tq === 'other' ? '' : t(`tech.${tq}.tip`), ...(all.length ? all : [c.summary])].filter(Boolean).join(' · ');
 };
 
-/** Thẻ font trong khay: chọn = thử, kéo = thả lên vai, ghim, đặt vào vai. Giữ nguyên test-id và hành vi của hàng ứng viên cũ. */
-export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, ticked, onTick, onHover, onPick, onPlace, onPin, onAdd }: {
+/** Thẻ font trong khay: bấm bất cứ đâu = đặt vào vai đang chọn, kéo = thả lên vai khác, ghim, tick để so sánh. */
+export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, ticked, onTick, onPlace, onPin }: {
   api: Api; item: PickItem; selected: boolean; source: PickSource; viOnly: boolean; inUse: boolean; pinned: boolean; roleName: string; ticked: boolean; onTick(): void;
-  onHover(): void; onPick(): void; onPlace(): void; onPin(): void; onAdd(): void;
+  onPlace(): void; onPin(): void;
 }): React.JSX.Element {
-  const sample = useUiStore(s => s.sample);
   const c = item; const unavailable = c.row.missing;
   const weakVi = !!c.viMissing && viOnly && c.fit === 'weak' && source === 'pair'; // nhãn Yếu có tooltip lý do thay cho dấu "!"
   const warns = warnTexts(c.reasons ?? []);
+  // Bấm vào chữ mẫu chờ một nhịp: bấm đôi là sửa chữ mẫu, không được đặt font trước đó.
+  const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(onPlace); latest.current = onPlace;
+  useEffect(() => () => clearTimeout(pending.current), []);
+  const place = () => latest.current();
   return (
-    <li role="option" aria-selected={selected} data-testid="desk-cand" data-trial={c.fromPeek ? 'peek' : undefined} data-card="font"
-      onPointerEnter={onHover} onPointerDown={e => beginFaceDrag(e, c.row as unknown as FaceRow, { solo: true })} onClick={onPick} onDoubleClick={onPlace}>
+    <li role="option" aria-selected={selected} data-testid="desk-cand" data-card="font" aria-label={inUse || unavailable ? undefined : `${faceLabel(c.row)} — ${t('desk.candAdd', { role: roleName })}`}
+      onPointerDown={e => beginFaceDrag(e, c.row as unknown as FaceRow, { solo: true })} onClick={() => { if (!inUse && !unavailable) place(); }}>
       <Tooltip label={ticked ? t('tray.untick') : t('tray.tick')}>
         <button type="button" role="checkbox" aria-checked={ticked} className="fa-desk-cand-tick" data-testid="desk-cand-tick" aria-label={ticked ? t('tray.untick') : t('tray.tick')}
           onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onTick(); }} onDoubleClick={e => e.stopPropagation()}>{ticked && <Icon name="check" size={12} />}</button>
@@ -49,7 +52,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
             : <span data-testid="cand-fit" data-fit={c.fit}>{t(`pick.fit.${c.fit}` as 'pick.fit.good')}</span>)}
           {c.gate && c.gate !== 'safe' && <span data-testid="cand-gate">{t(`pick.gate.${c.gate}` as 'pick.gate.controlled')}</span>}
         </span>)}
-      <FaceTitle api={api} face={c.row} className="fa-desk-cand-prev" data-testid="cand-preview">{sample ? cardSample(sample) : faceLabel(c.row)}</FaceTitle>
+      <CardSample api={api} row={c.row} onClick={clicks => { if (clicks === 1 && !inUse && !unavailable) pending.current = setTimeout(place, DOUBLE_MS); }} onEdit={() => clearTimeout(pending.current)} />
       {source !== 'pin' && source !== 'recent' && <TechniqueMark reasons={c.reasons ?? []} style={c.styles?.[0]} testId="cand-style" hideOff />}
       {c.summary && <Tooltip label={whyFull(c)}><span className="fa-desk-cand-why" data-testid="cand-why" tabIndex={0}>{c.summary}</span></Tooltip>}
       {!!c.alts?.length && <Tooltip label={t('pick.sameFamily', { n: c.alts.length, list: c.alts.map(a => faceLabel(a.row)).join(', ') })}><span className="fa-desk-cand-more" data-testid="cand-more" tabIndex={0}><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>{c.alts.length}</span></Tooltip>}
@@ -57,12 +60,6 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
         <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}
           onClick={e => { e.stopPropagation(); onPin(); }} onDoubleClick={e => e.stopPropagation()}>{pinned ? '★' : '☆'}</button>
       </Tooltip>
-      {!inUse && !unavailable && (
-        <Tooltip label={t('desk.candAdd', { role: roleName })} shortcut="+">
-          <button type="button" className="fa-desk-cand-add" data-testid="desk-cand-add" aria-label={t('desk.candAdd', { role: roleName })}
-            onClick={e => { e.stopPropagation(); onAdd(); }} onDoubleClick={e => e.stopPropagation()}>+</button>
-        </Tooltip>
-      )}
     </li>
   );
 }
