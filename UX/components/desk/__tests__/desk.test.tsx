@@ -29,47 +29,48 @@ describe('role groups', () => {
 describe('Pair from peek (2d)', () => {
   beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
 
-  it('opens the Pairing Desk on the other role with the candidate as the trial; nothing is placed yet', async () => {
+  it('New Combo: đặt cả hai font thành một Combo trong Pairing mới, mở ở vai còn lại', async () => {
     const api = createMockApi();
     const detail = await detailOf(api, 'Playfair Display');
     render(<PairTab api={api} detail={detail} css={{}} />); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
     const d = useUiStore.getState().desk!;
-    expect(d).toMatchObject({ role: 'body' });
-    expect(d.trial).not.toBeNull();
+    expect(d).toMatchObject({ role: 'body', trial: null });
     const c = await api.getCase(d.caseId);
-    expect(c.combos[0].slots.map(s => s.role)).toEqual(['display']);
+    expect(c.combos).toHaveLength(1);
+    expect(c.combos[0].slots.map(s => s.role).sort()).toEqual(['body', 'display']);
     expect(c.settings).toMatchObject({ vi: true, mode: 'safe' });
   });
 
-  it('is idempotent: opening twice neither duplicates the Pairing nor the font', async () => {
+  it('bấm hai lần không nhân đôi Pairing hay Combo', async () => {
     const api = createMockApi();
     const detail = await detailOf(api, 'Playfair Display');
     render(<PairTab api={api} detail={detail} css={{}} />); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
-    expect((await api.listCases()).length).toBe(1);
+    const list = await api.listCases();
+    expect(list).toHaveLength(1);
+    expect(list[0].comboCount).toBe(1);
   });
 
-  it('an occupied anchor role asks first; Giữ opens without replacing, Thay replaces', async () => {
+  it('cặp khác thành Combo riêng, Combo cũ giữ nguyên; menu thêm vào Pairing có sẵn hoặc Pairing mới', async () => {
     const api = createMockApi();
     const a = await detailOf(api, 'Playfair Display'); const b = await detailOf(api, 'Source Serif 4');
-    const { unmount } = render(<PairTab api={api} detail={a} css={{}} />); await settle();
+    const first = render(<PairTab api={api} detail={a} css={{}} />); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
-    const caseId = useUiStore.getState().desk!.caseId; unmount();
-    useUiStore.setState({ desk: null });
+    const caseId = useUiStore.getState().desk!.caseId; first.unmount();
     render(<PairTab api={api} detail={b} css={{}} />); await settle();
     fireEvent.click(screen.getByTestId('open-desk')); await settle();
-    expect(useUiStore.getState().desk).toBeNull();
-    expect(screen.getByRole('dialog').textContent).toMatch(/Playfair Display/);
-    fireEvent.click(screen.getByTestId('occupied-keep')); await settle();
-    expect(useUiStore.getState().desk?.caseId).toBe(caseId);
-    expect((await api.getCase(caseId)).combos[0].slots[0].row?.family).toBe('Playfair Display');
-    useUiStore.setState({ desk: null });
-    fireEvent.click(screen.getByTestId('open-desk')); await settle();
-    fireEvent.click(screen.getByTestId('occupied-replace')); await settle();
-    expect((await api.getCase(caseId)).combos[0].slots[0].row?.family).toBe('Source Serif 4');
-    expect(useUiStore.getState().desk).not.toBeNull();
+    let c = await api.getCase(caseId);
+    expect(c.combos).toHaveLength(2);
+    expect(c.combos[0].slots.find(s => s.role === 'display')?.row?.family).toBe('Playfair Display');
+    expect(c.combos[1].slots.find(s => s.role === 'display')?.row?.family).toBe('Source Serif 4');
+    fireEvent.click(screen.getByTestId('pair-add-to')); await settle();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Pairing mới/ })); await settle();
+    expect(await api.listCases()).toHaveLength(2);
+    expect(useUiStore.getState().desk!.caseId).not.toBe(caseId);
+    c = await api.getCase(caseId);
+    expect(c.combos).toHaveLength(2);
   });
 });
 

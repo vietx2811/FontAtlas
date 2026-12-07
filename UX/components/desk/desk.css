@@ -37,8 +37,6 @@
 .fa-desk-using { color: var(--muted); }
 .fa-desk-place { margin-left: auto; padding: 4px 12px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 .fa-desk-place[aria-disabled="true"] { opacity: .45; cursor: default; }
-.fa-desk-open { align-self: flex-start; margin: 4px 0 8px; padding: 4px 10px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--text-sm); font-weight: 600; }
-.fa-desk-open:hover { filter: brightness(.97); }
 .fa-dstrip { margin: 0 16px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: var(--text-sm); }
 .fa-dstrip > header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 38px; box-sizing: border-box; }
 .fa-dstrip-cmp { margin-left: auto; padding: 3px 10px; border-radius: var(--radius-md); color: var(--accent-ink); background: var(--accent-soft); font-weight: 600; }
@@ -456,3 +454,10 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-desk-head .fa-desk-combobar { flex: 1 0 auto; }
 .fa-desk-title { overflow: hidden; }
 .fa-desk-title .fa-beta { flex: none; }
+
+/* Side peek, tab Pair: hai nút dưới cặp đang xem. */
+.fa-pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fa-pair-actions button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: var(--radius-md); font: 500 var(--text-sm)/1 var(--font-ui); white-space: nowrap; }
+.fa-pair-new { background: var(--accent); color: #fff; }
+.fa-pair-addto { border: 1px solid var(--border); color: var(--fg); }
+.fa-pair-addto:hover { background: var(--chrome-active); }

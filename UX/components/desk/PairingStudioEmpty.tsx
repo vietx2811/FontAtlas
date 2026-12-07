@@ -16,7 +16,7 @@ export function PairingStudioEmpty({ api }: { api: Api }): React.JSX.Element {
     setBusy(true); setError(null);
     try {
       const c = await createPairing(api);
-      if (starter && c.combos[0]) for (const s of starter.slots) await api.setComboSlot(c.combos[0].id, s.role.name, s.face);
+      if (starter) { const first = c.combos[0] ?? (await api.createCombo(c.id)); for (const s of starter.slots) await api.setComboSlot(first.id, s.role.name, s.face); }
       await openPairing(api, c.id);
       useUiStore.getState().bumpLibrary(false); // thanh bên đếm lại
     } catch (e) {
