@@ -592,3 +592,96 @@ fn a_width_variant_anchor_still_sees_its_base_family() {
     let got: Vec<&str> = page.items.iter().map(|i| i.row.family.as_str()).collect();
     assert!(got.contains(&"Roboto UI") && got.contains(&"Roboto 42"), "{got:?}");
 }
+
+/// Bản sao Roboto với OS/2 usWeightClass khác: cùng họ, khác weight (không cần thêm fixture).
+fn with_weight(src: &Path, dst: &Path, weight: u16) {
+    let mut b = std::fs::read(src).unwrap();
+    let tables = u16::from_be_bytes([b[4], b[5]]) as usize;
+    let rec = (0..tables).map(|i| 12 + i * 16).find(|r| &b[*r..*r + 4] == b"OS/2").expect("OS/2");
+    let at = u32::from_be_bytes(b[rec + 8..rec + 12].try_into().unwrap()) as usize + 4;
+    b[at..at + 2].copy_from_slice(&weight.to_be_bytes());
+    std::fs::write(dst, b).unwrap();
+}
+
+fn weights_library(root: &Path) -> Arc<AppState> {
+    let st = AppState::new(AppDirs::under(&root.join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = root.join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(fixture("roboto.ttf"), dir.join("roboto.ttf")).unwrap();
+    for w in [600u16, 700, 900] {
+        with_weight(&fixture("roboto.ttf"), &dir.join(format!("roboto_{w}.ttf")), w);
+    }
+    std::fs::copy(fixture("playfair_display.ttf"), dir.join("playfair_display.ttf")).unwrap();
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+    st
+}
+
+fn roboto_regular(st: &AppState) -> FaceKeyDto {
+    let q = FaceQueryDto { text: Some("Roboto".into()), limit: 50, ..Default::default() };
+    key(library::query_faces(st, &q).unwrap().items.iter().find(|r| r.weight_class == Some(400) && r.family == "Roboto").expect("Roboto 400"))
+}
+
+#[test]
+fn weight_width_returns_several_faces_of_the_anchor_family() {
+    use app_lib::services::suggest_pair::suggest_partners;
+    let d = tempfile::tempdir().unwrap();
+    let st = weights_library(d.path());
+    let a = roboto_regular(&st);
+    let req = SuggestPartnersReqDto {
+        anchor_role: role("body"),
+        target_role: role("heading"),
+        styles: vec!["weight_width".into()],
+        limit: 100,
+        ..Default::default()
+    };
+    let p = suggest_partners(&st, &a, &req).unwrap();
+    let mut weights: Vec<u16> = p.items.iter().map(|i| i.row.weight_class.unwrap()).collect();
+    weights.sort_unstable();
+    assert_eq!(weights, [600, 700, 900], "mỗi weight một face, không gộp về một face mỗi họ: {:?}", p.items.iter().map(|i| &i.reasons).collect::<Vec<_>>());
+    assert!(p.items.iter().all(|i| i.row.family == "Roboto" && i.styles == ["weight_width"]));
+    assert!(p.items.iter().all(|i| i.reasons[0].code == "weight_contrast"));
+    // chế độ Tự động giữ một face mỗi họ, và nhãn đầu là kiểu cụ thể nhất
+    let auto = suggest_partners(&st, &a, &SuggestPartnersReqDto { styles: vec![], ..req.clone() }).unwrap();
+    let roboto: Vec<_> = auto.items.iter().filter(|i| i.row.family == "Roboto").collect();
+    assert_eq!(roboto.len(), 1);
+    assert_eq!(roboto[0].styles[0], "weight_width", "{:?}", roboto[0].styles);
+}
+
+#[test]
+fn harmony_says_why_it_cannot_run_instead_of_returning_silently() {
+    use app_lib::services::suggest_pair::suggest_partners;
+    let (_d, st) = setup();
+    let a = anchor_of(&st, "Playfair Display");
+    let req = SuggestPartnersReqDto { styles: vec!["harmony".into()], limit: 20, ..Default::default() };
+    let p = suggest_partners(&st, &a, &req).unwrap();
+    assert_eq!(p.total, 0);
+    let u: Vec<(&str, &str)> = p.unavailable.iter().map(|u| (u.style.as_str(), u.code.as_str())).collect();
+    assert_eq!(u, [("harmony", "harmony_no_model")]);
+    // lượt Tự động cũng báo, để UI khoá lựa chọn kèm lý do
+    let auto = suggest_partners(&st, &a, &SuggestPartnersReqDto { limit: 20, ..Default::default() }).unwrap();
+    assert_eq!(auto.unavailable.len(), 1);
+}
+
+#[test]
+fn mono_companion_reaches_a_real_mono_through_role_and_gate() {
+    use app_lib::services::suggest_pair::suggest_partners;
+    let (_d, st) = setup();
+    let ask = |anchor: &str| {
+        let req = SuggestPartnersReqDto {
+            anchor_role: role("body"),
+            target_role: role("mono"),
+            styles: vec!["mono_companion".into()],
+            limit: 20,
+            ..Default::default()
+        };
+        suggest_partners(&st, &anchor_of(&st, anchor), &req).unwrap()
+    };
+    let p = ask("Public Sans");
+    assert_eq!(p.items.iter().map(|i| i.row.family.as_str()).collect::<Vec<_>>(), ["Source Code Pro"]);
+    assert_eq!(p.items[0].reasons[0].code, "mono_companion_match");
+    // x-height Roboto 0,528 và Source Code Pro 0,486 lệch 0,042 > 0,041: không gợi ý
+    assert_eq!(ask("Roboto").total, 0);
+}

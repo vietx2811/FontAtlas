@@ -28,7 +28,9 @@ fn parse_styles(ids: &[String]) -> Result<Vec<PairStyle>, CmdError> {
     if ids.is_empty() {
         return Ok(PairStyle::ALL.to_vec());
     }
-    ids.iter().map(|s| PairStyle::from_id(s).ok_or_else(|| coded("style_unknown", s))).collect()
+    let wanted: Vec<PairStyle> = ids.iter().map(|s| PairStyle::from_id(s).ok_or_else(|| coded("style_unknown", s))).collect::<Result<_, _>>()?;
+    // thứ tự người gọi gửi không đổi nhãn: luôn xét kiểu cụ thể trước
+    Ok(PairStyle::ALL.into_iter().filter(|s| wanted.contains(s)).collect())
 }
 
 fn gate_rank(g: Gate) -> u8 {
@@ -98,11 +100,12 @@ impl<'a> Scan<'a> {
 
 impl Scan<'_> {
     fn ctx(&self, a: &FaceProfile, c: &FaceProfile) -> PairCtx {
+        let maker = |p: &FaceProfile| p.manufacturer.as_deref().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
         PairCtx {
-            same_family_root: pairing::family_root(&a.family) == pairing::family_root(&c.family),
+            same_family_root: self.b.index.same_superfamily(&a.key, &c.key),
             same_family: a.family.trim().to_lowercase() == c.family.trim().to_lowercase(),
-            same_foundry: matches!((&a.manufacturer, &c.manufacturer), (Some(x), Some(y)) if x == y)
-                || matches!((&a.designer, &c.designer), (Some(x), Some(y)) if x == y),
+            same_designer: fontatlas_index::same_designer(a, c),
+            same_foundry: maker(a).is_some() && maker(a) == maker(c),
             embed_cos: match (&a.embedding, &c.embedding) {
                 (Some(x), Some(y)) => fontatlas_index::embed_cos(Some(x), Some(y)),
                 _ => None,
@@ -149,22 +152,16 @@ impl Scan<'_> {
                 continue;
             }
             let ctx = self.ctx(anchor, c);
-            let mut hit: Vec<PairStyle> = Vec::new();
-            let (mut best, mut best_reasons, mut warns) = (Fit::Unknown, Vec::new(), Vec::new());
-            for s in styles {
-                let x = pairing::pair_style(&at, ct, &ctx, *s);
-                if matches!(x.fit, Fit::Good | Fit::Ok) {
-                    hit.push(*s);
-                    if x.fit > best {
-                        best = x.fit;
-                        best_reasons = x.reasons;
-                        warns = x.warnings;
-                    }
-                }
-            }
-            if hit.is_empty() {
-                continue;
-            }
+            // `styles` đã theo thứ tự cụ thể → chung; sắp ổn định theo mức, nên phần tử đầu là nhãn đúng nhất.
+            let mut found: Vec<(PairStyle, pairing::StyleFit)> = styles
+                .iter()
+                .map(|s| (*s, pairing::pair_style(&at, ct, &ctx, *s)))
+                .filter(|(_, x)| matches!(x.fit, Fit::Good | Fit::Ok))
+                .collect();
+            found.sort_by_key(|(_, x)| std::cmp::Reverse(x.fit));
+            let hit: Vec<PairStyle> = found.iter().map(|f| f.0).collect();
+            let Some((_, first)) = found.into_iter().next() else { continue };
+            let (best, best_reasons, warns) = (first.fit, first.reasons, first.warnings);
             let Ok(a) = self.b.index.assess_pair(&anchor.key, ix_role(anchor_role), &c.key, ix_role(target), project_vi) else { continue };
             if a.gate == Gate::Blocked {
                 continue;
@@ -174,6 +171,19 @@ impl Scan<'_> {
             out.push(Cand { p: c, score, gate: a.gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
         }
         out.sort_by(cand_order);
+        // Ghép weight/width: cùng một họ nhiều face là chuyện bình thường, gộp theo bậc thay vì theo họ.
+        if styles == [PairStyle::WeightWidth] {
+            let mut steps = HashSet::new();
+            out.retain(|c| {
+                let t = self.tr.get(&c.p.key);
+                let width = t.and_then(|t| t.width).map(|w| (w * 10.0).round() as i32);
+                steps.insert((c.p.family.trim().to_lowercase(), c.p.weight_class, width))
+            });
+            if !good_only {
+                out.sort_by_key(|c| c.role_fit != Fit::Good);
+            }
+            return out;
+        }
         let mut seen = HashSet::new();
         // trước hết một family một lần (các face cùng family có thể khác phân loại), rồi mới gộp theo superfamily
         let mut names = HashSet::new();
@@ -287,7 +297,7 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
     let b = bundle(state)?;
     let key = ix_of(&b, anchor)?;
     let (Some(ar), Some(tr)) = (ar, tr) else {
-        return Ok(PartnerPageDto { items: vec![], total: 0 });
+        return Ok(PartnerPageDto { items: vec![], total: 0, unavailable: vec![] });
     };
     let eff = effective_classes(state)?;
     let allowed = req.filter.as_ref().map(|q| matching_keys(state, q)).transpose()?;
@@ -317,7 +327,17 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
             })
         })
         .collect();
-    Ok(PartnerPageDto { items, total })
+    Ok(PartnerPageDto { items, total, unavailable: unavailable_styles(state, ap) })
+}
+
+/// Harmony so ảnh chữ: font neo chưa có vector thì không bao giờ ra kết quả, phải nói vì sao.
+fn unavailable_styles(state: &AppState, anchor: &FaceProfile) -> Vec<StyleUnavailableDto> {
+    if anchor.embedding.is_some() {
+        return vec![];
+    }
+    let ready = crate::services::model::model_status(state).state == crate::dto::model::ModelState::Ready;
+    let code = if ready { "harmony_not_embedded" } else { "harmony_no_model" };
+    vec![StyleUnavailableDto { style: PairStyle::Harmony.id().into(), code: code.into() }]
 }
 
 // ---- cột 2 ----
