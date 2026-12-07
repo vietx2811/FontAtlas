@@ -59,11 +59,11 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{Mn}/gu, '').replace(/
 const keyOf = (k: FaceKeyDto) => `${k.hashHex}:${k.faceIndex}`;
 const ok = <T,>(v: T): Promise<T> => Promise.resolve(structuredClone(v));
 
-/** Ảnh preview giả: SVG chữ đen trên nền trong suốt (dùng làm mask như PNG alpha thật). */
+/** Ảnh preview giả: SVG chữ đen trên nền trong suốt (dùng làm mask như PNG alpha thật). Baseline ở 0.445 chiều cao như renderer thật (vpad + ascent ≈ 0.95 em trên canvas cao 7/3 em). */
 function svgPreview(text: string, px: PxBucket, family: string, weight: number, italic: boolean): string {
   const { width, height } = cssSize(px);
   const esc = (s: string) => s.replace(/[<>&"']/g, c => `&#${c.charCodeAt(0)};`);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><text x="4" y="${height * 0.68}" font-size="${px / 2}" font-family="${esc(SYSTEM_FONTS[family] ?? family)}, sans-serif" font-weight="${weight}" font-style="${italic ? 'italic' : 'normal'}" fill="#000">${esc(text)}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><text x="4" y="${height * 0.445}" font-size="${px / 2}" font-family="${esc(SYSTEM_FONTS[family] ?? family)}, sans-serif" font-weight="${weight}" font-style="${italic ? 'italic' : 'normal'}" fill="#000">${esc(text)}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 

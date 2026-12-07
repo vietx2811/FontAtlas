@@ -8,7 +8,7 @@ export const FILTER_I18N = {
 export const FILTER_I18N_2 = {
  'adv.error': 'Không tải được miền số đo: {msg}', 'adv.retry': 'Thử lại',
   'adv.class': 'Phân loại', 'adv.style': 'Style', 'adv.library': 'Thư viện', 'adv.license': 'Giấy phép', 'adv.vi': 'Tiếng Việt',
-  'adv.measured': 'measured', 'adv.osClass': 'OS/2 class', 'adv.varMatch': 'Font Variable cũng khớp khi dải trục {axis} giao khoảng này',
+  'adv.measured': 'measured', 'adv.osClass': 'OS/2 class', 'adv.unit.xheight': '% của em', 'adv.unit.contrast': '1 : N = nét mảnh : nét đậm', 'adv.varMatch': 'Font Variable cũng khớp khi dải trục {axis} giao khoảng này',
 
 } as const;
 

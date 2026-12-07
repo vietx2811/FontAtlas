@@ -3,7 +3,7 @@ import type { SourceDto } from '../../api';
 import type { LibraryFilters } from '../../store/ui';
 import { t } from '../../i18n';
 import { filterChips } from '../main/FilterChips';
-import { termName } from '../ui/terms';
+import { PLAIN_AXIS_NAMES, termName } from '../ui/termNames';
 import { AXIS_GROUPS } from './axisGroups';
 
 /** Thứ tự chip khi nhiều loại xuất hiện cùng lúc; trục đo theo AXIS_GROUPS. */
@@ -25,7 +25,7 @@ export function typeLabel(id: string): string {
     case 'tech': return t('adv.tech');
     case 'format': return t('adv.format');
     case 'styles': return t('adv.styles');
-    default: return termName(id);
+    default: return PLAIN_AXIS_NAMES[id] ?? termName(id);
   }
 }
 

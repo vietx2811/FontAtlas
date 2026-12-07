@@ -240,7 +240,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
             <span className="fa-spec-error">{t('cell.noPreview')}</span>
           ) : mode === 'mask' ? (
             shown
-              ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")`, transform: `translateY(${(ch * 0.14).toFixed(1)}px)` }} />
+              ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")`, transform: `translateY(${(ch * (density === 'compact' ? 0.2 : 0.14)).toFixed(1)}px)` }} />
               : row.onCloudOnly && state === 'loading' && <div data-cloud-skeleton aria-hidden className="fa-cloud-skeleton" style={{ width: Math.min(cw, 160), height: Math.max(10, Math.round(ch * 0.4)) }} />
           ) : (
             url && <img className="fa-preview-img" src={url} width={cw} height={ch} alt=""

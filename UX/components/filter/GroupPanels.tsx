@@ -7,12 +7,12 @@ import { useSourcesStore } from '../../store/sources';
 import { useFilterBar } from '../../store/filterBar';
 import { TermTip, termKey } from '../ui/terms';
 import { AXIS_GROUPS } from './axisGroups';
-import { FilterEditor } from './FilterEditor';
+import { FilterEditor, SlantQuick } from './FilterEditor';
 import { useFilterFacets } from './useFilterFacets';
 import { typeLabel, typeTerm, type GroupId } from './filterTypes';
 
 /** Mục đã có chỗ riêng trong Properties; phần còn lại nằm ở "Số đo khác". */
-const SHOWN_AXES = ['weight_class', 'width_class', 'x_height_em', 'contrast', 'slant_deg'];
+const SHOWN_AXES = ['weight_class', 'width_class', 'x_height_em', 'contrast'];
 /** Mục tự vẽ tên (AxisRow, AnatomyEditor) thì không lặp tiêu đề. */
 const SELF_TITLED = ['weight_class', 'width_class', 'x_height_em', 'contrast'];
 
@@ -27,7 +27,8 @@ export function Section({ api, id }: { api: Api; id: string }): React.JSX.Elemen
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"><path d="M5.5 2h5l-.7 4 2.2 2.5H4l2.2-2.5zM8 8.5V14" /></svg>
         </button>
       </div>
-      <FilterEditor api={api} type={id} />
+      {/* Slant ở Properties chỉ có 3 nút; thanh độ nghiêng nằm ở "Số đo khác" (và popover của chip). */}
+      {id === 'slant_deg' ? <SlantQuick /> : <FilterEditor api={api} type={id} />}
     </section>
   );
 }
@@ -58,7 +59,7 @@ function Properties({ api }: { api: Api }): React.JSX.Element {
       <details className="fa-fg-other">
         <summary>{t('fgrp.otherAxes')}</summary>
         <div className="fa-fg-chips">
-          {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} onClick={() => useFilterBar.getState().add(a)}>{typeLabel(a)}</button></TermTip>)}
+          {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} onClick={() => useFilterBar.getState().add(a)}>{a === 'slant_deg' ? `${typeLabel(a)} (°)` : typeLabel(a)}</button></TermTip>)}
         </div>
       </details>
     </>

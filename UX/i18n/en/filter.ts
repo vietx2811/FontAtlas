@@ -32,6 +32,8 @@ export const EN_FILTER_2: Record<keyof typeof FILTER_I18N_2, string> = {
   'adv.vi': 'Vietnamese',
   'adv.measured': 'measured',
   'adv.osClass': 'OS/2 class',
+  'adv.unit.xheight': '% of em',
+  'adv.unit.contrast': '1 : N = thin stroke : thick stroke',
   'adv.varMatch': 'Variable fonts also match when their {axis} axis range overlaps this range',
 
 };

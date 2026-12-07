@@ -21,7 +21,7 @@ export function axesFor(row: FaceRow): AxisReadingDto[] {
     const quality = key === 'stress_deg' || i % 6 === 5 ? 'estimated' : 'measured';
     const base = { key, reason: null, method: 'mock_fixture', unit: MOCK_UNITS[key] ?? null, quality, percentile: i < 16 && key !== 'serif_foot' ? r : null };
     if (i === 12 && row.faceId % 3 === 0) return { ...base, value: null, rawValue: null, quality: 'failed', reason: 'no_latin_lowercase', percentile: null };
-    const value = key === 'x_height_em' ? 0.46 + 0.1 * r : key === 'cap_height_em' ? 0.7 : key === 'descender_em' ? -0.2 : MOCK_UNITS[key] === 'deg' ? 30 * r : 0.1 + r;
+    const value = key === 'x_height_em' ? 0.46 + 0.1 * r : key === 'cap_height_em' ? 0.7 : key === 'descender_em' ? -0.2 : key === 'contrast' ? 1.05 + 3 * r : MOCK_UNITS[key] === 'deg' ? 30 * r : 0.1 + r;
     if (key === 'a_storeys' || key === 'g_storeys') return { ...base, value: row.faceId % 2 ? '1' : '2', rawValue: row.faceId % 2 ? 1 : 2, percentile: null };
     return { ...base, value: key === 'serif_foot' ? 'sans' : value, rawValue: value };
   });

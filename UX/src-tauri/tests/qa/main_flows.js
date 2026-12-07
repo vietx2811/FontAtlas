@@ -33,7 +33,7 @@
     return await wait(() => (pop()?.dataset.type === type ? pop() : null), 8000);
   };
   const clearChips = async () => { await closePop(); document.querySelector('[data-testid=filter-bar] .fa-fb-clear')?.click(); await wait(() => !document.querySelector('[data-testid=filter-bar]'), 8000); };
-  const popPair = () => [...(pop()?.querySelectorAll('.fa-axrow-nums input') ?? [])].map(i => i.value).join('–');
+  const popPair = () => pop()?.querySelector('.fa-axrow-nums[data-plain] .fa-axrow-words')?.textContent ?? [...(pop()?.querySelectorAll('.fa-axrow-nums input') ?? [])].map(i => i.value).join('–');
   const btn = (text, root = document) => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text && !b.disabled);
   // Cửa sổ QA có thể không ở trước nên WKWebView không chạy animation/transition: chốt về trạng thái cuối trước khi chụp.
   const settleAnims = () => { try { document.getAnimations().forEach(x => { try { x.finish(); } catch (e) {} }); } catch (e) {} };

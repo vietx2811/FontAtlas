@@ -219,9 +219,10 @@ describe('filter editors', () => {
     for (const el of document.querySelectorAll('.fa-axis-name')) { expect((el as HTMLElement).dataset.term).toBeTruthy(); expect(el.textContent).not.toMatch(/[À-ỹ]/); }
   });
 
-  it('Weight is labelled OS/2 class and hops 100 per arrow key; wght toggles varAxisMatch', async () => {
+  it('Weight keeps technical terms out of the labels, hops 100 per arrow key; wght toggles varAxisMatch', async () => {
     await axis('weight_class');
-    expect(document.querySelector('.fa-axrow-src')?.textContent).toBe('OS/2 class');
+    expect(document.querySelector('.fa-axrow-head')?.textContent).not.toMatch(/OS\/2|wght/);
+    expect(screen.getByTestId('varmatch-wght').textContent).toBe('VAR');
     const lo = screen.getByTestId('rs-lo');
     for (let i = 0; i < 3; i++) fireEvent.keyDown(lo, { key: 'ArrowRight' });
     await settle(KEY_COMMIT_MS + 60);
@@ -234,13 +235,20 @@ describe('filter editors', () => {
 
   it('typing numbers into a measured axis writes rawAxisRanges; the full range removes it', async () => {
     await axis('stem');
-    expect(document.querySelector('.fa-axrow-src')?.textContent).toBe('measured');
+    expect(document.querySelector('.fa-axrow-head')?.textContent).not.toMatch(/measured/);
     const [lo, hi] = document.querySelectorAll<HTMLInputElement>('input');
     const a = Number(lo.value.replace(',', '.')); const b = Number(hi.value.replace(',', '.'));
     fireEvent.change(lo, { target: { value: String((a + b) / 2).replace('.', ',') } }); fireEvent.keyDown(lo, { key: 'Enter' });
     expect(filters().rawAxisRanges?.[0].axis).toBe('stem');
     fireEvent.change(lo, { target: { value: String(a).replace('.', ',') } }); fireEvent.keyDown(lo, { key: 'Enter' });
     expect(filters().rawAxisRanges ?? []).toEqual([]);
+  });
+
+  it.each([['x_height_em', 'X-height', /^\d+% – \d+%$/], ['contrast', 'Contrast', /^1:[\d.,]+ – 1:[\d.,]+$/], ['slant_deg', 'Slant', /° – .*°$/]])('%s: plain name, readable units, no number boxes', async (id, name, words) => {
+    await axis(id);
+    expect(document.querySelector('.fa-axis-name')?.textContent).toBe(name);
+    expect(document.querySelector('.fa-axrow-words')?.textContent).toMatch(words);
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
   });
 
   it('an end left at the display edge (p1–p99) is stored as the TRUE extreme', async () => {

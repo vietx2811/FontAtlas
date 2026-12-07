@@ -15,7 +15,8 @@ import { ALL_TRAITS, BACKSLANT, CONTRAST_TRAITS, STYLE_RANGES, TRAITS, WEIGHT_PR
 import { useFilterFacets } from './useFilterFacets';
 import { LICENSE_OPTIONS, VI_OPTIONS, forcedFacets } from '../main/filterOptions';
 import { Tooltip } from '../ui/Tooltip';
-import { roundedValue } from '../detail/tabs/measurements';
+import { plainAxisValue, roundedValue } from '../detail/tabs/measurements';
+import { PLAIN_AXIS_NAMES } from '../ui/termNames';
 import { AxisRow } from './AxisRow';
 import { AnatomyEditor } from './AnatomyEditor';
 import { Histogram } from './Histogram';
@@ -216,7 +217,7 @@ function ContrastQuick(): React.JSX.Element {
   );
 }
 
-function SlantQuick(): React.JSX.Element {
+export function SlantQuick(): React.JSX.Element {
   const italic = useUiStore(s => s.filters.italic);
   const slant = useUiStore(s => s.filters.rawAxisRanges?.find(r => r.axis === 'slant_deg')?.range);
   const back = sameRange(slant, BACKSLANT);
@@ -319,10 +320,10 @@ function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Elemen
       const hasRange = !!(isW ? filters.weightClass : filters.widthClass);
       const setVar = (on: boolean) => { const next = { ...varMatch, [which]: on }; patch({ varAxisMatch: next.wght && next.wdth ? undefined : next }); };
       return (
-        <><AxisRow axis={axis} source={t('adv.osClass')} min={isW ? 100 : 1} max={isW ? 900 : 9} step={isW ? 100 : 1} ticks={isW ? WEIGHT_TICKS : WIDTH_TICKS}
+        <><AxisRow axis={axis} tip={`${t('adv.osClass')} · ${which}`} min={isW ? 100 : 1} max={isW ? 900 : 9} step={isW ? 100 : 1} ticks={isW ? WEIGHT_TICKS : WIDTH_TICKS}
           value={((isW ? filters.weightClass : filters.widthClass) ?? null) as [number, number] | null} format={isW ? weightName : widthName} count={h?.count}
           onChange={r => { if (!removed(axis)) patch(isW ? { weightClass: r ?? undefined } : { widthClass: r ?? undefined }); }}
-          extra={<button type="button" className="fa-varbtn" data-testid={`varmatch-${which}`} aria-pressed={varMatch[which]} aria-disabled={!hasRange} title={t('adv.varMatch', { axis: which })} onClick={() => { if (hasRange) setVar(!varMatch[which]); }}>{which}</button>}>
+          extra={<button type="button" className="fa-varbtn" data-testid={`varmatch-${which}`} aria-pressed={varMatch[which]} aria-disabled={!hasRange} title={t('adv.varMatch', { axis: which })} onClick={() => { if (hasRange) setVar(!varMatch[which]); }}>VAR</button>}>
           {h && <Histogram hist={h} />}
         </AxisRow>
         <Presets presets={isW ? WEIGHT_PRESETS : WIDTH_PRESETS} value={isW ? filters.weightClass : filters.widthClass} onPick={r => patch(isW ? { weightClass: r ?? undefined } : { widthClass: r ?? undefined })} /></>
@@ -332,9 +333,11 @@ function AxisEditor({ api, axis }: { api: Api; axis: string }): React.JSX.Elemen
     // Miền của trục đo lấy từ thư viện: chưa về thì không vẽ thanh "0–1" giả (người dùng và QA sẽ tưởng đó là số thật).
     if (!h) return <p className="fa-fb-wait" role="status" aria-label={t('fbar.loading')}>…</p>;
     const unit = h?.unit ?? '';
+    const plain = plainAxisValue(axis);
     const ext = extent.get(axis);
     return (
-      <AxisRow axis={axis} source={t('adv.measured')} min={domain.current?.lo ?? 0} max={domain.current?.hi ?? 1} step={stepFor(unit)} digits={unit === 'deg' ? 1 : 3}
+      <AxisRow axis={axis} label={PLAIN_AXIS_NAMES[axis]} plain={!!plain} format={plain ?? undefined}
+        tip={axis === 'x_height_em' ? `${t('adv.measured')} · ${t('adv.unit.xheight')}` : axis === 'contrast' ? `${t('adv.measured')} · ${t('adv.unit.contrast')}` : t('adv.measured')} min={domain.current?.lo ?? 0} max={domain.current?.hi ?? 1} step={stepFor(unit)} digits={unit === 'deg' ? 1 : 3}
         fullMin={ext?.min != null ? roundedValue(ext.min, unit, 'down') : undefined} fullMax={ext?.max != null ? roundedValue(ext.max, unit, 'up') : undefined}
         value={sel as [number, number] | null} empty={!!h && h.empty && !sel} count={h?.count}
         onChange={r => { if (!removed(axis)) setAxisRange(axis, r as [number, number] | null); }}>

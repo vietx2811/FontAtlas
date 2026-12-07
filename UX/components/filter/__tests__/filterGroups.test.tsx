@@ -78,6 +78,15 @@ describe('filter groups', () => {
     expect(useFilterBar.getState().group).toBeNull();
   });
 
+  it('properties: slant is three buttons; the angle slider sits under other measurements', async () => {
+    await open('properties');
+    const sec = document.querySelector('[data-section="slant_deg"]')!;
+    expect(sec.querySelectorAll('.fa-fg-opt')).toHaveLength(3);
+    expect(sec.querySelector('[data-testid=axis-filter-row]')).toBeNull();
+    fireEvent.click(document.querySelector<HTMLElement>('[data-axis-add="slant_deg"]')!);
+    expect(useFilterBar.getState().open).toBe('slant_deg');
+  });
+
   it('language: a script column, Vietnamese first under Latin', async () => {
     await open('language');
     const scripts = [...document.querySelectorAll<HTMLElement>('[data-script]')].map(b => b.dataset.script);

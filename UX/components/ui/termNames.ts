@@ -43,6 +43,8 @@ export const TERM_NAMES: Record<string, string> = {
   'sub.shaded_3d': 'Shaded 3D',
 };
 
+/** Nhãn dễ đọc cho ba trục chính của Properties; tên kỹ thuật (TERM_NAMES) nằm trong tooltip. */
+export const PLAIN_AXIS_NAMES: Record<string, string> = { x_height_em: 'X-height', contrast: 'Contrast', slant_deg: 'Slant' };
 /** Khoá số đo/trục từ backend → khoá thuật ngữ. */
 const ALIAS: Record<string, string> = {
   x_height_em: 'x_height', cap_height_em: 'cap_height', ascender_em: 'ascender', descender_em: 'descender', stress_deg: 'stress', slant_deg: 'slant',

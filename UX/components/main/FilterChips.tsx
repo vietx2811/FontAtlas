@@ -12,7 +12,8 @@ import { otName } from '../filter/otFeatures';
 import { BACKSLANT, styleRangeLabel } from '../filter/presets';
 import { traitLabel } from './classLabels';
 import { termName } from '../ui/terms';
-import { AXIS_META, numberText, unitText } from '../detail/tabs/measurements';
+import { AXIS_META, numberText, plainAxisValue, unitText } from '../detail/tabs/measurements';
+import { PLAIN_AXIS_NAMES } from '../ui/termNames';
 
 export type Chip = { id: string; label: string; remove(f: LibraryFilters): LibraryFilters };
 
@@ -47,8 +48,10 @@ export function filterChips(f: LibraryFilters, sources: SourceDto[] = [], view =
   }
   for (const r of f.rawAxisRanges ?? []) {
     if (r.axis === 'slant_deg' && r.range[0] === BACKSLANT[0] && r.range[1] === BACKSLANT[1]) { out.push({ id: 'axis:slant_deg', label: t('filter.backslant'), remove: x => { const next = (x.rawAxisRanges ?? []).filter(a => a.axis !== r.axis); const { rawAxisRanges: _, ...rest } = x; return next.length ? { ...rest, rawAxisRanges: next } : rest; } }); continue; }
-    const unit = r.axis === 'slant_deg' || r.axis === 'aperture_deg' ? 'deg' : null;
-    out.push({ id: `axis:${r.axis}`, label: `${AXIS_META[r.axis]?.label ?? r.axis} ${numberText(r.range[0], unit)}–${numberText(r.range[1], unit)}${unit ? unitText(unit) : ''}`, remove: x => { const next = (x.rawAxisRanges ?? []).filter(a => a.axis !== r.axis); const { rawAxisRanges: _, ...rest } = x; return next.length ? { ...rest, rawAxisRanges: next } : rest; } });
+    const unit = r.axis === 'aperture_deg' ? 'deg' : null;
+    const plain = plainAxisValue(r.axis);
+    const range = plain ? `${plain(r.range[0])}–${plain(r.range[1])}` : `${numberText(r.range[0], unit)}–${numberText(r.range[1], unit)}${unit ? unitText(unit) : ''}`;
+    out.push({ id: `axis:${r.axis}`, label: `${PLAIN_AXIS_NAMES[r.axis] ?? AXIS_META[r.axis]?.label ?? r.axis} ${range}`, remove: x => { const next = (x.rawAxisRanges ?? []).filter(a => a.axis !== r.axis); const { rawAxisRanges: _, ...rest } = x; return next.length ? { ...rest, rawAxisRanges: next } : rest; } });
   }
   for (const v of f.traits ?? []) out.push({ id: `trait:${v}`, label: v === 'monoline' ? `Contrast ${t('filter.monoline')}` : v === 'high_contrast' ? `Contrast ${t('filter.highContrast')}` : traitLabel(v), remove: x => { const next = (x.traits ?? []).filter(a => a !== v); const { traits: _, ...rest } = x; return next.length ? { ...rest, traits: next } : rest; } });
   for (const v of f.otFeatures ?? []) out.push({ id: `ot:${v}`, label: otName(v), remove: x => { const next = (x.otFeatures ?? []).filter(a => a !== v); const { otFeatures: _, otMode: m, ...rest } = x; return next.length ? { ...rest, otFeatures: next, ...(m && next.length > 1 ? { otMode: m } : {}) } : rest; } });
