@@ -4,10 +4,9 @@ import type { LibraryApi } from './api';
 import type { FaceRow, GridQuery } from './types';
 
 export const PAGE_SIZE = 200;
-export const SEARCH_DEBOUNCE_MS = 150;
 
 /** `query`/`queryKey`: truy vấn mà `total` và các trang thuộc về (đã áp dụng, không phải prop mới nhất đang chờ debounce); chỉ mục nhóm chỉ ghép khi khớp. */
-export type PagedSnapshot = { total: number | null; version: number; error: string | null; query: GridQuery | null; queryKey: string };
+export type PagedSnapshot = { total: number | null; version: number; error: string | null; query: GridQuery | null; queryKey: string; pending: boolean };
 
 const restKey = (q: GridQuery) => { const { text: _, ...rest } = q; return JSON.stringify(rest); };
 /** Phần truy vấn không do thanh trượt đổi: giống nhau nghĩa là đang chỉnh khoảng (kéo slider). */
@@ -21,7 +20,6 @@ export class PagedFaces {
   private inflight = new Set<number>();
   /** Trang lỗi: không tự fetch lại (tránh vòng lặp lỗi → render → fetch); chỉ thử lại qua retry() hoặc đổi query. */
   private failed = new Set<number>();
-  private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
   private snap: PagedSnapshot;
   private lastRange: [number, number] = [0, 0];
@@ -35,7 +33,7 @@ export class PagedFaces {
 
   constructor(private api: Pick<LibraryApi, 'queryFaces'>, query: GridQuery) {
     this.query = query;
-    this.snap = { total: null, version: 0, error: null, query, queryKey: JSON.stringify(query) };
+    this.snap = { total: null, version: 0, error: null, query, queryKey: JSON.stringify(query), pending: true };
     this.fetchPage(0);
   }
 
@@ -44,18 +42,14 @@ export class PagedFaces {
 
   setQuery(q: GridQuery) {
     if (this.disposed) return;
-    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (JSON.stringify(q) === JSON.stringify(this.query)) return;
     if (nonRangeKey(q) === nonRangeKey(this.query) && (this.snap.total ?? 0) > 0) {
       this.applyKeepingPages(q); // đang kéo thanh trượt: giữ lưới cũ tới khi kết quả mới về, không nháy trống
       return;
     }
-    if (restKey(q) === restKey(this.query)) {
-      // chỉ đổi chữ tìm → debounce
-      this.timer = setTimeout(() => { this.timer = null; this.apply(q); }, SEARCH_DEBOUNCE_MS);
-    } else {
-      this.apply(q); // bộ lọc khác → áp dụng ngay (timer chờ đã huỷ ở trên)
-    }
+    // Chỉ đổi chữ tìm (ô tìm đã debounce): hỏi ngay và giữ lưới cũ tới khi có kết quả mới, không chớp trống.
+    if (restKey(q) === restKey(this.query) && (this.snap.total ?? 0) > 0) { this.applyKeepingPages(q); return; }
+    this.apply(q); // bộ lọc khác → áp dụng ngay
   }
 
   /**
@@ -70,6 +64,7 @@ export class PagedFaces {
     this.inflight.clear();
     this.failed.clear();
     this.swapping = true;
+    this.setPending(true);
     this.api.queryFaces({ ...q, offset: 0, limit: PAGE_SIZE }).then(
       page => {
         if (this.disposed || mine < this.swapFloor || mine <= this.swapApplied) return;
@@ -77,7 +72,7 @@ export class PagedFaces {
         this.swapping = mine !== this.swapSeq;
         this.pages = new Map([[0, page.items]]);
         this.snap = { ...this.snap, query: q, queryKey: JSON.stringify(q) };
-        this.emit({ total: page.total, error: null });
+        this.emit({ total: page.total, error: null, pending: this.swapping });
         this.ensureRange(...this.lastRange);
       },
       () => { if (!this.disposed && e === this.epoch) this.apply(q); },
@@ -94,7 +89,7 @@ export class PagedFaces {
     this.pages.clear();
     this.inflight.clear();
     this.failed.clear();
-    this.emit({ total: null, error: null });
+    this.emit({ total: null, error: null, pending: true });
     this.fetchPage(0);
   }
 
@@ -139,7 +134,7 @@ export class PagedFaces {
       for (const { n, page } of ok) if (n === 0 || page.items.length > 0) next.set(n, page.items);
       this.pages = next; // trang lỗi lần này bị bỏ → ensureRange tải lại khi cần
       this.failed.clear();
-      this.emit({ total, error: null });
+      this.emit({ total, error: null, pending: false });
       this.ensureRange(...this.lastRange);
     });
   }
@@ -162,7 +157,6 @@ export class PagedFaces {
 
   dispose() {
     this.disposed = true;
-    if (this.timer) clearTimeout(this.timer);
     this.listeners.clear();
   }
 
@@ -174,15 +168,22 @@ export class PagedFaces {
         if (this.disposed || e !== this.epoch || r !== this.refreshSeq) return; // bắt đầu trước lần làm tươi: dữ liệu cũ, bỏ
         this.inflight.delete(n);
         this.pages.set(n, page.items);
-        this.emit({ total: page.total, error: null });
+        this.emit({ total: page.total, error: null, pending: false });
       },
       err => {
         if (this.disposed || e !== this.epoch || r !== this.refreshSeq) return;
         this.inflight.delete(n);
         this.failed.add(n);
-        this.emit({ error: err?.message ?? String(err) });
+        this.emit({ error: err?.message ?? String(err), pending: false });
       },
     );
+  }
+
+  /** Đổi cờ đang chờ mà không tăng version: dữ liệu ô không đổi. */
+  private setPending(pending: boolean) {
+    if (this.snap.pending === pending) return;
+    this.snap = { ...this.snap, pending };
+    this.listeners.forEach(cb => cb());
   }
 
   private emit(patch: Partial<PagedSnapshot>) {
@@ -191,7 +192,7 @@ export class PagedFaces {
   }
 }
 
-const EMPTY: PagedSnapshot = { total: null, version: 0, error: null, query: null, queryKey: '' };
+const EMPTY: PagedSnapshot = { total: null, version: 0, error: null, query: null, queryKey: '', pending: false };
 const noopSubscribe = () => () => {};
 
 export function usePagedFaces(api: LibraryApi, query: GridQuery): { paged: PagedFaces | null; snap: PagedSnapshot } {

@@ -8,7 +8,8 @@ import { focusLastFilterChip } from '../filter/FilterBar';
 import { clearAllFilters } from '../../store/filterBar';
 import { shortcutText } from '../../platform';
 
-export const SEARCH_DEBOUNCE_MS = 120;
+/** Chờ ngắn để gộp các phím gõ liền; đây là lần chờ DUY NHẤT trước khi hỏi backend. */
+export const SEARCH_DEBOUNCE_MS = 50;
 
 export function SearchField(): React.JSX.Element {
   const query = useUiStore(s => s.query);

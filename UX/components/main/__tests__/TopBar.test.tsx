@@ -13,11 +13,11 @@ describe('SearchField', () => {
   beforeEach(() => { useUiStore.setState(initial, true); vi.useFakeTimers(); });
   afterEach(() => vi.useRealTimers());
 
-  it('debounces typing by 120ms before updating the query', () => {
-    expect(SEARCH_DEBOUNCE_MS).toBe(120);
+  it('debounces typing by one short wait before updating the query', () => {
+    expect(SEARCH_DEBOUNCE_MS).toBe(50);
     render(<SearchField />);
     fireEvent.change(search(), { target: { value: 'pho' } });
-    act(() => { vi.advanceTimersByTime(119); });
+    act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1); });
     expect(useUiStore.getState().query).toBe('');
     act(() => { vi.advanceTimersByTime(2); });
     expect(useUiStore.getState().query).toBe('pho');
@@ -25,7 +25,7 @@ describe('SearchField', () => {
 
   it('only the last keystroke in a burst reaches the store', () => {
     render(<SearchField />);
-    for (const v of ['r', 'ro', 'rob']) { fireEvent.change(search(), { target: { value: v } }); act(() => { vi.advanceTimersByTime(50); }); }
+    for (const v of ['r', 'ro', 'rob']) { fireEvent.change(search(), { target: { value: v } }); act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 20); }); }
     act(() => { vi.advanceTimersByTime(200); });
     expect(useUiStore.getState().query).toBe('rob');
   });
