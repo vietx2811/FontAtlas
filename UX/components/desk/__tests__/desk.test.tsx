@@ -319,6 +319,18 @@ describe('PairingDesk', () => {
     expect(screen.getAllByTestId('cand-style').every(x => x.textContent === 'Hài hoà')).toBe(true);
   });
 
+  it('Weight / Width: mỗi face một thẻ, kể cả cùng họ với font mốc; vai nội dung bỏ nét quá mảnh', async () => {
+    const { api, desk } = await pickMount('body');
+    const faces = (await rows(api)).filter(r => r.family === 'Playfair Display' || r.family === 'Be Vietnam Pro');
+    const picks = faces.filter(r => r.family === 'Be Vietnam Pro' && !r.isItalic && ['Thin', 'Regular', 'Bold', 'Black'].includes(r.subfamily ?? ''));
+    expect(picks).toHaveLength(4);
+    vi.spyOn(api, 'suggestPartners').mockImplementation(async () => ({ total: picks.length, unavailable: [], items: picks.map(r => ({ face: { hashHex: r.hashHex, faceIndex: r.faceIndex }, row: r, gate: 'safe', styles: ['weight_width'], roleFit: 'ok', styleFit: 'ok', reasons: [], warnings: [] })) }) as never);
+    fireEvent.keyDown(desk, { key: '1' }); await settle();
+    fireEvent.click(screen.getAllByTestId('pick-style').at(-1)!); await settle();
+    fireEvent.click(screen.getByTestId('method-weight_width')); await settle();
+    expect(screen.getAllByTestId('desk-cand')).toHaveLength(3);
+  });
+
   it('G5: class chips and the Vietnamese switch filter the list, survive a source change, and "Xoá lọc" resets them', async () => {
     const { api, desk } = await pickMount('body');
     const spy = vi.spyOn(api, 'queryFaces');

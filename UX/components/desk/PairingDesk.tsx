@@ -31,7 +31,7 @@ import { FontCard } from './FontCard';
 import type { ComboSuggestionDto } from '../../bindings';
 import { VerticalTabs, type TrayTab } from './VerticalTabs';
 import { DraftBar, useSmartDraft } from './smartDraft';
-import { SOURCES, guessProfile, keepClasses, groupFamilies, loadSource, notFamily, type PickItem, type PickSource, type Profile } from './pickerSources';
+import { SOURCES, guessProfile, keepClasses, groupFamilies, loadSource, notFamily, tooThin, type PickItem, type PickSource, type Profile } from './pickerSources';
 import { ComboCompare } from './ComboCompare';
 import { ComboStepper } from './ComboStepper';
 import { FontCompare } from './FontCompare';
@@ -182,7 +182,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   // Đang xem nháp: trang đã hiện font của vai này, không gợi ý lại chính họ đó. Ngoài nháp thì giữ (thẻ "Đang dùng", đặt xong không nhảy sang font khác).
   const drafted = draftSlots ? shownOf(role) : undefined;
   // Ghép theo độ đậm / bề ngang: nhiều face của một họ (kể cả họ neo) là chính kết quả, không gom lại.
-  const families = useMemo(() => (smart && pairStyle !== 'weight_width' ? notFamily(notFamily(groupFamilies(matching, !isHeadingLike(role)), anchor?.row.family), drafted?.row.family) : matching), [smart, pairStyle, matching, role, anchor, drafted?.row.family]);
+  const families = useMemo(() => (smart && pairStyle !== 'weight_width' ? notFamily(notFamily(groupFamilies(matching, !isHeadingLike(role)), anchor?.row.family), drafted?.row.family) : smart && !isHeadingLike(role) && matching.some(i => !tooThin(i.row)) ? matching.filter(i => !tooThin(i.row)) : matching), [smart, pairStyle, matching, role, anchor, drafted?.row.family]);
   const cands = useMemo(() => (smart ? groupByTechnique(families, showAll ? families.length : SUGGEST_LIMIT) : families), [smart, families, showAll]);
   const hiddenN = all.length - passed.length;
   // Danh sách đổi do lọc: thẻ đang trỏ bằng bàn phím giữ theo khoá nếu còn.
