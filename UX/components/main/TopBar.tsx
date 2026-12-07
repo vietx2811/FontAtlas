@@ -13,7 +13,6 @@ import { Tooltip } from '../ui/Tooltip';
 import { ViewOptions } from './ViewOptions';
 import { t } from '../../i18n';
 import { FilterGroups } from '../filter/FilterGroups';
-import { CloudChip } from '../zero/CloudBanner';
 
 export function TopBar({ api }: { api: Api }): React.JSX.Element {
   const { title, count } = useViewSummary(api);
@@ -33,7 +32,6 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
       <div className="fa-ttl">
         {familyScope && <><Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><Icon name="back" size={14} /><span>{t('main.library')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
         <h1>{familyScope ? familyScope.name : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
-      <CloudChip api={api} />
       <SearchField />
       <ViewOptions />
       <div className="fa-seg" role="group" aria-label={t('main.layoutGroup')}>

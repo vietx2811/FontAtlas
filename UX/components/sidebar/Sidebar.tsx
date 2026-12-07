@@ -7,6 +7,7 @@ import { savedTheme, setWindowTitle, syncNativeTheme, toggleDark } from '../../t
 import { useScanStore } from '../../store/scan';
 import { CloudDownloadControl } from './CloudDownload';
 import { cancelSourceDownload, downloadSourceToMac, useCloudDownloadStore } from '../../store/cloudDownload';
+import { CloudChip } from '../zero/CloudBanner';
 import { cloudHint, notDownloadedOf } from '../zero/zeroStates';
 import { dropTags, singleTagId, useUiStore } from '../../store/ui';
 import { useTagsStore } from '../../store/tags';
@@ -390,7 +391,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     <nav className="fa-side" data-testid="sidebar" data-collapsed={collapsed} aria-label={t('side.nav')}>
       <div className="fa-side-scroll">
         <NavItem icon="plus" label={t('side.addFont')} onClick={onAddFont} />
-        <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
+        <div className="fa-cloudrow">
+          <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
+          <span className="fa-cloudrow-slot" style={{ right: `calc(${String(counts.all ?? '').length}ch + 16px)` }}><CloudChip api={api} view="all" /></span>
+        </div>
         <NavItem icon="star" label={t('side.favorites')} count={counts.star} current={cur('star')} onClick={() => setView('star')} />
         <NavItem icon="clock" label={t('side.recent')} current={cur('recent')} onClick={() => setView('recent')} onContextMenu={openCtx('recent', null, t('side.recent'))} context={ctx?.kind === 'recent'} />
         <NavItem icon="power" label={t('side.active')} count={activeCount} current={cur('active')} onClick={() => setView('active')} onContextMenu={openCtx('active', null, t('side.active'))} context={ctx?.kind === 'active'} drop={{ kind: 'active', id: 0, name: t('side.active'), here: false }} />
@@ -407,7 +411,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
 
         {library && (
           <div className="fa-lib-top" data-testid="library-top">
-          <NavItem icon="book" label={t('lib.name')} count={library.faceCount} title={t('lib.tip', { n: formatNumber(library.faceCount) })} navId="library" current={cur(`src:${library.id}`)} onClick={() => setView(`src:${library.id}`)} />
+          <div className="fa-cloudrow">
+            <NavItem icon="book" label={t('lib.name')} count={library.faceCount} title={t('lib.tip', { n: formatNumber(library.faceCount) })} navId="library" current={cur(`src:${library.id}`)} onClick={() => setView(`src:${library.id}`)} />
+            <span className="fa-cloudrow-slot" style={{ right: `calc(${String(library.faceCount).length}ch + 16px)` }}><CloudChip api={api} view={`src:${library.id}`} /></span>
+          </div>
           </div>
         )}
 
