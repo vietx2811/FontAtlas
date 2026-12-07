@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Api, LangListDto, FaceQuery } from '../../api';
-import { t, useLocale } from '../../i18n';
+import { t, useLocale, formatNumber } from '../../i18n';
 import { useUiStore } from '../../store/ui';
 import { langName } from './langNames';
 import { TermTip } from '../ui/terms';
+import { Icon } from '../sidebar/icons';
+import { Tooltip } from '../ui/Tooltip';
 
 type Level = 'full' | 'near';
 
@@ -67,7 +69,7 @@ export function LangPicker({ api, query, refreshKey, scripts }: { api: Api; quer
   const [all, setAll] = useState(false);
   const quick = !!scripts && !all && !(langs ?? []).some(l => !QUICK_LANGS.includes(l.code));
   const pick = (code: string, level: Level | null) => set([...(langs ?? []).filter(l => l.code !== code), ...(level ? [{ code, level }] : [])]);
-  const incomplete = list && !list.complete && <p className="fa-lang-note" role="status" data-testid="lang-incomplete">{t('lang.incomplete', { done: list.ready.done, total: list.ready.total })}</p>;
+  const incomplete = list && !list.complete && <Tooltip label={t('lang.incomplete', { done: list.ready.done, total: list.ready.total })}><p className="fa-lang-note fa-lang-progress" role="status" tabIndex={0} data-testid="lang-incomplete" aria-label={t('lang.incomplete', { done: list.ready.done, total: list.ready.total })}><Icon name="refresh" size={12} />{formatNumber(list.ready.done)}/{formatNumber(list.ready.total)}</p></Tooltip>;
   const modeRow = (langs?.length ?? 0) > 1 && (
     <div className="fa-lang-mode" role="radiogroup" aria-label={t('lang.mode')}>
       {(['all', 'any'] as const).map(m => <label key={m}><input type="radio" name="fa-lang-mode" checked={mode === m} onChange={() => set(langs ?? [], m)} />{t(m === 'all' ? 'lang.mode.all' : 'lang.mode.any')}</label>)}

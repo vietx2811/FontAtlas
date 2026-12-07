@@ -30,3 +30,4 @@
 .fa-class-need { color: var(--muted); font-size: var(--text-xs); }
 .fa-class-switches label[data-disabled] { opacity: .55; }
 .fa-fb-pop .fa-axrow { border-bottom: 0; padding-bottom: 0; }
+.fa-lang-progress { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
