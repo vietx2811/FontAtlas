@@ -222,7 +222,7 @@ impl Store {
     pub fn case(&self, id: i64) -> Result<CaseRow, StoreError> {
         self.case_any(id).and_then(|c| match c.deleted_at {
             None => Ok(c),
-            Some(_) => Err(StoreError::NotFound(format!("Case #{id} đã xoá"))),
+            Some(_) => Err(StoreError::NotFound(format!("Pairing #{id} đã xoá"))),
         })
     }
 
@@ -230,7 +230,7 @@ impl Store {
         self.conn
             .query_row(&format!("SELECT {CASE_COLS} FROM u.cases WHERE id = ?1"), [id], case_row)
             .optional()?
-            .ok_or_else(|| StoreError::NotFound(format!("Case #{id}")))
+            .ok_or_else(|| StoreError::NotFound(format!("Pairing #{id}")))
     }
 
     pub fn touch_case(&mut self, id: i64) -> Result<(), StoreError> {
@@ -368,7 +368,7 @@ impl Store {
                 added += 1;
                 count += 1;
                 if count as usize > MAX_CASE_FACES {
-                    return Err(StoreError::Invalid(format!("Case tối đa {MAX_CASE_FACES} font")));
+                    return Err(StoreError::Invalid(format!("Pairing tối đa {MAX_CASE_FACES} font")));
                 }
             } else {
                 already += 1;
@@ -563,7 +563,7 @@ impl Store {
         let (n, max): (i64, Option<i64>) =
             tx.query_row("SELECT count(*), max(idx) FROM u.combos WHERE case_id = ?1", [case_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
         if n as usize >= MAX_COMBOS {
-            return Err(StoreError::Invalid(format!("Case tối đa {MAX_COMBOS} Combo")));
+            return Err(StoreError::Invalid(format!("Pairing tối đa {MAX_COMBOS} Combo")));
         }
         let idx = max.map_or(1, |m| m + 1);
         let name = match name {
@@ -614,7 +614,7 @@ impl Store {
         }
         let total: i64 = tx.query_row("SELECT count(*) FROM u.case_faces WHERE case_id = ?1", [case_id], |r| r.get(0))?;
         if total as usize > MAX_CASE_FACES {
-            return Err(StoreError::Invalid(format!("Case tối đa {MAX_CASE_FACES} font")));
+            return Err(StoreError::Invalid(format!("Pairing tối đa {MAX_CASE_FACES} font")));
         }
         tx.execute("UPDATE u.cases SET updated_at = ?2 WHERE id = ?1", params![case_id, now])?;
         Ok(id)
@@ -743,7 +743,7 @@ impl Store {
                 )?;
                 let total: i64 = tx.query_row("SELECT count(*) FROM u.case_faces WHERE case_id = ?1", [combo.case_id], |r| r.get(0))?;
                 if total as usize > MAX_CASE_FACES {
-                    return Err(StoreError::Invalid(format!("Case tối đa {MAX_CASE_FACES} font")));
+                    return Err(StoreError::Invalid(format!("Pairing tối đa {MAX_CASE_FACES} font")));
                 }
             }
             None => {

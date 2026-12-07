@@ -1,6 +1,6 @@
-/** Chuỗi Pairing Desk (2b). Tên vai là thuật ngữ EN; giải thích (gloss) theo locale. */
+/** Chuỗi Pairing Studio (2b). Tên vai là thuật ngữ EN; giải thích (gloss) theo locale. */
 export const DESK_I18N = {
-  'desk.title': 'Pairing Desk', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing',
+  'desk.title': 'Pairing Studio', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing',
   'desk.roles': 'Vai · font', 'desk.roleEmpty': 'Chưa có font', 'desk.missing': 'Font đã đổi hoặc bị xoá khỏi thư viện',
   'desk.picker': 'Cuộn chọn', 'desk.pickerHint': '↑↓ thử · Enter hoặc + đặt · Esc về Thư viện', 'desk.source.pair': 'Ghép',
   'desk.trying': 'Đang thử', 'desk.inUse': 'Đang dùng', 'desk.candAdd': 'Thêm vào vai {role}', 'desk.place': 'Đặt vào vai', 'desk.placed': 'Đã đặt {font} vào vai {role}',
@@ -32,9 +32,9 @@ export const DESK_I18N = {
   'role.up': 'Chuyển vai {role} lên', 'role.down': 'Chuyển vai {role} xuống', 'role.rename': 'Đổi tên vai {role}', 'role.remove': 'Bỏ vai {role}', 'role.removeTip': 'Bỏ vai khỏi Combo (font vẫn ở trong Pairing)',
   'role.removed': 'Đã bỏ vai {role}', 'role.undo': 'Hoàn tác', 'role.grip': 'Kéo để đổi thứ tự vai', 'role.reordered': 'Đã đổi thứ tự vai {role}', 'role.err.invalid': 'Tên vai cần 1–40 ký tự, không có ký tự điều khiển', 'role.err.duplicate': 'Combo này đã có vai tên «{name}» (không phân biệt hoa thường)',
   'role.err.limit': 'Một Combo tối đa 30 vai', 'role.err.gone': 'Vai này không còn trong Combo', 'role.err.mismatch': 'Danh sách vai đã đổi: thử lại', 'role.err.other': 'Không đổi được vai: {msg}',
-  'peek.openDesk': 'Mở trong Pairing Desk', 'peek.openDeskTip': 'Tạo (hoặc dùng) Pairing và đặt font này làm {role}; ứng viên đang xem thành lựa chọn thử',
+  'peek.openDesk': 'Mở trong Pairing Studio', 'peek.openDeskTip': 'Tạo (hoặc dùng) Pairing và đặt font này làm {role}; ứng viên đang xem thành lựa chọn thử',
   'peek.occupied.title': 'Thay font ở vai {role}?', 'peek.occupied.body': 'Vai {role} của Combo hiện tại đang dùng {old}. Thay bằng {new}?', 'peek.occupied.replace': 'Thay', 'peek.occupied.keep': 'Giữ {old}',
-  'peek.openFail': 'Không mở được Pairing Desk: {msg}',
+  'peek.openFail': 'Không mở được Pairing Studio: {msg}',
   // G5 Picker + lý do (why.*)
   'pick.title': 'Gợi ý cho: {role}',
   'desk.suggestFor': 'Gợi ý cho: {target}',

@@ -1,7 +1,7 @@
 import type { DESK_I18N } from '../desk';
 
 export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
-  'desk.title': 'Pairing Desk',
+  'desk.title': 'Pairing Studio',
   'desk.back': 'Library',
   'desk.backTip': 'Back to Library',
   'desk.case': 'Pairing',
@@ -43,7 +43,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'combo.next': 'Next Combo',
   'combo.save': 'Save',
   'cc.moveLeft':'Move left','cc.moveRight':'Move right','cc.saveList':'Save as Font List','cc.savedList':'Font List “{name}” saved',
-  'cc.open': 'Open in Pairing Desk',
+  'cc.open': 'Open in Pairing Studio',
   'cc.useThis': 'Use this Combo',
   'cc.specimen': 'Specimen',
   'cc.relations': 'Relations between voices',
@@ -76,7 +76,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'fc.add.group.lib': 'Library',
   'fc.pin': 'Pin',
   'fc.unpin': 'Unpin',
-  'fc.try': 'Try in Pairing Desk',
+  'fc.try': 'Try in Pairing Studio',
   'fc.remove': 'Remove column',
   'cc.license': 'License',
   'cc.relations.tip': 'Relations between the voices of a Combo (heading ↔ body pair): labels comparing x-height, contrast, weight…',
@@ -132,13 +132,13 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'role.err.mismatch': 'The role list changed: try again',
   'role.err.other': 'Couldn’t change the role: {msg}',
   'role.quote.gloss': 'pull quotes',
-  'peek.openDesk': 'Open in Pairing Desk',
+  'peek.openDesk': 'Open in Pairing Studio',
   'peek.openDeskTip': 'Creates (or reuses) a Pairing and places this font as {role}; the candidate you’re viewing becomes the one being tried',
   'peek.occupied.title': 'Replace the font in the {role} role?',
   'peek.occupied.body': 'The current Combo’s {role} role uses {old}. Replace it with {new}?',
   'peek.occupied.replace': 'Replace',
   'peek.occupied.keep': 'Keep {old}',
-  'peek.openFail': 'Couldn’t open the Pairing Desk: {msg}',
+  'peek.openFail': 'Couldn’t open the Pairing Studio: {msg}',
   // G5 Picker + why codes
   'pick.title': 'Suggestions for: {role}',
   'desk.suggestFor': 'Suggestions for: {target}',
