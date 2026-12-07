@@ -122,7 +122,9 @@ Chấm **một lần**. Không dùng lại và không chỉnh gì theo bộ 2026
 - Mẫu nhỏ, một người chấm: là kiểm khói, không phải thống kê.
 - Còn phải làm trước khi dựng: thêm chế độ hai kiểu mới vào `pairing_blind` (thẻ `weight_width` cần hai face cùng họ). Nếu kho font eval không còn trên đĩa thì việc tải lại cần chủ app đồng ý.
 
-## 8. Đề xuất gán thời kỳ (chờ chủ app duyệt, CHƯA vào code)
+## 8. Gán thời kỳ (chủ app đã duyệt, đã vào code)
+
+**Quyết định:** gán theo kiểu dáng gốc, không theo năm phát hành; nhóm không chắc thì để trống. Đã áp chỗ chắc; để trống `wedge`, `calligraphic_unjoined` (độ chắc thấp) và `monoline_script`, `upright_script` (có mẫu gốc trước thế kỷ 20). `same_era` chỉ ghép khi cả hai font có nhãn. Bảng dưới là đề xuất gốc, giữ lại làm lý do.
 
 Bốn nhóm hiện có: **A** Phục hưng (venetian, garalde), **B** chuyển tiếp thế kỷ 18 (transitional), **C** thế kỷ 19 (didone, clarendon, egyptian, grotesque), **D** thế kỷ 20 trở đi (neo-grotesque, geometric, humanist sans, humanist slab, flared, rounded, squarish). Subclass ngoài bảng hiện ra "chưa rõ". Đề xuất dưới đây là phán đoán nghề của 02, chưa đối chiếu tài liệu trong phiên này.
 
