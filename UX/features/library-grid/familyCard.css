@@ -28,6 +28,14 @@
 .fa-fam:hover .fa-star, .fa-fam:focus-within .fa-star { opacity: 1; }
 .fa-fam .fa-star:hover { background: var(--accent-soft); color: var(--foreground); }
 .fa-fam-preview { flex: 1; min-height: 0; display: flex; align-items: center; padding: 0 14px 0 var(--pad-l); overflow: hidden; white-space: nowrap; font-size: 42px; line-height: 1.15; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+/* Đổi style: chữ mới hiện dần, chữ cũ (lớp phủ vẽ bằng ::after, không nhân đôi nội dung) mờ đi. */
+.fa-fam-preview { position: relative; }
+.fa-fam-sample[data-fade] { animation: fa-style-in .12s ease-out both; }
+.fa-fam-ghost { position: absolute; left: var(--pad-l); top: 50%; transform: translateY(-50%); pointer-events: none; white-space: nowrap; animation: fa-style-out .12s ease-out both; }
+.fa-fam-ghost::after { content: attr(data-text); }
+@keyframes fa-style-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fa-style-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fa-fam-sample[data-fade] { animation: none; } .fa-fam-ghost { display: none; } }
 .fa-fam-preview:has(.fa-fam-err, .fa-spec-error) { -webkit-mask-image: none; mask-image: none; }
 .fa-fam-err, .fa-fam-preview .fa-spec-error { font: 12px var(--font-ui); color: var(--muted); white-space: normal; }
 .fa-fam-ticks { position: absolute; left: var(--pad-l); right: 14px; bottom: 32px; height: 8px; display: flex; align-items: flex-end; gap: 1px; opacity: 0; pointer-events: none; }

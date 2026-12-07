@@ -6,6 +6,7 @@ import { formatNumber, t, useLocale } from '../../i18n';
 import { CmdError } from '../../api/types';
 import { defaultStyleIndex, useHoverScrub } from './useHoverScrub';
 import type { PreviewFont, PreviewSource } from './familyPreview';
+import { useStylePreload } from './useStylePreload';
 import { useCardFields } from '../../store/cardFields';
 import './libraryGrid.css';
 import './familyCard.css';
@@ -17,6 +18,10 @@ export { cardTags, FAMILY_TAGS_SHOWN, type CardTag };
 
 /** Rê nhanh qua nhiều style: chỉ nạp style con trỏ đã dừng lại. */
 export const SCRUB_LOAD_MS = 60;
+/** Mờ chuyển giữa hai style. */
+export const STYLE_FADE_MS = 120;
+const fontStyleOf = (f: PreviewFont): React.CSSProperties => ({ fontFamily: `"${f.family}", var(--font-ui)`, fontWeight: f.weight ?? 400, fontStyle: f.italic ? 'italic' : 'normal' });
+const fontId = (f: PreviewFont) => `${f.family} ${f.weight ?? ''} ${f.italic}`;
 
 type Props = {
   card: FamilyCardDto; preview: PreviewSource; sample?: string;
@@ -50,6 +55,18 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const font = loaded?.key === keyId ? loaded.font : null;
   const error = failed?.key === keyId ? failed.why : null;
 
+  const warm = useStylePreload(card, preview, keyId, scrub.index);
+  // Style vừa rời: giữ thêm một nhịp làm lớp mờ dần phía trên.
+  const [ghost, setGhost] = useState<{ key: string; font: PreviewFont } | null>(null);
+  const last = useRef<{ key: string; font: PreviewFont } | null>(null);
+  useEffect(() => {
+    const prev = last.current; last.current = loaded;
+    if (!loaded || !prev || prev.key !== loaded.key || fontId(prev.font) === fontId(loaded.font)) { setGhost(null); return; }
+    setGhost(prev);
+    const id = setTimeout(() => setGhost(null), STYLE_FADE_MS);
+    return () => clearTimeout(id);
+  }, [loaded]);
+
   const shownKey = useRef('');
   useEffect(() => {
     let alive = true;
@@ -65,7 +82,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     };
     const sameCard = shownKey.current === keyId;
     shownKey.current = keyId;
-    const timer = sameCard && scrub.scrubbing ? setTimeout(load, SCRUB_LOAD_MS) : null;
+    const timer = sameCard && scrub.scrubbing && !warm.isWarm(scrub.index) ? setTimeout(load, SCRUB_LOAD_MS) : null;
     if (timer === null) load();
     return () => { alive = false; if (timer !== null) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,8 +114,8 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
 
   return (
     <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-density={compact ? 'compact' : 'comfortable'} data-stack={!single || undefined} data-active={active || undefined} style={{ height: boxHeight }}
-      onPointerMove={scrub.onPointerMove} onPointerLeave={() => scrub.reset()}
-      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) scrub.reset(); }}
+      onPointerEnter={warm.start} onPointerMove={scrub.onPointerMove} onPointerLeave={() => { scrub.reset(); warm.stop(); }}
+      onFocus={warm.start} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { scrub.reset(); warm.stop(); } }}
       onClick={() => onOpen?.(card)}
       onKeyDown={e => {
         if (e.target !== e.currentTarget) return;
@@ -136,10 +153,11 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         </Tooltip>
       )}
       <div className="fa-fam-preview" data-testid="family-preview" data-loaded={font?.family ?? ''}
-        style={{ ...(fontSize ? { fontSize } : {}), ...(font ? { fontFamily: `"${font.family}", var(--font-ui)`, fontWeight: font.weight ?? 400, fontStyle: font.italic ? 'italic' : 'normal' } : {}) }}>
+        style={{ ...(fontSize ? { fontSize } : {}), ...(font ? fontStyleOf(font) : {}) }}>
         {error
           ? <span className="fa-fam-err" data-testid="family-error">{t(error === 'offline' ? 'fam.offline' : 'fam.noPreview')}</span>
-          : <GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} />}
+          : <span key={font ? fontId(font) : ''} className="fa-fam-sample" data-fade={ghost?.key === keyId || undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
+        {!error && ghost?.key === keyId && <span className="fa-fam-ghost" data-testid="family-ghost" aria-hidden="true" data-text={sample || t('fam.sample')} style={fontStyleOf(ghost.font)} />}
       </div>
       {!single && (
         <>
