@@ -127,4 +127,8 @@ export function previewBox(px: PxBucket, fontSize: number): { width: number; hei
 /** Phần cố định của thẻ lưới (bề mặt chung): đầu (tên + dòng kiểu) 42 + chân 32. */
 export const CARD_CHROME_H = 74;
 /** Chiều cao thẻ lưới theo cỡ chữ mẫu: vùng chữ mẫu = hộp ảnh + 6. Cỡ 42 → 178 (thẻ family cũ). */
-export const cardHeight = (px: PxBucket, fontSize: number): number => Math.ceil(CARD_CHROME_H + previewBox(px, fontSize).height + 6);
+export type CardDensity = 'compact' | 'comfortable';
+/** Gọn: một hàng đầu thẻ (26) + lề dưới; vùng mẫu = 1,8 em (đủ dấu tiếng Việt chồng và nét xuống), phần đệm thừa của ảnh bị cắt. */
+export const CARD_COMPACT_CHROME_H = 34;
+export const cardHeight = (px: PxBucket, fontSize: number, density: CardDensity = 'comfortable'): number =>
+  density === 'compact' ? Math.ceil(CARD_COMPACT_CHROME_H + fontSize * 1.8) : Math.ceil(CARD_CHROME_H + previewBox(px, fontSize).height + 6);

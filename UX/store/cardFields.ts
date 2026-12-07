@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import type { Api } from '../api';
+import type { CardDensity } from '../features/library-grid/types';
+
+export const CARD_DENSITY_KEY = 'ui.card_density';
+export const DEFAULT_CARD_DENSITY: CardDensity = 'compact';
+const parseDensity = (raw: string | null | undefined): CardDensity => (raw === 'comfortable' ? 'comfortable' : DEFAULT_CARD_DENSITY);
 
 /** Thông tin hiện trên thẻ font (spec library-view-options A3). Lát L4: các trường đã có dữ liệu trong `FaceRow`. */
 export const CARD_FIELD_ORDER = ['style', 'tags', 'format', 'langMissing', 'variable', 'license'] as const;
@@ -26,12 +31,14 @@ export function parseCardFields(raw: string | null | undefined): CardField[] {
 }
 export const serializeCardFields = (f: readonly CardField[]): string => JSON.stringify({ v: 2, fields: normalize(f) });
 
-type State = { fields: CardField[]; set(f: readonly CardField[]): void; toggle(k: CardField): void; reset(): void };
+type State = { fields: CardField[]; density: CardDensity; setDensity(d: CardDensity): void; set(f: readonly CardField[]): void; toggle(k: CardField): void; reset(): void };
 export const useCardFields = create<State>()((set, get) => ({
   fields: [...DEFAULT_CARD_FIELDS],
+  density: DEFAULT_CARD_DENSITY,
+  setDensity: density => set({ density }),
   set: f => set({ fields: normalize(f) }),
   toggle: k => set({ fields: normalize(get().fields.includes(k) ? get().fields.filter(x => x !== k) : [...get().fields, k]) }),
-  reset: () => set({ fields: [...DEFAULT_CARD_FIELDS] }),
+  reset: () => set({ fields: [...DEFAULT_CARD_FIELDS], density: DEFAULT_CARD_DENSITY }),
 }));
 
 /**
@@ -40,9 +47,13 @@ export const useCardFields = create<State>()((set, get) => ({
  */
 export async function hydrateCardFields(api: Api): Promise<() => void> {
   try { useCardFields.getState().set(parseCardFields(await api.getSetting(CARD_FIELDS_KEY))); } catch { useCardFields.getState().reset(); }
+  try { useCardFields.getState().setDensity(parseDensity(await api.getSetting(CARD_DENSITY_KEY))); } catch { /* giữ mặc định */ }
+  let writtenDensity = useCardFields.getState().density;
   let written = serializeCardFields(useCardFields.getState().fields); let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
     clearTimeout(timer); timer = undefined;
+    const density = useCardFields.getState().density;
+    if (density !== writtenDensity) api.setSetting(CARD_DENSITY_KEY, density).then(() => { writtenDensity = density; }, e => console.warn('set_setting failed', e));
     const json = serializeCardFields(useCardFields.getState().fields);
     if (json === written) return;
     api.setSetting(CARD_FIELDS_KEY, json).then(() => { written = json; }, e => console.warn('set_setting failed', e));

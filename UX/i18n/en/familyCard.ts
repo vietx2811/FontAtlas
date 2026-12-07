@@ -1,4 +1,6 @@
 export const EN_FAMILY = {
+
+  'fam.moreStyles': '+{n} styles',
   'fam.styles': 'Styles: {n} (weight × italic) in this family', 'fam.fav': 'Favourite', 'fam.on': 'Activate family', 'fam.off': 'Deactivate family', 'fam.get': 'Download and activate',
   'fam.class.tip': '{name}: the family’s type class',
   'fam.license.tip': 'Family license: {license}. For reference only; it never blocks activation.', 'fam.prev': 'Previous style', 'fam.dot.n': 'On: {n}/{total}', 'fam.dot.none': 'Off · {total} styles', 'fam.next': 'Next style', 'fam.more': 'Show {n} more tags', 'fam.src.google': 'Source: Google Fonts', 'fam.src.adobe': 'Source: Adobe Fonts',

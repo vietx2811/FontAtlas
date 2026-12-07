@@ -119,7 +119,8 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
 
   const total = cards?.length ?? 0;
   // Cùng công thức với lưới face (LibraryGrid): bật/tắt gộp thì thẻ giữ nguyên cỡ và cột.
-  const boxHeight = cardHeight(bucketFor(fontSize), fontSize);
+  const density = useCardFields(s => s.density);
+  const boxHeight = cardHeight(bucketFor(fontSize), fontSize, density);
   const ROW_H = boxHeight + GAP;
   const cols = Math.max(1, Math.floor((size.w - 28) / (cellMinWidth(fontSize) + GAP)) || 1);
   const rows = Math.ceil(total / cols);

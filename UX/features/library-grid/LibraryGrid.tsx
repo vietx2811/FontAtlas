@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCardFields } from '../../store/cardFields';
 import { List, useListRef, type RowComponentProps } from 'react-window';
 import type { LibraryApi } from './api';
 import { DEFAULT_PREVIEW_MODE, FaceCell, type PickMods, type PreviewMode } from './FaceCell';
@@ -200,11 +201,12 @@ export function LibraryGrid({
     return () => { alive = false; if (pending.current === key) pending.current = null; };
   }, [api, applied, sampleText, px]);
 
+  const density = useCardFields(s => s.density);
   let cols: number; let rowH: number; let boxHeight: number;
   if (fontSize) {
     const dispH = previewBox(px, fontSize).height;
     cols = layout === 'list' ? 1 : Math.max(1, Math.floor((size.width - 28) / (cellMinWidth(fontSize) + 8)));
-    boxHeight = layout === 'list' ? Math.ceil(Math.max(48, dispH + 20)) : cardHeight(px, fontSize);
+    boxHeight = layout === 'list' ? Math.ceil(Math.max(48, dispH + 20)) : cardHeight(px, fontSize, density);
     rowH = boxHeight + 8;
   } else {
     const { width: cw, height: ch } = cssSize(px);

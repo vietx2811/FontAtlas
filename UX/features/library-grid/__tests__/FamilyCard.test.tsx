@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FamilyCardDto } from '../../../bindings';
 import { CmdError } from '../../../api/types';
 import { FamilyCard, SCRUB_LOAD_MS } from '../FamilyCard';
+import { useCardFields } from '../../../store/cardFields';
+import { bucketFor, cardHeight } from '../types';
 import { tipOf } from '../../../test/tip';
 import { defaultStyleIndex } from '../useHoverScrub';
 import { PREVIEW_FILES_MAX, createPreviewSource, type PreviewSource } from '../familyPreview';
@@ -72,8 +74,15 @@ describe('FamilyCard', () => {
     expect((await screen.findByTestId('family-format')).textContent).toBe('TTF');
     expect(screen.queryByTestId('family-count')).toBeNull();
     rerender(<FamilyCard card={card()} preview={preview} loadFormat={async () => 'TTF'} />);
-    expect(screen.getByTestId('family-count').textContent).toBe('3');
+    expect(screen.getByTestId('family-count').textContent).toBe('+2 kiểu'); // gọn (mặc định)
     expect(screen.queryByTestId('family-format')).toBeNull();
+    act(() => { useCardFields.getState().setDensity('comfortable'); });
+    expect(screen.getByTestId('family-count').textContent).toBe('3');
+    expect(screen.getByTestId('family-card').dataset.density).toBe('comfortable');
+    act(() => { useCardFields.getState().reset(); });
+  });
+  it('thẻ gọn thấp hơn thẻ thoáng ít nhất 30% ở các cỡ chữ thường dùng', () => {
+    for (const size of [24, 30, 36, 48]) expect(cardHeight(bucketFor(size), size, 'compact'), `${size}`).toBeLessThanOrEqual(cardHeight(bucketFor(size), size, 'comfortable') * 0.7);
   });
   it('lớp thẻ chồng chỉ có ở family ≥ 2 kiểu', () => {
     const { rerender } = render(<FamilyCard card={card()} preview={preview} />);

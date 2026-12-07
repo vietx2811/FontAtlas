@@ -1,6 +1,7 @@
 import type { VIEW_I18N } from '../view';
 
 export const EN_VIEW: Record<keyof typeof VIEW_I18N, string> = {
+  'view.density': 'Density', 'view.density.compact': 'Compact', 'view.density.comfortable': 'Comfortable',
   'view.title': 'View',
   'view.open': 'Open View',
   'view.tip': 'Choose what shows on font cards',
