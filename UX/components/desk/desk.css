@@ -444,3 +444,15 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 
 .fa-draft { border: 1px solid var(--border); background: var(--card); }
 .fa-desk-cand-more { display: inline-flex; align-items: center; gap: 3px; }
+
+/* Tên Pairing trên thanh trên: co được, không đẩy các nút của Combo ra ngoài. */
+.fa-desk-title { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
+.fa-desk-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 6px; border-radius: var(--radius-md); font: 600 var(--text-sm)/1 var(--font-ui); color: var(--fg); }
+.fa-desk-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
+.fa-desk-name svg { flex: none; color: var(--muted); }
+.fa-desk-name:hover { background: var(--chrome-active); }
+.fa-desk-title .fa-inline-input { width: 22ch; margin: 0; }
+/* Chật chỗ thì tên Pairing co trước; bộ chuyển Combo giữ nguyên chữ. */
+.fa-desk-head .fa-desk-combobar { flex: 1 0 auto; }
+.fa-desk-title { overflow: hidden; }
+.fa-desk-title .fa-beta { flex: none; }

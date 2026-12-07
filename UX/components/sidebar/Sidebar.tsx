@@ -19,7 +19,7 @@ import { TaskTray } from './TaskTray';
 import { NestedSourceDialog, type Nesting } from './NestedSourceDialog';
 import { CloudAsk } from './CloudAsk';
 import { NavItem } from './NavItem';
-import { openPairing } from '../desk/openPairing';
+import { newPairing, openPairing } from '../desk/openPairing';
 import { t, tn } from '../../i18n';
 import { NavSection } from './NavSection';
 import { Icon } from './icons';
@@ -414,7 +414,8 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         {/* Pairing Studio là nhóm riêng, ngang hàng Font Lists; các Pairing nằm ngay dưới mục này. */}
         <div className="fa-studio-group" data-testid="studio-group">
         <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
-          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }} />
+          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }}
+          more={<Tooltip label={t('desk.newPairing')}><button type="button" className="fa-more fa-studio-add" data-testid="side-new-pairing" aria-label={t('desk.newPairing')} onClick={() => void newPairing(api)}><Icon name="plus" size={14} /></button></Tooltip>} />
           <div className="fa-studio-sub">
             {cases.map(c => renamingCase === c.id ? (
               <input key={c.id} className="fa-inline-input" data-testid="case-rename" aria-label={t('side.renamePairing')} autoFocus defaultValue={c.name} onFocus={e => e.currentTarget.select()}

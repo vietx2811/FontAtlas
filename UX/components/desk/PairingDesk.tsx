@@ -1,4 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PairingTitle } from './PairingTitle';
+import { applyAutoName, suggestedName } from './pairingName';
+import { newPairing } from './openPairing';
 import { Modal } from '../Modal';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import type { Api, FaceKeyDto, PairCandidateDto } from '../../api';
@@ -86,11 +89,31 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [keptOther, setKeptOther] = useState(0);
   const role = desk.role;
 
+  const libraryRev = useUiStore(s => s.libraryRev);
   useEffect(() => {
     let alive = true; setError(null);
     api.getCase(desk.caseId).then(c => { if (alive) setData(c); }, e => { if (alive) setError(e?.message ?? String(e)); });
     return () => { alive = false; };
   }, [api, desk.caseId]);
+
+  // Đổi tên ở thanh bên → tên trên thanh trên theo kịp (chỉ lấy tên, không đè trạng thái đang sửa).
+  useEffect(() => {
+    let alive = true;
+    api.getCase(desk.caseId).then(c => { if (alive) setData(d => (d && d.id === c.id && d.name !== c.name ? { ...d, name: c.name } : d)); }, () => undefined);
+    return () => { alive = false; };
+  }, [api, desk.caseId, libraryRev]);
+  // Pairing mới còn mang tên tự đặt: đủ hai font chính thì đổi tên theo font.
+  const autoSig = data ? suggestedName(data) : null;
+  useEffect(() => {
+    if (!data || !autoSig) return;
+    const id = data.id;
+    applyAutoName(api, id).then(name => {
+      if (!name) return;
+      setData(d => (d && d.id === id ? { ...d, name } : d));
+      useUiStore.getState().bumpLibrary(false);
+    }, () => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, data?.id, autoSig]);
 
   const combo: ComboDto | undefined = useMemo(() => data?.combos.find(c => c.id === desk.comboId) ?? data?.combos[0], [data, desk.comboId]);
   const slotOf = useCallback((r: ComboRoleDto) => combo?.slots.find(s => s.role === r), [combo]);
@@ -307,6 +330,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <ComboStepper data={data} combo={combo} ops={comboOps} />
           <button type="button" className="fa-desk-combo-suggest" data-testid="desk-combo-suggest" aria-pressed={!!draftCtl.draft} data-busy={draftCtl.draft?.loading || undefined} onClick={() => { setMode('pairing'); if (draftCtl.draft) draftCtl.close(); else void draftCtl.generate(); }}><Icon name="spark" size={14} />{t('cs.smart')}</button>
           <span className="fa-desk-actions" onClick={e => e.stopPropagation()}>
+        <Tooltip label={t('desk.newPairing')}><button type="button" data-testid="desk-new-pairing" aria-label={t('desk.newPairing')} onClick={() => void newPairing(api)}><Icon name="plus" size={16} /></button></Tooltip>
         <Tooltip label={t('tip.help')}><button type="button" className="fa-desk-help" data-testid="desk-help" aria-label={t('tip.help')} aria-haspopup="menu" aria-expanded={!!helpAnchor} onClick={e => { const rect = e.currentTarget.getBoundingClientRect(); setHelpAnchor(a => (a ? null : { rect })); }}><Icon name="help" size={16} /></button></Tooltip>
         {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="appwin" size={16} /></button></Tooltip>}
         {data && (
@@ -334,6 +358,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <Tooltip label={t('desk.mode.edit.tip')}><button type="button" data-testid="mode-pairing" aria-label={t('desk.mode.edit')} aria-pressed={mode === 'pairing'} onClick={() => setMode('pairing')}><Icon name="edit" size={15} /></button></Tooltip>
           <Tooltip label={t('desk.mode.compare.tip')}><button type="button" data-testid="mode-combos" aria-label={t('desk.mode.combos')} aria-pressed={mode === 'combos'} onClick={() => setMode('combos')}><Icon name="compare" size={15} /></button></Tooltip>
         </span>
+        {data && <PairingTitle key={data.id} api={api} id={data.id} name={data.name} onRenamed={name => setData(d => (d ? { ...d, name } : d))} />}
         {comboBar}
       </header>
       {error && <p role="alert" className="fa-desk-err">{t('desk.loadFail', { msg: error })}</p>}

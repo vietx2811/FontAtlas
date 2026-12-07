@@ -5,6 +5,7 @@ import { useUiStore } from '../../store/ui';
 import type { ComboSuggestionDto } from '../../bindings';
 import { StudioGuide } from './StudioGuide';
 import { openPairing } from './openPairing';
+import { createPairing } from './pairingName';
 import './desk.css';
 
 /** Pairing Studio khi chưa có Pairing nào: một câu giải thích và nút tạo. */
@@ -14,7 +15,7 @@ export function PairingStudioEmpty({ api }: { api: Api }): React.JSX.Element {
   const create = async (starter?: ComboSuggestionDto) => {
     setBusy(true); setError(null);
     try {
-      const c = await api.createCase('Pairing 1'); // tên riêng của Pairing, giống nhau ở vi và en
+      const c = await createPairing(api);
       if (starter && c.combos[0]) for (const s of starter.slots) await api.setComboSlot(c.combos[0].id, s.role.name, s.face);
       await openPairing(api, c.id);
       useUiStore.getState().bumpLibrary(false); // thanh bên đếm lại

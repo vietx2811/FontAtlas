@@ -6,6 +6,7 @@ import { t, getLocale } from '../../../i18n';
 import { useNoticeStore } from '../../../store/notices';
 import { Modal } from '../../Modal';
 import '../../desk/desk.css';
+import { markAutoName } from '../../desk/pairingName';
 import { useUiStore } from '../../../store/ui';
 import { useFontFamily } from '../useFontFamily';
 import { ZeroState } from '../../zero/ZeroState';
@@ -51,6 +52,7 @@ export function PairTab({ api, detail, css }: Props): React.JSX.Element {
   const openInDesk = async (replace: boolean) => {
     try {
       const res = await api.openCaseFromPeek({ face: { hashHex: hash, faceIndex: index }, as: role === 'body' ? 'body' : 'heading', candidate: cand?.face ?? null, caseId: null, settings: { vi: projectVi, mode }, replace });
+      if (res.created) await markAutoName(api, res.case);
       if (res.occupied) { setOccupied(res); return; }
       setOccupied(null);
       useUiStore.getState().openDesk({ caseId: res.case.id, comboId: res.comboId, role: res.otherRole, trial: res.trial });

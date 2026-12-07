@@ -113,3 +113,7 @@
 
 .fa-studio-group { margin-top: 8px; }
 .fa-studio-sub { padding-left: 14px; }
+
+/* ＋ Pairing mới: luôn thấy ở dòng Pairing Studio (khi thanh bên mở), chừa chỗ để không đè số đếm. */
+.fa-studio-group .fa-studio-add { display: grid; }
+.fa-side:not([data-collapsed="true"]) .fa-studio-group > .fa-nav-wrap > .fa-nav { padding-right: 32px; }
