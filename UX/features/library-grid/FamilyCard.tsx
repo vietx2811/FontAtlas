@@ -7,6 +7,7 @@ import { CmdError } from '../../api/types';
 import { defaultStyleIndex, useHoverScrub } from './useHoverScrub';
 import type { PreviewFont, PreviewSource } from './familyPreview';
 import { useStylePreload } from './useStylePreload';
+import { familyStops, variationOf } from './familyStops';
 import { useCardFields } from '../../store/cardFields';
 import './libraryGrid.css';
 import './familyCard.css';
@@ -22,13 +23,6 @@ export const SCRUB_LOAD_MS = 60;
 export const STYLE_FADE_MS = 120;
 const fontStyleOf = (f: PreviewFont): React.CSSProperties => ({ fontFamily: `"${f.family}", var(--font-ui)`, fontWeight: f.weight ?? 400, fontStyle: f.italic ? 'italic' : 'normal' });
 const fontId = (f: PreviewFont) => `${f.family} ${f.weight ?? ''} ${f.italic}`;
-/** Họ biến thể: vị trí trục của một style, để CSS chạy từ style cũ sang mới. Thẻ chỉ biết weight/italic nên chỉ có `wght` và `slnt`. */
-export function variationOf(axes: readonly { tag: string; min: number; max: number }[], style: { weight: number | null; italic: boolean } | undefined): string | undefined {
-  const wght = axes.find(a => a.tag === 'wght');
-  if (!wght || !style || style.weight === null) return undefined;
-  const slnt = axes.find(a => a.tag === 'slnt');
-  return `"wght" ${Math.max(wght.min, Math.min(wght.max, style.weight))}${slnt ? `, "slnt" ${style.italic ? slnt.min : 0}` : ''}`;
-}
 
 type Props = {
   card: FamilyCardDto; preview: PreviewSource; sample?: string;
@@ -53,8 +47,14 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const fields = useCardFields(s => s.fields);
   const compact = useCardFields(s => s.density === 'compact');
   const def = defaultStyleIndex(card.styles, card.previewStyle);
-  const scrub = useHoverScrub(card.styles.length, def);
-  const style = card.styles[scrub.index];
+  const { stops, at } = familyStops(card.styles, def);
+  const scrub = useHoverScrub(stops.length, at);
+  const stopNow = stops[scrub.index];
+  const si = scrub.scrubbing && stopNow ? stopNow.si : def;
+  const style = card.styles[si];
+  // Lúc nghỉ hiện đúng style mặc định; đang rê thì theo điểm rê (có thể là một instance của file biến).
+  const styleName = scrub.scrubbing ? stopNow?.name : style?.name;
+  const coords = (scrub.scrubbing ? stopNow?.coords : style?.coords) ?? [];
   // Font và lỗi gắn với khoá họ: thẻ được tái sử dụng cho họ khác không bao giờ hiện font của họ cũ.
   const [loaded, setLoaded] = useState<{ key: string; font: PreviewFont } | null>(null);
   const [failed, setFailed] = useState<{ key: string; why: 'offline' | 'none' } | null>(null);
@@ -62,15 +62,15 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const font = loaded?.key === keyId ? loaded.font : null;
   const error = failed?.key === keyId ? failed.why : null;
 
-  const warm = useStylePreload(card, preview, keyId, scrub.index);
-  const variation = variationOf(card.axes, style);
+  const warm = useStylePreload(card, preview, keyId, si);
+  const variation = variationOf(coords);
   // Style vừa rời: giữ thêm một nhịp làm lớp mờ dần phía trên.
   const [ghost, setGhost] = useState<{ key: string; font: PreviewFont } | null>(null);
   const last = useRef<{ key: string; font: PreviewFont } | null>(null);
   useEffect(() => {
     const prev = last.current; last.current = loaded;
     // Cùng một file biến thể thì trục tự chạy (CSS), không cần lớp mờ.
-    if (!loaded || !prev || prev.key !== loaded.key || fontId(prev.font) === fontId(loaded.font) || (card.axes.some(a => a.tag === 'wght') && prev.font.family === loaded.font.family)) { setGhost(null); return; }
+    if (!loaded || !prev || prev.key !== loaded.key || fontId(prev.font) === fontId(loaded.font) || (!!variation && prev.font.family === loaded.font.family)) { setGhost(null); return; }
     setGhost(prev);
     const id = setTimeout(() => setGhost(null), STYLE_FADE_MS);
     return () => clearTimeout(id);
@@ -81,7 +81,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     let alive = true;
     const load = () => {
       // Giữ font cũ (và quyền giữ nó) cho tới khi font mới sẵn sàng: không chớp khi lướt.
-      preview(card, scrub.index, scrub.scrubbing ? { urgent: true } : undefined).then(
+      preview(card, si, scrub.scrubbing ? { urgent: true } : undefined).then(
         f => {
           if (!alive) { f?.release?.(); return; }
           if (f) { setLoaded({ key: keyId, font: f }); setFailed(null); } else if (f === null) setFailed({ key: keyId, why: 'none' });
@@ -91,11 +91,11 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     };
     const sameCard = shownKey.current === keyId;
     shownKey.current = keyId;
-    const timer = sameCard && scrub.scrubbing && !warm.isWarm(scrub.index) ? setTimeout(load, SCRUB_LOAD_MS) : null;
+    const timer = sameCard && scrub.scrubbing && !warm.isWarm(si) ? setTimeout(load, SCRUB_LOAD_MS) : null;
     if (timer === null) load();
     return () => { alive = false; if (timer !== null) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keyId, scrub.index, preview]);
+  }, [keyId, si, preview]);
   // Trả font CŨ chỉ sau khi font mới đã lên màn hình (hoặc khi thẻ bị gỡ).
   useEffect(() => () => loaded?.font.release?.(), [loaded]);
 
@@ -152,7 +152,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
             </Tooltip>
           )}
         </div>
-        <div className="fa-fam-style" data-testid="family-style" aria-live="polite">{fields.includes('style') ? style?.name : null}</div>
+        <div className="fa-fam-style" data-testid="family-style" aria-live="polite">{fields.includes('style') ? styleName : null}</div>
       </div>
       {onToggleFavorite && (
         <Tooltip label={t('fam.fav')}>
@@ -168,9 +168,9 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
         {!error && ghost?.key === keyId && <span className="fa-fam-ghost" data-testid="family-ghost" aria-hidden="true" data-text={sample || t('fam.sample')} style={fontStyleOf(ghost.font)} />}
       </div>
-      {!single && (
+      {stops.length > 1 && (
         <>
-          <div className="fa-fam-ticks" aria-hidden="true">{card.styles.map((_, i) => <i key={i} data-on={i === scrub.index || undefined} />)}</div>
+          <div className="fa-fam-ticks" aria-hidden="true">{stops.map((_, i) => <i key={i} data-on={i === scrub.index || undefined} />)}</div>
           <button type="button" className="fa-fam-step prev" aria-label={t('fam.prev')} onClick={stop(() => scrub.step(-1))}>‹</button>
           <button type="button" className="fa-fam-step next" aria-label={t('fam.next')} onClick={stop(() => scrub.step(1))}>›</button>
         </>

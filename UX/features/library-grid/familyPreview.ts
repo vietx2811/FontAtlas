@@ -51,7 +51,7 @@ export function createPreviewSource(api: Pick<FamilyCardsApi, 'previewFamilyStyl
     if (!st) return null;
     if (st.face) {
       if (!loader) return null;
-      const row = { ...st.face, fileSize: 0 };
+      const row = { ...st.face, fileSize: st.fileSize ?? 0 };
       const lane = { soft: !!o?.idle, urgent: !!o?.urgent };
       const family = await loader.acquire(row, lane);
       // face đã nạp mang đúng độ đậm/nghiêng của nó → không giả lập thêm.
