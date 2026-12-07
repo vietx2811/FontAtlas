@@ -1115,6 +1115,10 @@
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('font-desk-' + th); }
         const dbg = () => ({ tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true],[role=menu]')].map(e => e.getAttribute('aria-label') ?? e.className), active: document.activeElement?.outerHTML?.slice(0, 140), fixed: [...document.body.children].map(e => e.tagName + '.' + e.className).slice(0, 12) });
         const dbg0 = dbg();
+        // Esc đóng từng lớp: mẹo hướng dẫn (fa-coach) đang mở thì Esc đầu đóng mẹo, Esc sau mới rời bàn.
+        const coach = () => document.querySelector('.fa-coach');
+        if (coach()) { pressOn(deskEl(), 'Escape'); await wait(() => !coach(), 4000); }
+        dbg0.coachClosedFirst = !coach() && !!deskEl();
         pressOn(deskEl(), 'Escape');
         await wait(() => !deskEl(), 8000);
         await log('desk-esc-leaves', !deskEl() && !!cells().length > 0, { dbg0, dbg1: dbg(), desk: !!deskEl(), cells: cells().length });
