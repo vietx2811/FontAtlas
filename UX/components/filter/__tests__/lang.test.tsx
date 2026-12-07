@@ -6,7 +6,6 @@ import { LangMissingNote } from '../../../features/library-grid/LangBadge';
 import { LangPicker, langRank } from '../LangPicker';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { filterValues, removeType } from '../filterTypes';
 
 const initial = useUiStore.getState();
 const settle = async () => { await act(async () => { await new Promise(r => setTimeout(r, 260)); }); };
@@ -52,16 +51,6 @@ describe('LangPicker', () => {
     const full = (await api.queryFaces({ limit: 1000, langs: [{ code: 'fra', level: 'full' }] })).total;
     const near = (await api.queryFaces({ limit: 1000, langs: [{ code: 'fra', level: 'near' }] })).total;
     expect(full).toBeGreaterThan(0); expect(full).toBeLessThan(all); expect(near).toBeGreaterThanOrEqual(full);
-  });
-});
-
-describe('language chips', () => {
-  it('langs form their own filter type, removed together', () => {
-    const f = { langs: [{ code: 'vie', level: 'full' as const }, { code: 'fra', level: 'near' as const }], langMode: 'any' as const };
-    const v = filterValues(f, [], 'all', []);
-    expect([...v.keys()]).toEqual(['lang']);
-    expect(v.get('lang')).toHaveLength(2);
-    expect(removeType(f, 'lang', [], 'all')).toEqual({});
   });
 });
 

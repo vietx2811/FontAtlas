@@ -27,7 +27,7 @@ const ALLOWED = new Set<string>([
   'i18n/sample.ts::Do bạch kim rất quý nên sẽ để lắp vô xương', 'i18n/sample.ts::Typography gives language a visible form. Chữ rõ ràng giúp người đọc đi xa hơn.', 'i18n/sample.ts::0123456789 & @ # % € ₫ ! ?',
   'components/settings/Settings.tsx::Phở bò Hà Nội', 'components/settings/Settings.tsx::ẮẰẲẴẶ ẤẦẨẪẬ ƠỚỜỞỠỢ ƯỨỪỬỮỰ', 'components/settings/Settings.tsx::Cà phê sữa đá 35.000đ', 'components/settings/Settings.tsx::Hà Nội mùa thu, cây cơm nguội vàng',
   'components/detail/tabs/ViTab.tsx::àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ', 'components/detail/tabs/ViTab.tsx::Ắ Ằ Ẳ Ẵ Ặ', 'components/detail/tabs/ViTab.tsx::ấ ầ ẩ ẫ ậ', 'components/detail/tabs/ViTab.tsx::Ơ ơ Ư ư Đ đ',
-  'components/detail/DetailPanel.tsx::Ặ', 'components/main/TopBar.tsx::Ặ vi', 'features/library-grid/LangBadge.tsx::vie',
+  'components/detail/DetailPanel.tsx::Ặ', 'features/library-grid/LangBadge.tsx::vie',
   'features/library-grid/api.ts::đ',
 ]);
 // Từ tiếng Anh/ký hiệu hợp lệ viết thẳng (tên sản phẩm, đơn vị, định dạng).

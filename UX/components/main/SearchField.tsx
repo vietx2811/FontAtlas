@@ -4,7 +4,6 @@ import { useUiStore } from '../../store/ui';
 import { Tooltip } from '../ui/Tooltip';
 import { t } from '../../i18n';
 import { useFilterHistory } from '../filter/useFilterHistory';
-import { focusLastFilterChip } from '../filter/FilterBar';
 import { clearAllFilters } from '../../store/filterBar';
 import { shortcutText } from '../../platform';
 
@@ -48,11 +47,8 @@ export function SearchField(): React.JSX.Element {
       <input ref={input} value={text} placeholder={t('search.placeholder')} autoComplete="off" aria-label={t('search.placeholder')}
         onChange={e => onChange(e.target.value)} onKeyDown={e => {
           if (e.key === 'Escape' && text !== '') { e.preventDefault(); commit(''); return; }
-          if (e.key === 'Backspace' && text === '') {
-            // Ô trống: ⌫ đưa focus tới chip cuối (⌫ lần nữa ở đó thì gỡ); ⌘⌫ xoá hết.
-            if (e.metaKey || e.ctrlKey) { e.preventDefault(); if (!e.repeat) clearAllFilters(); return; }
-            if (focusLastFilterChip()) e.preventDefault();
-          }
+          // Ô trống: ⌘⌫ xoá hết bộ lọc.
+          if (e.key === 'Backspace' && text === '' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!e.repeat) clearAllFilters(); }
         }} />
       {text !== ''
         ? <Tooltip label={t('search.clear')} shortcut="Esc"><button type="button" className="fa-clear" aria-label={t('search.clear')} onClick={() => { commit(''); input.current?.focus(); }}><Icon name="x" size={13} /></button></Tooltip>

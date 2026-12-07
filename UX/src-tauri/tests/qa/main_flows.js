@@ -15,13 +15,14 @@
   // Ngôn ngữ giao diện cố định cho cả lượt QA (mặc định vi; QA_LANG=en cho lượt chụp ảnh tiếng Anh). Không phụ thuộc ngôn ngữ của máy.
   await wait(() => window.__faLocale, 20000); window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__' || document.querySelector('[data-testid=splash], .fa-onb, .fa-lib'), 8000);
   // Bộ lọc: bốn nút nhóm dưới Top Bar (data-group) mở popover nhóm (data-testid=group-popover), mỗi mục là một [data-section];
-  // chip đang bật nằm ở hàng filter-bar, mỗi chip mở popover riêng (data-testid=chip-popover). `pop()` = mục vừa mở, hoặc popover của chip.
+  // không còn hàng chip: nhóm đang lọc có data-set=true, mục đang lọc gỡ ở dòng [data-chip-remove] đầu popover. `pop()` = mục vừa mở.
   let section = null;
-  const anyPop = () => document.querySelector('[data-testid=group-popover], [data-testid=chip-popover]');
-  const pop = () => (section?.isConnected ? section : document.querySelector('[data-testid=chip-popover]'));
-  const chipOf = type => document.querySelector(`[data-testid=filter-bar] [data-chip="${type}"]`);
+  const anyPop = () => document.querySelector('[data-testid=group-popover]');
+  const pop = () => (section?.isConnected ? section : null);
+  const GROUP_OF = { style: 'properties', weight_class: 'properties', lang: 'language', class: 'category' };
+  const chipOf = type => document.querySelector(`.fa-topbar [data-group="${GROUP_OF[type]}"][data-set="true"]`); // nút nhóm đang có lọc
   const closePop = async () => { if (anyPop()) document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })); await wait(() => !anyPop(), 5000); section = null; };
-  // Loại lọc → [nhóm, mục]. Trục đo không có mục riêng thì thêm từ "Số đo khác" của Properties (mở thành chip).
+  // Loại lọc → [nhóm, mục]. Trục đo không có mục riêng thì mở từ "Số đo khác" của Properties (hiện ngay trong popover).
   const SECTIONS = { class: ['category', 'class'], lang: ['language', 'lang'], style: ['properties', 'slant_deg'], x_height_em: ['properties', 'x_height_em'], contrast: ['properties', 'contrast'], weight_class: ['properties', 'weight_class'] };
   const addFilter = async type => {
     await closePop();
@@ -30,9 +31,10 @@
     const box = await wait(() => document.querySelector('[data-testid=group-popover]'), 5000);
     if (id) { section = await wait(() => box?.querySelector(`[data-section="${id}"]`), 8000); return section; }
     (await wait(() => box?.querySelector(`[data-axis-add="${type}"]`), 5000))?.click();
-    return await wait(() => (pop()?.dataset.type === type ? pop() : null), 8000);
+    section = await wait(() => box?.querySelector(`[data-section="${type}"]`), 8000); return section;
   };
-  const clearChips = async () => { await closePop(); document.querySelector('[data-testid=filter-bar] .fa-fb-clear')?.click(); await wait(() => !document.querySelector('[data-testid=filter-bar]'), 8000); };
+  const noFilters = () => !document.querySelector('[data-testid=filter-clear-all]');
+  const clearChips = async () => { await closePop(); document.querySelector('[data-testid=filter-clear-all]')?.click(); await wait(noFilters, 8000); };
   const popPair = () => pop()?.querySelector('.fa-axrow-nums[data-plain] .fa-axrow-words')?.textContent ?? [...(pop()?.querySelectorAll('.fa-axrow-nums input') ?? [])].map(i => i.value).join('–');
   const btn = (text, root = document) => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text && !b.disabled);
   // Cửa sổ QA có thể không ở trước nên WKWebView không chạy animation/transition: chốt về trạng thái cuối trước khi chụp.
@@ -218,7 +220,7 @@
     await log('view-family', !!chip, { chip: chip?.textContent, title: chip?.getAttribute('aria-label'), target, cells: cells().length, cellNames: cells().slice(0, 6).map(c => c.textContent.replace(/\s+/g, ' ').slice(-40)) });
     // LỌC
     const groups = [...document.querySelectorAll('.fa-topbar [data-group]')].map(b => b.dataset.group);
-    await log('filter-groups-on-topbar', ['category', 'properties', 'language', 'more'].every(g => groups.includes(g)) && !document.querySelector('[data-testid=filter-bar] [data-chip]:not([data-chip="tags"])'), { groups });
+    await log('filter-groups-on-topbar', ['category', 'properties', 'language', 'more'].every(g => groups.includes(g)) && !document.querySelector('.fa-topbar [data-group="category"][data-set="true"], .fa-topbar [data-group="language"][data-set="true"]'), { groups });
     const before = cells().length;
     const sp = await addFilter('style');
     const it = sp?.querySelector('[data-testid=slant-italic]');
@@ -288,28 +290,27 @@
         await log('lang-filter-narrows-and-badges', !!row && /(đủ|full)$/.test(labelFull) && after > 0 && after <= totalBefore && bad.length === 0, { totalBefore, after, label: labelFull, marks: marks.length, bad });
         await clearChips();
         // Số đếm cập nhật bất đồng bộ sau khi bỏ lọc: đợi tới khi về đúng giá trị (tối đa 8 giây) thay vì đọc ngay sau một lần sleep cố định.
-        const langCleared = await wait(() => !document.querySelector('[data-testid=filter-bar]') && total() === totalBefore, 8000);
+        const langCleared = await wait(() => noFilters() && total() === totalBefore, 8000);
         await log('lang-filter-cleared', !!langCleared, { total: total(), totalBefore });
       }
-      // ⌫ ở ô tìm trống → focus chip cuối; ⌫ lần nữa → gỡ, toast Hoàn tác; ⌘⌫ → xoá hết
+      // Gỡ MỘT mục từ dòng "đang lọc" trong popover nhóm → toast Hoàn tác; ⌘⌫ ở ô tìm trống → xoá hết
       const sp2 = await addFilter('style');
       sp2?.querySelector('[data-testid=slant-italic]')?.click();
       await wait(() => chipOf('style')?.dataset.set === 'true', 10000);
-      await closePop();
-      const sinput = document.querySelector('.fa-search input');
       const withFilter = total();
-      sinput?.focus(); key(sinput, { key: 'Backspace' });
-      const focused = !!(await wait(() => document.activeElement === chipOf('style')?.querySelector('.fa-fb-main'), 5000));
-      key(document.activeElement, { key: 'Backspace' });
+      const rm = await wait(() => document.querySelector('[data-testid=group-popover] [data-chip-remove=italic]'), 5000);
+      rm?.click();
       await wait(() => !chipOf('style'), 5000);
-      // Đúng toast của lần gỡ này (nêu tên "Style"): toast "xoá tất cả" của các bước trước có thể còn trên màn hình.
-      const undoBtn = await wait(() => [...document.querySelectorAll('.fa-toast')].find(x => x.textContent.includes('Style'))?.querySelector('button:not([aria-label])'), 5000);
-      await log('backspace-removes-last-chip', focused && !chipOf('style') && !!undoBtn, { focused, undo: !!undoBtn });
+      // Đúng toast của lần gỡ này (nêu tên "Italic"): toast "xoá tất cả" của các bước trước có thể còn trên màn hình.
+      const undoBtn = await wait(() => [...document.querySelectorAll('.fa-toast')].find(x => x.textContent.includes('Italic'))?.querySelector('button:not([aria-label])'), 5000);
+      await log('popover-removes-one-filter', !!rm && !chipOf('style') && !!undoBtn, { remove: !!rm, undo: !!undoBtn });
+      await closePop();
       undoBtn?.click(); await wait(() => !!chipOf('style') && total() === withFilter, 10000);
       await log('toast-undo-restores', !!chipOf('style') && total() === withFilter, { total: total(), withFilter });
       // dọn: bỏ lọc để các bước sau chạy trên thư viện đầy đủ
-      sinput?.focus(); key(sinput ?? document, { key: 'Backspace', metaKey: true }); await wait(() => !document.querySelector('[data-testid=filter-bar]'), 10000);
-      await log('chips-clear-all', !document.querySelector('[data-testid=filter-bar]'), null);
+      const sinput = document.querySelector('.fa-search input');
+      sinput?.focus(); key(sinput ?? document, { key: 'Backspace', metaKey: true }); await wait(noFilters, 10000);
+      await log('chips-clear-all', noFilters(), null);
     } catch (e) { await log('khối-lỗi: HÀNG CHIP LỌC', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
     // CÀI ĐẶT → SIDEBAR
     document.querySelector('button[aria-label="Cài đặt"]')?.click();
@@ -743,7 +744,7 @@
     await closePop();
     const sIn = document.querySelector('.fa-search input'); sIn?.focus();
     sIn?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', metaKey: true, bubbles: true, cancelable: true }));
-    await wait(() => !document.querySelector('[data-testid=filter-bar]'), 5000);
+    await wait(noFilters, 5000);
     await wait(() => countNow() === total0, 8000); // số đếm làm mới bất đồng bộ sau khi bỏ nhóm lọc
     await log('class-filter-removed', countNow() === total0, { total0, now: countNow() });
     // Trùng lặp: mục sidebar khớp duplicate_summary thật; trang mới: thẻ hai bản cạnh nhau cùng dòng mẫu, câu thường, Giải quyết (Ẩn, không đụng tệp) → Đã giải quyết → Hoàn tác

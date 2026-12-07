@@ -4,7 +4,7 @@ import { createMockApi } from '../../../api/mock';
 import { SearchField } from '../../main/SearchField';
 import { useNoticeStore } from '../../../store/notices';
 import { toMetadataQuery, useUiStore } from '../../../store/ui';
-import { FilterBar } from '../FilterBar';
+import { FilterGroups } from '../FilterGroups';
 import { useFilterBar } from '../../../store/filterBar';
 import { LangPicker } from '../LangPicker';
 import { restoreChanged } from '../restoreChanged';
@@ -18,27 +18,23 @@ const settle = async (ms = 260) => { await act(async () => { await new Promise(r
 const input = () => screen.getByLabelText('Tìm font');
 
 describe('review fixes', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); useFilterBar.setState({ chips: [], open: null, group: null, pins: [] }); });
+  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); useFilterBar.setState({ group: null, pins: [], dropped: null }); });
 
-  const bar = () => render(<><SearchField /><FilterBar api={createMockApi()} count={1} /></>);
-  const chips = () => [...document.querySelectorAll<HTMLButtonElement>('.fa-fb-main')];
-
-  it('Backspace on the empty search box focuses the last chip; holding it never removes more than one', () => {
+  const bar = () => render(<><SearchField /><FilterGroups api={createMockApi()} count={1} /></>);
+  it('a plain Backspace on the empty search box removes nothing', () => {
     bar();
-    set({ classes: ['serif'], license: ['ofl'], italic: true });
+    set({ classes: ['serif'], license: ['ofl'] });
     input().focus();
     fireEvent.keyDown(input(), { key: 'Backspace' });
-    expect(document.activeElement).toBe(chips().at(-1));
-    const last = document.activeElement as HTMLElement;
-    fireEvent.keyDown(last, { key: 'Backspace' });
-    for (let i = 0; i < 5; i++) fireEvent.keyDown(chips()[0], { key: 'Backspace', repeat: true });
-    expect(Object.keys(filters())).toHaveLength(2);
+    expect(filters()).toEqual({ classes: ['serif'], license: ['ofl'] });
+    expect(document.activeElement).toBe(input());
   });
 
   it('the toast Undo restores only what that removal dropped and keeps later edits', () => {
     bar();
     set({ classes: ['serif'], license: ['ofl'] });
-    fireEvent.click(screen.getByRole('button', { name: 'Gỡ filter Giấy phép' }));
+    fireEvent.click(document.querySelector<HTMLElement>('[data-group="more"]')!);
+    fireEvent.click(document.querySelector<HTMLElement>('[data-chip-remove="license:ofl"]')!);
     set({ ...filters(), italic: true }); // thao tác sau đó
     act(() => { useNoticeStore.getState().notices[0].action!.run(); });
     expect(filters()).toEqual({ classes: ['serif'], italic: true, license: ['ofl'] });

@@ -43,7 +43,6 @@ export const FACES_I18N = {
   'faces.famNoStyles': 'Family chưa có kiểu font khả dụng.',
   'faces.famTooBig': 'Family có hơn 2.000 kiểu; hãy mở font đại diện.',
   'main.library': 'Thư viện',
-  'main.viOnlyTip': 'Chỉ font đủ dấu tiếng Việt',
   'main.layoutGroup': 'Kiểu hiển thị',
   'main.gridTip': 'Hiện dạng lưới',
   'main.grid': 'Lưới',

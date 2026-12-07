@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useFilterBar } from '../../../store/filterBar';
@@ -8,7 +8,7 @@ import { useNoticeStore } from '../../../store/notices';
 import { useUiStore } from '../../../store/ui';
 import { filterChips } from '../../main/FilterChips';
 import { ALL_AXES } from '../axisGroups';
-import { ANNOUNCE_MS, FilterBar } from '../FilterBar';
+import { ANNOUNCE_MS, FilterGroups } from '../FilterGroups';
 import { SearchField } from '../../main/SearchField';
 import { FilterEditor } from '../FilterEditor';
 import { DRAG_EMIT_MS, KEY_COMMIT_MS, RangeSlider } from '../RangeSlider';
@@ -18,144 +18,85 @@ const initial = useUiStore.getState();
 const settle = async (ms = HISTOGRAM_DEBOUNCE_MS + 50) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); };
 const filters = () => useUiStore.getState().filters;
 const set = (f: object) => act(() => { useUiStore.getState().setFilters(f); });
-const reset = () => { useUiStore.setState(initial, true); useFilterBar.setState({ chips: [], open: null, group: null, pins: [], dropped: null }); useNoticeStore.setState({ notices: [] }); };
-const chips = () => [...document.querySelectorAll<HTMLElement>('.fa-fb-chip')].map(c => c.dataset.chip);
-const main = (id: string) => document.querySelector<HTMLButtonElement>(`[data-chip="${id}"] .fa-fb-main`)!;
-const mount = (api = createMockApi(), count: number | null = 9) => render(<FilterBar api={api} count={count} />);
-/** Chip rỗng do người dùng thêm (như "Số đo khác" trong Properties). */
-const addChip = (id: string) => act(() => { useFilterBar.getState().add(id); });
+const reset = () => { localStorage.clear(); useUiStore.setState(initial, true); useFilterBar.setState({ group: null, pins: [], dropped: null }); useNoticeStore.setState({ notices: [] }); };
+const mount = (api = createMockApi(), count: number | null = 9) => render(<FilterGroups api={api} count={count} />);
+const group = (g: string) => document.querySelector<HTMLButtonElement>(`[data-group="${g}"]`)!;
+const openGroup = async (g: string) => { fireEvent.click(group(g)); await settle(); };
+const removeBtn = (id: string) => document.querySelector<HTMLButtonElement>(`[data-chip-remove="${id}"]`)!;
 
-describe('FilterBar', () => {
+describe('filter group bar', () => {
   beforeEach(reset);
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it('takes no space without filters; shows chips, the match count and Clear all otherwise', () => {
+  it('has no chip row: the group button counts, and Clear all shows only while filtering', () => {
     mount();
-    expect(screen.queryByTestId('filter-bar')).toBeNull();
+    expect(screen.queryByTestId('filter-clear-all')).toBeNull();
     set({ classes: ['serif'], weightClass: [400, 700] });
-    expect(chips()).toEqual(['class', 'weight_class']);
-    expect(main('weight_class').textContent).toContain('Regular–Bold');
-    expect(screen.getByTestId('fbar-count').textContent).toBe('9 font khớp');
-    fireEvent.click(screen.getByRole('button', { name: 'Xoá tất cả' }));
+    expect(document.querySelector('[data-chip]')).toBeNull();
+    expect(group('category').textContent).toContain('· 1');
+    fireEvent.click(screen.getByTestId('filter-clear-all'));
     expect(filters()).toEqual({});
-    expect(screen.queryByTestId('filter-bar')).toBeNull();
+    expect(screen.queryByTestId('filter-clear-all')).toBeNull();
   });
 
-  it('a chip added by hand starts empty with its popover open', () => {
+  it('a group popover lists what it is filtering and removes one item at a time, with Undo', async () => {
     mount();
-    set({ classes: ['serif'] });
-    addChip('style');
-    expect(chips()).toEqual(['class', 'style']);
-    expect(main('style').textContent).toContain('bất kỳ');
-    fireEvent.click(within(screen.getByTestId('chip-popover')).getByRole('checkbox', { name: 'Italic' }));
-    expect(filters().italic).toBe(true);
-  });
-
-  it('new chips go to the end; earlier chips never move; chips made only by a value disappear with it, picked ones stay', () => {
-    mount();
-    set({ classes: ['serif'] });
-    addChip('style');
-    act(() => useFilterBar.getState().setOpen(null));
-    set({ ...filters(), license: ['ofl'] });
-    expect(chips()).toEqual(['class', 'style', 'license']);
-    act(() => useUiStore.getState().setViOnly(true));
-    expect(chips()).toEqual(['class', 'style', 'license', 'vi']);
-    act(() => useUiStore.getState().setViOnly(false));
-    set({ classes: ['serif'] });
-    expect(chips()).toEqual(['class', 'style']);
-  });
-
-  it('←/→ move between chips, Delete removes the focused one (with Undo) and focuses its neighbour', async () => {
-    mount();
-    set({ classes: ['serif'], italic: true, license: ['ofl'] });
-    main('class').focus();
-    fireEvent.keyDown(main('class'), { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(main('style'));
-    fireEvent.keyDown(main('style'), { key: 'ArrowLeft' }); fireEvent.keyDown(main('class'), { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(main('license')); // vòng lại
-    main('style').focus();
-    fireEvent.keyDown(main('style'), { key: 'Delete' });
-    await settle(40);
-    expect(filters().italic).toBeUndefined();
-    expect(chips()).toEqual(['class', 'license']);
-    expect(document.activeElement).toBe(main('license'));
+    set({ italic: true, license: ['ofl'], tagIds: [1], favoritesOnly: true });
+    await openGroup('more');
+    const ids = [...document.querySelectorAll<HTMLElement>('[data-chip-remove]')].map(b => b.dataset.chipRemove);
+    expect(ids).toEqual(expect.arrayContaining(['license:ofl', 'tag:1', 'favorites']));
+    expect(ids).not.toContain('italic'); // thuộc Properties
+    fireEvent.click(removeBtn('tag:1'));
+    expect(filters().tagIds).toBeUndefined();
+    expect(filters().license).toEqual(['ofl']);
     act(() => { useNoticeStore.getState().notices[0].action!.run(); });
-    expect(filters().italic).toBe(true);
+    expect(filters().tagIds).toEqual([1]);
   });
 
-  it('Esc closes the popover and gives focus back to its chip', () => {
+  it('removing a range with a key step still pending never writes its value back', async () => {
+    mount();
+    set({ weightClass: [400, 700] });
+    await openGroup('properties');
+    fireEvent.keyDown(document.querySelector<HTMLElement>('[data-section="weight_class"] [data-testid=rs-lo]')!, { key: 'ArrowRight' });
+    fireEvent.click(removeBtn('weightClass'));
+    await settle(KEY_COMMIT_MS + 60);
+    expect(filters().weightClass).toBeUndefined();
+  });
+
+  it('only the newest undo toast stays, so Undo restores the last removal (even with the same wording)', () => {
     mount();
     set({ italic: true });
-    fireEvent.click(main('style'));
-    expect(screen.getByTestId('chip-popover')).not.toBeNull();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByTestId('chip-popover')).toBeNull();
-    expect(document.activeElement).toBe(main('style'));
-  });
-
-  it('axis chip names carry a term tooltip hook; the popover background is a token from index.css', () => {
-    const css = readFileSync(join(__dirname, '../filterBar.css'), 'utf8');
-    const token = /\.fa-fb-pop \{[^}]*background:\s*var\((--[a-z0-9-]+)\)/.exec(css)?.[1];
-    expect(readFileSync(join(__dirname, '../../../index.css'), 'utf8')).toMatch(new RegExp(`\\s${token}:`));
-    expect(css).toMatch(/\.fa-fb-scroll \{[^}]*overflow-x:\s*auto/);
-  });
-});
-
-describe('FilterBar review follow-ups', () => {
-  beforeEach(reset);
-  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
-  const tip = () => document.querySelector('[role=tooltip]');
-
-  it('keyboard focus on a chip shows its term card; every base type and the tags chip have a gloss', async () => {
-    mount();
-    set({ classes: ['serif'], italic: true, license: ['ofl'], favoritesOnly: true, tagIds: [1], langs: [{ code: 'vie', level: 'full' }] });
-    for (const id of ['class', 'style', 'lang', 'library', 'license', 'tags']) {
-      act(() => { main(id).focus(); });
-      expect(tip()?.querySelector('[data-term-card]'), id).toBeTruthy();
-      act(() => { main(id).blur(); });
-    }
+    fireEvent.click(screen.getByTestId('filter-clear-all'));
+    set({ license: ['ofl'] });
+    fireEvent.click(screen.getByTestId('filter-clear-all'));
+    const notices = useNoticeStore.getState().notices;
+    expect(notices).toHaveLength(1);
+    act(() => { notices[0].action!.run(); });
+    expect(filters()).toEqual({ license: ['ofl'] });
   });
 
   it('Esc is left to a text field that still has text (search, language search); elsewhere it closes the popover', async () => {
-    render(<><SearchField /><FilterBar api={createMockApi()} count={1} /></>);
-    set({ langs: [{ code: 'vie', level: 'full' }] });
-    fireEvent.click(main('lang')); await settle(250);
-    const langSearch = screen.getByTestId('chip-popover').querySelector<HTMLInputElement>('.fa-lang-search')!;
+    render(<><SearchField /><FilterGroups api={createMockApi()} count={1} /></>);
+    await openGroup('language');
+    fireEvent.click(screen.getByTestId('lang-all')); await settle(250);
+    const langSearch = screen.getByTestId('group-popover').querySelector<HTMLInputElement>('.fa-lang-search')!;
     fireEvent.change(langSearch, { target: { value: 'fr' } });
     fireEvent.keyDown(langSearch, { key: 'Escape' });
-    expect(screen.queryByTestId('chip-popover')).not.toBeNull();
+    expect(screen.queryByTestId('group-popover')).not.toBeNull();
     const box = screen.getByLabelText('Tìm font') as HTMLInputElement;
     fireEvent.change(box, { target: { value: 'ab' } });
     fireEvent.keyDown(box, { key: 'Escape' });
     expect(box.value).toBe('');
-    expect(screen.queryByTestId('chip-popover')).not.toBeNull();
+    expect(screen.queryByTestId('group-popover')).not.toBeNull();
     fireEvent.change(langSearch, { target: { value: '' } });
     fireEvent.keyDown(langSearch, { key: 'Escape' });
-    expect(screen.queryByTestId('chip-popover')).toBeNull();
+    expect(screen.queryByTestId('group-popover')).toBeNull();
   });
 
-  it('removing a chip mid-drag (or with a pending key step) never writes its value back', async () => {
-    mount();
-    addChip('class'); act(() => useFilterBar.getState().setOpen(null));
-    addChip('weight_class');
-    await settle();
-    const track = screen.getByTestId('rs-track');
-    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 800 } as DOMRect);
-    fireEvent.pointerDown(screen.getByTestId('rs-lo'), { pointerId: 1 });
-    act(() => { window.dispatchEvent(new MouseEvent('pointermove', { clientX: 300 })); });
-    expect(filters().weightClass).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Gỡ filter Weight' }));
-    expect(screen.queryByTestId('chip-popover')).toBeNull();
-    act(() => { window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500 })); window.dispatchEvent(new MouseEvent('pointerup')); });
-    await settle(DRAG_EMIT_MS + 60);
-    expect(filters().weightClass).toBeUndefined();
-    // phím đang gộp rồi gỡ chip
-    addChip('weight_class');
-    await settle();
-    fireEvent.keyDown(screen.getByTestId('rs-lo'), { key: 'ArrowRight' });
-    fireEvent.click(screen.getByRole('button', { name: 'Gỡ filter Weight' }));
-    await settle(KEY_COMMIT_MS + 60);
-    expect(filters().weightClass).toBeUndefined();
+  it('the popover background is a token from index.css', () => {
+    const css = readFileSync(join(__dirname, '../filterBar.css'), 'utf8');
+    const token = /\.fa-fb-pop \{[^}]*background:\s*var\((--[a-z0-9-]+)\)/.exec(css)?.[1];
+    expect(readFileSync(join(__dirname, '../../../index.css'), 'utf8')).toMatch(new RegExp(`\\s${token}:`));
   });
 
   it('wght is unavailable without a weight range, and dropping the range drops the flag', async () => {
@@ -171,18 +112,6 @@ describe('FilterBar review follow-ups', () => {
     expect(filters().varAxisMatch).toBeUndefined();
   });
 
-  it('only the newest undo toast stays, so Undo restores the last removal (even with the same wording)', () => {
-    mount();
-    set({ italic: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Xoá tất cả' }));
-    set({ license: ['ofl'] });
-    fireEvent.click(screen.getByRole('button', { name: 'Xoá tất cả' }));
-    const notices = useNoticeStore.getState().notices;
-    expect(notices).toHaveLength(1);
-    act(() => { notices[0].action!.run(); });
-    expect(filters()).toEqual({ license: ['ofl'] });
-  });
-
   it('a measured axis shows no placeholder range before the library range arrives', async () => {
     const api = createMockApi();
     render(<FilterEditor api={api} type="stem" />);
@@ -192,14 +121,15 @@ describe('FilterBar review follow-ups', () => {
     expect(document.querySelectorAll('input').length).toBeGreaterThan(0);
   });
 
-  it('the match count is announced only after it stops changing', async () => {
+  it('the match count is announced only while filtering and only after it stops changing', async () => {
     const api = createMockApi();
+    const view = mount(api, 9);
+    await settle(ANNOUNCE_MS + 60);
+    expect(screen.getByTestId('fbar-announce').textContent).toBe('');
     set({ italic: true });
-    const view = render(<FilterBar api={api} count={9} />);
     await settle(ANNOUNCE_MS + 60);
     expect(screen.getByTestId('fbar-announce').textContent).toBe('9 font khớp');
-    for (const n of [7, 5, 3]) view.rerender(<FilterBar api={api} count={n} />);
-    expect(screen.getByTestId('fbar-count').textContent).toBe('3 font khớp');
+    for (const n of [7, 5, 3]) view.rerender(<FilterGroups api={api} count={n} />);
     expect(screen.getByTestId('fbar-announce').textContent).toBe('9 font khớp');
     await settle(ANNOUNCE_MS + 60);
     expect(screen.getByTestId('fbar-announce').textContent).toBe('3 font khớp');

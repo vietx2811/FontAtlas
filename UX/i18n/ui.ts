@@ -1,6 +1,6 @@
 /** Chuỗi giao diện khu «ui» (vi). */
 export const UI_I18N = {
-  'fbar.any': 'bất kỳ', 'fbar.loading': 'Đang lấy khoảng của thư viện', 'fbar.bar': 'Filter đang dùng', 'fbar.remove': 'Gỡ filter {name}', 'fbar.count': '{n} font khớp',
+  'fbar.loading': 'Đang lấy khoảng của thư viện', 'fbar.remove': 'Gỡ filter {name}', 'fbar.count': '{n} font khớp',
   'mdl.rate.sec': 'Máy chủ đang giới hạn yêu cầu. Thử lại sau {n} giây.',
   'mdl.rate.at': 'Máy chủ đang giới hạn yêu cầu. Thử lại lúc {at}.',
   'mdl.rate.later': 'Máy chủ đang giới hạn yêu cầu. Hãy thử lại sau.',
@@ -56,7 +56,7 @@ export const UI_I18N = {
   'zero.noMatchQ': 'Không có font khớp “{q}”',
   'zero.clearFilters': 'Xoá bộ lọc',
   'zero.noMatchVi': 'Không có font nào đủ dấu tiếng Việt',
-  'zero.clearVi': 'Bỏ lọc Ặ vi',
+  'zero.clearVi': 'Bỏ lọc tiếng Việt',
   'zero.noMatchFam': 'Không có kiểu font khớp bộ lọc trong {name}',
   'zero.noMatch': 'Không có font khớp bộ lọc',
   'zero.tagEmpty': 'Chưa có font gắn thẻ này',

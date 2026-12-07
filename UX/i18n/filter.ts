@@ -30,7 +30,7 @@ export const FILTER_I18N_4 = {
 
 export const FILTER_I18N_5 = {
   'fgrp.category': 'Category', 'fgrp.properties': 'Properties', 'fgrp.language': 'Language', 'fgrp.more': 'More',
-  'fgrp.bar': 'Nhóm bộ lọc', 'fgrp.pins': 'Bộ lọc đã ghim', 'fgrp.reset': 'Đặt lại', 'fgrp.toastReset': 'Đã đặt lại nhóm “{label}”',
+  'fgrp.bar': 'Nhóm bộ lọc', 'fgrp.pins': 'Bộ lọc đã ghim', 'fgrp.reset': 'Đặt lại', 'fgrp.active': 'Đang lọc', 'lang.all': 'Mọi ngôn ngữ…', 'lang.quick': 'Ngôn ngữ hay dùng', 'fgrp.toastReset': 'Đã đặt lại nhóm “{label}”',
   'fgrp.pin': 'Ghim {name} lên thanh lọc', 'fgrp.unpin': 'Bỏ ghim {name}', 'fgrp.pinHint': 'Kéo để đổi thứ tự (hoặc ⌥← / ⌥→)',
   'fgrp.otherAxes': 'Số đo khác', 'fgrp.unknown': 'Unknown', 'fgrp.scripts': 'Hệ chữ', 'fgrp.script.other': 'Khác', 'fgrp.empty': 'Chưa có ngôn ngữ nào trong hệ chữ này.',
   'adv.contrast': 'Contrast', 'adv.slant': 'Slant', 'adv.traits': 'Shape traits', 'adv.ot': 'OpenType', 'adv.tech': 'Công nghệ', 'adv.format': 'Định dạng', 'adv.styles': 'Số kiểu trong họ',

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 // Bốn popover nhóm: chia cột, mỗi mục là một Section (ghim được thành nút riêng trên thanh).
 import type { Api } from '../../api';
 import { t } from '../../i18n';
@@ -42,6 +43,10 @@ export function GroupPanel({ api, group }: { api: Api; group: GroupId }): React.
 
 function Properties({ api }: { api: Api }): React.JSX.Element {
   const rest = AXIS_GROUPS.flatMap(g => g.axes).filter(a => !SHOWN_AXES.includes(a));
+  const ranges = useUiStore(s => s.filters.rawAxisRanges);
+  // Số đo khác mở ngay trong popover; trục đang lọc luôn hiện để chỉnh lại được.
+  const [opened, setOpened] = useState<string[]>([]);
+  const extra = rest.filter(a => opened.includes(a) || ranges?.some(r => r.axis === a && a !== 'slant_deg'));
   return (
     <>
       <div className="fa-fg-cols" data-cols="2">
@@ -56,11 +61,12 @@ function Properties({ api }: { api: Api }): React.JSX.Element {
           <Section api={api} id="anatomy" />
         </div>
       </div>
-      <details className="fa-fg-other">
+      <details className="fa-fg-other" open={extra.length > 0 || undefined}>
         <summary>{t('fgrp.otherAxes')}</summary>
         <div className="fa-fg-chips">
-          {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} onClick={() => useFilterBar.getState().add(a)}>{a === 'slant_deg' ? `${typeLabel(a)} (°)` : typeLabel(a)}</button></TermTip>)}
+          {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} aria-pressed={extra.includes(a)} onClick={() => { useFilterBar.setState({ dropped: null }); setOpened(list => (list.includes(a) ? list.filter(x => x !== a) : [...list, a])); }}>{a === 'slant_deg' ? `${typeLabel(a)} (°)` : typeLabel(a)}</button></TermTip>)}
         </div>
+        {extra.length > 0 && <div className="fa-fg-cols" data-cols="2">{extra.map(a => <Section key={a} api={api} id={a} />)}</div>}
       </details>
     </>
   );

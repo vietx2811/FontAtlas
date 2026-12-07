@@ -1,25 +1,28 @@
 // Thanh nhóm lọc: Category | Properties | Language | More, cộng các bộ lọc người dùng ghim (kéo để đổi thứ tự).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../api';
-import { t } from '../../i18n';
-import { useUiStore } from '../../store/ui';
+import { t, tn } from '../../i18n';
+import { useUiStore, type LibraryFilters } from '../../store/ui';
 import { useSourcesStore } from '../../store/sources';
 import { useTagsStore } from '../../store/tags';
-import { applyWithUndo, useFilterBar } from '../../store/filterBar';
+import { applyWithUndo, clearAllFilters, useFilterBar } from '../../store/filterBar';
 import { modKey, shortcutText } from '../../platform';
-import { filterChips } from '../main/FilterChips';
+import { filterChips, type Chip } from '../main/FilterChips';
 import { Tooltip } from '../ui/Tooltip';
 import { GroupPanel, Section } from './GroupPanels';
 import { FilterPopover } from './FilterPopover';
 import { GROUPS, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
 import './filterGroups.css';
+import './filterBar.css';
 
 const WIDTH: Record<GroupId, number> = { category: 336, properties: 620, language: 460, more: 640 };
 const LABEL: Record<GroupId, 'fgrp.category' | 'fgrp.properties' | 'fgrp.language' | 'fgrp.more'> = { category: 'fgrp.category', properties: 'fgrp.properties', language: 'fgrp.language', more: 'fgrp.more' };
 /** Mục ghim → loại chip nó phủ (để đếm trên nút ghim). */
 const PIN_TYPES: Record<string, string[]> = { tech: ['color', 'style'], slant_deg: ['slant_deg', 'style'], contrast: ['contrast', 'traits'] };
 
-export function FilterGroups({ api }: { api: Api }): React.JSX.Element {
+export const ANNOUNCE_MS = 500;
+
+export function FilterGroups({ api, count }: { api: Api; count: number | null }): React.JSX.Element {
   const filters = useUiStore(s => s.filters);
   const view = useUiStore(s => s.view);
   const sources = useSourcesStore(s => s.sources);
@@ -30,6 +33,9 @@ export function FilterGroups({ api }: { api: Api }): React.JSX.Element {
   const bar = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; moved: boolean; x: number } | null>(null);
   const chips = filterChips(filters, sources, view, tags);
+  const countText = count === null ? '…' : tn('fbar.count', { n: count });
+  const [announced, setAnnounced] = useState('');
+  useEffect(() => { const timer = setTimeout(() => setAnnounced(count === null || !chips.length ? '' : countText), ANNOUNCE_MS); return () => clearTimeout(timer); }, [count, countText, chips.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -39,13 +45,16 @@ export function FilterGroups({ api }: { api: Api }): React.JSX.Element {
     return () => { document.removeEventListener('keydown', onKey); setGroup(null); };
   }, [setGroup]);
 
-  const reset = (g: GroupId) => {
-    const next = chips.filter(c => groupOfChip(c.id) === g).reduce((acc, c) => c.remove(acc), filters);
-    // Thanh trượt đang mở không được ghi lại giá trị vừa đặt lại.
+  // Gỡ bộ lọc từ trong popover: dựng lại bảng của nhóm khi `dropped` còn bật, để thanh trượt đang chờ ghi (kéo, phím gộp) bị bỏ chứ không ghi lại giá trị vừa gỡ.
+  const [epoch, setEpoch] = useState(0);
+  const drop = (next: LibraryFilters, text: string) => {
     useFilterBar.setState({ dropped: '*' });
-    applyWithUndo(next, t('fgrp.toastReset', { label: t(LABEL[g]) }));
+    applyWithUndo(next, text);
+    setEpoch(n => n + 1);
     setTimeout(() => useFilterBar.setState({ dropped: null }), 0);
   };
+  const reset = (g: GroupId) => drop(chips.filter(c => groupOfChip(c.id) === g).reduce((acc, c) => c.remove(acc), filters), t('fgrp.toastReset', { label: t(LABEL[g]) }));
+  const remove = (c: Chip) => drop(c.remove(filters), t('fhist.toast', { label: c.label }));
 
   const refocus = (id: string) => bar.current?.querySelector<HTMLElement>(`[data-group="${id}"]`)?.focus();
   const close = (focus: boolean) => { const g = useFilterBar.getState().group; if (focus && g) refocus(g); setGroup(null); };
@@ -85,6 +94,9 @@ export function FilterGroups({ api }: { api: Api }): React.JSX.Element {
           })}
         </Tooltip>
       ))}
+      {chips.length > 0 && <button type="button" className="fa-fb-clear fa-fg-clear" data-testid="filter-clear-all" title={shortcutText('⌘⌫')} onClick={clearAllFilters}><span aria-hidden>✕ </span>{t('fgroup.clearAll')}</button>}
+      {/* Số kết quả đã hiện cạnh tiêu đề; ở đây chỉ đọc cho trình đọc màn hình sau khi số đứng yên. */}
+      <span className="fa-sr-only" role="status" data-testid="fbar-announce">{announced}</span>
       {open && (
         <FilterPopover key={open} bar={bar} anchor={`[data-group="${open}"]`} inside=".fa-fgroups" testId="group-popover" type={open}
           label={open.startsWith('pin:') ? typeLabel(open.slice(4)) : t(LABEL[open as GroupId])} width={open.startsWith('pin:') ? 300 : WIDTH[open as GroupId]} onClose={close}>
@@ -95,7 +107,12 @@ export function FilterGroups({ api }: { api: Api }): React.JSX.Element {
                 <h3>{t(LABEL[open as GroupId])}</h3>
                 <button type="button" className="fa-fb-clear" data-testid="group-reset" disabled={!chips.some(c => groupOfChip(c.id) === open)} onClick={() => reset(open as GroupId)}>{t('fgrp.reset')}</button>
               </div>
-              <GroupPanel api={api} group={open as GroupId} />
+              {chips.some(c => groupOfChip(c.id) === open) && (
+                <ul className="fa-fg-active" aria-label={t('fgrp.active')} data-testid="group-active">
+                  {chips.filter(c => groupOfChip(c.id) === open).map(c => <li key={c.id}><span>{c.label}</span><button type="button" data-chip-remove={c.id} aria-label={t('fbar.remove', { name: c.label })} onClick={() => remove(c)}>×</button></li>)}
+                </ul>
+              )}
+              <GroupPanel key={epoch} api={api} group={open as GroupId} />
             </>}
         </FilterPopover>
       )}
