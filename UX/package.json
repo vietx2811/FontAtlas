@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "tauri": "cargo tauri",
-    "tauri:dev": "cargo tauri dev",
+    "tauri:dev": "cargo tauri dev --config src-tauri/tauri.dev.conf.json",
     "tauri:build": "cargo tauri build",
     "test": "vitest run",
     "perf:s2": "python3 features/library-grid/perf/run_s2.py"

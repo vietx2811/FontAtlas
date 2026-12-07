@@ -299,6 +299,8 @@ step qa-prep-test . bash tools/ci/test_qa_prep.sh
 # Client QA "AI bật/tắt font" (socket giả, không mở app).
 step ai-client-test . bash tools/ci/test_ai_client.sh
 step ai-mcp-test . bash tools/ci/test_ai_mcp.sh
+# Bản debug/QA dùng identifier .dev (vài giây, không build): mọi lệnh build/dev có --config, chốt chặn bundle còn nguyên.
+step dev-identifier-test . bash tools/ci/test_dev_identifier.sh
 step local-paths . bash -c "bash tools/ci/test_local_paths.sh && bash tools/ci/check_local_paths.sh HEAD"
 # Mock catalogue/file server của QA Online Sources + bộ kiểm (vài giây, chỉ loopback, không mạng thật).
 step online-mock-test . bash -c "bash tools/ci/test_online_sources_mock.sh && bash tools/ci/test_gf_catalog_check.sh && bash tools/ci/test_gf_prepare.sh && bash tools/ci/test_gf_publish.sh"
@@ -365,7 +367,8 @@ else
   build_debug() {
     local try
     for try in 1 2; do
-      cargo tauri build --debug --bundles app || return 1
+      # identifier riêng cho bản debug/QA (không chung WebKit/Logs với bản cài); viết thẳng JSON để ref cũ chưa có tauri.dev.conf.json vẫn build được
+      cargo tauri build --debug --bundles app --config '{"identifier":"com.vietx.fontatlas.dev"}' || return 1
       if fetch_bundle; then echo "$BUNDLE_KEY" > "$WT/$BKEY" && echo "$SHA" > "$WT/$STAMP"; return; fi
       echo "thử build lại (lần $try hỏng ở bước chép bundle)"
     done
