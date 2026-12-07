@@ -166,9 +166,11 @@ impl Scan<'_> {
             if a.gate == Gate::Blocked {
                 continue;
             }
+            // Mono là vai phụ trợ, không phải cặp chữ chính: miễn lọc cổng va chạm (Blocked do thiếu tiếng Việt vẫn giữ).
+            let gate = if hit.contains(&PairStyle::MonoCompanion) { Gate::Safe } else { a.gate };
             let bonus = if rf.fit == Fit::Good { 0.05 } else { 0.0 };
             let score = (pairing::pair_score(&at, ct, &ctx) + bonus).min(1.0);
-            out.push(Cand { p: c, score, gate: a.gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
+            out.push(Cand { p: c, score, gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
         }
         out.sort_by(cand_order);
         // Ghép weight/width: cùng một họ nhiều face là chuyện bình thường, gộp theo bậc thay vì theo họ.

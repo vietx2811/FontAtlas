@@ -99,7 +99,7 @@ Cảnh báo chung (`xheight_mismatch`, `too_close_not_same`) vẫn hạ trần x
 Giới hạn đã biết:
 
 - `weight_width` chỉ so giữa các **tệp/face** riêng. Một variable font chỉ có một face nên không tự ghép Regular với Bold của chính nó.
-- Mono khác bộ thường ra cổng `experimental`, nên Pairing để chế độ "An toàn" sẽ ẩn chúng.
+- Cổng va chạm: cặp đạt `mono_companion` luôn được trả `safe` (Lead quyết 2026-12-07: mono là vai phụ trợ, không phải cặp chữ chính), nên chế độ "An toàn" không ẩn chúng. Cặp bị chặn vì thiếu tiếng Việt vẫn bị loại.
 - Ví dụ từ font mẫu: Roboto (x 0,528) và Source Code Pro (x 0,486) lệch 0,042 nên bị từ chối, sát ngưỡng.
 
 ## 7. Bộ kiểm mù MỚI cho hai kiểu mới (đăng ký trước, chưa dựng, chưa chấm)
