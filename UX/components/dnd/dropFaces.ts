@@ -17,7 +17,7 @@ const say = (kind: 'info' | 'error', text: string, action?: { label: string; run
  */
 export async function dropFacesInto(api: Api, rows: readonly FaceRow[], target: Pick<DropTarget, 'id' | 'name'> & { kind: 'col' | 'case' }, opts: { moveFrom?: number | null } = {}): Promise<void> {
   const isCase = target.kind === 'case';
-  const name = isCase ? `Case ${target.name}` : target.name; // "Case" là thuật ngữ giữ nguyên ở mọi ngôn ngữ
+  const name = isCase ? `Pairing ${target.name}` : target.name; // "Pairing" là thuật ngữ giữ nguyên ở mọi ngôn ngữ
   const moveFrom = opts.moveFrom != null && !(target.kind === 'col' && target.id === opts.moveFrom) ? opts.moveFrom : null; // ⌘: chuyển khỏi Dự án đang xem
   const bumpAfterRemove = (fromView: boolean) => useUiStore.getState().bumpLibrary(fromView);
   try {

@@ -26,8 +26,8 @@ describe('RemoveSourceDialog', () => {
     const f = (k: string) => box.querySelector(`[data-fact="${k}"]`)?.textContent;
     expect(f('locations')).toContain('12 vị trí');
     expect(f('orphans')).toContain('9 font chỉ có ở nguồn này');
-    expect(f('cases')).toContain('2 Case');
-    expect(f('collections')).toContain('3 dự án');
+    expect(f('cases')).toContain('2 Pairing');
+    expect(f('collections')).toContain('3 Font List');
     expect(f('tags')).toContain('4 thẻ');
     expect(f('active')).toContain('5 font');
     expect(screen.getByTestId('rmsrc-active-note').dataset.kind).toBe('warn');

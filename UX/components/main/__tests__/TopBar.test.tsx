@@ -86,14 +86,15 @@ describe('TopBar', () => {
     expect(screen.getByRole('button', { name: 'Lưới' }).getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('shows family membership and active filters in a removable chip', async () => {
+  it('shows a Library › family breadcrumb whose back button leaves the family and keeps the filters', async () => {
     const api = createMockApi();
     const styles = await api.getFamilyStyles('Be Vietnam Pro');
     useUiStore.getState().setFilters({ italic: true }); useUiStore.getState().setViOnly(true);
     useUiStore.getState().openFamily({ name: 'Be Vietnam Pro', faces: styles.map(s => s.face) });
     render(<TopBar api={api} />); await settle();
     const chip = screen.getByRole('button', { name: 'Bỏ phạm vi family Be Vietnam Pro' });
-    expect(chip.textContent).toContain('Family: Be Vietnam Pro · có lọc');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Be Vietnam Pro');
+    expect(chip.textContent).toBe('Thư viện');
     expect(await tipOf(chip)).toBe('9/18 kiểu · có lọc — bấm để bỏ phạm vi family');
     fireEvent.click(chip);
     expect(useUiStore.getState().familyScope).toBeNull();

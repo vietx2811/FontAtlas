@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use fontatlas_store::{FileImportOutcome, SourceKind, walk_fonts};
 
+use crate::services::sources;
 use crate::dto::library_home::{LibraryImportDto, LibraryLocationCheckDto, LibrarySkippedDto, LibraryStatusDto, LibrarySyncPreviewDto};
 use crate::error::CmdError;
 use crate::services::{library_copy, library_home};
@@ -123,14 +124,49 @@ pub fn sync_preview(state: &AppState, source_id: i64) -> Result<LibrarySyncPrevi
 
 /// Đồng bộ một nguồn vào Library (việc nền trong khay). Trả id việc ("" nếu không có gì để chép).
 pub fn sync(state: &Arc<AppState>, source_id: i64) -> Result<String, CmdError> {
+    // lời đồng ý chỉ dùng cho đúng lượt này, kể cả khi lượt này lỗi hay không có gì để chép
+    let approved = state.cloud_jobs.take_sync_ok(source_id);
     let src = watched_source(state, source_id)?;
+    // Font mới còn trên cloud chưa có hash nên chưa xếp chép được. Việc tải thuộc về bộ tự tải (có hỏi khi quá lớn) hoặc nút
+    // "Tải về máy"; cờ này (lưu DB, còn sau khi mở lại app) để bộ nghe quét chép tiếp khi chúng về tới.
+    let waiting = match src.path.as_deref().filter(|p| sources::root_available(p)) {
+        Some(root) => !state.with_store(|s| Ok(s.cloud_unseen_files(Path::new(root), &fontatlas_store::os_placeholder)?))?.is_empty(),
+        None => false,
+    };
+    let declined = crate::services::cloud_download::is_declined(state, source_id, &fontatlas_store::os_placeholder)?;
+    state.with_user(|u| Ok(u.set_setting(&pending_key(source_id), if waiting && !declined { "1" } else { "0" })?))?;
     let plan = state.with_store(|s| Ok(s.library_sync_plan(source_id)?))?;
-    if plan.hashes.is_empty() {
+    let mut hashes = plan.hashes;
+    // Font đã phân tích nhưng bị evict: chép = tải lại, cùng ngưỡng với lần tải đầu (tính cả bản tải về lẫn bản chép)
+    let evicted = state.with_store(|s| Ok(s.library_cloud_only(&hashes)?))?;
+    let bytes: u64 = evicted.iter().map(|e| e.1).sum();
+    // bản tải ghi vào ổ của thư mục cloud, bản chép vào ổ Library: ổ nào chật hơn thì quyết định
+    let mut free = free_bytes(state, &library_home::root(state));
+    if let Some(root) = src.path.as_deref().filter(|p| sources::root_available(p)) {
+        free = free.min(free_bytes(state, Path::new(root)));
+    }
+    let evicted_hashes: Vec<[u8; 32]> = evicted.iter().map(|e| e.0).collect();
+    if declined || !state.cloud_jobs.allow_sync_download(source_id, approved, evicted.len() as u32, bytes, free) {
+        hashes.retain(|h| !evicted_hashes.contains(h));
+        state.library_copy.revoke_download(&evicted_hashes);
+    } else {
+        state.library_copy.approve_download(&evicted_hashes);
+    }
+    if hashes.is_empty() {
         return Ok(String::new());
     }
     let origin = format!("sync:{source_id}");
-    library_copy::queue_origin(state, &plan.hashes, &origin, &src.name, true)?;
+    library_copy::queue_origin(state, &hashes, &origin, &src.name, true)?;
     Ok(state.tasks.id_of(&format!("lib:{origin}")).unwrap_or_default())
+}
+
+fn pending_key(source_id: i64) -> String {
+    format!("library_pending_sync:{source_id}")
+}
+
+/// Người dùng đã bấm chép nhưng còn font đang chờ tải từ cloud.
+fn sync_pending(state: &AppState, source_id: i64) -> bool {
+    state.with_user(|u| Ok(u.setting(&pending_key(source_id))?)).ok().flatten().as_deref() == Some("1")
 }
 
 pub fn auto_sync_on(state: &AppState, source_id: i64) -> bool {
@@ -152,7 +188,7 @@ pub fn install_auto_sync(state: &Arc<AppState>) {
     state.hubs.scan.subscribe(Box::new(move |e| {
         if let crate::dto::events::ScanEvent::Finished { source_id, changed: true, .. } = e
             && let Some(st) = weak.upgrade()
-            && auto_sync_on(&st, source_id)
+            && (auto_sync_on(&st, source_id) || sync_pending(&st, source_id))
         {
             let id = source_id;
             // ra khỏi luồng phát sự kiện: kế hoạch đồng bộ đọc DB
@@ -165,7 +201,20 @@ pub fn install_auto_sync(state: &Arc<AppState>) {
 
 /// Thả file font rời: lập chỉ mục từ bản gốc (hiện ngay trong lưới, "đang chép"), xếp chép vào Library; bản gốc không đụng.
 pub fn import_files(state: &Arc<AppState>, paths: &[String]) -> Result<LibraryImportDto, CmdError> {
+    import_files_with(state, paths, &crate::services::cloud_download::fetch_selected)
+}
+
+/// Bước tải font còn trên cloud trước khi nhập.
+pub type FetchSelected<'a> = dyn Fn(&Arc<AppState>, &[PathBuf], &Arc<std::sync::atomic::AtomicBool>) -> Vec<PathBuf> + 'a;
+
+pub fn import_files_with(state: &Arc<AppState>, paths: &[String], fetch: &FetchSelected<'_>) -> Result<LibraryImportDto, CmdError> {
     let paths: Vec<PathBuf> = paths.iter().map(PathBuf::from).filter(|p| p.is_absolute()).collect();
+    // huỷ việc tải trong khay = huỷ cả lượt nhập này
+    let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let paths = fetch(state, &paths, &cancel);
+    if cancel.load(std::sync::atomic::Ordering::SeqCst) {
+        return Ok(LibraryImportDto::default());
+    }
     let (items, already, skipped) = index_for_copy(state, &paths)?;
     let hashes: Vec<[u8; 32]> = items.iter().map(|(h, _)| *h).collect();
     let forget: Vec<([u8; 32], PathBuf)> = items.into_iter().filter_map(|(h, p)| p.map(|p| (h, p))).collect();
@@ -205,7 +254,9 @@ fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Indexed, 
         match o {
             FileImportOutcome::Imported | FileImportOutcome::AlreadyKnown => {}
             FileImportOutcome::Missing => {
-                skipped.push((p.clone(), if p.exists() { "not_font" } else { "missing" }));
+                // chỉ còn stub `.icloud` (tải không thành): chưa tải được, không phải "mất"
+                let reason = if crate::services::cloud_download::is_cloud_only(&p) { "cloud_not_downloaded" } else if p.exists() { "not_font" } else { "missing" };
+                skipped.push((p.clone(), reason));
                 continue;
             }
             FileImportOutcome::Unreadable => {

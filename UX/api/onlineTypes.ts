@@ -64,5 +64,9 @@ export type GfAutoFetchedDto = { family: string; faceCount: number };
 /** `gf_auto_undo`: số face đã tắt (gọi lần hai trả 0). File tải về được giữ. */
 export type GfUndoDto = { undone: number };
 
-/** Một họ Adobe Fonts mà Creative Cloud đã bật (đọc qua CoreText; chỉ siêu dữ liệu). */
-export type AdobeFamilyDto = { family: string; styles: Array<{ postScriptName: string; style: string }> };
+export type AdobeAvailabilityDto = 'installed' | 'adobeAppsOnly';
+/** Một họ Adobe Fonts đã thêm trong Creative Cloud (chỉ siêu dữ liệu). `styles` = đã cài vào máy (CoreText);
+ * `appsOnlyStyles` = tên kiểu chỉ app Adobe dùng được. */
+export type AdobeFamilyDto = { family: string; availability: AdobeAvailabilityDto; styles: Array<{ postScriptName: string; style: string }>; appsOnlyStyles: string[] };
+/** `adobe_fonts_list` / `adobe_fonts_refresh`: danh sách + còn đang đọc hay không. */
+export type AdobeStateDto = { families: AdobeFamilyDto[]; scanning: boolean };

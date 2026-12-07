@@ -1,29 +1,76 @@
+// Chữ mẫu thu thành một nút "Aa" ở góc dưới phải lưới; popover: gõ chữ, chọn mẫu, cỡ chữ.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUiStore } from '../../store/ui';
 import './composer.css';
 import { Tooltip } from '../ui/Tooltip';
-import { t } from '../../i18n';
+import { t, type I18nKey } from '../../i18n';
+import { SAMPLE_PRESETS, defaultSample, isDefaultSample } from '../../i18n/sample';
 
-export const COMPOSER_INSET = 120; // khoảng chừa ở đáy lưới để thẻ cuối không bị ô nổi che
-const presets = (): Array<[label: string, text: string, name: string]> => [['Aa', 'Aa', 'Aa'], ['Ặẫ', 'Ặẫỡự', t('sample.presetMarks')], ['12', '0123456789', t('sample.presetNumbers')]];
+export const COMPOSER_INSET = 64; // khoảng chừa ở đáy lưới để thẻ cuối không bị nút nổi che
+export const SAMPLE_KEY = 'fa.sample';
+const AA = 'Aa';
+
+/** Nhớ chữ mẫu người dùng chọn/gõ; chữ mặc định thì không lưu (để còn đổi theo ngôn ngữ giao diện). */
+function useRememberedSample(): void {
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(SAMPLE_KEY);
+      if (saved !== null && isDefaultSample(useUiStore.getState().sample)) useUiStore.getState().setSample(saved);
+    } catch { /* không đọc được thì dùng mặc định */ }
+    return useUiStore.subscribe((s, prev) => {
+      if (s.sample === prev.sample) return;
+      try { if (isDefaultSample(s.sample)) localStorage.removeItem(SAMPLE_KEY); else localStorage.setItem(SAMPLE_KEY, s.sample); } catch { /* chỉ giữ trong phiên */ }
+    });
+  }, []);
+}
 
 export function SampleComposer(): React.JSX.Element {
+  useRememberedSample();
   const sample = useUiStore(s => s.sample);
   const size = useUiStore(s => s.sampleSize);
   const setSample = useUiStore(s => s.setSample);
   const setSize = useUiStore(s => s.setSampleSize);
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const close = useCallback((refocus: boolean) => { setOpen(false); if (refocus) button.current?.focus(); }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    field.current?.focus();
+    const down = (e: PointerEvent) => { const el = e.target as Element; if (!root.current?.contains(el) && !el.closest?.('[role=tooltip]')) close(false); };
+    document.addEventListener('pointerdown', down, true);
+    return () => document.removeEventListener('pointerdown', down, true);
+  }, [open, close]);
+
   return (
-    <div className="fa-composer" role="group" aria-label={t('sample.group')}>
-      <input type="text" value={sample} autoComplete="off" aria-label={t('sample.group')} onChange={e => setSample(e.target.value)} />
-      <div className="fa-presets">
-        {presets().map(([label, text, name]) => (
-          <Tooltip key={text} label={t('sample.preset', { name })}><button type="button" aria-label={name} onClick={() => setSample(text)}>{label}</button></Tooltip>
-        ))}
-      </div>
-      <Tooltip label={t('sample.size', { size })}><div className="fa-size">
-        <span className="a1" aria-hidden="true">A</span>
-        <input type="range" min={18} max={72} value={size} aria-label={t('sample.sizeLabel')} onChange={e => setSize(Number(e.target.value))} />
-        <span className="a2" aria-hidden="true">A</span>
-      </div></Tooltip>
+    <div ref={root} className="fa-composer" onKeyDown={e => { if (open && e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); close(true); } }}>
+      {open && (
+        <div className="fa-composer-pop" role="dialog" aria-label={t('sample.group')} data-testid="sample-pop">
+          <input ref={field} type="text" value={sample} autoComplete="off" aria-label={t('sample.group')} onChange={e => setSample(e.target.value)} />
+          <ul className="fa-presets">
+            {SAMPLE_PRESETS.map(p => {
+              const on = sample === p.text;
+              return (
+                <li key={p.id}><button type="button" aria-pressed={on} data-testid={`sample-${p.id}`} onClick={() => setSample(p.text)}>
+                  <span>{t(`sample.p.${p.id}` as I18nKey)}</span><small>{p.text}</small>
+                </button></li>
+              );
+            })}
+            <li><button type="button" aria-pressed={isDefaultSample(sample)} data-testid="sample-default" onClick={() => setSample(defaultSample())}><span>{t('sample.p.default')}</span><small>{defaultSample()}</small></button></li>
+          </ul>
+          <div className="fa-size" title={t('sample.size', { size })}>
+            <span className="a1" aria-hidden="true">A</span>
+            <input type="range" min={18} max={72} value={size} aria-label={t('sample.sizeLabel')} onChange={e => setSize(Number(e.target.value))} />
+            <span className="a2" aria-hidden="true">A</span>
+            <output>{size}</output>
+          </div>
+        </div>
+      )}
+      <Tooltip label={t('sample.group')} disabled={open}>
+        <button ref={button} type="button" className="fa-composer-btn" data-testid="sample-open" data-size={size} aria-label={t('sample.group')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>{AA}</button>
+      </Tooltip>
     </div>
   );
 }

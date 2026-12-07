@@ -99,6 +99,8 @@ pub struct BootStatusDto {
     pub store_error: Option<CmdError>,
     pub library_recreated: bool,
     pub user_backup: Option<String>,
+    /// Thư mục bản sao lưu tự động, chỉ đặt khi mở thư viện thất bại và thư mục có thật.
+    pub backup_dir: Option<String>,
     pub legacy: LegacyStateDto,
 }
 
@@ -109,6 +111,7 @@ impl Default for BootStatusDto {
             store_error: None,
             library_recreated: false,
             user_backup: None,
+            backup_dir: None,
             legacy: LegacyStateDto::default(),
         }
     }
@@ -138,6 +141,8 @@ pub struct OnboardingDto {
     pub activation_onboarded: bool,
     pub keep_active_on_exit: bool,
     pub font_managers: Vec<FontManagerDto>,
+    /// Đã qua hướng dẫn có bước "Kết nối AI" (o8).
+    pub ai_step_seen: bool,
 }
 
 /// QA bản debug: số lớp kính / vibrancy trong contentView của cửa sổ chính và khung kính so với contentView.

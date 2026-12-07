@@ -1,5 +1,7 @@
 //! Khoá setting của app (bảng `u.settings`). Khoá của Plan 4/7 nằm trong fontatlas-store.
 pub const ONBOARDING_STEP: &str = "onboarding_step";
+/// "1" khi người dùng đã qua hướng dẫn có bước "Kết nối AI" (o8, 0.8.0). Người xong hướng dẫn ở bản ≤0.7 chưa có: thấy riêng o8 một lần.
+pub const ONBOARDING_AI_SEEN: &str = "onboarding_ai_seen";
 pub const LEGACY_IMPORT: &str = "legacy_import";
 pub const LEGACY_RESOLVE: &str = "legacy_resolve";
 pub const ANALYZER_SEEN: &str = "analyzer_version_seen";

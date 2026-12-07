@@ -56,7 +56,8 @@ fn capabilities_minimal() {
     let c = json("capabilities/default.json");
     let mut got: Vec<&str> = c["permissions"].as_array().unwrap().iter().map(|p| p.as_str().expect("chỉ quyền dạng chuỗi")).collect();
     got.sort();
-    assert_eq!(got, ["core:default", "core:window:allow-set-theme", "core:window:allow-start-dragging", "dialog:allow-open"]);
+    // allow-set-title: cửa sổ mang tên Pairing đang mở (Mission Control, menu Window); `hiddenTitle` giữ chữ không vẽ lên thanh tiêu đề.
+    assert_eq!(got, ["core:default", "core:window:allow-set-theme", "core:window:allow-set-title", "core:window:allow-start-dragging", "dialog:allow-open"]);
 }
 
 #[test]

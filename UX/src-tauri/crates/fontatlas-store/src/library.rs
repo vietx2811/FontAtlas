@@ -163,6 +163,34 @@ impl Store {
         Ok(())
     }
 
+    /// Trong `hashes`, những file không còn bản nào trên máy (chỉ trên cloud) kèm cỡ.
+    pub fn library_cloud_only(&self, hashes: &[[u8; 32]]) -> Result<Vec<([u8; 32], u64)>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT size FROM main.files fi WHERE fi.hash = ?1
+               AND EXISTS (SELECT 1 FROM main.file_locations l WHERE l.file_id = fi.file_id AND l.missing = 0)
+               AND NOT EXISTS (SELECT 1 FROM main.file_locations l WHERE l.file_id = fi.file_id AND l.missing = 0 AND l.cloud_only = 0)",
+        )?;
+        let mut out = Vec::new();
+        for h in hashes {
+            if let Some(size) = st.query_row([&h[..]], |r| r.get::<_, i64>(0)).optional()? {
+                out.push((*h, size.max(0) as u64));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Trả mục đang chép về `pending` mà không tính một lần thử (chưa hề thử tải).
+    pub fn library_queue_release(&mut self, hash: &[u8; 32]) -> Result<(), StoreError> {
+        self.conn.execute("UPDATE u.library_queue SET state='pending' WHERE hash=?1 AND state='copying'", [&hash[..]])?;
+        Ok(())
+    }
+
+    /// Đường dẫn của nguồn đang chỉ còn trên cloud.
+    pub fn cloud_only_paths(&self, source_id: i64) -> Result<Vec<String>, StoreError> {
+        let mut st = self.conn.prepare("SELECT path FROM main.file_locations WHERE source_id=?1 AND missing=0 AND cloud_only=1")?;
+        Ok(st.query_map([source_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Xếp các font (theo hash) vào hàng đợi sao chép vào Thư viện. Bỏ qua hash đã có bản Thư viện (`already`); không có nguồn đọc được
     /// (cloud chưa tải, mất, Adobe CC) → `unavailable`. Hash đã nằm trong hàng đợi: `failed` được đặt lại `pending` (thử lại có chủ ý), còn lại giữ.
     /// Tổng dung lượng mới > `confirm_over` → không xếp gì, trả `needs_confirm_bytes`. Idempotent.
@@ -191,7 +219,11 @@ impl Store {
             let cloud_only = |p: &Path| -> bool {
                 self.conn.query_row("SELECT cloud_only FROM main.file_locations WHERE path=?1", [p.to_string_lossy()], |r| r.get::<_, i64>(0)).unwrap_or(1) != 0
             };
-            let Some(src) = t.locations.iter().find(|l| !l.missing && !l.in_library && !crate::rescan::is_adobe_cc_path(&l.path) && !cloud_only(&l.path)) else {
+            // Đồng bộ thư mục (`sync:`) nhận cả bản còn trên cloud — bộ chép tải về trước; ghim/yêu thích thì không tự tải.
+            let allow_cloud = origin.starts_with("sync:");
+            let usable = |l: &&crate::activation::FileLocation| !l.missing && !l.in_library && !crate::rescan::is_adobe_cc_path(&l.path);
+            let local = t.locations.iter().filter(usable).find(|l| !cloud_only(&l.path));
+            let Some(src) = local.or_else(|| t.locations.iter().filter(usable).find(|_| allow_cloud)) else {
                 rep.unavailable += 1;
                 continue;
             };

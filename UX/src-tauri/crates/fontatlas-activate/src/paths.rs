@@ -155,30 +155,28 @@ fn stub_message() -> &'static str {
     }
 }
 
-/// Bảo đảm file đã nằm trên máy: nếu là placeholder (dataless) thì đọc 1 byte trên luồng riêng để hệ điều hành
+/// Bảo đảm file đã nằm trên máy: nếu là placeholder (dataless) thì đọc hết file trên luồng riêng để hệ điều hành
 /// tải về, chờ tối đa `timeout`, rồi thăm dò lại tới khi cờ dataless gỡ. Không bao giờ treo quá `timeout`
 /// (luồng đọc bị kẹt được bỏ lại). File đã ở máy: trả ngay, không đọc gì.
 pub fn ensure_local(p: &Path, timeout: Duration) -> Result<(), EnsureLocalError> {
-    ensure_local_by(p, timeout, probe_file, read_first_byte)
+    ensure_local_by(p, timeout, probe_file, read_whole)
 }
 
 /// Như `ensure_local`, nhưng `hold` (vd giấy phép của cổng tải) được chuyển vào luồng đọc và chỉ nhả khi lần đọc thật sự
 /// kết thúc — kể cả khi người gọi đã hết hạn và bỏ đi — để số lần tải thật không vượt giới hạn của cổng.
 pub fn ensure_local_holding<H: Send + 'static>(p: &Path, timeout: Duration, hold: H) -> Result<(), EnsureLocalError> {
-    ensure_local_hold_by(p, timeout, probe_file, read_first_byte, hold, None)
+    ensure_local_hold_by(p, timeout, probe_file, read_whole, hold, None)
 }
 
 /// Như `ensure_local_holding` nhưng dừng trong khoảng 100 ms sau khi `cancel` bật (trả `Cancelled`) thay vì chờ hết `timeout`.
 /// Lần đọc đang chạy trên luồng riêng vẫn chạy nốt và giữ `hold` tới khi xong.
 pub fn ensure_local_holding_cancellable<H: Send + 'static>(p: &Path, timeout: Duration, hold: H, cancel: &AtomicBool) -> Result<(), EnsureLocalError> {
-    ensure_local_hold_by(p, timeout, probe_file, read_first_byte, hold, Some(cancel))
+    ensure_local_hold_by(p, timeout, probe_file, read_whole, hold, Some(cancel))
 }
 
-fn read_first_byte(p: &Path) -> std::io::Result<()> {
-    use std::io::Read;
-    let mut b = [0u8; 1];
-    // chỉ cần hệ điều hành bắt đầu tải: số byte đọc được (0 với file rỗng) không quan trọng
-    let _read = std::fs::File::open(p)?.read(&mut b)?;
+/// Đọc HẾT file: nhà cung cấp hỗ trợ tải từng phần chỉ tải đoạn được đọc, đọc 1 byte thì cờ dataless không bao giờ gỡ.
+fn read_whole(p: &Path) -> std::io::Result<()> {
+    std::io::copy(&mut std::fs::File::open(p)?, &mut std::io::sink())?;
     Ok(())
 }
 

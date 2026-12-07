@@ -28,6 +28,14 @@ pub enum Role {
     Quote,
     Label,
     Numerals,
+    /// Chữ giao diện (nút, menu, bảng): sans dễ đọc cỡ nhỏ, có số tabular, đủ weight.
+    Ui,
+    /// Chữ mã / dữ liệu cố định độ rộng.
+    Mono,
+    /// Chữ logo / wordmark: cá tính, đậm.
+    Logo,
+    /// Chữ nhấn dùng một lần (script/display/viết tay).
+    Accent,
 }
 
 /// Mã lý do + tham số số, frontend dịch.
@@ -73,11 +81,13 @@ pub struct Traits {
     pub family_rb: Option<bool>,
     /// Họ của face có kiểu nghiêng (`None` = chưa biết).
     pub family_italic: Option<bool>,
+    /// Xác suất khung xương [dynamic, rational, geometric] (`skeleton`); của bản đại diện họ.
+    pub skeleton: Option<[f32; 3]>,
 }
 
 impl Traits {
     /// Class hiệu lực: class đã chắc, nếu không thì candidate của bộ phân loại, nếu không thì Uncertain.
-    fn eff(&self) -> Class {
+    pub fn eff(&self) -> Class {
         if self.class == Class::Uncertain { self.candidate.unwrap_or(Class::Uncertain) } else { self.class }
     }
 }
@@ -103,6 +113,7 @@ impl Default for Traits {
             has_tnum: None,
             family_rb: None,
             family_italic: None,
+            skeleton: None,
         }
     }
 }
@@ -287,6 +298,49 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
             crit("stem", 2.0, t.stem, 0.12, 0.26, 0.06, "stem_light", "stem_heavy"),
             crit("spacing", 1.0, t.spacing, 0.08, 0.20, 0.06, "spacing_tight", "spacing_loose"),
         ],
+        // Giả thuyết v2 (chưa qua blind test): dải lấy từ Body/Label, siết contrast vì nét mảnh vỡ ở cỡ nhỏ trên màn hình.
+        Role::Ui => vec![
+            crit("x_height", 3.0, t.x_height_em, 0.48, 0.58, 0.07, "x_height_low", "x_height_high"),
+            crit("aperture", 2.0, t.aperture, 70.0, 110.0, 25.0, "aperture_low", "aperture_high"),
+            crit("contrast", 2.0, t.contrast, 1.0, 2.8, 3.0, "contrast_low", "contrast_high"),
+            crit("stem", 2.0, t.stem, 0.13, 0.24, 0.05, "stem_light", "stem_heavy"),
+            crit("spacing", 1.0, t.spacing, 0.08, 0.22, 0.06, "spacing_tight", "spacing_loose"),
+            penalty(crit("width", 1.0, t.width, 0.75, 1.10, 0.25, "width_narrow", "width_wide")),
+        ],
+        Role::Mono => vec![
+            crit("x_height", 2.0, t.x_height_em, 0.45, 0.60, 0.07, "x_height_low", "x_height_high"),
+            crit("aperture", 2.0, t.aperture, 66.0, 110.0, 25.0, "aperture_low", "aperture_high"),
+            crit("contrast", 1.0, t.contrast, 1.0, 3.0, 3.0, "contrast_low", "contrast_high"),
+            crit("stem", 2.0, t.stem, 0.12, 0.24, 0.06, "stem_light", "stem_heavy"),
+        ],
+        Role::Logo => vec![
+            Crit {
+                code: "distinctiveness",
+                weight: 3.0,
+                score: distinctiveness(t),
+                low: "distinctiveness_low",
+                high: "distinctiveness_low",
+                value: distinctiveness(t),
+                lo: 0.5,
+                far: false,
+                penalty_only: false,
+            },
+            crit("stem", 2.0, t.stem, 0.18, 0.45, 0.08, "stem_light", "stem_heavy"),
+        ],
+        Role::Accent => vec![
+            Crit {
+                code: "distinctiveness",
+                weight: 3.0,
+                score: distinctiveness(t),
+                low: "distinctiveness_low",
+                high: "distinctiveness_low",
+                value: distinctiveness(t),
+                lo: 0.6,
+                far: false,
+                penalty_only: false,
+            },
+            crit("spacing", 1.0, t.spacing, 0.0, 0.22, 0.06, "spacing_tight", "spacing_loose"),
+        ],
     };
 
     // `penalty_only` không tính vào tổng/khả dụng (không đổi ngưỡng "quá thiếu dữ kiện → unknown")
@@ -300,8 +354,8 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
         match vi {
             ViPolicy::Require => {
                 let c = match role {
-                    Role::Body | Role::Caption | Role::Label => Fit::Weak,
-                    Role::Heading | Role::Quote | Role::Display => Fit::Ok,
+                    Role::Body | Role::Caption | Role::Label | Role::Ui => Fit::Weak,
+                    Role::Heading | Role::Quote | Role::Display | Role::Logo | Role::Accent | Role::Mono => Fit::Ok,
                     Role::Numerals => Fit::Good,
                 };
                 if c < Fit::Good {
@@ -317,6 +371,9 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
     let unfit = match role {
         Role::Body | Role::Caption => expressive_class(t.eff()) || t.eff() == Class::Symbol || caps_only(t),
         Role::Label => expressive_class(t.eff()) || t.eff() == Class::Symbol,
+        Role::Ui => expressive_class(t.eff()) || t.eff() == Class::Symbol || caps_only(t),
+        // Mono: chỉ nhận lớp Mono (hoặc chưa phân loại được); font tỉ lệ thường không phải chữ mã.
+        Role::Mono => !matches!(t.eff(), Class::Mono | Class::Uncertain),
         Role::Heading | Role::Quote => t.eff() == Class::Symbol,
         _ => false,
     };
@@ -325,7 +382,7 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
         reasons.push(Reason::new("class_unfit"));
     }
     // Chữ thân cần họ đủ Regular + Bold (chữ đậm giả/nghiêng giả làm hỏng nhịp đọc); thiếu italic chỉ là ghi chú.
-    if matches!(role, Role::Body | Role::Caption) {
+    if matches!(role, Role::Body | Role::Caption | Role::Ui) {
         if t.family_rb == Some(false) {
             cap = cap.min(Fit::Ok);
             reasons.push(Reason::new("family_incomplete"));
@@ -334,7 +391,7 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
             reasons.push(Reason::new("no_italic"));
         }
     }
-    if role == Role::Numerals && t.has_tnum == Some(false) {
+    if matches!(role, Role::Numerals | Role::Ui) && t.has_tnum == Some(false) {
         cap = cap.min(Fit::Ok);
         reasons.push(Reason::new("tnum_missing"));
     }
@@ -347,7 +404,7 @@ pub fn role_fit_with(t: &Traits, role: Role, vi: ViPolicy) -> RoleFit {
     // tiêu chí → trần ok, hai trở lên → weak. Heading/Quote (chỗ cho phép cá tính): chỉ hạ xuống ok. Nhờ đó lý do `far` không bao giờ
     // đi cùng mức good. Display/Numerals không áp (Display cần cá tính; Numerals chỉ có hai tiêu chí).
     let far_n = cs.iter().filter(|c| c.far).count();
-    let far_active = matches!(role, Role::Body | Role::Caption | Role::Label | Role::Heading | Role::Quote);
+    let far_active = matches!(role, Role::Body | Role::Caption | Role::Label | Role::Heading | Role::Quote | Role::Ui);
     if far_active && far_n > 0 {
         let c = match role {
             Role::Heading | Role::Quote => Fit::Ok,
@@ -444,6 +501,10 @@ pub fn role_from_name(name: &str) -> Option<Role> {
         (&["quote", "pull quote", "pullquote", "trich dan"], Role::Quote),
         (&["label", "eyebrow", "tag", "button", "nhan", "nut"], Role::Label),
         (&["numerals", "numbers", "number", "figures", "price", "gia", "so"], Role::Numerals),
+        (&["ui", "interface", "menu", "giao dien"], Role::Ui),
+        (&["mono", "monospace", "code", "ma"], Role::Mono),
+        (&["logo", "wordmark", "logotype", "brand", "thuong hieu"], Role::Logo),
+        (&["accent", "highlight", "nhan manh", "diem nhan"], Role::Accent),
     ];
     table.iter().find(|(ks, _)| ks.contains(&f)).map(|(_, r)| *r)
 }
@@ -490,6 +551,8 @@ impl PairStyle {
 pub struct PairCtx {
     /// Cùng gốc tên họ (`family_root` bằng nhau).
     pub same_family_root: bool,
+    /// Đúng cùng một họ (khác face).
+    pub same_family: bool,
     /// Cùng nhà thiết kế/nhà làm (tên hãng khớp).
     pub same_foundry: bool,
     /// Độ giống ảnh (embedding, cosine). `None` khi chưa có embedding.
@@ -508,13 +571,16 @@ pub struct StyleFit {
 pub fn family_root(name: &str) -> String {
     const DROP: &[&str] = &[
         "sans", "serif", "mono", "display", "text", "condensed", "narrow", "wide", "slab", "rounded", "ui", "soft",
-        "headline", "caption", "std", "pro", "variable", "vf",
+        "headline", "caption", "std", "pro", "variable", "vf", "semi", "extra", "ultra", "expanded", "compressed",
     ];
-    name.to_lowercase()
+    let root = name
+        .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !DROP.contains(w) && !w.chars().all(|c| c.is_ascii_digit()))
         .collect::<Vec<_>>()
-        .join(" ")
+        .join(" ");
+    // tên chỉ gồm từ bị bỏ ("Display Pro"): giữ nguyên tên, kẻo mọi tên như vậy thành cùng gốc rỗng
+    if root.is_empty() { name.trim().to_lowercase() } else { root }
 }
 
 fn era(sub: &str) -> Option<u8> {
@@ -569,7 +635,15 @@ pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> St
         }
         PairStyle::Superfamily => {
             if ctx.same_family_root {
-                reasons.push(Reason::new("same_superfamily"));
+                let (x, y) = (a.eff(), b.eff());
+                let other_serif = x != Class::Uncertain && y != Class::Uncertain && serifish(x) != serifish(y);
+                reasons.push(Reason::new(if ctx.same_family {
+                    "same_family"
+                } else if other_serif {
+                    "same_superfamily"
+                } else {
+                    "same_family_extended"
+                }));
                 Fit::Good
             } else if ctx.same_foundry {
                 reasons.push(Reason::new("same_designer"));
@@ -658,6 +732,90 @@ pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> St
     StyleFit { fit, reasons, warnings }
 }
 
+// ---------------------------------------------------------------- khung xương và điểm liên tục (đợt 2)
+
+/// Đầu vào `skeleton`, đúng thứ tự: Aperture, ApertureE, StressDeg, Contrast, Counter, WidthCv, Width, XHeightCap.
+pub const SKEL_AXES_LEN: usize = 8;
+// Đo trên 62 family quen, nhãn do AI gán, CHƯA có người kiểm; tính lại khi có nhãn người.
+const SKEL_MEAN: [f32; SKEL_AXES_LEN] = [78.2419, 0.24727, 6.5, 1.93838, 0.48881, 0.27706, 0.97290, 0.70768];
+const SKEL_STD: [f32; SKEL_AXES_LEN] = [18.0623, 0.08027, 6.8228, 1.54300, 0.05154, 0.01821, 0.06653, 0.04862];
+const SKEL_CENTROIDS: [[f32; SKEL_AXES_LEN]; 3] = [
+    [0.872, 0.834, 0.419, 0.017, -0.139, -0.239, -0.110, -0.031],  // dynamic
+    [-0.615, -0.136, -0.400, 0.448, 0.116, -0.402, -0.560, 0.104], // rational
+    [-0.252, -0.765, 0.0, -0.537, 0.019, 0.729, 0.769, -0.087],    // geometric
+];
+/// Nhiệt độ softmax: đoán, chưa hiệu chỉnh.
+const SKEL_T: f32 = 2.0;
+/// Từ ngần này giá trị thiếu thì không đoán khung.
+const SKEL_MAX_MISSING: usize = 2;
+
+/// Chỉ serif, sans, slab có khung xương theo nghĩa này.
+pub fn skeleton_class(c: Class) -> bool {
+    matches!(c, Class::Serif | Class::Sans | Class::Slab)
+}
+
+/// Xác suất [dynamic, rational, geometric]. Giá trị thiếu tính như trung bình.
+pub fn skeleton(values: &[Option<f32>; SKEL_AXES_LEN]) -> Option<[f32; 3]> {
+    let v = values.map(|x| x.filter(|x| x.is_finite()));
+    if v.iter().filter(|x| x.is_none()).count() > SKEL_MAX_MISSING {
+        return None;
+    }
+    let d2 = SKEL_CENTROIDS.map(|c| (0..SKEL_AXES_LEN).map(|i| (v[i].map_or(0.0, |x| (x - SKEL_MEAN[i]) / SKEL_STD[i]) - c[i]).powi(2)).sum::<f32>());
+    let best = d2.into_iter().fold(f32::MAX, f32::min);
+    let e = d2.map(|d| (-(d - best) / SKEL_T).exp());
+    let sum: f32 = e.iter().sum();
+    Some(e.map(|x| x / sum))
+}
+
+fn near(delta: Option<f32>, t: f32) -> f32 {
+    delta.map_or(0.0, |d| (1.0 - d.abs() / t).max(0.0))
+}
+
+fn far(delta: Option<f32>, t: f32) -> f32 {
+    delta.map_or(0.0, |d| (d.abs() / t).min(1.0))
+}
+
+/// Điểm ghép liên tục 0..1: max theo kỹ thuật rồi cộng/trừ. Mọi hằng số là giá trị khởi đầu, chưa đo.
+pub fn pair_score(a: &Traits, b: &Traits, ctx: &PairCtx) -> f32 {
+    let diff = |x: Option<f32>, y: Option<f32>| Some(y? - x?);
+    let (ca, cb) = (a.eff(), b.eff());
+    let other_serif = ca != Class::Uncertain && cb != Class::Uncertain && serifish(ca) != serifish(cb);
+    let dct = diff(a.contrast, b.contrast);
+    let dxr = diff(a.x_height_cap, b.x_height_cap);
+    // "khác vỏ": khác serif hoặc khác tương phản
+    let shell = if other_serif { 1.0 } else { far(dct, 0.8) };
+    // cùng khung 0..1; `None` khi một bên không có khung
+    let same = a.skeleton.zip(b.skeleton).map(|(x, y)| x.iter().zip(y).map(|(p, q)| p * q).sum::<f32>());
+    let same_shell = ca != Class::Uncertain && cb != Class::Uncertain && serifish(ca) == serifish(cb) && dct.is_some_and(|d| d.abs() < 0.2);
+
+    let mut s = 0.0f32;
+    if ctx.same_family_root {
+        // mọi anh em cùng gốc (kể cả cùng vỏ: Nunito/Nunito Sans, bản width) đều là cặp superfamily
+        s = s.max(0.5 * same.unwrap_or(0.5) + 0.5 * near(dxr, 0.06));
+    } else if let Some(same) = same {
+        if shell > 0.0 && !same_shell {
+            let width = a.width.zip(b.width).filter(|(x, _)| *x > 0.0).map(|(x, y)| y / x - 1.0);
+            s = s.max(same * (0.5 * near(dxr, 0.08) + 0.3 * near(width, 0.2) + 0.2 * shell));
+        }
+        if other_serif && same < 0.5 {
+            // "một bên trung tính": tạm lấy sans ít tương phản (đợt 2b thay bằng độ nổi bật từ vector ảnh)
+            let neutral = |t: &Traits| t.eff() == Class::Sans && t.contrast.is_some_and(|c| c <= 1.2);
+            let n = if neutral(a) != neutral(b) { 1.0 } else { 0.0 };
+            s = s.max((1.0 - same) * shell * (0.6 * near(dxr, 0.08) + 0.4 * n));
+        }
+    }
+    if ctx.same_foundry {
+        s += 0.08;
+    }
+    if same_shell && same.is_some_and(|x| x < 0.3) {
+        s -= 0.25;
+    }
+    if !ctx.same_family_root && ctx.embed_cos.is_some_and(|c| c > 0.92) {
+        s -= 0.3;
+    }
+    s.clamp(0.0, 1.0)
+}
+
 /// Dựng `Traits` từ báo cáo phân tích một face (phân loại bằng `classify_v2`). `has_tnum`/độ đầy đủ họ để `None`: báo cáo một face không biết cả họ.
 pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
     use crate::classify::{ClassifyInput, classify_v2};
@@ -685,5 +843,63 @@ pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
         has_tnum: None,
         family_rb: None,
         family_italic: None,
+        skeleton: if skeleton_class(c.class) {
+            let an = &face.anatomy;
+            skeleton(&[an.aperture, an.aperture_e, an.stress_deg, an.contrast, an.counter, an.width_cv, an.width, an.x_height_cap].map(|m| m.value))
+        } else {
+            None
+        },
     })
+}
+
+
+// ---------------------------------------------------------------- luật số họ trong một bộ ghép (mềm)
+
+/// Mức phạt vì nhiều họ: không / nhẹ / mạnh. Không bao giờ loại hẳn một bộ vì số họ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FamilyLevel {
+    None,
+    Light,
+    Strong,
+}
+
+/// Ngưỡng "không phạt" theo template: Editorial/Poster/Packaging ≤ 3; Brand, UI, Book, Signage và mọi id khác ≤ 2.
+/// Quá ngưỡng tới `+1` họ → nhẹ; hơn nữa → mạnh. (Nguồn: hướng dẫn nghề + mẫu nhỏ 10 dự án đọc tay; giả thuyết, chưa blind test.)
+pub fn family_free_limit(template: Option<&str>) -> f32 {
+    match template.map(|t| t.trim().to_lowercase()).as_deref() {
+        Some("editorial" | "poster" | "packaging") => 3.0,
+        _ => 2.0,
+    }
+}
+
+pub fn family_level(count: f32, free: f32) -> FamilyLevel {
+    if count <= free {
+        FamilyLevel::None
+    } else if count <= free + 1.0 {
+        FamilyLevel::Light
+    } else {
+        FamilyLevel::Strong
+    }
+}
+
+/// Số họ đếm được của một bộ. Mỗi phần tử = (vai, nhóm siêu họ do người gọi gom: các face cùng siêu họ chung một nhóm).
+/// Một nhóm tính 1; nhóm chỉ gồm vai Mono/Ui tính 0; nhóm chỉ gồm vai Accent tính 0,5. Không đếm weight/width.
+pub fn family_count(picks: &[(Role, usize)]) -> f32 {
+    let mut groups: Vec<usize> = picks.iter().map(|p| p.1).collect();
+    groups.sort_unstable();
+    groups.dedup();
+    groups
+        .into_iter()
+        .map(|g| {
+            let roles: Vec<Role> = picks.iter().filter(|p| p.1 == g).map(|p| p.0).collect();
+            if roles.iter().all(|r| matches!(r, Role::Mono | Role::Ui)) {
+                0.0
+            } else if roles.iter().all(|r| *r == Role::Accent) {
+                0.5
+            } else {
+                1.0
+            }
+        })
+        .sum()
 }

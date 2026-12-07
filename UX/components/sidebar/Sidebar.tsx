@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CmdError, type Api, type CollectionDto, type SourceDto, type TagDto } from '../../api';
 import type { CaseSummaryDto } from '../../bindings';
 import type { ActivationReportDto } from '../../bindings';
-import { applyTheme, savedTheme, syncNativeTheme } from '../../theme';
+import { AiPresence } from '../ai/AiPresence';
+import { savedTheme, setWindowTitle, syncNativeTheme, toggleDark } from '../../theme';
 import { useScanStore } from '../../store/scan';
 import { CloudDownloadControl } from './CloudDownload';
 import { cancelSourceDownload, downloadSourceToMac, useCloudDownloadStore } from '../../store/cloudDownload';
@@ -16,7 +17,9 @@ import { useNoticeStore } from '../../store/notices';
 import { ModelProgress } from './ModelProgress';
 import { TaskTray } from './TaskTray';
 import { NestedSourceDialog, type Nesting } from './NestedSourceDialog';
+import { CloudAsk } from './CloudAsk';
 import { NavItem } from './NavItem';
+import { openPairing } from '../desk/openPairing';
 import { t, tn } from '../../i18n';
 import { NavSection } from './NavSection';
 import { Icon } from './icons';
@@ -32,6 +35,7 @@ import { NoteMark } from '../ui/noteMark';
 import { SyncDialog, libErr } from '../library/SyncDialog';
 import { FolderChoiceDialog } from '../library/FolderChoiceDialog';
 import '../library/library.css';
+import { deleteFontList } from '../fontlists/deleteFontList';
 import { useOnlineStore } from '../../store/online';
 import { formatNumber } from '../../i18n';
 import { RemoveSourceDialog } from '../sources/RemoveSourceDialog';
@@ -109,6 +113,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const [cols, setCols] = useState<CollectionDto[]>([]);
   const [tags, setTags] = useState<TagDto[]>([]);
   const [cases, setCases] = useState<CaseSummaryDto[]>([]);
+  const studioOpen = useUiStore(s => s.studio || s.desk !== null);
   const [counts, setCounts] = useState<Counts>({ all: null, star: null, dups: null });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [nested, setNested] = useState<Nested | null>(null);
@@ -210,8 +215,8 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const importFiles = (paths: string[]) => {
     void api.libraryImportFiles(paths.filter(isFontFile)).then(r => {
       const push = useNoticeStore.getState().push;
-      if (r.queued > 0) push({ kind: 'info', text: t('lib.drop.files', { n: formatNumber(r.queued) }) });
-      if (r.alreadyInLibrary > 0) push({ kind: 'info', text: t('lib.drop.alreadyIn', { n: formatNumber(r.alreadyInLibrary) }) });
+      if (r.queued > 0) push({ kind: 'info', text: tn('lib.drop.files', { n: r.queued }) });
+      if (r.alreadyInLibrary > 0) push({ kind: 'info', text: tn('lib.drop.alreadyIn', { n: r.alreadyInLibrary }) });
     }, e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }));
   };
   const onAddFont = async () => { const p = await pickFolder(); if (p) addFolder(p); };
@@ -233,10 +238,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   /** Bấm Case: mở trong Pairing Desk ở Combo chính (không có Combo chính thì Combo đầu). */
   const openCaseInDesk = async (id: number) => {
     try {
-      const c = await api.openCase(id);
-      const combo = c.combos.find(x => x.isMain) ?? c.combos[0];
-      if (!combo) { setNotice({ text: t('side.caseEmpty') }); return; }
-      useUiStore.getState().openDesk({ caseId: c.id, comboId: combo.id, role: combo.slots[0]?.role ?? 'display', trial: null });
+      await openPairing(api, id);
     } catch (e) { warn(e); }
   };
   const createCollection = async (name: string) => {
@@ -247,6 +249,19 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     setView(`col:${c.id}`);
   };
   const focusNav = (navId: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-nav-id="${navId}"]`)?.focus());
+  const [renamingCase, setRenamingCase] = useState<number | null>(null);
+  // Tên cửa sổ = tên Pairing đang mở, để vẫn biết đang ở đâu khi Studio không còn tiêu đề.
+  const openPairingId = useUiStore(s => s.desk?.caseId ?? null);
+  const openPairingName = cases.find(c => c.id === openPairingId)?.name ?? '';
+  useEffect(() => { setWindowTitle(openPairingName); }, [openPairingName]);
+  const endCaseRename = (id: number, refocus: boolean) => { setRenamingCase(null); if (refocus) focusNav(`case:${id}`); };
+  /** Đổi tên Pairing ngay tại sidebar; rỗng hoặc không đổi → giữ tên cũ. */
+  const commitCaseRename = async (id: number, old: string, raw: string, via: 'enter' | 'blur') => {
+    const name = raw.trim();
+    endCaseRename(id, via === 'enter');
+    if (!name || name === old) return;
+    try { await api.updateCase(id, { name }); await refresh(); } catch (e) { warn(e); }
+  };
   const renameBusy = useRef(false);
   const endRename = (id: number, refocus: boolean) => { setRenaming(null); if (refocus) focusNav(`col:${id}`); };
   /** Enter / blur: rỗng → báo và giữ ô; lỗi → báo và giữ ô (không mất tên đã gõ); xong → trả focus về mục. */
@@ -263,11 +278,11 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     catch (e) { warn(e); if (via === 'enter') input.focus(); }
     finally { renameBusy.current = false; }
   };
-  const removeCollection = async (id: number) => {
-    await api.deleteCollection(id);
-    if (useUiStore.getState().view === `col:${id}`) setView('all');
-    await refresh();
-  };
+  const removeCollection = (id: number, name: string) => deleteFontList(api, { id, name }, {
+    deleted: async () => { if (useUiStore.getState().view === `col:${id}`) setView('all'); await refresh(); },
+    restored: refresh,
+    fail: text => setNotice({ text }),
+  });
   const focusTag = (id: number) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tag-id="${id}"]`)?.focus());
   const tagRenameBusy = useRef(false);
   const endTagRename = (id: number, refocus: boolean) => { setRenamingTag(null); if (refocus) focusTag(id); };
@@ -340,11 +355,11 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       downloadCloud: () => { if (src) void downloadSourceToMac(api, src); },
       cancelDownload: () => { if (src) void cancelSourceDownload(api, src.id); },
       removeSource: () => { if (src) setRemovingSrc(src); },
-      rename: () => { if (col) setRenaming(col.id); },
+      rename: () => { if (col) setRenaming(col.id); else if (c.kind === 'case') setRenamingCase(c.id as number); },
       colActive: c.colActive, colSize: col?.itemCount,
       activateAll: () => { if (col) { const n = col.itemCount; if (n > CONFIRM_ACTIVATE_FROM) setConfirm({ title: t('act.all.title', { n }), body: t('act.all.body'), ok: t('act.all.ok'), run: () => activation.activateCollection(col.id) }); else void activation.activateCollection(col.id); } },
       deactivateAll: c.kind === 'active' ? () => deactivate(activeCount, () => api.activationDeactivateAll()) : () => { if (col) deactivate(c.colActive ?? 0, () => api.activationDeactivateCollection(col.id)); },
-      remove: () => { if (col) setConfirm({ title: t('smenu.delCol.title', { name: col.name }), body: t('smenu.delCol.body'), ok: t('smenu.delCol.ok'), run: () => removeCollection(col.id).catch(warn) }); },
+      remove: () => { if (col) setConfirm({ title: t('smenu.delCol.title', { name: col.name }), body: t('smenu.delCol.body'), ok: t('smenu.delCol.ok'), run: () => removeCollection(col.id, col.name) }); },
       filterByTag: () => setTag(String(c.id)),
       renameTag: tg && !isSystemTag(tg.name) ? () => setRenamingTag(tg.id) : undefined,
       deleteTag: tg && isSystemTag(tg.name) ? undefined : () => { if (tg) setConfirm({ title: t('smenu.delTag.title', { name: tg.name }), body: t('smenu.delTag.body', { n: tg.faceCount }), ok: t('smenu.delTag.ok'), run: () => removeTag(tg).catch(warn) }); },
@@ -360,24 +375,22 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     syncNativeTheme(saved);
     setDark(saved === 'dark' || (saved === 'system' && prefersDark()));
   }, []);
-  const toggleTheme = () => {
-    applyTheme(dark ? 'light' : 'dark');
-    setDark(!dark);
-  };
+  const toggleTheme = () => setDark(toggleDark());
 
-  const cur = (v: string) => view === v;
+  const cur = (v: string) => !studioOpen && view === v; // đang ở Pairing Studio thì chỉ mục Studio được tô
   /** Icon + số "n chưa vào Library" (chỉ khi n > 0; chi tiết ở tooltip). */
   const libMark = (s: SourceDto) => ((s.notInLibrary ?? 0) > 0
     ? <Tooltip label={t('lib.notIn.tip', { n: formatNumber(s.notInLibrary!) })}><span className="fa-status" data-testid="src-notin" role="img" tabIndex={0} aria-label={t('lib.notIn', { n: formatNumber(s.notInLibrary!) })}><Icon name="book" size={12} />{s.notInLibrary}</span></Tooltip>
     : null);
   return (
     <>
+    <CloudAsk api={api} sources={sources} />
     {nested && <NestedSourceDialog {...nested} onCancel={() => setNested(null)} onReplace={() => void replaceSource(nested)}
       onCreateCollection={name => { setNested(null); void createCollection(name); }} />}
     <nav className="fa-side" data-testid="sidebar" data-collapsed={collapsed} aria-label={t('side.nav')}>
       <div className="fa-side-scroll">
         <NavItem icon="plus" label={t('side.addFont')} onClick={onAddFont} />
-        <NavItem icon="all" label={t('side.all')} count={counts.all} current={cur('all')} onClick={() => setView('all')} />
+        <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
         <NavItem icon="star" label={t('side.favorites')} count={counts.star} current={cur('star')} onClick={() => setView('star')} />
         <NavItem icon="clock" label={t('side.recent')} current={cur('recent')} onClick={() => setView('recent')} onContextMenu={openCtx('recent', null, t('side.recent'))} context={ctx?.kind === 'recent'} />
         <NavItem icon="power" label={t('side.active')} count={activeCount} current={cur('active')} onClick={() => setView('active')} onContextMenu={openCtx('active', null, t('side.active'))} context={ctx?.kind === 'active'} drop={{ kind: 'active', id: 0, name: t('side.active'), here: false }} />
@@ -398,7 +411,23 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           </div>
         )}
 
-        <NavSection title={t('side.projects')} open={open.col} onToggle={() => toggleSection('col')} addLabel={t('side.addProject')} onAdd={() => { if (!open.col) toggleSection('col'); setAdding(true); }}>
+        {/* Pairing Studio là nhóm riêng, ngang hàng Font Lists; các Pairing nằm ngay dưới mục này. */}
+        <div className="fa-studio-group" data-testid="studio-group">
+        <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
+          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }} />
+          <div className="fa-studio-sub">
+            {cases.map(c => renamingCase === c.id ? (
+              <input key={c.id} className="fa-inline-input" data-testid="case-rename" aria-label={t('side.renamePairing')} autoFocus defaultValue={c.name} onFocus={e => e.currentTarget.select()}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitCaseRename(c.id, c.name, e.currentTarget.value, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endCaseRename(c.id, true); } }} onBlur={e => void commitCaseRename(c.id, c.name, e.currentTarget.value, 'blur')} />
+            ) : (
+              <NavItem key={c.id} icon="pair" label={c.name} onRename={() => setRenamingCase(c.id)} count={c.faceCount} title={t('side.caseTip', { name: c.name })} navId={`case:${c.id}`} onContextMenu={openCtx('case', c.id, c.name)} context={ctx?.kind === 'case' && ctx.id === c.id}
+                drop={{ kind: 'case', id: c.id, name: c.name, here: useUiStore.getState().desk?.caseId === c.id }} onClick={() => void openCaseInDesk(c.id)} />
+            ))}
+          </div>
+        </div>
+
+        <NavSection title={t('side.projects')} tip={t('side.projects.tip')} open={open.col} onToggle={() => toggleSection('col')} addLabel={t('side.addProject')} onAdd={() => { if (!open.col) toggleSection('col'); setAdding(true); }}>
+          <NavItem icon="list" label={t('fl.all')} count={cols.length} title={t('side.projects.tip')} navId="fontlists" current={cur('fontlists')} onClick={() => setView('fontlists')} />
           {adding && <input className="fa-inline-input" aria-label={t('side.projectName')} autoFocus placeholder={t('side.projectName')}
             onKeyDown={e => { if (e.key === 'Enter') void createCollection(e.currentTarget.value); if (e.key === 'Escape') setAdding(false); }} onBlur={() => setAdding(false)} />}
           {cols.map(c => renaming === c.id
@@ -410,24 +439,15 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
                   onClick={e => { const el = e.currentTarget; openCtx('collection', c.id, c.name)({ x: 0, y: 0, keyboard: true, el }); }}><Icon name="more" size={14} /></button></Tooltip>} />)}
         </NavSection>
 
-        {cases.length > 0 && (
-          <NavSection title={t('side.cases')} open={open.case} onToggle={() => toggleSection('case')}>
-            {cases.map(c => (
-              <NavItem key={c.id} icon="pair" label={c.name} count={c.faceCount} title={t('side.caseTip', { name: c.name })} navId={`case:${c.id}`} onContextMenu={openCtx('case', c.id, c.name)} context={ctx?.kind === 'case' && ctx.id === c.id}
-                drop={{ kind: 'case', id: c.id, name: c.name, here: useUiStore.getState().desk?.caseId === c.id }} onClick={() => void openCaseInDesk(c.id)} />
-            ))}
-          </NavSection>
-        )}
-
         {onlineSupported && online && (
           <NavSection title={t('on.group')} open={open.online} onToggle={() => toggleSection('online')}>
-            <NavItem icon="cloud" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
+            <NavItem icon="srcGoogle" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
               title={online.enabled ? t('on.gf.tip', { n: formatNumber(online.familyCount) }) : t('on.disabled.tip')} current={cur('gf')} navId="gf"
               onClick={() => (online.enabled ? setView('gf') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())}
               status={online.enabled && onlineUpdates > 0
                 ? <Tooltip label={t('on.state.updateAvailable.tip')}><span className="fa-status" data-testid="gf-updates" role="img" aria-label={`${t('on.state.updateAvailable')} ${onlineUpdates}`}><Icon name="download" size={12} />{onlineUpdates}</span></Tooltip>
                 : undefined} />
-            <NavItem icon="eye" label={t('on.adobe')} unavailable={!online.enabled} title={online.enabled ? t('on.adobe.tip') : t('on.disabled.tip')} current={cur('adobe')} navId="adobe"
+            <NavItem icon="srcAdobe" label={t('on.adobe')} unavailable={!online.enabled} title={online.enabled ? t('on.adobe.tip') : t('on.disabled.tip')} current={cur('adobe')} navId="adobe"
               onClick={() => (online.enabled ? setView('adobe') : (onOpenSettings ?? useUiStore.getState().toggleSettings)())} />
           </NavSection>
         )}
@@ -438,7 +458,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
               title={s.id in access ? t('side.needsAccess', { name: s.name }) : s.available ? s.path ?? s.name : t('side.notConnected', { name: s.name })} current={cur(`src:${s.id}`)} onClick={() => setView(`src:${s.id}`)} onContextMenu={openCtx('source', s.id, s.name)} context={ctx?.kind === 'source' && ctx.id === s.id}
               // Mặc định hàng Folder chỉ có tên + số + (nếu cần) 1 icon trạng thái. ☁N/✓M/tải về/gợi ý chỉ hiện khi CHỌN nguồn hoặc đang tải.
               status={<>{notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)
-                ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} /></span></Tooltip>
+                ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} />{notDownloadedOf(s, cloud)}</span></Tooltip>
                 : null}{libMark(s)}</>}
               more={library && (s.notInLibrary ?? 0) > 0 && s.available ? <Tooltip label={t('lib.sync.tip')}><button type="button" className="fa-more" data-testid="src-sync" aria-label={t('lib.sync.aria', { name: s.name })} onClick={() => setSyncing(s)}><Icon name="download" size={14} /></button></Tooltip> : undefined}
               // Khối phụ là đúng MỘT dòng, cao cố định ở mọi trạng thái (chưa tải / đang tải / huỷ / xong) để các nguồn bên dưới không giật.
@@ -474,13 +494,14 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
         {scanning && cloudNow > 0 && <div className="fa-scan"><Tooltip label={cloudTip()}><span className="fa-scan-cloud" data-testid="scan-not-downloaded"><Icon name="cloud" size={12} />{tn('side.notDownloaded', { n: cloudNow })}</span></Tooltip></div>}
         <ModelProgress api={api} />
         <div className="fa-foot-actions">
+          <AiPresence api={api} />
           <TaskTray api={api} />
           <Tooltip label={dark ? t('side.themeLight') : t('side.themeDark')}><button type="button" className="fa-iconbtn" aria-label={t('side.themeToggle')} aria-pressed={dark} onClick={toggleTheme}><Icon name="moon" /></button></Tooltip>
           <Tooltip label={t('side.settings')} shortcut="⌘,"><button type="button" className="fa-iconbtn" aria-label={t('side.settings')} onClick={() => (onOpenSettings ?? useUiStore.getState().toggleSettings)()}><Icon name="gear" /></button></Tooltip>
         </div>
       </div>
     </nav>
-    {choosing && <FolderChoiceDialog name={String(choosing.split(/[\\/]/).filter(Boolean).pop())} onChoose={chooseFolder} onClose={() => setChoosing(null)} />}
+    {choosing && <FolderChoiceDialog path={choosing} name={String(choosing.split(/[\\/]/).filter(Boolean).pop())} onChoose={chooseFolder} onClose={() => setChoosing(null)} />}
     {syncing && <SyncDialog api={api} source={syncing} onClose={() => setSyncing(null)} />}
     {removingSrc && <RemoveSourceDialog api={api} source={removingSrc} onClose={() => { setRemovingSrc(null); focusLibraryGrid(); }}
       onRemoved={rep => {

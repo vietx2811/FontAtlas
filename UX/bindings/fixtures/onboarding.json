@@ -1,6 +1,7 @@
 {
   "activationOnboarded": false,
   "activationSupported": true,
+  "aiStepSeen": false,
   "embedEnabled": true,
   "fontManagers": [
     {

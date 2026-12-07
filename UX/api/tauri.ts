@@ -2,6 +2,10 @@
 import { COMPARE_MAX, COMPARE_MIN } from './compare';
 import { fromWire } from './compareWire';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import type { AiPresenceDto } from '../bindings';
+import type { AiActivationEvent } from './aiActivation';
+import { familyQuery } from './familyCards';
 import type { CommandName, FaceQueryDto, SettingsPatchDto, TauriCommandMap } from '../bindings';
 import { makeFontUrl, makePreviewUrl } from '../features/library-grid/api';
 import { parseFacePage, type FaceQuery } from '../features/library-grid/types';
@@ -74,6 +78,9 @@ export function toFaceQueryDto(q: FaceQuery): FaceQueryDto {
     langs: q.langs ?? [], langMode: q.langMode ?? 'all', badgeLang: q.badgeLang ?? null,
     weightClass: q.weightClass ?? null, widthClass: q.widthClass ?? null, varAxisMatch: q.varAxisMatch ?? { wght: true, wdth: true },
     groupByFamily: q.groupByFamily ?? false,
+    anatomy: q.anatomy ?? [],
+    anatomyGroup: q.anatomyGroup ?? 'face',
+    otFeatures: q.otFeatures ?? [], otMode: q.otMode ?? 'all', color: q.color ?? null, formats: q.formats ?? [], styleCount: q.styleCount ?? null,
   };
 }
 const similarOpts = (o: SimilarQuery = {}) => ({
@@ -83,8 +90,8 @@ const similarOpts = (o: SimilarQuery = {}) => ({
 const settingsPatch = (p: Partial<Record<keyof SettingsPatchDto, unknown>>): SettingsPatchDto => ({
   embedEnabled: (p.embedEnabled as boolean) ?? null, licenseNoticeAck: (p.licenseNoticeAck as boolean) ?? null, uiLang: (p.uiLang as string) ?? null,
   sampleText: (p.sampleText as string) ?? null, projectViDefault: (p.projectViDefault as boolean) ?? null, keepActiveOnExit: (p.keepActiveOnExit as boolean) ?? null,
-  rescanOnLaunch: (p.rescanOnLaunch as boolean) ?? null, cloudPreviewDownload: (p.cloudPreviewDownload as boolean) ?? null, cloudWatch: (p.cloudWatch as boolean) ?? null,
-  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null,
+  rescanOnLaunch: (p.rescanOnLaunch as boolean) ?? null, cloudPreviewDownload: (p.cloudPreviewDownload as boolean) ?? null, cloudWatch: (p.cloudWatch as boolean) ?? null, cloudAutoDownload: (p.cloudAutoDownload as boolean) ?? null,
+  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, aiMcpActivate: (p.aiMcpActivate as boolean) ?? null, aiMcpPaths: (p.aiMcpPaths as boolean) ?? null, aiMcpPreviews: (p.aiMcpPreviews as boolean) ?? null, aiMcpFiles: (p.aiMcpFiles as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null,
 });
 
 export function createTauriApi(): Api {
@@ -114,6 +121,7 @@ export function createTauriApi(): Api {
     rebuildLibrary: () => call('rebuild_library'),
     rescanSources: sourceIds => none(call('rescan_sources', { sourceIds: sourceIds ?? null })),
     revealSource: sourceId => none(call('reveal_source', { sourceId })),
+    revealBackups: () => none(call('reveal_backups')),
     importPathsInto: (paths, target, onProgress) => call('import_paths_into', { paths, target, onProgress: channel(onProgress).ch }),
     importPathsCancel: () => call('import_paths_cancel'),
     organizedCheckLocation: path => call('organized_check_location', { path }),
@@ -155,6 +163,8 @@ export function createTauriApi(): Api {
     createCollection: (name, color) => call('create_collection', { name, color }),
     renameCollection: (id, name) => none(call('rename_collection', { id, name })),
     deleteCollection: id => none(call('delete_collection', { id })),
+    deleteFontList: id => call('delete_font_list', { id }),
+    restoreFontList: token => call('restore_font_list', { token }),
     addToCollection: (id, faces) => none(call('add_to_collection', { id, faces })),
     removeFromCollection: (id, faces) => none(call('remove_from_collection', { id, faces })),
     listTags: () => call('list_tags'),
@@ -179,13 +189,13 @@ export function createTauriApi(): Api {
     listCases: (includeDeleted = false) => call('list_cases', { includeDeleted }),
     openCase: id => call('open_case', { id }),
     getCase: id => call('get_case', { id }),
-    updateCase: (id, patch) => call('update_case', { id, patch: { name: null, brief: null, clearBrief: false, settings: null, viewState: null, ...patch } }),
+    updateCase: (id, patch) => call('update_case', { id, patch: { name: null, brief: null, clearBrief: false, settings: null, viewState: null, samples: null, ...patch } }),
     deleteCase: id => none(call('delete_case', { id })),
     restoreCase: id => call('restore_case', { id }),
     addToCase: (caseId, faces, origin) => call('add_to_case', { caseId, faces, origin: origin ?? null }),
     removeFromCase: (caseId, faces) => call('remove_from_case', { caseId, faces }),
     createCombo: (caseId, name, fromCombo) => call('create_combo', { caseId, name: name ?? null, fromCombo: fromCombo ?? null }),
-    updateCombo: (id, patch) => call('update_combo', { id, patch: { name: null, isMain: null, note: null, clearNote: false, ...patch } }),
+    updateCombo: (id, patch) => call('update_combo', { id, patch: { name: null, isMain: null, note: null, clearNote: false, template: null, clearTemplate: false, ...patch } }),
     deleteCombo: id => none(call('delete_combo', { id })),
     reorderCombos: (caseId, ids) => none(call('reorder_combos', { caseId, ids })),
     setComboSlot: (comboId, role, face, note, style) => call('set_combo_slot', { comboId, role, face, note: note ?? null, style: style ?? null }),
@@ -234,6 +244,8 @@ export function createTauriApi(): Api {
     sourcePriority: () => call('source_priority'),
     setSourcePriority: ids => call('set_source_priority', { ids }),
     classFacets: (q = {}) => call('class_facets', { q: toFaceQueryDto(q) }),
+    anatomyFacets: (q = {}) => call('anatomy_facets', { q: toFaceQueryDto(q) }),
+    filterFacets: (q = {}) => call('filter_facets', { q: toFaceQueryDto(q) }),
     setClassificationOverride: over => none(call('set_classification_override', { over })),
     clearClassificationOverride: face => none(call('clear_classification_override', { face })),
     pairCandidates: (face, opts) => call('pair_candidates', { face, opts }),
@@ -257,6 +269,26 @@ export function createTauriApi(): Api {
     aiAppsStatus: () => call('ai_apps_status'),
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
+    aiConfigSnippet: () => call('ai_config_snippet'),
+    aiPresence: () => call('ai_presence'),
+    aiPresenceSubscribe: async onEvent => listen<AiPresenceDto>('ai-presence', e => onEvent(e.payload)),
+    // AI bật/tắt font (MCP v2 M2): sự kiện Tauri `ai-activation`; mã lỗi 'already_undone' đi thẳng qua CmdError.
+    aiActivationSubscribe: async onEvent => listen<AiActivationEvent>('ai-activation', e => onEvent(e.payload)),
+    undoAiActivation: logId => call('undo_ai_activation', { logId }),
+    listAiLog: (offset, limit) => call('list_ai_log', { offset, limit }),
+    clearAiLog: () => none(call('clear_ai_log')),
+    listAiShareLog: limit => call('list_ai_share_log', { limit }),
+    // Thẻ family (dùng chung Library và Google Fonts).
+    queryFamilies: q => call('query_families', { query: familyQuery(q) }),
+    getFamilyCard: key => call('get_family_card', { key }),
+    setFamilyFavorite: (key, on) => none(call('set_family_favorite', { key, on })),
+    tagFamilies: (tagId, keys, on) => none(call(on ? 'tag_families' : 'untag_families', { req: { tagId, keys } })),
+    activateFamily: (key, proceed) => call('activate_family', { key, proceed: proceed ?? null }),
+    deactivateFamily: key => call('deactivate_family', { key }),
+    previewFamilyStyle: async (key, styleIndex) => {
+      const r = await call('preview_family_style', { key, styleIndex });
+      return { ...r, url: r.file ? convertFileSrc(r.file, 'fontatlas-font') : '' };
+    },
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),
     // Library (02 M1–M3): lệnh thật.
     libraryStatus: () => call('library_status'),
@@ -312,7 +344,7 @@ export function createTauriApi(): Api {
 }
 
 /** Online Sources (hợp đồng 02, bindings gf_ và adobe_). Giao diện dùng kiểu có trường tuỳ chọn; ở đây điền mặc định cho DTO truy vấn. */
-function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfDeactivate' | 'adobeFamilies' | 'gfAutoRecent' | 'gfAutoUndo'> {
+function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfDeactivate' | 'adobeFamilies' | 'adobeFontsRefresh' | 'adobeOpenCreativeCloud' | 'gfAutoRecent' | 'gfAutoUndo'> {
   const none = (p: Promise<unknown>): Promise<void> => p.then(() => undefined);
   return {
     gfCatalogStatus: () => call('gf_catalog_status'),
@@ -337,6 +369,8 @@ function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatu
     gfManagedFolder: () => call('gf_managed_folder'),
     gfDeactivate: family => none(call('gf_deactivate', { family })),
     adobeFamilies: () => call('adobe_fonts_list'),
+    adobeFontsRefresh: () => call('adobe_fonts_refresh'),
+    adobeOpenCreativeCloud: () => call('adobe_open_creative_cloud'),
     gfAutoRecent: () => call('gf_auto_recent'),
     gfAutoUndo: family => call('gf_auto_undo', { family }),
   };

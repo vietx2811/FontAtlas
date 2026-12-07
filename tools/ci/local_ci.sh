@@ -296,6 +296,11 @@ NOTICES=0
 if [ $FRONT = 1 ]; then step notices . bash tools/release/third_party_notices.sh --check && NOTICES=1; else skip notices "npm ci đỏ"; fi
 # Phần chuẩn bị của run.sh dưới set -euo pipefail (vài giây, không mở app): bắt lỗi chết im lặng trước khi QA native tốn hàng giờ. Không chặn các bước khác.
 step qa-prep-test . bash tools/ci/test_qa_prep.sh
+# Client QA "AI bật/tắt font" (socket giả, không mở app).
+step ai-client-test . bash tools/ci/test_ai_client.sh
+step ai-mcp-test . bash tools/ci/test_ai_mcp.sh
+# Bản debug/QA dùng identifier .dev (vài giây, không build): mọi lệnh build/dev có --config, chốt chặn bundle còn nguyên.
+step dev-identifier-test . bash tools/ci/test_dev_identifier.sh
 step local-paths . bash -c "bash tools/ci/test_local_paths.sh && bash tools/ci/check_local_paths.sh HEAD"
 # Mock catalogue/file server của QA Online Sources + bộ kiểm (vài giây, chỉ loopback, không mạng thật).
 step online-mock-test . bash -c "bash tools/ci/test_online_sources_mock.sh && bash tools/ci/test_gf_catalog_check.sh && bash tools/ci/test_gf_prepare.sh && bash tools/ci/test_gf_publish.sh"
@@ -317,7 +322,35 @@ doc_crates() {
     awk '/^\[package\]/{p=1;next} /^\[/{p=0} p && /^name[[:space:]]*=/{gsub(/^name[[:space:]]*=[[:space:]]*"|"[[:space:]]*$/,""); print; exit}' "$d/Cargo.toml"
   done | sort -u
 }
+# macOS (XProtect/syspolicyd) xét mỗi binary MỚI BUILD ở lần chạy đầu: 4–15 s/binary, tải cao 60–100 s; ~190 binary test làm
+# cargo test chậm gấp nhiều lần dù bản thân test chỉ vài phút. Chạy `--list` (không chạy test nào) cho các binary song song trước,
+# để việc xét diễn ra chồng nhau (đo: 4,1 → 1,7 s/binary); cargo test sau đó khởi động ngay. Chỉ làm nóng: lỗi ở đây không làm đỏ lượt.
+# Binary treo quá FONTATLAS_PREWARM_TIMEOUT giây (mặc định 120) bị giết (SIGALRM), ghi cảnh báo, bỏ qua. macOS không có `timeout` nên dùng perl alarm.
+warm_bins() {   # stdin: mỗi dòng một đường dẫn binary
+  tr '\n' '\0' | xargs -0 -n 1 -P "${FONTATLAS_PREWARM_JOBS:-8}" sh -c '
+    perl -e "alarm shift; exec @ARGV; exit 127" "$1" "$2" --list >/dev/null 2>&1
+    [ $? -ne 142 ] || echo "prewarm: CẢNH BÁO — $(basename "$2") quá $1 s, bỏ qua làm nóng binary này"
+  ' prewarm "${FONTATLAS_PREWARM_TIMEOUT:-120}"
+}
+prewarm_test_bins() {
+  [ "$(uname)" = Darwin ] || return 0
+  local t0=$SECONDS t1 list
+  echo "prewarm: build các binary test (tiến độ cargo bên dưới)…"
+  # stderr của cargo (tiến độ, lỗi) đi thẳng vào log bước; stdout là JSON để lấy đường dẫn binary.
+  list="$(env UPDATE_BINDINGS=1 cargo test --workspace --locked --lib --bins --tests --no-run --message-format=json-render-diagnostics \
+    | python3 -c 'import json,sys
+for l in sys.stdin:
+    try: m=json.loads(l)
+    except ValueError: continue
+    if m.get("reason")=="compiler-artifact" and m.get("executable") and m.get("profile",{}).get("test"): print(m["executable"])')" || return 0
+  [ -n "$list" ] || return 0
+  t1=$SECONDS
+  echo "prewarm: build xong sau $((t1 - t0)) s; làm nóng $(printf '%s\n' "$list" | wc -l | tr -d ' ') binary…"
+  printf '%s\n' "$list" | warm_bins
+  echo "prewarm: làm nóng xong sau $((SECONDS - t1)) s"
+}
 rust_tests() {
+  prewarm_test_bins || true
   env UPDATE_BINDINGS=1 cargo test --workspace --locked --lib --bins --tests 2>&1 | python3 "$WT/tools/ci/ts_filter.py" || return 1
   # Kiểm lệch bindings NGAY trong đơn vị cache của cargo-test: bindings chỉ được sinh lại ở bước này, nên "PASS" của cargo-test chỉ được cache khi bindings cũng khớp.
   git -C "$WT" diff --exit-code -- UX/bindings || { echo "bindings-drift: UX/bindings lệch so với bản sinh ra"; return 1; }
@@ -362,7 +395,8 @@ else
   build_debug() {
     local try
     for try in 1 2; do
-      cargo tauri build --debug --bundles app || return 1
+      # identifier riêng cho bản debug/QA (không chung WebKit/Logs với bản cài); viết thẳng JSON để ref cũ chưa có tauri.dev.conf.json vẫn build được
+      cargo tauri build --debug --bundles app --config '{"identifier":"com.vietx.fontatlas.dev"}' || return 1
       if fetch_bundle; then echo "$BUNDLE_KEY" > "$WT/$BKEY" && echo "$SHA" > "$WT/$STAMP"; return; fi
       echo "thử build lại (lần $try hỏng ở bước chép bundle)"
     done

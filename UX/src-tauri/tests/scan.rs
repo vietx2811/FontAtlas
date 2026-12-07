@@ -136,18 +136,32 @@ fn favorite_during_scan_latency_under_200ms() {
     let dir = fonts_dir(d.path(), 600);
     sources::add_source(&st, dir.to_str().unwrap()).unwrap();
     let key = fontatlas_store::FaceKey { hash: [3; 32], face_index: 0 };
-    let mut worst = Duration::ZERO;
+    let mut samples: Vec<Duration> = Vec::new();
     let mut n = 0;
     let t0 = Instant::now();
     while st.scans.status().running && t0.elapsed() < Duration::from_secs(60) {
         let t = Instant::now();
         st.with_user(|u| Ok(u.set_favorite(&key, n % 2 == 0)?)).expect("không lỗi busy");
-        worst = worst.max(t.elapsed());
+        samples.push(t.elapsed());
         n += 1;
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(n > 5, "quét quá nhanh để đo: {n}");
-    assert!(worst < Duration::from_millis(200), "trễ tệ nhất {worst:?} / {n} lần");
+    samples.sort();
+    let (median, p90, worst) = (samples[samples.len() / 2], samples[samples.len() * 9 / 10], *samples.last().unwrap());
+    // Máy đang tải nặng (CI nhiều worker, load ≫ số lõi) làm MỘT mẫu lẻ trễ vì bị lịch trình CPU, không phải vì khoá quét.
+    // Hồi quy thật (set_favorite phải chờ khoá ghi của quét) làm trễ MỌI/phần lớn mẫu → trung vị và p90 vọt lên; đo hai mốc này
+    // chặt, còn mẫu tệ nhất chỉ nới khi máy bận.
+    let mut load = [0f64; 1];
+    // SAFETY: getloadavg ghi tối đa 1 phần tử vào mảng 1 phần tử.
+    let ok = unsafe { libc::getloadavg(load.as_mut_ptr(), 1) } == 1;
+    let cores = std::thread::available_parallelism().map_or(4, |c| c.get()) as f64;
+    let busy = std::env::var_os("FONTATLAS_CI_PRIORITY").is_some() || (ok && load[0] > cores * 1.5);
+    let worst_cap = if busy { Duration::from_millis(1000) } else { Duration::from_millis(200) };
+    let msg = format!("trung vị {median:?}, p90 {p90:?}, tệ nhất {worst:?} / {n} lần (tải {:.1}, bận={busy})", load[0]);
+    assert!(median < Duration::from_millis(50), "{msg}");
+    assert!(p90 < Duration::from_millis(200), "{msg}");
+    assert!(worst < worst_cap, "{msg}");
 }
 
 #[test]

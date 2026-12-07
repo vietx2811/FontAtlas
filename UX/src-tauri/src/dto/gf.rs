@@ -172,13 +172,36 @@ pub struct AdobeStyleDto {
     pub style: String,
 }
 
-/// Một họ Adobe Fonts mà Creative Cloud đã bật (chỉ siêu dữ liệu; không bao giờ đọc/chép file).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum AdobeAvailabilityDto {
+    Installed,
+    /// Đã thêm trong Creative Cloud nhưng chỉ app Adobe dùng được: không file, không bật được từ đây.
+    AdobeAppsOnly,
+}
+
+/// Một họ Adobe Fonts đã thêm trong Creative Cloud (chỉ siêu dữ liệu; không bao giờ đọc/chép file font).
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct AdobeFamilyDto {
     pub family: String,
+    pub availability: AdobeAvailabilityDto,
+    /// Kiểu đã cài vào máy.
     pub styles: Vec<AdobeStyleDto>,
+    /// Tên các kiểu chỉ dùng trong app Adobe.
+    pub apps_only_styles: Vec<String>,
+}
+
+/// Danh sách Adobe Fonts và trạng thái đọc.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AdobeStateDto {
+    pub families: Vec<AdobeFamilyDto>,
+    /// Chưa xong lượt đọc đầu hoặc đang đọc lại.
+    pub scanning: bool,
 }
 
 /// Một lần tự tải + bật font từ Google Fonts (do broker khi plugin báo thiếu) còn Hoàn tác được.
@@ -197,4 +220,33 @@ pub struct GfAutoFetchedDto {
 pub struct GfUndoDto {
     /// Số face đã xử lý; 0 = không có gì để hoàn tác (đã hoàn tác hoặc không có lần tự tải nào).
     pub undone: u32,
+}
+
+/// Trả lời của người dùng cho câu hỏi "tải trước để đo".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum GfMeasureConsentDto {
+    /// Chưa hỏi: khi Online Sources bật, giao diện hỏi một lần (hiện số họ, dung lượng, ổ còn trống).
+    Ask,
+    On,
+    Off,
+}
+
+/// Trạng thái "đo trước" Google Fonts. `families = 0` khi chưa có danh mục.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct GfMeasureStatusDto {
+    pub consent: GfMeasureConsentDto,
+    pub families: u32,
+    pub measured: u32,
+    #[ts(type = "number")]
+    pub total_bytes: u64,
+    #[ts(type = "number")]
+    pub remaining_bytes: u64,
+    #[ts(type = "number")]
+    pub free_bytes: u64,
+    pub running: bool,
+    pub paused: bool,
 }

@@ -76,6 +76,10 @@ fn role_name(r: Role) -> &'static str {
         Role::Quote => "Quote",
         Role::Label => "Label",
         Role::Numerals => "Numerals",
+        Role::Ui => "Ui",
+        Role::Mono => "Mono",
+        Role::Logo => "Logo",
+        Role::Accent => "Accent",
     }
 }
 

@@ -307,6 +307,20 @@ fn removal_report(c: &rusqlite::Connection, source_id: i64) -> Result<SourceRemo
 const ALT_SEP: &str = if cfg!(windows) { "\\" } else { "/" };
 
 impl Store {
+    /// Placeholder CHƯA từng phân tích dưới `root` (không có bản ghi vị trí) kèm dung lượng theo stat (stub `.icloud`: 0).
+    /// Font đã phân tích rồi bị hệ điều hành đẩy lại lên cloud KHÔNG nằm ở đây — tải lại chúng tự động sẽ thành vòng tải–đẩy.
+    /// Chỉ đi cây + stat, không mở file.
+    pub fn cloud_unseen_files(&self, root: &Path, probe: PlaceholderProbe) -> Result<Vec<(PathBuf, u64)>, StoreError> {
+        let mut known = self.conn.prepare("SELECT 1 FROM file_locations WHERE path = ?1")?;
+        let mut out = Vec::new();
+        for (p, meta) in walk_fonts_report(root, probe).2 {
+            if !known.exists([p.to_string_lossy()])? {
+                out.push((p, meta.map_or(0, |m| m.0)));
+            }
+        }
+        Ok(out)
+    }
+
     pub fn rescan_source(&mut self, source_id: i64) -> Result<RescanStats, StoreError> {
         self.rescan_source_with(source_id, &mut |_| {}, &AtomicBool::new(false))
     }

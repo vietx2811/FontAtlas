@@ -30,6 +30,7 @@ export function whyText(code: string | null | undefined): string {
 /** Hàm thuần: báo cáo → thông báo. Thành công thuần = info; có lỗi / huỷ dở = error để người dùng thấy. */
 export function cloudDownloadNotice(r: CloudDownloadReportDto, name: string): { kind: 'info' | 'error'; text: string } {
   if (r.total === 0) return { kind: 'info', text: t('cdl.none', { name }) };
+  if (r.stopped) return { kind: 'error', text: t('cdl.stopped', { ok: r.downloaded, total: r.total, name, why: whyText(r.firstFailureCode) }) };
   if (r.cancelled) return { kind: 'info', text: t('cdl.cancelled', { ok: r.downloaded, total: r.total, name }) };
   if (r.downloaded === 0) return { kind: 'error', text: t('cdl.failAll', { name, why: whyText(r.firstFailureCode) }) };
   if (r.failed > 0) return { kind: 'error', text: t('cdl.partial', { ok: r.downloaded, bad: r.failed, name, why: whyText(r.firstFailureCode) }) };
@@ -48,7 +49,7 @@ export async function downloadSourceToMac(
       const cur = store.getState().runs[src.id];
       store.getState().set(src.id, { done: p.done, total: p.total, failed: p.failed, cancelling: cur?.cancelling ?? false });
     });
-    notices.getState().push(cloudDownloadNotice(rep, src.name));
+    notices.getState().push({ ...cloudDownloadNotice(rep, src.name), ...(rep.stopped ? { action: { label: t('cdl.retry'), run: () => void downloadSourceToMac(api, src, store, notices, scan) } } : {}) });
     return rep;
   } catch (e) {
     const msg = e instanceof CmdError ? e.message : (e as Error)?.message ?? String(e);

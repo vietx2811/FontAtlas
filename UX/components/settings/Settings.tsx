@@ -181,6 +181,8 @@ function Library({ api, s, patch }: { api: Api } & SubProps) {
       <Switch label={t('set.rescanLaunch')} on={s.rescanOnLaunch} onChange={v => void patch({ rescanOnLaunch: v })} />
       <Switch label={t('cloud.switch')} on={s.cloudPreviewDownload} onChange={v => void patch({ cloudPreviewDownload: v })} />
       <p className="fa-set-note">{t('cloud.switch.note')}</p>
+      <Switch label={t('cloud.auto')} on={s.cloudAutoDownload} onChange={v => void patch({ cloudAutoDownload: v })} />
+      <p className="fa-set-note">{t('cloud.auto.note')}</p>
       <Switch label={t('cloud.watch')} on={s.cloudWatch} onChange={v => void patch({ cloudWatch: v })} />
       <p className="fa-set-note">{t('cloud.watch.note')}</p>
       <p className="fa-set-note">
@@ -205,6 +207,7 @@ function Vision({ api, s, patch, store }: { api: Api; store: ModelStore } & SubP
       <div className="fa-set-group">
         <p data-testid="model-line" role={ui.severity === 'error' ? 'alert' : 'status'}><ModelSpinner ui={ui} />{line}</p>
         {ui.actions.length > 0 && <div className="fa-set-presets">{ui.actions.map(a => <button key={a.label} type="button" onClick={() => void store.getState().act(api, a.id)}>{a.label}</button>)}</div>}
+        {ui.meta && <p className="fa-set-note">{ui.meta}</p>}
         <ModelDetails detail={ui.detail} />
         {model && model.state === 'missing' && s.embedEnabled && <p className="fa-set-note">{t('set.vis.once', { mb: Math.round(model.totalBytes / MB) })}</p>}
         {ui.settingsText && <p className="fa-set-note">{ui.settingsText}</p>}

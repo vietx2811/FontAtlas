@@ -3,9 +3,14 @@ import type { FaceKeyDto } from "./FaceKeyDto";
 import type { FaceRowDto } from "./FaceRowDto";
 import type { FitDto } from "./FitDto";
 import type { RoleRefDto } from "./RoleRefDto";
+import type { WhyDto } from "./WhyDto";
 
 export type ComboSlotSuggestionDto = { 
 /**
  * Đúng như người gọi gửi (giữ tên vai tuỳ ý).
  */
-role: RoleRefDto, face: FaceKeyDto, row: FaceRowDto, fit: FitDto, locked: boolean, };
+role: RoleRefDto, face: FaceKeyDto, row: FaceRowDto, fit: FitDto, locked: boolean, 
+/**
+ * Mã lý do của riêng vai này (hiện dưới từng vai).
+ */
+reasons: Array<WhyDto>, };

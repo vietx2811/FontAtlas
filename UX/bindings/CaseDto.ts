@@ -8,4 +8,8 @@ export type CaseDto = { id: number, name: string, brief: BriefDto | null, settin
 /**
  * Trạng thái giao diện của Pairing/Compare (cột, ghim, sắp xếp, nhóm đóng…); backend chỉ lưu.
  */
-viewState: unknown, createdAt: number, updatedAt: number, openedAt: number, deletedAt: number | null, faces: Array<CaseFaceDto>, combos: Array<ComboDto>, };
+viewState: unknown, 
+/**
+ * Chữ mẫu đã sửa theo vai (khoá = tên vai viết thường); không có khoá = dùng mẫu mặc định theo ngôn ngữ.
+ */
+samples: { [key in string]: string }, createdAt: number, updatedAt: number, openedAt: number, deletedAt: number | null, faces: Array<CaseFaceDto>, combos: Array<ComboDto>, };

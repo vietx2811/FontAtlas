@@ -282,7 +282,7 @@ fn search_filters_sorting_lookup_adobe_and_folder_info() {
     assert!(gf::adobe_list(st).is_empty());
     st.gf.set_adobe_provider(Box::new(|| {
         let font = |ps: &str, fam: &str, style: &str| gf::AdobeFont { postscript_name: ps.into(), family: fam.into(), style: style.into() };
-        vec![font("Acumin-Bold", "Acumin", "Bold"), font("Acumin-Regular", "Acumin", "Regular"), font("Adobe-Caslon", "Adobe Caslon", "Regular")]
+        Some(vec![font("Acumin-Bold", "Acumin", "Bold"), font("Acumin-Regular", "Acumin", "Regular"), font("Adobe-Caslon", "Adobe Caslon", "Regular")])
     }));
     gf::adobe_refresh(st);
     let a = gf::adobe_list(st);
@@ -917,4 +917,433 @@ fn a_dead_primary_source_is_covered_by_the_fallback_and_files_stay_verified() {
     gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
     assert_eq!(wait(&rx).unwrap_err().code(), "sha_mismatch");
     assert!(!st.dirs.data.join("Library/Chonburi").exists());
+}
+
+#[test]
+fn family_cards_unify_catalogue_and_library_with_marks_inherited_on_download() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::dto::library::FaceQueryDto;
+    use app_lib::services::{family_cards as fc, library};
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+
+    let page = fc::query_families(st, &FamilyQueryDto::default()).unwrap();
+    assert_eq!((page.total, page.items.len(), page.excluded_unmeasured), (2, 2, 0));
+    let c = &page.items[0];
+    assert_eq!((c.family.as_str(), c.key.source, c.availability, c.measured, c.category.as_deref(), c.class.clone(), c.vi), ("Chonburi", FamilySourceDto::Google, FamilyAvailabilityDto::NotDownloaded, false, Some("display"), None, FamilyViDto::Full));
+    assert_eq!((c.style_count, c.styles.len(), c.license.as_str(), c.license_review), (1, 1, "OFL", false));
+
+    // yêu thích + tag cho họ CHƯA tải
+    let key = FamilyKeyDto { source: FamilySourceDto::Google, family: "Chonburi".into() };
+    let tag = library::create_tag(st, "dành cho poster").unwrap();
+    fc::set_family_favorite(st, &key, true).unwrap();
+    fc::tag_families(st, tag.id, std::slice::from_ref(&key), true).unwrap();
+    let c = fc::get_family_card(st, &key).unwrap();
+    assert!(c.is_favorite && c.tag_ids == vec![tag.id]);
+    let fav = fc::query_families(st, &FamilyQueryDto { favorites_only: true, ..Default::default() }).unwrap();
+    assert_eq!((fav.total, fav.items[0].family.as_str()), (1, "Chonburi"));
+
+    // facet: nguồn đếm đủ; class cần đo, cả hai họ chưa đo
+    let fx_ = fc::facets_families(st, &FamilyQueryDto::default()).unwrap();
+    let get = |id: &str| fx_.facets.iter().find(|x| x.id == id).unwrap();
+    assert_eq!(get("source").values.iter().map(|v| (v.value.as_str(), v.count)).collect::<Vec<_>>(), vec![("google", 2)]);
+    assert!(get("class").needs_measure && get("class").values.is_empty() && get("class").unmeasured == 2);
+    assert_eq!(get("category").values[0].count, 2);
+
+    // bộ lọc đo loại họ chưa tải và đếm chúng
+    let m = FamilyQueryDto { measured: Some(FaceQueryDto { classes: vec!["display".into()], ..Default::default() }), ..Default::default() };
+    let r = fc::query_families(st, &m).unwrap();
+    assert_eq!((r.total, r.excluded_unmeasured), (0, 2));
+
+    // tải xong: thẻ thành Downloaded, face thật, yêu thích + tag thừa hưởng xuống face
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    let keys = wait(&rx).unwrap();
+    let c = fc::get_family_card(st, &key).unwrap();
+    assert_eq!(c.availability, FamilyAvailabilityDto::Downloaded);
+    assert!(c.styles[0].face.is_some() && c.is_favorite && c.tag_ids == vec![tag.id]);
+    let favs = library::query_faces(st, &FaceQueryDto { favorites_only: true, ..Default::default() }).unwrap();
+    assert_eq!(favs.total as usize, keys.len());
+    let face = app_lib::dto::library::FaceKeyDto::from(&keys[0]);
+    assert_eq!(library::tags_of(st, &face).unwrap().len(), 1);
+    // họ đã tải chỉ hiện MỘT lần (không còn bản Library trùng)
+    let all = fc::query_families(st, &FamilyQueryDto { text: Some("chonburi".into()), ..Default::default() }).unwrap();
+    assert_eq!(all.total, 1);
+
+    // bỏ yêu thích/tag theo họ áp xuống face
+    fc::set_family_favorite(st, &key, false).unwrap();
+    fc::tag_families(st, tag.id, std::slice::from_ref(&key), false).unwrap();
+    let c = fc::get_family_card(st, &key).unwrap();
+    assert!(!c.is_favorite && c.tag_ids.is_empty());
+    assert_eq!(library::tags_of(st, &face).unwrap().len(), 0);
+}
+
+#[test]
+fn library_family_cards_carry_axes_designer_and_vietnamese_subset() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::services::family_cards as fc;
+    let f = fx();
+    let st = &f.st;
+    let dir = f._dir.path().join("Local");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(Path::new(FIXTURES).join("public_sans_vf.ttf"), dir.join("public_sans_vf.ttf")).unwrap();
+    sources::add_source(st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    let page = fc::query_families(st, &FamilyQueryDto { sources: vec![FamilySourceDto::Library], ..Default::default() }).unwrap();
+    let c = page.items.iter().find(|c| c.family.contains("Public Sans")).expect("Public Sans");
+    assert!(c.axes.iter().any(|a| a.tag == "wght" && a.min < a.max), "trục wght từ fvar: {:?}", c.axes);
+    // lọc theo trục khớp họ Library
+    let r = fc::query_families(st, &FamilyQueryDto { axes: vec!["wght".into()], ..Default::default() }).unwrap();
+    assert!(r.items.iter().any(|c| c.family.contains("Public Sans")));
+    if !c.designers.is_empty() {
+        let d = c.designers[0].clone();
+        let r = fc::query_families(st, &FamilyQueryDto { text: Some(d), ..Default::default() }).unwrap();
+        assert!(r.items.iter().any(|x| x.family == c.family));
+    }
+}
+
+#[test]
+fn family_cards_review_fixes_orphan_faces_big_families_marks_once_and_tag_counts() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::dto::library::FaceQueryDto;
+    use app_lib::services::{family_cards as fc, library};
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+
+    // tag chỉ dùng cho họ CHƯA tải vẫn được đếm (không hiện 0 / xoá nhầm)
+    let key = FamilyKeyDto { source: FamilySourceDto::Google, family: "Chonburi".into() };
+    let tag = library::create_tag(st, "chỉ họ").unwrap();
+    fc::tag_families(st, tag.id, std::slice::from_ref(&key), true).unwrap();
+    assert_eq!(library::list_tags(st).unwrap().iter().find(|t| t.id == tag.id).unwrap().face_count, 1);
+    // họ không có trong danh mục / Adobe / tên rỗng bị từ chối, không ghi gì
+    let bad = FamilyKeyDto { source: FamilySourceDto::Google, family: "Không Có Thật".into() };
+    assert_eq!(fc::set_family_favorite(st, &bad, true).unwrap_err().code, "not_found");
+    let adobe = FamilyKeyDto { source: FamilySourceDto::Adobe, family: "Chonburi".into() };
+    assert!(fc::tag_families(st, tag.id, &[key.clone(), adobe], true).is_err());
+    assert!(fc::set_family_favorite(st, &FamilyKeyDto { source: FamilySourceDto::Google, family: "  ".into() }, true).is_err());
+
+    // tải, yêu thích theo họ, rồi bỏ yêu thích một face: tải lại KHÔNG đè thay đổi của người dùng
+    fc::set_family_favorite(st, &key, true).unwrap();
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    let keys = wait(&rx).unwrap();
+    assert!(fc::get_family_card(st, &key).unwrap().is_favorite);
+    let face = app_lib::dto::library::FaceKeyDto::from(&keys[0]);
+    library::set_favorite(st, &face, false).unwrap();
+    let (tx, rx) = mpsc::channel();
+    gf::ensure_family(st, "Chonburi", EnsureOpts::default(), Some(Box::new(move |r| tx.send(r).unwrap()))).unwrap();
+    wait(&rx).unwrap();
+    assert!(!fc::get_family_card(st, &key).unwrap().is_favorite, "dấu theo họ đã chuyển xuống face một lần");
+
+    // danh mục mất họ (đổi tên/xoá) hoặc nguồn tắt: face KHÔNG biến mất, hiện như thẻ Library
+    gf::set_catalog_for_test(st, fontatlas_gfonts::catalog::Catalog { schema_version: 1, repo_commit: COMMIT.into(), families: vec![] });
+    fc::invalidate();
+    let r = fc::query_families(st, &FamilyQueryDto { text: Some("chonburi".into()), ..Default::default() }).unwrap();
+    assert_eq!((r.total, r.items[0].key.source, r.items[0].styles.len()), (1, FamilySourceDto::Library, keys.len()));
+    settings::set_settings(st, SettingsPatchDto { online_sources_enabled: Some(false), ..Default::default() }).unwrap();
+    fc::invalidate();
+    let r = fc::query_families(st, &FamilyQueryDto { text: Some("chonburi".into()), ..Default::default() }).unwrap();
+    assert_eq!((r.total, r.items[0].key.source), (1, FamilySourceDto::Library));
+    let _ = FaceQueryDto::default();
+}
+
+#[test]
+fn family_actions_cover_every_face_of_a_big_family() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::dto::library::FaceQueryDto;
+    use app_lib::services::{family_cards as fc, library};
+    let f = fx();
+    let st = &f.st;
+    let dir = f._dir.path().join("Big");
+    fs::create_dir_all(&dir).unwrap();
+    for i in 0..70u64 {
+        let mut b = fs::read(Path::new(FIXTURES).join("roboto.ttf")).unwrap();
+        b.extend_from_slice(&i.to_le_bytes());
+        fs::write(dir.join(format!("roboto_{i}.ttf")), b).unwrap();
+    }
+    sources::add_source(st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(300)));
+    let r = fc::query_families(st, &FamilyQueryDto { text: Some("roboto".into()), ..Default::default() }).unwrap();
+    let c = r.items.iter().find(|c| c.style_count == 70).expect("một họ 70 face");
+    assert_eq!(c.styles.len(), 64, "thẻ chỉ mang 64 style");
+    // yêu thích + tag theo họ áp cho cả 70 face, không chỉ 64
+    fc::set_family_favorite(st, &c.key, true).unwrap();
+    assert_eq!(library::query_faces(st, &FaceQueryDto { favorites_only: true, ..Default::default() }).unwrap().total, 70);
+    let tag = library::create_tag(st, "lớn").unwrap();
+    fc::tag_families(st, tag.id, std::slice::from_ref(&c.key), true).unwrap();
+    assert_eq!(library::list_tags(st).unwrap().iter().find(|t| t.id == tag.id).unwrap().face_count, 70);
+    // hai lần liên tiếp không trễ: thẻ phản ánh ngay (đệm bị bỏ khi ghi)
+    fc::set_family_favorite(st, &c.key, false).unwrap();
+    assert!(!fc::get_family_card(st, &c.key).unwrap().is_favorite);
+}
+
+fn measure_done(st: &AppState) -> app_lib::dto::gf::GfMeasureStatusDto {
+    use app_lib::services::gf_measure;
+    let t = std::time::Instant::now();
+    loop {
+        let s = gf_measure::status(st).unwrap();
+        if !s.running {
+            return s;
+        }
+        assert!(t.elapsed() < Duration::from_secs(60), "đo không xong");
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+#[test]
+fn gf_pre_measure_asks_first_then_measures_regulars_without_touching_the_library() {
+    use app_lib::dto::gf::GfMeasureConsentDto;
+    use app_lib::services::{gf_measure, library};
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    // chưa trả lời: không tải gì
+    let s = gf_measure::status(st).unwrap();
+    assert_eq!((s.consent, s.families, s.measured), (GfMeasureConsentDto::Ask, 2, 0));
+    assert!(s.total_bytes > 100_000 && s.remaining_bytes == s.total_bytes && s.free_bytes > 0);
+    assert!(!gf_measure::start(st));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 0);
+
+    gf_measure::set_consent(st, true).unwrap();
+    let s = measure_done(st);
+    assert_eq!((s.measured, s.remaining_bytes), (2, 0));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 2);
+    assert_eq!(library::query_faces(st, &Default::default()).unwrap().total, 0, "không vào Library");
+    // xem trước dùng luôn kho đã đo
+    let p = gf::preview_fetch(st, &["Miltonian".into()]).unwrap();
+    assert!(!p[0].url.is_empty());
+    assert_eq!(gf::serve_preview_font(st, &format!("fontatlas-font://localhost/{}", p[0].url), None).unwrap().status, 200);
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 2);
+    // chạy lại: không còn việc
+    assert!(gf_measure::start(st));
+    measure_done(st);
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 2);
+    // xoá cache chỉ khi đã tắt; số đo giữ nguyên
+    assert!(gf_measure::clear_cache(st).is_err());
+    gf_measure::set_consent(st, false).unwrap();
+    gf_measure::clear_cache(st).unwrap();
+    let s = gf_measure::status(st).unwrap();
+    assert_eq!((s.consent, s.measured, s.remaining_bytes), (GfMeasureConsentDto::Off, 2, s.total_bytes));
+}
+
+#[test]
+fn gf_pre_measure_never_downloads_when_online_sources_are_off() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    settings::set_settings(st, SettingsPatchDto { online_sources_enabled: Some(false), ..Default::default() }).unwrap();
+    gf_measure::set_consent(st, true).unwrap();
+    measure_done(st);
+    assert!(!gf_measure::start(st));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), 0);
+}
+
+/// Thêm `n` họ vào kho giả (nội dung khác nhau nên sha khác nhau) và dựng lại danh mục.
+fn more_families(f: &Fx, n: usize) {
+    let base = fs::read(Path::new(FIXTURES).join("chonburi.ttf")).unwrap();
+    for i in 0..n {
+        let (dir, name) = (format!("extra{i}"), format!("Extra{i}"));
+        let mut bytes = base.clone();
+        bytes.extend_from_slice(&[i as u8 + 1; 4]);
+        let meta = format!("name: \"{name}\"\ndesigner: \"A\"\nlicense: \"OFL\"\ncategory: \"DISPLAY\"\nfonts {{ style: \"normal\" weight: 400 filename: \"{name}-Regular.ttf\" post_script_name: \"{name}-Regular\" full_name: \"{name}\" }}\nsubsets: \"latin\"\n");
+        put(&f.repo, &format!("ofl/{dir}/METADATA.pb"), meta.as_bytes());
+        put(&f.repo, &format!("ofl/{dir}/{name}-Regular.ttf"), &bytes);
+        put(&f.repo, &format!("ofl/{dir}/OFL.txt"), b"SIL Open Font License");
+        f.mock.files.lock().unwrap().insert(format!("ofl/{dir}/{name}-Regular.ttf"), bytes);
+        f.mock.files.lock().unwrap().insert(format!("ofl/{dir}/OFL.txt"), b"SIL Open Font License".to_vec());
+    }
+    *f.mock.cat.lock().unwrap() = build(&BuildOptions { repo: f.repo.clone(), commit: COMMIT.into(), strict: true, previous: None, blob_ids: None }).unwrap().catalog.to_gz();
+}
+
+fn measure_task(st: &AppState) -> Option<app_lib::dto::tasks::TaskDto> {
+    st.tasks.list().tasks.into_iter().find(|t| t.title_key == "task.gfMeasure")
+}
+
+#[test]
+fn gf_pre_measure_stops_before_the_disk_has_less_than_5_gb_free() {
+    use app_lib::services::gf_measure;
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path().join("gf-repo");
+    let m = mock(&repo);
+    let mut deps = app_lib::state::Deps::production();
+    deps.disk_free = Box::new(|_| Ok((5 << 30) + 10));
+    let st = AppState::with_deps(AppDirs::under(&dir.path().join("data")), Box::new(NoActivation), deps);
+    boot::run_boot(&st);
+    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), fallback_base: None, ttl_secs: None, local_only: true });
+    gf::catalog_refresh(&st, false).unwrap();
+    gf_measure::set_consent(&st, true).unwrap();
+    let s = measure_done(&st);
+    assert_eq!((s.measured, m.raw_hits.load(Ordering::SeqCst)), (0, 0));
+}
+
+#[test]
+fn gf_pre_measure_gives_up_after_three_failures_in_a_row() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    more_families(&f, 8);
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.files.lock().unwrap().retain(|k, _| !k.ends_with(".ttf"));
+    let ended = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let e2 = std::sync::Arc::clone(&ended);
+    st.tasks.events.subscribe(Box::new(move |e| {
+        if let app_lib::dto::tasks::TaskEvent::Removed { outcome, error_key, .. } = e {
+            e2.lock().unwrap().push((outcome, error_key));
+        }
+    }));
+    gf_measure::set_consent(st, true).unwrap();
+    let s = measure_done(st);
+    assert_eq!((s.families, s.measured), (10, 0));
+    // hai lô hai file: lỗi thứ ba nằm ở lô thứ hai, rồi dừng
+    let hits = f.mock.raw_hits.load(Ordering::SeqCst) + f.mock.cdn_hits.load(Ordering::SeqCst);
+    // dừng sau lô thứ hai: đúng 4 trong 10 file được thử, mỗi file 4 yêu cầu (chính + dự phòng, hai vòng)
+    assert_eq!(hits, 16, "{hits}");
+    // khay nhận đúng mã lỗi để FE dịch (không phải "xong" hay "đã huỷ")
+    assert!(
+        ended.lock().unwrap().contains(&(app_lib::dto::tasks::TaskOutcome::Failed, Some("task.error.gfMeasure".to_string()))),
+        "{:?}",
+        ended.lock().unwrap()
+    );
+}
+
+#[test]
+fn gf_pre_measure_pauses_and_resumes_from_the_task_tray() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    more_families(&f, 6);
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.delay_ms.store(300, Ordering::SeqCst);
+    gf_measure::set_consent(st, true).unwrap();
+    let t = std::time::Instant::now();
+    let task = loop {
+        if let Some(t) = measure_task(st) {
+            break t;
+        }
+        assert!(t.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert!(st.tasks.pause(&task.id));
+    std::thread::sleep(Duration::from_millis(1500));
+    let held = f.mock.raw_hits.load(Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), held, "đang tạm dừng thì không tải thêm");
+    assert!(held < 8 && gf_measure::status(st).unwrap().paused);
+    assert!(st.tasks.resume(&task.id));
+    assert_eq!(measure_done(st).measured, 8);
+}
+
+#[test]
+fn a_manual_catalogue_refresh_starts_measuring_when_consented() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    st.with_user(|u| Ok(u.set_setting(gf_measure::SETTING, "1")?)).unwrap();
+    gf::catalog_refresh_manual(st, true).unwrap();
+    assert_eq!(measure_done(st).measured, 2);
+}
+
+/// Chờ lượt đo bắt đầu tải (mock đã nhận yêu cầu đầu).
+fn wait_first_hit(f: &Fx) {
+    let t = std::time::Instant::now();
+    while f.mock.raw_hits.load(Ordering::SeqCst) == 0 {
+        assert!(t.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn slow_catalogue() -> Fx {
+    let f = fx();
+    more_families(&f, 6);
+    gf::catalog_refresh(&f.st, false).unwrap();
+    f.mock.delay_ms.store(300, Ordering::SeqCst);
+    f
+}
+
+#[test]
+fn gf_pre_measure_stops_when_consent_is_withdrawn_and_resumes_when_given_again() {
+    use app_lib::services::gf_measure;
+    let f = slow_catalogue();
+    let st = &f.st;
+    gf_measure::set_consent(st, true).unwrap();
+    wait_first_hit(&f);
+    assert!(gf_measure::clear_cache(st).is_err(), "đang chạy thì không xoá");
+    gf_measure::set_consent(st, false).unwrap();
+    assert!(measure_done(st).measured < 8);
+    let held = f.mock.raw_hits.load(Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), held);
+    // tắt rồi bật ngay khi lượt cũ chưa thoát: vẫn chạy tới xong
+    gf_measure::set_consent(st, true).unwrap();
+    wait_first_hit(&f);
+    gf_measure::set_consent(st, false).unwrap();
+    gf_measure::set_consent(st, true).unwrap();
+    assert_eq!(measure_done(st).measured, 8);
+}
+
+#[test]
+fn gf_pre_measure_cancel_from_the_tray_stops_this_run_only_and_a_restart_keeps_cached_files() {
+    use app_lib::dto::gf::GfMeasureConsentDto;
+    use app_lib::services::gf_measure;
+    let f = slow_catalogue();
+    let st = &f.st;
+    gf_measure::set_consent(st, true).unwrap();
+    // đợi có vài file đã về
+    let t = std::time::Instant::now();
+    while gf_measure::status(st).unwrap().measured < 2 {
+        assert!(t.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let task = measure_task(st).unwrap();
+    assert!(st.tasks.pause(&task.id));
+    assert!(st.tasks.cancel(&task.id));
+    let s = measure_done(st);
+    assert_eq!((s.consent, s.paused), (GfMeasureConsentDto::On, false));
+    assert!(s.measured >= 2 && s.measured < 8, "{}", s.measured);
+    let before = (f.mock.raw_hits.load(Ordering::SeqCst), s.measured);
+    f.mock.delay_ms.store(0, Ordering::SeqCst);
+    assert!(gf_measure::start(st));
+    assert_eq!(measure_done(st).measured, 8);
+    let again = f.mock.raw_hits.load(Ordering::SeqCst) - before.0;
+    assert!(again <= (8 - before.1) as usize, "file đã có không tải lại: {again}");
+}
+
+/// Font vừa chép vào Library, chưa phân tích: vẫn phải hiện ở các view "thành viên" (nguồn, Gần đây, Tag…) của chế độ Theo họ.
+#[test]
+fn unmeasured_families_stay_in_membership_views_and_leave_only_measuring_filters() {
+    use app_lib::dto::family_cards::*;
+    use app_lib::dto::library::FaceQueryDto;
+    use app_lib::services::{family_cards as fc, library};
+    let f = fx();
+    let st = &f.st;
+    let dir = f._dir.path().join("Local");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(Path::new(FIXTURES).join("roboto.ttf"), dir.join("roboto.ttf")).unwrap();
+    sources::add_source(st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    assert!(app_lib::index_bundle::wait_rebuilt(st, Duration::from_secs(120)));
+    let row = library::query_faces(st, &FaceQueryDto { limit: 10, ..Default::default() }).unwrap().items.remove(0);
+    // chưa có hồ sơ phân loại: bỏ Index
+    *st.index.write().unwrap() = None;
+    fc::invalidate();
+
+    let face = app_lib::dto::library::FaceKeyDto { hash_hex: row.hash_hex.clone(), face_index: row.face_index };
+    let views = [
+        FaceQueryDto { source_ids: vec![sources::list_sources(st).unwrap().iter().find(|s| s.path.as_deref().is_some_and(|p| p.ends_with("Local"))).unwrap().id], ..Default::default() },
+        FaceQueryDto { face_keys: Some(vec![face]), ..Default::default() },
+        FaceQueryDto::default(),
+    ];
+    for v in views {
+        let r = fc::query_families(st, &FamilyQueryDto { measured: Some(v.clone()), ..Default::default() }).unwrap();
+        assert!(r.items.iter().any(|c| c.family.contains("Roboto") && !c.measured), "{v:?}");
+        assert_eq!(r.excluded_unmeasured, 0, "{v:?}");
+    }
+    // bộ lọc ĐO: loại họ chưa đo và đếm
+    let m = FaceQueryDto { weight_class: Some([100, 900]), ..Default::default() };
+    let r = fc::query_families(st, &FamilyQueryDto { measured: Some(m), ..Default::default() }).unwrap();
+    assert!(!r.items.iter().any(|c| c.family.contains("Roboto")));
+    assert!(r.excluded_unmeasured >= 1);
 }

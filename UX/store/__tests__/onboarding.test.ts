@@ -4,7 +4,7 @@ import { STEPS, estimateAnalysisMinutes, isFirstRun, needsOnboarding, nextStep, 
 
 const base: OnboardingDto = {
   step: null, hasSources: false, legacy: { found: false, preview: null, imported: null, resolved: null, error: null }, licenseNoticeAck: false,
-  embedEnabled: false, modelState: 'missing', activationSupported: true, activationOnboarded: false, keepActiveOnExit: false, fontManagers: [],
+  embedEnabled: false, modelState: 'missing', activationSupported: true, activationOnboarded: false, keepActiveOnExit: false, fontManagers: [], aiStepSeen: true,
 };
 const s = (o: Partial<OnboardingDto>): OnboardingDto => ({ ...base, ...o });
 const legacy = { found: true, preview: { fonts: 10, sources: 2, collections: 1, favorites: 3, tags: 2 }, imported: null, resolved: null, error: null };
@@ -39,8 +39,8 @@ describe('who sees onboarding', () => {
 });
 
 describe('step order', () => {
-  it('has the 7 steps then the end screen', () => {
-    expect(STEPS).toEqual(['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'end']);
+  it('has the 8 steps then the end screen', () => {
+    expect(STEPS).toEqual(['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8', 'end']);
   });
   it('O2 only when legacy data was found and is not yet imported/resolved', () => {
     expect(visibleSteps(base)).not.toContain('o2');
@@ -51,7 +51,7 @@ describe('step order', () => {
     const imported = { ...legacy, imported: { fonts: 1240, sources: 2, collections: 3, recoveredCollections: 0, badTags: 0, skippedSources: 0 } };
     const v = visibleSteps(s({ legacy: imported, hasSources: true }));
     expect(v).toContain('o3');
-    expect(v).toEqual(expect.arrayContaining(['o4', 'o5', 'o6', 'o7', 'end']));
+    expect(v).toEqual(expect.arrayContaining(['o4', 'o5', 'o6', 'o7', 'o8', 'end']));
     expect(nextStep('o1', s({ legacy: imported, hasSources: true }))).toBe('o3');
     expect(visibleSteps(s({ hasSources: true }))).toContain('o3'); // có nguồn nhưng không từ import: vẫn cho thêm
   });
@@ -69,8 +69,8 @@ describe('step order', () => {
     expect(prevStep('o1', base)).toBeNull();
     expect(nextStep('end', base)).toBeNull();
   });
-  it('the dots count only the visible steps (up to 7)', () => {
-    expect(visibleSteps(s({ legacy, hasSources: true }))).toHaveLength(8); // + màn kết thúc
+  it('the dots count only the visible steps (up to 8)', () => {
+    expect(visibleSteps(s({ legacy, hasSources: true }))).toHaveLength(9); // + màn kết thúc
   });
 });
 
@@ -80,5 +80,30 @@ describe('estimateAnalysisMinutes', () => {
     expect(estimateAnalysisMinutes(100)).toBe(1);
     expect(estimateAnalysisMinutes(0)).toBe(0);
     expect(estimateAnalysisMinutes(40_000)).toBe(19);
+  });
+});
+
+describe('step "Connect AI" (o8)', () => {
+  it('fresh install: part of the full flow, right after o7', () => {
+    expect(visibleSteps(s({ aiStepSeen: false }))).toEqual(['o1', 'o3', 'o5', 'o6', 'o7', 'o8', 'end']);
+    expect(nextStep('o7', s({ aiStepSeen: false }))).toBe('o8');
+    expect(startStep(s({ aiStepSeen: false }))).toBe('o1');
+  });
+  it('upgrade from <=0.7 (finished or skipped): o8 alone', () => {
+    for (const u of [s({ step: 'done', aiStepSeen: false }), s({ licenseNoticeAck: true, aiStepSeen: false, legacy })]) {
+      expect(needsOnboarding(u)).toBe(true);
+      expect(visibleSteps(u)).toEqual(['o8']);
+      expect(startStep(u)).toBe('o8');
+      expect(nextStep('o8', u)).toBeNull();
+      expect(prevStep('o8', u)).toBeNull();
+    }
+  });
+  it('already saw it: does not come back', () => {
+    expect(needsOnboarding(s({ step: 'done', licenseNoticeAck: true }))).toBe(false);
+    expect(needsOnboarding(s({ licenseNoticeAck: true }))).toBe(false);
+  });
+  it('an unfinished older run resumes the full flow', () => {
+    expect(startStep(s({ step: 'o5', aiStepSeen: false }))).toBe('o5');
+    expect(visibleSteps(s({ step: 'o5', aiStepSeen: false }))).toContain('o1');
   });
 });

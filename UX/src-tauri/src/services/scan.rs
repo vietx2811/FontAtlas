@@ -323,6 +323,8 @@ fn worker(state: Arc<AppState>, inner: Arc<Inner>) {
         let Some((id, trigger)) = next else {
             // hết việc: báo Idle và chạy các móc; `running` giữ true tới khi móc xong để `wait_idle` chờ đủ.
             // Đang tắt app thì bỏ móc (không mở worker embed hay đăng ký lại font sau `on_exit`).
+            // Font mới còn trên cloud: tính TRƯỚC sự kiện Idle để giao diện nạp lại nguồn là thấy ngay "cần đồng ý tải".
+            let cloud = if inner.shutdown.load(Ordering::SeqCst) { Vec::new() } else { crate::services::cloud_download::plan_auto(&state).unwrap_or_default() };
             state.hubs.scan.emit(ScanEvent::Idle);
             // việc quét còn sót trong khay (bị `forget`/tắt app lấy mất khỏi hàng) không được kẹt lại
             // (dưới khoá hàng: `enqueue` đăng ký việc cũng dưới khoá này nên không có việc "ma" lọt giữa hai bước)
@@ -334,6 +336,7 @@ fn worker(state: Arc<AppState>, inner: Arc<Inner>) {
             }
             if !inner.shutdown.load(Ordering::SeqCst) {
                 after_idle(&state, inner.dirty.swap(false, Ordering::SeqCst));
+                crate::services::cloud_download::start_auto(&state, cloud);
             }
             let mut q = lock(&inner.q);
             if q.queue.is_empty() || inner.shutdown.load(Ordering::SeqCst) {

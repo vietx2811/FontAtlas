@@ -130,8 +130,8 @@ describe('deriveModelUi — one case per UX 03 §3.1 state', () => {
     expect(u.code).toBe('E8');
     expect(u.text).toBe('Phân tích hình ảnh 412/3.800 · ~2 phút');
     expect(u.actions.map(a => a.id)).toEqual(['pause']);
-    expect(u.detail).toBe('Đang dùng: Metal (GPU)');
-    expect(ui(model(), embed({ running: true, pending: 10, done: 1, device: 'cpu' })).detail).toBe('Đang dùng: CPU');
+    expect(u.meta).toBe('Metal · GPU');
+    expect(ui(model(), embed({ running: true, pending: 10, done: 1, device: 'cpu' })).meta).toBe('CPU');
   });
   it('E9 paused analysis: [Tiếp tục]', () => {
     const u = ui(model(), embed({ running: true, paused: true, done: 412, pending: 3388 }));

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # QA luồng chính trên app native thật (bản DEBUG, dữ liệu tạm; không bao giờ chạm thư viện thật).
-# bash UX/src-tauri/tests/qa/run.sh   (cần đã chạy: cd UX && cargo tauri build --debug --bundles app)
+# bash UX/src-tauri/tests/qa/run.sh   (cần đã chạy: cd UX && cargo tauri build --debug --bundles app --config src-tauri/tauri.dev.conf.json)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 UX="$(cd "$HERE/../../.." && pwd)"
 APP="$UX/src-tauri/target/debug/bundle/macos/Font Atlas.app/Contents/MacOS/app"
 # FONTATLAS_QA_PREP_ONLY=1: chỉ chạy phần chuẩn bị (khoá, quét, chép + đổi tên fixture, preflight) rồi dừng, không mở app; dùng cho tools/ci/test_qa_prep.sh.
-test -x "$APP" || [ "${FONTATLAS_QA_PREP_ONLY:-}" = 1 ] || { echo "thiếu bản debug: cd UX && cargo tauri build --debug --bundles app"; exit 1; }
+test -x "$APP" || [ "${FONTATLAS_QA_PREP_ONLY:-}" = 1 ] || { echo "thiếu bản debug: cd UX && cargo tauri build --debug --bundles app --config src-tauri/tauri.dev.conf.json"; exit 1; }
+# Không bao giờ chạy QA bằng bundle mang identifier của bản cài (sẽ ghi vào LocalStorage/Logs của bản cài).
+[ "${FONTATLAS_QA_PREP_ONLY:-}" = 1 ] || bash "$UX/../tools/ci/assert_dev_bundle.sh" "${APP%/Contents/MacOS/app}"
 # QA phải chạy qua CI cục bộ (khoá + hàng đợi) và đúng bundle của SHA đang checkout: bundle nằm ở target/ DÙNG CHUNG nên run khác có thể đã ghi đè nó.
 # Chạy lại riêng: bash tools/ci/local_ci.sh <ref> --qa-only. Bỏ qua kiểm (chỉ khi tự biết mình đang làm gì): FONTATLAS_QA_NO_GUARD=1.
 if [ "${FONTATLAS_QA_NO_GUARD:-}" != 1 ]; then
@@ -92,7 +94,10 @@ fi
 if command -v node >/dev/null; then node --check "$QA/qa.js" || { echo "qa.js lỗi cú pháp"; exit 1; }; fi
 FONTATLAS_DATA_DIR="$QA/data" FONTATLAS_QA_SCRIPT="$QA/qa.js" "$APP" > "$QA/app.log" 2>&1 &
 PID=$!
-trap 'kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; sweep_qa_fonts; release_lock' EXIT   # chỉ PID của chính mình
+# Cầu nối cho bước QA "AI bật/tắt font": client thử gửi lệnh tới mcp.sock của app QA (dữ liệu tạm), xem ai_watch.py. Dừng khi app thoát.
+python3 -I "$HERE/ai_watch.py" "$QA/data" "$QA" "$PID" "$APP" > "$QA/ai_watch.log" 2>&1 &
+WATCH=$!
+trap 'kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; kill "$WATCH" 2>/dev/null || true; sweep_qa_fonts; release_lock' EXIT   # chỉ PID của chính mình
 q() { sqlite3 "file:$QA/data/user.db?mode=ro" "$1" 2>/dev/null || true; }
 # Tối đa 15 phút (máy bận chạy chậm hơn); kiểm mỗi 2 giây để dừng ngay khi script báo xong.
 for _ in $(seq 1 450); do

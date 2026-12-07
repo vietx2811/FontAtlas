@@ -21,6 +21,7 @@ pub fn require_fit(keep: usize) -> Result<usize, PreviewError> {
 }
 
 use read_fonts::FontRef;
+use unicode_normalization::UnicodeNormalization;
 use skrifa::{
     MetadataProvider,
     instance::{LocationRef, Size},
@@ -28,6 +29,42 @@ use skrifa::{
 };
 
 use crate::{CMAP_SAMPLE_CHARS, TextSource, canvas_size, check_px, normalize_text, pick_text};
+
+/// Font dự phòng để vẽ XÁM ký tự mà face không có: Inter (OFL, đã đóng gói cho UI) — latin, vietnamese, latin-ext.
+mod fallback {
+    use std::sync::OnceLock;
+
+    use fontatlas_core::FontFile;
+    use read_fonts::FontRef;
+    use skrifa::{GlyphId, MetadataProvider};
+
+    const FILES: [&[u8]; 3] = [
+        include_bytes!("../../../../public/fonts/inter-latin-wght-normal.woff2"),
+        include_bytes!("../../../../public/fonts/inter-vietnamese-wght-normal.woff2"),
+        include_bytes!("../../../../public/fonts/inter-latin-ext-wght-normal.woff2"),
+    ];
+
+    fn fonts() -> &'static [FontFile] {
+        static CELL: OnceLock<Vec<FontFile>> = OnceLock::new();
+        CELL.get_or_init(|| FILES.iter().filter_map(|b| FontFile::from_bytes(b.to_vec()).ok()).collect())
+    }
+
+    /// Font dự phòng đầu tiên có glyph cho `ch`.
+    pub(super) fn find(ch: char) -> Option<(FontRef<'static>, GlyphId)> {
+        fonts().iter().find_map(|f| {
+            let font = FontRef::new(f.data()).ok()?;
+            let gid = font.charmap().map(ch).filter(|g| g.to_u32() != 0)?;
+            Some((font, gid))
+        })
+    }
+
+    pub(super) fn covers(ch: char) -> bool {
+        find(ch).is_some()
+    }
+}
+
+/// Độ đậm (alpha 0–255) của ký tự dự phòng trong mask: FE tô một màu nên chữ thiếu hiện xám ở cả nền sáng lẫn tối.
+pub const MISSING_ALPHA: u8 = 72;
 
 /// Ảnh preview đã mã hoá.
 #[derive(Debug, Clone)]
@@ -101,78 +138,198 @@ pub fn cmap_sample(font: &FontRef<'_>) -> String {
 pub fn render_face(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> Result<Rendered, PreviewError> {
     check_px(px)?;
     let (w, h) = canvas_size(px);
-    let hpad = px as f32 / 8.0;
-    let vpad = (h as f32 / 28.0).max(2.0);
     let font = face.font();
-    let size = Size::new(px as f32);
-    let loc = LocationRef::default();
     let cmap = font.charmap();
-    let (text, source) = pick_text(&normalize_text(text), |c| cmap.map(c).is_some(), || cmap_sample(font));
+    let requested = normalize_text(text);
+    let has = |c: char| cmap.map(c).filter(|g| g.to_u32() != 0).is_some();
+    // Chữ thiếu ít (≤ nửa số ký tự) mà font dự phòng vẽ được → giữ nguyên chữ yêu cầu, ký tự thiếu vẽ xám.
+    let (total, missing): (usize, Vec<char>) = {
+        let letters: Vec<char> = requested.chars().filter(|c| !c.is_whitespace()).collect();
+        (letters.len(), letters.into_iter().filter(|&c| !has(c)).collect())
+    };
+    let partial = !missing.is_empty() && missing.len() * 2 <= total && missing.iter().all(|&c| fallback::covers(c));
+    let (text, source) = if partial { (requested, TextSource::Requested) } else { pick_text(&requested, has, || cmap_sample(font)) };
     if source == TextSource::Nothing {
         return Err(PreviewError::NoOutlines);
     }
-
-    // Dàn chữ: mỗi glyph một khoảng trong `segs` để cắt theo số glyph giữ lại.
-    let outlines = font.outline_glyphs();
-    let gm = font.glyph_metrics(size, loc);
-    let mut rec = Recorder { dx: 0.0, segs: Vec::new(), top: f32::MIN, bottom: f32::MAX };
-    let mut ends = Vec::new(); // vị trí kết thúc segs của từng glyph
-    let mut right_edges = Vec::new();
-    for ch in text.chars() {
-        let Some(gid) = cmap.map(ch) else { continue };
-        if let Some(g) = outlines.get(gid) {
-            // Glyph lỗi outline thì bỏ phần vẽ, vẫn giữ advance.
-            let _ = g.draw(DrawSettings::unhinted(size, loc), &mut rec);
-        }
-        let adv = gm.advance_width(gid).unwrap_or(px as f32 * 0.5);
-        rec.dx += adv;
-        ends.push(rec.segs.len());
-        right_edges.push(rec.dx);
-    }
-    if rec.segs.is_empty() {
-        return Err(PreviewError::NoOutlines);
-    }
-
-    let m = font.metrics(size, loc);
-    let (k, base) = fit(m.ascent, m.descent, rec.top, rec.bottom, h, vpad);
-    let keep = require_fit(truncate_at(&right_edges, k, w, hpad))?;
-    let truncated = keep < right_edges.len();
-    let end = ends[keep - 1];
-
-    let tf = |x: f32, y: f32| (hpad + x * k, base - y * k);
-    let mut pb = tiny_skia::PathBuilder::new();
-    for s in &rec.segs[..end] {
-        match *s {
-            Seg::Move(x, y) => { let (x, y) = tf(x, y); pb.move_to(x, y) }
-            Seg::Line(x, y) => { let (x, y) = tf(x, y); pb.line_to(x, y) }
-            Seg::Quad(a, b, x, y) => {
-                let ((a, b), (x, y)) = (tf(a, b), tf(x, y));
-                pb.quad_to(a, b, x, y)
-            }
-            Seg::Cubic(a, b, c, d, x, y) => {
-                let ((a, b), (c, d), (x, y)) = (tf(a, b), tf(c, d), tf(x, y));
-                pb.cubic_to(a, b, c, d, x, y)
-            }
-            Seg::Close => pb.close(),
-        }
-    }
-    let mut pm = tiny_skia::Pixmap::new(w, h).ok_or_else(|| PreviewError::Encode("pixmap".into()))?;
-    if let Some(path) = pb.finish() {
-        let mut paint = tiny_skia::Paint::default();
-        paint.set_color_rgba8(0, 0, 0, 255);
-        paint.anti_alias = true;
-        pm.fill_path(&path, &paint, tiny_skia::FillRule::Winding, tiny_skia::Transform::identity(), None);
-    }
+    let (pm, text, truncated) = draw(font, text, px, w, h, true)?;
     // GrayscaleAlpha: gray = 0, alpha = độ phủ → FE tô màu bằng mask-image.
     let ga: Vec<u8> = pm.data().chunks_exact(4).flat_map(|p| [0u8, p[3]]).collect();
+    let png = encode(&ga, w, h, png::ColorType::GrayscaleAlpha)?;
+    Ok(Rendered { png, width: w, height: h, source, text, truncated })
+}
+
+/// Ảnh mẫu cho người/AI xem trực tiếp: đen trên trắng, đúng chữ được yêu cầu (thiếu ký tự thì lỗi, không thay chữ).
+pub fn render_specimen(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> Result<Rendered, PreviewError> {
+    if !(16..=128).contains(&px) {
+        return Err(PreviewError::BadSize(px));
+    }
+    let (w, h) = ((13 * px).min(1600), canvas_size(px).1);
+    let font = face.font();
+    let cmap = font.charmap();
+    // ký tự định dạng / bộ chọn biến thể mà font không có trong cmap: bỏ, không tính là thiếu chữ
+    let text: String = text.nfc().filter(|c| !invisible(*c) || cmap.map(*c).is_some()).collect();
+    if text.trim().is_empty() || text.chars().any(|c| !c.is_whitespace() && cmap.map(c).is_none()) {
+        return Err(PreviewError::MissingGlyphs);
+    }
+    let (pm, text, truncated) = draw(font, text, px, w, h, false)?;
+    let gray: Vec<u8> = pm.data().chunks_exact(4).map(|p| 255 - p[3]).collect();
+    let png = encode(&gray, w, h, png::ColorType::Grayscale)?;
+    Ok(Rendered { png, width: w, height: h, source: TextSource::Requested, text, truncated })
+}
+
+/// Ký tự định dạng (Cf) và bộ chọn biến thể: không có hình.
+pub(crate) fn invisible(c: char) -> bool {
+    matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}'
+        | '\u{FEFF}' | '\u{FE00}'..='\u{FE0F}' | '\u{E0000}'..='\u{E007F}' | '\u{E0100}'..='\u{E01EF}')
+}
+
+pub(crate) fn encode(data: &[u8], w: u32, h: u32, color: png::ColorType) -> Result<Vec<u8>, PreviewError> {
     let mut out = Vec::new();
     {
         let mut enc = png::Encoder::new(&mut out, w, h);
-        enc.set_color(png::ColorType::GrayscaleAlpha);
+        enc.set_color(color);
         enc.set_depth(png::BitDepth::Eight);
         enc.set_compression(png::Compression::Fast);
         let mut wr = enc.write_header().map_err(|e| PreviewError::Encode(e.to_string()))?;
-        wr.write_image_data(&ga).map_err(|e| PreviewError::Encode(e.to_string()))?;
+        wr.write_image_data(data).map_err(|e| PreviewError::Encode(e.to_string()))?;
     }
-    Ok(Rendered { png: out, width: w, height: h, source, text, truncated })
+    Ok(out)
+}
+
+/// Một dòng đã dàn (toạ độ font: baseline y = 0, y hướng lên).
+pub(crate) struct Layout {
+    rec: Recorder,
+    /// Vị trí kết thúc segs của từng glyph.
+    ends: Vec<usize>,
+    right_edges: Vec<f32>,
+    /// Số ký tự (trừ khoảng trắng) font không có.
+    pub(crate) missing: u32,
+    /// Khoảng đoạn (chỉ số trong `segs`) của glyph dự phòng (vẽ xám), không chồng nhau, theo thứ tự.
+    gray: Vec<(usize, usize)>,
+}
+
+/// cmap + advance. `gap`: ký tự thiếu chiếm advance của .notdef (để trống); không thì bỏ hẳn.
+pub(crate) fn lay_out(font: &FontRef<'_>, text: &str, px: f32, loc: LocationRef<'_>, gap: bool) -> Layout {
+    lay_out_with(font, text, px, loc, gap, false)
+}
+
+/// Như `lay_out`; `gray`: ký tự thiếu vẽ bằng font dự phòng (nếu có glyph) và ghi vào `Layout::gray`.
+fn lay_out_with(font: &FontRef<'_>, text: &str, px: f32, loc: LocationRef<'_>, gap: bool, gray: bool) -> Layout {
+    let size = Size::new(px);
+    let cmap = font.charmap();
+    let outlines = font.outline_glyphs();
+    let gm = font.glyph_metrics(size, loc);
+    let mut l = Layout { rec: Recorder { dx: 0.0, segs: Vec::new(), top: f32::MIN, bottom: f32::MAX }, ends: Vec::new(), right_edges: Vec::new(), missing: 0, gray: Vec::new() };
+    for ch in text.chars() {
+        let gid = match cmap.map(ch).filter(|g| g.to_u32() != 0) {
+            Some(g) => {
+                if let Some(o) = outlines.get(g) {
+                    // Glyph lỗi outline thì bỏ phần vẽ, vẫn giữ advance.
+                    let _ = o.draw(DrawSettings::unhinted(size, loc), &mut l.rec);
+                }
+                g
+            }
+            None => {
+                l.missing += u32::from(!ch.is_whitespace());
+                if gray && !ch.is_whitespace() {
+                    if let Some((fb, gid)) = fallback::find(ch) {
+                        let start = l.rec.segs.len();
+                        if let Some(o) = fb.outline_glyphs().get(gid) {
+                            let _ = o.draw(DrawSettings::unhinted(size, LocationRef::default()), &mut l.rec);
+                        }
+                        if l.rec.segs.len() > start {
+                            l.gray.push((start, l.rec.segs.len()));
+                        }
+                        l.rec.dx += fb.glyph_metrics(size, LocationRef::default()).advance_width(gid).unwrap_or(px * 0.5);
+                        l.ends.push(l.rec.segs.len());
+                        l.right_edges.push(l.rec.dx);
+                        continue;
+                    }
+                }
+                if !gap {
+                    continue;
+                }
+                Default::default()
+            }
+        };
+        l.rec.dx += gm.advance_width(gid).unwrap_or(px * 0.5);
+        l.ends.push(l.rec.segs.len());
+        l.right_edges.push(l.rec.dx);
+    }
+    l
+}
+
+impl Layout {
+    /// Đường vẽ của `end` đoạn đầu, đã biến đổi toạ độ; chỉ phần glyph dự phòng (`gray`) hoặc chỉ phần còn lại. `None` khi không có gì để vẽ.
+    fn path_part(&self, end: usize, gray: bool, tf: impl Fn(f32, f32) -> (f32, f32)) -> Option<tiny_skia::Path> {
+        let in_gray = |i: usize| self.gray.iter().any(|&(a, b)| (a..b).contains(&i));
+        let mut pb = tiny_skia::PathBuilder::new();
+        for (i, s) in self.rec.segs[..end].iter().enumerate() {
+            if in_gray(i) != gray {
+                continue;
+            }
+            match *s {
+                Seg::Move(x, y) => { let (x, y) = tf(x, y); pb.move_to(x, y) }
+                Seg::Line(x, y) => { let (x, y) = tf(x, y); pb.line_to(x, y) }
+                Seg::Quad(a, b, x, y) => {
+                    let ((a, b), (x, y)) = (tf(a, b), tf(x, y));
+                    pb.quad_to(a, b, x, y)
+                }
+                Seg::Cubic(a, b, c, d, x, y) => {
+                    let ((a, b), (c, d), (x, y)) = (tf(a, b), tf(c, d), tf(x, y));
+                    pb.cubic_to(a, b, c, d, x, y)
+                }
+                Seg::Close => pb.close(),
+            }
+        }
+        pb.finish()
+    }
+
+    fn path_until(&self, end: usize, tf: impl Fn(f32, f32) -> (f32, f32)) -> Option<tiny_skia::Path> {
+        self.path_part(end, false, tf)
+    }
+
+    /// Cả dòng, toạ độ ảnh (lật y, baseline y = 0).
+    pub(crate) fn path(&self) -> Option<tiny_skia::Path> {
+        self.path_until(self.rec.segs.len(), |x, y| (x, -y))
+    }
+}
+
+/// Tô đen đường vẽ lên pixmap trong suốt mới.
+pub(crate) fn fill(path: Option<&tiny_skia::Path>, w: u32, h: u32, transform: tiny_skia::Transform) -> Result<tiny_skia::Pixmap, PreviewError> {
+    let mut pm = tiny_skia::Pixmap::new(w, h).ok_or_else(|| PreviewError::Encode("pixmap".into()))?;
+    if let Some(path) = path {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color_rgba8(0, 0, 0, 255);
+        paint.anti_alias = true;
+        pm.fill_path(path, &paint, tiny_skia::FillRule::Winding, transform, None);
+    }
+    Ok(pm)
+}
+
+fn draw(font: &FontRef<'_>, text: String, px: u32, w: u32, h: u32, gray: bool) -> Result<(tiny_skia::Pixmap, String, bool), PreviewError> {
+    let hpad = px as f32 / 8.0;
+    let vpad = (h as f32 / 28.0).max(2.0);
+    let loc = LocationRef::default();
+    let l = lay_out_with(font, &text, px as f32, loc, false, gray);
+    if l.rec.segs.is_empty() {
+        return Err(PreviewError::NoOutlines);
+    }
+
+    let m = font.metrics(Size::new(px as f32), loc);
+    let (k, base) = fit(m.ascent, m.descent, l.rec.top, l.rec.bottom, h, vpad);
+    let keep = require_fit(truncate_at(&l.right_edges, k, w, hpad))?;
+    let truncated = keep < l.right_edges.len();
+
+    let tf = |x: f32, y: f32| (hpad + x * k, base - y * k);
+    let end = l.ends[keep - 1];
+    let mut pm = fill(l.path_until(end, tf).as_ref(), w, h, tiny_skia::Transform::identity())?;
+    if let Some(path) = l.path_part(end, true, tf) {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color_rgba8(0, 0, 0, MISSING_ALPHA);
+        paint.anti_alias = true;
+        pm.fill_path(&path, &paint, tiny_skia::FillRule::Winding, tiny_skia::Transform::identity(), None);
+    }
+    Ok((pm, text, truncated))
 }

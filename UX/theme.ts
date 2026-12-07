@@ -27,3 +27,18 @@ export function syncNativeTheme(mode: ThemeMode): void {
     .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(mode === 'system' ? null : mode))
     .catch(() => { /* không đổi được thì CSS vẫn đúng, chỉ lớp kính lệch */ });
 }
+
+/** Đảo sáng/tối theo giao diện ĐANG hiện (không theo state riêng của một nút nào). Trả true nếu sau đó là tối. */
+export function toggleDark(): boolean {
+  const now = document.documentElement.dataset.theme;
+  const dark = now ? now === 'dark' : !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  applyTheme(dark ? 'light' : 'dark');
+  return !dark;
+}
+
+/** Tên cửa sổ (Mission Control, menu Window). Chữ không vẽ lên thanh tiêu đề vì cấu hình `hiddenTitle`. */
+export function setWindowTitle(title: string): void {
+  document.title = title || 'FontAtlas';
+  if (!('__TAURI_INTERNALS__' in window)) return;
+  void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setTitle(title)).catch(() => { /* chỉ là tên cửa sổ */ });
+}

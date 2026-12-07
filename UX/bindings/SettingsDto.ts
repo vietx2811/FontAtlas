@@ -14,6 +14,10 @@ cloudPreviewDownload: boolean,
  */
 cloudWatch: boolean, 
 /**
+ * Tự tải font mới còn trên cloud sau khi quét (mặc định bật).
+ */
+cloudAutoDownload: boolean, 
+/**
  * AI app trên máy được đọc thư viện qua `app --mcp` (mặc định bật).
  */
 aiMcpRead: boolean, 
@@ -25,6 +29,22 @@ aiMcpCases: boolean,
  * Chỉ cho thấy font giấy phép mở (OFL/Apache) (mặc định tắt).
  */
 aiMcpOpenOnly: boolean, 
+/**
+ * AI được bật/tắt font qua MCP (mặc định BẬT; khoá `ai_mcp_activate`).
+ */
+aiMcpActivate: boolean, 
+/**
+ * AI được nhận đường dẫn font (mặc định TẮT; chỉ người dùng bật, có cảnh báo giấy phép một lần ở giao diện).
+ */
+aiMcpPaths: boolean, 
+/**
+ * AI được nhận file font (mặc định TẮT; như trên).
+ */
+aiMcpFiles: boolean, 
+/**
+ * AI được xem ảnh mẫu chữ (mặc định BẬT; khoá `ai_mcp_previews`).
+ */
+aiMcpPreviews: boolean, 
 /**
  * "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
  */

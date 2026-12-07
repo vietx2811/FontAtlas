@@ -24,7 +24,7 @@ const ALLOWED = new Set<string>([
   'components/detail/tabs/SpecimenTab.tsx::Hà Nội mùa thu, cây cơm nguội vàng, cây bàng lá đỏ, nằm kề bên nhau, phố xưa nhà cổ, mái ngói thâm nâu.',
   'components/detail/tabs/SpecimenTab.tsx::Đẹp như Hà Nội', 'i18n/sample.ts::Chữ Việt đẹp — Ấn tượng', 'i18n/sample.ts::Typeface · Chữ Việt', 'i18n/sample.ts::Phở bò Hà Nội',
   'components/main/Library.tsx::Ặa', 'features/library-grid/types.ts::Hamburgefonts Ăn phở',
-  'components/main/SampleComposer.tsx::Ặẫ', 'components/main/SampleComposer.tsx::Ặẫỡự',
+  'i18n/sample.ts::Do bạch kim rất quý nên sẽ để lắp vô xương', 'i18n/sample.ts::Typography gives language a visible form. Chữ rõ ràng giúp người đọc đi xa hơn.', 'i18n/sample.ts::0123456789 & @ # % € ₫ ! ?',
   'components/settings/Settings.tsx::Phở bò Hà Nội', 'components/settings/Settings.tsx::ẮẰẲẴẶ ẤẦẨẪẬ ƠỚỜỞỠỢ ƯỨỪỬỮỰ', 'components/settings/Settings.tsx::Cà phê sữa đá 35.000đ', 'components/settings/Settings.tsx::Hà Nội mùa thu, cây cơm nguội vàng',
   'components/detail/tabs/ViTab.tsx::àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ', 'components/detail/tabs/ViTab.tsx::Ắ Ằ Ẳ Ẵ Ặ', 'components/detail/tabs/ViTab.tsx::ấ ầ ẩ ẫ ậ', 'components/detail/tabs/ViTab.tsx::Ơ ơ Ư ư Đ đ',
   'components/detail/DetailPanel.tsx::Ặ', 'components/main/TopBar.tsx::Ặ vi', 'features/library-grid/LangBadge.tsx::vie',

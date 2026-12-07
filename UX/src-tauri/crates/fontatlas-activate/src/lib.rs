@@ -3,6 +3,7 @@
 //! - [`ActivationEngine`]: lớp nói chuyện với hệ điều hành (CoreText trên macOS; Windows là stub).
 //! - [`FakeEngine`]: bản trong bộ nhớ, mô phỏng ngữ nghĩa CoreText đo ở `docs/team/spikes/04_activation.md`.
 mod adobe;
+mod adobe_manifest;
 mod app_sets;
 mod deactivate;
 mod engine;
@@ -15,6 +16,7 @@ mod online;
 mod relocate;
 mod service;
 mod types;
+mod watch;
 mod windows;
 
 pub use engine::{ActivationEngine, RegisteredFont, Scope};
@@ -26,6 +28,7 @@ pub use adobe::{find_on_adobe_url, list_adobe_fonts, is_adobe_managed, MANAGED_B
 pub use online::{
     activate_fetched, resolve_missing, LocalIndex, MissingFont, OnlineError, OnlineFace, OnlineFamily, OnlineResolution, OnlineSource, ResolveOptions,
 };
+pub use adobe_manifest::{adobe_key, adobe_manifest_path, read_adobe_apps_only, AdobeAppsOnlyStyle};
 pub use app_sets::{AppSetEvent, AppSetEventKind, AppSetTracker, DEFAULT_GRACE};
 pub use relocate::PENDING_KEY as RELOCATE_PENDING_KEY;
 pub use reconcile::{AutoDeactivated, ReconcileMode, OrphanReport, ReconcileReport};
@@ -34,6 +37,7 @@ pub use types::{
     ActivationError, ActivationReport, ActivationStateDto, Conflict, ConfirmedConflict, ConflictPolicy, DeactivatePolicy, ENGINE_VERSION, EngineError, FileOutcome, FileResult,
     Owner, Progress, ReplaceTier, ReplacedFont, RestoreOutcome, SETTING_ACTIVATION_KEEP, SETTING_ACTIVATION_ONBOARDED,
 };
+pub use watch::watch_registered_fonts;
 pub use windows::WindowsGdiEngine;
 
 /// Engine của nền tảng đang chạy: macOS → CoreText; nơi khác → stub Windows (`Unsupported`).

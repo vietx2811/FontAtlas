@@ -18,7 +18,7 @@ const settle = async (ms = 260) => { await act(async () => { await new Promise(r
 const input = () => screen.getByLabelText('Tìm font');
 
 describe('review fixes', () => {
-  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); useFilterBar.setState({ chips: [], open: null, menuOpen: false }); });
+  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); useFilterBar.setState({ chips: [], open: null, group: null, pins: [] }); });
 
   const bar = () => render(<><SearchField /><FilterBar api={createMockApi()} count={1} /></>);
   const chips = () => [...document.querySelectorAll<HTMLButtonElement>('.fa-fb-main')];

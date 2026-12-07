@@ -139,3 +139,14 @@ button.danger { color: var(--warn); }
 .fa-bk-kind { display: inline-flex; color: var(--muted); cursor: help; border-radius: 6px; }
 .fa-bk-when { font-variant-numeric: tabular-nums; }
 .fa-bk-size { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* AI bật/tắt font: công tắc + nhật ký */
+.fa-ai-act .fa-ai-log { margin-top: 12px; display: grid; gap: 8px; }
+.fa-ai-act .fa-set-bar { align-items: center; gap: 8px; }
+.fa-ai-logtable { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.fa-ai-logtable th { text-align: left; font-weight: 500; color: var(--muted); padding: 4px 8px 4px 0; border-bottom: 1px solid var(--border); }
+.fa-ai-logtable td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.fa-ai-logtable tr[data-undone] td { opacity: .55; }
+.fa-ai-sf-limits { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.fa-ai-sf-limits summary { cursor: pointer; }
+.fa-ai-sf-limits ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }

@@ -437,7 +437,64 @@ pub(crate) const LIBRARY_V6: &str = r#"
 ALTER TABLE files ADD COLUMN font_revision REAL;
 "#;
 
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6];
+/// Library v7 (anatomy2): số đo giải phẫu dạng dài, một dòng/đặc trưng; dựng lại được từ file nên không đụng user.db.
+pub(crate) const LIBRARY_V7: &str = r#"
+CREATE TABLE face_traits (
+  hash           BLOB    NOT NULL CHECK (length(hash) = 32),
+  face_index     INTEGER NOT NULL,
+  traits_version TEXT    NOT NULL,
+  trait_id       TEXT    NOT NULL,
+  code           TEXT,
+  num            REAL,
+  quality        TEXT    NOT NULL CHECK (quality IN ('measured','estimated','failed')),
+  reason         TEXT,
+  PRIMARY KEY (hash, face_index, traits_version, trait_id)
+) WITHOUT ROWID;
+CREATE INDEX face_traits_code ON face_traits(trait_id, code);
+"#;
+
+
+/// Library v8 (0.8.0, bộ lọc nhóm kiểu RightFont): thẻ OpenType GSUB/GPOS của từng face (`face_features`) và cờ font màu
+/// (`faces.has_color` = có COLR/SVG/sbix/CBDT). Dựng lại được từ `analyses.metadata_json` nên backfill ngay bằng SQL (không cần
+/// phân tích lại file); quét/phân tích mới ghi cùng lúc với `faces` (xem `ingest::write_report`).
+pub(crate) const LIBRARY_V8: &str = r#"
+CREATE TABLE face_features (
+  face_id INTEGER NOT NULL REFERENCES faces ON DELETE CASCADE,
+  tag     TEXT    NOT NULL,
+  PRIMARY KEY (face_id, tag)
+) WITHOUT ROWID;
+CREATE INDEX face_features_tag ON face_features(tag, face_id);
+ALTER TABLE faces ADD COLUMN has_color INTEGER NOT NULL DEFAULT 0;
+CREATE TEMP TABLE latest_meta8 AS
+  SELECT hash, face_index, mj FROM (
+    SELECT hash, face_index, CASE WHEN json_valid(metadata_json) THEN metadata_json END AS mj,
+           row_number() OVER (PARTITION BY hash, face_index ORDER BY analyzed_at DESC, rowid DESC) AS rn
+    FROM analyses)
+  WHERE rn = 1 AND mj IS NOT NULL;
+INSERT OR IGNORE INTO face_features(face_id, tag)
+  SELECT f.face_id, j.value
+  FROM faces f
+  JOIN files fi ON fi.file_id = f.file_id
+  JOIN latest_meta8 l ON l.hash = fi.hash AND l.face_index = f.face_index
+  JOIN json_each(l.mj, '$.gsub_features') j
+  WHERE j.type = 'text';
+INSERT OR IGNORE INTO face_features(face_id, tag)
+  SELECT f.face_id, j.value
+  FROM faces f
+  JOIN files fi ON fi.file_id = f.file_id
+  JOIN latest_meta8 l ON l.hash = fi.hash AND l.face_index = f.face_index
+  JOIN json_each(l.mj, '$.gpos_features') j
+  WHERE j.type = 'text';
+UPDATE faces SET has_color = 1 WHERE face_id IN (
+  SELECT f.face_id
+  FROM faces f
+  JOIN files fi ON fi.file_id = f.file_id
+  JOIN latest_meta8 l ON l.hash = fi.hash AND l.face_index = f.face_index
+  WHERE json_array_length(l.mj, '$.color_tables') > 0);
+DROP TABLE latest_meta8;
+"#;
+
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8];
 /// Chỉ cho test: library.db ở v4 (trước năm phát hành/ngày tạo file).
 #[doc(hidden)]
 pub fn create_library_v4_for_test(c: &Connection) {
@@ -812,7 +869,91 @@ CREATE TABLE library_queue (
 CREATE INDEX library_queue_state ON library_queue(state, created_at);
 "#;
 
-pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE];
+/// Yêu thích/tag theo HỌ (thẻ family dùng chung Library + Online Sources): họ chưa tải không có face để gán.
+/// `family_key` đã chuẩn hoá (chữ thường, trim); face của họ thừa hưởng khi được tải. Số phiên bản do vị trí trong `USER_MIGRATIONS` quyết định.
+pub(crate) const USER_FAMILY_MARKS: &str = r#"
+CREATE TABLE family_favorites (
+  source     TEXT NOT NULL,
+  family_key TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (source, family_key)
+) WITHOUT ROWID;
+CREATE TABLE family_tags (
+  tag_id     INTEGER NOT NULL REFERENCES tags ON DELETE CASCADE,
+  source     TEXT NOT NULL,
+  family_key TEXT NOT NULL,
+  added_at   INTEGER NOT NULL,
+  PRIMARY KEY (tag_id, source, family_key)
+) WITHOUT ROWID;
+CREATE INDEX family_tags_family ON family_tags(source, family_key);
+"#;
+
+/// Nhật ký lệnh ghi từ AI (bật/tắt font qua MCP), giữ 30 ngày. Chỉ số lượng + khoá face để Hoàn tác; không tên font, không đường dẫn.
+pub(crate) const USER_AI_LOG: &str = r#"
+CREATE TABLE ai_log (
+  id        INTEGER PRIMARY KEY,
+  ts        INTEGER NOT NULL,
+  app       TEXT NOT NULL,
+  action    TEXT NOT NULL CHECK (action IN ('activate','deactivate')),
+  requested INTEGER NOT NULL,
+  done      INTEGER NOT NULL,
+  skipped   INTEGER NOT NULL,
+  failed    INTEGER NOT NULL,
+  undo      TEXT NOT NULL DEFAULT '[]',
+  undone_at INTEGER,
+  codes     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX ai_log_ts ON ai_log(ts);
+"#;
+
+/// Nhật ký mỗi lần AI nhận đường dẫn hoặc file font (MCP v2 §0.2), giữ 30 ngày. Không tên font, không đường dẫn: chỉ loại, cỡ, giấy phép.
+pub(crate) const USER_AI_SHARE_LOG: &str = r#"
+CREATE TABLE ai_share_log (
+  id            INTEGER PRIMARY KEY,
+  ts            INTEGER NOT NULL,
+  app           TEXT NOT NULL,
+  kind          TEXT NOT NULL CHECK (kind IN ('path','file')),
+  bytes         INTEGER NOT NULL DEFAULT 0,
+  license_class TEXT
+);
+CREATE INDEX ai_share_log_ts ON ai_share_log(ts);
+"#;
+
+/// Pairing v2: id template của Combo (opaque, giao diện đặt) và chữ mẫu đã sửa theo Pairing (JSON {vai: văn bản}).
+/// Dữ liệu cũ: template NULL, samples '{}'.
+pub(crate) const USER_PAIRING_V2: &str = r#"
+ALTER TABLE combos ADD COLUMN template TEXT;
+ALTER TABLE cases ADD COLUMN samples TEXT NOT NULL DEFAULT '{}';
+"#;
+
+/// Thêm loại 'specimen' (ảnh mẫu chữ gửi cho AI). SQLite không sửa được CHECK: dựng lại bảng, giữ nguyên dòng cũ.
+pub(crate) const USER_AI_SHARE_SPECIMEN: &str = r#"
+CREATE TABLE ai_share_log_new (
+  id            INTEGER PRIMARY KEY,
+  ts            INTEGER NOT NULL,
+  app           TEXT NOT NULL,
+  kind          TEXT NOT NULL CHECK (kind IN ('path','file','specimen')),
+  bytes         INTEGER NOT NULL DEFAULT 0,
+  license_class TEXT
+);
+INSERT INTO ai_share_log_new SELECT id, ts, app, kind, bytes, license_class FROM ai_share_log;
+DROP TABLE ai_share_log;
+ALTER TABLE ai_share_log_new RENAME TO ai_share_log;
+CREATE INDEX ai_share_log_ts ON ai_share_log(ts);
+"#;
+
+pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS, USER_AI_LOG, USER_AI_SHARE_LOG, USER_PAIRING_V2, USER_AI_SHARE_SPECIMEN];
+
+/// Chỉ cho test: user.db ngay TRƯỚC migration Pairing v2.
+#[doc(hidden)]
+pub fn create_user_pre_pairing_v2_for_test(path: &Path) {
+    let c = Connection::open(path).expect("open user pre-pairing-v2");
+    let n = USER_MIGRATIONS.iter().position(|m| *m == USER_PAIRING_V2).expect("pairing migration in list");
+    for m in &USER_MIGRATIONS[..n] {
+        c.execute_batch(m).expect("USER_Vn");
+    }
+    c.execute_batch(&format!("PRAGMA user_version = {n};")).expect("user_version");
+}
 
 /// Chỉ cho test: user.db ngay TRƯỚC migration taxonomy v2 (mọi migration đứng trước nó trong danh sách).
 #[doc(hidden)]
@@ -1017,6 +1158,57 @@ pub(crate) fn prune_backups(dir: &Path, db: &str, keep: usize) -> std::io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn features_migration_backfills_tags_and_color_from_latest_analysis() {
+        let d = tempfile::tempdir().unwrap();
+        let c = Connection::open(d.path().join("library.db")).unwrap();
+        c.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        migrate(&c, "library", &LIBRARY_MIGRATIONS[..7], None).unwrap();
+        c.execute_batch(
+            "INSERT INTO files(file_id, hash, size, container, num_faces, first_seen_at) VALUES (1, zeroblob(32), 1, 'sfnt', 1, 0);
+             INSERT INTO faces(face_id, file_id, face_index, family_name, outline_format, license_class, vi_status, family_key, search_text)
+               VALUES (1, 1, 0, 'A', 'glyf', 'ofl', 'full', 'a', 'a');
+             INSERT INTO analyses(hash, face_index, analyzer_version, source, metadata_json, vietnamese_json, anatomy_json, analyzed_at) VALUES
+               (zeroblob(32), 0, 'old', 'local', '{\"gsub_features\":[\"zzzz\"],\"gpos_features\":[],\"color_tables\":[\"COLR\"]}', '{}', '{}', 1),
+               (zeroblob(32), 0, 'new', 'local', '{\"gsub_features\":[\"liga\",\"smcp\"],\"gpos_features\":[\"kern\",\"liga\"],\"color_tables\":[]}', '{}', '{}', 2);",
+        )
+        .unwrap();
+        migrate(&c, "library", LIBRARY_MIGRATIONS, Some(d.path())).unwrap();
+        let tags: Vec<String> = c
+            .prepare("SELECT tag FROM face_features WHERE face_id = 1 ORDER BY tag")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(tags, ["kern", "liga", "smcp"], "bản mới nhất, trùng liga chỉ một");
+        let color: i64 = c.query_row("SELECT has_color FROM faces WHERE face_id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(color, 0);
+        c.execute("DELETE FROM faces WHERE face_id = 1", []).unwrap();
+        let n: i64 = c.query_row("SELECT count(*) FROM face_features", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0, "xoá face xoá luôn thẻ");
+    }
+
+    #[test]
+    fn share_specimen_migration_keeps_old_log_rows_and_kinds() {
+        let d = tempfile::tempdir().unwrap();
+        let c = Connection::open(d.path().join("user.db")).unwrap();
+        let at = USER_MIGRATIONS.iter().position(|m| *m == USER_AI_SHARE_SPECIMEN).unwrap();
+        migrate(&c, "user", &USER_MIGRATIONS[..at], None).unwrap();
+        c.execute_batch(
+            "INSERT INTO ai_share_log (id, ts, app, kind, bytes, license_class) VALUES (3, 10, 'a', 'path', 0, 'ofl'), (7, 11, 'b', 'file', 500, NULL);",
+        )
+        .unwrap();
+        assert!(c.execute("INSERT INTO ai_share_log (ts, app, kind) VALUES (1, 'x', 'specimen')", []).is_err());
+        migrate(&c, "user", USER_MIGRATIONS, Some(d.path())).unwrap();
+        let mut st = c.prepare("SELECT id, ts, app, kind, bytes, license_class FROM ai_share_log ORDER BY id").unwrap();
+        let rows: Vec<(i64, i64, String, String, i64, Option<String>)> =
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(rows, [(3, 10, "a".into(), "path".into(), 0, Some("ofl".into())), (7, 11, "b".into(), "file".into(), 500, None)]);
+        c.execute("INSERT INTO ai_share_log (ts, app, kind) VALUES (12, 'c', 'specimen')", []).unwrap();
+        assert!(c.execute("INSERT INTO ai_share_log (ts, app, kind) VALUES (13, 'c', 'other')", []).is_err());
+    }
 
     const M1: &str = "CREATE TABLE a(x); INSERT INTO a VALUES (1);";
     const M2_BAD: &str = "CREATE TABLE b(y); INSERT INTO khong_co VALUES (1);";

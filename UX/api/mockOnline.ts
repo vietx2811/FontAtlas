@@ -129,6 +129,8 @@ export function createMockOnline(o: MockOnlineOptions = {}, tasks: MockTasks = c
       const f = byName.get(family); if (n > 0 && f?.state === 'active') f.state = 'downloaded';
       return { undone: n };
     },
-    async adobeFamilies() { return o.adobe ?? [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }, { postScriptName: 'AcuminPro-Bold', style: 'Bold' }] }, { family: 'Proxima Nova', styles: [{ postScriptName: 'ProximaNova-Regular', style: 'Regular' }] }]; },
+    async adobeFamilies() { return { families: o.adobe ?? [{ family: 'Acumin Pro', availability: 'installed', appsOnlyStyles: ['Light'], styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }, { postScriptName: 'AcuminPro-Bold', style: 'Bold' }] }, { family: 'Proxima Nova', availability: 'installed', appsOnlyStyles: [], styles: [{ postScriptName: 'ProximaNova-Regular', style: 'Regular' }] }, { family: 'Sample Serif', availability: 'adobeAppsOnly', appsOnlyStyles: ['Regular', 'Italic'], styles: [] }], scanning: false }; },
+    async adobeFontsRefresh() { return this.adobeFamilies(); },
+    async adobeOpenCreativeCloud() {},
   };
 }

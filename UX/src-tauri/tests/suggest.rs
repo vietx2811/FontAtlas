@@ -281,11 +281,12 @@ fn desk_sources_fits_role_similar_pinned() {
 #[test]
 fn combos_stable_by_seed_one_per_title_family_and_respect_locks() {
     let (_d, st) = setup();
-    let req = SuggestCombosReqDto { k: 6, seed: 7, ..Default::default() };
+    let req = SuggestCombosReqDto { k: 5, seed: 7, ..Default::default() };
     let f = app_lib::services::suggest_pair::suggest_combos;
     let a = f(&st, &req).unwrap();
     assert_eq!(a, f(&st, &req).unwrap(), "cùng seed cùng kết quả");
-    assert!(a.len() <= 6);
+    assert!(a.len() <= 5);
+    assert!(a.iter().all(|c| c.score <= 100), "score 0–100");
     let mut fams = std::collections::HashSet::new();
     for c in &a {
         assert!(fams.insert(c.slots[0].row.family.clone()), "tối đa 1 gợi ý mỗi family tiêu đề");
@@ -309,7 +310,7 @@ fn six_fixture_library_gives_real_partners_and_combos() {
     let a = anchor_of(&st, "Playfair Display");
     let p = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
     assert!(p.total >= 1, "Playfair Display (serif tương phản) phải có đối tác body trong 6 font mẫu");
-    let c = app_lib::services::suggest_pair::suggest_combos(&st, &SuggestCombosReqDto { k: 6, seed: 7, ..Default::default() }).unwrap();
+    let c = app_lib::services::suggest_pair::suggest_combos(&st, &SuggestCombosReqDto { k: 5, seed: 7, ..Default::default() }).unwrap();
     assert!(!c.is_empty());
 }
 
@@ -369,7 +370,7 @@ fn combos_never_put_one_face_in_two_slots_even_with_locks() {
     // font đối tác tốt nhất của Playfair cho Body: khoá nó vào vai thứ ba rồi xem vai thứ hai có chọn trùng không
     let a = anchor_of(&st, "Playfair Display");
     let best = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto::default()).unwrap().items[0].face.clone();
-    let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body"), r("caption")], locked: vec![LockedSlotDto { role: r("caption"), face: best.clone() }, LockedSlotDto { role: r("heading"), face: a.clone() }], k: 6, seed: 3, ..Default::default() };
+    let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body"), r("caption")], locked: vec![LockedSlotDto { role: r("caption"), face: best.clone() }, LockedSlotDto { role: r("heading"), face: a.clone() }], k: 5, seed: 3, ..Default::default() };
     let out = f(&st, &req).unwrap();
     assert!(!out.is_empty());
     for c in &out {
@@ -379,7 +380,7 @@ fn combos_never_put_one_face_in_two_slots_even_with_locks() {
         }
     }
     // anchor tự chọn không được trùng font đã khoá ở vai khác
-    let req2 = SuggestCombosReqDto { roles: vec![r("heading"), r("body")], locked: vec![LockedSlotDto { role: r("body"), face: a.clone() }], k: 6, seed: 1, ..Default::default() };
+    let req2 = SuggestCombosReqDto { roles: vec![r("heading"), r("body")], locked: vec![LockedSlotDto { role: r("body"), face: a.clone() }], k: 5, seed: 1, ..Default::default() };
     for c in f(&st, &req2).unwrap() {
         assert_ne!(c.slots[0].face, c.slots[1].face);
     }
@@ -415,4 +416,179 @@ fn body_notes_incomplete_family_but_variable_weight_family_is_complete() {
     assert!(!matches!(single.fit, FitDto::Good));
     let vf = suggest::role_fit(&st, &key(&find(&st, "Public Sans")), &role("Body"), false).unwrap();
     assert!(vf.reasons.iter().all(|r| r.code != "family_incomplete"), "{:?}", vf.reasons);
+}
+
+#[test]
+fn combo_score_orders_by_fit_and_penalises_warnings() {
+    use app_lib::services::suggest_pair::combo_score;
+    use fontatlas_core::pairing::Fit;
+    let s = |f: &[Fit], st: Fit, w: usize| combo_score(f.iter().copied(), st, f.len() > 1, w);
+    assert_eq!(s(&[Fit::Good, Fit::Good], Fit::Good, 0), 100);
+    assert!(s(&[Fit::Good, Fit::Ok], Fit::Good, 0) < 100);
+    assert!(s(&[Fit::Good, Fit::Ok], Fit::Good, 0) > s(&[Fit::Good, Fit::Weak], Fit::Good, 0));
+    assert!(s(&[Fit::Good, Fit::Good], Fit::Good, 2) < 100);
+    assert_eq!(s(&[Fit::Good, Fit::Good], Fit::Good, 9), s(&[Fit::Good, Fit::Good], Fit::Good, 3), "trần phạt");
+}
+
+#[test]
+fn v2_roles_ui_mono_logo_accent_are_understood_by_services() {
+    let (_d, st) = setup();
+    for name in ["ui", "mono", "logo", "accent", "subheading"] {
+        let x = suggest::role_fit(&st, &key(&find(&st, "Roboto")), &role(name), false).unwrap();
+        assert_ne!(x.profile, None, "{name} phải có hồ sơ vai");
+        assert!(x.reasons.iter().all(|r| r.code != "role_unknown"), "{name}");
+    }
+    // Source Code Pro là mono: hợp vai mono; Roboto thì không
+    let code = suggest::role_fit(&st, &key(&find(&st, "Source Code Pro")), &role("mono"), false).unwrap();
+    let prop = suggest::role_fit(&st, &key(&find(&st, "Roboto")), &role("mono"), false).unwrap();
+    assert!(!matches!(code.fit, FitDto::Weak | FitDto::Unknown), "{:?}", code);
+    assert_eq!(prop.fit, FitDto::Weak);
+    // gợi ý combo nhận vai mới mà không lỗi
+    let r = |n: &str| RoleRefDto { name: n.into(), profile: None, size: None };
+    let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body"), r("ui")], seed: 1, ..Default::default() };
+    assert!(app_lib::services::suggest_pair::suggest_combos(&st, &req).is_ok());
+}
+
+#[test]
+fn mmr_select_prefers_diverse_sets_and_never_repeats_an_identical_one() {
+    use app_lib::services::suggest_pair::mmr_select;
+    let f = |a: &str, b: &str| vec![a.to_string(), b.to_string()];
+    // 0 và 1 giống hệt nhau; 2 cùng họ tiêu đề với 0; 3 hoàn toàn khác nhưng điểm thấp hơn
+    let items = vec![(90, f("a", "x")), (89, f("a", "x")), (88, f("a", "y")), (70, f("b", "z"))];
+    let pick = mmr_select(&items, 3, 0.7);
+    assert_eq!(pick[0], 0);
+    assert!(!pick.contains(&1), "không chọn bộ trùng hệt: {pick:?}");
+    assert!(pick.contains(&3), "bộ khác hẳn được ưu tiên hơn bộ cùng họ tiêu đề: {pick:?}");
+    // hết bộ khác nhau thì dừng sớm, không đệm bằng bộ trùng
+    assert_eq!(mmr_select(&[(90, f("a", "x")), (80, f("a", "x"))], 4, 0.7), vec![0]);
+}
+
+#[test]
+fn combos_report_soft_family_rules_without_dropping_the_set() {
+    let (_d, st) = setup();
+    let r = |n: &str| RoleRefDto { name: n.into(), profile: None, size: None };
+    let roles = vec![r("display"), r("heading"), r("body"), r("caption")];
+    let f = app_lib::services::suggest_pair::suggest_combos;
+    let tight = f(&st, &SuggestCombosReqDto { roles: roles.clone(), seed: 5, template: Some("brand".into()), ..Default::default() }).unwrap();
+    let loose = f(&st, &SuggestCombosReqDto { roles, seed: 5, template: Some("editorial".into()), ..Default::default() }).unwrap();
+    assert!(!tight.is_empty(), "luật mềm không loại hẳn bộ nào");
+    let lvl = |c: &app_lib::dto::suggest::ComboSuggestionDto| c.warnings.iter().find(|w| w.code == "family_count").map(|w| w.params.iter().find(|p| p.key == "level").unwrap().value);
+    for c in &tight {
+        assert_eq!(lvl(c), Some(2.0), "4 họ ở template brand (≤2) là phạt mạnh: {:?}", c.warnings);
+        assert!(c.score <= 75);
+    }
+    for c in &loose {
+        assert_eq!(lvl(c), Some(1.0), "4 họ ở template editorial (≤3) là phạt nhẹ: {:?}", c.warnings);
+    }
+}
+
+/// Owner phàn nàn "lặp lại vài font an toàn": đo trên output THẬT với 13 family.
+#[test]
+fn suggested_combos_spread_partners_across_families() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in [
+        "bebas_neue.ttf", "chonburi.ttf", "dancing_script_vf.ttf", "dm_serif_display.ttf", "fira_sans_regular.ttf", "libre_baskerville.ttf",
+        "miltonian.ttf", "open_sans.ttf", "oswald_vf.ttf", "playfair_display.ttf", "public_sans_vf.ttf", "roboto.ttf", "source_code_pro.ttf",
+    ] {
+        std::fs::copy(fixture(name), dir.join(name)).unwrap();
+    }
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(120)));
+    let r = |n: &str| RoleRefDto { name: n.into(), profile: None, size: None };
+    for seed in 1..=5u64 {
+        let req = SuggestCombosReqDto { roles: vec![r("heading"), r("body")], k: 5, seed, ..Default::default() };
+        let out = app_lib::services::suggest_pair::suggest_combos(&st, &req).unwrap();
+        assert!(out.len() >= 4, "seed {seed}: {} bộ", out.len());
+        let partners: Vec<&str> = out.iter().map(|c| c.slots[1].row.family.as_str()).collect();
+        let mut count = std::collections::HashMap::new();
+        for p in &partners {
+            *count.entry(*p).or_insert(0usize) += 1;
+        }
+        assert!(count.len() >= 3, "seed {seed}: {partners:?}");
+        assert!(count.values().all(|n| *n * 2 <= out.len()), "seed {seed}: {partners:?}");
+        for c in &out {
+            assert!(c.slots.iter().all(|s| s.reasons.iter().all(|w| !w.code.contains(' '))));
+            assert!(c.slots[1].row.family != "Dancing Script" && c.slots[1].row.family != "Bebas Neue", "body không nhận script/display: {partners:?}");
+        }
+        assert!(out.iter().any(|c| !c.slots[1].reasons.is_empty()), "mỗi vai có lý do riêng");
+    }
+    // gợi ý đối tác: mỗi family nhiều nhất một ứng viên
+    let a = anchor_of(&st, "Playfair Display");
+    let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
+    let mut seen = std::collections::HashSet::new();
+    assert!(page.items.iter().all(|i| seen.insert(i.row.family.clone())));
+}
+
+/// Đổi tên họ trong bản sao fixture (cùng độ dài, cả bản ghi UTF-16BE lẫn ASCII).
+fn renamed(name: &str, from: &str, to: &str, dest: &Path) {
+    assert_eq!(from.len(), to.len());
+    let mut data = std::fs::read(fixture(name)).unwrap();
+    let wide = |s: &str| s.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
+    for (a, b) in [(wide(from), wide(to)), (from.as_bytes().to_vec(), to.as_bytes().to_vec())] {
+        let mut i = 0;
+        while i + a.len() <= data.len() {
+            if data[i..i + a.len()] == a[..] {
+                data[i..i + a.len()].copy_from_slice(&b);
+                i += a.len();
+            } else {
+                i += 1;
+            }
+        }
+    }
+    std::fs::write(dest, data).unwrap();
+}
+
+#[test]
+fn partners_keep_siblings_of_the_anchors_own_superfamily() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(fixture("roboto.ttf"), dir.join("roboto.ttf")).unwrap();
+    renamed("libre_baskerville.ttf", "Libre Baskerville", "Roboto Serif Text", &dir.join("serif.ttf"));
+    renamed("open_sans.ttf", "Open Sans", "Roboto UI", &dir.join("ui.ttf"));
+    // hai face khác phân loại cùng mang một tên family
+    renamed("miltonian.ttf", "Miltonian", "Roboto UI", &dir.join("ui_display.ttf"));
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+    let a = anchor_of(&st, "Roboto");
+    let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
+    let got: Vec<&str> = page.items.iter().map(|i| i.row.family.as_str()).collect();
+    assert!(got.contains(&"Roboto Serif Text") && got.contains(&"Roboto UI"), "{got:?}");
+    // vai heading: cả hai face "Roboto UI" đều đủ điều kiện, danh sách chỉ được giữ một
+    let req = SuggestPartnersReqDto { limit: 100, target_role: role("heading"), ..Default::default() };
+    let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &req).unwrap();
+    let got: Vec<&str> = page.items.iter().map(|i| i.row.family.as_str()).collect();
+    let mut seen = std::collections::HashSet::new();
+    assert!(got.contains(&"Roboto UI") && got.iter().all(|f| seen.insert(*f)), "không family nào xuất hiện hai lần: {got:?}");
+}
+
+#[test]
+fn a_width_variant_anchor_still_sees_its_base_family() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    // neo "Roboto UI Narrow", họ gốc "Roboto UI"
+    renamed("libre_baskerville.ttf", "Libre Baskerville", "Roboto Serif Text", &dir.join("serif.ttf"));
+    renamed("open_sans.ttf", "Open Sans", "Roboto UI", &dir.join("base.ttf"));
+    renamed("playfair_display.ttf", "Playfair Display", "Roboto UI Narrow", &dir.join("narrow.ttf"));
+    // chị em cùng phân loại, cùng bậc với họ gốc: không có luật riêng thì hai họ tranh một chỗ
+    renamed("open_sans.ttf", "Open Sans", "Roboto 42", &dir.join("sib.ttf"));
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+    let a = anchor_of(&st, "Roboto UI Narrow");
+    let req = SuggestPartnersReqDto { limit: 100, target_role: role("body"), ..Default::default() };
+    let page = app_lib::services::suggest_pair::suggest_partners(&st, &a, &req).unwrap();
+    let got: Vec<&str> = page.items.iter().map(|i| i.row.family.as_str()).collect();
+    assert!(got.contains(&"Roboto UI") && got.contains(&"Roboto 42"), "{got:?}");
 }

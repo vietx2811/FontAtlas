@@ -10,6 +10,7 @@ import { createNoticeStore as createNoticeStoreForTest } from '../../../store/no
 import { createTaskHubStore, startTaskHub, useTaskHubStore } from '../../../store/taskHub';
 import { tipOf } from '../../../test/tip';
 import { AdobePage, adobeSearchUrl } from '../AdobePage';
+import type { ActivationEvent } from '../../../api/types';
 import { GoogleFontsPage } from '../GoogleFontsPage';
 import { Sidebar } from '../../sidebar/Sidebar';
 import { TaskTray } from '../../sidebar/TaskTray';
@@ -153,7 +154,7 @@ describe('Adobe Fonts (chỉ đọc)', () => {
     setUrlOpener(open);
     render(<AdobePage api={api} />);
     const rows = await screen.findAllByTestId('adobe-row');
-    expect(rows.map(r => r.dataset.family)).toEqual(['Acumin Pro', 'Proxima Nova']);
+    expect(rows.map(r => r.dataset.family)).toEqual(['Acumin Pro', 'Proxima Nova', 'Sample Serif']);
     const btn = within(rows[0]!).getByTestId('adobe-activate');
     expect(btn.getAttribute('aria-disabled')).toBe('true');
     expect(await tipOf(btn)).toContain('Creative Cloud');
@@ -161,6 +162,81 @@ describe('Adobe Fonts (chỉ đọc)', () => {
     fireEvent.click(screen.getByTestId('adobe-find'));
     expect(open).toHaveBeenCalledWith('https://fonts.adobe.com/search?query=');
     expect(adobeSearchUrl('Proxima Nova')).toBe('https://fonts.adobe.com/search?query=Proxima%20Nova');
+  });
+});
+
+describe('Adobe Fonts: làm mới', () => {
+  const fam = (family: string) => ({ family, availability: 'installed' as const, appsOnlyStyles: [] as string[], styles: [{ postScriptName: `${family}-Regular`, style: 'Regular' }] });
+
+  it('mở trang là gọi refresh; font bật sau đó hiện khi có sự kiện adobeChanged; nút làm mới đọc lại; ghi chú phạm vi', async () => {
+    const api = createMockApi();
+    let cc = [fam('Acumin')];
+    let emit: (e: ActivationEvent) => void = () => {};
+    api.activationSubscribe = async l => { emit = l; return () => {}; };
+    const list = vi.fn(async () => ({ families: cc, scanning: false }));
+    api.adobeFamilies = list;
+    const refresh = vi.fn(async () => ({ families: cc, scanning: false }));
+    api.adobeFontsRefresh = refresh;
+    render(<AdobePage api={api} />);
+    expect((await screen.findAllByTestId('adobe-row')).map(r => r.dataset.family)).toEqual(['Acumin']);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(list).not.toHaveBeenCalled(); // mở trang chỉ gọi refresh
+    expect(screen.getByTestId('adobe-scope').textContent).toContain('Install family');
+    cc = [fam('Acumin'), fam('Apotek')];
+    act(() => emit({ type: 'adobeChanged' }));
+    await waitFor(() => expect(screen.getAllByTestId('adobe-row')).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByTestId('adobe-scanning')).toBeNull());
+    fireEvent.click(screen.getByTestId('adobe-refresh'));
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('mở trang khi chưa đọc xong: hiện "Đang đọc", không báo rỗng; hỏi lại tới khi xong dù không có sự kiện', async () => {
+    const api = createMockApi();
+    let state = { families: [] as ReturnType<typeof fam>[], scanning: true };
+    api.adobeFontsRefresh = vi.fn(async () => state);
+    const list = vi.fn(async () => state);
+    api.adobeFamilies = list;
+    render(<AdobePage api={api} />);
+    expect(await screen.findByTestId('adobe-scanning')).toBeTruthy();
+    expect(screen.queryByTestId('adobe-empty')).toBeNull();
+    await waitFor(() => expect(list).toHaveBeenCalled(), { timeout: 3000 });
+    state = { families: [fam('Acumin')], scanning: false };
+    await waitFor(() => expect(screen.getAllByTestId('adobe-row')).toHaveLength(1), { timeout: 3000 });
+    expect(screen.queryByTestId('adobe-scanning')).toBeNull();
+  });
+});
+
+describe('Adobe Fonts: chỉ trong app Adobe', () => {
+  it('đếm theo họ; họ chưa cài có dấu "!" + nút mở Creative Cloud, không có nút bật; số kiểu nằm ở tooltip', async () => {
+    const api = createMockApi();
+    const open = vi.fn(async () => {});
+    api.adobeOpenCreativeCloud = open;
+    render(<AdobePage api={api} />);
+    const rows = await screen.findAllByTestId('adobe-row');
+    expect(screen.getByTestId('adobe-count').textContent).toBe('2 đã cài · 1 chỉ trong app Adobe');
+    const only = within(rows[2]!);
+    expect(rows[2]!.dataset.availability).toBe('adobeAppsOnly');
+    expect(only.queryByTestId('adobe-activate')).toBeNull();
+    expect(only.getByTestId('adobe-apps-only').getAttribute('aria-label')).toContain('Chỉ trong app Adobe');
+    expect(within(rows[0]!).queryByTestId('adobe-apps-only')).toBeNull();
+    expect(within(rows[0]!).getByLabelText('3 kiểu')).toBeTruthy();
+    expect(await tipOf(within(rows[0]!).getByLabelText('3 kiểu'))).toContain('2 kiểu đã cài · 1 kiểu chỉ trong app Adobe');
+    fireEvent.click(only.getByTestId('adobe-install-cc'));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Adobe Fonts: mở Creative Cloud', () => {
+  it('nút gọi lệnh mở; lỗi thì báo', async () => {
+    const api = createMockApi();
+    const open = vi.fn(async () => {});
+    api.adobeOpenCreativeCloud = open;
+    render(<AdobePage api={api} />);
+    fireEvent.click(await screen.findByTestId('adobe-open-cc'));
+    expect(open).toHaveBeenCalledTimes(1);
+    open.mockRejectedValueOnce(new Error('x'));
+    fireEvent.click(screen.getByTestId('adobe-open-cc'));
+    expect(await screen.findByTestId('adobe-cc-failed')).toBeTruthy();
   });
 });
 

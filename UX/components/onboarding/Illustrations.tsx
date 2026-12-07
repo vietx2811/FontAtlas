@@ -6,7 +6,7 @@ import type { Step } from '../../store/onboarding';
 import { CAP_HEIGHT, GLYPHS, UPM, X_HEIGHT } from './glyphOutlines';
 import { Callout, Dimension, GlyphArt, Guide, Readout, Sheet, VB_SQ, VB_W, circlePath, delay, glyphWidth } from './blueprint';
 
-export const ILLUSTRATED_STEPS = ['o1', 'o2', 'o3', 'o5', 'o6', 'o7', 'end'] as const;
+export const ILLUSTRATED_STEPS = ['o1', 'o2', 'o3', 'o5', 'o6', 'o7', 'o8', 'end'] as const;
 type S = typeof ILLUSTRATED_STEPS[number];
 
 const em = (units: number, size: number) => (units * size) / UPM;
@@ -141,10 +141,31 @@ function Activate(): React.JSX.Element {
   );
 }
 
+function Connect(): React.JSX.Element {
+  const size = 72; const w = glyphWidth('A', size) + glyphWidth('a', size);
+  return (
+    <>
+      <Sheet fig="FIG.08 · MCP" h={VB_SQ}>
+      <rect x="48" y="104" width="148" height="132" rx="6" className="bp-frame-box" style={delay(150)} />
+      <GlyphArt ch="A" x={122 - w / 2} y={196} size={size} at={400} fillAt={1200} />
+      <GlyphArt ch="a" x={122 - w / 2 + glyphWidth('A', size)} y={196} size={size} at={600} fillAt={1400} />
+      <path d="M204 170H274M266 162L274 170L266 178" className="bp-flow" pathLength={1} style={delay(900)} />
+      {[0, 1, 2].map(i => <rect key={i} x="204" y="165" width="8" height="10" rx="1.5" className="bp-packet" style={delay(1300 + i * 420)} />)}
+      <g className="bp-window" style={delay(1100)}>
+        <rect x="284" y="104" width="148" height="132" rx="8" className="bp-wire" />
+        <path d="M284 128H432" className="bp-wire" />
+        {[0, 1, 2].map(i => <circle key={i} cx={298 + i * 13} cy="116" r="3" className="bp-dot" />)}
+        {[[150, 108], [168, 84], [186, 96]].map(([y, wd], i) => <rect key={y} x="302" y={y} width={wd} height="6" rx="3" className="bp-bar" style={delay(1800 + i * 200)} />)}
+      </g>
+      </Sheet>
+    </>
+  );
+}
+
 function Done(): React.JSX.Element {
   return (
     <>
-      <Sheet fig="FIG.08 · COMPLETE" h={VB_SQ}>
+      <Sheet fig="FIG.09 · COMPLETE" h={VB_SQ}>
       <Guide y={238} name="baseline" at={200} tone="base" />
       <Guide y={238 - em(X_HEIGHT, 150)} name="x-height" at={320} />
       <GlyphArt ch="A" x={100} y={238} size={150} at={500} fillAt={1500} />
@@ -156,7 +177,7 @@ function Done(): React.JSX.Element {
   );
 }
 
-const ART: Record<S, () => React.JSX.Element> = { o1: Welcome, o2: Legacy, o3: Tray, o5: Seal, o6: Embedding, o7: Activate, end: Done };
+const ART: Record<S, () => React.JSX.Element> = { o1: Welcome, o2: Legacy, o3: Tray, o5: Seal, o6: Embedding, o7: Activate, o8: Connect, end: Done };
 
 /** Khung hình (stage) của một bước. `slotRef` chỉ dùng ở o4: nơi ScanBlocks gắn hình quét vào. */
 export function Illustration({ step, slotRef }: { step: Step | S; slotRef?: (el: HTMLDivElement | null) => void }): React.JSX.Element | null {

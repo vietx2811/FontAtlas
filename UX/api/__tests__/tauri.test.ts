@@ -31,7 +31,8 @@ describe('query_faces', () => {
       text: null, vi: null, license: [], variable: null, italic: null, sourceIds: [], favoritesOnly: false, collectionId: null, tagIds: [],
       includeMissing: false, sort: 'auto', descending: false, offset: 0, limit: 100, axisFilters: [], hard: [], rawAxisRanges: [], faceKeys: null, classes: [], subclasses: [], traits: [], includeSecondary: false, confidentOnly: false, minConfidence: null,
       langs: [], langMode: 'all', badgeLang: null,
-      weightClass: null, widthClass: null, varAxisMatch: { wght: true, wdth: true }, groupByFamily: false,
+      weightClass: null, widthClass: null, varAxisMatch: { wght: true, wdth: true }, groupByFamily: false, anatomy: [], anatomyGroup: 'face',
+      otFeatures: [], otMode: 'all', color: null, formats: [], styleCount: null,
     });
   });
 
@@ -67,7 +68,7 @@ describe('case/combo commands', () => {
       [() => api.reorderCombos(3, [2, 1]), 'reorder_combos', { caseId: 3, ids: [2, 1] }],
       [() => api.briefStarter({ uses: ['poster'], tones: [], needs: { vi: true, installedOnly: false, italic: false, variable: false, openLicense: false }, text: null }), 'brief_starter', { brief: { uses: ['poster'], tones: [], needs: { vi: true, installedOnly: false, italic: false, variable: false, openLicense: false }, text: null }, caseId: null }],
       [() => api.caseCompare(3, [1, 2]), 'case_compare', { caseId: 3, comboIds: [1, 2], lang: 'vi' }],
-      [() => api.updateCase(3, { clearBrief: true }), 'update_case', { id: 3, patch: { name: null, brief: null, clearBrief: true, settings: null, viewState: null } }],
+      [() => api.updateCase(3, { clearBrief: true }), 'update_case', { id: 3, patch: { name: null, brief: null, clearBrief: true, settings: null, viewState: null, samples: null } }],
     ];
     for (const [run, cmd, args] of cases) { await run(); expect(last()).toEqual({ cmd, args }); }
   });
@@ -153,7 +154,16 @@ describe('command arguments (camelCase keys of the 6a table)', () => {
   it('set_settings sends a full patch with null for what did not change', async () => {
     reply = () => ({});
     await createTauriApi().setSettings({ embedEnabled: true });
-    expect(last().args).toEqual({ patch: { embedEnabled: true, licenseNoticeAck: null, uiLang: null, sampleText: null, projectViDefault: null, keepActiveOnExit: null, rescanOnLaunch: null, cloudPreviewDownload: null, cloudWatch: null, aiMcpRead: null, aiMcpCases: null, aiMcpOpenOnly: null, onlineSourcesEnabled: null } });
+    expect(last().args).toEqual({ patch: { embedEnabled: true, licenseNoticeAck: null, uiLang: null, sampleText: null, projectViDefault: null, keepActiveOnExit: null, rescanOnLaunch: null, cloudPreviewDownload: null, cloudWatch: null, cloudAutoDownload: null, aiMcpRead: null, aiMcpCases: null, aiMcpOpenOnly: null, aiMcpActivate: null, aiMcpPaths: null, aiMcpFiles: null, aiMcpPreviews: null, onlineSourcesEnabled: null } });
+  });
+
+  it('AI bật/tắt font: lệnh và tên đối số đúng; lỗi already_undone thành CmdError', async () => {
+    reply = () => ({ total: 0, entries: [] });
+    await createTauriApi().listAiLog(20, 40); expect(last()).toEqual({ cmd: 'list_ai_log', args: { offset: 20, limit: 40 } });
+    reply = () => null; await createTauriApi().clearAiLog(); expect(last().cmd).toBe('clear_ai_log');
+    reply = () => ({ id: 9 }); await createTauriApi().undoAiActivation(9); expect(last()).toEqual({ cmd: 'undo_ai_activation', args: { logId: 9 } });
+    reply = () => { throw { code: 'already_undone', message: 'x' }; };
+    await expect(createTauriApi().undoAiActivation(9)).rejects.toMatchObject({ code: 'already_undone' });
   });
 
   it('similar fills the 6a defaults', async () => {
@@ -477,8 +487,10 @@ describe('Online Sources (gf_* / adobe_*)', () => {
     expect(await api.gfAutoRecent()).toEqual([{ family: 'Lato', faceCount: 2 }]); expect(last().cmd).toBe('gf_auto_recent');
     reply = () => ({ undone: 2 });
     expect(await api.gfAutoUndo('Lato')).toEqual({ undone: 2 }); expect(last()).toEqual({ cmd: 'gf_auto_undo', args: { family: 'Lato' } });
-    reply = () => [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }] }];
-    expect((await api.adobeFamilies())[0]!.styles).toHaveLength(1); expect(last().cmd).toBe('adobe_fonts_list');
+    reply = () => ({ families: [{ family: 'Acumin Pro', styles: [{ postScriptName: 'AcuminPro-Regular', style: 'Regular' }] }], scanning: false });
+    expect((await api.adobeFamilies()).families[0]!.styles).toHaveLength(1); expect(last().cmd).toBe('adobe_fonts_list');
+    expect((await api.adobeFontsRefresh()).scanning).toBe(false); expect(last().cmd).toBe('adobe_fonts_refresh');
+    await api.adobeOpenCreativeCloud(); expect(last().cmd).toBe('adobe_open_creative_cloud');
   });
 });
 

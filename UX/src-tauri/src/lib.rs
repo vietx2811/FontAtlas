@@ -127,6 +127,15 @@ mod qa {
 }
 
 pub fn run() {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    // Lưới an toàn cho bản debug dựng không kèm tauri.dev.conf.json (vd. gõ tay `cargo tauri dev`): thư mục Tauri vẫn theo identifier dev.
+    // WebKit thì theo Info.plist của bundle, nên script build vẫn phải truyền --config (tools/ci/test_dev_identifier.sh).
+    #[cfg(debug_assertions)]
+    {
+        let id = crate::state::dev_identifier(&context.config().identifier);
+        context.config_mut().identifier = id;
+    }
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol(fontatlas_preview::PREVIEW_SCHEME, |ctx, request, responder| {
             scheme(ctx.app_handle(), request, responder, false)
@@ -146,6 +155,32 @@ pub fn run() {
             crate::glass::init(app.handle());
             state.system_hooks.store(true, std::sync::atomic::Ordering::SeqCst);
             state.cloud_watch.enable_real_watchers(); // AppState::new mặc định KHÔNG dựng watcher (test); app thật bật tại đây
+            // kênh cho `app --mcp` bật/tắt font (socket 0600 trong thư mục dữ liệu); toast "Hoàn tác" ở giao diện nghe sự kiện này
+            {
+                use tauri::Emitter;
+                let h = app.handle().clone();
+                crate::services::ai_socket::start(state.clone(), move |o| {
+                    let _ = h.emit("ai-activation", crate::services::ai_control::AiEventDto::from(o));
+                });
+            }
+            // chỉ báo AI đang nối / đang gọi ở góc cửa sổ
+            {
+                use tauri::Emitter;
+                let h = app.handle().clone();
+                crate::services::ai_presence::watch(state.clone(), move |p| {
+                    let _ = h.emit("ai-presence", p);
+                });
+            }
+            // Creative Cloud bật/gỡ font → đọc lại danh sách Adobe Fonts (gộp yêu cầu, xem `adobe_watch`)
+            {
+                // Observer đăng ký một lần cho cả tiến trình và không bao giờ gỡ, nên `Arc<AppState>` này cố ý sống tới khi thoát.
+                let st = state.clone();
+                fontatlas_activate::watch_registered_fonts(move || crate::services::adobe_watch::request_refresh(&st));
+            }
+            // Danh sách "chỉ trong app Adobe": chỉ đọc MỘT file siêu dữ liệu của Creative Cloud (xem `adobe_manifest`)
+            state.gf.set_adobe_added_provider(Box::new(|| {
+                fontatlas_activate::read_adobe_apps_only(&fontatlas_activate::adobe_manifest_path(&dirs::home_dir()?))
+            }));
             crate::services::boot::start(state);
             // QA nội bộ (chỉ bản debug): chạy một tệp JS trong webview thật để đi các luồng chính
             // trên IPC thật, cùng FONTATLAS_DATA_DIR tạm. Không có trong bản release.
@@ -172,8 +207,20 @@ pub fn run() {
                 }
             }
         })
+        // cửa sổ lấy lại focus: người dùng có thể vừa bật font trong Creative Cloud (debounce ≥ 2 s trong `adobe_watch`)
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Focused(focused) = event
+                && let Some(state) = window.try_state::<std::sync::Arc<AppState>>()
+            {
+                // việc nền nặng (đo giải phẫu) chờ khi app đang được dùng
+                state.activity.set_focused(*focused);
+                if *focused {
+                    crate::services::adobe_watch::request_refresh(&state);
+                }
+            }
+        })
         .invoke_handler(app_handler!())
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("không dựng được FontAtlas")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event

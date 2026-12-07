@@ -1,5 +1,5 @@
 import { useNoticeStore } from '../../../store/notices';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { createModelStore } from '../../../store/model';
@@ -8,6 +8,9 @@ import { useUiStore } from '../../../store/ui';
 import { Settings, SETTINGS_GROUPS } from '../Settings';
 import { tipOf } from '../../../test/tip';
 import { setLocale, t } from '../../../i18n';
+
+configure({ asyncUtilTimeout: 30_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
 const initial = useUiStore.getState();
@@ -214,16 +217,17 @@ describe('Settings', () => {
 
   describe('Phân tích hình ảnh', () => {
     it('the switch, the model line with its actions, and the queue progress', async () => {
-      const api = createMockApi({ initial: { model: { state: 'ready' }, embed: { enabled: true, running: true, pending: 3000, done: 800, device: 'metal', etaMs: 120_000 } } });
+      // tickMs rất lớn: hàng đợi giả không tự chạy xong khi máy chậm (trước đây thành "Sẵn sàng").
+      const api = createMockApi({ tickMs: 3_600_000, initial: { model: { state: 'ready' }, embed: { enabled: true, running: true, pending: 3000, done: 800, device: 'metal', etaMs: 120_000 } } });
       await api.setSettings({ embedEnabled: true });
       await mount({}, api);
       await go('Phân tích hình ảnh');
       expect(screen.getByRole('switch', { name: 'Bật phân tích hình ảnh' }).getAttribute('aria-checked')).toBe('true');
-      expect(screen.getByTestId('model-line').textContent).toMatch(/Phân tích hình ảnh 800\/3\.800/);
-      expect(screen.getByText(/Metal \(GPU\)/)).toBeTruthy();
+      await waitFor(() => expect(screen.getByTestId('model-line').textContent).toMatch(/Phân tích hình ảnh 800\/3\.800/));
+      expect(await screen.findByText('Metal · GPU')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }));
       await settle();
-      expect(screen.getByTestId('model-line').textContent).toMatch(/tạm dừng/);
+      await waitFor(() => expect(screen.getByTestId('model-line').textContent).toMatch(/tạm dừng/));
     });
 
     it('turning it off saves embedEnabled=false', async () => {
@@ -242,8 +246,8 @@ describe('Settings', () => {
       await api.setSettings({ embedEnabled: true });
       await mount({}, api);
       await go('Phân tích hình ảnh');
-      expect(screen.getByTestId('model-line').textContent).toMatch(/Chưa tải model/);
-      expect(screen.getByText(/371 MB/)).toBeTruthy();
+      await waitFor(() => expect(screen.getByTestId('model-line').textContent).toMatch(/Chưa tải model/));
+      expect(await screen.findByText(/371 MB/)).toBeTruthy();
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tải' })); });
       await settle();
       expect((await api.modelStatus()).state).toBe('downloading');

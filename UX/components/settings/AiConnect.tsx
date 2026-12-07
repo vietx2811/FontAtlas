@@ -5,6 +5,8 @@ import { Modal } from '../Modal';
 import { Icon, type IconName } from '../sidebar/icons';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
+import { AiActivationLog } from './AiActivationLog';
+import { AiShareFiles } from './AiShareFiles';
 import { termName, TermTip } from '../ui/terms';
 
 /** Đã đọc thông báo trách nhiệm (lần nối đầu tiên). */
@@ -53,10 +55,12 @@ function Word({ term }: { term: string }): React.JSX.Element {
   return <TermTip term={term}><span data-term={term} tabIndex={0} className="fa-termword">{termName(term)}</span></TermTip>;
 }
 
-type Props = { api: Api; s: SettingsDto; patch(p: Partial<SettingsDto>): Promise<void> };
+type Props = { api: Api; s: SettingsDto; patch(p: Partial<SettingsDto>): Promise<void>;
+  /** Bước "Kết nối AI" của hướng dẫn: chỉ dò + nối (không công tắc, không nhật ký), chỉ liệt kê app đã cài; không thấy app nào thì cho chép cấu hình. */
+  onboarding?: boolean };
 
 /** Settings → Kết nối AI (thiết kế docs/team/plans/2026-12-01-ai-connect-design.md). Chỉ gửi id app, hành động, token. */
-export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
+export function AiConnect({ api, s, patch, onboarding = false }: Props): React.JSX.Element {
   const [apps, setApps] = useState<AiAppStatusDto[] | null>(null);
   const [scanning, setScanning] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -126,7 +130,7 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
     } finally { running.current = false; if (alive.current) setBusy(false); }
   };
 
-  const button = (app: AiAppStatusDto, action: AiActionDto, label: 'ai.connect' | 'ai.relink' | 'ai.disconnect') => (
+  const button = (app: AiAppStatusDto, action: AiActionDto, label: 'ai.connect' | 'ai.relink' | 'ai.disconnect' | 'onb.o8.connect') => (
     <button type="button" data-testid={`ai-${action}`} aria-label={t(`${label}.aria`, { app: app.name })} aria-disabled={busy || scanning || undefined}
       onClick={() => { if (!busy && !scanning) void open(app, action); }}>{t(label)}</button>
   );
@@ -151,13 +155,15 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
     );
   };
 
+  const shown = onboarding ? apps?.filter(a => a.status !== 'not_installed') : apps;
+
   return (
     <div className="fa-ai" data-testid="ai-connect">
-      <p className="fa-set-note">{t('ai.intro')} <Word term="mcp" /> · <Word term="server" /></p>
+      {!onboarding && <p className="fa-set-note">{t('ai.intro')} <Word term="mcp" /> · <Word term="server" /></p>}
       <div role="status" aria-live="polite" className="fa-sr-only" data-testid="ai-live">{live}</div>
       <div className="fa-set-bar">
         <button type="button" data-testid="ai-scan" aria-disabled={scanning || busy || undefined} onClick={() => { if (!scanning && !busy) void scan(); }}>
-          {scanning ? t('ai.scanning') : apps ? t('ai.rescan') : t('ai.scan')}
+          {scanning ? t('ai.scanning') : apps ? t('ai.rescan') : t(onboarding ? 'onb.o8.find' : 'ai.scan')}
         </button>
       </div>
       {loadError && (
@@ -166,9 +172,10 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
           {loadError === 'isolated_build' && <> <NoteMark inline kind="info" text={t('ai.isolated.tip')} /></>}
         </p>
       )}
-      {apps && (
+      {onboarding && shown?.length === 0 && <CopyConfig api={api} />}
+      {shown && shown.length > 0 && (
         <ul className="fa-ai-apps" aria-label={t('ai.apps')}>
-          {apps.map(app => (
+          {shown.map(app => (
             <li key={app.id} data-testid="ai-app" data-app={app.id} data-missing={app.status === 'not_installed' || undefined}>
               <span className="fa-ai-mark" aria-hidden>{MARK[app.id]}</span>
               <span className="fa-ai-name">
@@ -177,25 +184,26 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
               </span>
               <StatusBadge status={app.status} app={app.name} />
               <span className="fa-ai-actions">
-                {app.status === 'not_connected' && button(app, 'connect', 'ai.connect')}
+                {app.status === 'not_connected' && button(app, 'connect', onboarding ? 'onb.o8.connect' : 'ai.connect')}
                 {app.status === 'needs_relink' && button(app, 'connect', 'ai.relink')}
                 {(app.status === 'connected' || app.status === 'needs_relink') && button(app, 'disconnect', 'ai.disconnect')}
               </span>
               {rowNote(app)}
             </li>
           ))}
-          <li data-testid="ai-app" data-app="chatgpt_web" data-missing>
+          {!onboarding && <li data-testid="ai-app" data-app="chatgpt_web" data-missing>
             <span className="fa-ai-mark" aria-hidden>{MARK.chatgpt_web}</span>
             <span className="fa-ai-name"><b>{t('ai.web')}</b></span>
             <StatusBadge status="unsupported" app={t('ai.web')} />
             <span className="fa-ai-actions" />
-          </li>
+          </li>}
         </ul>
       )}
+      {!onboarding && <>
       <fieldset className="fa-ai-share" data-testid="ai-share">
         <legend>{t('ai.share')}</legend>
         {([
-          ['read', 'aiMcpRead'], ['cases', 'aiMcpCases'], ['open', 'aiMcpOpenOnly'],
+          ['read', 'aiMcpRead'], ['cases', 'aiMcpCases'], ['open', 'aiMcpOpenOnly'], ['preview', 'aiMcpPreviews'],
         ] as const).map(([k, field]) => (
           <div className="fa-set-row" key={k}>
             <span>{t(`ai.share.${k}`)}<small className="fa-auto-sub" id={`ai-share-${k}`}>{t(`ai.share.${k}.note`)}{k === 'open' && <> {t('ai.share.open.kinds')} <Word term="ofl" /> / <Word term="apache" /></>}</small></span>
@@ -205,7 +213,39 @@ export function AiConnect({ api, s, patch }: Props): React.JSX.Element {
         ))}
         {saveFailed && <p className="fa-ai-warn" role="alert" data-testid="ai-save-error">{t('ai.share.saveFail')}</p>}
       </fieldset>
+      <AiActivationLog api={api} s={s} patch={patch} />
+      <AiShareFiles api={api} s={s} patch={patch} />
+      </>}
       {pending && <Confirm p={pending} busy={busy} onCancel={() => { if (!running.current) setPending(null); }} onConfirm={() => void apply(pending)} />}
+    </div>
+  );
+}
+
+/** Không thấy app AI nào: đưa khối cấu hình MCP để người dùng tự dán. Không ghi file nào. */
+function CopyConfig({ api }: { api: Api }): React.JSX.Element {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.aiConfigSnippet().then(v => { if (alive) setText(v); }, e => { if (alive) setError(codeOf(e)); });
+    return () => { alive = false; };
+  }, [api]);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text ?? ''); setCopied(true); }
+    catch { setCopied(false); }
+  };
+  return (
+    <div data-testid="ai-copy">
+      <p className="fa-set-note">{t(error ? 'onb.o8.noneBare' : 'onb.o8.none')}</p>
+      {error && <p className="fa-set-note" role="alert" data-testid="ai-copy-error">{errLabel(error)}</p>}
+      {text && (
+        <>
+          <pre className="fa-ai-code" tabIndex={0}>{text}</pre>
+          <div className="fa-set-bar"><button type="button" onClick={() => void copy()}>{t('onb.o8.copy')}</button></div>
+          {copied !== null && <p className="fa-set-note" role="status">{t(copied ? 'onb.o8.copied' : 'onb.o8.copyFail')}</p>}
+        </>
+      )}
     </div>
   );
 }

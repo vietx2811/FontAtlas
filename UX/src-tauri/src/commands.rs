@@ -10,12 +10,15 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::dto::activation::*;
+use crate::dto::ai_presence::AiPresenceDto;
+use crate::services::ai_control::{AiLogEntryDto, AiLogPageDto, AiShareEntryDto};
 use crate::dto::auto::*;
 use crate::dto::backup::{BackupItemDto, BackupRestoreDto, BackupStatusDto};
 use crate::services::library_adopt::{AdoptPreviewDto, AdoptResultDto};
 use crate::dto::analysis::*;
 use crate::dto::cases::*;
 use crate::dto::dup_resolve::*;
+use crate::dto::family_cards::*;
 use crate::dto::events::{ActivationEvent, BootEvent, EmbedEvent, ModelEvent, ScanEvent};
 use crate::dto::tasks::{TaskEvent, TaskListDto};
 use crate::dto::langs::*;
@@ -28,11 +31,11 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
-use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeFamilyDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
+use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeStateDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfMeasureStatusDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
     ai_connect, gf, online,
-    app_sets,
+    ai_control, app_sets, family_cards,
     activation, analysis, auto, backup, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_adopt, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system,
@@ -76,6 +79,7 @@ macro_rules! command_list {
             async rebuild_library() -> Result<RebuildLibraryReportDto, CmdError>;
             async source_download_cloud(source_id: i64, on_progress: Channel<CloudDownloadProgressDto>) -> Result<CloudDownloadReportDto, CmdError>;
             async source_download_cancel(source_id: i64) -> Result<bool, CmdError>;
+            async source_decline_cloud(source_id: i64) -> Result<(), CmdError>;
             async import_paths_into(paths: Vec<String>, target: ImportTargetDto, on_progress: Channel<ImportProgressDto>) -> Result<ImportResultDto, CmdError>;
             async import_paths_cancel() -> Result<bool, CmdError>;
             async derive_renamed_copy(face: FaceKeyDto) -> Result<DerivedCopyDto, CmdError>;
@@ -109,11 +113,18 @@ macro_rules! command_list {
             async get_family_styles(family: String) -> Result<Vec<FamilyStyleDto>, CmdError>;
             async set_favorite(face: FaceKeyDto, on: bool) -> Result<(), CmdError>;
             async list_collections() -> Result<Vec<CollectionDto>, CmdError>;
+            async list_font_lists() -> Result<Vec<CollectionDto>, CmdError>;
             async create_collection(name: String, color: Option<String>) -> Result<CollectionDto, CmdError>;
+            async create_font_list(name: String, color: Option<String>) -> Result<CollectionDto, CmdError>;
             async rename_collection(id: i64, name: String) -> Result<(), CmdError>;
+            async rename_font_list(id: i64, name: String) -> Result<(), CmdError>;
             async delete_collection(id: i64) -> Result<(), CmdError>;
+            async delete_font_list(id: i64) -> Result<DeletedFontListDto, CmdError>;
+            async restore_font_list(token: String) -> Result<CollectionDto, CmdError>;
             async add_to_collection(id: i64, faces: Vec<FaceKeyDto>) -> Result<(), CmdError>;
+            async add_to_font_list(id: i64, faces: Vec<FaceKeyDto>) -> Result<(), CmdError>;
             async remove_from_collection(id: i64, faces: Vec<FaceKeyDto>) -> Result<(), CmdError>;
+            async remove_from_font_list(id: i64, faces: Vec<FaceKeyDto>) -> Result<(), CmdError>;
             async list_tags() -> Result<Vec<TagDto>, CmdError>;
             async system_tag_catalog() -> Result<Vec<SystemTagGroupDto>, CmdError>;
             async tags_of(face: FaceKeyDto) -> Result<Vec<TagDto>, CmdError>;
@@ -139,6 +150,8 @@ macro_rules! command_list {
             async axis_stats(q: FaceQueryDto) -> Result<Vec<AxisStatsDto>, CmdError>;
             async axis_histogram(q: FaceQueryDto, bins: u32) -> Result<Vec<AxisHistogramDto>, CmdError>;
             async class_facets(q: FaceQueryDto) -> Result<Vec<ClassFacetDto>, CmdError>;
+            async anatomy_facets(q: FaceQueryDto) -> Result<Vec<AnatomyFacetDto>, CmdError>;
+            async filter_facets(q: FaceQueryDto) -> Result<FilterFacetsDto, CmdError>;
             async pair_candidates(face: FaceKeyDto, opts: PairOptsDto) -> Result<Vec<PairCandidateDto>, CmdError>;
             async assess_pair(a: FaceKeyDto, b: FaceKeyDto, opts: PairOptsDto) -> Result<PairCandidateDto, CmdError>;
             async role_fit(face: FaceKeyDto, role: RoleRefDto, project_vi: Option<bool>) -> Result<RoleFitDto, CmdError>;
@@ -164,6 +177,7 @@ macro_rules! command_list {
             async set_source_priority(ids: Vec<i64>) -> Result<Vec<i64>, CmdError>;
             async reveal_location(path: String) -> Result<(), CmdError>;
             async reveal_source(source_id: i64) -> Result<(), CmdError>;
+            async reveal_backups() -> Result<(), CmdError>;
             async language_list(q: FaceQueryDto) -> Result<LangListDto, CmdError>;
             async lang_coverage(face_id: i64, code: String) -> Result<LangCoverageDto, CmdError>;
             async compare_faces(faces: Vec<FaceKeyDto>, opts: CompareOptsDto) -> Result<CompareDto, CmdError>;
@@ -173,14 +187,23 @@ macro_rules! command_list {
             async delete_pair(id: i64) -> Result<(), CmdError>;
             async describe(text: String) -> Result<DescribeDto, CmdError>;
             async create_case(name: Option<String>, brief: Option<BriefDto>, settings: Option<CaseSettingsDto>) -> Result<CaseDto, CmdError>;
+            async create_pairing(name: Option<String>, brief: Option<BriefDto>, settings: Option<CaseSettingsDto>) -> Result<CaseDto, CmdError>;
             async list_cases(include_deleted: bool) -> Result<Vec<CaseSummaryDto>, CmdError>;
+            async list_pairings(include_deleted: bool) -> Result<Vec<CaseSummaryDto>, CmdError>;
             async open_case(id: i64) -> Result<CaseDto, CmdError>;
+            async open_pairing(id: i64) -> Result<CaseDto, CmdError>;
             async get_case(id: i64) -> Result<CaseDto, CmdError>;
+            async get_pairing(id: i64) -> Result<CaseDto, CmdError>;
             async update_case(id: i64, patch: CasePatchDto) -> Result<CaseDto, CmdError>;
+            async update_pairing(id: i64, patch: CasePatchDto) -> Result<CaseDto, CmdError>;
             async delete_case(id: i64) -> Result<(), CmdError>;
+            async delete_pairing(id: i64) -> Result<(), CmdError>;
             async restore_case(id: i64) -> Result<CaseDto, CmdError>;
+            async restore_pairing(id: i64) -> Result<CaseDto, CmdError>;
             async add_to_case(case_id: Option<i64>, faces: Vec<FaceKeyDto>, origin: Option<CaseOriginDto>) -> Result<AddToCaseDto, CmdError>;
+            async add_to_pairing(pairing_id: Option<i64>, faces: Vec<FaceKeyDto>, origin: Option<CaseOriginDto>) -> Result<AddToCaseDto, CmdError>;
             async remove_from_case(case_id: i64, faces: Vec<FaceKeyDto>) -> Result<u32, CmdError>;
+            async remove_from_pairing(pairing_id: i64, faces: Vec<FaceKeyDto>) -> Result<u32, CmdError>;
             async create_combo(case_id: i64, name: Option<String>, from_combo: Option<i64>) -> Result<ComboDto, CmdError>;
             async update_combo(id: i64, patch: ComboPatchDto) -> Result<ComboDto, CmdError>;
             async delete_combo(id: i64) -> Result<(), CmdError>;
@@ -192,6 +215,7 @@ macro_rules! command_list {
             async reorder_combo_roles(combo_id: i64, roles: Vec<ComboRoleDto>) -> Result<ComboDto, CmdError>;
             async create_combos(case_id: i64, combos: Vec<NewComboDto>) -> Result<Vec<ComboDto>, CmdError>;
             async case_compare(case_id: i64, combo_ids: Vec<i64>, lang: LangDto) -> Result<CaseCompareDto, CmdError>;
+            async pairing_compare(pairing_id: i64, combo_ids: Vec<i64>, lang: LangDto) -> Result<CaseCompareDto, CmdError>;
             async brief_starter(brief: BriefDto, case_id: Option<i64>) -> Result<BriefStarterDto, CmdError>;
             async open_case_from_peek(peek: PeekOpenDto) -> Result<PeekOpenResultDto, CmdError>;
             async set_classification_override(over: ClassificationOverrideDto) -> Result<(), CmdError>;
@@ -217,19 +241,26 @@ macro_rules! command_list {
             async activation_list_replaced() -> Result<Vec<ReplacedEntryDto>, CmdError>;
             async activation_restore_replaced(id: i64) -> Result<RestoreOutcomeDto, CmdError>;
             async activation_activate_case(case_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> Result<CaseActivationDto, CmdError>;
+            async activation_activate_pairing(pairing_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> Result<CaseActivationDto, CmdError>;
             async activation_activate_collection(collection_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
+            async activation_activate_font_list(font_list_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_deactivate(faces: Vec<FaceKeyDto>, force: bool, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_deactivate_case(case_id: i64, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
+            async activation_deactivate_pairing(pairing_id: i64, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_deactivate_collection(collection_id: i64, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
+            async activation_deactivate_font_list(font_list_id: i64, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_deactivate_all(on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_keep_both(faces: Vec<FaceKeyDto>, scope: Option<ScopeDto>, on_progress: Channel<ProgressDto>) -> Result<ActivationReportDto, CmdError>;
             async activation_set_keep(on: bool) -> Result<(), CmdError>;
             async activation_vf_policy() -> Result<VfPolicyDto, CmdError>;
             async activation_set_vf_policy(policy: VfPolicyDto) -> Result<(), CmdError>;
             async case_apps(case_id: i64) -> Result<Vec<CaseAppDto>, CmdError>;
+            async pairing_apps(pairing_id: i64) -> Result<Vec<CaseAppDto>, CmdError>;
             async case_set_apps(case_id: i64, apps: Vec<CaseAppDto>) -> Result<(), CmdError>;
+            async pairing_set_apps(pairing_id: i64, apps: Vec<CaseAppDto>) -> Result<(), CmdError>;
             async installed_apps() -> Result<Vec<InstalledAppDto>, CmdError>;
             async case_app_suppress(case_id: i64) -> Result<(), CmdError>;
+            async pairing_app_suppress(pairing_id: i64) -> Result<(), CmdError>;
             async activation_availability(faces: Vec<FaceKeyDto>) -> Result<Vec<AvailabilityDto>, CmdError>;
             async activation_set_scope(faces: Vec<FaceKeyDto>, scope: ScopeDto) -> Result<ActivationReportDto, CmdError>;
             async activation_subscribe(on_event: Channel<ActivationEvent>, subscriber: Option<String>) -> Result<(), CmdError>;
@@ -252,11 +283,31 @@ macro_rules! command_list {
             async ai_apps_status() -> Result<Vec<AiAppStatusDto>, CmdError>;
             async ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> Result<AiPreviewDto, CmdError>;
             async ai_connect_apply(token: String) -> Result<AiApplyDto, CmdError>;
+            async ai_config_snippet() -> Result<String, CmdError>;
+            async ai_presence() -> Result<AiPresenceDto, CmdError>;
             async gf_catalog_status() -> Result<GfCatalogStatusDto, CmdError>;
             async gf_catalog_refresh(force: bool) -> Result<GfCatalogStatusDto, CmdError>;
+            async query_families(query: FamilyQueryDto) -> Result<FamilyPageDto, CmdError>;
+            async facets_families(query: FamilyQueryDto) -> Result<FamilyFacetsDto, CmdError>;
+            async get_family_card(key: FamilyKeyDto) -> Result<FamilyCardDto, CmdError>;
+            async set_family_favorite(key: FamilyKeyDto, on: bool) -> Result<(), CmdError>;
+            async tag_families(req: FamilyTagReqDto) -> Result<(), CmdError>;
+            async untag_families(req: FamilyTagReqDto) -> Result<(), CmdError>;
+            async activate_family(key: FamilyKeyDto, proceed: Option<bool>) -> Result<FamilyActivationDto, CmdError>;
+            async deactivate_family(key: FamilyKeyDto) -> Result<FamilyActivationDto, CmdError>;
+            async get_ai_activate() -> Result<bool, CmdError>;
+            async set_ai_activate(on: bool) -> Result<(), CmdError>;
+            async list_ai_log(offset: u32, limit: u32) -> Result<AiLogPageDto, CmdError>;
+            async clear_ai_log() -> Result<(), CmdError>;
+            async list_ai_share_log(limit: u32) -> Result<Vec<AiShareEntryDto>, CmdError>;
+            async undo_ai_activation(log_id: i64) -> Result<AiLogEntryDto, CmdError>;
+            async preview_family_style(key: FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError>;
             async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
             async gf_family_detail(family: String) -> Result<GfDetailDto, CmdError>;
             async gf_preview_fetch(families: Vec<String>) -> Result<Vec<GfPreviewDto>, CmdError>;
+            async gf_measure_status() -> Result<GfMeasureStatusDto, CmdError>;
+            async gf_measure_set(on: bool) -> Result<GfMeasureStatusDto, CmdError>;
+            async gf_measure_clear_cache() -> Result<(), CmdError>;
             async gf_download(family: String, activate: bool, auto: Option<bool>) -> Result<String, CmdError>;
             async gf_cancel_download(family: String) -> Result<bool, CmdError>;
             async gf_deactivate(family: String) -> Result<(), CmdError>;
@@ -282,8 +333,9 @@ macro_rules! command_list {
             async library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> Result<LibraryEnqueueDto, CmdError>;
             async library_queue_resume() -> Result<LibraryQueueDto, CmdError>;
             async gf_managed_folder() -> Result<GfFolderDto, CmdError>;
-            async adobe_fonts_list() -> Result<Vec<AdobeFamilyDto>, CmdError>;
-            async adobe_fonts_refresh() -> Result<Vec<AdobeFamilyDto>, CmdError>;
+            async adobe_fonts_list() -> Result<AdobeStateDto, CmdError>;
+            async adobe_fonts_refresh() -> Result<AdobeStateDto, CmdError>;
+            async adobe_open_creative_cloud() -> Result<(), CmdError>;
             async gf_auto_recent() -> Result<Vec<GfAutoFetchedDto>, CmdError>;
             async gf_auto_undo(family: String) -> Result<GfUndoDto, CmdError>;
         }
@@ -429,11 +481,18 @@ cmd!(family_groups(q: FaceQueryDto) -> Vec<FamilyGroupDto> => |s| library::famil
 cmd!(get_family_styles(family: String) -> Vec<FamilyStyleDto> => |s| library::get_family_styles(s, &family));
 cmd!(set_favorite(face: FaceKeyDto, on: bool) -> () => |s| library::set_favorite(s, &face, on));
 cmd!(list_collections() -> Vec<CollectionDto> => |s| library::list_collections(s));
+cmd!(list_font_lists() -> Vec<CollectionDto> => |s| library::list_collections(s));
 cmd!(create_collection(name: String, color: Option<String>) -> CollectionDto => |s| library::create_collection(s, &name, color.as_deref()));
+cmd!(create_font_list(name: String, color: Option<String>) -> CollectionDto => |s| library::create_collection(s, &name, color.as_deref()));
 cmd!(rename_collection(id: i64, name: String) -> () => |s| library::rename_collection(s, id, &name));
+cmd!(rename_font_list(id: i64, name: String) -> () => |s| library::rename_collection(s, id, &name));
 cmd!(delete_collection(id: i64) -> () => |s| library::delete_collection(s, id));
+cmd!(delete_font_list(id: i64) -> DeletedFontListDto => |s| library::delete_font_list(s, id));
+cmd!(restore_font_list(token: String) -> CollectionDto => |s| library::restore_font_list(s, &token));
 cmd!(add_to_collection(id: i64, faces: Vec<FaceKeyDto>) -> () => |s| library::add_to_collection(s, id, &faces));
+cmd!(add_to_font_list(id: i64, faces: Vec<FaceKeyDto>) -> () => |s| library::add_to_collection(s, id, &faces));
 cmd!(remove_from_collection(id: i64, faces: Vec<FaceKeyDto>) -> () => |s| library::remove_from_collection(s, id, &faces));
+cmd!(remove_from_font_list(id: i64, faces: Vec<FaceKeyDto>) -> () => |s| library::remove_from_collection(s, id, &faces));
 cmd!(list_tags() -> Vec<TagDto> => |s| library::list_tags(s));
 cmd!(system_tag_catalog() -> Vec<SystemTagGroupDto> => |_s| Ok(library::system_tag_catalog()));
 cmd!(tags_of(face: FaceKeyDto) -> Vec<TagDto> => |s| library::tags_of(s, &face));
@@ -457,9 +516,27 @@ cmd!(auto_log(limit: Option<u32>) -> Vec<AutoLogDto> => |s| auto::log(s, limit))
 cmd!(auto_forget_key() -> AutoStatusDto => |s| auto::forget_key(s));
 cmd!(auto_probe() -> AutoStatusDto => |s| auto::probe(s));
 cmd!(gf_catalog_status() -> GfCatalogStatusDto => |s| Ok(gf::catalog_status(s)));
-cmd!(gf_catalog_refresh(force: bool) -> GfCatalogStatusDto => |s| gf::catalog_refresh(s, force).map_err(CmdError::from));
+cmd!(gf_catalog_refresh(force: bool) -> GfCatalogStatusDto => |s| gf::catalog_refresh_manual(s, force).map_err(CmdError::from));
+cmd!(query_families(query: FamilyQueryDto) -> FamilyPageDto => |s| family_cards::query_families(s, &query));
+cmd!(facets_families(query: FamilyQueryDto) -> FamilyFacetsDto => |s| family_cards::facets_families(s, &query));
+cmd!(get_family_card(key: FamilyKeyDto) -> FamilyCardDto => |s| family_cards::get_family_card(s, &key));
+cmd!(set_family_favorite(key: FamilyKeyDto, on: bool) -> () => |s| family_cards::set_family_favorite(s, &key, on));
+cmd!(tag_families(req: FamilyTagReqDto) -> () => |s| family_cards::tag_families(s, req.tag_id, &req.keys, true));
+cmd!(untag_families(req: FamilyTagReqDto) -> () => |s| family_cards::tag_families(s, req.tag_id, &req.keys, false));
+cmd!(activate_family(key: FamilyKeyDto, proceed: Option<bool>) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, true, proceed.unwrap_or(false)));
+cmd!(deactivate_family(key: FamilyKeyDto) -> FamilyActivationDto => |s| family_cards::activate_family(s, &key, false, false));
+cmd!(get_ai_activate() -> bool => |s| ai_control::enabled(s));
+cmd!(set_ai_activate(on: bool) -> () => |s| ai_control::set_enabled(s, on));
+cmd!(list_ai_log(offset: u32, limit: u32) -> AiLogPageDto => |s| ai_control::list_log(s, offset, limit));
+cmd!(list_ai_share_log(limit: u32) -> Vec<AiShareEntryDto> => |s| ai_control::list_share_log(s, limit));
+cmd!(clear_ai_log() -> () => |s| ai_control::clear_log(s));
+cmd!(undo_ai_activation(log_id: i64) -> AiLogEntryDto => |s| ai_control::undo(s, log_id));
+cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32) -> FamilyStylePreviewDto => |s| family_cards::preview_family_style(s, &key, style_index));
 cmd!(gf_catalog_search(query: GfSearchDto) -> GfSearchPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
 cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
+cmd!(gf_measure_status() -> GfMeasureStatusDto => |s| crate::services::gf_measure::status(s));
+cmd!(gf_measure_set(on: bool) -> GfMeasureStatusDto => |s| crate::services::gf_measure::set_consent(s, on));
+cmd!(gf_measure_clear_cache() -> () => |s| crate::services::gf_measure::clear_cache(s));
 cmd!(gf_preview_fetch(families: Vec<String>) -> Vec<GfPreviewDto> => |s| gf::preview_fetch(s, &families).map_err(CmdError::from));
 cmd!(gf_download(family: String, activate: bool, auto: Option<bool>) -> String => |s| gf::gf_download(s, &family, activate, auto.unwrap_or(false)).map_err(CmdError::from));
 cmd!(gf_cancel_download(family: String) -> bool => |s| Ok(gf::cancel_family(s, &family)));
@@ -486,16 +563,19 @@ cmd!(task_resume(id: String) -> bool => |s| Ok(s.tasks.resume(&id)));
 cmd!(library_queue_add(faces: Vec<FaceKeyDto>, confirmed: bool) -> LibraryEnqueueDto => |s| library_copy::queue_faces(s, &faces, confirmed));
 cmd!(library_queue_resume() -> LibraryQueueDto => |s| library_copy::resume(s));
 cmd!(gf_managed_folder() -> GfFolderDto => |s| Ok(gf::managed_folder(s)));
-cmd!(adobe_fonts_list() -> Vec<AdobeFamilyDto> => |s| Ok(gf::adobe_list(s)));
-cmd!(adobe_fonts_refresh() -> Vec<AdobeFamilyDto> => |s| {
+cmd!(adobe_fonts_list() -> AdobeStateDto => |s| Ok(gf::adobe_state(s)));
+cmd!(adobe_fonts_refresh() -> AdobeStateDto => |s| {
     gf::adobe_refresh(s);
-    Ok(gf::adobe_list(s))
+    Ok(gf::adobe_state(s))
 });
+cmd!(adobe_open_creative_cloud() -> () => |_s| crate::services::adobe_watch::open_creative_cloud());
 cmd!(gf_auto_recent() -> Vec<GfAutoFetchedDto> => |s| Ok(online::recent_dtos(s)));
 cmd!(gf_auto_undo(family: String) -> GfUndoDto => |s| online::undo(s, &family).map(|n| GfUndoDto { undone: n as u32 }));
 cmd!(ai_apps_status() -> Vec<AiAppStatusDto> => |s| ai_connect::ai_apps_status(s));
 cmd!(ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> AiPreviewDto => |s| ai_connect::ai_connect_preview(s, app_id, action));
 cmd!(ai_connect_apply(token: String) -> AiApplyDto => |s| ai_connect::ai_connect_apply(s, &token));
+cmd!(ai_config_snippet() -> String => |s| ai_connect::ai_config_snippet(s));
+cmd!(ai_presence() -> AiPresenceDto => |s| Ok(crate::services::ai_presence::snapshot(s)));
 cmd!(disk_free(target: String) -> u64 => |s| system::disk_free(s, &target));
 cmd!(get_ui_state() -> UiStateDto => |s| system::get_ui_state(s));
 cmd!(set_ui_state(state: UiStateDto) -> () => |s| system::set_ui_state(s, &state));
@@ -507,6 +587,8 @@ cmd!(similar_families(face: FaceKeyDto, opts: SimilarOptsDto, q: FaceQueryDto) -
 cmd!(axis_stats(q: FaceQueryDto) -> Vec<AxisStatsDto> => |s| analysis::axis_stats(s, &q));
 cmd!(axis_histogram(q: FaceQueryDto, bins: u32) -> Vec<AxisHistogramDto> => |s| analysis::axis_histograms(s, &q, bins));
 cmd!(class_facets(q: FaceQueryDto) -> Vec<ClassFacetDto> => |s| analysis::class_facets(s, &q));
+cmd!(anatomy_facets(q: FaceQueryDto) -> Vec<AnatomyFacetDto> => |s| analysis::anatomy_facets(s, &q));
+cmd!(filter_facets(q: FaceQueryDto) -> FilterFacetsDto => |s| library::filter_facets(s, &q));
 cmd!(pair_candidates(face: FaceKeyDto, opts: PairOptsDto) -> Vec<PairCandidateDto> => |s| analysis::pair_candidates(s, &face, &opts));
 cmd!(role_fit(face: FaceKeyDto, role: RoleRefDto, project_vi: Option<bool>) -> RoleFitDto => |s| suggest::role_fit(s, &face, &role, project_vi.unwrap_or(false)));
 cmd!(role_fit_faces(role: RoleRefDto, opts: RoleFitListOptsDto) -> RoleFitPageDto => |s| suggest::role_fit_faces(s, &role, &opts));
@@ -520,9 +602,13 @@ cmd!(assess_pair(a: FaceKeyDto, b: FaceKeyDto, opts: PairOptsDto) -> PairCandida
 cmd!(reveal_location(path: String) -> () => |s| system::reveal_location(s, &path, &|p| {
     tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| e.to_string())
 }));
+cmd!(reveal_backups() -> () => |s| system::reveal_backups(s, &|p| {
+    tauri_plugin_opener::open_path(p, None::<&str>).map_err(|e| e.to_string())
+}));
 cmd!(reveal_source(source_id: i64) -> () => |s| system::reveal_source(s, source_id, &|p| {
     tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| e.to_string())
 }));
+cmd!(source_decline_cloud(source_id: i64) -> () => |s| cloud_download::decline(s, source_id));
 cmd!(source_download_cloud(source_id: i64, on_progress: Channel<CloudDownloadProgressDto>) -> CloudDownloadReportDto => |s| {
     cloud_download::download_source(s, source_id, &mut |p| {
         let _ = on_progress.send(p);
@@ -579,14 +665,23 @@ cmd!(set_classification_override(over: ClassificationOverrideDto) -> () => |s| a
 cmd!(clear_classification_override(face: FaceKeyDto) -> () => |s| analysis::clear_classification_override(s, &face));
 cmd!(describe(text: String) -> DescribeDto => |s| Ok(describe::describe(s, &text)));
 cmd!(create_case(name: Option<String>, brief: Option<BriefDto>, settings: Option<CaseSettingsDto>) -> CaseDto => |s| cases::create_case(s, name.as_deref(), brief.as_ref(), settings.as_ref()));
+cmd!(create_pairing(name: Option<String>, brief: Option<BriefDto>, settings: Option<CaseSettingsDto>) -> CaseDto => |s| cases::create_case(s, name.as_deref(), brief.as_ref(), settings.as_ref()));
 cmd!(list_cases(include_deleted: bool) -> Vec<CaseSummaryDto> => |s| cases::list_cases(s, include_deleted));
+cmd!(list_pairings(include_deleted: bool) -> Vec<CaseSummaryDto> => |s| cases::list_cases(s, include_deleted));
 cmd!(open_case(id: i64) -> CaseDto => |s| cases::open_case(s, id));
+cmd!(open_pairing(id: i64) -> CaseDto => |s| cases::open_case(s, id));
 cmd!(get_case(id: i64) -> CaseDto => |s| cases::get_case(s, id));
+cmd!(get_pairing(id: i64) -> CaseDto => |s| cases::get_case(s, id));
 cmd!(update_case(id: i64, patch: CasePatchDto) -> CaseDto => |s| cases::update_case(s, id, &patch));
+cmd!(update_pairing(id: i64, patch: CasePatchDto) -> CaseDto => |s| cases::update_case(s, id, &patch));
 cmd!(delete_case(id: i64) -> () => |s| cases::delete_case(s, id));
+cmd!(delete_pairing(id: i64) -> () => |s| cases::delete_case(s, id));
 cmd!(restore_case(id: i64) -> CaseDto => |s| cases::restore_case(s, id));
+cmd!(restore_pairing(id: i64) -> CaseDto => |s| cases::restore_case(s, id));
 cmd!(add_to_case(case_id: Option<i64>, faces: Vec<FaceKeyDto>, origin: Option<CaseOriginDto>) -> AddToCaseDto => |s| cases::add_to_case(s, case_id, &faces, origin));
+cmd!(add_to_pairing(pairing_id: Option<i64>, faces: Vec<FaceKeyDto>, origin: Option<CaseOriginDto>) -> AddToCaseDto => |s| cases::add_to_case(s, pairing_id, &faces, origin));
 cmd!(remove_from_case(case_id: i64, faces: Vec<FaceKeyDto>) -> u32 => |s| cases::remove_from_case(s, case_id, &faces));
+cmd!(remove_from_pairing(pairing_id: i64, faces: Vec<FaceKeyDto>) -> u32 => |s| cases::remove_from_case(s, pairing_id, &faces));
 cmd!(create_combo(case_id: i64, name: Option<String>, from_combo: Option<i64>) -> ComboDto => |s| cases::create_combo(s, case_id, name.as_deref(), from_combo));
 cmd!(update_combo(id: i64, patch: ComboPatchDto) -> ComboDto => |s| cases::update_combo(s, id, &patch));
 cmd!(delete_combo(id: i64) -> () => |s| cases::delete_combo(s, id));
@@ -597,6 +692,7 @@ cmd!(remove_combo_role(combo_id: i64, role: ComboRoleDto) -> ComboDto => |s| cas
 cmd!(rename_combo_role(combo_id: i64, role: ComboRoleDto, new_name: String) -> ComboDto => |s| cases::rename_combo_role(s, combo_id, &role, &new_name));
 cmd!(reorder_combo_roles(combo_id: i64, roles: Vec<ComboRoleDto>) -> ComboDto => |s| cases::reorder_combo_roles(s, combo_id, &roles));
 cmd!(case_compare(case_id: i64, combo_ids: Vec<i64>, lang: LangDto) -> CaseCompareDto => |s| cases::case_compare(s, case_id, &combo_ids, lang));
+cmd!(pairing_compare(pairing_id: i64, combo_ids: Vec<i64>, lang: LangDto) -> CaseCompareDto => |s| cases::case_compare(s, pairing_id, &combo_ids, lang));
 cmd!(brief_starter(brief: BriefDto, case_id: Option<i64>) -> BriefStarterDto => |s| brief::brief_starter(s, &brief, case_id));
 cmd!(open_case_from_peek(peek: PeekOpenDto) -> PeekOpenResultDto => |s| cases::open_case_from_peek(s, &peek));
 cmd!(create_combos(case_id: i64, combos: Vec<NewComboDto>) -> Vec<ComboDto> => |s| cases::create_combos(s, case_id, &combos));
@@ -694,9 +790,25 @@ cmd!(activation_activate_case(case_id: i64, scope: Option<ScopeDto>, proceed: bo
     activation::queue_library_copies(s, &r.report);
     Ok(r)
 });
+cmd!(activation_activate_pairing(pairing_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> CaseActivationDto => |s| {
+    s.library_copy.note_activity();
+    let r = activation::activate_case(s, pairing_id, scope, proceed, &mut |p| {
+        let _ = on_progress.send(p);
+    })?;
+    activation::queue_library_copies(s, &r.report);
+    Ok(r)
+});
 cmd!(activation_activate_collection(collection_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
     s.library_copy.note_activity();
     let r = activation::activate_collection(s, collection_id, scope, proceed, &mut |p| {
+        let _ = on_progress.send(p);
+    })?;
+    activation::queue_library_copies(s, &r);
+    Ok(r)
+});
+cmd!(activation_activate_font_list(font_list_id: i64, scope: Option<ScopeDto>, proceed: bool, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
+    s.library_copy.note_activity();
+    let r = activation::activate_collection(s, font_list_id, scope, proceed, &mut |p| {
         let _ = on_progress.send(p);
     })?;
     activation::queue_library_copies(s, &r);
@@ -712,8 +824,18 @@ cmd!(activation_deactivate_case(case_id: i64, on_progress: Channel<ProgressDto>)
         let _ = on_progress.send(p);
     })
 });
+cmd!(activation_deactivate_pairing(pairing_id: i64, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
+    activation::deactivate_case(s, pairing_id, &mut |p| {
+        let _ = on_progress.send(p);
+    })
+});
 cmd!(activation_deactivate_collection(collection_id: i64, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
     activation::deactivate_collection(s, collection_id, &mut |p| {
+        let _ = on_progress.send(p);
+    })
+});
+cmd!(activation_deactivate_font_list(font_list_id: i64, on_progress: Channel<ProgressDto>) -> ActivationReportDto => |s| {
+    activation::deactivate_collection(s, font_list_id, &mut |p| {
         let _ = on_progress.send(p);
     })
 });
@@ -735,8 +857,11 @@ cmd!(activation_set_keep(on: bool) -> () => |s| activation::set_keep(s, on));
 cmd!(activation_vf_policy() -> VfPolicyDto => |s| activation::vf_policy(s));
 cmd!(activation_set_vf_policy(policy: VfPolicyDto) -> () => |s| activation::set_vf_policy(s, policy));
 cmd!(case_apps(case_id: i64) -> Vec<CaseAppDto> => |s| app_sets::case_apps(s, case_id));
+cmd!(pairing_apps(pairing_id: i64) -> Vec<CaseAppDto> => |s| app_sets::case_apps(s, pairing_id));
 cmd!(case_set_apps(case_id: i64, apps: Vec<CaseAppDto>) -> () => |s| app_sets::set_case_apps(s, case_id, &apps));
+cmd!(pairing_set_apps(pairing_id: i64, apps: Vec<CaseAppDto>) -> () => |s| app_sets::set_case_apps(s, pairing_id, &apps));
 cmd!(case_app_suppress(case_id: i64) -> () => |s| app_sets::case_app_suppress(s, case_id));
+cmd!(pairing_app_suppress(pairing_id: i64) -> () => |s| app_sets::case_app_suppress(s, pairing_id));
 cmd!(installed_apps() -> Vec<InstalledAppDto> => |_s| Ok(app_sets::installed_apps()));
 cmd!(activation_availability(faces: Vec<FaceKeyDto>) -> Vec<AvailabilityDto> => |s| activation::availability(s, &faces));
 cmd!(activation_set_scope(faces: Vec<FaceKeyDto>, scope: ScopeDto) -> ActivationReportDto => |s| activation::set_scope(s, &faces, scope));
@@ -955,5 +1080,22 @@ mod sub_key_tests {
         assert_ne!(sub_key("main", None, "scan"), sub_key("main", Some("sidebar"), "scan"));
         assert_ne!(sub_key("main", None, "scan"), sub_key("main", None, "task"));
         assert_ne!(sub_key("main", None, "scan"), sub_key("other", None, "scan"));
+    }
+}
+
+#[cfg(test)]
+mod unique_command_tests {
+    use super::COMMANDS;
+
+    /// `generate_handler!` nhận tên trùng mà không báo lỗi biên dịch, nên kiểm ở đây.
+    #[test]
+    fn every_command_is_registered_once_and_delete_font_list_is_the_undoable_one() {
+        let mut seen = std::collections::HashSet::new();
+        for c in COMMANDS {
+            assert!(seen.insert(c.name), "lệnh đăng ký hai lần: {}", c.name);
+        }
+        let del: Vec<_> = COMMANDS.iter().filter(|c| c.name == "delete_font_list").collect();
+        assert_eq!(del.len(), 1);
+        assert!(del[0].result.contains("DeletedFontListDto"), "{}", del[0].result);
     }
 }

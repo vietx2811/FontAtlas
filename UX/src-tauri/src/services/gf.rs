@@ -176,7 +176,17 @@ pub struct AdobeFont {
     pub style: String,
 }
 
-pub type AdobeProvider = Box<dyn Fn() -> Vec<AdobeFont> + Send + Sync>;
+/// `None` = lần này không liệt kê được: giữ danh sách cũ.
+pub type AdobeProvider = Box<dyn Fn() -> Option<Vec<AdobeFont>> + Send + Sync>;
+
+/// Kiểu đã thêm trong Creative Cloud nhưng chỉ dùng trong app Adobe (từ file siêu dữ liệu). `None` = không đọc được → coi như không có.
+pub type AdobeAddedProvider = Box<dyn Fn() -> Option<Vec<fontatlas_activate::AdobeAppsOnlyStyle>> + Send + Sync>;
+
+#[derive(Default)]
+struct AdobeData {
+    installed: Vec<AdobeFont>,
+    apps_only: Vec<fontatlas_activate::AdobeAppsOnlyStyle>,
+}
 
 #[derive(Default)]
 pub struct GfState {
@@ -189,8 +199,13 @@ pub struct GfState {
     gate: FamilyGate,
     /// Một lần xem trước một lúc: tổng đồng thời ≤ 4 dù UI gọi dồn.
     preview_gate: Mutex<()>,
-    adobe: RwLock<Vec<AdobeFont>>,
+    /// Việc "đo trước" danh mục (một lượt một lúc).
+    pub(crate) measure: crate::services::gf_measure::Job,
+    /// Một khoá cho cả hai danh sách: người đọc không bao giờ thấy nửa cũ nửa mới.
+    adobe: RwLock<AdobeData>,
     adobe_provider: OnceLock<AdobeProvider>,
+    adobe_added_provider: OnceLock<AdobeAddedProvider>,
+    pub(crate) adobe_sync: crate::services::adobe_watch::AdobeSync,
     /// Đang làm mới danh mục nền (lúc khởi động / lần ensure đầu khi chưa có danh mục): chỉ một lần một lúc.
     refreshing: AtomicBool,
     /// Việc làm tiếp sau khi làm mới danh mục xong (vd. tải các họ plugin đã xin khi chưa có danh mục).
@@ -234,6 +249,10 @@ impl GfState {
     pub(crate) fn busy(&self) -> bool {
         !self.jobs.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
     }
+    /// Đang tải file xem trước cho người dùng.
+    pub(crate) fn previewing(&self) -> bool {
+        matches!(self.preview_gate.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+    }
     pub(crate) fn trash_override(&self) -> Option<PathBuf> {
         self.trash_dir.get().cloned()
     }
@@ -245,6 +264,10 @@ impl GfState {
     /// Nối bộ liệt kê Adobe Fonts (CoreText, của 06). Chỉ đặt một lần.
     pub fn set_adobe_provider(&self, p: AdobeProvider) {
         let _ = self.adobe_provider.set(p);
+    }
+    /// Nối bộ đọc danh sách "chỉ trong app Adobe". Không nối (test) thì không đọc file nào của Creative Cloud.
+    pub fn set_adobe_added_provider(&self, p: AdobeAddedProvider) {
+        let _ = self.adobe_added_provider.set(p);
     }
 }
 
@@ -348,6 +371,13 @@ pub fn catalog_refresh(state: &AppState, force: bool) -> Result<GfCatalogStatusD
     Ok(catalog_status(state))
 }
 
+/// Nút "Làm mới danh mục": như `catalog_refresh`, xong thì đo tiếp phần mới (không làm gì nếu chưa đồng ý đo).
+pub fn catalog_refresh_manual(state: &Arc<AppState>, force: bool) -> Result<GfCatalogStatusDto, GfError> {
+    let status = catalog_refresh(state, force)?;
+    crate::services::gf_measure::start(state);
+    Ok(status)
+}
+
 /// Bộ tải dùng chung client của tiến trình: nguồn chính + dự phòng (jsDelivr) theo cấu hình.
 fn fetcher_for(net: &NetConfig) -> Result<fontatlas_gfonts::fetch::Fetcher, GfError> {
     let client = fontatlas_gfonts::http::shared_client(net.local_only).map_err(http_err)?;
@@ -375,7 +405,7 @@ fn refresh_err(e: RefreshError) -> GfError {
 type Installed = HashMap<String, (PathBuf, Provenance)>;
 
 /// Họ đã tải (đọc `provenance.json` từng thư mục con của thư mục quản lý), khoá theo tên đã chuẩn hoá.
-fn installed(state: &AppState) -> Installed {
+pub(crate) fn installed(state: &AppState) -> Installed {
     installed_in(&managed_dir(state))
 }
 
@@ -396,7 +426,7 @@ pub(crate) fn installed_in(dir: &Path) -> Installed {
 }
 
 /// Bản đã tải cũ hơn danh mục: file nào của họ đổi sha256 (hoặc mất) so với danh mục hiện tại.
-fn outdated(fam: &Family, p: &Provenance) -> bool {
+pub(crate) fn outdated(fam: &Family, p: &Provenance) -> bool {
     fam.files.iter().chain(fam.license_file.iter()).any(|e| {
         let name = e.path.rsplit('/').next().unwrap_or_default();
         p.files.iter().find(|f| f.name == name).is_none_or(|f| !f.sha256.eq_ignore_ascii_case(&e.sha256))
@@ -460,7 +490,7 @@ fn local_face_in(state: &AppState, ps: &str, managed: &[i64]) -> Option<FaceKey>
 }
 
 /// Face của họ đã có ở nguồn KHÁC GoogleFonts, khớp PostScript name từng style.
-fn local_faces_for(state: &AppState, fam: &Family) -> Vec<GfLocalFaceDto> {
+pub(crate) fn local_faces_for(state: &AppState, fam: &Family) -> Vec<GfLocalFaceDto> {
     let managed: Vec<i64> = state.with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::GoogleFonts).map(|s| s.id).collect())).unwrap_or_default();
     fam.styles
         .iter()
@@ -469,11 +499,11 @@ fn local_faces_for(state: &AppState, fam: &Family) -> Vec<GfLocalFaceDto> {
         .collect()
 }
 
-fn category_name(raw: &str) -> String {
+pub(crate) fn category_name(raw: &str) -> String {
     raw.to_lowercase().replace('_', "-")
 }
 
-fn license_name(raw: &str) -> String {
+pub(crate) fn license_name(raw: &str) -> String {
     match raw {
         "APACHE2" => "Apache".into(),
         other => other.to_string(),
@@ -734,6 +764,7 @@ fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &
             if activate.load(Ordering::SeqCst) {
                 activate_keys(state, &keys);
             }
+            crate::services::family_cards::inherit_marks(state, &fam.family, &keys);
             return Ok(keys);
         }
     } else if opts.update {
@@ -754,6 +785,7 @@ fn download_and_index(state: &Arc<AppState>, fam: &Family, commit: &str, task: &
     if activate.load(Ordering::SeqCst) || was_active {
         activate_keys(state, &keys);
     }
+    crate::services::family_cards::inherit_marks(state, &fam.family, &keys);
     Ok(keys)
 }
 
@@ -792,7 +824,7 @@ fn replace_installed(state: &Arc<AppState>, managed: &Path, target: &Path, stage
 }
 
 /// Face của bản đã tải, theo `provenance.json` (thư mục có thể chứa cả file của người dùng: chỉ file Google ghi trong provenance tính).
-fn old_faces(state: &AppState, dir: &Path) -> Vec<FaceKey> {
+pub(crate) fn old_faces(state: &AppState, dir: &Path) -> Vec<FaceKey> {
     let Some(p) = install::read_provenance(dir) else { return Vec::new() };
     let files: Vec<String> = prov_font_paths(dir, &p).into_iter().map(|p| p.to_string_lossy().into_owned()).collect();
     let mut keys: Vec<FaceKey> = Vec::new();
@@ -1018,6 +1050,12 @@ fn preview_dir(state: &AppState) -> PathBuf {
     state.dirs.cache.join("gf-preview")
 }
 
+/// Tải (nếu chưa có) các file vào `dir`, kiểm sha256; dùng cho "đo trước".
+pub(crate) fn fetch_into(state: &AppState, commit: &str, items: Vec<FileEntry>, dir: &std::path::Path, cancel: &AtomicBool) -> Result<Vec<Result<PathBuf, fontatlas_gfonts::fetch::FetchError>>, GfError> {
+    let net = state.gf.net().clone();
+    run_async(async { Ok::<_, GfError>(gfpreview::fetch_many_cancellable(&fetcher_for(&net)?, commit, items, dir, cancel).await) })?
+}
+
 /// Tải file Regular của các họ vào cache xem trước (tối đa 4 một lúc). Họ không có trong danh mục → `url` rỗng.
 pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPreviewDto>, GfError> {
     if !enabled(state) {
@@ -1027,7 +1065,9 @@ pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPrev
     let net = state.gf.net().clone();
     let dir = preview_dir(state);
     let picks: Vec<(String, Option<FileEntry>)> = families.iter().take(64).map(|n| (n.clone(), ix.family(n).and_then(gfpreview::pick_regular).cloned())).collect();
-    let items: Vec<FileEntry> = picks.iter().filter_map(|(_, e)| e.clone()).collect();
+    // file đã "đo trước" có sẵn trong kho riêng: hiện ngay, không tải lại
+    let measured = crate::services::gf_measure::dir(state);
+    let items: Vec<FileEntry> = picks.iter().filter_map(|(_, e)| e.clone()).filter(|e| !gfpreview::cached_path(&measured, e).is_file()).collect();
     let commit = ix.catalog.repo_commit.clone();
     let _gate = state.gf.preview_gate.lock().unwrap_or_else(|e| e.into_inner());
     let results = run_async(async {
@@ -1039,6 +1079,7 @@ pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPrev
         .into_iter()
         .map(|(family, e)| {
             let url = match e {
+                Some(e) if gfpreview::cached_path(&measured, &e).is_file() => format!("{}_0.font", e.sha256.to_lowercase()),
                 Some(e) => match it.next() {
                     Some(Ok(_)) => format!("{}_0.font", e.sha256.to_lowercase()),
                     _ => String::new(),
@@ -1054,7 +1095,7 @@ pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPrev
 pub fn serve_preview_font(state: &AppState, uri: &str, origin: Option<&str>) -> Option<fontatlas_preview::PreviewHttp> {
     let (hash, _) = fontatlas_preview::parse_font_uri(uri).ok()?;
     let path = preview_dir(state).join(format!("{hash}.ttf"));
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = std::fs::read(path).or_else(|_| std::fs::read(crate::services::gf_measure::dir(state).join(format!("{hash}.ttf")))).ok()?;
     Some(fontatlas_preview::PreviewHttp {
         status: 200,
         content_type: "font/ttf",
@@ -1083,6 +1124,8 @@ pub fn refresh_in_background(state: &Arc<AppState>) -> bool {
     let spawned = std::thread::Builder::new().name("gf-catalog".into()).spawn(move || {
         let _ = catalog_refresh(&st, false);
         st.gf.refreshing.store(false, Ordering::SeqCst);
+        // đã đồng ý "đo trước": làm tiếp / đo phần mới của danh mục (không làm gì nếu chưa đồng ý)
+        crate::services::gf_measure::start(&st);
         // việc xếp hàng chờ danh mục chạy tiếp (kể cả khi làm mới lỗi: việc đó tự xử lý "vẫn chưa có danh mục")
         let conts: Vec<AfterRefresh> = std::mem::take(&mut *st.gf.after_refresh.lock().unwrap_or_else(|e| e.into_inner()));
         for c in conts {
@@ -1132,28 +1175,66 @@ pub fn adobe_refresh_in_background(state: &Arc<AppState>) {
 
 /// Thay danh sách Adobe Fonts bằng kết quả liệt kê mới (nguồn sự thật: Creative Cloud bật/gỡ bất cứ lúc nào).
 pub fn adobe_set(state: &AppState, fonts: Vec<AdobeFont>) {
-    *state.gf.adobe.write().unwrap_or_else(|e| e.into_inner()) = fonts;
+    state.gf.adobe.write().unwrap_or_else(|e| e.into_inner()).installed = fonts;
 }
 
-/// Liệt kê lại qua bộ liệt kê đã nối (không có thì giữ nguyên). Không đọc/băm/chép file nào.
+/// Liệt kê lại qua bộ liệt kê đã nối (không có thì giữ nguyên). Không đọc/băm/chép file font nào.
+/// Đồng bộ và tuần tự (một lượt một lúc); danh sách đổi thì phát `ActivationEvent::AdobeChanged`.
 pub fn adobe_refresh(state: &AppState) {
-    // bộ liệt kê tiêm (test) nếu có, không thì CoreText qua engine kích hoạt
-    let fonts = match state.gf.adobe_provider.get() {
-        Some(p) => p(),
-        None => state.activation.adobe_fonts(),
-    };
-    adobe_set(state, fonts);
+    state.gf.adobe_sync.run(|| {
+        // bộ liệt kê tiêm (test) nếu có, không thì CoreText qua engine kích hoạt; lỗi liệt kê: giữ danh sách đã cài cũ
+        let fonts = match state.gf.adobe_provider.get() {
+            Some(p) => p(),
+            None => state.activation.adobe_fonts(),
+        };
+        // file thiếu / lạ → rỗng (fail-closed: chỉ còn font đã cài), không giữ danh sách cũ
+        let apps_only = state.gf.adobe_added_provider.get().and_then(|p| p()).unwrap_or_default();
+        let mut cur = state.gf.adobe.write().unwrap_or_else(|e| e.into_inner());
+        let mut changed = false;
+        if let Some(fonts) = fonts.filter(|f| *f != cur.installed) {
+            cur.installed = fonts;
+            changed = true;
+        }
+        if cur.apps_only != apps_only {
+            cur.apps_only = apps_only;
+            changed = true;
+        }
+        changed
+    })
+    .then(|| state.hubs.activation.emit(crate::dto::events::ActivationEvent::AdobeChanged));
+}
+
+/// Danh sách hiện có + còn đang đọc hay không (chưa xong lượt đầu, hoặc đang có lượt chạy).
+pub fn adobe_state(state: &AppState) -> crate::dto::gf::AdobeStateDto {
+    let scanning = state.gf.adobe_sync.scanning();
+    crate::dto::gf::AdobeStateDto { families: adobe_list(state), scanning }
 }
 
 pub fn adobe_list(state: &AppState) -> Vec<AdobeFamilyDto> {
-    let mut map: std::collections::BTreeMap<String, Vec<AdobeStyleDto>> = std::collections::BTreeMap::new();
-    for f in state.gf.adobe.read().unwrap_or_else(|e| e.into_inner()).iter() {
-        map.entry(f.family.clone()).or_default().push(AdobeStyleDto { post_script_name: f.postscript_name.clone(), style: f.style.clone() });
+    // khoá chuẩn hoá → (tên hiển thị, kiểu đã cài, kiểu chỉ trong app Adobe); tên của bản đã cài được ưu tiên
+    let mut map: std::collections::BTreeMap<String, (String, Vec<AdobeStyleDto>, Vec<String>)> = std::collections::BTreeMap::new();
+    use fontatlas_activate::adobe_key;
+    let data = state.gf.adobe.read().unwrap_or_else(|e| e.into_inner());
+    for f in &data.installed {
+        let e = map.entry(adobe_key(&f.family)).or_insert_with(|| (f.family.clone(), Vec::new(), Vec::new()));
+        e.1.push(AdobeStyleDto { post_script_name: f.postscript_name.clone(), style: f.style.clone() });
     }
-    map.into_iter().map(|(family, mut styles)| {
+    for f in &data.apps_only {
+        let e = map.entry(adobe_key(&f.family)).or_insert_with(|| (f.family.clone(), Vec::new(), Vec::new()));
+        let key = adobe_key(&f.style);
+        // kiểu đã cài (hoặc đã đếm) không đếm lần nữa
+        if !e.1.iter().any(|s| adobe_key(&s.style) == key) && !e.2.iter().any(|s| adobe_key(s) == key) {
+            e.2.push(f.style.clone());
+        }
+    }
+    let mut out: Vec<AdobeFamilyDto> = map.into_values().map(|(family, mut styles, apps_only_styles)| {
         styles.sort_by(|a, b| a.post_script_name.cmp(&b.post_script_name));
-        AdobeFamilyDto { family, styles }
-    }).collect()
+        // họ có ít nhất một kiểu đã cài vào máy thì tính là đã cài
+        let availability = if styles.is_empty() { AdobeAvailabilityDto::AdobeAppsOnly } else { AdobeAvailabilityDto::Installed };
+        AdobeFamilyDto { family, availability, styles, apps_only_styles }
+    }).collect();
+    out.sort_by(|a, b| a.family.cmp(&b.family));
+    out
 }
 
 // ---------- thư mục quản lý ----------
@@ -1349,6 +1430,32 @@ fn do_folder_change(state: &Arc<AppState>, old: &Path, new: &Path, move_existing
     // bật lại: hash không đổi nên khoá cũ vẫn đúng, nay trỏ về đường mới
     reactivate_all(&reactivate);
     Ok(())
+}
+
+/// Tải (vào cache xem trước, không cài) file font của MỘT style và trả `<sha256>_0.font`. Họ Variable: nhiều style dùng chung một file.
+pub(crate) fn preview_file(state: &AppState, fam: &Family, file_path: &str) -> Result<String, GfError> {
+    if !enabled(state) {
+        return Err(GfError::Disabled);
+    }
+    let ix = index(state).ok_or(GfError::NotInCatalog)?;
+    let entry = fam.files.iter().find(|f| f.path == file_path).cloned().ok_or(GfError::NotInCatalog)?;
+    let net = state.gf.net().clone();
+    let dir = preview_dir(state);
+    let commit = ix.catalog.repo_commit.clone();
+    let _gate = state.gf.preview_gate.lock().unwrap_or_else(|e| e.into_inner());
+    let sha = entry.sha256.to_lowercase();
+    let r = run_async(async { Ok::<_, GfError>(gfpreview::fetch_many(&fetcher_for(&net)?, &commit, vec![entry], &dir).await) })??;
+    gfpreview::prune(&dir, gfpreview::MAX_CACHE_BYTES);
+    match r.into_iter().next() {
+        Some(Ok(_)) => Ok(format!("{sha}_0.font")),
+        _ => Err(GfError::Offline("preview".into())),
+    }
+}
+
+/// Chỉ cho test/bench: đặt danh mục trong bộ nhớ (không qua mạng/cache).
+#[doc(hidden)]
+pub fn set_catalog_for_test(state: &AppState, cat: fontatlas_gfonts::catalog::Catalog) {
+    *state.gf.index.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(Index::new(cat)));
 }
 
 #[cfg(test)]

@@ -71,6 +71,17 @@ impl Store {
         Ok(out)
     }
 
+    /// Face đã tính độ phủ với `db_version` mà cmap KHÔNG đạt tiếng Nga lẫn tiếng Hy Lạp (khoá: hash hex, face_index).
+    pub fn faces_without_cyrillic_or_greek(&self, db_version: &str) -> Result<Vec<(String, u32)>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT lower(hex(s.hash)), s.face_index FROM face_lang_state s
+             WHERE s.db_version = ?1 AND NOT EXISTS (SELECT 1 FROM face_langs l
+                 WHERE l.hash = s.hash AND l.face_index = s.face_index AND l.lang IN ('rus','ell'))",
+        )?;
+        let rows = st.query_map([db_version], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u32>(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     /// Ghi kết quả của một face (thay toàn bộ hàng cũ) và đánh dấu đã tính với `db_version`.
     pub fn put_face_langs(&self, key: &FaceKey, db_version: &str, rows: &[LangRow]) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;

@@ -14,3 +14,13 @@
 
 .fa-model { flex-wrap: wrap; }
 .fa-side[data-collapsed="true"] .fa-model-details { display: none; }
+
+/* Thông tin mới trượt lên, không nhảy cụt. */
+.fa-model, .fa-model-text, .fa-model-meta { animation: fa-model-in .24s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes fa-model-in { from { opacity: 0; transform: translateY(6px); } }
+.fa-model-text { font-variant-numeric: tabular-nums; }
+.fa-model-meta { display: block; margin-top: 2px; font-size: var(--text-2xs); color: var(--muted); }
+.fa-model-actions button { transition: background-color .15s, transform .1s; }
+.fa-model-actions button:active { transform: scale(.92); background: var(--chrome-active); }
+.fa-model-actions button.fa-model-ic { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; }
+@media (prefers-reduced-motion: reduce) { .fa-model, .fa-model-text, .fa-model-meta { animation: none; } .fa-model-actions button, .fa-ring .fgc { transition: none; } }

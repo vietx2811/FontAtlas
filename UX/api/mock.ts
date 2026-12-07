@@ -59,18 +59,21 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{Mn}/gu, '').replace(/
 const keyOf = (k: FaceKeyDto) => `${k.hashHex}:${k.faceIndex}`;
 const ok = <T,>(v: T): Promise<T> => Promise.resolve(structuredClone(v));
 
-/** Ảnh preview giả: SVG chữ đen trên nền trong suốt (dùng làm mask như PNG alpha thật). */
+/** Ảnh preview giả: SVG chữ đen trên nền trong suốt (dùng làm mask như PNG alpha thật). Baseline ở 0.445 chiều cao như renderer thật (vpad + ascent ≈ 0.95 em trên canvas cao 7/3 em). */
 function svgPreview(text: string, px: PxBucket, family: string, weight: number, italic: boolean): string {
   const { width, height } = cssSize(px);
   const esc = (s: string) => s.replace(/[<>&"']/g, c => `&#${c.charCodeAt(0)};`);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><text x="4" y="${height * 0.68}" font-size="${px / 2}" font-family="${esc(SYSTEM_FONTS[family] ?? family)}, sans-serif" font-weight="${weight}" font-style="${italic ? 'italic' : 'normal'}" fill="#000">${esc(text)}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><text x="4" y="${height * 0.445}" font-size="${px / 2}" font-family="${esc(SYSTEM_FONTS[family] ?? family)}, sans-serif" font-weight="${weight}" font-style="${italic ? 'italic' : 'normal'}" fill="#000">${esc(text)}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 import { createMockCases } from './mockCases';
 import { createMockSuggest } from './mockSuggest';
 import { createMockAuto, type MockAutoOptions } from './mockAuto';
+import { createMockAiActivation, type MockAiActivationOptions } from './aiActivation';
 import { createMockAi, type MockAiOptions } from './mockAi';
+import { createMockPresence } from './mockPresence';
+import { createMockFamilyCards } from './mockFamilyCards';
 import { createMockOnline, type MockOnlineOptions } from './mockOnline';
 import { createMockLibrary, LIBRARY_SOURCE_ID, type MockLibraryOptions } from './mockLibrary';
 import { createMockTasks } from './mockTasks';
@@ -78,11 +81,12 @@ import { createMockBackup, type MockBackupOptions } from './mockBackup';
 import { badgeOf, coverageFor, listFor, matchesLangs } from './mockLang';
 import { createMockResolve } from './mockResolve';
 import type { DuplicateGroupDto, DuplicateMemberDto, BootStatusDto, EmbedStatusDto, LegacyStateDto, ModelStatusDto, OnboardingDto, ScanEvent, AxisHistogramDto, NameClashDto } from './types';
-export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; online?: MockOnlineOptions; library?: MockLibraryOptions; backup?: MockBackupOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
+export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; aiActivation?: MockAiActivationOptions; online?: MockOnlineOptions; library?: MockLibraryOptions; backup?: MockBackupOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; /** Đã xong hướng dẫn ở bản ≤0.7: chưa thấy bước "Kết nối AI". */ aiStepUnseen?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
 
 export function createMockApi(o: MockOptions = {}): Api {
   const auto = createMockAuto(o.auto);
   const ai = createMockAi(o.ai);
+  const aiAct = createMockAiActivation(o.aiActivation);
   const tasks = createMockTasks();
   const online = createMockOnline(o.online, tasks);
   const rows = mockRows();
@@ -136,10 +140,12 @@ export function createMockApi(o: MockOptions = {}): Api {
   const resolveMock = createMockResolve({ baseGroups: allDupGroups, sourceIds: () => sources.filter(s => s.kind !== 'library').map(s => s.id) });
 
   const collections = new Map<number, CollectionDto & { faces: Set<string> }>();
+  const deletedLists = new Map<string, typeof collections extends Map<number, infer V> ? V : never>();
   const tags = new Map<number, TagDto & { faces: Set<string> }>();
   let nextId = 10;
   let ui: UiStateDto = { ...DEFAULT_UI_STATE };
   const uiSettings = new Map<string, string>();
+  let aiStepSeen = !o.firstRun && !o.aiStepUnseen;
   const scanListeners = new Set<(e: ScanEvent) => void>();
   let scanning = false;
   let cacheBytes = 12 * 1024 * 1024;
@@ -147,8 +153,8 @@ export function createMockApi(o: MockOptions = {}): Api {
   let onboarded = !o.firstRun;
   let legacy: LegacyStateDto = { found: !!o.legacy, preview: o.legacy ? { fonts: 1240, sources: 2, collections: 3, favorites: 17, tags: 9 } : null, imported: null, resolved: null, error: null };
   const legacyState = () => legacy;
-  const boot = (): BootStatusDto => ({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, legacy });
-  const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true, aiMcpRead: true, aiMcpCases: false, aiMcpOpenOnly: false, onlineSourcesEnabled: true, gfManagedDir: '' };
+  const boot = (): BootStatusDto => ({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, backupDir: null, legacy });
+  const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true, cloudAutoDownload: true, aiMcpRead: true, aiMcpCases: false, aiMcpOpenOnly: false, aiMcpActivate: true, aiMcpPaths: false, aiMcpFiles: false, aiMcpPreviews: true, onlineSourcesEnabled: true, gfManagedDir: '' };
 
   const simulateScan = (id: number) => {
     const t = o.tickMs ?? 400; const emit = (e: ScanEvent) => scanListeners.forEach(l => l(e));
@@ -282,6 +288,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       for (const s of sources) simulateScan(s.id);
       return { filesRemoved: rows.length, facesRemoved: rows.length, locationsRemoved: rows.length, sourcesQueued: n };
     },
+    async revealBackups() { return ok(undefined); },
     async revealSource(id) {
       const s = sources.find(x => x.id === id);
       if (!s) throw new CmdError('not_found', 'source');
@@ -369,7 +376,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       const cancelled = done < total;
       cloudRuns.delete(id);
       if (!cancelled && total > 0) cloudFetched.add(id);
-      return { total, downloaded: done, failed: 0, cancelled, rescanQueued: done > 0, firstFailureCode: null };
+      return { total, downloaded: done, failed: 0, cancelled, stopped: false, rescanQueued: done > 0, firstFailureCode: null };
     },
     async sourceDownloadCancel(id) { if (!cloudRuns.has(id)) return false; cloudRuns.set(id, true); return true; },
 
@@ -385,6 +392,20 @@ export function createMockApi(o: MockOptions = {}): Api {
       const faces = [...(collections.get(id)?.faces ?? [])].map(k => { const [h, i] = k.split(':'); return { hashHex: h, faceIndex: Number(i) }; });
       collections.delete(id);
       act.collectionChanged(faces.map(f => [f, id] as [typeof f, number]), 'collection_deleted');
+    },
+    async deleteFontList(id) {
+      const c = collections.get(id); if (!c) throw new CmdError('not_found', 'collection');
+      await this.deleteCollection(id);
+      const token = `del-${nextId++}`;
+      deletedLists.set(token, c);
+      return { token };
+    },
+    async restoreFontList(token) {
+      const c = deletedLists.get(token); if (!c) throw new CmdError('undo_expired', 'font list');
+      deletedLists.delete(token);
+      collections.set(c.id, c);
+      const { faces, ...rest } = c;
+      return ok({ ...rest, itemCount: faces.size });
     },
     async addToCollection(id, faces) { const c = collections.get(id); if (!c) throw new CmdError('not_found', 'collection'); faces.forEach(f => c.faces.add(keyOf(f))); },
     async removeFromCollection(id, faces) {
@@ -468,6 +489,21 @@ export function createMockApi(o: MockOptions = {}): Api {
         out.push({ family: r.family, start: i, count: 1, matchCount: 1, styleTotal: totals.get(fold(r.family)) ?? 1 });
       });
       return out;
+    },
+    async filterFacets() {
+      return { otFeatures: [{ value: 'liga', count: 60 }, { value: 'kern', count: 58 }, { value: 'onum', count: 14 }, { value: 'lnum', count: 22 }, { value: 'smcp', count: 9 }, { value: 'ss01', count: 7 }], colorNo: 90, colorYes: 4, formats: [{ value: 'ttf', count: 70 }, { value: 'otf', count: 22 }, { value: 'woff2', count: 2 }] };
+    },
+    async anatomyFacets(q = {}) {
+      const { items } = await this.queryFaces({ ...q, anatomy: [], offset: 0, limit: 1000 });
+      const CODES = ['pointed', 'flat', 'round'];
+      const hash = (str: string) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+      // Mock: mã suy ra từ hash tên family (ổn định giữa các lần gọi); beta theo bảng held-out của backend (chỉ M-flat đã đủ chuẩn).
+      return ['apex_a', 'apex_m', 'apex_v', 'apex_w'].map(traitId => {
+        const counts = new Map<string, number>(CODES.map(c => [c, 0]));
+        let unknown = 0;
+        for (const r of items) { const h = hash(`${traitId}:${r.family}`) % 11; if (h === 10) { unknown++; continue; } const code = h < 6 ? 'flat' : h < 8 ? 'round' : 'pointed'; counts.set(code, (counts.get(code) ?? 0) + 1); }
+        return { traitId, unknown, values: CODES.map(code => ({ code, count: counts.get(code) ?? 0, beta: !(traitId === 'apex_m' && code === 'flat') })) };
+      });
     },
     async classFacets(q = {}) {
       const { items } = await this.queryFaces({ ...q, classes: [], subclasses: [], offset: 0, limit: 1000 });
@@ -588,9 +624,10 @@ export function createMockApi(o: MockOptions = {}): Api {
         step: uiSettings.get('onboarding_step') || null, hasSources: sources.length > 0, legacy: legacyState(), licenseNoticeAck: settings.licenseNoticeAck,
         embedEnabled: settings.embedEnabled, modelState: (await sim.modelStatus()).state, activationSupported: true, activationOnboarded: onboarded, keepActiveOnExit: settings.keepActiveOnExit,
         fontManagers: [{ name: 'RightFont', installed: false, activeCount: null }, { name: 'FontBase', installed: true, activeCount: null }],
+        aiStepSeen,
       });
     },
-    async setOnboardingStep(step) { uiSettings.set('onboarding_step', step ?? ''); },
+    async setOnboardingStep(step) { if (step === 'done') aiStepSeen = true; uiSettings.set('onboarding_step', step ?? ''); },
     async setWindowGlass() { return false; }, // trình duyệt/mock: không có kính native
     async legacyImport() { legacy = { ...legacyState(), imported: { fonts: 1240, sources: 2, collections: 3, recoveredCollections: 0, badTags: 0, skippedSources: 0 } }; return ok(legacy); },
     async legacyRetry() { return ok(legacyState()); },
@@ -600,6 +637,9 @@ export function createMockApi(o: MockOptions = {}): Api {
     ...act,
     ...auto,
     ...ai,
+    ...createMockPresence(),
+    ...aiAct,
+    ...createMockFamilyCards(rows),
     ...online,
     ...tasks.api,
     ...library.api,

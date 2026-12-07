@@ -13,4 +13,8 @@ slots: Array<ComboSlotDto>,
 /**
  * Mọi vai của Combo theo thứ tự hiển thị, kể cả vai rỗng giữ chỗ. Rỗng = chưa có vai nào (giao diện tự dùng bộ mặc định).
  */
-roles: Array<string>, };
+roles: Array<string>, 
+/**
+ * Id template do giao diện đặt ("editorial", "ui"…); backend chỉ lưu. `None` = tuỳ chỉnh/dữ liệu cũ.
+ */
+template: string | null, };

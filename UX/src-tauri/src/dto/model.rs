@@ -94,12 +94,22 @@ pub struct SettingsDto {
     pub cloud_preview_download: bool,
     /// Tự phát hiện font thêm/xoá/đổi trong MỌI thư mục nguồn (cloud, ổ ngoài, cục bộ): theo dõi rồi quét lại nguồn đó. Tên khoá `cloudWatch` giữ từ 0.4.0 cho tương thích. Tắt: dừng mọi watcher ngay.
     pub cloud_watch: bool,
+    /// Tự tải font mới còn trên cloud sau khi quét (mặc định bật).
+    pub cloud_auto_download: bool,
     /// AI app trên máy được đọc thư viện qua `app --mcp` (mặc định bật).
     pub ai_mcp_read: bool,
     /// Cho đọc thêm collection, tag và Case (mặc định tắt).
     pub ai_mcp_cases: bool,
     /// Chỉ cho thấy font giấy phép mở (OFL/Apache) (mặc định tắt).
     pub ai_mcp_open_only: bool,
+    /// AI được bật/tắt font qua MCP (mặc định BẬT; khoá `ai_mcp_activate`).
+    pub ai_mcp_activate: bool,
+    /// AI được nhận đường dẫn font (mặc định TẮT; chỉ người dùng bật, có cảnh báo giấy phép một lần ở giao diện).
+    pub ai_mcp_paths: bool,
+    /// AI được nhận file font (mặc định TẮT; như trên).
+    pub ai_mcp_files: bool,
+    /// AI được xem ảnh mẫu chữ (mặc định BẬT; khoá `ai_mcp_previews`).
+    pub ai_mcp_previews: bool,
     /// "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
     pub online_sources_enabled: bool,
     /// Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `library_move`, không qua patch (đây là gốc Library).
@@ -119,8 +129,14 @@ pub struct SettingsPatchDto {
     pub rescan_on_launch: Option<bool>,
     pub cloud_preview_download: Option<bool>,
     pub cloud_watch: Option<bool>,
+    #[serde(default)]
+    pub cloud_auto_download: Option<bool>,
     pub ai_mcp_read: Option<bool>,
     pub ai_mcp_cases: Option<bool>,
     pub ai_mcp_open_only: Option<bool>,
+    pub ai_mcp_activate: Option<bool>,
+    pub ai_mcp_paths: Option<bool>,
+    pub ai_mcp_files: Option<bool>,
+    pub ai_mcp_previews: Option<bool>,
     pub online_sources_enabled: Option<bool>,
 }

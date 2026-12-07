@@ -599,3 +599,210 @@ fn missing_italic_is_a_note_not_a_demotion() {
     assert_eq!(r.fit, Fit::Good);
     assert!(codes(&r).contains(&"no_italic"));
 }
+
+#[test]
+fn v2_role_names_resolve() {
+    use fontatlas_core::pairing::role_from_name;
+    for (n, r) in [("ui", Role::Ui), ("UI 2", Role::Ui), ("mono", Role::Mono), ("Code", Role::Mono), ("logo", Role::Logo), ("accent", Role::Accent), ("subheading", Role::Heading)] {
+        assert_eq!(role_from_name(n), Some(r), "{n}");
+    }
+}
+
+#[test]
+fn ui_wants_readable_sans_with_tabular_figures_and_full_family() {
+    let mut t = roboto_like();
+    t.family_rb = Some(true);
+    assert_eq!(role_fit(&t, Role::Ui).fit, Fit::Good);
+    t.has_tnum = Some(false);
+    let r = role_fit(&t, Role::Ui);
+    assert!(r.fit <= Fit::Ok && codes(&r).contains(&"tnum_missing"));
+    t.has_tnum = Some(true);
+    t.family_rb = Some(false);
+    assert!(codes(&role_fit(&t, Role::Ui)).contains(&"family_incomplete"));
+    // chữ cá tính / didone không hợp UI
+    assert!(role_fit(&didone_display(), Role::Ui).fit <= Fit::Ok);
+    let script = Traits { class: Class::Script, ..roboto_like() };
+    assert_eq!(role_fit(&script, Role::Ui).fit, Fit::Weak);
+}
+
+#[test]
+fn mono_accepts_only_monospace_class() {
+    let mono = Traits { class: Class::Mono, ..roboto_like() };
+    assert!(role_fit(&mono, Role::Mono).fit >= Fit::Ok);
+    let r = role_fit(&roboto_like(), Role::Mono);
+    assert_eq!(r.fit, Fit::Weak);
+    assert!(codes(&r).contains(&"class_unfit"));
+}
+
+#[test]
+fn logo_and_accent_reward_distinctiveness_and_do_not_need_a_reading_face() {
+    let script = Traits { class: Class::Script, stem: Some(0.2), spacing: Some(0.1), ..roboto_like() };
+    assert!(role_fit(&script, Role::Accent).fit >= Fit::Ok);
+    assert!(role_fit(&script, Role::Logo).fit >= Fit::Ok);
+    let plain = Traits { contrast: Some(1.2), stem: Some(0.15), aperture_e: Some(0.3), x_height_cap: Some(0.7), ..roboto_like() };
+    assert_eq!(role_fit(&plain, Role::Accent).fit, Fit::Weak, "font đọc trung tính không phải chữ nhấn");
+    assert_eq!(role_fit(&plain, Role::Logo).fit, Fit::Weak);
+}
+
+#[test]
+fn family_count_follows_the_agreed_rules() {
+    use fontatlas_core::pairing::{FamilyLevel, family_count, family_free_limit, family_level};
+    // 3 họ khác nhau: Display + Body + Caption
+    assert_eq!(family_count(&[(Role::Display, 0), (Role::Body, 1), (Role::Caption, 2)]), 3.0);
+    // cùng siêu họ (nhóm 0) tính một
+    assert_eq!(family_count(&[(Role::Heading, 0), (Role::Body, 0), (Role::Caption, 0)]), 1.0);
+    // Mono và UI không tính; Accent một mình tính 0,5
+    assert_eq!(family_count(&[(Role::Heading, 0), (Role::Body, 1), (Role::Mono, 2), (Role::Ui, 3)]), 2.0);
+    assert_eq!(family_count(&[(Role::Heading, 0), (Role::Body, 1), (Role::Accent, 2)]), 2.5);
+    // Accent chung nhóm với font thường vẫn là một họ (không cộng thêm)
+    assert_eq!(family_count(&[(Role::Heading, 0), (Role::Accent, 0)]), 1.0);
+    // ngưỡng theo template
+    assert_eq!(family_free_limit(Some("Editorial")), 3.0);
+    assert_eq!(family_free_limit(Some("poster")), 3.0);
+    assert_eq!(family_free_limit(Some("brand")), 2.0);
+    assert_eq!(family_free_limit(None), 2.0);
+    assert_eq!(family_free_limit(Some("tuỳ biến")), 2.0);
+    let lv = |n: f32, t: &str| family_level(n, family_free_limit(Some(t)));
+    assert_eq!((lv(2.0, "brand"), lv(3.0, "brand"), lv(4.0, "brand")), (FamilyLevel::None, FamilyLevel::Light, FamilyLevel::Strong));
+    assert_eq!((lv(3.0, "editorial"), lv(4.0, "editorial"), lv(5.0, "editorial")), (FamilyLevel::None, FamilyLevel::Light, FamilyLevel::Strong));
+    assert_eq!(lv(2.5, "brand"), FamilyLevel::Light, "2,5 > 2 nhưng ≤ 3");
+}
+
+// ---- đợt 2: khung xương (skeleton) và điểm liên tục ----
+
+use fontatlas_core::pairing::{SKEL_AXES_LEN, pair_score, skeleton, traits_from_face};
+
+const DYNAMIC: [f32; 3] = [0.9, 0.05, 0.05];
+const RATIONAL: [f32; 3] = [0.05, 0.9, 0.05];
+
+fn real(name: &str) -> Traits {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
+    traits_from_face(&fontatlas_core::analyze_path(&p).unwrap().faces[0]).unwrap()
+}
+
+fn argmax(p: [f32; 3]) -> usize {
+    (0..3).max_by(|&a, &b| p[a].total_cmp(&p[b])).unwrap()
+}
+
+#[test]
+fn real_fonts_land_on_their_skeleton() {
+    assert_eq!(argmax(real("open_sans.ttf").skeleton.unwrap()), 0, "Open Sans: dynamic");
+    assert_eq!(argmax(real("roboto.ttf").skeleton.unwrap()), 1, "Roboto: rational");
+}
+
+#[test]
+fn skeleton_is_a_distribution_and_tolerates_missing_stress() {
+    // giá trị đúng tâm geometric (mean + std × centroid), thiếu StressDeg
+    let geo = [Some(73.69), Some(0.1857), None, Some(1.1098), Some(0.4898), Some(0.2903), Some(1.0241), Some(0.7035)];
+    let p = skeleton(&geo).unwrap();
+    assert!((p.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+    assert_eq!(argmax(p), 2, "{p:?}");
+    // thiếu 3 trong 8 trở lên: không đoán
+    let mut few: [Option<f32>; SKEL_AXES_LEN] = geo;
+    few[0] = None;
+    few[1] = None;
+    assert!(skeleton(&few).is_none());
+    // không số đo nào làm ra NaN
+    let mut nan = geo;
+    nan[0] = Some(f32::NAN);
+    assert!(skeleton(&nan).unwrap().iter().all(|v| v.is_finite()));
+}
+
+fn face(class: Class, skel: [f32; 3], contrast: f32) -> Traits {
+    Traits { class, skeleton: Some(skel), contrast: Some(contrast), x_height_cap: Some(0.72), width: Some(0.97), ..Traits::default() }
+}
+
+#[test]
+fn same_skeleton_with_another_shell_beats_same_shell_with_another_skeleton() {
+    let ctx = PairCtx::default();
+    let anchor = face(Class::Sans, DYNAMIC, 1.3);
+    let kin_serif = face(Class::Serif, DYNAMIC, 1.8);
+    let alien_sans = face(Class::Sans, RATIONAL, 1.3);
+    let (good, bad) = (pair_score(&anchor, &kin_serif, &ctx), pair_score(&anchor, &alien_sans, &ctx));
+    assert!(good > 0.6, "{good}");
+    assert_eq!(bad, 0.0, "cùng vỏ khác khung không có điểm");
+}
+
+#[test]
+fn the_score_is_continuous_in_x_height_and_stays_within_bounds() {
+    let ctx = PairCtx { same_foundry: true, ..Default::default() };
+    let anchor = face(Class::Sans, DYNAMIC, 1.3);
+    let mut prev = f32::MAX;
+    for d in [0.0, 0.02, 0.04, 0.06] {
+        let mut b = face(Class::Serif, DYNAMIC, 1.8);
+        b.x_height_cap = Some(0.72 + d);
+        let s = pair_score(&anchor, &b, &ctx);
+        assert!((0.0..=1.0).contains(&s) && s < prev, "{d}: {s}");
+        prev = s;
+    }
+}
+
+#[test]
+fn contrasting_shell_and_skeleton_scores_but_less_when_x_heights_diverge() {
+    let ctx = PairCtx::default();
+    let anchor = face(Class::Sans, DYNAMIC, 1.1);
+    let other = face(Class::Serif, RATIONAL, 3.0);
+    let mut tall = other.clone();
+    tall.x_height_cap = Some(0.90);
+    assert!(pair_score(&anchor, &other, &ctx) > pair_score(&anchor, &tall, &ctx));
+}
+
+#[test]
+fn superfamily_counts_and_a_near_duplicate_is_penalised() {
+    let anchor = face(Class::Sans, DYNAMIC, 1.1);
+    let sib = face(Class::Serif, DYNAMIC, 1.6);
+    let family = PairCtx { same_family_root: true, ..Default::default() };
+    assert!(pair_score(&anchor, &sib, &family) > 0.9);
+    let twin = PairCtx { embed_cos: Some(0.95), ..Default::default() };
+    let free = PairCtx::default();
+    assert!((pair_score(&anchor, &sib, &free) - pair_score(&anchor, &sib, &twin) - 0.3).abs() < 1e-5);
+}
+
+#[test]
+fn unknown_skeleton_never_panics_and_scores_nothing_across_families() {
+    let a = Traits { class: Class::Sans, ..Traits::default() };
+    let b = Traits { class: Class::Serif, ..Traits::default() };
+    assert_eq!(pair_score(&a, &b, &PairCtx::default()), 0.0);
+}
+
+/// Nunito / Nunito Sans, Roboto / Roboto Condensed: cùng gốc, cùng vỏ vẫn là cặp superfamily.
+#[test]
+fn same_root_siblings_score_even_with_the_same_shell() {
+    let family = PairCtx { same_family_root: true, ..Default::default() };
+    let a = face(Class::Sans, DYNAMIC, 1.1);
+    assert!(pair_score(&a, &a.clone(), &family) > 0.9);
+}
+
+/// Hậu tố chung (fixture "FAQA", hay Pro/Std/Text/Display/Variable) không làm hai họ khác nhau thành cùng gốc.
+#[test]
+fn shared_suffixes_never_make_unrelated_families_share_a_root() {
+    use fontatlas_core::pairing::family_root;
+    for (a, b) in [
+        ("Playfair Display FAQA", "Roboto FAQA"),
+        ("Playfair Display FAQA", "Dancing Script FAQA"),
+        ("Minion Pro", "Myriad Pro"),
+        ("Futura Std", "Gill Std"),
+        ("Crimson Text", "Playfair Display"),
+        ("Inter Variable", "Lora Variable"),
+        // tên chỉ gồm từ bị bỏ: không được cùng rơi về gốc rỗng
+        ("Display Pro", "Text Std"),
+    ] {
+        assert_ne!(family_root(a), family_root(b), "{a} / {b}");
+    }
+    assert_eq!(family_root("Source Sans Pro"), family_root("Source Serif Pro"));
+}
+
+#[test]
+fn superfamily_reason_codes_separate_serif_contrast_extended_family_and_same_family() {
+    let code = |a: Class, b: Class, same_family: bool| {
+        let ctx = PairCtx { same_family_root: true, same_family, ..Default::default() };
+        pair_style(&face(a, DYNAMIC, 1.1), &face(b, DYNAMIC, 1.1), &ctx, PairStyle::Superfamily).reasons[0].code
+    };
+    assert_eq!(code(Class::Sans, Class::Serif, false), "same_superfamily");
+    assert_eq!(code(Class::Sans, Class::Slab, false), "same_superfamily");
+    assert_eq!(code(Class::Sans, Class::Sans, false), "same_family_extended");
+    assert_eq!(code(Class::Serif, Class::Slab, false), "same_family_extended");
+    // không biết lớp thì không khẳng định superfamily
+    assert_eq!(code(Class::Uncertain, Class::Serif, false), "same_family_extended");
+    assert_eq!(code(Class::Sans, Class::Sans, true), "same_family");
+}

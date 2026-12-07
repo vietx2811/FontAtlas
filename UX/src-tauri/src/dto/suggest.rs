@@ -241,7 +241,9 @@ pub struct SuggestCombosReqDto {
     #[ts(type = "number | null")]
     pub case_id: Option<i64>,
     pub project_vi: bool,
-    /// 3–6.
+    /// Id template của Combo ("editorial", "ui", "brand", "poster"…): quyết định ngưỡng số họ. `None` = ngưỡng mặc định (≤ 2).
+    pub template: Option<String>,
+    /// 3–5 (mặc định 4); ngoài khoảng thì kẹp.
     pub k: u32,
     /// Cùng seed + cùng thư viện → cùng kết quả.
     #[ts(type = "number")]
@@ -258,6 +260,7 @@ impl Default for SuggestCombosReqDto {
             scope: "library".into(),
             case_id: None,
             project_vi: false,
+            template: None,
             k: 4,
             seed: 0,
         }
@@ -274,6 +277,8 @@ pub struct ComboSlotSuggestionDto {
     pub row: FaceRowDto,
     pub fit: FitDto,
     pub locked: bool,
+    /// Mã lý do của riêng vai này (hiện dưới từng vai).
+    pub reasons: Vec<WhyDto>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -288,6 +293,8 @@ pub struct ComboSuggestionDto {
     pub warnings: Vec<WhyDto>,
     /// Tổng số ký tự tiếng Việt còn thiếu của các font trong bộ (0 = đủ).
     pub vi_missing: u32,
+    /// Điểm xếp hạng tương đối 0–100 giữa các bộ trong cùng một lần gợi ý (không phải xác suất đã hiệu chuẩn).
+    pub score: u32,
     #[ts(type = "number")]
     pub seed: u64,
 }

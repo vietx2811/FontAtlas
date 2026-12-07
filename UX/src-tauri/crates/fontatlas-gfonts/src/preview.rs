@@ -33,6 +33,11 @@ pub fn cached_path(dir: &Path, e: &FileEntry) -> PathBuf {
 
 /// Tải (nếu chưa có) và trả đường dẫn file cache. Sai sha256/kích thước ở mọi nguồn → lỗi, không ghi gì.
 pub async fn fetch_one(f: &Fetcher, commit: &str, e: &FileEntry, dir: &Path) -> Result<PathBuf, FetchError> {
+    fetch_one_cancellable(f, commit, e, dir, &AtomicBool::new(false)).await
+}
+
+/// Như `fetch_one`, nhưng `cancel` bật thì bỏ file đang tải dở.
+pub async fn fetch_one_cancellable(f: &Fetcher, commit: &str, e: &FileEntry, dir: &Path, cancel: &AtomicBool) -> Result<PathBuf, FetchError> {
     // sha256 làm tên file: phải đúng 64 hex
     if e.sha256.len() != 64 || !e.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(FetchError::Io("bad_sha256".into()));
@@ -44,7 +49,7 @@ pub async fn fetch_one(f: &Fetcher, commit: &str, e: &FileEntry, dir: &Path) -> 
         return Ok(dest);
     }
     std::fs::create_dir_all(dir).map_err(|er| FetchError::Io(er.to_string()))?;
-    f.fetch_to(commit, e, &dest, &AtomicBool::new(false)).await?;
+    f.fetch_to(commit, e, &dest, cancel).await?;
     Ok(dest)
 }
 
@@ -53,6 +58,14 @@ pub async fn fetch_many(f: &Fetcher, commit: &str, items: Vec<FileEntry>, dir: &
     let mut out = Vec::with_capacity(items.len());
     for chunk in items.chunks(CONCURRENCY) {
         out.extend(http::join_all(chunk.iter().map(|e| fetch_one(f, commit, e, dir)).collect()).await);
+    }
+    out
+}
+
+pub async fn fetch_many_cancellable(f: &Fetcher, commit: &str, items: Vec<FileEntry>, dir: &Path, cancel: &AtomicBool) -> Vec<Result<PathBuf, FetchError>> {
+    let mut out = Vec::with_capacity(items.len());
+    for chunk in items.chunks(CONCURRENCY) {
+        out.extend(http::join_all(chunk.iter().map(|e| fetch_one_cancellable(f, commit, e, dir, cancel)).collect()).await);
     }
     out
 }

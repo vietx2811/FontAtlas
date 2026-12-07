@@ -6,9 +6,10 @@ import { CLOUD_I18N } from './cloud';
 import { REPLACE_I18N } from './replace';
 import { VFPAIR_I18N } from './vfpair';
 import { ONBOARDING_I18N } from './onboarding';
-import { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4 } from './filter';
+import { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4, FILTER_I18N_5 } from './filter';
 import { DESK_I18N } from './desk';
 import { VIEW_I18N } from './view';
+import { FAMILY_I18N } from './familyCard';
 import { DUP_I18N } from './dup';
 import { AUTO_I18N } from './auto';
 import { AI_I18N } from './ai';
@@ -37,6 +38,7 @@ export const MAIN_I18N = {
   'settings.title': 'Cài đặt',
   'filter.vi.full': 'Đủ dấu', 'filter.vi.supported': 'Có dấu cơ bản', 'filter.vi.clear': 'Bỏ',
   'filter.license.ofl': 'OFL', 'filter.license.apache': 'Apache', 'filter.license.other': 'Khác / thương mại', 'filter.license.unknown': 'Chưa rõ',
+ 
   'filter.favorites': 'Yêu thích', 'filter.variable': 'Variable', 'filter.variable.gloss': 'font biến thiên theo trục',
   'filter.italic': 'Italic', 'filter.italic.gloss': 'chữ nghiêng',
   'class.serif': 'Serif', 'class.sans': 'Sans', 'class.mono': 'Mono', 'class.script': 'Script', 'class.slab': 'Slab', 'class.handwriting': 'Handwriting', 'class.display': 'Display', 'class.blackletter': 'Blackletter', 'class.symbol': 'Symbol', 'class.uncertain': 'Uncertain', 'class.unclassified': 'Chưa phân loại',
@@ -46,9 +48,9 @@ export const MAIN_I18N = {
   'class.signal.measure': 'Số đo', 'class.signal.panose': 'Panose', 'class.signal.os2_class': 'OS/2 class', 'class.signal.name': 'Tên font', 'class.signal.cmap': 'cmap', 'class.signal.post': 'post',
   'class.usage.text': 'Text (đoạn văn)', 'class.usage.display': 'Headline (tiêu đề cỡ lớn)', 'class.usage.ui': 'UI (giao diện)',
   'class.secondary': 'Có thể cũng là {label}', 'class.tip.conf': 'Độ chắc {pct}%', 'class.tip.usage': 'Dùng cho: {usage}',
-  'topbar.group': 'Pair / Compare', 'topbar.pair': 'Pair', 'topbar.pairThese': 'Pair these', 'topbar.compare': 'Compare', 'topbar.similar': 'Find similar',
-  'topbar.pair.gloss': 'ghép cặp', 'topbar.pairThese.gloss': 'ghép các font đã chọn', 'topbar.compare.gloss': 'so sánh cạnh nhau', 'topbar.similar.gloss': 'tìm font giống',
-  'topbar.selected': '{n} chọn', 'topbar.clear': 'Bỏ chọn', 'topbar.narrow': '{n} font đang chọn — nên ≤ {max} để so cho rõ.', 'topbar.narrow.short': 'nên ≤ {max}', 'topbar.narrow.title': 'Chọn quá nhiều để so sánh', 'topbar.useFirst': 'Chỉ lấy {max} đầu',
+  'topbar.group': 'Ghép cặp / So sánh', 'topbar.pair': 'Ghép cặp', 'topbar.pairThese': 'Ghép cặp', 'topbar.compare': 'So sánh', 'topbar.similar': 'Tìm tương tự',
+  'topbar.pair.gloss': 'tìm font đi cùng', 'topbar.pairThese.gloss': 'ghép các font đã chọn', 'topbar.compare.gloss': 'xem cạnh nhau', 'topbar.similar.gloss': 'tìm font giống',
+  'topbar.selected': '{n} chọn', 'topbar.narrow': '{n} font đang chọn — nên ≤ {max} để so cho rõ.', 'topbar.narrow.short': 'nên ≤ {max}', 'topbar.narrow.title': 'Chọn quá nhiều để so sánh', 'topbar.useFirst': 'Chỉ lấy {max} đầu',
   'compare.sec.specimen.gloss': 'mẫu chữ', 'compare.sec.metrics.gloss': 'phép đo', 'compare.sec.meta.gloss': 'thông tin', 'compare.row.class.gloss': 'phân loại', 'compare.row.license.gloss': 'giấy phép',
   'compare.percentile': 'Percentile {p}', 'compare.baseNa': 'Mốc không đo được, không có Δ', 'compare.noXh': 'Không đo được x-height', 'compare.viNone': 'Không hỗ trợ tiếng Việt',
   'compare.skipped': 'Không đọc được {n} font: {reason}', 'compare.pngSaved': 'Đã lưu {name}', 'compare.footnote2': '±0: lệch < 1% (hoặc < 0,5°)',
@@ -102,8 +104,10 @@ export const vi = {
   ...FILTER_I18N_2,
   ...FILTER_I18N_3,
   ...FILTER_I18N_4,
+  ...FILTER_I18N_5,
   ...DESK_I18N,
   ...VIEW_I18N,
+  ...FAMILY_I18N,
   ...ERR_I18N,
   ...SETTINGS_I18N,
   ...DETAIL_I18N,

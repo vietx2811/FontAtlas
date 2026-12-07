@@ -78,6 +78,15 @@ pub fn reveal_source(state: &AppState, source_id: i64, reveal: &dyn Fn(&StdPath)
 /// Mở Finder tại MỘT đường dẫn cụ thể của nhóm same_file. Chỉ nhận đường dẫn đang có trong Store (so nguyên văn, hoặc sau
 /// khi chuẩn hoá bằng `canonicalize` nếu tệp còn trên đĩa); đường dẫn lạ → `invalid_arg`: webview không được mở đường
 /// dẫn tuỳ ý.
+/// Mở thư mục bản sao lưu tự động của CHÍNH app (không nhận đường dẫn từ giao diện; dùng được cả khi Store không mở được).
+pub fn reveal_backups(state: &AppState, open: &dyn Fn(&StdPath) -> Result<(), String>) -> Result<(), CmdError> {
+    let dir = state.dirs.data.join(fontatlas_store::BACKUP_DIR);
+    if !dir.is_dir() {
+        return Err(CmdError::not_found("backups"));
+    }
+    open(&dir).map_err(|e| CmdError::internal(format!("không mở được thư mục sao lưu: {e}")))
+}
+
 pub fn reveal_location(state: &AppState, path: &str, reveal: &dyn Fn(&StdPath) -> Result<(), String>) -> Result<(), CmdError> {
     let p = StdPath::new(path);
     if path.is_empty() || path.contains('\0') || !p.is_absolute() {

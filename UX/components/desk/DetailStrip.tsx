@@ -8,7 +8,7 @@ import { numberText, unitText } from '../detail/tabs/measurements';
 import { NoteMark } from '../ui/noteMark';
 import { TermTip, termKey, termName } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
-import { ViRing } from '../ui/ViRing';
+import { LangMissingNote, viBadgeFromMissing } from '../../features/library-grid/LangBadge';
 import type { VariableAxisDto } from '../../bindings';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
@@ -62,16 +62,15 @@ function Card({ title, row, face, tone, baseGlyphs }: { title: string; row: Face
   const glyphs = face?.glyphs ?? null;
   const dg = tone === 'try' && glyphs !== null && baseGlyphs != null ? glyphs - baseGlyphs : null;
   const variable = row?.isVariable || (face?.variableAxes?.length ?? 0) > 0;
+  // Designer · Foundry · Version không chiếm chỗ trong dải: nằm trong tooltip tên font.
+  const about = [face?.designer, face?.foundry && face.foundry !== face.designer ? face.foundry : null, face?.version].filter(Boolean).join(' · ');
   return (
     <div className="fa-dstrip-card" data-tone={tone} data-testid={`strip-card-${tone}`}>
       <h3>{title}</h3>
       {row ? <>
-        <div className="fa-dstrip-name">{nameOf(row)}<ClashNote faceId={row.faceId} inline face={{ hashHex: row.hashHex, faceIndex: row.faceIndex }} />{vi && <ViRing missing={vi.missing} total={vi.total} supports={vi.supports} />}</div>
+        <div className="fa-dstrip-name">{about ? <Tooltip label={about}><span data-testid="strip-name">{nameOf(row)}</span></Tooltip> : nameOf(row)}<ClashNote faceId={row.faceId} inline face={{ hashHex: row.hashHex, faceIndex: row.faceIndex }} /></div>
         <div className="fa-dstrip-meta">
-          {face?.designer && <Tooltip label="Designer"><span>{face.designer}</span></Tooltip>}
-          {face?.foundry && face.foundry !== face.designer && <Tooltip label="Foundry"><span>{face.foundry}</span></Tooltip>}
-          {face?.version && <Tooltip label="Version"><span>{face.version}</span></Tooltip>}
-          {face?.license && <Tooltip label="License"><span>{face.license}</span></Tooltip>}
+          <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />
           {glyphs !== null && (
             <TermTip term="glyph"><span data-testid="strip-glyphs">{nf(glyphs)} {t('strip.glyphsRow')}{dg !== null && dg !== 0 && <b className={`fa-dstrip-dg ${dg > 0 ? 'up' : 'down'}`} data-testid="strip-glyphs-dg"> Δ {dg > 0 ? '+' : '−'}{nf(Math.abs(dg))}</b>}</span></TermTip>
           )}
@@ -90,11 +89,12 @@ function Cell({ m, loading }: { m: CompareMetric | undefined; loading?: boolean 
 }
 
 /** Dải chi tiết dưới trang (06 §2.1): thẻ Đang dùng / Đang thử và bảng Số đo với Δ (mốc = font đang dùng). */
-export function DetailStrip({ api, inUse, trial, collapsed, onToggle, onCompare, compareReason }: {
-  api: Api; inUse: FaceRowDto | null; trial: FaceRowDto | null; collapsed: boolean; onToggle(): void; onCompare?(): void; compareReason?: string | null;
+export function DetailStrip({ api, inUse, trial, faces, collapsed, onToggle, onCompare, compareReason }: {
+  api: Api; inUse: FaceRowDto | null; trial: FaceRowDto | null; /** Số đo đã đọc sẵn ở nơi gọi. */ faces?: ReturnType<typeof useStripFaces>; collapsed: boolean; onToggle(): void; onCompare?(): void; compareReason?: string | null;
 }): React.JSX.Element {
   const same = !!inUse && !!trial && keyOf(inUse) === keyOf(trial);
-  const { a, b, loading, aLoading, bLoading } = useStripFaces(api, inUse, trial && !same ? trial : null);
+  const own = useStripFaces(api, faces ? null : inUse, !faces && trial && !same ? trial : null);
+  const { a, b, loading, aLoading, bLoading } = faces ?? own;
   const showTrial = !!trial && !same;
   return (
     <section className="fa-dstrip" data-testid="detail-strip" data-collapsed={collapsed || undefined} aria-label={t('strip.title')}>

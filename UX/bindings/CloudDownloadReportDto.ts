@@ -14,6 +14,10 @@ total: number, downloaded: number, failed: number,
  */
 cancelled: boolean, 
 /**
+ * Tự dừng vì nhiều font lỗi liên tiếp (thường là offline); chạy lại để thử tiếp.
+ */
+stopped: boolean, 
+/**
  * Đã THẬT SỰ xếp quét lại nguồn (nguồn đang quét thì là một lượt nữa sau lượt hiện tại) để font mới tải hiện ra.
  */
 rescanQueued: boolean, firstFailureCode: string | null, };

@@ -422,7 +422,7 @@ fn fixtures() -> Vec<(&'static str, Value)> {
         ("similar_hits", v(&vec![detail().similar_top[0].clone()])),
         (
             "similar_families",
-            v(&SimilarFamilyPageDto {
+            v(&SimilarFamilyPageDto { mode: None,
                 total: 1,
                 offset: 0,
                 items: vec![SimilarFamilyDto {
@@ -521,9 +521,10 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                 rescan_on_launch: true,
                 cloud_preview_download: true,
                 cloud_watch: true,
+                cloud_auto_download: true,
                 ai_mcp_read: true,
                 ai_mcp_cases: false,
-                ai_mcp_open_only: false,
+                ai_mcp_open_only: false, ai_mcp_activate: true, ai_mcp_paths: false, ai_mcp_files: false, ai_mcp_previews: true,
                 online_sources_enabled: true,
                 gf_managed_dir: String::new(),
             }),
@@ -540,6 +541,7 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                 available: true,
                 cloud_provider: Some("one_drive".into()),
                 cloud_only_count: 1100,
+                cloud_confirm: None,
                 face_count: 1200,
                 last_scan: None,
                 scanning: false,
@@ -594,6 +596,7 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                 store_error: None,
                 library_recreated: false,
                 user_backup: None,
+                backup_dir: None,
                 legacy: LegacyStateDto {
                     found: true,
                     preview: Some(LegacyPreviewDto {
@@ -624,6 +627,7 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                     installed: true,
                     active_count: None,
                 }],
+                ai_step_seen: false,
             }),
         ),
         ("model_status_paused", v(&model)),

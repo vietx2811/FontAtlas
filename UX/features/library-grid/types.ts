@@ -1,4 +1,4 @@
-import type { LangBadgeDto, LangFilterDto, RawAxisRangeDto } from '../../bindings';
+import type { AnatomyFilterDto, AnatomyGroupDto, LangBadgeDto, LangFilterDto, RawAxisRangeDto } from '../../bindings';
 // Kiểu dữ liệu lưới thư viện — gương fontatlas-store (serde camelCase) trên dev/mvp.
 
 export type FaceQuery = {
@@ -22,6 +22,12 @@ export type FaceQuery = {
   weightClass?: [number, number]; widthClass?: [number, number]; varAxisMatch?: { wght: boolean; wdth: boolean };
   /** 0.3.0 (R3): true = `queryFaces` xếp theo nhóm family (mỗi family liền nhau, thứ tự nhóm theo `sort`/`descending`); `familyGroups(q)` trả khoảng của từng nhóm. */
   groupByFamily?: boolean;
+  /** anatomy2: chỉ đặc trưng đã qua gold (xem lệnh `anatomy_facets`); OR giữa mã, AND giữa đặc trưng. */
+  anatomy?: AnatomyFilterDto[];
+  /** 'family': bộ lọc anatomy khớp khi family có ≥ 1 kiểu khớp; `anatomyFacets` đếm family. Mặc định 'face'. */
+  anatomyGroup?: AnatomyGroupDto;
+  /** 0.8.0 (bộ lọc nhóm kiểu): thẻ OpenType GSUB/GPOS (`otMode` all mặc định | any), font màu, định dạng file (OR), số kiểu của family [min, max]. Đếm: lệnh `filter_facets`. */
+  otFeatures?: string[]; otMode?: 'all' | 'any'; color?: boolean; formats?: string[]; styleCount?: [number, number];
 };
 
 export type FaceRow = {
@@ -117,3 +123,12 @@ export function previewBox(px: PxBucket, fontSize: number): { width: number; hei
   const width = 13 * fontSize;
   return { width, height: (width * Math.floor((7 * px) / 3)) / (13 * px) };
 }
+
+/** Phần cố định của thẻ lưới (bề mặt chung): đầu (tên + dòng kiểu) 42 + chân 32. */
+export const CARD_CHROME_H = 74;
+/** Chiều cao thẻ lưới theo cỡ chữ mẫu: vùng chữ mẫu = hộp ảnh + 6. Cỡ 42 → 178 (thẻ family cũ). */
+export type CardDensity = 'compact' | 'comfortable';
+/** Gọn: một hàng đầu thẻ (26) + lề dưới; vùng mẫu = 1,8 em (đủ dấu tiếng Việt chồng và nét xuống), phần đệm thừa của ảnh bị cắt. */
+export const CARD_COMPACT_CHROME_H = 34;
+export const cardHeight = (px: PxBucket, fontSize: number, density: CardDensity = 'comfortable'): number =>
+  density === 'compact' ? Math.ceil(CARD_COMPACT_CHROME_H + fontSize * 1.6) : Math.ceil(CARD_CHROME_H + previewBox(px, fontSize).height + 6);

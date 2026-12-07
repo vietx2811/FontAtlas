@@ -10,6 +10,7 @@ import { faceKey, useUiStore } from '../../store/ui';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import { Menu, type MenuAnchor } from '../ui/Menu';
 import { NamePrompt } from '../ui/NamePrompt';
+import { compareRows, pairRows } from '../main/SelectionPill';
 import { buildFaceMenu, faceName, projectEntries, type FaceMenuActions } from './faceMenuModel';
 import { fetchFamilyScope } from './familyScope';
 import { t, formatNumber, tn } from '../../i18n';
@@ -118,7 +119,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     try {
       const r = await api.libraryQueueAdd(todo.map(keyOf), confirmed);
       if (r.needsConfirmBytes !== null) { setCopyAsk({ rows: todo, bytes: r.needsConfirmBytes }); return; }
-      const parts = [r.queued > 0 ? t('lib.copy.queued', { n: formatNumber(r.queued) }) : '', r.already > 0 ? t('lib.copy.already', { n: formatNumber(r.already) }) : '', r.unavailable > 0 ? t('lib.copy.unavailable', { n: formatNumber(r.unavailable) }) : ''].filter(Boolean);
+      const parts = [r.queued > 0 ? tn('lib.copy.queued', { n: r.queued }) : '', r.already > 0 ? t('lib.copy.already', { n: formatNumber(r.already) }) : '', r.unavailable > 0 ? t('lib.copy.unavailable', { n: formatNumber(r.unavailable) }) : ''].filter(Boolean);
       say(r.unavailable > 0 && r.queued === 0 ? 'error' : 'info', parts.join(' · ') || t('lib.copy.nothing'));
     } catch (e) { say('error', libErr(e)); }
   }, [api]);
@@ -133,6 +134,8 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     },
     findSimilar: r => { const ui = useUiStore.getState(); ui.select(faceKey(r)); ui.setPanelTab('sim'); },
     pairWith: r => { const ui = useUiStore.getState(); ui.select(faceKey(r)); ui.setPanelTab('pair'); },
+    compare: compareRows,
+    pairThese: pairRows,
     setFavorite: (rows, on) => void setFavorite(rows, on),
     addToProject: (rows, id, name) => void addToProject(rows, id, name),
     addToCase: (rows, id, name) => void dropFacesInto(api, rows, { kind: 'case', id, name }),

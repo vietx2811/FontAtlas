@@ -469,7 +469,23 @@ fn resort_is_a_cancellable_task_cancel_midway_leaves_no_half_file_and_undo_retur
 
     let evs: Arc<Mutex<Vec<TaskEvent>>> = Arc::default();
     let e2 = evs.clone();
-    st.tasks.events.subscribe(Box::new(move |e| e2.lock().unwrap().push(e)));
+    // chỉ giữ sự kiện của việc Export (sắp xếp lại/hoàn tác), bỏ lượt quét lại chạy nền
+    let mine: Mutex<std::collections::HashSet<String>> = Mutex::default();
+    st.tasks.events.subscribe(Box::new(move |e| {
+        let keep = match &e {
+            TaskEvent::Upsert { task } => {
+                let export = task.kind == TaskKind::Export;
+                if export {
+                    mine.lock().unwrap().insert(task.id.clone());
+                }
+                export
+            }
+            TaskEvent::Removed { id, .. } => mine.lock().unwrap().contains(id),
+        };
+        if keep {
+            e2.lock().unwrap().push(e)
+        }
+    }));
     st.faults.resort_cancel_after.store(2, O::SeqCst);
     let r = organized::resort_apply(&st).unwrap();
     st.faults.resort_cancel_after.store(0, O::SeqCst);
@@ -484,6 +500,7 @@ fn resort_is_a_cancellable_task_cancel_midway_leaves_no_half_file_and_undo_retur
         assert!(dones.windows(2).all(|w| w[0] <= w[1]), "tiến độ đơn điệu: {dones:?}");
         assert!(matches!(ev.last(), Some(TaskEvent::Removed { outcome: TaskOutcome::Cancelled, .. })), "{:?}", ev.last());
     }
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
     assert!(st.tasks.list().tasks.is_empty());
     // 0 file dở: số file không đổi (không mất, không nhân đôi), đúng 2 file đổi chỗ, sổ có đúng 2 dòng chưa hoàn tác
     let mid = walk(&root.join("Library"));
@@ -520,12 +537,15 @@ fn an_organized_library_can_be_adopted_as_the_library_flattened_to_family_folder
     assert_eq!(library_adopt::preview(&st).unwrap().problem.as_deref(), Some("not_configured"));
     let root = make_library(&st, d.path());
     organized::import(&st, &OrganizeScopeDto::default(), &mut |_| {}).unwrap();
+    // `import` xếp một lượt quét nền cho thư mục đích: chờ yên rồi mới kiểm số liệu
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let lib = root.join("Library");
     let pv = library_adopt::preview(&st).unwrap();
     assert_eq!((pv.available, pv.files, pv.moves), (true, 2, 2), "{pv:?}");
 
     let r = library_adopt::apply(&st).unwrap();
     assert_eq!((r.moved, r.failed), (2, 0));
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let rels: Vec<String> = walk(&lib).iter().filter(|p| p.file_name().unwrap() != ".fontatlas-library").map(|p| nz(p.strip_prefix(&lib).unwrap().to_string_lossy())).collect();
     assert!(rels.iter().all(|f| f.split('/').count() == 2), "Họ/file, không còn tầng class: {rels:?}");
     // gốc Library = thư mục này; một nguồn Library duy nhất; font nay "trong Library"
@@ -540,4 +560,104 @@ fn an_organized_library_can_be_adopted_as_the_library_flattened_to_family_folder
     let u = organized::resort_undo(&st, r.batch_id).unwrap();
     assert_eq!((u.moved, u.failed), (2, 0));
     assert!(walk(&lib).iter().filter(|p| p.file_name().unwrap() != ".fontatlas-library").all(|p| nz(p.strip_prefix(&lib).unwrap().to_string_lossy()).split('/').count() == 3));
+}
+
+/// Nhận Organized Library khi lượt quét thư mục đó CHƯA xong: sau khi quét yên, Library vẫn đủ font ở đường mới.
+#[test]
+fn adopting_while_the_folder_scan_is_still_pending_ends_with_every_font_indexed() {
+    use app_lib::services::library_adopt;
+    let d = tempfile::tempdir().unwrap();
+    let (st, _fonts) = scanned(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    make_library(&st, d.path());
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    st.scans.pause(&st);
+    organized::import(&st, &OrganizeScopeDto::default(), &mut |_| {}).unwrap();
+    let r = library_adopt::apply(&st).unwrap();
+    assert_eq!((r.moved, r.failed), (2, 0));
+    st.scans.resume(&st);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let libs: Vec<_> = sources::list_sources(&st).unwrap().into_iter().filter(|s| s.kind == "library").collect();
+    assert_eq!((libs.len(), libs[0].face_count), (1, 2));
+}
+
+/// Sắp xếp lại rồi hoàn tác khi một lượt quét thư viện đang dở: sau khi quét yên không font nào bị mất.
+#[test]
+fn resort_and_undo_while_a_rescan_is_pending_keep_every_font_indexed() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, _fonts) = scanned(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    let root = make_library(&st, d.path());
+    organized::import(&st, &OrganizeScopeDto::default(), &mut |_| {}).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    for r in all(&st).items {
+        let face = FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index };
+        analysis::set_classification_override(&st, &ClassificationOverrideDto { face, class: "mono".into(), subclass: None }).unwrap();
+    }
+    let lib = root.join("Library");
+    let src = sources::list_sources(&st).unwrap().into_iter().find(|s| s.path.as_deref() == Some(&*lib.to_string_lossy())).unwrap();
+    let indexed = || sources::list_sources(&st).unwrap().into_iter().find(|s| s.id == src.id).unwrap().face_count;
+    assert_eq!(indexed(), 2);
+
+    st.scans.pause(&st);
+    sources::rescan_sources(&st, Some(vec![src.id])).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    let r = organized::resort_apply(&st).unwrap();
+    assert_eq!((r.moved, r.failed), (2, 0));
+    st.scans.resume(&st);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert_eq!(indexed(), 2, "sau sắp xếp lại");
+
+    st.scans.pause(&st);
+    sources::rescan_sources(&st, Some(vec![src.id])).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    organized::resort_undo(&st, r.batch_id).unwrap();
+    st.scans.resume(&st);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert_eq!(indexed(), 2, "sau hoàn tác");
+}
+
+/// Sắp xếp lại khi lượt quét đầu của bản chép CHƯA xong (như lỗi của adopt): sau khi quét yên vẫn đủ font.
+#[test]
+fn resort_right_after_import_while_the_first_scan_is_pending_indexes_every_font() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, _fonts) = scanned(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    let root = make_library(&st, d.path());
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    st.scans.pause(&st);
+    organized::import(&st, &OrganizeScopeDto::default(), &mut |_| {}).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    for r in all(&st).items {
+        let face = FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index };
+        analysis::set_classification_override(&st, &ClassificationOverrideDto { face, class: "mono".into(), subclass: None }).unwrap();
+    }
+    let r = organized::resort_apply(&st).unwrap();
+    assert_eq!((r.moved, r.failed), (2, 0));
+    st.scans.resume(&st);
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let lib = root.join("Library").to_string_lossy().into_owned();
+    let src = sources::list_sources(&st).unwrap().into_iter().find(|s| s.path.as_deref() == Some(&*lib)).unwrap();
+    assert_eq!(src.face_count, 2);
+}
+
+/// Lượt quét song song đã ghi sẵn một dòng ở đường đích (path là duy nhất): hoàn tác vẫn phải chạy.
+#[test]
+fn undo_succeeds_when_a_scan_already_recorded_the_destination_path() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, _fonts) = scanned(d.path(), &["roboto.ttf"]);
+    make_library(&st, d.path());
+    organized::import(&st, &OrganizeScopeDto::default(), &mut |_| {}).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let face = all(&st).items[0].clone();
+    let face = FaceKeyDto { hash_hex: face.hash_hex, face_index: face.face_index };
+    analysis::set_classification_override(&st, &ClassificationOverrideDto { face, class: "mono".into(), subclass: None }).unwrap();
+    let r = organized::resort_apply(&st).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let m = st.with_store(|s| Ok(s.organized_moves(r.batch_id).unwrap())).unwrap().remove(0);
+    let old = Path::new(&m.from_path);
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    std::fs::copy(&m.to_path, old).unwrap();
+    sources::rescan_sources(&st, None).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    std::fs::remove_file(old).unwrap();
+    let u = organized::resort_undo(&st, r.batch_id).unwrap();
+    assert_eq!((u.moved, u.failed), (1, 0));
 }

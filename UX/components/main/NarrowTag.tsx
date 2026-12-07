@@ -28,7 +28,7 @@ export function NarrowTag({ n, max, onNarrow }: { n: number; max: number; onNarr
   const narrow = () => {
     const wrap = root.current?.parentElement;
     onNarrow(); setOpen(false);
-    setTimeout(() => wrap?.querySelector<HTMLElement>('button')?.focus(), 0);
+    setTimeout(() => wrap?.querySelector<HTMLElement>(`button[aria-label="${t('topbar.compare')}"]`)?.focus(), 0);
   };
   return (
     <span ref={root} className="fa-narrow" onPointerEnter={show} onPointerLeave={hide}

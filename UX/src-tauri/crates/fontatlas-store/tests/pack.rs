@@ -142,3 +142,17 @@ fn restore_moves_existing_databases_aside_instead_of_deleting_them() {
     drop(s2);
     assert!(fresh.join("user.db").exists() && fresh.join("library.db").exists(), "gói hỏng: không dời gì");
 }
+
+#[test]
+fn pack_carries_family_favorites_and_family_tags() {
+    let (d, _fonts, mut s) = populated();
+    let tag = s.tag("họ chưa tải").unwrap();
+    s.set_family_favorite("google", "inter", true).unwrap();
+    s.tag_families(tag, "google", &["inter".into()]).unwrap();
+    let pack = d.path().join("pack-fam");
+    s.export_pack(&pack).unwrap();
+    let c = rusqlite::Connection::open(pack.join("user.db")).unwrap();
+    let n = |sql: &str| c.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(n("SELECT count(*) FROM family_favorites WHERE source='google' AND family_key='inter'"), 1);
+    assert_eq!(n("SELECT count(*) FROM family_tags WHERE source='google' AND family_key='inter'"), 1);
+}

@@ -126,9 +126,9 @@ fn duplicate_and_create_combos_carry_roles() {
     let dup = s.create_combo(case_id, Some("Bản sao"), Some(combo)).unwrap();
     let d = s.combo(dup).unwrap();
     assert_eq!((d.roles.clone(), d.slots.len()), (vec!["Label".to_string(), "Trống".to_string()], 1), "nhân bản cả vai rỗng");
-    let ids = s.create_combos(case_id, &[NewCombo { name: None, slots: vec![("Caption 2".into(), key(2)), ("display".into(), key(3))] }]).unwrap();
+    let ids = s.create_combos(case_id, &[NewCombo { name: None, template: None, slots: vec![("Caption 2".into(), key(2)), ("display".into(), key(3))] }]).unwrap();
     assert_eq!(s.combo(ids[0]).unwrap().roles, vec!["display", "Caption 2"]);
-    let dupname = s.create_combos(case_id, &[NewCombo { name: None, slots: vec![("A".into(), key(2)), ("a".into(), key(3))] }]);
+    let dupname = s.create_combos(case_id, &[NewCombo { name: None, template: None, slots: vec![("A".into(), key(2)), ("a".into(), key(3))] }]);
     assert_eq!(dupname.unwrap_err().code(), "role_duplicate");
 }
 
@@ -184,4 +184,28 @@ fn migration_v10_to_v11_round_trips_legacy_slots() {
     drop(s);
     let (s2, _) = Store::open(d.path()).unwrap();
     assert_eq!(s2.combo(1).unwrap().roles, again.roles, "round-trip qua đóng/mở lại");
+}
+
+#[test]
+fn a_user_db_from_before_pairing_v2_keeps_its_cases_and_combos() {
+    let d = tmp();
+    let user = d.path().join(fontatlas_store::USER_FILE);
+    fontatlas_store::create_user_pre_pairing_v2_for_test(&user);
+    {
+        let c = rusqlite::Connection::open(&user).unwrap();
+        c.execute_batch(
+            "INSERT INTO cases(id,name,created_at,updated_at,opened_at) VALUES (1,'Cũ',1,1,1);
+             INSERT INTO combos(id,case_id,idx,name,is_main,created_at,updated_at) VALUES (7,1,1,'A',1,1,1),(8,1,2,'B',0,1,1);
+             INSERT INTO combo_slots(combo_id,role,ord,hash,face_index) VALUES (7,'heading',0,zeroblob(32),0),(7,'body',1,zeroblob(32),0),(8,'heading',0,NULL,NULL);",
+        )
+        .unwrap();
+    }
+    let (s, rep) = Store::open(d.path()).unwrap();
+    assert!(rep.user_backup.is_some(), "phải có backup trước khi đổi");
+    drop(s);
+    let c = rusqlite::Connection::open(&user).unwrap();
+    let n = |q: &str| c.query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!((n("SELECT count(*) FROM cases"), n("SELECT count(*) FROM combos"), n("SELECT count(*) FROM combo_slots")), (1, 2, 3));
+    assert_eq!(n("SELECT count(*) FROM combos WHERE template IS NULL"), 2);
+    assert_eq!(n("SELECT count(*) FROM cases WHERE samples = '{}'"), 1);
 }

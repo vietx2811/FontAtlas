@@ -358,17 +358,18 @@ fn index_build_does_not_hold_main_store_lock() {
     let d = tempfile::tempdir().unwrap();
     let st = lib6(d.path());
     let guard = st.store().unwrap().lock().unwrap(); // giữ khoá Store chính
-    let t = std::time::Instant::now();
     let st2 = st.clone();
-    let h = std::thread::spawn(move || app_lib::index_bundle::rebuild_index(&st2));
-    std::thread::sleep(Duration::from_millis(300));
-    assert!(
-        h.is_finished(),
-        "rebuild_index bị chặn bởi khoá Store chính"
-    );
-    h.join().unwrap().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let h = std::thread::spawn(move || {
+        let r = app_lib::index_bundle::rebuild_index(&st2);
+        let _ = tx.send(());
+        r
+    });
+    // Nếu dựng chỉ xong khi khoá được nhả thì sẽ KHÔNG bao giờ xong lúc ta còn giữ khoá: chờ rộng (máy tải) nhưng không dựa vào độ nhanh.
+    let finished = rx.recv_timeout(Duration::from_secs(60)).is_ok();
     drop(guard);
-    assert!(t.elapsed() < Duration::from_secs(60)); // is_finished() ở trên mới là điều kiện thật
+    assert!(finished, "rebuild_index bị chặn bởi khoá Store chính");
+    h.join().unwrap().unwrap();
 }
 
 #[test]
@@ -858,6 +859,52 @@ fn family_groups_agree_with_query_faces_under_every_scope_filter() {
             }
             let fams: std::collections::HashSet<_> = groups.iter().map(|g| &g.family).collect();
             assert_eq!(fams.len(), groups.len(), "{name}: không xé family");
+        }
+    }
+}
+
+#[test]
+fn similar_modes_keep_the_default_unchanged_and_report_what_was_used() {
+    use app_lib::dto::analysis::SimilarModeDto as M;
+    let d = tempfile::tempdir().unwrap();
+    let st = lib6(d.path());
+    let face = key(&find(&st, "Roboto"));
+    let q = FaceQueryDto { limit: 100, ..Default::default() };
+    let run = |mode: Option<M>, use_image: bool| {
+        analysis::similar_families(&st, &face, &SimilarOptsDto { mode, use_image, ..Default::default() }, &q).unwrap()
+    };
+    let default = run(None, true);
+    assert_eq!(default.mode, Some(M::Overall));
+    assert_eq!(run(Some(M::Overall), true), default);
+    for m in [M::Structure, M::Details] {
+        for use_image in [true, false] {
+            let p = run(Some(m), use_image);
+            assert_eq!(p.mode, Some(m));
+            assert!(p.total > 0 && p.items.iter().all(|g| g.family != "Roboto" && g.faces.contains(&g.representative.face)), "{p:?}");
+        }
+    }
+}
+
+/// Thứ hạng mặc định/`overall` phải trùng bản trước khi có 3 chế độ: số dưới đây chụp ở 41112cf0 trên cùng bộ font thử.
+/// (Bộ thử không có vector ảnh; phần ảnh đi chung đường mã `similar_families` không đổi.)
+#[test]
+fn overall_ranking_matches_the_order_recorded_before_similar_modes() {
+    use app_lib::dto::analysis::SimilarModeDto as M;
+    let d = tempfile::tempdir().unwrap();
+    let st = lib6(d.path());
+    let golden: [(&str, [(&str, f32); 5]); 2] = [
+        ("Roboto", [("Public Sans", 0.161271), ("Open Sans", 0.222944), ("Playfair Display", 0.295099), ("Source Code Pro", 0.350317), ("Libre Baskerville", 0.350531)]),
+        ("Playfair Display", [("Libre Baskerville", 0.208316), ("Open Sans", 0.284700), ("Public Sans", 0.293195), ("Roboto", 0.295099), ("Source Code Pro", 0.380195)]),
+    ];
+    for (source, want) in golden {
+        let face = key(&find(&st, source));
+        for mode in [None, Some(M::Overall)] {
+            let p = analysis::similar_families(&st, &face, &SimilarOptsDto { mode, ..Default::default() }, &FaceQueryDto { limit: 100, ..Default::default() }).unwrap();
+            let got: Vec<&str> = p.items.iter().map(|g| g.family.as_str()).collect();
+            assert_eq!(got, want.map(|w| w.0), "{source} {mode:?}");
+            for (g, w) in p.items.iter().zip(want) {
+                assert!((g.representative.distance - w.1).abs() < 1e-4, "{source} {}: {} != {}", g.family, g.representative.distance, w.1);
+            }
         }
     }
 }

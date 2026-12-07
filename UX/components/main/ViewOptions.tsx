@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom';
 import { t, type I18nKey } from '../../i18n';
 import { SORT_FIELDS, effectiveSort, isDefaultPrefs, type SortField } from '../../store/sortPrefs';
 import { useUiStore } from '../../store/ui';
-import { CARD_FIELD_ORDER, DEFAULT_CARD_FIELDS, useCardFields, type CardField } from '../../store/cardFields';
+import { CARD_FIELD_ORDER, DEFAULT_CARD_DENSITY, DEFAULT_CARD_FIELDS, useCardFields, type CardField } from '../../store/cardFields';
 import { Icon } from '../sidebar/icons';
-import { shortcutBlocked } from './TopBarActions';
+import { shortcutBlocked } from './SelectionPill';
 import { Tooltip } from '../ui/Tooltip';
 import { NoteMark } from '../ui/noteMark';
 import './viewOptions.css';
@@ -23,6 +23,8 @@ export function ViewOptions(): React.JSX.Element {
   const fields = useCardFields(s => s.fields);
   const toggle = useCardFields(s => s.toggle);
   const reset = useCardFields(s => s.reset);
+  const density = useCardFields(s => s.density);
+  const setDensity = useCardFields(s => s.setDensity);
   const sortPrefs = useUiStore(s => s.sort);
   const view = useUiStore(s => s.view);
   const hasQuery = useUiStore(s => s.query.trim().length > 0);
@@ -36,7 +38,7 @@ export function ViewOptions(): React.JSX.Element {
   const by: SortField = eff.by;
   const desc = eff.desc;
   const sortChanged = !isDefaultPrefs(sortPrefs);
-  const changed = sortChanged || fields.length !== DEFAULT_CARD_FIELDS.length || DEFAULT_CARD_FIELDS.some(k => !fields.includes(k));
+  const changed = sortChanged || density !== DEFAULT_CARD_DENSITY || fields.length !== DEFAULT_CARD_FIELDS.length || DEFAULT_CARD_FIELDS.some(k => !fields.includes(k));
   // Trả focus ĐỒNG BỘ (nút luôn còn trong DOM); rAF chỉ là dự phòng khi focus bị cướp lại ngay sau khi popover gỡ.
   const close = useCallback((refocus: boolean) => { setOpen(false); if (refocus) { btn.current?.focus(); requestAnimationFrame(() => { if (document.activeElement !== btn.current) btn.current?.focus(); }); } }, []);
 
@@ -86,7 +88,7 @@ export function ViewOptions(): React.JSX.Element {
     <>
       <Tooltip label={t('view.tip')} shortcut="⌘J">
         <button ref={btn} type="button" className="fa-iconbtn" data-testid="view-open" onKeyDown={e => { if (open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); } }} aria-label={t('view.open')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-          <Icon name="sliders" size={16} />
+          <Icon name="eye" size={16} />
         </button>
       </Tooltip>
       {open && createPortal(
@@ -113,6 +115,14 @@ export function ViewOptions(): React.JSX.Element {
               <Tooltip label={t('view.group.family.gloss')}><span>{t('view.group.family')}</span></Tooltip>
               <kbd className="fa-viewpop-key">{shortcutText('⌥G')}</kbd>
             </label>
+          </fieldset>
+          <fieldset data-testid="view-density">
+            <legend>{t('view.density')}</legend>
+            <div className="fa-viewpop-dir" role="radiogroup" aria-label={t('view.density')}>
+              {(['compact', 'comfortable'] as const).map(d => (
+                <button key={d} type="button" role="radio" aria-checked={density === d} data-testid={`view-density-${d}`} onClick={() => setDensity(d)}>{t(`view.density.${d}`)}</button>
+              ))}
+            </div>
           </fieldset>
           <fieldset>
             <legend>{t('view.info')}</legend>

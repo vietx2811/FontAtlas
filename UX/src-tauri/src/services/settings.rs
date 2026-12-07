@@ -35,10 +35,15 @@ pub fn get_settings(state: &AppState) -> Result<SettingsDto, CmdError> {
             rescan_on_launch: flag(u, keys::RESCAN_ON_LAUNCH, true)?,
             cloud_preview_download: flag(u, keys::CLOUD_PREVIEW_DOWNLOAD, true)?,
             cloud_watch: flag(u, keys::CLOUD_WATCH, true)?,
+            cloud_auto_download: u.setting(crate::services::cloud_download::SETTING_AUTO)?.as_deref() != Some("0"),
             // đúng quy tắc mà `mcp/session.rs` đọc
             ai_mcp_read: u.setting(SETTING_READ)?.as_deref() != Some("0"),
             ai_mcp_cases: u.setting(SETTING_CASES)?.as_deref() == Some("1"),
             ai_mcp_open_only: u.setting(SETTING_OPEN_ONLY)?.as_deref() == Some("1"),
+            ai_mcp_activate: u.setting(crate::services::ai_control::SETTING_ACTIVATE)?.as_deref() != Some("0"),
+            ai_mcp_paths: u.setting(crate::services::ai_control::SETTING_PATHS)?.as_deref() == Some("1"),
+            ai_mcp_files: u.setting(crate::services::ai_control::SETTING_FILES)?.as_deref() == Some("1"),
+            ai_mcp_previews: u.setting(crate::services::ai_control::SETTING_PREVIEWS)?.as_deref() != Some("0"),
             online_sources_enabled: u.setting(crate::services::gf::SETTING_ENABLED)?.as_deref() != Some("0"),
             gf_managed_dir: String::new(),
         })
@@ -89,7 +94,12 @@ pub fn set_settings(state: &Arc<AppState>, p: SettingsPatchDto) -> Result<Settin
             (SETTING_READ, p.ai_mcp_read),
             (SETTING_CASES, p.ai_mcp_cases),
             (SETTING_OPEN_ONLY, p.ai_mcp_open_only),
+            (crate::services::ai_control::SETTING_ACTIVATE, p.ai_mcp_activate),
+            (crate::services::ai_control::SETTING_PATHS, p.ai_mcp_paths),
+            (crate::services::ai_control::SETTING_FILES, p.ai_mcp_files),
+            (crate::services::ai_control::SETTING_PREVIEWS, p.ai_mcp_previews),
             (crate::services::gf::SETTING_ENABLED, p.online_sources_enabled),
+            (crate::services::cloud_download::SETTING_AUTO, p.cloud_auto_download),
         ] {
             if let Some(v) = v {
                 u.set_setting(key, b(v))?;

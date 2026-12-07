@@ -36,6 +36,7 @@ fn dto(state: &AppState, s: Source) -> Result<SourceDto, CmdError> {
         path: s.path,
         enabled: s.enabled,
         cloud_only_count,
+        cloud_confirm: state.cloud_jobs.needs_confirm(s.id).map(|(count, bytes)| crate::dto::library::CloudConfirmDto { count, bytes }),
         face_count: face_count.max(0) as u32,
         last_scan: state.scans.last_scan(s.id),
         scanning: state.scans.is_scanning(s.id),

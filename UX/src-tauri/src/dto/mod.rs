@@ -1,5 +1,6 @@
 //! DTO của IPC: bản sao trong app crate của mọi kiểu lõi đi qua IPC (crate lõi không phụ thuộc `ts-rs`).
 pub mod ai;
+pub mod ai_presence;
 pub mod backup;
 pub mod gf;
 pub mod activation;
@@ -8,6 +9,7 @@ pub mod auto;
 pub mod cases;
 pub mod dup_resolve;
 pub mod events;
+pub mod family_cards;
 pub mod langs;
 pub mod library;
 pub mod library_home;

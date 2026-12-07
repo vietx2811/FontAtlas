@@ -1,15 +1,11 @@
 import { t } from '../../i18n';
 import { Tooltip } from '../../components/ui/Tooltip';
-import type { FontFaceLoader } from './fontFaceLoader';
 import { styleCountParts, type FamilyGroup } from './groupLayout';
-import { ownFontStack, useLoadedFamily } from './useLoadedFamily';
-import type { FaceRow } from './types';
 
-type Props = { group: FamilyGroup; rep: FaceRow | undefined; loader: FontFaceLoader | null; collapsed: boolean; onToggle(group: FamilyGroup, collapse: boolean): void; tabStop: boolean; onFocusHead(family: string): void; onNavigate(delta: number): void; style: React.CSSProperties };
+type Props = { group: FamilyGroup; collapsed: boolean; onToggle(group: FamilyGroup, collapse: boolean): void; tabStop: boolean; onFocusHead(family: string): void; onNavigate(delta: number): void; style: React.CSSProperties };
 
-/** Tiêu đề nhóm Family (R3): nút thu gọn (`aria-expanded`), tên vẽ bằng chính font đại diện, "N kiểu" hoặc "m/N kiểu" khi đang lọc. ←/→ đóng/mở, ↑/↓ sang tiêu đề kế; cả dải tiêu đề là một tab-stop (roving tabindex). */
-export function GroupHeader({ group, rep, loader, collapsed, onToggle, tabStop, onFocusHead, onNavigate, style }: Props): React.JSX.Element {
-  const own = useLoadedFamily(loader, rep ? { hashHex: rep.hashHex, faceIndex: rep.faceIndex, fileSize: rep.fileSize } : null, true);
+/** Tiêu đề nhóm Family (R3): nút thu gọn (`aria-expanded`), tên dùng font giao diện, "N kiểu" hoặc "m/N kiểu" khi đang lọc. ←/→ đóng/mở, ↑/↓ sang tiêu đề kế; cả dải tiêu đề là một tab-stop (roving tabindex). */
+export function GroupHeader({ group, collapsed, onToggle, tabStop, onFocusHead, onNavigate, style }: Props): React.JSX.Element {
   const c = styleCountParts(group);
   const label = c.filtered ? t('group.styles.of', { m: c.shown, n: c.total }) : t('group.styles', { n: c.total });
   return (
@@ -25,7 +21,7 @@ export function GroupHeader({ group, rep, loader, collapsed, onToggle, tabStop, 
             else if (e.key === 'ArrowUp') { e.preventDefault(); onNavigate(-1); }
           }}>
           <span className="fa-gh-chev" aria-hidden>{collapsed ? '▸' : '▾'}</span>
-          <span className={`fa-gh-name${own ? ' fa-own-font' : ''}`} data-testid="group-name" data-own-font={own ?? undefined} style={own ? { fontFamily: ownFontStack(own) } : undefined}>{group.family}</span>
+          <span className="fa-gh-name" data-testid="group-name">{group.family}</span>
           <Tooltip label={t('group.styles.tip')}><span className="fa-gh-count" data-testid="group-count" data-filtered={c.filtered || undefined}>{label}</span></Tooltip>
         </button>
       </div>

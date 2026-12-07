@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Api, SourceDto } from '../../api';
 import { LibraryGrid } from '../../features/library-grid';
+import { createFaceTagSource } from '../../features/library-grid/faceTags';
 import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import type { FaceRow } from '../../features/library-grid';
 import type { FamilyGroup, Ranges } from '../../features/library-grid/groupLayout';
@@ -11,13 +12,15 @@ import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore } from '
 import { useFaceActions } from '../faces/FaceActions';
 import { useLibrarySelection } from './useLibrarySelection';
 import { ZeroState } from '../zero/ZeroState';
-import { downloadTargets, libraryEmpty, type Empty } from '../zero/zeroStates';
-import { downloadSourceToMac } from '../../store/cloudDownload';
+import { downloadTargets, libraryEmpty, notDownloadedOf, type Empty } from '../zero/zeroStates';
+import { copyToLibrary, downloadAll } from '../zero/CloudBanner';
+import { useCloudDownloadStore } from '../../store/cloudDownload';
 import { useFilterBar } from '../../store/filterBar';
 import { COMPOSER_INSET } from './SampleComposer';
 import { useGroupShortcut } from './useGroupShortcut';
 import { faceKey, singleTagId, toGridQuery, useUiStore } from '../../store/ui';
 import { cancelFaceDrag, registerFaceDropHandler } from '../../store/faceDrag';
+import { FamilyGrid } from './FamilyGrid';
 import { DragLayer } from '../dnd/DragLayer';
 import { dropFacesOn } from '../dnd/dropFaces';
 
@@ -47,16 +50,29 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const layout = useUiStore(s => s.layout);
   const active = useUiStore(s => s.active);
   const scanVersion = useScanStore(s => s.version);
+  const contentRev = useUiStore(s => s.contentRev); // chép vào Library xong không có sự kiện quét → lưới làm tươi tại chỗ
   const sourcesRev = useScanStore(s => s.sourcesRev);
   const scanning = useScanStore(s => s.scanning);
   const access = useScanStore(s => s.access);
   const cloud = useScanStore(s => s.cloud);
   const [sources, setSources] = useState<SourceDto[]>([]);
   useEffect(() => { let alive = true; api.listSources().then(x => { if (alive) setSources(x); }, () => {}); return () => { alive = false; }; }, [api, scanVersion, sourcesRev]);
+  const groupPref = useUiStore(s => !!s.sort.group);
   const gridRev = useUiStore(s => s.gridRev); // bỏ sao trong view Yêu thích, gỡ khỏi dự án → nạp lại để thẻ biến mất ngay
   const favs = useFavoriteStore(s => s.overrides);
   const actions = useFaceActions();
   const wrap = useRef<HTMLDivElement>(null);
+  // Đổi giữa lưới face và lưới họ: vùng chọn của chế độ kia không còn nhìn thấy → bỏ (lưới họ giữ vùng chọn riêng, mất khi gỡ).
+  const byFamily = layout === 'grid' && groupPref && !familyScope;
+  const wasByFamily = useRef(byFamily);
+  useEffect(() => {
+    if (wasByFamily.current === byFamily) return;
+    wasByFamily.current = byFamily;
+    useSelectionStore.getState().clear(); useUiStore.setState({ selectedId: null });
+  }, [byFamily]);
+  // View mà thành viên đổi theo thao tác (tag, Font List, Yêu thích, Đang bật): bỏ tag/gỡ khỏi list phải nạp lại; All/nguồn thì không.
+  const libraryRev = useUiStore(s => s.libraryRev);
+  const byMembership = useUiStore(s => s.view === 'star' || s.view === 'active' || s.view.startsWith('col:') || !!s.filters.tagIds?.length || !!s.filters.favoritesOnly);
   useEffect(() => { void refreshActivation(api); }, [api]);
   const isActive = useCallback((r: FaceRow) => active.has(r.hashHex), [active]);
   const activeScope = useUiStore(s => s.activeScope);
@@ -81,7 +97,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const inRecent = view === 'recent';
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const frozenRecents = useMemo(() => recentViews, [inRecent]);
-  const gridQueryRaw = useMemo(() => toGridQuery({ view, query, viOnly, recentViews: frozenRecents, active, filters, familyScope, sort }), [view, query, viOnly, frozenRecents, active, filters, familyScope, sort]);
+  const gridQueryRaw = useMemo(() => toGridQuery({ view, query, viOnly, recentViews: frozenRecents, active, filters, familyScope, sort, layout }), [view, query, viOnly, frozenRecents, active, filters, familyScope, sort, layout]);
   // So theo nội dung: `active` (Map) đổi tham chiếu mỗi lần nạp lại kích hoạt nhưng không đổi thành viên → không đổi truy vấn.
   const gridQuery = useStableByContent(gridQueryRaw);
   // Vùng chọn gắn với view/truy vấn; "Gần đây"/"Đang bật" đổi thành viên khi bấm chọn nên không tính vào khoá.
@@ -133,17 +149,20 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
 
   const filtered = !!(filters.variable != null || filters.italic != null || filters.rawAxisRanges?.length || familyScope);
   const empty: Empty = libraryEmpty({ view, tag, query, viOnly, sources, scanning, access, cloud, filtered, familyName: familyScope?.name });
+  // Font trên đám mây ở "Tất cả" / Library: đã có font khác → dải nhỏ; chưa có font nào → chính trạng thái trống nói, đang tải thì thay nút bằng tiến độ.
+  const aggregate = view === 'all' || sources.some(x => x.kind === 'library' && view === `src:${x.id}`);
+  // Đích của dải = đúng nguồn của view đang xem; nguồn đang tải vẫn tính dù số còn lại đã về 0.
+  const inView = aggregate ? sources.filter(x => view === 'all' || view === `src:${x.id}`) : [];
+  const runs = useCloudDownloadStore(s => s.runs);
+  const cloudRunning = inView.some(x => runs[x.id]);
   const onEmptyAction = (id: string) => {
     const ui = useUiStore.getState();
     if (id === 'add-folder') ui.requestAddFolder();
     else if (id === 'go-all') ui.setView('all');
     else if (id === 'clear-filters') { ui.setQuery(''); ui.setViOnly(false); ui.setTag(null); ui.setFilters({}); useFilterBar.getState().clear(); }
     else if (id === 'grant') void openPrivacySettings();
-    else if (id === 'download') {
-      // Tuần tự (mỗi nguồn tự giới hạn số file tải cùng lúc), không bật mọi nguồn cùng một lúc.
-      const targets = downloadTargets(view, sources, cloud);
-      void (async () => { for (const x of targets) await downloadSourceToMac(api, x); })();
-    }
+    else if (id === 'download') void downloadAll(api, downloadTargets(view, sources, cloud));
+    else if (id === 'lib-copy') void copyToLibrary(api, downloadTargets(view, sources, cloud));
     else if (id === 'rescan') void api.rescanSources(view.startsWith('src:') ? [Number(view.slice(4))] : Object.keys(access).length ? Object.keys(access).map(Number) : undefined);
   };
   // Mở Detail (chọn thẻ) ghi một lần xem cho nguồn "Vừa xem" của Desk; lướt lưới không ghi. Lỗi ghi không ảnh hưởng thao tác.
@@ -154,10 +173,19 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
     if (hashHex && idx !== undefined && Number.isFinite(Number(idx))) void api.recordView({ hashHex, faceIndex: Number(idx) }).catch(() => undefined);
   }, [selectedKey, api]);
   const shared = useMemo(() => sharedFontLoader(api), [api]);
+  // Tag trên chân thẻ: một bản cho mỗi vòng đời dữ liệu (đổi tag/nội dung thì hỏi lại), tag đang lọc đứng đầu.
+  const filterTagIds = filters.tagIds;
+  const faceTags = useMemo(() => createFaceTagSource(api, new Set(filterTagIds ?? [])), [api, filterTagIds, libraryRev, contentRev]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={wrap} className="fa-lib" style={{ position: 'relative', width: width ?? '100%', height: height ?? '100%' }}>
-      <LibraryGrid key={gridRev} refreshKey={scanVersion} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
+    <div ref={wrap} className="fa-lib" style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: width ?? '100%', height: height ?? '100%' }}>
+      <div className="fa-lib-body" style={{ flex: 1, minHeight: 0 }}>
+      {byFamily
+        ? <FamilyGrid key={gridRev} fontSize={fontSize} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
+        : (
+      <LibraryGrid key={gridRev} faceTags={faceTags} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
         selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
+        )}
+      </div>
       <DragLayer />
     </div>
   );

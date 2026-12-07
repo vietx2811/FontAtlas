@@ -154,6 +154,11 @@ pub fn snippet(format: Format, command: &str) -> String {
     }
 }
 
+/// Cả khối JSON `mcpServers` để dán vào cấu hình của một app MCP bất kỳ.
+pub fn full_snippet(command: &str) -> String {
+    format!("{{\n  \"mcpServers\": {{\n{}\n  }}\n}}", json_snippet(false, command, "    "))
+}
+
 fn json_snippet(typed: bool, command: &str, indent: &str) -> String {
     let kind = if typed { format!("{indent}  \"type\": \"stdio\",\n") } else { String::new() };
     format!(

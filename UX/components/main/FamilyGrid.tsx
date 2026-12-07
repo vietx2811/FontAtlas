@@ -1,0 +1,280 @@
+/**
+ * Chế độ "Theo họ": mỗi họ một thẻ (mọi weight trong một thẻ). Bấm thẻ = mở các face của họ; ⌘/Shift = chọn nhiều họ;
+ * chuột phải = Bật/Tắt, Yêu thích, Tag, Hiện trong Finder cho các họ đang chọn.
+ * TODO: kéo thả cả họ vào Font List/Combo; kéo ra ngoài app = mọi file của họ.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Api, FaceQuery } from '../../api';
+import { toFaceQueryDto } from '../../api/tauri';
+import type { FamilyCardDto, FamilyKeyDto, FamilyQueryDto, TagDto } from '../../bindings';
+import { FamilyCard } from '../../features/library-grid/FamilyCard';
+import { createPreviewSource } from '../../features/library-grid/familyPreview';
+import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
+import { t, tn } from '../../i18n';
+import { fileFormat } from '../../features/library-grid/FaceCell';
+import { bucketFor, cardHeight, cellMinWidth } from '../../features/library-grid/types';
+import { useCardFields } from '../../store/cardFields';
+import { useNoticeStore } from '../../store/notices';
+import { useScanStore } from '../../store/scan';
+import { useUiStore } from '../../store/ui';
+import { Modal } from '../Modal';
+import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
+
+const GAP = 8; const PAGE = 100; const OVERSCAN = 2;
+/**
+ * Có bộ lọc hay mục (nguồn, Font List, thẻ, Gần đây, Đang bật…) thu hẹp tập face không. Chỉ gửi `measured` khi cần: backend khớp một họ
+ * khi có ít nhất một face lọt qua (chỉ bộ lọc ĐO mới loại họ chưa đo).
+ */
+export function restrictsFaces(q: FaceQuery): boolean {
+  const some = (a: unknown[] | undefined) => !!a?.length;
+  return !!(q.vi || q.variable != null || q.italic != null || q.collectionId != null || q.faceKeys || q.weightClass || q.widthClass || q.color != null || q.minConfidence != null || q.confidentOnly)
+    || some(q.tagIds)
+    || [q.license, q.sourceIds, q.rawAxisRanges, q.classes, q.subclasses, q.traits, q.langs, q.anatomy, q.otFeatures, q.formats].some(some);
+}
+export const familyId = (k: FamilyKeyDto): string => `${k.source}\u0000${k.family}`;
+
+type Props = {
+  api: Api; loader: FontFaceLoader | null; query: FaceQuery; sample: string; emptyState?: React.ReactNode;
+  width?: number; height?: number; bottomInset?: number; fontSize?: number;
+};
+
+export function FamilyGrid({ api, loader, query, sample, emptyState, width, height, bottomInset = 0, fontSize = 30 }: Props): React.JSX.Element {
+  const scanVersion = useScanStore(s => s.version);
+  const libraryRev = useUiStore(s => s.libraryRev);
+  const contentRev = useUiStore(s => s.contentRev);
+  const favoritesView = useUiStore(s => s.view === 'star');
+  const filteredTags = useUiStore(s => s.filters.tagIds);
+  const [cards, setCards] = useState<(FamilyCardDto | undefined)[] | null>(null);
+  const [tags, setTags] = useState<TagDto[]>([]);
+  const [selected, setSelected] = useState<ReadonlyMap<string, FamilyCardDto>>(() => new Map());
+  const [menu, setMenu] = useState<{ at: MenuAnchor; targets: FamilyCardDto[]; el: HTMLElement | null } | null>(null);
+  const [confirm, setConfirm] = useState<{ cards: FamilyCardDto[]; files: number } | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: width ?? 0, h: height ?? 0 });
+  const gen = useRef(0);
+  const asked = useRef(new Set<number>());
+  const anchor = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (width !== undefined && height !== undefined) { setSize({ w: width, h: height }); return; }
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [width, height]);
+
+  const familyQuery = useMemo((): Partial<FamilyQueryDto> => ({
+    sources: ['library'], text: query.text?.trim() || null, favoritesOnly: favoritesView,
+    sort: query.sort === 'added' ? 'dateAdded' : 'name', descending: query.descending ?? false,
+    // Thẻ đi qua `measured` (ít nhất một face mang thẻ); `tagIds` cấp trên đòi MỌI face trong họ có thẻ.
+    tagIds: [], styleCount: query.styleCount ?? null, measured: restrictsFaces(query) ? toFaceQueryDto(query) : null,
+  }), [query, favoritesView]);
+
+  const load = useCallback(async (page: number, g: number) => {
+    asked.current.add(page);
+    try {
+      const r = await api.queryFamilies({ ...familyQuery, offset: page * PAGE, limit: PAGE });
+      if (g !== gen.current) return;
+      setCards(prev => {
+        const next = prev && prev.length === r.total ? prev.slice() : new Array<FamilyCardDto | undefined>(r.total);
+        r.items.forEach((c, i) => { next[r.offset + i] = c; });
+        return next;
+      });
+    } catch (e) {
+      asked.current.delete(page);
+      if (g === gen.current) { setCards(p => p ?? []); console.warn('query_families failed', e); }
+    }
+  }, [api, familyQuery]);
+
+  /** Dữ liệu đổi (quét, chép vào Library, vừa sửa): đọc lại các trang đang có, giữ vị trí cuộn. */
+  const reload = useCallback(() => {
+    const g = ++gen.current;
+    const pages = asked.current.size ? [...asked.current] : [0];
+    asked.current = new Set();
+    pages.forEach(p => void load(p, g));
+  }, [load]);
+
+  useEffect(() => {
+    asked.current = new Set(); setCards(null); setSelected(new Map()); anchor.current = null;
+    if (box.current) box.current.scrollTop = 0;
+    setScrollTop(0);
+    reload();
+  }, [reload]);
+  const dataRev = `${scanVersion}:${libraryRev}:${contentRev}`;
+  const seen = useRef(dataRev);
+  const selectedRef = useRef(selected); selectedRef.current = selected;
+  useEffect(() => {
+    if (seen.current === dataRev) return;
+    seen.current = dataRev;
+    reload();
+    // Họ đã bị gỡ thì bỏ khỏi vùng chọn; họ còn lại lấy dữ liệu mới.
+    void Promise.all([...selectedRef.current].map(([id, c]) => api.getFamilyCard(c.key).then(x => [id, x] as const, () => [id, null] as const))).then(r => {
+      if (!r.length) return;
+      setSelected(prev => { const next = new Map(prev); for (const [id, x] of r) if (next.has(id)) { if (x) next.set(id, x); else next.delete(id); } return next; });
+    });
+  }, [dataRev, reload, api]);
+  useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
+
+  const total = cards?.length ?? 0;
+  // Cùng công thức với lưới face (LibraryGrid): bật/tắt gộp thì thẻ giữ nguyên cỡ và cột.
+  const density = useCardFields(s => s.density);
+  const boxHeight = cardHeight(bucketFor(fontSize), fontSize, density);
+  const ROW_H = boxHeight + GAP;
+  const cols = Math.max(1, Math.floor((size.w - 28) / (cellMinWidth(fontSize) + GAP)) || 1);
+  const rows = Math.ceil(total / cols);
+  const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
+  const last = Math.min(rows, Math.ceil((scrollTop + (size.h || 800)) / ROW_H) + OVERSCAN);
+  useEffect(() => {
+    for (let i = first * cols; i < Math.min(total, last * cols); i += 1) {
+      const p = Math.floor(i / PAGE);
+      if (!cards?.[i] && !asked.current.has(p)) void load(p, gen.current);
+    }
+  }, [first, last, cols, total, cards, load]);
+
+  const preview = useMemo(() => createPreviewSource(api, loader), [api, loader]);
+  const tagNames = useMemo(() => new Map(tags.map(x => [x.id, x.name])), [tags]);
+  const filtered = useMemo(() => new Set(filteredTags ?? []), [filteredTags]);
+  const showFormat = useCardFields(s => s.fields.includes('format')); // cùng ô "Định dạng file" trong View
+  const loadFormat = useMemo(() => {
+    const seen = new Map<string, Promise<string | null>>();
+    return (c: FamilyCardDto) => {
+      const face = c.styles[0]?.face;
+      if (!face) return Promise.resolve(null);
+      const id = `${face.hashHex}:${face.faceIndex}`;
+      let got = seen.get(id);
+      if (!got) { got = api.getFace(face, 'vi').then(d => fileFormat(d.row.path)); got.catch(() => seen.delete(id)); seen.set(id, got); }
+      return got;
+    };
+  }, [api]);
+
+  const busy = useRef(false);
+  const confirming = useRef(false); confirming.current = !!confirm;
+  /** Một thao tác một lúc (bấm đúp không gọi hai lần); lỗi gom theo từng họ, không bỏ dở các họ còn lại. */
+  const run = useCallback(async (targets: FamilyCardDto[], job: (c: FamilyCardDto) => Promise<unknown>, after?: () => Promise<unknown>) => {
+    if (busy.current) return;
+    busy.current = true;
+    const errors: string[] = [];
+    try {
+      for (const c of targets) {
+        try { await job(c); } catch (e) { errors.push(`${c.family}: ${e instanceof Error ? e.message : String(e)}`); }
+      }
+      await after?.();
+    } catch (e) { errors.push(e instanceof Error ? e.message : String(e)); } finally { busy.current = false; }
+    if (errors.length) useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: errors.join(' · ') }) });
+    useUiStore.getState().bumpLibrary(false); // thanh bên + lưới này đọc lại
+  }, []);
+  const refreshActive = () => useUiStore.getState().refreshActive(api);
+
+  /** Bật nhiều họ: họ nào có xung đột tên thì gom lại hỏi một lần, rồi mới gọi lại với proceed. */
+  const activate = (targets: FamilyCardDto[], proceed?: boolean) => {
+    if (confirming.current && !proceed) return Promise.resolve(); // đang chờ trả lời hộp xác nhận
+    const need: FamilyCardDto[] = []; let files = 0; let failed = 0;
+    return run(targets, async c => {
+      const r = await api.activateFamily(c.key, proceed);
+      if (r.needsConfirmation > 0) { need.push(c); files += r.needsConfirmation; }
+      failed += r.failed + r.busy;
+    }, async () => {
+      if (need.length) setConfirm({ cards: need, files });
+      if (failed) useNoticeStore.getState().push({ kind: 'error', text: tn('fam.someFailed', { n: failed }) });
+      await refreshActive();
+    });
+  };
+  const deactivate = (targets: FamilyCardDto[]) => run(targets, c => api.deactivateFamily(c.key), refreshActive);
+  const favorite = (targets: FamilyCardDto[], on: boolean) => run(targets, c => api.setFamilyFavorite(c.key, on));
+  const tag = (targets: FamilyCardDto[], tagId: number, on: boolean) => run(targets, c => api.tagFamilies(tagId, [c.key], on));
+  const reveal = (targets: FamilyCardDto[]) => run(targets.slice(0, 1), async c => {
+    const face = c.styles.find(s => s.face)?.face;
+    if (face) await api.revealInFinder(face);
+  });
+
+  const open = (c: FamilyCardDto) => {
+    const faces = c.styles.flatMap(s => (s.face ? [s.face] : []));
+    if (faces.length) useUiStore.getState().openFamily({ name: c.family, faces });
+  };
+
+  const pick = (c: FamilyCardDto, index: number, e: React.MouseEvent) => {
+    const toggle = e.metaKey || e.ctrlKey;
+    if (!toggle && !e.shiftKey) return false;
+    const next = new Map(selected);
+    if (e.shiftKey && anchor.current !== null) {
+      const [a, b] = [anchor.current, index].sort((x, y) => x - y);
+      for (let i = a; i <= b; i += 1) { const x = cards?.[i]; if (x) next.set(familyId(x.key), x); }
+    } else {
+      const id = familyId(c.key);
+      if (next.has(id)) next.delete(id); else next.set(id, c);
+      anchor.current = index;
+    }
+    setSelected(next);
+    return true;
+  };
+
+  const targetsOf = (c: FamilyCardDto): FamilyCardDto[] => {
+    if (selected.has(familyId(c.key))) return [...selected.keys()].map(id => cards?.find(x => x && familyId(x.key) === id) ?? selected.get(id)!);
+    setSelected(new Map([[familyId(c.key), c]]));
+    return [c];
+  };
+
+  const entries = (targets: FamilyCardDto[]): MenuEntry[] => {
+    const allActive = targets.every(c => c.availability === 'active');
+    const allFav = targets.every(c => c.isFavorite);
+    return [
+      { id: 'active', label: t(allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
+      { id: 'fav', label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
+      {
+        id: 'tag', label: t('fam.tag'), disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
+        items: tags.map(x => {
+          const has = targets.every(c => c.tagIds.includes(x.id));
+          return { id: `tag:${x.id}`, label: x.name, checked: has, onSelect: () => void tag(targets, x.id, !has) };
+        }),
+      },
+      { type: 'sep' },
+      { id: 'reveal', label: t('fam.reveal'), disabled: targets.length !== 1, onSelect: () => void reveal(targets) },
+    ];
+  };
+
+  return (
+    <div ref={box} className="fa-fam-grid" data-testid="family-grid" style={{ width: width ?? '100%', height: height ?? '100%', overflowY: 'auto' }}
+      onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
+      onKeyDown={e => { if (e.key === 'Escape' && selected.size) { setSelected(new Map()); } }}>
+      {cards && total === 0 && emptyState}
+      {total > 0 && (
+        <div style={{ position: 'relative', height: rows * ROW_H + bottomInset + GAP }}>
+          {Array.from({ length: Math.max(0, last - first) }, (_, r) => first + r).map(r => (
+            <div key={r} className="fa-fam-row" style={{ top: r * ROW_H + GAP / 2, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+              {Array.from({ length: cols }, (_, i) => r * cols + i).filter(i => i < total).map(i => {
+                const c = cards![i];
+                if (!c) return <div key={`s${i}`} className="fa-cell fa-cell-skeleton" style={{ height: boxHeight }} aria-hidden />;
+                return (
+                  <div key={familyId(c.key)} className="fa-fam-slot" data-selected={selected.has(familyId(c.key)) || undefined} data-testid="family-slot"
+                    onClickCapture={e => { if (!(e.target as HTMLElement).closest('button') && pick(c, i, e)) e.stopPropagation(); }}
+                    onContextMenu={e => { e.preventDefault(); setMenu({ at: { x: e.clientX, y: e.clientY }, targets: targetsOf(c), el: e.currentTarget.querySelector<HTMLElement>('.fa-fam') }); }}
+                    onKeyDown={e => {
+                      if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+                      e.preventDefault();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setMenu({ at: { rect }, targets: targetsOf(c), el: e.target as HTMLElement });
+                    }}>
+                    <FamilyCard card={c} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} boxHeight={boxHeight} fontSize={fontSize} lang={query.badgeLang ?? query.langs?.[0]?.code} loadFormat={showFormat ? loadFormat : undefined}
+                      onOpen={open} onToggleFavorite={x => void favorite([x], !x.isFavorite)} onToggleActive={x => void (x.availability === 'active' ? deactivate([x]) : activate([x]))} />
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+      {menu && <Menu entries={entries(menu.targets)} anchor={menu.at} label={tn('fam.menu', { n: menu.targets.length })} focusFirst returnFocus={menu.el} onClose={() => setMenu(null)} />}
+      {confirm && (
+        <Modal title={t('fam.confirm.title')} onClose={() => setConfirm(null)}>
+          <p data-testid="family-confirm">{t('fam.confirm.body', { n: confirm.files, name: confirm.cards.map(c => c.family).join(', ') })}</p>
+          <div className="fa-fam-confirm-actions">
+            <button type="button" onClick={() => setConfirm(null)}>{t('fam.confirm.cancel')}</button>
+            <button type="button" className="primary" data-testid="family-confirm-ok" onClick={() => { const c = confirm.cards; setConfirm(null); confirming.current = false; void activate(c, true); }}>{t('fam.confirm.ok')}</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

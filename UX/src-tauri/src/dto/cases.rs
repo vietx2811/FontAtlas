@@ -186,6 +186,8 @@ pub struct ComboDto {
     pub slots: Vec<ComboSlotDto>,
     /// Mọi vai của Combo theo thứ tự hiển thị, kể cả vai rỗng giữ chỗ. Rỗng = chưa có vai nào (giao diện tự dùng bộ mặc định).
     pub roles: Vec<String>,
+    /// Id template do giao diện đặt ("editorial", "ui"…); backend chỉ lưu. `None` = tuỳ chỉnh/dữ liệu cũ.
+    pub template: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -200,6 +202,8 @@ pub struct CaseDto {
     /// Trạng thái giao diện của Pairing/Compare (cột, ghim, sắp xếp, nhóm đóng…); backend chỉ lưu.
     #[ts(type = "unknown")]
     pub view_state: Value,
+    /// Chữ mẫu đã sửa theo vai (khoá = tên vai viết thường); không có khoá = dùng mẫu mặc định theo ngôn ngữ.
+    pub samples: std::collections::BTreeMap<String, String>,
     #[ts(type = "number")]
     pub created_at: i64,
     #[ts(type = "number")]
@@ -223,6 +227,8 @@ pub struct CasePatchDto {
     pub settings: Option<CaseSettingsDto>,
     #[ts(type = "unknown")]
     pub view_state: Option<Value>,
+    /// Gộp theo khoá (tên vai, không phân biệt hoa thường): chuỗi = đặt, `null` = xoá về mặc định.
+    pub samples: Option<std::collections::BTreeMap<String, Option<String>>>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
@@ -234,6 +240,9 @@ pub struct ComboPatchDto {
     pub note: Option<String>,
     /// true = xoá ghi chú (ưu tiên hơn `note`).
     pub clear_note: bool,
+    /// Id template (trim, viết thường, ≤ 24 ký tự); chuỗi rỗng hoặc `clear_template` = xoá.
+    pub template: Option<String>,
+    pub clear_template: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
@@ -249,6 +258,8 @@ pub struct NewSlotDto {
 #[ts(export, rename_all = "camelCase")]
 pub struct NewComboDto {
     pub name: Option<String>,
+    /// Id template của bộ (như `ComboPatch.template`).
+    pub template: Option<String>,
     pub slots: Vec<NewSlotDto>,
 }
 

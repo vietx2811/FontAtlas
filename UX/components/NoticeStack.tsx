@@ -13,7 +13,7 @@ export function NoticeStack({ store = useNoticeStore }: { store?: NoticeStore })
   useEffect(() => {
     const live = new Set(notices.map(n => n.id));
     for (const [id, tm] of timers.current) if (!live.has(id)) { clearTimeout(tm); timers.current.delete(id); }
-    for (const n of notices) if (n.kind === 'info' && !timers.current.has(n.id)) timers.current.set(n.id, setTimeout(() => { timers.current.delete(n.id); dismiss(n.id); }, NOTICE_TTL_MS));
+    for (const n of notices) if (n.kind === 'info' && !timers.current.has(n.id)) timers.current.set(n.id, setTimeout(() => { timers.current.delete(n.id); dismiss(n.id); }, n.ttlMs ?? NOTICE_TTL_MS));
   }, [notices, dismiss]);
   useEffect(() => { const m = timers.current; return () => { m.forEach(clearTimeout); m.clear(); }; }, []);
   if (!notices.length) return null;

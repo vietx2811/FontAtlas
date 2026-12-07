@@ -50,7 +50,17 @@ pub(crate) fn to_store_query(q: &FaceQueryDto) -> FaceQuery {
         var_weight: q.var_axis_match.wght,
         var_width: q.var_axis_match.wdth,
         group_by_family: q.group_by_family,
+        anatomy: q.anatomy.iter().map(|a| fontatlas_store::TraitFilter { id: a.trait_id.clone(), codes: a.codes.clone() }).collect(),
+        ot_features: q.ot_features.clone(),
+        ot_any: q.ot_mode == crate::dto::langs::LangModeDto::Any,
+        color: q.color,
+        formats: q.formats.clone(),
+        style_count: q.style_count,
         badge_lang: Some(q.badge_lang.clone().unwrap_or_else(|| crate::services::langs::DEFAULT_BADGE_LANG.to_string())),
+        anatomy_group: match q.anatomy_group {
+            crate::dto::library::AnatomyGroupDto::Face => fontatlas_store::AnatomyGroup::Face,
+            crate::dto::library::AnatomyGroupDto::Family => fontatlas_store::AnatomyGroup::Family,
+        },
     }
 }
 
@@ -112,6 +122,16 @@ pub(crate) fn scope_of(state: &AppState, q: &FaceQueryDto) -> Result<Option<Vec<
         scope = Some(by_keys);
     }
     Ok(scope)
+}
+
+/// Đếm cho bộ lọc nhóm kiểu: thẻ OpenType phổ biến, font màu, định dạng (mỗi facet bỏ bộ lọc của chính nó).
+pub fn filter_facets(state: &AppState, q: &FaceQueryDto) -> Result<crate::dto::library::FilterFacetsDto, CmdError> {
+    use crate::dto::library::{FilterFacetsDto, FilterFacetValueDto};
+    let scope = scope_of(state, q)?;
+    let sq = to_store_query(q);
+    let f = state.with_store(|s| Ok(s.filter_facets(&sq, scope.as_deref(), 60)?))?;
+    let v = |x: Vec<(String, u32)>| x.into_iter().map(|(value, count)| FilterFacetValueDto { value, count }).collect();
+    Ok(FilterFacetsDto { ot_features: v(f.ot_features), color_no: f.color[0], color_yes: f.color[1], formats: v(f.formats) })
 }
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
@@ -408,6 +428,7 @@ pub(crate) fn matching_keys(
 }
 
 pub fn set_favorite(state: &Arc<AppState>, face: &FaceKeyDto, on: bool) -> Result<(), CmdError> {
+    let _inv = crate::services::family_cards::InvalGuard::new();
     let k = FaceKey::try_from(face)?;
     state.with_user(|u| Ok(u.set_favorite(&k, on)?))?;
     if on {
@@ -458,6 +479,41 @@ pub fn before_delete_collection(state: &AppState, id: i64) -> Result<(), CmdErro
 pub fn delete_collection(state: &AppState, id: i64) -> Result<(), CmdError> {
     before_delete_collection(state, id)?;
     state.with_user(|u| Ok(u.delete_collection(id)?))
+}
+
+/// Số Font List đã xoá còn hoàn tác được trong phiên.
+const UNDO_KEEP: usize = 20;
+
+/// Bản chụp các Font List đã xoá (chỉ trong phiên chạy).
+#[derive(Default)]
+pub struct FontListUndo {
+    seq: std::sync::atomic::AtomicU64,
+    items: std::sync::Mutex<std::collections::VecDeque<(String, fontatlas_store::DeletedCollection)>>,
+}
+
+/// Xoá như `delete_collection` (tắt font trước) nhưng giữ bản chụp; trả token cho `restore_font_list`.
+pub fn delete_font_list(state: &AppState, id: i64) -> Result<DeletedFontListDto, CmdError> {
+    before_delete_collection(state, id)?;
+    let snap = state.with_user(|u| Ok(u.delete_collection_for_undo(id)?))?;
+    let undo = &state.font_list_undo;
+    let token = format!("fl{}-{id}", undo.seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1);
+    let mut items = undo.items.lock().unwrap_or_else(|e| e.into_inner());
+    items.push_back((token.clone(), snap));
+    while items.len() > UNDO_KEEP {
+        items.pop_front();
+    }
+    Ok(DeletedFontListDto { token })
+}
+
+/// Token dùng một lần; lỗi khi ghi thì vẫn còn để thử lại. Font không tự bật lại.
+pub fn restore_font_list(state: &AppState, token: &str) -> Result<CollectionDto, CmdError> {
+    let mut items = state.font_list_undo.items.lock().unwrap_or_else(|e| e.into_inner());
+    let at = items.iter().position(|(t, _)| t == token).ok_or_else(|| CmdError::new("undo_expired", "undo is no longer available"))?;
+    let id = items[at].1.id;
+    state.with_user(|u| Ok(u.restore_collection(&items[at].1)?))?;
+    items.remove(at);
+    drop(items);
+    list_collections(state)?.into_iter().find(|c| c.id == id).ok_or_else(|| CmdError::internal("restored font list not found"))
 }
 
 pub fn add_to_collection(state: &AppState, id: i64, faces: &[FaceKeyDto]) -> Result<(), CmdError> {
@@ -552,15 +608,18 @@ pub fn rename_tag(state: &AppState, id: i64, name: &str) -> Result<TagDto, CmdEr
 
 /// Xoá Tag (Tag hệ thống xoá được: chỉ là lựa chọn của người dùng, tạo lại được). Trả số face đã bị bỏ thẻ.
 pub fn delete_tag(state: &AppState, id: i64) -> Result<u32, CmdError> {
+    let _inv = crate::services::family_cards::InvalGuard::new();
     state.with_user(|u| Ok(u.delete_tag(id)?))
 }
 
 pub fn tag_faces(state: &AppState, tag_id: i64, faces: &[FaceKeyDto]) -> Result<(), CmdError> {
+    let _inv = crate::services::family_cards::InvalGuard::new();
     let keys = keys_of(faces)?;
     state.with_user(|u| Ok(u.tag_faces(tag_id, &keys).map(|_| ())?))
 }
 
 pub fn untag_faces(state: &AppState, tag_id: i64, faces: &[FaceKeyDto]) -> Result<(), CmdError> {
+    let _inv = crate::services::family_cards::InvalGuard::new();
     let keys = keys_of(faces)?;
     state.with_user(|u| Ok(u.untag_faces(tag_id, &keys).map(|_| ())?))
 }

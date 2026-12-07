@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi as vt } from 'vitest';
 import { createMockApi } from '../../api/mock';
-import { AddFilterButton } from '../../components/filter/FilterBar';
+import { FilterGroups } from '../../components/filter/FilterGroups';
 import { ShortcutsOverlay } from '../../components/help/ShortcutsOverlay';
 import { SHORTCUTS } from '../../components/help/shortcuts';
 import { WindowShell } from '../../components/shell/WindowShell';
@@ -11,7 +11,7 @@ import { EN_ONE, setLocale, t, tn, vi, type I18nKey } from '..';
 import { platformText } from '../platformText';
 import { detect, getOs, modKey, setOsForTest, shortcutKeys, shortcutText } from '../../platform';
 
-afterEach(() => { setOsForTest('mac'); setLocale('vi'); useFilterBar.setState({ menuOpen: false }); });
+afterEach(() => { setOsForTest('mac'); setLocale('vi'); act(() => useFilterBar.setState({ group: null })); });
 
 describe('platform detection', () => {
   it('jsdom (unknown) counts as macOS; forced values win', () => {
@@ -40,18 +40,18 @@ describe('shortcut text', () => {
     expect(container.textContent).not.toMatch(/[⌘⌥⇧]/);
     expect(SHORTCUTS.some(s => s.keys.includes('⌘'))).toBe(true); // nguồn vẫn viết bằng ký hiệu mac
   });
-  it('the Add filter menu opens with Ctrl+Alt+F on Windows, not ⌘⌥F; on mac only ⌘⌥F', () => {
-    render(<AddFilterButton />);
+  it('the first filter group opens with Ctrl+Alt+F on Windows, not ⌘⌥F; on mac only ⌘⌥F', () => {
+    render(<FilterGroups api={createMockApi()} />);
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', metaKey: true, altKey: true });
-    expect(useFilterBar.getState().menuOpen).toBe(true);
-    useFilterBar.setState({ menuOpen: false });
+    expect(useFilterBar.getState().group).toBe('category');
+    act(() => useFilterBar.setState({ group: null }));
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', ctrlKey: true, altKey: true });
-    expect(useFilterBar.getState().menuOpen).toBe(false);
+    expect(useFilterBar.getState().group).toBe(null);
     setOsForTest('windows');
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', metaKey: true, altKey: true });
-    expect(useFilterBar.getState().menuOpen).toBe(false);
+    expect(useFilterBar.getState().group).toBe(null);
     fireEvent.keyDown(document, { key: 'f', code: 'KeyF', ctrlKey: true, altKey: true });
-    expect(useFilterBar.getState().menuOpen).toBe(true);
+    expect(useFilterBar.getState().group).toBe('category');
   });
 });
 

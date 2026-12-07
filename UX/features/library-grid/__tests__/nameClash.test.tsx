@@ -33,16 +33,16 @@ describe('G7 tên trùng VF ↔ static', () => {
 
   it('không trùng: không hậu tố, không dấu !', async () => {
     const cells = await grid();
-    expect(within(cells[0]).getByTestId('face-name').textContent).toBe('Oswald Regular');
+    expect(within(cells[0]).getByTestId('face-name').textContent).toBe('Oswald');
     expect(screen.queryByTestId('name-clash-note')).toBeNull();
   });
 
   it('bản VF: hậu tố VF + dấu !; bản static: dấu ! nhưng giữ tên; font khác không đổi', async () => {
     act(() => useNameClashStore.getState().set([{ vfFaceId: 1, staticFaceIds: [2], psNames: ['Oswald-Regular'], exact: true }]));
     const cells = await grid();
-    expect(within(cells[0]).getByTestId('face-name').textContent).toBe('Oswald Regular VF');
+    expect(within(cells[0]).getByTestId('face-name').textContent).toBe('Oswald VF');
     expect(await tipOf(within(cells[0]).getByTestId('name-clash-note'))).toBe(t('clash.vf.tip'));
-    expect(within(cells[1]).getByTestId('face-name').textContent).toBe('Oswald Regular');
+    expect(within(cells[1]).getByTestId('face-name').textContent).toBe('Oswald');
     expect(await tipOf(within(cells[1]).getByTestId('name-clash-note'))).toBe(t('clash.static.tip'));
     expect(within(cells[2]).queryByTestId('name-clash-note')).toBeNull();
   });

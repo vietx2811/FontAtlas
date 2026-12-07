@@ -103,7 +103,7 @@ checksum = "a23eb6b1614318a8071c9b2521f36b424b2c83db5eb3a0fead4a6c0809af6e61"
 
 [[package]]
 name = "app"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -1783,12 +1783,15 @@ dependencies = [
  "blake3",
  "fontatlas-core",
  "fontatlas-store",
+ "libc",
  "objc2-core-foundation",
  "objc2-core-text",
+ "quick-xml 0.38.4",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.17",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1887,10 +1890,12 @@ dependencies = [
  "fontatlas-core",
  "fontatlas-embed",
  "fontatlas-index",
+ "fontatlas-preview",
  "rayon",
  "serde",
  "serde_json",
  "skrifa",
+ "tempfile",
  "thiserror 2.0.17",
 ]
 
