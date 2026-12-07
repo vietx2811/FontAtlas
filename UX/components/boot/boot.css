@@ -3,3 +3,7 @@
 .fa-boot p { margin: 0; font-size: 14px; color: var(--muted); max-width: 480px; line-height: 1.5; }
 .fa-boot code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; }
 .fa-boot button { height: 32px; padding: 0 16px; border-radius: 8px; background: var(--accent-ink); color: var(--sheet); font-size: 13px; }
+.fa-boot-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.fa-boot details { font-size: 12px; color: var(--muted); }
+.fa-boot summary { cursor: pointer; }
+.fa-boot code { overflow-wrap: anywhere; }

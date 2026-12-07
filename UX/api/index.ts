@@ -58,6 +58,7 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   rebuildLibrary(): Promise<RebuildLibraryReportDto>;
   /** Mở Finder tại thư mục của nguồn (đường dẫn lấy từ Store). Ném CmdError('source_unavailable') khi thư mục không còn (ổ chưa mount). */
   revealSource(sourceId: number): Promise<void>;
+  revealBackups(): Promise<void>;
   /**
    * "Tải về máy": yêu cầu hệ điều hành tải các font còn là placeholder trên ổ cloud của nguồn (tối đa 4 cùng lúc), báo tiến độ,
    * xong thì quét lại nguồn. Lỗi từng font không làm hỏng phần còn lại (`firstFailureCode`). Ném CmdError('busy') nếu nguồn đang tải,

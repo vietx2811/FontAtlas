@@ -153,7 +153,7 @@ export function createMockApi(o: MockOptions = {}): Api {
   let onboarded = !o.firstRun;
   let legacy: LegacyStateDto = { found: !!o.legacy, preview: o.legacy ? { fonts: 1240, sources: 2, collections: 3, favorites: 17, tags: 9 } : null, imported: null, resolved: null, error: null };
   const legacyState = () => legacy;
-  const boot = (): BootStatusDto => ({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, legacy });
+  const boot = (): BootStatusDto => ({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, backupDir: null, legacy });
   const settings: SettingsDto = { embedEnabled: false, licenseNoticeAck: !o.firstRun, uiLang: null, sampleText: 'Phở bò Hà Nội', projectViDefault: false, keepActiveOnExit: false, rescanOnLaunch: true, cloudPreviewDownload: true, cloudWatch: true, cloudAutoDownload: true, aiMcpRead: true, aiMcpCases: false, aiMcpOpenOnly: false, aiMcpActivate: true, aiMcpPaths: false, aiMcpFiles: false, aiMcpPreviews: true, onlineSourcesEnabled: true, gfManagedDir: '' };
 
   const simulateScan = (id: number) => {
@@ -288,6 +288,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       for (const s of sources) simulateScan(s.id);
       return { filesRemoved: rows.length, facesRemoved: rows.length, locationsRemoved: rows.length, sourcesQueued: n };
     },
+    async revealBackups() { return ok(undefined); },
     async revealSource(id) {
       const s = sources.find(x => x.id === id);
       if (!s) throw new CmdError('not_found', 'source');

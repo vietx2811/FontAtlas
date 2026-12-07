@@ -18,7 +18,10 @@ pub fn set_phase(state: &AppState, phase: BootPhase) {
 }
 
 fn fail(state: &AppState, error: CmdError) {
+    let backups = state.dirs.data.join(fontatlas_store::BACKUP_DIR);
+    let backup_dir = backups.is_dir().then(|| backups.to_string_lossy().into_owned());
     if let Ok(mut b) = state.boot.write() {
+        b.backup_dir = backup_dir;
         b.phase = BootPhase::Failed;
         b.store_error = Some(error.clone());
     }

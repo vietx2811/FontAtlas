@@ -2,8 +2,8 @@
 export const AI_I18N = {
   'ai.group': 'Kết nối AI',
   'ai.beta': 'Beta',
-  'ai.beta.tip': 'Tính năng đang thử nghiệm: có thể thay đổi hoặc còn lỗi. AI chỉ đọc thư viện.',
-  'ai.intro': 'App AI trên máy hỏi được thư viện font của bạn: chỉ đọc. Gửi đi thông tin ghi trong font (tên, nhà làm, giấy phép) và số đo, không gửi file font.',
+  'ai.beta.tip': 'Tính năng đang thử nghiệm: có thể thay đổi hoặc còn lỗi. AI đọc thư viện và bật/tắt được font (có Hoàn tác); gửi đường dẫn và file font tắt sẵn.',
+  'ai.intro': 'App AI trên máy hỏi được thư viện font của bạn. Mặc định chỉ gửi thông tin ghi trong font (tên, nhà làm, giấy phép), số đo và ảnh mẫu chữ. Đường dẫn và file font chỉ gửi khi bạn bật hai công tắc riêng (tắt sẵn). AI cũng bật/tắt được font, có Hoàn tác.',
   'ai.scan': 'Kiểm tra AI trên máy', 'ai.rescan': 'Kiểm tra lại', 'ai.scanning': 'Đang kiểm tra…',
   'ai.apps': 'App AI',
   'ai.status.not_installed': 'Chưa cài', 'ai.status.not_connected': 'Đã cài', 'ai.status.connected': 'Đã nối', 'ai.status.needs_relink': 'Cần nối lại',

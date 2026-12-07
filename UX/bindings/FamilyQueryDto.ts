@@ -28,7 +28,11 @@ vietnamese: boolean, favoritesOnly: boolean, tagIds: Array<number>,
 /**
  * Chỉ họ đã tải mà danh mục có bản mới.
  */
-updatesOnly: boolean, sort: FamilySortDto, descending: boolean, offset: number, 
+updatesOnly: boolean, 
+/**
+ * Số kiểu của họ, khoảng đóng [min, max] (mọi nguồn; thẻ Google dùng số kiểu của danh mục).
+ */
+styleCount: [number, number] | null, sort: FamilySortDto, descending: boolean, offset: number, 
 /**
  * Mặc định 100, tối đa 500.
  */
