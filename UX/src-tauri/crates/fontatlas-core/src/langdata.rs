@@ -2,7 +2,8 @@
 //! Dữ liệu đã chuyển sẵn bởi `tools/langdata/build.py` (không cần mạng lúc build).
 //!
 //! Mức hỗ trợ của một font với ngôn ngữ L (đo trên cmap thật, do bên gọi cung cấp tập grapheme thiếu):
-//! - **Full**: có 100% `base` và 100% `marks`.
+//! - **Full**: có 100% `base` và 100% `marks`. Riêng `vie`: mọi chữ `base` phải DỰNG SẴN trong cmap
+//!   (ghép được từ chữ nền + dấu rời nhưng thiếu dựng sẵn thì chỉ là Near).
 //! - **Near**: có ≥ 90% `base`, đủ toàn bộ `marks` và đủ các "chữ cái riêng" của L.
 //!   Chữ cái riêng: grapheme `base` ngoài Basic Latin (script Latin), hoặc xuất hiện ở < 50% số ngôn ngữ cùng
 //!   script (script khác); script chỉ có 1–2 ngôn ngữ thì mọi grapheme `base` đều là chữ riêng. Áp dụng cho mọi ngôn ngữ.
@@ -15,6 +16,8 @@ use unicode_normalization::UnicodeNormalization;
 const RAW: &str = include_str!("../data/langdata.json");
 /// Ngưỡng `Near` trên độ phủ `base` (90%), tính bằng số nguyên để không lệch làm tròn.
 pub const NEAR_PERCENT: u32 = 90;
+/// Phiên bản luật xếp mức; tăng khi đổi luật để độ phủ đã lưu được tính lại. 2 = `vie` đòi dựng sẵn.
+const LEVEL_RULE: u32 = 2;
 /// Dưới ngưỡng này (25% base) là `Low`; từ đó tới dưới near là `Partial`.
 pub const LOW_PERCENT: u32 = 25;
 
@@ -104,20 +107,32 @@ pub struct LangCoverage {
     pub marks_have: u32,
     pub marks_total: u32,
     pub core_ok: bool,
+    /// Số chữ `base` chỉ ghép được (không dựng sẵn) khi ngôn ngữ đòi dựng sẵn; không tính trong `base_have`.
+    pub composed_only: u32,
     pub missing: Vec<String>,
     pub missing_marks: Vec<String>,
 }
 
 impl LangCoverage {
     pub fn level(&self) -> Option<LangLevel> {
+        let shown = self.base_have + self.composed_only;
         if self.base_have == self.base_total && self.marks_have == self.marks_total {
             return Some(LangLevel::Full);
         }
-        if at_least_percent(self.base_have, self.base_total, NEAR_PERCENT) && self.marks_have == self.marks_total && self.core_ok {
+        if at_least_percent(shown, self.base_total, NEAR_PERCENT) && self.marks_have == self.marks_total && self.core_ok {
             Some(LangLevel::Near)
         } else {
             None
         }
+    }
+}
+
+impl LangCoverage {
+    /// Chuyển các chữ `composed` (đang tính là có nhờ ghép) sang thiếu dựng sẵn: không còn đạt Full.
+    pub fn require_precomposed(&mut self, composed: Vec<String>) {
+        self.composed_only = composed.len() as u32;
+        self.base_have -= self.composed_only;
+        self.missing.extend(composed);
     }
 }
 
@@ -146,6 +161,7 @@ impl LangEntry {
             marks_have: (self.marks.len() - miss_marks.len()) as u32,
             marks_total: self.marks.len() as u32,
             core_ok,
+            composed_only: 0,
             missing: miss_base.into_iter().cloned().collect(),
             missing_marks: miss_marks,
         }
@@ -156,7 +172,7 @@ impl LangDb {
     pub fn get(&self, id: &str) -> Option<&LangEntry> {
         self.index.get(id).map(|&i| &self.entries[i])
     }
-    /// `hg-<sha8>-<phiên bản bộ chuyển đổi>`: đổi giá trị này thì độ phủ đã lưu bị coi là cũ.
+    /// `hg-<sha8>-<phiên bản bộ chuyển đổi>-r<phiên bản luật mức>`: đổi giá trị này thì độ phủ đã lưu bị coi là cũ.
     pub fn version(&self) -> &str {
         &self.version
     }
@@ -229,7 +245,7 @@ fn build() -> LangDb {
         entries,
         index,
         all_graphemes: all,
-        version: format!("hg-{sha8}-{}", raw.converter),
+        version: format!("hg-{sha8}-{}-r{LEVEL_RULE}", raw.converter),
         hyperglot_sha: raw.hyperglot_sha,
         hyperglot_version: raw.hyperglot_version,
     }
