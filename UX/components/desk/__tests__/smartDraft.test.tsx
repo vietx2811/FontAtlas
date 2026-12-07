@@ -13,7 +13,7 @@ async function mount() {
   const api = createMockApi();
   const r = (await api.queryFaces({ limit: 200 })).items.find(x => x.family === 'Playfair Display')!;
   const res = await api.openCaseFromPeek({ face: { hashHex: r.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
-  render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null }} />); await settle();
+  render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body' }} />); await settle();
   const slots = async (id = res.comboId) => (await api.getCase(res.case.id)).combos.find(c => c.id === id)!.slots.map(s => `${s.role}:${s.key.hashHex}`);
   return { api, res, slots };
 }
@@ -55,7 +55,7 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
   it('gửi template của Combo, và Combo mới tạo khi Lưu giữ template đó', async () => {
     const { api, res } = await mount();
     await api.updateCombo(res.comboId, { template: 'editorial' });
-    cleanup(); render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null }} />); await settle();
+    cleanup(); render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body' }} />); await settle();
     const spy = vi.spyOn(api, 'suggestCombos');
     await click('desk-combo-suggest');
     expect(spy.mock.calls.at(-1)![0].template).toBe('editorial');
@@ -99,7 +99,7 @@ describe('Smart Suggest = nháp combo trong Edit', () => {
     const r = (await api.queryFaces({ limit: 200 })).items.find(x => x.family === 'Abril Fatface')!;
     const res = await api.openCaseFromPeek({ face: { hashHex: r.hashHex, faceIndex: 0 }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
     const spy = vi.spyOn(api, 'suggestCombos');
-    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: res.otherRole, trial: res.trial }} />); await settle();
+    render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: res.otherRole }} />); await settle();
     await click('desk-combo-suggest');
     expect(spy.mock.calls.at(-1)![0].roles.length).toBeGreaterThanOrEqual(2);
     expect(spy.mock.calls.at(-1)![0].locked).toEqual([]);

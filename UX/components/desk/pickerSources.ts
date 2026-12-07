@@ -7,7 +7,7 @@ import { splitReasons } from './techniques';
 
 export const SOURCES = ['pair', 'role', 'sim', 'pin', 'recent'] as const;
 export type PickSource = typeof SOURCES[number];
-export type PickItem = { face: FaceKeyDto; row: FaceRowDto; /** Câu "vì sao" đã dịch (≤ 1 dòng). */ summary: string; /** Mã lý do + cảnh báo thô (nhãn kỹ thuật, khớp/lệch). */ reasons?: WhyDto[]; fit?: FitDto | null; pinned?: boolean; fromPeek?: boolean;
+export type PickItem = { face: FaceKeyDto; row: FaceRowDto; /** Câu "vì sao" đã dịch (≤ 1 dòng). */ summary: string; /** Mã lý do + cảnh báo thô (nhãn kỹ thuật, khớp/lệch). */ reasons?: WhyDto[]; fit?: FitDto | null; pinned?: boolean;
   /** Backend báo font thiếu ký tự tiếng Việt (mã lý do `missing_vietnamese`). Hiện dấu "!" thay vì chữ. */ viMissing?: boolean;
   /** Nguồn Ghép (G4): phong cách pair của dòng, mức hợp phong cách, cổng (safe/controlled/experimental). Chỉ nhãn, không số. */ styles?: string[]; styleFit?: FitDto; gate?: string; /** Font khác cùng họ (kể cả bản trùng tên khác hash) đã gom vào thẻ này. */ alts?: PickItem[] };
 export const PROFILES = ['body', 'caption', 'heading', 'display', 'quote', 'label', 'numerals'] as const;
@@ -86,14 +86,14 @@ export function groupFamilies(items: readonly PickItem[], textRole = false): Pic
     const head = textRole ? group.reduce((best, i) => (textRank(i) < textRank(best) ? i : best)) : group[0];
     return { ...head, alts: group.filter(i => i !== head) };
   });
-  const sturdy = textRole ? out.filter(i => i.fromPeek || !tooThin(i.row)) : out;
+  const sturdy = textRole ? out.filter(i => !tooThin(i.row)) : out;
   return sturdy.length ? sturdy : out;
 }
 
 /** Bỏ họ của font neo khỏi gợi ý ghép: ghép là hai HỌ khác nhau. Font đang xem thử giữ lại. */
 export const notFamily = (items: PickItem[], family: string | undefined): PickItem[] => {
   const f = family?.trim().toLowerCase();
-  return f ? items.filter(i => i.fromPeek || i.row.family.trim().toLowerCase() !== f) : items;
+  return f ? items.filter(i => i.row.family.trim().toLowerCase() !== f) : items;
 };
 
 /** Mã nói về QUAN HỆ giữa hai font (kỹ thuật ghép): đứng trước các mã hợp vai đơn lẻ. */

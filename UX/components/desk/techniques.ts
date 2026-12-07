@@ -38,8 +38,8 @@ export function splitReasons(ws: readonly WhyDto[] = []): { match: WhyDto[]; off
 }
 
 /** Lấy `limit` gợi ý đầu theo thứ hạng rồi gom theo kỹ thuật (nhóm xuất hiện trước đứng trước). */
-export function groupByTechnique<T extends { reasons?: WhyDto[]; styles?: string[]; fromPeek?: boolean }>(items: readonly T[], limit: number): T[] {
+export function groupByTechnique<T extends { reasons?: WhyDto[]; styles?: string[] }>(items: readonly T[], limit: number): T[] {
   const top = items.slice(0, limit);
-  const order = [...new Set(top.filter(i => !i.fromPeek).map(of))];
-  return [...top.filter(i => i.fromPeek), ...order.flatMap(tq => top.filter(i => !i.fromPeek && of(i) === tq))];
+  const order = [...new Set(top.map(of))];
+  return order.flatMap(tq => top.filter(i => of(i) === tq));
 }

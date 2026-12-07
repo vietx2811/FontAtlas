@@ -8,7 +8,7 @@ import { createPairing } from './pairingName';
 export async function openPairing(api: Api, id: number): Promise<void> {
   const c = await api.openCase(id);
   const combo = c.combos.find(x => x.isMain) ?? c.combos[0] ?? (await api.createCombo(c.id));
-  useUiStore.getState().openDesk({ caseId: c.id, comboId: combo.id, role: combo.slots[0]?.role ?? 'display', trial: null });
+  useUiStore.getState().openDesk({ caseId: c.id, comboId: combo.id, role: combo.slots[0]?.role ?? 'display' });
 }
 
 /** Nút "Pairing mới" (thanh trên và thanh bên): tạo, mở ngay trong Studio, thanh bên đếm lại; lỗi thì báo. */

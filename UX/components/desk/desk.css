@@ -20,11 +20,7 @@
 .fa-desk-role-empty { color: var(--muted); font-size: var(--text-sm); }
 .fa-desk-hint { color: var(--muted); font-size: var(--text-sm); }
 .fa-desk-cands li { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px 36px 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
-.fa-desk-cand-add { position: absolute; top: 50%; right: 6px; width: 24px; height: 24px; margin-top: -12px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; line-height: 1; opacity: 0; }
-.fa-desk-cands li:hover .fa-desk-cand-add, .fa-desk-cands li[aria-selected="true"] .fa-desk-cand-add, .fa-desk-cand-add:focus-visible { opacity: 1; }
-.fa-desk-cand-add:hover, .fa-desk-cand-add:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
 .fa-desk-cands li[aria-selected="true"] { background: var(--accent-soft); }
-.fa-desk-cands li[data-trial="peek"] { box-shadow: inset 2px 0 0 var(--accent); }
 .fa-desk-cand-name { font-size: 17px; }
 .fa-desk-cand-sum { color: var(--muted); font-size: var(--text-2xs); }
 .fa-desk-keys { margin: 8px 0 0; color: var(--muted); font-size: var(--text-2xs); }
@@ -33,25 +29,20 @@
 .fa-desk-h { margin-bottom: 16px; }
 .fa-desk-p { margin: 0; max-width: 62ch; }
 .fa-desk-strip { display: flex; align-items: center; gap: 16px; padding: 8px 16px 12px; font-size: var(--text-sm); }
-.fa-desk-trying b { color: var(--accent-ink); }
 .fa-desk-using { color: var(--muted); }
 .fa-desk-place { margin-left: auto; padding: 4px 12px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 .fa-desk-place[aria-disabled="true"] { opacity: .45; cursor: default; }
 .fa-dstrip { margin: 0 16px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: var(--text-sm); }
 .fa-dstrip > header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 38px; box-sizing: border-box; }
-.fa-dstrip-cmp { margin-left: auto; padding: 3px 10px; border-radius: var(--radius-md); color: var(--accent-ink); background: var(--accent-soft); font-weight: 600; }
 .fa-dstrip-toggle { padding: 2px 8px; color: var(--muted); border-radius: 4px; }
 .fa-dstrip-toggle:hover { background: var(--chrome-active); color: var(--fg); }
-.fa-dstrip-body { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) minmax(0, 1.6fr); gap: 12px; padding: 0 10px 10px; align-items: start; }
+.fa-dstrip-body { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 1.6fr); gap: 12px; padding: 0 10px 10px; align-items: start; }
 .fa-dstrip-card { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
-.fa-dstrip-card[data-tone="try"] { background: var(--accent-soft); }
 .fa-dstrip-card h3 { margin: 0 0 4px; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .fa-dstrip-name { display: flex; align-items: center; gap: 8px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fa-dstrip-name .fa-viring { margin-left: auto; font-weight: 500; font-size: var(--text-xs); flex: none; }
 .fa-dstrip-var { padding: 0 6px; border-radius: 8px; border: 1px solid var(--border); cursor: help; }
 .fa-dstrip-var small { font-size: var(--text-2xs); }
-.fa-dstrip-dg.up { color: var(--ok, #2e7d32); }
-.fa-dstrip-dg.down { color: var(--danger, #c0392b); }
 .fa-dstrip-meta [data-testid="strip-glyphs"] { cursor: help; }
 .fa-dstrip-table .sk-i { display: inline-block; height: 10px; width: 40px; border-radius: 3px; background: var(--border); opacity: .6; }
 .fa-dstrip-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; color: var(--muted); font-size: var(--text-xs); }
@@ -313,9 +304,8 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-dock-wrap { flex: none; position: relative; padding-bottom: 8px; }
 .fa-dock { display: flex; align-items: center; gap: 12px; font-size: var(--text-xs); color: var(--muted); white-space: nowrap; min-width: 0; }
 .fa-dock-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--fg); }
-.fa-dock-name[data-tone="try"] b { color: var(--accent-ink); }
 .fa-dock-n { display: inline-flex; align-items: center; gap: 4px; }
-.fa-dock .fa-desk-place { margin-left: auto; display: grid; place-items: center; width: 30px; height: 28px; padding: 0; }
+.fa-dock .fa-desk-ibtn { margin-left: auto; }
 .fa-dock-full { position: absolute; z-index: 15; bottom: 42px; left: 0; right: 0; max-height: 220px; overflow: auto; box-shadow: 0 8px 28px rgb(0 0 0 / .28); border-radius: var(--radius-md); }
 .fa-dock-full[hidden] { display: none; }
 .fa-dock-full .fa-dstrip { margin: 0; }
@@ -380,7 +370,6 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands .fa-desk-cand-sum { position: absolute; left: 8px; bottom: 4px; }
 /* Hàng đầu thẻ dành riêng cho ô tick / ghim / đặt vào vai: không đè lên tên; chữ được dùng hết bề ngang. */
 .fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { padding: 28px 8px 18px; }
-.fa-tray ul.fa-desk-cands .fa-desk-cand-add { top: 3px; margin-top: 0; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-pin { top: 3px; }
 .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-warn { position: absolute; top: 8px; left: 30px; right: auto; }
 
@@ -417,7 +406,6 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands .fa-desk-cand-more { right: 12px; }
 .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tick { left: 8px; }
 .fa-desk-sheet .fa-zones > li.fa-desk-roleitem:not([data-selected="true"]) { border-radius: 0; }
-.fa-desk-sheet .fa-zones .fa-desk-role .fa-desk-role-trying { font-size: var(--text-xs); line-height: 1.35; color: var(--accent-ink); overflow-wrap: anywhere; }
 
 /* 0.8.x polish: trang xem thử cao theo nội dung (không kéo giãn để lại khoảng trống); thanh thông số đi liền dưới trang. */
 .fa-desk-page > .fa-desk-sheet { flex: 0 1 auto; }
@@ -461,3 +449,8 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-pair-new { background: var(--accent); color: #fff; }
 .fa-pair-addto { border: 1px solid var(--border); color: var(--fg); }
 .fa-pair-addto:hover { background: var(--chrome-active); }
+
+/* Thẻ gợi ý: bấm là đặt. Chữ mẫu: bấm đôi để sửa. */
+.fa-desk-cands li[data-card="font"] { cursor: pointer; }
+.fa-desk-cand-edit { width: 100%; min-width: 0; border: 1px solid var(--accent); border-radius: 4px; background: var(--card); color: var(--fg); font: var(--text-sm)/1.4 var(--font-ui); padding: 2px 4px; }
+.fa-desk-cand-sample { display: block; min-width: 0; max-width: 100%; }

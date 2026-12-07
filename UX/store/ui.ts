@@ -28,7 +28,7 @@ export type SectionKey = 'col' | 'src' | 'tag' | 'case' | 'online';
 export type CompareSession = { faces: FaceKeyDto[]; pinned: string[]; overlayOn: boolean; overlayIds: string[] };
 
 export type LibraryFilters = Pick<FaceQuery, 'variable' | 'italic' | 'rawAxisRanges' | 'vi' | 'license' | 'sourceIds' | 'favoritesOnly' | 'classes' | 'subclasses' | 'weightClass' | 'widthClass' | 'varAxisMatch' | 'langs' | 'langMode' | 'tagIds' | 'includeSecondary' | 'confidentOnly' | 'anatomy' | 'traits' | 'otFeatures' | 'otMode' | 'color' | 'formats' | 'styleCount'>;
-export type DeskState = { caseId: number; comboId: number; role: ComboRoleDto; trial: FaceKeyDto | null };
+export type DeskState = { caseId: number; comboId: number; role: ComboRoleDto };
 export type FamilyScope = { name: string; faces: FaceKeyDto[] };
 
 export interface UiState {

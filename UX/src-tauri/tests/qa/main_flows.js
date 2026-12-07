@@ -1042,17 +1042,18 @@
       await log('desk-is-the-only-page', !!desk && (!tb || tb.offsetParent === null) && !document.querySelector('.cmp-tbl, .pr') && !document.querySelector('[data-testid=duplicates-page]')?.offsetParent, { topbarHidden: !tb || tb.offsetParent === null });
       if (desk) {
         document.documentElement.dataset.theme = 'light'; await settle(250); await snap('font-desk-light');
-        pressOn(desk, 'Enter');
-        const nFilled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
-        await wait(() => nFilled() >= 2, 20000); // ứng viên nạp bất đồng bộ: máy tải thì chậm hơn 6 s
-        const filled = nFilled();
-        await log('desk-enter-places', filled >= 2, { filled });
+        // ↑↓ trỏ thẻ (không xem thử), Enter đặt vào vai đang chọn: thẻ đó thành "đang dùng".
         await wait(() => document.querySelectorAll('[data-testid=desk-cand]').length > 0 || document.querySelector('[data-testid=pick-empty]'), 20000); // máy tải: danh sách ứng viên về muộn
-        const nCand = document.querySelectorAll('[data-testid=desk-cand]').length;
-        const deltaOk = () => { const d = [...document.querySelectorAll('[data-testid=strip-delta]')].map(x => x.textContent); return d.length === 8 && (nCand < 2 || d.some(x => /^[+−]|±0/.test(x))); };
-        for (let k = 0; k < 3 && !deltaOk(); k++) { pressOn(desk, 'ArrowDown'); await wait(deltaOk, 8000); } // phím có thể rơi khi Desk đang vẽ lại: bấm lại tối đa 3 lần
-        const deltas = [...document.querySelectorAll('[data-testid=strip-delta]')].map(d => d.textContent);
-        await log('desk-strip-delta', deltas.length === 8 && (nCand < 2 || deltas.some(x => /^[+−]|±0/.test(x))), { nCand, deltas });
+        const cardsN = () => [...document.querySelectorAll('[data-testid=desk-cand]')];
+        const target = () => cardsN().findIndex(li => li.getAttribute('aria-selected') === 'true');
+        for (let k = 0; k < 4 && (target() < 0 || cardsN()[target()]?.querySelector('[data-testid=cand-inuse]')); k++) { pressOn(desk, 'ArrowDown'); await settle(200); }
+        const wanted = cardsN()[target()]?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
+        pressOn(desk, 'Enter');
+        const used = await wait(() => cardsN().find(li => li.querySelector('.fa-desk-cand-name')?.textContent === wanted && li.querySelector('[data-testid=cand-inuse]')), 20000);
+        const filled = [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
+        await log('desk-enter-places', !!wanted && !!used && filled >= 2, { wanted, used: !!used, filled });
+        const heads = document.querySelectorAll('[data-testid=strip-metrics] thead th').length;
+        await log('desk-strip-one-column', heads === 2 && !document.querySelector('[data-testid=strip-delta]'), { heads });
         // Dải thông số một hàng (SpecDock): phím I mở bảng số đo đầy đủ rồi đóng lại.
         const dockFull = () => document.querySelector('[data-testid=dock-full]');
         pressOn(desk, 'i'); await wait(() => dockFull() && !dockFull().hidden, 8000);
@@ -1189,7 +1190,7 @@
       // Thẻ gợi ý cùng một cỡ; Pairing mới chưa có font → zero state có hướng dẫn và cặp khởi đầu.
       const sizes = [...new Set([...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.offsetWidth + 'x' + li.offsetHeight))];
       await log('studio-cards-same-size', sizes.length === 1, { sizes });
-      const covered = [...document.querySelectorAll('[data-testid=desk-cand]')].filter(li => { const n = li.querySelector('.fa-desk-cand-name')?.getBoundingClientRect(); return n && [...li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin],[data-testid=desk-cand-add]')].some(b => { const r = b.getBoundingClientRect(); return r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); }).length;
+      const covered = [...document.querySelectorAll('[data-testid=desk-cand]')].filter(li => { const n = li.querySelector('.fa-desk-cand-name')?.getBoundingClientRect(); return n && [...li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin]')].some(b => { const r = b.getBoundingClientRect(); return r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); }).length;
       await log('studio-cards-no-overlap', covered === 0, { covered });
       const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
       window.dispatchEvent(new Event('focus'));
@@ -1366,21 +1367,19 @@
       await wait(() => document.querySelectorAll('[data-testid=desk-cand]').length > 0 || document.querySelector('[data-testid=desk-noanchor]'), 20000);
       if (!desk) await log('desk-040-opens', false, { why: 'không mở được Desk', cellP: !!cellP, pairTab: !!pairTab, openBtn: !!openBtn, dragLayer: !!document.querySelector('[data-testid=drag-layer]'), sel: document.querySelector('[data-testid=selection-count]')?.textContent ?? null });
       else {
-        // G2: nút "+" ở ứng viên (rê chuột vào thì hiện): bấm đặt font vào vai đang chọn; có nhãn và nhận focus bàn phím.
+        // Bấm thẻ là đặt ngay vào vai đang chọn (không nút phụ), có Hoàn tác.
         {
           try {
-            const rowOf = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('[data-testid=desk-cand-add]') && li.querySelector('.fa-desk-cand-name')?.textContent);
-            // Máy bận: danh sách ứng viên/nút "+" có thể chưa kịp vẽ. Rê chuột lại mỗi vòng đến khi thấy hàng có nút "+".
-            const row = await wait(() => { const r = rowOf(); if (r) return r; document.querySelector('[data-testid=desk-cand]')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); return null; }, 15000);
+            const rowOf = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.textContent);
+            const row = await wait(rowOf, 15000);
             const name = row?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
-            row?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-            const add = row?.querySelector('[data-testid=desk-cand-add]');
-            const focusable = !!add && !!(await wait(() => { add.focus(); return document.activeElement === add; }, 10000));
-            const labelled = !!add && !!(await wait(() => (add.getAttribute('aria-label') ?? '').length > 0, 10000));
-            add?.click();
-            const inUse = await wait(() => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('.fa-desk-cand-name')?.textContent === name && li.querySelector('[data-testid=cand-inuse]')), 15000);
-            await log('desk-cand-plus', !!row && !!add && labelled && focusable && !!inUse, { name, labelled, focusable, inUse: !!inUse, cands: document.querySelectorAll('[data-testid=desk-cand]').length });
-          } catch (e) { await log('desk-cand-plus', false, { error: String(e && e.message || e) }); }
+            const labelled = (row?.getAttribute('aria-label') ?? '').length > 0;
+            row?.click();
+            const find = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('.fa-desk-cand-name')?.textContent === name);
+            const inUse = await wait(() => find()?.querySelector('[data-testid=cand-inuse]'), 15000);
+            const undo = await wait(() => [...document.querySelectorAll('button')].find(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim())), 8000);
+            await log('desk-cand-click-places', !!row && labelled && !!inUse && !!undo, { name, labelled, inUse: !!inUse, undo: !!undo });
+          } catch (e) { await log('desk-cand-click-places', false, { error: String(e && e.message || e) }); }
         }
         // G8: kéo ứng viên thả lên một vai (đặt font, Hoàn tác trả lại) rồi kéo vai này sang vai kia (đổi chỗ, Hoàn tác).
         {

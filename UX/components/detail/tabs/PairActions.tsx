@@ -36,7 +36,7 @@ export function PairActions({ api, face, candidate, role, settings }: Props): Re
       const empty = combo ? undefined : c.combos.find(b => b.slots.length === 0);
       if (empty) { for (const s of slots) combo = await api.setComboSlot(empty.id, s.role, s.face); }
       combo ??= (await api.createCombos(id, [{ name: null, template: null, slots }]))[0];
-      useUiStore.getState().openDesk({ caseId: id, comboId: combo.id, role: other, trial: null });
+      useUiStore.getState().openDesk({ caseId: id, comboId: combo.id, role: other });
       useUiStore.getState().bumpLibrary(false);
     } catch (e) { fail(e); } finally { busy.current = false; }
   };

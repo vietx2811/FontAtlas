@@ -34,9 +34,9 @@ function SlotWhy({ s }: { s: ComboSlotSuggestionDto }): React.JSX.Element | null
  * Xem trước MỌI vai của Combo (Heading, Body, Caption… đúng bộ vai đang có), mỗi vai bằng font của nó.
  * Vai chưa có font hiện ô trống. Bấm một vai = chọn vai đó (cột giữa chuyển sang gợi ý cho vai đó).
  */
-export function RolePreview({ api, combo, roles, role, selected, trial, draft, headline, body, onSelect, list, edits, setEdits }: {
+export function RolePreview({ api, combo, roles, role, selected, draft, headline, body, onSelect, list, edits, setEdits }: {
   api: Api; combo: ComboDto | undefined; roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** Có đang chọn một vai (không phải Combo). */ selected: boolean;
-  /** Font đang thử cho vai đang chọn (thay font hiện tại). */ list: Omit<React.ComponentProps<typeof RoleList>, 'api' | 'combo' | 'roles' | 'role' | 'selected' | 'onSelect' | 'renderBody' | 'emptyRoles' | 'drafted' | 'trying'>; trial: FaceRowDto | null; /** Nháp Smart Suggest đang xem: thay font trên trang, chưa lưu. */ draft?: ReadonlyArray<ComboSlotSuggestionDto>; headline: string; body: string; onSelect(r: ComboRoleDto): void; /** Chữ mẫu đã sửa theo vai (giữ ở Desk để Compare cùng hiện). */ edits: Readonly<Record<string, string>>; setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  list: Omit<React.ComponentProps<typeof RoleList>, 'api' | 'combo' | 'roles' | 'role' | 'selected' | 'onSelect' | 'renderBody' | 'emptyRoles' | 'drafted'>; /** Nháp Smart Suggest đang xem: thay font trên trang, chưa lưu. */ draft?: ReadonlyArray<ComboSlotSuggestionDto>; headline: string; body: string; onSelect(r: ComboRoleDto): void; /** Chữ mẫu đã sửa theo vai (giữ ở Desk để Compare cùng hiện). */ edits: Readonly<Record<string, string>>; setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }): React.JSX.Element {
   // Nháp có thể có vai combo chưa có: hiện thêm trên trang.
   const extra = (draft ?? []).map(d => d.role.name).filter(n => !roles.some(r => (presetKey(r) ?? r).toLowerCase() === (presetKey(n) ?? n).toLowerCase()));
@@ -48,7 +48,7 @@ export function RolePreview({ api, combo, roles, role, selected, trial, draft, h
   const rowOf = (r: ComboRoleDto): FaceRowDto | null => {
     const drafted = draftedOf(r);
     const slot = combo?.slots.find(s => s.role === r);
-    return drafted || (r === role && trial) || (slot && !slot.missing ? slot.row : null);
+    return drafted || (slot && !slot.missing ? slot.row : null);
   };
   const part = (r: ComboRoleDto) => {
     const row = rowOf(r);
@@ -63,7 +63,7 @@ export function RolePreview({ api, combo, roles, role, selected, trial, draft, h
   if (!combo) return <div className="fa-prev" data-testid="desk-preview" />;
   return (
     <div className="fa-prev" data-testid="desk-preview">
-      <RoleList {...list} api={api} combo={combo} roles={shown} role={role} selected={selected} onSelect={onSelect} renderBody={part} drafted={draftedOf} trying={r => { const placed = combo.slots.find(s => s.role === r); return r === role && trial && !draftedOf(r) && !(placed && placed.key.hashHex === trial.hashHex && placed.key.faceIndex === trial.faceIndex) ? trial : undefined; }} emptyRoles={new Set(shown.filter(r => !rowOf(r)))} />
+      <RoleList {...list} api={api} combo={combo} roles={shown} role={role} selected={selected} onSelect={onSelect} renderBody={part} drafted={draftedOf} emptyRoles={new Set(shown.filter(r => !rowOf(r)))} />
     </div>
   );
 }
