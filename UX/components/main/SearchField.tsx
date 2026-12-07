@@ -11,7 +11,8 @@ import { shortcutText } from '../../platform';
 /** Chờ ngắn để gộp các phím gõ liền; đây là lần chờ DUY NHẤT trước khi hỏi backend. */
 export const SEARCH_DEBOUNCE_MS = 50;
 
-export function SearchField(): React.JSX.Element {
+/** `onWarm`: ô vừa được focus, tức sắp tìm. */
+export function SearchField({ onWarm }: { onWarm?: () => void } = {}): React.JSX.Element {
   const query = useUiStore(s => s.query);
   const setQuery = useUiStore(s => s.setQuery);
   const [text, setText] = useState(query);
@@ -46,7 +47,7 @@ export function SearchField(): React.JSX.Element {
   return (
     <label className="fa-search" data-has={text !== ''}>
       <Icon name="search" size={16} />
-      <input ref={input} value={text} placeholder={t('search.placeholder')} autoComplete="off" aria-label={t('search.placeholder')}
+      <input ref={input} value={text} placeholder={t('search.placeholder')} autoComplete="off" aria-label={t('search.placeholder')} onFocus={onWarm}
         onChange={e => onChange(e.target.value)} onKeyDown={e => {
           if (e.key === 'Escape' && text !== '') { e.preventDefault(); commit(''); return; }
           if (e.key === 'Backspace' && text === '') {

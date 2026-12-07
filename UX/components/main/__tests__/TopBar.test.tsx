@@ -73,6 +73,16 @@ describe('TopBar', () => {
     expect(screen.getByPlaceholderText('Tìm font')).toBeTruthy();
   });
 
+  it('focusing the search field warms the family card cache', async () => {
+    const api = createMockApi();
+    const warm = vi.spyOn(api, 'queryFamilies');
+    render(<TopBar api={api} />);
+    await settle();
+    warm.mockClear();
+    fireEvent.focus(search());
+    expect(warm).toHaveBeenCalledWith({ sources: ['library'], limit: 1 });
+  });
+
   it('vi-toggle and layout segmented control write to the store', async () => {
     render(<TopBar api={createMockApi()} />);
     await settle();

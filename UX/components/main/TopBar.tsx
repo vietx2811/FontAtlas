@@ -40,7 +40,10 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
         {familyScope && <><Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><Icon name="back" size={14} /><span>{t('main.library')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
         <h1>{familyScope ? familyScope.name : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
       <CloudChip api={api} />
-      <SearchField />
+      <SearchField onWarm={() => {
+        // Đệm thẻ bị bỏ khi dữ liệu đổi (kể cả lúc mới mở app): dựng lại trong lúc người dùng còn đang gõ.
+        void api.queryFamilies({ sources: ['library'], limit: 1 }).catch(() => {});
+      }} />
       <Tooltip label={t('main.viOnlyTip')}><button type="button" className="fa-vi-toggle" aria-pressed={viOnly} onClick={() => setViOnly(!viOnly)}>Ặ vi</button></Tooltip>
       <ViewOptions />
       <div className="fa-seg" role="group" aria-label={t('main.layoutGroup')}>
