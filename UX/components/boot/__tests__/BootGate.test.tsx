@@ -92,7 +92,7 @@ describe('BootGate', { timeout: 15000 }, () => {
 describe('BootGate: library from a newer version', () => {
   const failed = (backupDir: string | null) => ({ phase: 'failed' as const, storeError: { code: 'newer_schema', message: 'user: schema v26, app hỗ trợ tới v21', detail: null }, libraryRecreated: false, userBackup: null, backupDir, legacy: { found: false, preview: null, imported: null, resolved: null, error: null } });
 
-  it('explains in plain words, opens the backup folder, and keeps the code collapsed', async () => {
+  it('explains in plain words, opens the backup folder, and keeps restore steps and code collapsed', async () => {
     const api = createMockApi();
     vi.spyOn(api, 'startupStatus').mockResolvedValue(failed('/data/backups'));
     const open = vi.spyOn(api, 'revealBackups');
@@ -100,7 +100,10 @@ describe('BootGate: library from a newer version', () => {
     const h1 = await screen.findByRole('heading', { level: 1, name: t('boot.newer.title') }, { timeout: 8000 });
     const alert = h1.closest('[role="alert"]') as HTMLElement;
     expect(alert.textContent).toContain(t('boot.newer.body'));
-    expect(alert.textContent).toContain('/data/backups');
+    expect(alert.textContent).toContain(t('boot.newer.orRestore'));
+    expect(alert.querySelector('details')?.textContent).toContain('/data/backups');
+    expect(alert.querySelector('details')?.textContent).toContain(t('boot.newer.restore'));
+    expect(screen.getByRole('button', { name: t('boot.newer.open') }).className).toBe('fa-boot-second');
     expect(alert.querySelector('details')?.open).toBe(false);
     expect(alert.querySelector('details')?.textContent).toContain('newer_schema');
     fireEvent.click(screen.getByRole('button', { name: t('boot.newer.open') }));
