@@ -121,6 +121,7 @@ export function createTauriApi(): Api {
     rebuildLibrary: () => call('rebuild_library'),
     rescanSources: sourceIds => none(call('rescan_sources', { sourceIds: sourceIds ?? null })),
     revealSource: sourceId => none(call('reveal_source', { sourceId })),
+    revealBackups: () => none(call('reveal_backups')),
     importPathsInto: (paths, target, onProgress) => call('import_paths_into', { paths, target, onProgress: channel(onProgress).ch }),
     importPathsCancel: () => call('import_paths_cancel'),
     organizedCheckLocation: path => call('organized_check_location', { path }),

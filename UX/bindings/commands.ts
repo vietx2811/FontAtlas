@@ -283,6 +283,7 @@ export interface TauriCommandMap {
   set_source_priority: { args: { ids: number[] }; result: number[] };
   reveal_location: { args: { path: string }; result: null };
   reveal_source: { args: { sourceId: number }; result: null };
+  reveal_backups: { args: Record<string, never>; result: null };
   language_list: { args: { q: FaceQueryDto }; result: LangListDto };
   lang_coverage: { args: { faceId: number; code: string }; result: LangCoverageDto };
   compare_faces: { args: { faces: FaceKeyDto[]; opts: CompareOptsDto }; result: CompareDto };

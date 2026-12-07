@@ -4,6 +4,7 @@ import { createMockApi } from '../../../api/mock';
 import { CmdError, type BootEvent } from '../../../api';
 import { useNoticeStore } from '../../../store/notices';
 import { BootGate } from '../BootGate';
+import { t } from '../../../i18n';
 
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
 const app = <div data-testid="app">thư viện</div>;
@@ -36,8 +37,8 @@ describe('BootGate', { timeout: 15000 }, () => {
     let push: (e: BootEvent) => void = () => {};
     const legacy = { found: false, preview: null, imported: null, resolved: null, error: null };
     vi.spyOn(api, 'startupStatus')
-      .mockResolvedValueOnce({ phase: 'starting', storeError: null, libraryRecreated: false, userBackup: null, legacy })
-      .mockResolvedValue({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, legacy });
+      .mockResolvedValueOnce({ phase: 'starting', storeError: null, libraryRecreated: false, userBackup: null, backupDir: null, legacy })
+      .mockResolvedValue({ phase: 'ready', storeError: null, libraryRecreated: false, userBackup: null, backupDir: null, legacy });
     vi.spyOn(api, 'bootSubscribe').mockImplementation(async l => { push = l; return () => {}; });
     render(<BootGate api={api}>{app}</BootGate>);
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Đang mở thư viện/), { timeout: 8000 });
@@ -50,7 +51,7 @@ describe('BootGate', { timeout: 15000 }, () => {
 
   it('a failed start shows the code and message with a retry, never a blank window', async () => {
     const api = createMockApi();
-    vi.spyOn(api, 'startupStatus').mockResolvedValue({ phase: 'failed', storeError: { code: 'store_unavailable', message: 'không mở được user.db', detail: null }, libraryRecreated: false, userBackup: '/b/user.db.bak', legacy: { found: false, preview: null, imported: null, resolved: null, error: null } });
+    vi.spyOn(api, 'startupStatus').mockResolvedValue({ phase: 'failed', storeError: { code: 'store_unavailable', message: 'không mở được user.db', detail: null }, libraryRecreated: false, userBackup: '/b/user.db.bak', backupDir: null, legacy: { found: false, preview: null, imported: null, resolved: null, error: null } });
     render(<BootGate api={api}>{app}</BootGate>);
     // Chọn đúng alert lỗi khởi động; timer mock của test trước có thể đẩy thêm alert quét nguồn.
     const alert = (await screen.findByText(/store_unavailable/, {}, { timeout: 8000 })).closest('[role="alert"]') as HTMLElement;
@@ -64,7 +65,7 @@ describe('BootGate', { timeout: 15000 }, () => {
 
   it('a rebuilt library is explained once, with the reassurance that personal data is intact', async () => {
     const api = createMockApi();
-    vi.spyOn(api, 'startupStatus').mockResolvedValue({ phase: 'ready', storeError: null, libraryRecreated: true, userBackup: null, legacy: { found: false, preview: null, imported: null, resolved: null, error: null } });
+    vi.spyOn(api, 'startupStatus').mockResolvedValue({ phase: 'ready', storeError: null, libraryRecreated: true, userBackup: null, backupDir: null, legacy: { found: false, preview: null, imported: null, resolved: null, error: null } });
     render(<BootGate api={api}>{app}</BootGate>);
     await waitFor(() => expect(useNoticeStore.getState().notices.length).toBeGreaterThan(0), { timeout: 8000 });
     expect(useNoticeStore.getState().notices[0].text).toMatch(/Thư viện đã được tạo lại.*yêu thích.*còn nguyên/);
@@ -85,5 +86,34 @@ describe('BootGate', { timeout: 15000 }, () => {
     act(() => emit?.({ type: 'phase', phase: 'scanning' } as BootEvent));
     await settle();
     expect(screen.getByTestId('app')).toBeTruthy();
+  });
+});
+
+describe('BootGate: library from a newer version', () => {
+  const failed = (backupDir: string | null) => ({ phase: 'failed' as const, storeError: { code: 'newer_schema', message: 'user: schema v26, app hỗ trợ tới v21', detail: null }, libraryRecreated: false, userBackup: null, backupDir, legacy: { found: false, preview: null, imported: null, resolved: null, error: null } });
+
+  it('explains in plain words, opens the backup folder, and keeps the code collapsed', async () => {
+    const api = createMockApi();
+    vi.spyOn(api, 'startupStatus').mockResolvedValue(failed('/data/backups'));
+    const open = vi.spyOn(api, 'revealBackups');
+    render(<BootGate api={api}>{app}</BootGate>);
+    const h1 = await screen.findByRole('heading', { level: 1, name: t('boot.newer.title') }, { timeout: 8000 });
+    const alert = h1.closest('[role="alert"]') as HTMLElement;
+    expect(alert.textContent).toContain(t('boot.newer.body'));
+    expect(alert.textContent).toContain('/data/backups');
+    expect(alert.querySelector('details')?.open).toBe(false);
+    expect(alert.querySelector('details')?.textContent).toContain('newer_schema');
+    fireEvent.click(screen.getByRole('button', { name: t('boot.newer.open') }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('app')).toBeNull();
+  });
+
+  it('without a backup folder offers only retry', async () => {
+    const api = createMockApi();
+    vi.spyOn(api, 'startupStatus').mockResolvedValue(failed(null));
+    render(<BootGate api={api}>{app}</BootGate>);
+    await screen.findByRole('heading', { level: 1, name: t('boot.newer.title') }, { timeout: 8000 });
+    expect(screen.queryByRole('button', { name: t('boot.newer.open') })).toBeNull();
+    expect(screen.getByRole('button', { name: t('boot.retry') })).toBeTruthy();
   });
 });

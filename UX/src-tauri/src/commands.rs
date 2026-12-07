@@ -177,6 +177,7 @@ macro_rules! command_list {
             async set_source_priority(ids: Vec<i64>) -> Result<Vec<i64>, CmdError>;
             async reveal_location(path: String) -> Result<(), CmdError>;
             async reveal_source(source_id: i64) -> Result<(), CmdError>;
+            async reveal_backups() -> Result<(), CmdError>;
             async language_list(q: FaceQueryDto) -> Result<LangListDto, CmdError>;
             async lang_coverage(face_id: i64, code: String) -> Result<LangCoverageDto, CmdError>;
             async compare_faces(faces: Vec<FaceKeyDto>, opts: CompareOptsDto) -> Result<CompareDto, CmdError>;
@@ -600,6 +601,9 @@ cmd!(clear_recent_views() -> u32 => |s| suggest::clear_recent_views(s));
 cmd!(assess_pair(a: FaceKeyDto, b: FaceKeyDto, opts: PairOptsDto) -> PairCandidateDto => |s| analysis::assess_pair(s, &a, &b, &opts));
 cmd!(reveal_location(path: String) -> () => |s| system::reveal_location(s, &path, &|p| {
     tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| e.to_string())
+}));
+cmd!(reveal_backups() -> () => |s| system::reveal_backups(s, &|p| {
+    tauri_plugin_opener::open_path(p, None::<&str>).map_err(|e| e.to_string())
 }));
 cmd!(reveal_source(source_id: i64) -> () => |s| system::reveal_source(s, source_id, &|p| {
     tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| e.to_string())

@@ -596,6 +596,7 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                 store_error: None,
                 library_recreated: false,
                 user_backup: None,
+                backup_dir: None,
                 legacy: LegacyStateDto {
                     found: true,
                     preview: Some(LegacyPreviewDto {
