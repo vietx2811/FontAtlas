@@ -8,8 +8,9 @@ use reqwest::{Client, StatusCode, Url};
 
 /// Địa chỉ mặc định của file font thô; ghép `<base>/<commit>/<path>`.
 pub const DEFAULT_RAW_BASE: &str = "https://raw.githubusercontent.com/google/fonts";
-/// Release cố định tag `gf-catalog` của repo này (không phải release app); asset bị ghi đè mỗi lần cập nhật. Không phải setting.
-pub const DEFAULT_CATALOG_URL: &str = "https://github.com/vietx2811/FontAtlas/releases/download/gf-catalog/gf-catalog.json.gz";
+/// Release cố định tag `gf-catalog` của repo công khai `FontAtlas-releases` (repo nguồn sẽ private);
+/// asset bị ghi đè mỗi lần cập nhật. Không phải setting.
+pub const DEFAULT_CATALOG_URL: &str = "https://github.com/vietx2811/FontAtlas-releases/releases/download/gf-catalog/gf-catalog.json.gz";
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum HttpError {
