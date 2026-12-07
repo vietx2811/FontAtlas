@@ -146,7 +146,7 @@ impl Default for SuggestPartnersReqDto {
 pub struct PartnerDto {
     pub face: FaceKeyDto,
     pub row: FaceRowDto,
-    /// "safe" | "controlled" | "experimental" (cổng va chạm của Pairs; không có "blocked").
+    /// "safe" | "controlled" | "experimental" (cổng va chạm của Pairs; không có "blocked"). Cặp đạt `mono_companion` luôn "safe".
     pub gate: String,
     /// Các phong cách (id) mà cặp này đạt ≥ ok.
     pub styles: Vec<String>,

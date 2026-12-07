@@ -682,6 +682,8 @@ fn mono_companion_reaches_a_real_mono_through_role_and_gate() {
     let p = ask("Public Sans");
     assert_eq!(p.items.iter().map(|i| i.row.family.as_str()).collect::<Vec<_>>(), ["Source Code Pro"]);
     assert_eq!(p.items[0].reasons[0].code, "mono_companion_match");
+    // mono là vai phụ trợ, không phải cặp chữ chính: không bị chế độ "safe" của Pairing lọc mất
+    assert_eq!(p.items[0].gate, "safe");
     // x-height Roboto 0,528 và Source Code Pro 0,486 lệch 0,042 > 0,041: không gợi ý
     assert_eq!(ask("Roboto").total, 0);
 }
