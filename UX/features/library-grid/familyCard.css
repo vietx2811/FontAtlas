@@ -69,7 +69,7 @@
 /* Mật độ gọn: "Tên · Kiểu" và meta cùng một hàng, chữ mẫu chiếm phần còn lại. */
 .fa-fam[data-density="compact"] { display: grid; grid-template-columns: fit-content(calc(100% - 48px)) minmax(0, 1fr); grid-template-rows: 26px minmax(0, 1fr); padding-bottom: 6px; }
 .fa-fam[data-density="compact"] .fa-fam-head { grid-area: 1 / 1; display: flex; align-items: center; gap: 5px; padding: 4px 4px 0 var(--pad-l); }
-.fa-fam[data-density="compact"] .fa-fam-name { flex: 0 1 auto; min-width: 0; gap: 6px; }
+.fa-fam[data-density="compact"] .fa-fam-name { flex: 0 0 auto; max-width: 100%; min-width: 0; gap: 6px; }
 .fa-fam[data-density="compact"] .fa-fam-name .fa-state { top: 3px; }
 .fa-fam[data-density="compact"] .fa-fam-style { flex: 0 100 auto; min-width: 0; }
 .fa-fam[data-density="compact"] .fa-fam-style:not(:empty)::before { content: "·"; margin-right: 5px; }
