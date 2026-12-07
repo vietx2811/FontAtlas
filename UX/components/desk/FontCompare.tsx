@@ -4,7 +4,7 @@ import { buildCompare, COMPARE_METRICS, type CompareFace, type CompareMetric } f
 import type { ComboRoleDto, FaceRowDto } from '../../bindings';
 import { t, getLocale, tn } from '../../i18n';
 import { deltaOf, deltaText } from '../compare/compareMath';
-import { numberText, unitText } from '../detail/tabs/measurements';
+import { MetricValue } from './MetricValue';
 import { useFontStatus } from '../detail/useFontFamily';
 import { Icon } from '../sidebar/icons';
 import { NoteMark } from '../ui/noteMark';
@@ -71,7 +71,7 @@ function Sample({ api, row, partner, role, pageMode }: { api: Api; row: FaceRowD
 function MetricCell({ m, base }: { m: CompareMetric | undefined; base: CompareMetric | undefined }): React.JSX.Element {
   if (!m || m.value === null) return <td className="na">{t('compare.na')}</td>;
   const d = base && m !== base ? deltaOf(m.key, m, base) : null; const dt = d ? deltaText(d) : null;
-  return <td><b>{numberText(m.value, m.unit)}</b><u>{unitText(m.unit)}</u>{m.quality === 'estimated' && <NoteMark inline kind="info" text={t('compare.est')} />}{dt && <span className={`fa-fc-d ${dt.tone}`} data-testid="fc-delta"> {dt.text}</span>}</td>;
+  return <td><MetricValue metric={m.key} value={m.value} unit={m.unit} />{m.quality === 'estimated' && <NoteMark inline kind="info" text={t('compare.est')} />}{dt && <span className={`fa-fc-d ${dt.tone}`} data-testid="fc-delta"> {dt.text}</span>}</td>;
 }
 
 /** Compare Font trong Desk (06 §3.1): mốc = font đang dùng cho vai; cột ghim đứng sau mốc; sắp theo số đo; Bảng | Song bản. */

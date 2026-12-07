@@ -8,7 +8,7 @@ import { PROFILES, SOURCES, type PickSource, type Profile } from './pickerSource
 export const PICK_CLASSES = ['sans', 'serif', 'mono', 'slab', 'script', 'handwriting', 'display', 'blackletter'] as const;
 const profileName = (p: Profile) => t(p === 'label' ? 'pick.profile.label.name' : (`pick.profile.${p}` as 'pick.profile.body'));
 
-/** Đầu Picker (G5): nguồn (chọn một), hồ sơ vai khi cần, chip class, "Đủ tiếng Việt", đếm và xoá lọc. */
+/** Đầu Picker (G5): nguồn (chọn một), hồ sơ vai khi cần, chip class, "Cần tiếng Việt", đếm và xoá lọc. */
 const PAIR_STYLES = ['contrast', 'superfamily', 'same_structure', 'same_era', 'display_vs_neutral', 'harmony'] as const;
 export function PickerBar({ source, onSource, pairStyle, onPairStyle, disabled, counts, classes, onClasses, viOnly, onViOnly, shown, hidden, profile, profileGuess, onProfile, showProfile, clearRecent }: {
   source: PickSource; onSource(s: PickSource): void; pairStyle: string; onPairStyle(s: string): void; /** Nguồn mờ đi + lý do (tooltip). */ disabled: Partial<Record<PickSource, string>>; counts: Partial<Record<PickSource, number>>;
@@ -53,7 +53,7 @@ export function PickerBar({ source, onSource, pairStyle, onPairStyle, disabled, 
         })}
       </div>
       <div className="fa-pick-row2">
-        <label className="fa-pick-vi"><input type="checkbox" data-testid="pick-vi" checked={viOnly} onChange={e => onViOnly(e.target.checked)} /> {t('pick.viOnly')}</label>
+        <Tooltip label={t('pt.projectViTip')} shortcut="V"><label className="fa-pick-vi"><input type="checkbox" data-testid="pick-vi" checked={viOnly} onChange={e => onViOnly(e.target.checked)} /> {t('pick.viOnly')}</label></Tooltip>
         <span className="fa-pick-count" data-testid="pick-count" aria-live="polite">{tn('faces.nFonts', { n: formatNumber(shown) })}</span>
         {filtered && <button type="button" className="fa-pick-clear" data-testid="pick-clear" onClick={() => { onClasses([]); onViOnly(false); }}>{t('pick.clear')}{hidden > 0 && ` · ${tn('faces.nFonts', { n: formatNumber(hidden) })}`}</button>}
         {source === 'recent' && clearRecent && <button type="button" className="fa-pick-clear" data-testid="pick-recent-clear" onClick={clearRecent}>{t('pick.recent.clear')}</button>}

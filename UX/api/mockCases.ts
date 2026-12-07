@@ -49,13 +49,13 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
   const addFace = (c: Case, k: FaceKeyDto, origin: CaseOriginDto) => {
     const id = kOf(k);
     if (c.faces.has(id)) return false;
-    if (c.faces.size >= MAX_FACES) throw invalid(`Pairing tối đa ${MAX_FACES} font`);
+    if (c.faces.size >= MAX_FACES) throw new CmdError('pairing_face_limit', `Pairing tối đa ${MAX_FACES} font`);
     c.faces.set(id, { key: { ...k }, origin, note: null, addedAt: now() });
     return true;
   };
   const renumber = (c: Case, order: Combo[]) => { c.combos = order; order.forEach((b, i) => { b.idx = i + 1; }); };
   const newCombo = (c: Case, name: string | null, from: Combo | null): Combo => {
-    if (c.combos.length >= MAX_COMBOS) throw invalid(`Pairing tối đa ${MAX_COMBOS} Combo`);
+    if (c.combos.length >= MAX_COMBOS) throw new CmdError('pairing_combo_limit', `Pairing tối đa ${MAX_COMBOS} Combo`);
     const idx = c.combos.length + 1;
     const b: Combo = { id: ++comboSeq, caseId: c.id, idx, name: name == null ? `Combo ${idx}` : cleanName(name, 'Combo'), isMain: c.combos.length === 0, note: null, template: from?.template ?? null, slots: from ? from.slots.map(s => ({ ...s })) : [], roles: from ? from.roles.map(r => ({ ...r })) : [] };
     c.combos.push(b);

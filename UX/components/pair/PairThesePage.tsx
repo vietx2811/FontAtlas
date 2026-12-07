@@ -74,7 +74,7 @@ export function PairThesePage({ api, faces }: { api: Api; faces: FaceKeyDto[] })
   const close = () => useUiStore.getState().closePairThese();
   const idsKey = faces.map(keyOf).join('|');
 
-  useEffect(() => { // mặc định lấy từ cài đặt "Dự án dùng tiếng Việt"
+  useEffect(() => { // mặc định lấy từ cài đặt "Mặc định cần tiếng Việt"
     let alive = true;
     api.getSettings().then(s => { if (alive) setProjectVi(typeof s.projectViDefault === 'boolean' ? s.projectViDefault : true); }, () => { if (alive) setProjectVi(true); });
     return () => { alive = false; };
@@ -107,9 +107,11 @@ export function PairThesePage({ api, faces }: { api: Api; faces: FaceKeyDto[] })
         <Tooltip label={t('pair.back')} shortcut="Esc"><button type="button" className="pr-back" aria-label={t('pair.back')} onClick={close}><Icon name="back" size={14} /></button></Tooltip>
         <h1 ref={title} tabIndex={-1}>{t('pair.title')} · {faces.length}</h1>
         <span className="pr-sp" />
-        <label className="pr-switch"><span>{t('pair.vi')}</span>
-          <button type="button" role="switch" className="fa-switch" aria-checked={projectVi === true} aria-label={t('pair.vi')} disabled={projectVi === null} onClick={() => setProjectVi(v => !v)} />
-        </label>
+        <Tooltip label={t('pt.projectViTip')}>
+          <label className="pr-switch"><span>{t('pair.vi')}</span>
+            <button type="button" role="switch" className="fa-switch" aria-checked={projectVi === true} aria-label={t('pair.vi')} disabled={projectVi === null} onClick={() => setProjectVi(v => !v)} />
+          </label>
+        </Tooltip>
       </div>
       <div className="pr-body-wrap">
         {error && <div role="alert" className="pr-state warn">{t('pair.error', { msg: error })} <button type="button" onClick={() => setAttempt(n => n + 1)}>{t('pair.retry')}</button></div>}

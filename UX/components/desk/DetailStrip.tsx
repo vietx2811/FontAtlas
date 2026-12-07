@@ -4,7 +4,7 @@ import { buildCompare, COMPARE_METRICS, type CompareFace, type CompareMetric } f
 import type { FaceDetailDto, FaceRowDto } from '../../bindings';
 import { t, getLocale, tn, formatNumber } from '../../i18n';
 import { deltaOf, deltaText } from '../compare/compareMath';
-import { numberText, unitText } from '../detail/tabs/measurements';
+import { MetricValue } from './MetricValue';
 import { NoteMark } from '../ui/noteMark';
 import { TermTip, termKey, termName } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
@@ -82,10 +82,15 @@ function Card({ title, row, face, tone, baseGlyphs }: { title: string; row: Face
   );
 }
 
+/** Cột chưa có font: không phải "không đo được". */
+function NoFont(): React.JSX.Element {
+  return <td className="na"><Tooltip label={t('strip.noFont')}><span tabIndex={0} aria-label={t('strip.noFont')}>—</span></Tooltip></td>;
+}
+
 function Cell({ m, loading }: { m: CompareMetric | undefined; loading?: boolean }): React.JSX.Element {
   if (!m && loading) return <td className="sk" aria-hidden="true"><i /></td>;
   if (!m || m.value === null) return <td className="na">{t('compare.na')}</td>;
-  return <td><b>{numberText(m.value, m.unit)}</b><u>{unitText(m.unit)}</u>{m.quality === 'estimated' && <NoteMark inline kind="info" text={t('compare.est')} />}</td>;
+  return <td><MetricValue metric={m.key} value={m.value} unit={m.unit} />{m.quality === 'estimated' && <NoteMark inline kind="info" text={t('compare.est')} />}</td>;
 }
 
 /** Dải chi tiết dưới trang (06 §2.1): thẻ Đang dùng / Đang thử và bảng Số đo với Δ (mốc = font đang dùng). */
@@ -118,7 +123,7 @@ export function DetailStrip({ api, inUse, trial, faces, collapsed, onToggle, onC
                 return (
                   <tr key={k} data-metric={k}>
                     <th scope="row"><TermTip term={k}><span data-term={termKey(k)}>{termName(k)}</span></TermTip></th>
-                    <Cell m={ma} loading={aLoading} />
+                    {inUse ? <Cell m={ma} loading={aLoading} /> : <NoFont />}
                     {showTrial ? <Cell m={mb} loading={bLoading} /> : <td className="na">—</td>}
                     <td className={`dl ${dt?.tone ?? 'zero'}`} data-testid="strip-delta">{dt ? dt.text.replace(/^Δ\s*/, '') : '—'}</td>
                   </tr>
@@ -126,7 +131,7 @@ export function DetailStrip({ api, inUse, trial, faces, collapsed, onToggle, onC
               })}
               <tr data-metric="glyphs" data-testid="strip-glyphs-row">
                 <th scope="row"><TermTip term="glyph"><span>{t('strip.glyphsRow')}</span></TermTip></th>
-                <td className={a?.glyphs == null && !aLoading ? 'na' : undefined}>{a?.glyphs != null ? <b>{nf(a.glyphs)}</b> : aLoading ? <i className="sk-i" aria-hidden /> : t('compare.na')}</td>
+                {inUse ? <td className={a?.glyphs == null && !aLoading ? 'na' : undefined}>{a?.glyphs != null ? <b>{nf(a.glyphs)}</b> : aLoading ? <i className="sk-i" aria-hidden /> : t('compare.na')}</td> : <NoFont />}
                 {showTrial ? <td className={b?.glyphs == null && !bLoading ? 'na' : undefined}>{b?.glyphs != null ? <b>{nf(b.glyphs)}</b> : bLoading ? <i className="sk-i" aria-hidden /> : t('compare.na')}</td> : <td className="na">—</td>}
                 {(() => { const d = a?.glyphs != null && b?.glyphs != null && showTrial && a.glyphs > 0 ? deltaOf('glyphs', { key: 'glyphs', value: b.glyphs, unit: null, quality: 'measured', reason: null, percentile: null }, { key: 'glyphs', value: a.glyphs, unit: null, quality: 'measured', reason: null, percentile: null }) : null; const dt = d ? deltaText(d) : null;
                   return <td className={`dl ${dt?.tone ?? 'zero'}`} data-testid="strip-glyphs-delta">{dt ? dt.text.replace(/^Δ\s*/, '') : '—'}</td>; })()}

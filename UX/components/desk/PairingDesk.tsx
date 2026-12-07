@@ -67,7 +67,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
   const [idx, setIdx] = useState<number>(-1);
-  // G5: nguồn theo vai (nhớ trong phiên Desk), lọc class và "Đủ tiếng Việt" giữ khi đổi nguồn.
+  // G5: nguồn theo vai (nhớ trong phiên Desk), lọc class và "Cần tiếng Việt" giữ khi đổi nguồn.
   const srcByRole = useRef(new Map<string, PickSource>());
   const [source, setSourceState] = useState<PickSource>(() => (desk.trial ? 'pair' : 'role'));
   const setSource = useCallback((s: PickSource, r?: string) => { srcByRole.current.set(r ?? desk.role, s); setSourceState(s); }, [desk.role]);
@@ -116,7 +116,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
   useEffect(() => { if (data && !viInit.current) { viInit.current = true; setViOnly(!!data.settings.vi); } }, [data]);
-  // projectVi gửi backend = công tắc "Đủ tiếng Việt" đang hiện (không phải cài đặt Case lúc mở). Trước lần khởi tạo đầu thì dùng cài đặt Case để khỏi tải hai lần.
+  // projectVi gửi backend = công tắc "Cần tiếng Việt" đang hiện (không phải cài đặt Case lúc mở). Trước lần khởi tạo đầu thì dùng cài đặt Case để khỏi tải hai lần.
   const viEff = viInit.current ? viOnly : vi0;
   const profile: Profile | null = profiles[role] ?? null;
   const profileGuess = guessProfile(role);

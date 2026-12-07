@@ -1,6 +1,6 @@
-/** Chuỗi Pairing Desk (2b). Tên vai là thuật ngữ EN; giải thích (gloss) theo locale. */
+/** Chuỗi Pairing Studio (2b). Tên vai là thuật ngữ EN; giải thích (gloss) theo locale. */
 export const DESK_I18N = {
-  'desk.title': 'Pairing Desk', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing',
+  'desk.title': 'Pairing Studio', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing',
   'desk.roles': 'Vai · font', 'desk.roleEmpty': 'Chưa có font', 'desk.missing': 'Font đã đổi hoặc bị xoá khỏi thư viện',
   'desk.picker': 'Cuộn chọn', 'desk.pickerHint': '↑↓ thử · Enter hoặc + đặt · Esc về Thư viện', 'desk.source.pair': 'Ghép',
   'desk.trying': 'Đang thử', 'desk.inUse': 'Đang dùng', 'desk.candAdd': 'Thêm vào vai {role}', 'desk.place': 'Đặt vào vai', 'desk.placed': 'Đã đặt {font} vào vai {role}',
@@ -21,6 +21,7 @@ export const DESK_I18N = {
   'cc.license':'Giấy phép','cc.relations.tip':'Quan hệ giữa các giọng của Combo (cặp tiêu đề ↔ nội dung): nhãn so sánh x-height, contrast, độ đậm…','cc.vi.tip':'Số ký tự tiếng Việt thiếu nhiều nhất trong các font của Combo.',
   'fc.pinned':'Đã ghim','fc.dupe.file':'Tệp','fc.readFail':'Không đọc được số đo của font này','fc.cloudOnly':'Font chưa tải về: chưa hiện chữ mẫu.',
   'desk.opFail': 'Không thực hiện được: {msg}', 'desk.compareNeed': 'Cần hai font khác nhau để so sánh: hãy đặt hoặc thử một font khác vai đang dùng',
+  'strip.noFont': 'Chưa đặt font',
   'strip.deltaTip': 'Chênh lệch của font đang thử so với font đang dùng (mốc). + lớn hơn, − nhỏ hơn.',
   'combo.pickList': 'Chuyển tới Combo',
   'combo.label': 'Combo', 'combo.cancel': 'Huỷ', 'combo.delete.title': 'Xoá Combo {n}?', 'combo.delete.body': 'Combo này có {n} vai. Xoá không hoàn tác được; các font vẫn còn trong Pairing.',
@@ -32,9 +33,9 @@ export const DESK_I18N = {
   'role.up': 'Chuyển vai {role} lên', 'role.down': 'Chuyển vai {role} xuống', 'role.rename': 'Đổi tên vai {role}', 'role.remove': 'Bỏ vai {role}', 'role.removeTip': 'Bỏ vai khỏi Combo (font vẫn ở trong Pairing)',
   'role.removed': 'Đã bỏ vai {role}', 'role.undo': 'Hoàn tác', 'role.grip': 'Kéo để đổi thứ tự vai', 'role.reordered': 'Đã đổi thứ tự vai {role}', 'role.err.invalid': 'Tên vai cần 1–40 ký tự, không có ký tự điều khiển', 'role.err.duplicate': 'Combo này đã có vai tên «{name}» (không phân biệt hoa thường)',
   'role.err.limit': 'Một Combo tối đa 30 vai', 'role.err.gone': 'Vai này không còn trong Combo', 'role.err.mismatch': 'Danh sách vai đã đổi: thử lại', 'role.err.other': 'Không đổi được vai: {msg}',
-  'peek.openDesk': 'Mở trong Pairing Desk', 'peek.openDeskTip': 'Tạo (hoặc dùng) Pairing và đặt font này làm {role}; ứng viên đang xem thành lựa chọn thử',
+  'peek.openDesk': 'Mở trong Pairing Studio', 'peek.openDeskTip': 'Tạo (hoặc dùng) Pairing và đặt font này làm {role}; ứng viên đang xem thành lựa chọn thử',
   'peek.occupied.title': 'Thay font ở vai {role}?', 'peek.occupied.body': 'Vai {role} của Combo hiện tại đang dùng {old}. Thay bằng {new}?', 'peek.occupied.replace': 'Thay', 'peek.occupied.keep': 'Giữ {old}',
-  'peek.openFail': 'Không mở được Pairing Desk: {msg}',
+  'peek.openFail': 'Không mở được Pairing Studio: {msg}',
   // G5 Picker + lý do (why.*)
   'pick.title': 'Gợi ý cho: {role}',
   'desk.suggestFor': 'Gợi ý cho: {target}',
@@ -65,7 +66,7 @@ export const DESK_I18N = {
   'pick.recent.clear': 'Xoá danh sách font vừa xem',
   'pick.recent.cleared': 'Đã xoá danh sách font vừa xem',
   'pick.class': 'Class',
-  'pick.viOnly': 'Đủ tiếng Việt',
+  'pick.viOnly': 'Cần tiếng Việt',
   'pick.clear': 'Xoá lọc',
   'pick.pin': 'Ghim',
   'pick.unpin': 'Bỏ ghim',
@@ -249,7 +250,7 @@ export const DESK_I18N = {
   'pick.fit.ok': 'Tạm được',
   'pick.fit.weak': 'Yếu',
   'pick.fit.unknown': 'Chưa đo',
-  'pick.fit.weakVi': 'Yếu vì thiếu ký tự tiếng Việt: đang bật "Đủ tiếng Việt"',
+  'pick.fit.weakVi': 'Yếu vì thiếu ký tự tiếng Việt: đang bật "Cần tiếng Việt"',
   'pick.viMissing.note': 'Thiếu ký tự tiếng Việt',
   'why.missing_vietnamese': 'thiếu ký tự tiếng Việt',
   'pick.gate.controlled': 'Có kiểm soát',

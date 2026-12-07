@@ -73,10 +73,12 @@ export function PairTab({ api, detail, css }: Props): React.JSX.Element {
         <div className="fa-seg-sm" role="group" aria-label={t('pt.modeGroup')}>
           {modes().map(([m, name]) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{name}</button>)}
         </div>
-        <label className="fa-switch-row">
-          <span>{t('pt.projectVi')}</span>
-          <button type="button" role="switch" className="fa-switch" aria-checked={projectVi} aria-label={t('pt.projectVi')} onClick={() => setProjectVi(v => !v)} />
-        </label>
+        <Tooltip label={t('pt.projectViTip')}>
+          <label className="fa-switch-row">
+            <span>{t('pt.projectVi')}</span>
+            <button type="button" role="switch" className="fa-switch" aria-checked={projectVi} aria-label={t('pt.projectVi')} onClick={() => setProjectVi(v => !v)} />
+          </label>
+        </Tooltip>
       </div>
 
       <button type="button" className="fa-desk-open" data-testid="open-desk" title={t('peek.openDeskTip', { role: anchorRoleName })} onClick={() => void openInDesk(false)}>{t('peek.openDesk')}</button>
