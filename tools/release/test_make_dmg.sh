@@ -34,7 +34,9 @@ check "đóng DMG: thoát 0" 'bash "$HERE/make_dmg.sh" "$SRC" "$T/out.dmg" > "$T
 MNT="$(hdiutil attach "$T/out.dmg" -readonly -nobrowse -noautoopen 2>/dev/null | awk -F'\t' '/\/Volumes\//{print $NF}' | tail -1)"
 check "DMG mount được" '[ -n "$MNT" ]'
 check "app trong DMG: chữ ký cả bundle hợp lệ" 'codesign --verify --deep --strict "$MNT/$APP" 2>/dev/null'
-check "app trong DMG: định danh ký = bundle id" 'codesign -dv "$MNT/$APP" 2>&1 | grep -qx "Identifier=com.vietx.fontatlas.dmgtest"'
+# Không nối ống vào grep -q: grep thoát sớm làm codesign nhận SIGPIPE, pipefail báo đỏ ngẫu nhiên.
+SIG="$(codesign -dv "$MNT/$APP" 2>&1 || true)"
+check "app trong DMG: định danh ký = bundle id" 'grep -qx "Identifier=com.vietx.fontatlas.dmgtest" <<<"$SIG"'
 check "có lối tắt Applications và script cài" '[ -L "$MNT/Applications" ] && [ -x "$MNT/Cài Font Atlas.command" ]'
 check "app nguồn không bị ký đè" '[ ! -e "$SRC/Contents/_CodeSignature" ]'
 
