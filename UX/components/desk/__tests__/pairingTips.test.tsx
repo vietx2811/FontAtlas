@@ -82,3 +82,22 @@ describe('PairingTips: Esc đóng lớp trên cùng trước', () => {
     expect(tip()).not.toBeNull();
   });
 });
+
+describe('PairingTips: bước 2 không che nút trên thanh', () => {
+  const rect = (left: number, width: number) => ({ left, right: left + width, width, top: 6, bottom: 34, height: 28, x: left, y: 6, toJSON() {} }) as DOMRect;
+  const run = async (others: Record<string, [number, number]>) => {
+    vi.stubGlobal('innerWidth', 1100);
+    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const id = (this as HTMLElement).dataset.testid ?? '';
+      if (id === 'desk-combo-suggest') return rect(549, 131);
+      return others[id] ? rect(...others[id]) : rect(0, 0);
+    });
+    render(<><Page api={createMockApi()} hasFont draftOpen={false} />{Object.keys(others).map(id => <button key={id} data-testid={id} />)}</>); await settle();
+    const el = screen.getByTestId('pairing-tip');
+    spy.mockRestore(); vi.unstubAllGlobals();
+    return el.dataset.side;
+  };
+  it('bên trái trống: nằm bên trái', async () => { expect(await run({})).toBe('left'); });
+  it('bên trái có nút: sang bên phải', async () => { expect(await run({ 'combo-label': [390, 127] })).toBe('right'); });
+  it('hai bên đều có nút: xuống dưới', async () => { expect(await run({ 'combo-label': [390, 127], 'desk-help': [700, 40] })).toBe('bottom'); });
+});

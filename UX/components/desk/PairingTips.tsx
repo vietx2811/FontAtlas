@@ -34,21 +34,33 @@ function place(target: HTMLElement, h: number, prefer: 'top' | 'bottom', align: 
 }
 
 const ROW_W = 480, MIN_W = 240;
+/** Thẻ đặt ở `pos` có đè nút/ô nhập nào (ngoài nút đang trỏ và chính thẻ) không. */
+const coversControl = (pos: Pos, h: number, target: HTMLElement): boolean => [...document.querySelectorAll('button, input, select, [role=tab]')].some(el => {
+  if (el === target || target.contains(el) || el.closest('.fa-coach')) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.left < pos.left + pos.w && r.right > pos.left && r.top < pos.top + h && r.bottom > pos.top;
+});
 /**
- * Bước chỉ vào nút ở thanh trên: đặt thẻ BÊN CẠNH nút (không phủ preview ngay dưới thanh).
- * Đủ chỗ thì một hàng ngang thấp (~44px, lọt trong thanh); hẹp quá thì thẻ xếp dọc bên trái nút, rộng vừa chỗ còn lại; lật sang phải khi bên trái không đủ.
+ * Bước chỉ vào nút ở thanh trên: ưu tiên đặt thẻ BÊN CẠNH nút (không phủ preview ngay dưới thanh): một hàng ngang thấp (~44px, lọt trong thanh)
+ * hoặc thẻ xếp dọc, bên trái rồi bên phải. Chỗ nào đè nút khác của thanh thì bỏ; không còn chỗ thì đặt dưới nút.
  */
 function placeBeside(target: HTMLElement, h: number): Pos {
   const r = target.getBoundingClientRect();
-  const left = r.left - GAP - EDGE, right = window.innerWidth - r.right - GAP - EDGE;
+  const space = { left: r.left - GAP - EDGE, right: window.innerWidth - r.right - GAP - EDGE };
+  const sides: ('left' | 'right')[] = space.left >= space.right ? ['left', 'right'] : ['right', 'left'];
   const cy = r.top + r.height / 2;
-  const row = left >= ROW_W || right >= ROW_W;
-  const side: 'left' | 'right' = row ? (left >= ROW_W ? 'left' : 'right') : left >= right ? 'left' : 'right';
-  const w = row ? ROW_W : Math.min(W, Math.max(MIN_W, side === 'left' ? left : right));
-  const hh = row ? 44 : h;
-  const x = side === 'left' ? r.left - GAP - w : r.right + GAP;
-  const top = Math.max(EDGE / 2, cy - hh / 2);
-  return { left: Math.min(Math.max(EDGE, x), window.innerWidth - w - EDGE), top, arrow: Math.min(Math.max(14, cy - top), hh - 14), side, w, row };
+  const at = (side: 'left' | 'right', row: boolean): Pos => {
+    const w = row ? ROW_W : Math.min(W, space[side]);
+    const hh = row ? 44 : h;
+    const x = side === 'left' ? r.left - GAP - w : r.right + GAP;
+    const top = Math.max(EDGE / 2, cy - hh / 2);
+    return { left: Math.min(Math.max(EDGE, x), window.innerWidth - w - EDGE), top, arrow: Math.min(Math.max(14, cy - top), hh - 14), side, w, row };
+  };
+  const options = [
+    ...sides.filter(s => space[s] >= ROW_W).map(s => at(s, true)),
+    ...sides.filter(s => space[s] >= MIN_W).map(s => at(s, false)),
+  ];
+  return options.find(p => !coversControl(p, p.row ? 44 : h, target)) ?? place(target, h, 'bottom', 'center');
 }
 
 const term = (role: string) => <Tooltip label={roleGloss(role)!}><span className="fa-coach-term" tabIndex={0}>{roleLabel(role)}</span></Tooltip>;
