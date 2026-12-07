@@ -28,7 +28,8 @@ type Handlers = {
 
 let closeCurrent: (() => void) | null = null;
 
-export const isTruncated = (el: Element | null): boolean => !!el && el.scrollWidth > el.clientWidth + 1;
+/** Cắt ngang (một dòng) hoặc cắt dọc (kẹp nhiều dòng). */
+export const isTruncated = (el: Element | null): boolean => !!el && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 4);
 
 const focusVisible = (el: Element): boolean => {
   try { return el.matches(':focus-visible'); } catch { return true; }

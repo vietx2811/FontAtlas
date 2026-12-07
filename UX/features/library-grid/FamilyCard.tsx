@@ -133,7 +133,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
             </button>
           </Tooltip>
         ) : <span className="fa-state" aria-hidden="true"><span className="fa-dot" data-scope={active ? 'session' : 'off'} /></span>}
-          <b>{card.family}</b>
+          <Tooltip label={card.family} onlyIfTruncated><b>{card.family}</b></Tooltip>
           {!single && (
             <Tooltip label={t('fam.styles', { n: card.styleCount })}>
               <span className="fa-fam-count" data-testid="family-count">
