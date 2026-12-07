@@ -312,7 +312,9 @@ describe('PairingDesk', () => {
     const row = screen.getAllByTestId('desk-cand').find(c => c.querySelector('[data-testid=cand-style]'))!;
     expect(row.querySelector('[data-testid=cand-style]')!.textContent).toMatch(/Serif \+ Sans|Superfamily|Cùng cấu trúc/);
     expect(row.textContent).not.toMatch(/\d\.\d|%/);
-    fireEvent.change(screen.getAllByTestId('pick-style').at(-1)!, { target: { value: 'harmony' } }); await settle();
+    vi.spyOn(api, 'modelStatus').mockResolvedValue({ state: 'ready' } as never);
+    fireEvent.click(screen.getAllByTestId('pick-style').at(-1)!); await settle();
+    fireEvent.click(screen.getByTestId('method-harmony')); await settle();
     expect(spy.mock.calls.at(-1)![1].styles).toEqual(['harmony']);
     expect(screen.getAllByTestId('cand-style').every(x => x.textContent === 'Hài hoà')).toBe(true);
   });

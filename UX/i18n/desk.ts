@@ -1,6 +1,14 @@
 /** Chuỗi Pairing Studio (2b). Tên vai là thuật ngữ EN; giải thích (gloss) theo locale. */
 export const DESK_I18N = {
-  'desk.title': 'Pairing Studio', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing', 'desk.newPairing': 'Pairing mới', 'zone.font': 'Đổi font cho {role}', 'zone.size': 'Cỡ chữ của {role} (px)', 'zone.added': 'Đã thêm vào Pairing', 'desk.place': 'Đặt vào vai', 'desk.sampleEdit': 'Bấm đôi để sửa chữ mẫu (dùng chung mọi thẻ)',
+  'desk.title': 'Pairing Studio', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing', 'desk.newPairing': 'Pairing mới',
+  'method.label': 'Cách ghép', 'method.auto': 'Tự động', 'method.tip': 'Chọn cách ghép dùng để gợi ý', 'method.auto.line': 'Trộn mọi cách, khớp nhất đứng trước',
+  'method.group.family': 'Cùng hệ · an toàn', 'method.group.contrast': 'Tương phản · rõ cấp bậc', 'method.group.harmony': 'Đồng điệu · một giọng',
+  'method.superfamily.line': 'Vẽ chung một hệ', 'method.weight_width.line': 'Cùng hệ, khác xa độ đậm', 'method.contrast.line': 'Khác class', 'method.display_vs_neutral.line': 'Tiêu đề nổi, chữ nền êm', 'method.mono_companion.line': 'Mono cho số liệu, code',
+  'method.same_structure.line': 'Tỉ lệ gần nhau', 'method.same_era.line': 'Cùng một thời kỳ', 'method.harmony.line': 'Hình chữ gần nhau',
+  'method.harmony.short': 'Chưa dùng được', 'method.harmony.noModel': 'Hài hoà so hình chữ bằng mô hình ảnh. Tải model để dùng.', 'method.harmony.notEmbedded': 'Font đang làm mốc chưa được phân tích hình ảnh.',
+  'tech.weight_width.tip': 'Cùng hệ, cùng kiểu serif/sans, cách nhau từ 200 weight hoặc khác rõ bề ngang (width).', 'tech.mono_companion.tip': 'Một font mono đi kèm cho số liệu và code, khớp x-height và độ đậm.',
+  'style.weight_width': 'Weight / Width', 'style.mono_companion': 'Mono companion',
+  'role.ui': 'UI', 'role.mono': 'Mono', 'role.logo': 'Logo', 'role.ui.gloss': 'chữ giao diện: nút, menu, ô nhập', 'role.mono.gloss': 'chữ đều bề ngang: code, số liệu', 'role.logo.gloss': 'chữ làm logo, tên thương hiệu', 'zone.font': 'Đổi font cho {role}', 'zone.size': 'Cỡ chữ của {role} (px)', 'zone.added': 'Đã thêm vào Pairing', 'desk.place': 'Đặt vào vai', 'desk.sampleEdit': 'Bấm đôi để sửa chữ mẫu (dùng chung mọi thẻ)',
   'desk.roles': 'Vai · font', 'desk.roleEmpty': 'Chưa có font', 'desk.missing': 'Font đã đổi hoặc bị xoá khỏi thư viện',
   'desk.picker': 'Cuộn chọn', 'desk.pickerHint': '↑↓ thử · Enter hoặc + đặt · Esc về Thư viện', 'desk.source.pair': 'Ghép',
  'desk.inUse': 'Đang dùng', 'desk.candAdd': 'Thêm vào vai {role}', 'desk.placed': 'Đã đặt {font} vào vai {role}',

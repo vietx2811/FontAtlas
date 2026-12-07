@@ -10,7 +10,7 @@ import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 
 /** Cỡ chữ mẫu theo vai (px). Vai lạ dùng cỡ đoạn văn. */
-const SIZE: Record<string, number> = { display: 56, heading: 36, subheading: 22, accent: 18, quote: 20, body: 18, caption: 13, label: 11, numerals: 18 };
+const SIZE: Record<string, number> = { display: 56, heading: 36, subheading: 22, accent: 18, quote: 20, body: 18, caption: 13, label: 11, numerals: 18, ui: 14, mono: 14, logo: 48 };
 const sizeOf = (r: ComboRoleDto): number => SIZE[presetKey(r) ?? ''] ?? 16;
 /** Cỡ người dùng đã đặt cho vai (lưu cùng slot của Combo). */
 export const slotSize = (style: unknown): number | undefined => { const n = (style as { size?: unknown } | null)?.size; return typeof n === 'number' && n > 0 ? n : undefined; };

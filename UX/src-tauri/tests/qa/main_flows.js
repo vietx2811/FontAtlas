@@ -1035,7 +1035,7 @@
         // Bấm vai (ở xem trước; đúng vai đang chọn nên không đổi vai) → cột giữa là "Gợi ý cho: <vai>", chỉ một trạng thái chọn.
         const selPrev = document.querySelector('[data-testid=desk-prev-role][data-selected=true] [data-testid=desk-role]') ?? document.querySelector('[data-testid=desk-role]');
         selPrev?.click(); await settle(200);
-        const h2 = [...document.querySelectorAll('.fa-desk-picker h2')].map(x => x.textContent ?? '').join('|');
+        const h2 = [...document.querySelectorAll('.fa-desk-picker h2')].map(x => x.getAttribute('aria-label') ?? '').join('|');
         await log('desk-role-scope-title', /(Gợi ý cho|Suggestions for): /.test(h2) && document.querySelector('[data-testid=desk-combobar]')?.dataset.selected !== 'true', { h2 });
       }
       const tb = document.querySelector('header.fa-topbar');
@@ -1502,17 +1502,19 @@
             const candsN = () => document.querySelectorAll('[data-testid=desk-cand]').length;
             const tagsNow = () => [...document.querySelectorAll('[data-testid=cand-style]')].map(x => x.textContent);
             const settled = () => { const t = tagsNow(); const n = candsN(); return !document.querySelector('[data-testid=pick-loading]') && ((n > 0 && t.length === n && t.every(x => x === 'Serif + Sans')) || (n === 0 && document.querySelector('[data-testid=pick-empty], [data-testid=pick-filtered]'))); };
-            const set = setVal(sel, 'contrast');
-            await wait(() => document.querySelector('[data-testid=pick-style]')?.value === 'contrast', 10000);
+            sel?.click();
+            const opt = await wait(() => document.querySelector('[data-testid=method-contrast]'), 8000);
+            opt?.click();
+            const set = !!(await wait(() => document.querySelector('[data-testid=pick-style]')?.dataset.value === 'contrast', 10000));
             // Chờ ĐÚNG trạng thái cần kiểm (mọi ứng viên có nhãn "Serif + Sans", hoặc danh sách rỗng đúng nghĩa), không đoán theo "đang tải": pick-loading chỉ hiện khi danh sách đang rỗng.
             await wait(settled, 20000);
             const tags = tagsNow();
-            await log('picker-pair-style', set && !!sel && document.querySelector('[data-testid=pick-style]')?.value === 'contrast' && settled(), { set, value: document.querySelector('[data-testid=pick-style]')?.value ?? null, tags: tags.slice(0, 6), n: candsN() });
+            await log('picker-pair-style', set && !!sel && settled(), { set, value: document.querySelector('[data-testid=pick-style]')?.dataset.value ?? null, tags: tags.slice(0, 6), n: candsN() });
           } catch (e) { await log('picker-pair-style', false, { error: String(e && e.message || e) }); }
           const candText = [...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.textContent).join(' | ');
           const scoreLike = /(\d{1,3}\s*(%|\/\s*100|điểm|pts?|points?)\b)|\b(score|điểm)\b/i.test(candText) || !!document.querySelector('[data-testid=desk-cand] meter, [data-testid=desk-cand] progress, [data-testid*=score]');
           await log('picker-no-scores', !scoreLike, { scoreLike, sample: candText.slice(0, 160) });
-          setVal(document.querySelector('[data-testid=pick-style]'), ''); // an toàn: không ném lỗi nếu Picker đã đổi
+          document.querySelector('[data-testid=pick-style]')?.click(); await settle(200); document.querySelector('[data-testid=method-auto]')?.click(); // an toàn: không ném lỗi nếu Picker đã đổi
         }
         // G6: gợi ý combo từ tên combo; "Nhận cả combo" rồi Hoàn tác.
         {

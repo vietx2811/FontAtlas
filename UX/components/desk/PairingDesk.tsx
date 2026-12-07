@@ -5,7 +5,7 @@ import { newPairing } from './openPairing';
 import { Modal } from '../Modal';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import type { Api, FaceKeyDto, PairCandidateDto } from '../../api';
-import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto } from '../../bindings';
+import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto, StyleUnavailableDto } from '../../bindings';
 import { t, tn, formatNumber } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
 import { COMPARE_MAX, COMPARE_MIN, defaultSample, useUiStore, type DeskState } from '../../store/ui';
@@ -24,7 +24,8 @@ import type { FaceRow } from '../../features/library-grid/types';
 import { PairingTips } from './PairingTips';
 import { Menu, type MenuAnchor } from '../ui/Menu';
 import { usePairingTips } from '../../store/pairingTips';
-import { PickerBar } from './PickerBar';
+import { PickerBar, SourceTabs } from './PickerBar';
+import { MethodPicker } from './MethodPicker';
 import { TrayFilter } from './TrayFilter';
 import { FontCard } from './FontCard';
 import type { ComboSuggestionDto } from '../../bindings';
@@ -75,6 +76,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [source, setSourceState] = useState<PickSource>('role');
   const setSource = useCallback((s: PickSource, r?: string) => { srcByRole.current.set(r ?? desk.role, s); setSourceState(s); }, [desk.role]);
   const [pairStyle, setPairStyle] = useState('');
+  const [unavailable, setUnavailable] = useState<StyleUnavailableDto[]>([]);
   const [classes, setClasses] = useState<string[]>([]);
   const [viOnly, setViOnly] = useState(false);
   const viInit = useRef(false);
@@ -150,7 +152,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     if (!ready || !data) return;
     let alive = true; setCandError(null); setLoading(true);
     const slotCur = shownOf(role);
-    const run = (src: PickSource): Promise<Trial[]> => loadSource(api, src, { role, profile, anchor: anchor?.key ?? null, anchorRole: anchor?.role ?? null, style: pairStyle, current: slotCur && !slotCur.missing ? slotCur.key : null, caseId: desk.caseId, projectVi: viEff, mode: mode0 });
+    const run = (src: PickSource): Promise<Trial[]> => loadSource(api, src, { role, profile, anchor: anchor?.key ?? null, anchorRole: anchor?.role ?? null, style: pairStyle, onUnavailable: list => { if (alive) setUnavailable(list); }, current: slotCur && !slotCur.missing ? slotCur.key : null, caseId: desk.caseId, projectVi: viEff, mode: mode0 });
     run(source).then(async merged => {
       if (!alive) return;
       const keep = await keepClasses(api, merged, classes).catch(() => null);
@@ -179,7 +181,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const matching = useMemo(() => (technique ? passed.filter(c => techniqueOfItem(c) === technique) : passed), [passed, technique]);
   // Đang xem nháp: trang đã hiện font của vai này, không gợi ý lại chính họ đó. Ngoài nháp thì giữ (thẻ "Đang dùng", đặt xong không nhảy sang font khác).
   const drafted = draftSlots ? shownOf(role) : undefined;
-  const families = useMemo(() => (smart ? notFamily(notFamily(groupFamilies(matching, !isHeadingLike(role)), anchor?.row.family), drafted?.row.family) : matching), [smart, matching, role, anchor, drafted?.row.family]);
+  // Ghép theo độ đậm / bề ngang: nhiều face của một họ (kể cả họ neo) là chính kết quả, không gom lại.
+  const families = useMemo(() => (smart && pairStyle !== 'weight_width' ? notFamily(notFamily(groupFamilies(matching, !isHeadingLike(role)), anchor?.row.family), drafted?.row.family) : matching), [smart, pairStyle, matching, role, anchor, drafted?.row.family]);
   const cands = useMemo(() => (smart ? groupByTechnique(families, showAll ? families.length : SUGGEST_LIMIT) : families), [smart, families, showAll]);
   const hiddenN = all.length - passed.length;
   // Danh sách đổi do lọc: thẻ đang trỏ bằng bàn phím giữ theo khoá nếu còn.
@@ -398,15 +401,19 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')} data-tab={trayTab}>
           <VerticalTabs tab={trayTab} onTab={onTray} counts={{ added: pinnedKeys.size, smart: trayTab === 'smart' && !loading ? cands.length : undefined }} />
           <div className="fa-tray-main" role="tabpanel" aria-labelledby={`tray-tab-${trayTab}`}>
-          <h2>{t('pick.title', { role: roleName(role) })}</h2>
+          <h2 aria-label={t('pick.title', { role: roleName(role) })}>{roleName(role)}</h2>
+          <div className="fa-tray-src" data-testid="tray-src">
+            <SourceTabs source={source} onSource={chooseSource} disabled={disabledSources} counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }} />
+            {source === 'pair' && <MethodPicker api={api} value={pairStyle} onChange={setPairStyle} unavailable={unavailable} />}
+          </div>
           {source === 'pair' && !anchor && <p className="fa-desk-hint" data-testid="desk-noanchor">{t('desk.noAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {candError && <div role="alert" className="fa-desk-err">{t('pick.fail', { msg: candError })} <button type="button" data-testid="pick-retry" onClick={() => setRetry(n => n + 1)}>{t('pick.retry')}</button></div>}
           {loading && all.length === 0 && !candError && <div className="fa-pick-loading" data-testid="pick-loading" aria-busy="true" role="status"><span className="fa-pick-skel" /><span className="fa-pick-skel" /><span className="fa-pick-skel" /></div>}
           {!loading && !candError && all.length === 0 && (source !== 'pair' || anchor) && <p className="fa-desk-hint" data-testid="pick-empty">{t(`pick.empty.${source}` as 'pick.empty.pair')}</p>}
           {!loading && !candError && all.length > 0 && cands.length === 0 && <p className="fa-desk-hint" data-testid="pick-filtered">{t('pick.filtered', { n: hiddenN })}</p>}
           <div className="fa-tray-tools" data-testid="tray-tools">
-            <TrayFilter active={classes.length + (viOnly ? 1 : 0) + (source === 'pair' && pairStyle ? 1 : 0) + (technique ? 1 : 0)}>
-          <PickerBar source={source} onSource={chooseSource} pairStyle={pairStyle} onPairStyle={setPairStyle} disabled={disabledSources} counts={{ pin: pinnedKeys.size }} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
+            <TrayFilter active={classes.length + (viOnly ? 1 : 0) + (technique ? 1 : 0)}>
+          <PickerBar source={source} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
             shown={cands.length} hidden={hiddenN} profile={profile} profileGuess={profileGuess} showProfile={source === 'role' && !presetKey(role)}
             onProfile={p => setProfiles(m => ({ ...m, [role]: p }))} clearRecent={() => { void api.clearRecentViews().then(() => { setAll([]); setIdx(-1); useNoticeStore.getState().push({ kind: 'info', text: t('pick.recent.cleared') }); }, fail); }} />
           {techniques.length > 0 && (

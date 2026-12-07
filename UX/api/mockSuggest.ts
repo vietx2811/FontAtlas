@@ -5,7 +5,7 @@ import type { Api } from './index';
 import type { ComboSuggestionDto, FaceKeyDto, FaceRowDto, FitDto, RecentViewDto, WhyDto } from '../bindings';
 
 type SuggestApi = Pick<Api, 'deskSuggest' | 'suggestPartners' | 'suggestCombos' | 'roleFit' | 'recentViews' | 'recordView' | 'clearRecentViews'>;
-const PAIR_STYLES = ['contrast', 'superfamily', 'same_structure', 'same_era', 'display_vs_neutral', 'harmony'];
+const PAIR_STYLES = ['contrast', 'superfamily', 'same_structure', 'same_era', 'display_vs_neutral', 'harmony', 'weight_width', 'mono_companion'];
 const PROFILES = ['body', 'caption', 'heading', 'display', 'quote', 'label', 'numerals'];
 const PRESETS = ['display', 'heading', 'subheading', 'body', 'caption', 'accent', 'quote', 'label', 'numerals'];
 const kOf = (k: FaceKeyDto) => `${k.hashHex}:${k.faceIndex}`;
