@@ -31,10 +31,13 @@ function errText(e: unknown, name: string): string {
   return t('role.err.other', { msg: e instanceof Error ? e.message : String(e) });
 }
 
+/** Trên trang xem trước, mọi thứ ngoài chữ gom vào một nhãn nổi (hiện khi rê chuột, đang chọn hoặc đang focus). */
+const ZoneTag = ({ on, children }: { on: boolean; children: React.ReactNode }): React.JSX.Element => (on ? <div className="fa-zone-tag">{children}</div> : <>{children}</>);
+
 /** Cột vai của Pairing Desk (G3): chọn vai, + Role (tên tự do + gợi ý), đổi tên, đổi thứ tự, bỏ vai (có hoàn tác). */
-export function RoleList({ api, combo, roles, role, selected = true, pinned = [], onTogglePin, onSelect, onCombo, onRenamed, renderBody, emptyRoles, drafted }: {
+export function RoleList({ api, combo, roles, role, selected = true, pinned = [], onTogglePin, onSelect, onCombo, onRenamed, renderBody, tools, emptyRoles, drafted }: {
   api: Api; combo: ComboDto; /** Vai hiển thị theo thứ tự (gồm vai chỉ có ở giao diện khi Combo chưa lưu vai nào). */ roles: readonly ComboRoleDto[]; role: ComboRoleDto; /** false khi đang chọn Combo (không vai nào được tô chọn). */ selected?: boolean; /** Vai đã ghim giữ font khi gợi ý combo + bật/tắt ghim (chỉ vai đã có font mới ghim được). */ pinned?: readonly string[]; onTogglePin?(r: ComboRoleDto): void;
-  /** Có thì mỗi vai là một VÙNG trên trang xem trước (đầu vùng + nội dung), không phải một chip. */ renderBody?(r: ComboRoleDto): React.ReactNode; emptyRoles?: ReadonlySet<string>; /** Font nháp Smart Suggest của vai: đầu vùng phải gọi đúng tên font đang hiện trên trang. */ drafted?(r: ComboRoleDto): { faceId: number; family: string; subfamily: string | null } | undefined; onSelect(r: ComboRoleDto): void; onCombo(c: ComboDto, selectRole?: ComboRoleDto): void; onRenamed(from: ComboRoleDto, to: ComboRoleDto): void;
+  /** Có thì mỗi vai là một VÙNG trên trang xem trước (đầu vùng + nội dung), không phải một chip. */ renderBody?(r: ComboRoleDto): React.ReactNode; /** Công cụ thêm trên nhãn nổi của vùng (chỉ khi có `renderBody`). */ tools?(r: ComboRoleDto): React.ReactNode; emptyRoles?: ReadonlySet<string>; /** Font nháp Smart Suggest của vai: đầu vùng phải gọi đúng tên font đang hiện trên trang. */ drafted?(r: ComboRoleDto): { faceId: number; family: string; subfamily: string | null } | undefined; onSelect(r: ComboRoleDto): void; onCombo(c: ComboDto, selectRole?: ComboRoleDto): void; onRenamed(from: ComboRoleDto, to: ComboRoleDto): void;
 }): React.JSX.Element {
   const sample = useUiStore(st => st.sample);
   useNameClashes();
@@ -149,7 +152,9 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
         return (
           <li key={r} className="fa-desk-roleitem" data-reorder-index={i >= 0 ? i : undefined} data-insert={ins !== null && i >= 0 ? (ins === i ? 'before' : ins === stored.length && i === stored.length - 1 ? 'after' : undefined) : undefined} data-drop-role={r} data-drop-name={roleLabel(r)} data-testid={renderBody ? 'desk-prev-role' : undefined} data-role={r} data-selected={renderBody && selected && r === role ? 'true' : undefined} data-empty={renderBody && emptyRoles?.has(r) ? 'true' : undefined} data-menu={menuFor === r ? 'open' : undefined}
             onKeyDown={e => { if (menuFor === r && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMenuFor(null); e.currentTarget.querySelector<HTMLElement>('[data-testid=role-more]')?.focus(); } }} data-drop-here={drag?.fromRole === r ? 'true' : undefined}
-            data-drop-armed={drag ? 'true' : undefined} data-drop-over={drag?.over?.kind === 'role' && drag.over.role === r ? (drag.over.valid ? 'ok' : 'no') : undefined}>
+            data-drop-armed={drag ? 'true' : undefined} data-drop-over={drag?.over?.kind === 'role' && drag.over.role === r ? (drag.over.valid ? 'ok' : 'no') : undefined}
+            onClick={renderBody ? e => { if (!(e.target as HTMLElement).closest('button, input, .fa-zone-tag')) onSelect(r); } : undefined}>
+            <ZoneTag on={!!renderBody}>
             {renaming !== r && inStore(r) && <Tooltip label={t('role.grip')}><span className="fa-desk-rolegrip" data-testid="role-grip" aria-hidden onPointerDown={e => beginGrip(e, r)}>⠿</span></Tooltip>}
             {renaming === r
               ? <input className="fa-desk-roleinput" data-testid="role-rename" aria-label={t('role.rename', { role: roleLabel(r) })} autoFocus defaultValue={roleLabel(r)} maxLength={40}
@@ -185,6 +190,8 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
               </span>
               </>
             )}
+            {renderBody && tools?.(r)}
+            </ZoneTag>
             {renderBody?.(r)}
           </li>
         );

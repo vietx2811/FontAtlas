@@ -1,6 +1,6 @@
 /** Chuỗi Pairing Studio (2b). Tên vai là thuật ngữ EN; giải thích (gloss) theo locale. */
 export const DESK_I18N = {
-  'desk.title': 'Pairing Studio', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing', 'desk.newPairing': 'Pairing mới', 'desk.place': 'Đặt vào vai', 'desk.sampleEdit': 'Bấm đôi để sửa chữ mẫu (dùng chung mọi thẻ)',
+  'desk.title': 'Pairing Studio', 'desk.back': 'Thư viện', 'desk.backTip': 'Về Thư viện', 'desk.case': 'Pairing', 'desk.newPairing': 'Pairing mới', 'zone.font': 'Đổi font cho {role}', 'zone.size': 'Cỡ chữ của {role} (px)', 'zone.added': 'Đã thêm vào Pairing', 'desk.place': 'Đặt vào vai', 'desk.sampleEdit': 'Bấm đôi để sửa chữ mẫu (dùng chung mọi thẻ)',
   'desk.roles': 'Vai · font', 'desk.roleEmpty': 'Chưa có font', 'desk.missing': 'Font đã đổi hoặc bị xoá khỏi thư viện',
   'desk.picker': 'Cuộn chọn', 'desk.pickerHint': '↑↓ thử · Enter hoặc + đặt · Esc về Thư viện', 'desk.source.pair': 'Ghép',
  'desk.inUse': 'Đang dùng', 'desk.candAdd': 'Thêm vào vai {role}', 'desk.placed': 'Đã đặt {font} vào vai {role}',

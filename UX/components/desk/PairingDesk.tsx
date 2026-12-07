@@ -218,20 +218,30 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('desk.opFail', { msg: e instanceof Error ? e.message : String(e) }) }); }
   }, [api]);
   const placing = useRef(false);
-  const placeFace = useCallback(async (face: FaceKeyDto, row: FaceRowDto): Promise<boolean> => {
+  const placeIn = useCallback(async (r: ComboRoleDto, face: FaceKeyDto, label: string): Promise<boolean> => {
     if (!combo || placing.current) return false;
     placing.current = true;
     try {
       const before = await api.getCase(desk.caseId);
-      if (same(before.combos.find(c => c.id === combo.id)?.slots.find(x => x.role === role)?.key, face)) return true;
-      await api.setComboSlot(combo.id, role, face);
+      if (same(before.combos.find(c => c.id === combo.id)?.slots.find(x => x.role === r)?.key, face)) return true;
+      await api.setComboSlot(combo.id, r, face);
       const fresh = await api.getCase(desk.caseId);
       setData(fresh); setCmpRev(n => n + 1);
-      useNoticeStore.getState().push({ kind: 'info', key: 'desk-place', ttlMs: 8000, text: t('desk.placed', { font: nameOf(row), role: roleName(role) }), action: { label: t('role.undo'), run: () => void undoPlace(before, combo.id, role, face) } });
+      useNoticeStore.getState().push({ kind: 'info', key: 'desk-place', ttlMs: 8000, text: t('desk.placed', { font: label, role: roleName(r) }), action: { label: t('role.undo'), run: () => void undoPlace(before, combo.id, r, face) } });
       return true;
     } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('desk.opFail', { msg: e instanceof Error ? e.message : String(e) }) }); return false; }
     finally { placing.current = false; }
-  }, [api, combo, role, desk.caseId, undoPlace]);
+  }, [api, combo, desk.caseId, undoPlace]);
+  const placeFace = useCallback((face: FaceKeyDto, row: FaceRowDto) => placeIn(role, face, nameOf(row)), [placeIn, role]);
+  /** Cỡ chữ của một vai lưu cùng slot, nên mở lại Combo vẫn giữ. */
+  const setSize = async (r: ComboRoleDto, size: number) => {
+    const slot = combo?.slots.find(x => x.role === r);
+    if (!combo || !slot) return;
+    try {
+      const next = await api.setComboSlot(combo.id, r, slot.key, undefined, { ...(slot.style as object | null), size });
+      setData(d => (d ? { ...d, combos: d.combos.map(c => (c.id === next.id ? next : c)) } : d)); setCmpRev(n => n + 1);
+    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('desk.opFail', { msg: e instanceof Error ? e.message : String(e) }) }); }
+  };
   const place = useCallback(async () => { if (picked) await placeFace(picked.face, picked.row); }, [placeFace, picked]);
   useDeskDrop(api, combo ?? null, next => { setData(d => (d ? { ...d, combos: d.combos.map(c => (c.id === next.id ? next : c)) } : d)); setCmpRev(n => n + 1); });
 
@@ -430,7 +440,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         <section className="fa-desk-page" aria-label={t('desk.sampleLabel')}>
           <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
           <div className="fa-desk-sheet">
-            <RolePreview edits={edits} setEdits={setEdits} api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} draft={draftCtl.current?.slots}
+            <RolePreview added={data?.faces ?? []} onFont={(r, face, label) => void placeIn(r, face, label)} onSize={(r, n) => void setSize(r, n)} edits={edits} setEdits={setEdits} api={api} combo={combo} roles={shownRoles} role={role} selected={!draftCtl.draft} draft={draftCtl.current?.slots}
               headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} list={{ pinned: pinnedRoles, onTogglePin: togglePinRole, onCombo: (c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel }); }, onRenamed: (from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to }); } }} />
           </div>
           <SpecDock api={api} inUse={current && !current.missing ? current.row : null} open={dockOpen} onOpen={setDockOpen} />

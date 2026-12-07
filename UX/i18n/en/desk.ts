@@ -3,7 +3,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'desk.title': 'Pairing Studio',
   'desk.back': 'Library',
   'desk.backTip': 'Back to Library',
-  'desk.case': 'Pairing', 'desk.newPairing': 'New Pairing', 'desk.place': 'Place in role', 'desk.sampleEdit': 'Double-click to edit the sample text (shared by all cards)',
+  'desk.case': 'Pairing', 'desk.newPairing': 'New Pairing', 'zone.font': 'Change the {role} font', 'zone.size': '{role} size (px)', 'zone.added': 'Added to this Pairing', 'desk.place': 'Place in role', 'desk.sampleEdit': 'Double-click to edit the sample text (shared by all cards)',
   'desk.roles': 'Role · font',
   'desk.roleEmpty': 'No font yet',
   'desk.missing': 'The font changed or was removed from your library',
