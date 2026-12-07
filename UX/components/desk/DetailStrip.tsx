@@ -4,7 +4,7 @@ import { buildCompare, COMPARE_METRICS, type CompareFace, type CompareMetric } f
 import type { FaceDetailDto, FaceRowDto } from '../../bindings';
 import { t, getLocale, tn, formatNumber } from '../../i18n';
 import { deltaOf, deltaText } from '../compare/compareMath';
-import { numberText, unitText } from '../detail/tabs/measurements';
+import { MetricValue } from './MetricValue';
 import { NoteMark } from '../ui/noteMark';
 import { TermTip, termKey, termName } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
@@ -85,7 +85,7 @@ function Card({ title, row, face, tone, baseGlyphs }: { title: string; row: Face
 function Cell({ m, loading }: { m: CompareMetric | undefined; loading?: boolean }): React.JSX.Element {
   if (!m && loading) return <td className="sk" aria-hidden="true"><i /></td>;
   if (!m || m.value === null) return <td className="na">{t('compare.na')}</td>;
-  return <td><b>{numberText(m.value, m.unit)}</b><u>{unitText(m.unit)}</u>{m.quality === 'estimated' && <NoteMark inline kind="info" text={t('compare.est')} />}</td>;
+  return <td><MetricValue metric={m.key} value={m.value} unit={m.unit} />{m.quality === 'estimated' && <NoteMark inline kind="info" text={t('compare.est')} />}</td>;
 }
 
 /** Dải chi tiết dưới trang (06 §2.1): thẻ Đang dùng / Đang thử và bảng Số đo với Δ (mốc = font đang dùng). */

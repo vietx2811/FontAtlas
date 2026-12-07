@@ -25,3 +25,9 @@ export function plainAxisValue(axis: string): ((v: number) => string) | null {
   return null;
 }
 export const unitText = (unit: string | null): string => unit ? unitLabels()[unit] ?? unit : '';
+/** Cách in số đo ở Studio (ô trên trang, bảng Số đo, so sánh font): x-height và contrast cùng dạng với bộ lọc; `raw` = số em gốc cho tooltip. */
+export function studioMetric(key: string, v: number, unit: string | null): { value: string; unit: string; raw: string | null } {
+  const plain = key === 'x_height_em' ? plainAxisValue(key) : key === 'contrast' || key === 'contrast_h' ? plainAxisValue('contrast') : null;
+  if (!plain) return { value: numberText(v, unit), unit: unitText(unit), raw: null };
+  return { value: plain(v), unit: '', raw: key === 'x_height_em' ? `${numberText(v, 'em')} em` : null };
+}

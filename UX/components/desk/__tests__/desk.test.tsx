@@ -310,7 +310,7 @@ describe('PairingDesk', () => {
     expect(screen.queryByTestId('pick-clear')).toBeNull(); expect((screen.getByTestId('pick-vi') as HTMLInputElement).checked).toBe(false);
   });
 
-  it('thiếu tiếng Việt: Pairing bật "Đủ tiếng Việt" → nhãn Yếu có tooltip nêu lý do; tắt → chỉ dấu "!" + tooltip', async () => {
+  it('thiếu tiếng Việt: Pairing bật "Cần tiếng Việt" → nhãn Yếu có tooltip nêu lý do; tắt → chỉ dấu "!" + tooltip', async () => {
     const { api, desk } = await pickMount('body');
     const real = api.suggestPartners.bind(api);
     vi.spyOn(api, 'suggestPartners').mockImplementation(async (...a) => {
@@ -323,11 +323,11 @@ describe('PairingDesk', () => {
     expect(row().querySelector('[data-testid=cand-fit]')!.textContent).toBe('Yếu');
     expect(row().querySelector('[data-testid=cand-vi-note]')).toBeNull(); // weak + bật: tooltip trên nhãn là đủ
     expect(row().querySelector('[data-testid=cand-why]')!.textContent).not.toMatch(/tiếng Việt/); // lý do không lặp thành chữ
-    fireEvent.keyDown(desk, { key: 'v' }); await settle(); // tắt "Đủ tiếng Việt"
+    fireEvent.keyDown(desk, { key: 'v' }); await settle(); // tắt "Cần tiếng Việt"
     expect(row().querySelector('[data-testid=cand-vi-note]')!.getAttribute('aria-label')).toBe('Thiếu ký tự tiếng Việt');
   });
 
-  it('thiếu tiếng Việt ngoài nguồn Ghép: nhãn mức không vẽ nên dấu "!" vẫn hiện dù Đủ tiếng Việt bật và mức Yếu', async () => {
+  it('thiếu tiếng Việt ngoài nguồn Ghép: nhãn mức không vẽ nên dấu "!" vẫn hiện dù Cần tiếng Việt bật và mức Yếu', async () => {
     const { api, desk } = await pickMount('body');
     const real = api.deskSuggest.bind(api);
     vi.spyOn(api, 'deskSuggest').mockImplementation(async (...a) => {
@@ -342,7 +342,7 @@ describe('PairingDesk', () => {
     expect(rows[0].querySelector('[data-testid=cand-vi-note]')).not.toBeNull();
   });
 
-  it('đổi "Đủ tiếng Việt" gọi lại backend với projectVi mới (checkbox và phím V)', async () => {
+  it('đổi "Cần tiếng Việt" gọi lại backend với projectVi mới (checkbox và phím V)', async () => {
     const { api, desk } = await pickMount('body');
     const spy = vi.spyOn(api, 'deskSuggest');
     fireEvent.keyDown(desk, { key: '1' }); await settle(); fireEvent.keyDown(desk, { key: '2' }); await settle();
@@ -353,7 +353,7 @@ describe('PairingDesk', () => {
     expect(spy.mock.calls.at(-1)![0].projectVi).toBe(true);
   });
 
-  it('nguồn Đã ghim: font thiếu tiếng Việt mức Ổn khi Đủ tiếng Việt bật vẫn có dấu "!"', async () => {
+  it('nguồn Đã ghim: font thiếu tiếng Việt mức Ổn khi Cần tiếng Việt bật vẫn có dấu "!"', async () => {
     const { api, desk } = await pickMount('body');
     fireEvent.click(screen.getAllByTestId('desk-cand')[0].querySelector('[data-testid=desk-cand-pin]')!); await settle();
     const real = api.deskSuggest.bind(api);
