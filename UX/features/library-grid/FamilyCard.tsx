@@ -22,6 +22,13 @@ export const SCRUB_LOAD_MS = 60;
 export const STYLE_FADE_MS = 120;
 const fontStyleOf = (f: PreviewFont): React.CSSProperties => ({ fontFamily: `"${f.family}", var(--font-ui)`, fontWeight: f.weight ?? 400, fontStyle: f.italic ? 'italic' : 'normal' });
 const fontId = (f: PreviewFont) => `${f.family} ${f.weight ?? ''} ${f.italic}`;
+/** Họ biến thể: vị trí trục của một style, để CSS chạy từ style cũ sang mới. Thẻ chỉ biết weight/italic nên chỉ có `wght` và `slnt`. */
+export function variationOf(axes: readonly { tag: string; min: number; max: number }[], style: { weight: number | null; italic: boolean } | undefined): string | undefined {
+  const wght = axes.find(a => a.tag === 'wght');
+  if (!wght || !style || style.weight === null) return undefined;
+  const slnt = axes.find(a => a.tag === 'slnt');
+  return `"wght" ${Math.max(wght.min, Math.min(wght.max, style.weight))}${slnt ? `, "slnt" ${style.italic ? slnt.min : 0}` : ''}`;
+}
 
 type Props = {
   card: FamilyCardDto; preview: PreviewSource; sample?: string;
@@ -56,12 +63,14 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const error = failed?.key === keyId ? failed.why : null;
 
   const warm = useStylePreload(card, preview, keyId, scrub.index);
+  const variation = variationOf(card.axes, style);
   // Style vừa rời: giữ thêm một nhịp làm lớp mờ dần phía trên.
   const [ghost, setGhost] = useState<{ key: string; font: PreviewFont } | null>(null);
   const last = useRef<{ key: string; font: PreviewFont } | null>(null);
   useEffect(() => {
     const prev = last.current; last.current = loaded;
-    if (!loaded || !prev || prev.key !== loaded.key || fontId(prev.font) === fontId(loaded.font)) { setGhost(null); return; }
+    // Cùng một file biến thể thì trục tự chạy (CSS), không cần lớp mờ.
+    if (!loaded || !prev || prev.key !== loaded.key || fontId(prev.font) === fontId(loaded.font) || (card.axes.some(a => a.tag === 'wght') && prev.font.family === loaded.font.family)) { setGhost(null); return; }
     setGhost(prev);
     const id = setTimeout(() => setGhost(null), STYLE_FADE_MS);
     return () => clearTimeout(id);
@@ -156,7 +165,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         style={{ ...(fontSize ? { fontSize } : {}), ...(font ? fontStyleOf(font) : {}) }}>
         {error
           ? <span className="fa-fam-err" data-testid="family-error">{t(error === 'offline' ? 'fam.offline' : 'fam.noPreview')}</span>
-          : <span key={font ? fontId(font) : ''} className="fa-fam-sample" data-fade={ghost?.key === keyId || undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
+          : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
         {!error && ghost?.key === keyId && <span className="fa-fam-ghost" data-testid="family-ghost" aria-hidden="true" data-text={sample || t('fam.sample')} style={fontStyleOf(ghost.font)} />}
       </div>
       {!single && (
