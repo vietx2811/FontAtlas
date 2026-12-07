@@ -15,7 +15,9 @@ describe('số đo ở Studio', () => {
     expect(studioMetric('x_height_em', 0.535, 'em').raw).toMatch(/^0[.,]535 em$/);
     expect(studioMetric('contrast', 3.5, 'ratio').value).toMatch(/^1:3[.,]5$/);
     expect(studioMetric('contrast_h', 2, 'ratio').value).toMatch(/^1:2([.,]0)?$/);
-    expect(studioMetric('cap_height_em', 0.7, 'em')).toMatchObject({ unit: 'em', raw: null });
+    expect(studioMetric('cap_height_em', 0.7, 'em')).toMatchObject({ value: '70%', unit: '' });
+    expect(studioMetric('cap_height_em', 0.7, 'em').raw).toMatch(/^0[.,]7(00)? em$/);
+    expect(studioMetric('aperture', 6.8, 'deg')).toMatchObject({ unit: '°', raw: null });
   });
 
   it('ô số đo trên trang: 54% và 1:3,5; tooltip x-height có số em gốc', () => {

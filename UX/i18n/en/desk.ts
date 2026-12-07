@@ -87,6 +87,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'fc.cloudOnly': 'The font isn’t downloaded: no sample text yet.',
   'desk.opFail': 'Couldn’t do that: {msg}',
   'desk.compareNeed': 'Comparing needs two different fonts: place or try a font other than the one in use',
+  'strip.noFont': 'No font placed',
   'strip.deltaTip': 'How the font being tried differs from the font in use (the baseline). + is larger, − is smaller.',
   'combo.pickList': 'Go to Combo',
   'combo.label': 'Combo',
