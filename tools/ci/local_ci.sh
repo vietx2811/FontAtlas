@@ -323,10 +323,19 @@ doc_crates() {
 # macOS (XProtect/syspolicyd) xét mỗi binary MỚI BUILD ở lần chạy đầu: 4–15 s/binary, tải cao 60–100 s; ~190 binary test làm
 # cargo test chậm gấp nhiều lần dù bản thân test chỉ vài phút. Chạy `--list` (không chạy test nào) cho các binary song song trước,
 # để việc xét diễn ra chồng nhau (đo: 4,1 → 1,7 s/binary); cargo test sau đó khởi động ngay. Chỉ làm nóng: lỗi ở đây không làm đỏ lượt.
+# Binary treo quá FONTATLAS_PREWARM_TIMEOUT giây (mặc định 120) bị giết (SIGALRM), ghi cảnh báo, bỏ qua. macOS không có `timeout` nên dùng perl alarm.
+warm_bins() {   # stdin: mỗi dòng một đường dẫn binary
+  tr '\n' '\0' | xargs -0 -n 1 -P "${FONTATLAS_PREWARM_JOBS:-8}" sh -c '
+    perl -e "alarm shift; exec @ARGV; exit 127" "$1" "$2" --list >/dev/null 2>&1
+    [ $? -ne 142 ] || echo "prewarm: CẢNH BÁO — $(basename "$2") quá $1 s, bỏ qua làm nóng binary này"
+  ' prewarm "${FONTATLAS_PREWARM_TIMEOUT:-120}"
+}
 prewarm_test_bins() {
   [ "$(uname)" = Darwin ] || return 0
   local t0=$SECONDS t1 list
-  list="$(env UPDATE_BINDINGS=1 cargo test --workspace --locked --lib --bins --tests --no-run --message-format=json 2>/dev/null \
+  echo "prewarm: build các binary test (tiến độ cargo bên dưới)…"
+  # stderr của cargo (tiến độ, lỗi) đi thẳng vào log bước; stdout là JSON để lấy đường dẫn binary.
+  list="$(env UPDATE_BINDINGS=1 cargo test --workspace --locked --lib --bins --tests --no-run --message-format=json-render-diagnostics \
     | python3 -c 'import json,sys
 for l in sys.stdin:
     try: m=json.loads(l)
@@ -334,8 +343,9 @@ for l in sys.stdin:
     if m.get("reason")=="compiler-artifact" and m.get("executable") and m.get("profile",{}).get("test"): print(m["executable"])')" || return 0
   [ -n "$list" ] || return 0
   t1=$SECONDS
-  printf '%s\n' "$list" | tr '\n' '\0' | xargs -0 -n 1 -P "${FONTATLAS_PREWARM_JOBS:-8}" sh -c '"$0" --list >/dev/null 2>&1 || true'
-  echo "prewarm: $(printf '%s\n' "$list" | wc -l | tr -d ' ') binary test — build $((t1 - t0)) s, làm nóng $((SECONDS - t1)) s"
+  echo "prewarm: build xong sau $((t1 - t0)) s; làm nóng $(printf '%s\n' "$list" | wc -l | tr -d ' ') binary…"
+  printf '%s\n' "$list" | warm_bins
+  echo "prewarm: làm nóng xong sau $((SECONDS - t1)) s"
 }
 rust_tests() {
   prewarm_test_bins || true
