@@ -49,11 +49,11 @@ export async function downloadSourceToMac(
       const cur = store.getState().runs[src.id];
       store.getState().set(src.id, { done: p.done, total: p.total, failed: p.failed, cancelling: cur?.cancelling ?? false });
     });
-    notices.getState().push({ ...cloudDownloadNotice(rep, src.name), ...(rep.stopped ? { action: { label: t('cdl.retry'), run: () => void downloadSourceToMac(api, src, store, notices, scan) } } : {}) });
+    notices.getState().push({ key: `cdl:${src.id}`, ...cloudDownloadNotice(rep, src.name), ...(rep.stopped ? { action: { label: t('cdl.retry'), run: () => void downloadSourceToMac(api, src, store, notices, scan) } } : {}) });
     return rep;
   } catch (e) {
     const msg = e instanceof CmdError ? e.message : (e as Error)?.message ?? String(e);
-    notices.getState().push({ kind: 'error', text: t('cdl.error', { name: src.name, msg }) });
+    notices.getState().push({ key: `cdl:${src.id}`, kind: 'error', text: t('cdl.error', { name: src.name, msg }) });
     return null;
   } finally {
     store.getState().set(src.id, null);

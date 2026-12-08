@@ -79,7 +79,7 @@ export const FACES_I18N = {
   'grid.loadFail': 'Lỗi tải thư viện: {msg}',
   'grid.noMatch': 'Không có font nào khớp',
   'grid.searching': 'Đang tìm',
-  'notice.dismiss': 'Đóng thông báo',
+  'notice.dismiss': 'Đóng thông báo', 'notice.region': 'Thông báo',
   'dnd.dropTo': 'Thả để thêm vào «{name}»', 'dnd.here': 'Đang xem «{name}»: font đã ở đây',
   'dnd.undo': 'Hoàn tác', 'dnd.allThere': 'Đã có sẵn trong «{name}»: không thêm gì',
   'dnd.addedSome': 'Đã thêm {what} vào «{name}» ({k} font đã có sẵn)', 'dnd.addFail': 'Không thêm được vào «{name}»: {msg}',

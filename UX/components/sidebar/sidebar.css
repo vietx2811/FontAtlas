@@ -63,7 +63,14 @@
 .fa-modal-actions button { height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; background: var(--surface-2); }
 .fa-modal-actions button.primary { background: var(--accent-ink); color: var(--sheet); }
 
-.fa-notices { position: fixed; z-index: 90; top: 54px; right: 16px; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); }
+/* Sonner định vị và xếp chồng; thẻ là của mình. Thẻ nằm sau chỉ ló mép, không lộ chữ. */
+ol.fa-notices { z-index: 90; font-family: inherit; }
+/* Toast tự dựng không được Sonner đặt bề rộng: đặt ở đây để các thẻ chồng khít nhau. */
+.fa-notices [data-sonner-toast] { width: var(--width); }
+.fa-notices .fa-toast { width: 100%; box-sizing: border-box; }
+.fa-notices [data-sonner-toast][data-expanded="false"][data-front="false"] .fa-toast { height: 100%; overflow: hidden; }
+.fa-notices [data-sonner-toast][data-expanded="false"][data-front="false"] .fa-toast > * { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { ol.fa-notices [data-sonner-toast] { transition: none; animation: none; } }
 .fa-toast { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--float); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,.18); font-size: 13px; line-height: 1.45; color: var(--fg); }
 .fa-toast.error { border-color: var(--warn); }
 /* Chỉ phần chữ được giãn; dấu "!" là span, phải luôn tròn. */

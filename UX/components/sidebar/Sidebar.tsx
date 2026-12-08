@@ -210,7 +210,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     const path = choosing; setChoosing(null);
     if (!path) return;
     if (choice === 'watch') { void addPath(path); return; }
-    void api.libraryCopyFolder(path).then(() => useNoticeStore.getState().push({ kind: 'info', text: t('lib.drop.copying', { name: String(path.split(/[\\/]/).filter(Boolean).pop()) }) }), e => useNoticeStore.getState().push({ kind: 'error', text: libErr(e) }));
+    void api.libraryCopyFolder(path).then(() => useNoticeStore.getState().push({ kind: 'info', key: `libcopy:${path}`, text: t('lib.drop.copying', { name: String(path.split(/[\\/]/).filter(Boolean).pop()) }) }), e => useNoticeStore.getState().push({ kind: 'error', key: `libcopy:${path}`, text: libErr(e) }));
   };
   /** Thả file font rời: chép vào Library (bản gốc giữ nguyên); file trùng hash đã có thì chỉ báo. */
   const importFiles = (paths: string[]) => {
