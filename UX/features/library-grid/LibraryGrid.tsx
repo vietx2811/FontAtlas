@@ -276,8 +276,45 @@ export function LibraryGrid({
     requestAnimationFrame(focus);
   }, [groups, headRows, listRef]);
 
+  /** Mũi tên chuyển vùng chọn giữa các thẻ (⇧ mở rộng từ mốc); thẻ ngoài khung được cuộn tới rồi mới focus. */
+  const onArrow = (e: React.KeyboardEvent) => {
+    const el = e.target as HTMLElement;
+    if (!onPick || !paged || !/^Arrow/.test(e.key) || e.altKey || e.metaKey || e.ctrlKey || el.getAttribute('role') !== 'gridcell' || !el.dataset.index) return;
+    const from = Number(el.dataset.index);
+    const side = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    if (side && layout === 'list') return;
+    e.preventDefault();
+    const down = e.key === 'ArrowDown' ? 1 : -1;
+    let to = from + (side || down * cols);
+    if (glayout && groups) {
+      // Nhóm theo Family: hàng thẻ kế tiếp (bỏ tiêu đề và nhóm thu gọn), giữ cột.
+      const cardRows = glayout.flatMap(r => (r.kind === 'cards' ? [r] : []));
+      const at = cardRows.findIndex(r => from >= r.first && from < r.first + r.n);
+      if (at < 0) return;
+      const col = from - cardRows[at].first;
+      if (side) {
+        const inRow = col + side >= 0 && col + side < cardRows[at].n;
+        const next = cardRows[at + side];
+        to = inRow ? from + side : next ? (side > 0 ? next.first : next.first + next.n - 1) : -1;
+      } else {
+        const next = cardRows[at + down];
+        to = next ? next.first + Math.min(col, next.n - 1) : -1;
+      }
+    }
+    if (to < 0 || to >= total) return;
+    listRef.current?.scrollToRow({ index: glayout && groups ? rowOfFace(glayout, groups, to) : Math.floor(to / cols), align: 'smart' });
+    let tries = 0;
+    const go = () => {
+      const row = paged.rowAt(to);
+      const cell = box.current?.querySelector<HTMLElement>(`[role="gridcell"][data-index="${to}"]`);
+      if (row && cell) { onPick(row, to, { meta: false, shift: e.shiftKey }); cell.focus({ preventScroll: true }); }
+      else if (tries++ < 30) requestAnimationFrame(go);
+    };
+    go();
+  };
+
   return (
-    <div ref={box} role="grid" data-layout={layout} data-grouped={glayout ? 'true' : undefined} data-pending={late || undefined} aria-busy={late || undefined} aria-rowcount={rowCount} aria-colcount={cols} style={{ width: width ?? '100%', height: height ?? '100%' }}>
+    <div ref={box} onKeyDown={onArrow} role="grid" data-layout={layout} data-grouped={glayout ? 'true' : undefined} data-pending={late || undefined} aria-busy={late || undefined} aria-rowcount={rowCount} aria-colcount={cols} style={{ width: width ?? '100%', height: height ?? '100%' }}>
       <PendingBar on={late} />
       {previewError && (
         <div role="alert">

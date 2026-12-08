@@ -190,7 +190,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
     return (
       <div
         role="gridcell" tabIndex={0} aria-selected={selected} className="fa-fam fa-note-host" data-layout="grid" data-density={density}
-        data-face-id={row.faceId} data-state={shownState} data-shown-url={shownUrl} style={{ height: boxHeight }}
+        data-index={index} data-face-id={row.faceId} data-state={shownState} data-shown-url={shownUrl} style={{ height: boxHeight }}
         onClick={pick}
         onPointerDown={e => beginFaceDrag(e, row)} onDragStart={e => e.preventDefault()}
         onContextMenu={onContextMenu ? e => { e.preventDefault(); onContextMenu(row, index, { x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); } : undefined}
@@ -263,7 +263,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
   return (
     <div
       role="gridcell" tabIndex={0} aria-selected={selected} className="fa-cell" data-layout={layout}
-      data-face-id={row.faceId} data-state={shownState} data-shown-url={shownUrl} style={{ height: boxHeight }}
+      data-index={index} data-face-id={row.faceId} data-state={shownState} data-shown-url={shownUrl} style={{ height: boxHeight }}
       onClick={pick}
       onPointerDown={e => beginFaceDrag(e, row)} onDragStart={e => e.preventDefault()}
       onContextMenu={onContextMenu ? e => { e.preventDefault(); onContextMenu(row, index, { x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); } : undefined}

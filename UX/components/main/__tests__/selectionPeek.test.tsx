@@ -62,3 +62,23 @@ describe('Side Peek theo vùng chọn', () => {
     expect(within(peek()).getByTestId('peek-count').textContent).toBe('2 face');
   });
 });
+
+describe('Lưới face: mũi tên di chuyển vùng chọn', () => {
+  beforeEach(() => { useUiStore.setState(initial, true); useFamilySelection.getState().clear(); useSelectionStore.getState().clear(); });
+
+  it('→ chuyển chọn, ⇧→ mở rộng, danh sách dùng ↓', async () => {
+    await mount(createMockApi(), false);
+    const cell = (i: number) => document.querySelector<HTMLElement>(`[role="gridcell"][data-index="${i}"]`)!;
+    const picked = () => [0, 1, 2].map(i => cell(i).getAttribute('aria-selected') === 'true');
+    fireEvent.click(cell(0)); await settle();
+    fireEvent.keyDown(cell(0), { key: 'ArrowRight' }); await settle();
+    expect(picked()).toEqual([false, true, false]);
+    expect(document.activeElement).toBe(cell(1));
+    fireEvent.keyDown(cell(1), { key: 'ArrowRight', shiftKey: true }); await settle();
+    expect(picked()).toEqual([false, true, true]);
+    act(() => useUiStore.getState().setLayout('list')); await settle();
+    fireEvent.click(cell(0)); await settle();
+    fireEvent.keyDown(cell(0), { key: 'ArrowDown' }); await settle();
+    expect(picked()).toEqual([false, true, false]);
+  });
+});
