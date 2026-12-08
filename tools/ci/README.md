@@ -46,3 +46,7 @@ export FONTATLAS_QA_TMP="${FONTATLAS_QA_TMP:-/duong/dan/o-du-lieu/qa-tmp}"
 ## Test của chính công cụ
 
 `bash tools/ci/test_<tên>.sh`: `pre_push`, `light`, `ref_resolve`, `online_sources_mock`, `gf_catalog_check`, `gf_prepare`, `gf_publish`, `trash_guard`, `gf_workflow_e2e` (cần bin: `GF_CATALOG_BIN=<gf-catalog> bash tools/ci/test_gf_workflow_e2e.sh`; chạy các bước của gf-catalog.yml với bin thật), `cache`, `queue`, `qa_guard`, `qa_prep`, `qa_preflight`, `patch_names`, `check_images`.
+
+## Màn hình khi chạy native QA
+
+Cửa sổ QA là 1400×920 và được viết cho màn hình @2x. Nếu cửa sổ thấp hơn 900 điểm hoặc màn hình @1x, kết quả có dòng `ENV: màn hình nhỏ …` (chỉ cảnh báo; `FONTATLAS_QA_STRICT_ENV=1` thì tính là đỏ). Bước đỏ kèm dòng này: trả độ phân giải thường rồi chạy lại trước khi điều tra mã. Thử: `bash tools/ci/test_qa_report.sh`.

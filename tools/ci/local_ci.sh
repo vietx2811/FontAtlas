@@ -433,6 +433,7 @@ else
     # caffeinate: màn hình ngủ thì WebKit treo trang và QA chạy hết giờ.
     echo "tải máy: $(loadavg)"
     step native-qa . caffeinate -dimsu bash UX/src-tauri/tests/qa/run.sh
+    grep '^ENV:' "$OUT/native-qa.log" || true   # cảnh báo môi trường hiện cả khi QA xanh
   else
     skip native-qa "build debug đỏ"
   fi

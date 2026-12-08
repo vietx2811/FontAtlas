@@ -108,14 +108,4 @@ done
 for t in "$QA"/data/snap-*.tiff; do [ -f "$t" ] && sips -s format png "$t" --out "${t%.tiff}.png" >/dev/null && rm "$t"; done
 echo "ảnh: $QA/data/snap-*.png"
 for th in light dark; do b64="$(q "select value from settings where key like 'ui.qapng.$th.%' order by key" | tr -d '\n')"; [ -n "$b64" ] && printf '%s' "$b64" | base64 -D > "$QA/data/png-$th.png" && echo "ảnh PNG xuất ($th): $QA/data/png-$th.png"; done
-q "select value from settings where key like 'ui.qa.%' order by key" | python3 -c '
-import sys, json
-fail = 0
-seen = set()
-for line in sys.stdin:
-    d = json.loads(line); fail += not d["ok"]
-    print("OK  " if d["ok"] else "FAIL", "%4ss" % d.get("t", "?"), d["step"], "" if d["ok"] else json.dumps(d.get("detail"), ensure_ascii=False)[:600])
-    seen.add(d["step"])
-if "done" not in seen:
-    print("FAIL    ?s done (script không chạy tới bước cuối — QA dừng sớm, app treo hoặc hết 15 phút)"); fail += 1
-sys.exit(1 if fail else 0)'
+q "select value from settings where key like 'ui.qa.%' order by key" | python3 -I "$HERE/report.py"
