@@ -38,4 +38,4 @@ Trên dev trước khi đóng băng: `q_tail` 93/93, `r_leg` 68/77, `y_tail` 84/
 
 - Mono chưa được đo: giá trị chỉ xuất hiện ở mono phải coi là Beta.
 - Làm lại `r_leg`, `y_tail` cần tập kín MỚI; tập này đã dùng, không được chỉnh theo nó. Họ serif OFL chưa dùng trong bản clone Google Fonts gần cạn, muốn thêm phải cập nhật bản clone (chủ dự án quyết).
-- Cần kiểm riêng vì sao Sitara Regular không đọc được Q, R, y.
+- Sitara Regular (đã kiểm 2026-12-09): không phải lỗi engine. File trong clone không có A–Z, a–z trong cmap và không có glyph tên chữ cái, dù `METADATA.pb` ghi subset `latin`. Quét 3.894 file ttf/otf của clone, đối chiếu với bộ đọc cmap độc lập: engine báo `no_glyph` cho Q/R/y ở 86 file (44 họ); 85 file thiếu chữ thật trong cmap (phần lớn là font cho hệ chữ khác hoặc emoji), file còn lại là Adobe Blank (font trắng theo thiết kế). Họ ghi `latin` mà thiếu chữ: Sitara, Ponnala, Libre Barcode EAN13 Text.
