@@ -46,5 +46,13 @@ name = "rolefit_pop"
 path = "src/bin/rolefit_pop.rs"
 
 [[bin]]
+name = "similar_blind"
+path = "src/bin/similar_blind.rs"
+
+[[bin]]
+name = "similar_auto"
+path = "src/bin/similar_auto.rs"
+
+[[bin]]
 name = "traits_gold"
 path = "src/bin/traits_gold.rs"

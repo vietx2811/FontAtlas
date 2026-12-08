@@ -376,3 +376,91 @@ pub fn markdown(sim: &SimilarReport, pairs: &[(String, LabelSource, PairCounts)]
     }
     s
 }
+
+/// Cách xếp Similar theo họ để so A/B (PLAN2).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FamilyRanker {
+    /// `Index::similar_families` hiện tại (so đúng face đang chọn).
+    Current,
+    /// `Index::similar_families_tiered` (đại diện Regular, 3 tầng).
+    Tiered(fontatlas_index::SimilarMode),
+}
+
+/// similar_sets ở mức HỌ, vì Similar trong app bỏ họ của font gốc: chỉ tính `must_include` /
+/// `must_not` thuộc họ khác; nhóm không còn `must_include` khác họ → NoData (không áp dụng).
+/// Đạt = mọi họ cần có nằm trong top-k họ; vi phạm = có họ `must_not` trong top-k họ.
+pub fn similar_family_report(
+    ix: &Index,
+    c: &Corpus,
+    sets: &[SimilarSet],
+    ranker: FamilyRanker,
+) -> SimilarReport {
+    let fam_of = |f: &(String, String)| -> Option<String> {
+        let p = if f.1 == "*" {
+            c.family(&f.0).into_iter().next()
+        } else {
+            c.resolve(&f.0, &f.1)
+        }?;
+        Some(p.family.to_lowercase())
+    };
+    let rows = sets
+        .par_iter()
+        .map(|s| {
+            let out = (|| {
+                let q = c.resolve(&s.query.0, &s.query.1)?;
+                let own = q.family.to_lowercase();
+                let must: Vec<String> = s
+                    .must_include
+                    .iter()
+                    .map(fam_of)
+                    .collect::<Option<Vec<_>>>()?
+                    .into_iter()
+                    .filter(|f| *f != own)
+                    .collect();
+                if must.is_empty() {
+                    return None;
+                }
+                let must_not: Vec<String> = s
+                    .must_not
+                    .iter()
+                    .filter_map(fam_of)
+                    .filter(|f| *f != own)
+                    .collect();
+                let groups = match ranker {
+                    FamilyRanker::Current => {
+                        let o = fontatlas_index::SimilarOptions {
+                            weights: GroupWeights::default(),
+                            embed_weight: None,
+                            k: s.k,
+                        };
+                        ix.similar_families(&q.key, &o, &|_| true, 0, s.k).ok()?
+                    }
+                    FamilyRanker::Tiered(m) => {
+                        ix.similar_families_tiered(&q.key, m, &|_| true, 0, s.k).ok()?
+                    }
+                };
+                let top: Vec<String> = groups.iter().map(|g| g.family.to_lowercase()).collect();
+                if must_not.iter().any(|f| top.contains(f)) {
+                    return Some(Outcome::MustNotViolated);
+                }
+                Some(if must.iter().all(|f| top.contains(f)) {
+                    Outcome::Hit
+                } else {
+                    Outcome::Miss
+                })
+            })();
+            (s.id.clone(), out.unwrap_or(Outcome::NoData))
+        })
+        .collect();
+    SimilarReport {
+        rows,
+        informed: sets
+            .iter()
+            .filter(|s| !s.informed_by.is_empty())
+            .map(|s| s.id.clone())
+            .collect(),
+        same_family_r1: 0.0,
+        same_family_r5: 0.0,
+        queries: 0,
+    }
+}
