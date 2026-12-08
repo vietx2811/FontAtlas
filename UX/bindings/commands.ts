@@ -130,6 +130,7 @@ import type { PeekOpenResultDto } from './PeekOpenResultDto';
 import type { PreviewCacheInfoDto } from './PreviewCacheInfoDto';
 import type { PreviewInfoDto } from './PreviewInfoDto';
 import type { PreviewItemDto } from './PreviewItemDto';
+import type { PreviewPriorityDto } from './PreviewPriorityDto';
 import type { ProblemDto } from './ProblemDto';
 import type { ProgressDto } from './ProgressDto';
 import type { RebuildLibraryReportDto } from './RebuildLibraryReportDto';
@@ -407,7 +408,8 @@ export interface TauriCommandMap {
   clear_ai_log: { args: Record<string, never>; result: null };
   list_ai_share_log: { args: { limit: number }; result: AiShareEntryDto[] };
   undo_ai_activation: { args: { logId: number }; result: AiLogEntryDto };
-  preview_family_style: { args: { key: FamilyKeyDto; styleIndex: number }; result: FamilyStylePreviewDto };
+  preview_family_style: { args: { key: FamilyKeyDto; styleIndex: number; ticket: string | null; priority: PreviewPriorityDto | null }; result: FamilyStylePreviewDto };
+  gf_preview_cancel: { args: { tickets: string[] }; result: number };
   gf_catalog_search: { args: { query: GfSearchDto }; result: GfSearchPageDto };
   gf_family_detail: { args: { family: string }; result: GfDetailDto };
   gf_preview_fetch: { args: { families: string[] }; result: GfPreviewDto[] };
