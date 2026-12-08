@@ -14,6 +14,8 @@
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
   // Ngôn ngữ giao diện cố định cho cả lượt QA (mặc định vi; QA_LANG=en cho lượt chụp ảnh tiếng Anh). Không phụ thuộc ngôn ngữ của máy.
   await wait(() => window.__faLocale, 20000); window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__' || document.querySelector('[data-testid=splash], .fa-onb, .fa-lib'), 8000);
+  // Kích thước cửa sổ thật: report.py cảnh báo "ENV: màn hình nhỏ" khi máy không đủ chỗ cho cửa sổ 1400×920 @2x.
+  await log('env-screen', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
   // Bộ lọc: bốn nút nhóm dưới Top Bar (data-group) mở popover nhóm (data-testid=group-popover), mỗi mục là một [data-section];
   // không còn hàng chip: nhóm đang lọc có data-set=true, mục đang lọc gỡ ở dòng [data-chip-remove] đầu popover. `pop()` = mục vừa mở.
   let section = null;
