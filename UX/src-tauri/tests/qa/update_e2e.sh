@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # QA cập nhật đầu-cuối trên app native thật: CHỈ bản DEBUG (identifier .dev), dữ liệu tạm, feed cục bộ 127.0.0.1, khoá ký THỬ sinh trong thư mục tạm.
 #   bash UX/src-tauri/tests/qa/update_e2e.sh
-# Đi hai ca: (1) gói ký bằng khoá khác phải bị từ chối, app giữ nguyên; (2) thấy bản mới → tải → kiểm chữ ký → cài → mở lại đúng bản mới.
+# Ba ca: (1) badsig: gói ký bằng khoá khác phải bị từ chối, app giữ nguyên; (2) busy: đang nhập tệp thì chặn cài, không sao lưu, không đổi app;
+# (3) good: thấy bản mới → tải → kiểm chữ ký → sao lưu → cài → mở lại đúng bản mới (cả hai bản ký ad-hoc với dấu băm khác nhau).
+# App "đã cài" nằm trong thư mục mktemp riêng ở ~/Applications (không đụng /Applications, không đổi quyền TCC); ghi lại nếu có yêu cầu App Management.
 # Không dùng khoá thật, không build/chạy bản release, không ra mạng ngoài. CARGO_TARGET_DIR tuỳ chọn.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -14,12 +16,14 @@ if [ -f "$HOME/.fontatlas-ci/env" ]; then . "$HOME/.fontatlas-ci/env"; fi
 QA="$(mktemp -d "${FONTATLAS_QA_TMP:-${TMPDIR:-/tmp}}/upd.XXXXXX")"
 QA="$(cd "$QA" && pwd -P)"
 TARGET="${CARGO_TARGET_DIR:-$UX/src-tauri/target}"
+mkdir -p "$HOME/Applications"
+APPS="$(mktemp -d "$HOME/Applications/QA-FontAtlas-XXXXXX")"; APPS="$(cd "$APPS" && pwd -P)"
 BUILT="$TARGET/debug/bundle/macos/Font Atlas.app"
 SERVER=""
 # Chỉ dừng tiến trình có file chạy nằm trong thư mục tạm của chính lượt này (app mở lại mang PID khác).
-stop_apps() { local p; for p in $(pgrep -f "^$QA/Apps/" || true); do kill "$p" 2>/dev/null || true; done; }
+stop_apps() { local p; for p in $(pgrep -f "^$APPS/" || true); do kill "$p" 2>/dev/null || true; done; }
 LOCK="${FONTATLAS_QA_LOCK:-/tmp/fontatlas-native-qa.lock}"
-finish() { stop_apps; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -f "$QA"/key-*; [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"; true; }
+finish() { stop_apps; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -f "$QA"/key-*; rm -rf "$APPS"; [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"; true; }
 trap finish EXIT
 
 build() { # <phiên bản> <nơi chép>
@@ -57,13 +61,19 @@ check() { if eval "$2"; then printf 'OK    %s\n' "$1"; else printf 'FAIL  %s\n' 
 version_of() { /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist"; }
 leftovers() { find "$1" -maxdepth 1 -name '.fontatlas-update-*' | wc -l | tr -d ' '; }
 
-scenario() { # <good|badsig>
-  local m="$1" dir="$QA/Apps/$1" data="$QA/data-$1" app before
+cdhash() { codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
+backups() { find "$1" -path '*Backups/*/kind' -type f -exec cat {} + 2>/dev/null; }
+# Nhiều bản sao (APFS clone, không tốn chỗ) để lượt nhập còn đang chạy lúc thử cài.
+mkdir -p "$QA/many"; for i in $(seq 1 ${FONTATLAS_QA_BUSY_FILES:-4000}); do cp -c "$UX/src-tauri/crates/fontatlas-core/tests/fixtures/bebas_neue.ttf" "$QA/many/f$i.ttf"; done
+
+scenario() { # <good|badsig|busy>
+  local m="$1" dir="$APPS/$1" data="$QA/data-$1" app oldhash t0
   mkdir -p "$dir" "$data"; app="$dir/Font Atlas.app"; ditto "$QA/old/Font Atlas.app" "$app"
-  before="$(shasum "$app/Contents/MacOS/app" | cut -c1-40)"
-  sed -e "s/__MODE__/$m/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
+  codesign --force --deep --sign - --preserve-metadata=entitlements "$app" 2>/dev/null; oldhash="$(cdhash "$app")"; t0="$(date '+%Y-%m-%d %H:%M:%S')"
+  sed -e "s/__MODE__/$m/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s#__MANY__#$QA/many#g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
   echo "== ca $m"
-  FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="http://127.0.0.1:$PORT/$m/latest.json" \
+  local url_dir="$m"; [ "$m" != busy ] || url_dir=good
+  FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="http://127.0.0.1:$PORT/$url_dir/latest.json" \
     FONTATLAS_UPDATE_PUBKEY="$PUB" "$app/Contents/MacOS/app" > "$QA/app-$m.log" 2>&1 &
   for i in $(seq 1 150); do
     sleep 2
@@ -75,16 +85,22 @@ scenario() { # <good|badsig>
     check "bundle mới còn niêm phong hợp lệ" 'codesign --verify --deep --strict "$app" 2>/dev/null'
     for i in $(seq 1 30); do [ "$(leftovers "$dir")" = 0 ] && break; sleep 1; done
     check "bản cũ được dọn sau khi bản mới mở được" '[ "$(leftovers "$dir")" = 0 ]'
-    check "có gói sao lưu trước cập nhật trong Backups/" '[ -n "$(find "$data" -path "*Backups/*" -type f | head -1)" ]'
+    check "có gói sao lưu loại \"update\" trong Backups/" 'backups "$data" | grep -q update'
+    check "bản mới ký ad-hoc khác bản cũ, vẫn cài và mở được" '[ -n "$oldhash" ] && [ "$(cdhash "$app")" != "$oldhash" ] && codesign -dv "$app" 2>&1 | grep -q "Signature=adhoc"'
     check "gói đã được tải từ feed cục bộ" 'grep -q "GET /good/FontAtlas_${NEW}_aarch64.app.tar.gz" "$QA/http.log"'
+    echo "INFO  App Management: $(log show --start "$t0" --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -c 'SystemPolicyAppBundles') dòng log TCC nhắc kTCCServiceSystemPolicyAppBundles từ lúc bắt đầu ca (0 = không có yêu cầu)"
+  elif [ "$m" = busy ]; then
+    check "đang nhập tệp: bundle không đổi" '[ "$(version_of "$app")" = "$OLD" ] && [ "$(cdhash "$app")" = "$oldhash" ] && [ "$(leftovers "$dir")" = 0 ]'
+    check "đang nhập tệp: chưa tạo gói sao lưu cập nhật" '! backups "$data" | grep -q update'
   else
     check "chữ ký sai: gói đã tải về (để chắc là bị từ chối vì chữ ký)" 'grep -q "GET /badsig/FontAtlas_${NEW}_aarch64.app.tar.gz" "$QA/http.log"'
-    check "chữ ký sai: bundle không đổi" '[ "$(version_of "$app")" = "$OLD" ] && [ "$(shasum "$app/Contents/MacOS/app" | cut -c1-40)" = "$before" ]'
+    check "chữ ký sai: bundle không đổi" '[ "$(version_of "$app")" = "$OLD" ] && [ "$(cdhash "$app")" = "$oldhash" ]'
     check "chữ ký sai: không có thư mục cập nhật nào cạnh app" '[ "$(leftovers "$dir")" = 0 ]'
   fi
   stop_apps; sleep 1
 }
 scenario badsig
+scenario busy
 scenario good
 echo "log và dữ liệu: $QA"
 if [ "$FAILS" = 0 ]; then echo "PASS update_e2e"; else echo "FAIL update_e2e: $FAILS lỗi"; exit 1; fi
