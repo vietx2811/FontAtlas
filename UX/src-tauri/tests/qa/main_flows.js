@@ -918,6 +918,9 @@
           stacks: cs.map(c => c.dataset.stack ?? '0').join(''), rightClear: g ? Math.round((g.left + grid.clientWidth - Math.max(...cs.map(c => c.getBoundingClientRect().right))) * 10) / 10 : null,
           height: Math.round(cs[0]?.getBoundingClientRect().height ?? 0) };
       };
+      // Họ 3 kiểu (thư mục I) chỉ có mặt trong bước này, gỡ ngay sau để số đếm của các bước khác không đổi.
+      const stackId = (await inv('add_source', { path: '__QA_DIR__/I' })).id;
+      await wait(() => document.querySelector('.fa-fam[data-stack="2"]'), 20000);
       for (const w of [1344, 1000]) {
         await win([w, 756]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250);
         for (const d of ['compact', 'comfortable']) {
@@ -927,9 +930,11 @@
           for (const th of ['light', 'dark']) { root.dataset.theme = th; await settle(500); await snap('card-family-' + w + '-' + d + '-' + th); }
           const grid = document.querySelector('[data-testid=family-grid]'); grid.scrollTop = grid.scrollHeight; await settle(500);
           const bottomClear = Math.round(grid.getBoundingClientRect().bottom - Math.max(...cardsNow().map(c => c.getBoundingClientRect().bottom))); grid.scrollTop = 0; await settle(300);
-          await log('card-layout-family-' + w + '-' + d, facts.n > 0 && facts.twoLines && facts.noFoot && facts.squashed === 0 && facts.rightClear >= 6 && bottomClear >= 6 && /[12]/.test(facts.stacks), { ...facts, bottomClear });
+          await log('card-layout-family-' + w + '-' + d, facts.n > 0 && facts.twoLines && facts.noFoot && facts.squashed === 0 && facts.rightClear >= 6 && bottomClear >= 6 && facts.stacks.includes('1') && facts.stacks.includes('2'), { ...facts, bottomClear });
         }
       }
+      await inv('remove_source', { sourceId: stackId });
+      await wait(() => !document.querySelector('.fa-fam[data-stack="2"]'), 20000);
       await density('compact');
       if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
       if (size) { await win([size[0], size[1]]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - size[0]) > 2; k++) await sleep(250); }

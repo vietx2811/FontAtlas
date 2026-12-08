@@ -14,7 +14,8 @@ export function cardTags(card: Pick<FamilyCardDto, 'tagIds' | 'class' | 'categor
   const mine = card.tagIds.filter(id => tagNames.has(id)).sort((a, b) => Number(filtered.has(b)) - Number(filtered.has(a)));
   const out: CardTag[] = mine.map(id => ({ label: tagNames.get(id)!, hot: filtered.has(id) }));
   const cls = card.class ?? card.category;
-  if (cls) out.push({ label: cls.charAt(0).toUpperCase() + cls.slice(1), hot: false, isClass: true });
+  // Class không chắc thì không dựng chip (chip không nói được gì, và "Uncertain" không phải thuật ngữ chữ).
+  if (cls && cls !== 'uncertain' && cls !== 'unclassified') out.push({ label: cls.charAt(0).toUpperCase() + cls.slice(1), hot: false, isClass: true });
   return out;
 }
 

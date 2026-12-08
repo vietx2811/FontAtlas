@@ -12,7 +12,7 @@
  * Lớp xếp chồng: 2 kiểu = một lớp, từ 3 kiểu = hai lớp, mỗi lớp lệch 3px xuống dưới/phải (tổng 6px, nằm trong khe lưới 8px).
  * Càng sâu viền và nền càng nhạt về phía nền trang; không dùng bóng tối.
  */
-.fa-fam[data-stack] { --layer-1-line: var(--border); --layer-1-fill: color-mix(in srgb, var(--card) 85%, var(--background)); --layer-2-line: color-mix(in srgb, var(--border) 75%, transparent); --layer-2-fill: color-mix(in srgb, var(--card) 55%, var(--background)); --layer-ring: 0 0 0 0 transparent; --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line); box-shadow: var(--layer-ring), var(--layers); }
+.fa-fam[data-stack] { --layer-1-line: var(--stack-line-1, var(--border)); --layer-1-fill: color-mix(in srgb, var(--card) 85%, var(--background)); --layer-2-line: var(--stack-line-2, color-mix(in srgb, var(--border) 75%, transparent)); --layer-2-fill: color-mix(in srgb, var(--card) 55%, var(--background)); --layer-ring: 0 0 0 0 transparent; --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line); box-shadow: var(--layer-ring), var(--layers); }
 .fa-fam[data-stack="2"] { --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line), 6px 6px 0 -1px var(--layer-2-fill), 6px 6px 0 0 var(--layer-2-line); }
 .fa-fam[data-stack]:hover { --layer-1-line: color-mix(in srgb, var(--accent) 32%, var(--border)); --layer-2-line: color-mix(in srgb, var(--accent) 18%, var(--border)); }
 .fa-fam-slot[data-selected] .fa-fam[data-stack] { --layer-ring: 0 0 0 3px var(--accent-soft); --layer-1-line: color-mix(in srgb, var(--accent) 45%, var(--border)); --layer-2-line: color-mix(in srgb, var(--accent) 25%, var(--border)); box-shadow: var(--layer-ring), var(--layers); }
