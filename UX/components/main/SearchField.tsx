@@ -13,8 +13,8 @@ export const SEARCH_DEBOUNCE_MS = 50;
 /** `onWarm`: ô vừa được focus, tức sắp tìm. */
 type Props = {
   onWarm?: () => void;
-  /** Ô tìm của một nguồn khác Library: giá trị, chỗ ghi, chữ gợi ý và "xoá hết bộ lọc" riêng. */
-  source?: { value: string; set(v: string): void; placeholder: string; clearAll(): void };
+  /** Ô tìm của một nguồn khác Library: giá trị, chỗ ghi và chữ gợi ý riêng. */
+  source?: { value: string; set(v: string): void; placeholder: string };
 };
 
 export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
@@ -61,7 +61,7 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
           if (e.key === 'Escape' && text !== '') { e.preventDefault(); commit(''); return; }
           if (e.key === 'Escape') { input.current?.blur(); return; } // trống: rời ô, ô thu lại thành icon
           // Ô trống: ⌘⌫ xoá hết bộ lọc.
-          if (e.key === 'Backspace' && text === '' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!e.repeat) (source?.clearAll ?? clearAllFilters)(); }
+          if (e.key === 'Backspace' && text === '' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!e.repeat) clearAllFilters(); }
         }} />
       {text !== ''
         ? <Tooltip label={t('search.clear')} shortcut="Esc"><button type="button" className="fa-clear" aria-label={t('search.clear')} onClick={() => { commit(''); input.current?.focus(); }}><Icon name="x" size={13} /></button></Tooltip>

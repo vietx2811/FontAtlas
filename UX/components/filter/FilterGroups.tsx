@@ -11,7 +11,7 @@ import { filterChips, type Chip } from '../main/FilterChips';
 import { Tooltip } from '../ui/Tooltip';
 import { GroupPanel, Section } from './GroupPanels';
 import { FilterPopover } from './FilterPopover';
-import { GROUPS, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
+import { GROUPS, catalogHidden, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
 import { FULL_FIT, fitFilters } from './fitFilters';
 import './filterGroups.css';
 import './filterBar.css';
@@ -31,7 +31,8 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const sources = useSourcesStore(s => s.sources);
   const group = useFilterBar(s => s.group);
   const setGroup = useFilterBar(s => s.setGroup);
-  const pins = useFilterBar(s => s.pins);
+  const allPins = useFilterBar(s => s.pins);
+  const pins = view === 'gf' ? allPins.filter(p => !catalogHidden(p)) : allPins;
   const tags = useTagsStore(s => s.tags);
   const bar = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; moved: boolean; x: number } | null>(null);

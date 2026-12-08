@@ -1,11 +1,22 @@
 /** Mock thẻ family: gom các face mock theo họ. */
-import type { FacetDto, FamilyActivationDto, FamilyCardDto, FamilyKeyDto, FamilyQueryDto } from '../bindings';
+import type { FaceQueryDto, FacetDto, FamilyActivationDto, FamilyCardDto, FamilyKeyDto, FamilyQueryDto } from '../bindings';
 import type { GfFamilyDto } from './onlineTypes';
 import type { FaceRow } from '../features/library-grid/types';
 import { familyQuery, type FamilyCardsApi } from './familyCards';
 import { CmdError } from './types';
 
 export type MockGoogle = { list(): Array<GfFamilyDto & { dateAdded: string }>; activate(family: string): Promise<string>; deactivate(family: string): Promise<void> };
+
+const CLASS_OF: Record<string, string> = { 'sans-serif': 'sans', serif: 'serif', display: 'display', handwriting: 'handwriting', monospace: 'mono' };
+
+/** Như backend: bộ lọc theo face áp lên họ Google bằng metadata danh mục; `null` = danh mục không biết. */
+function matchCatalogue(c: FamilyCardDto, m: FaceQueryDto): boolean | null {
+  if (m.classes?.length && !(c.class && m.classes.includes(c.class))) return false;
+  if (m.variable != null && m.variable !== c.axes.length > 0) return false;
+  const unknown = m.subclasses?.length || m.traits?.length || m.anatomy?.length || m.otFeatures?.length || m.color != null || m.widthClass || m.rawAxisRanges?.length
+    || m.langs?.some(l => l.code !== 'vie' || c.vi !== 'full');
+  return unknown ? null : true;
+}
 
 export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoogle): FamilyCardsApi {
   const favorites = new Set<string>(); const on = new Set<string>(); const tags = new Map<string, Set<number>>();
@@ -30,7 +41,7 @@ export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoo
     const key: FamilyKeyDto = { source: 'google', family: f.family };
     const availability = f.state === 'notDownloaded' ? 'notDownloaded' as const : f.state === 'active' ? 'active' as const : 'downloaded' as const;
     return {
-      key, family: f.family, availability, measured: false, category: f.category, class: null, designers: f.designers, license: f.license, licenseReview: false,
+      key, family: f.family, availability, measured: false, category: f.category, class: CLASS_OF[f.category] ?? null, designers: f.designers, license: f.license, licenseReview: false,
       axes: f.axes.map(tag => ({ tag, min: 100, max: 900 })), subsets: f.subsets, vi: f.subsets.includes('vietnamese') ? 'full' as const : 'unknown' as const, viMissing: null, styleCount: f.styleCount,
       styles: Array.from({ length: f.styleCount }, (_, i) => ({ name: i === 0 ? 'Regular' : `Style ${i + 1}`, weight: 400 + 100 * (i % 4), italic: i % 2 === 1, postscriptName: null, face: null, availability, coords: [], instances: [], fileSize: null })),
       previewStyle: 0, isFavorite: favorites.has(id(key)), tagIds: [...(tags.get(id(key)) ?? [])], updateAvailable: f.state === 'updateAvailable' || !!f.updateAvailable, localCopy: f.localCopy, dateAdded: f.dateAdded,
@@ -49,7 +60,8 @@ export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoo
       && (skip === 'vi' || !q.vietnamese || c.vi === 'full')
       && (skip === 'favorite' || !q.favoritesOnly || c.isFavorite)
       && (!q.updatesOnly || c.updateAvailable)
-      && q.tagIds.every(t => c.tagIds.includes(t)) && (q.measured?.tagIds ?? []).every(t => c.tagIds.includes(t));
+      && q.tagIds.every(t => c.tagIds.includes(t)) && (q.measured?.tagIds ?? []).every(t => c.tagIds.includes(t))
+      && (c.key.source !== 'google' || !q.measured || matchCatalogue(c, q.measured) === true);
   };
   const find = (k: FamilyKeyDto) => {
     const c = (k.source === 'google' ? googleCards() : cards()).find(x => id(x.key) === id(k));
@@ -62,7 +74,8 @@ export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoo
       const q = familyQuery(partial);
       const all = from(q).filter(c => keep(c, q, 'none'))
         .sort((a, b) => (q.sort === 'styleCount' ? a.styleCount - b.styleCount : q.sort === 'dateAdded' && a.dateAdded && b.dateAdded ? a.dateAdded.localeCompare(b.dateAdded) : a.family.localeCompare(b.family)) * (q.descending ? -1 : 1));
-      return { total: all.length, offset: q.offset, items: all.slice(q.offset, q.offset + (q.limit ?? 100)), excludedUnmeasured: 0 };
+      const excludedUnmeasured = q.measured ? from(q).filter(c => c.key.source === 'google' && matchCatalogue(c, q.measured!) === null).length : 0;
+      return { total: all.length, offset: q.offset, items: all.slice(q.offset, q.offset + (q.limit ?? 100)), excludedUnmeasured };
     },
     async familyFacets(partial) {
       const q = familyQuery(partial);
@@ -77,7 +90,9 @@ export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoo
         facets: [
           facet('availability', 'availability', c => [c.availability]), facet('category', 'category', c => (c.category ? [c.category] : [])),
           facet('license', 'license', c => [c.license]), facet('subset', 'subset', c => c.subsets), facet('axis', 'axis', c => c.axes.map(a => a.tag)),
-          facet('vi', 'vi', c => [c.vi]), facet('favorite', 'favorite', c => (c.isFavorite ? ['true'] : [])),
+          facet('vi', 'vi', c => [c.vi]),
+          // Facet theo face bỏ chính bộ lọc của nó: người gọi đã bỏ trước khi hỏi.
+          facet('class', 'none', c => (c.class ? [c.class] : [])), facet('format', 'none', () => ['ttf']), facet('lang', 'none', c => (c.vi === 'full' ? ['vie'] : [])), facet('favorite', 'favorite', c => (c.isFavorite ? ['true'] : [])),
         ],
       };
     },

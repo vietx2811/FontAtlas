@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { formatDate, formatNumber, setLocale } from '../../../i18n';
 import { setUrlOpener } from '../../../privacy';
-import { useGfFilters } from '../../../store/gfFilters';
+import { useFilterBar } from '../../../store/filterBar';
+import { useGfView } from '../../../store/gfView';
+import { useUiStore } from '../../../store/ui';
 import { useNoticeStore } from '../../../store/notices';
 import { useOnlineStore } from '../../../store/online';
 import { createNoticeStore as createNoticeStoreForTest } from '../../../store/notices';
@@ -25,15 +27,16 @@ const slot = (f: string) => card(f).closest('[data-testid="family-slot"]') as HT
 const N = () => formatNumber(1900);
 async function mountGf(api: Api = createMockApi()) {
   await useOnlineStore.getState().load(api);
+  useUiStore.getState().setView('gf');
   render(<GoogleFontsPage api={api} />);
   await screen.findAllByTestId('family-card');
   return api;
 }
 const search = (v: string) => fireEvent.change(screen.getByTestId('gf-search'), { target: { value: v } });
-const openGroup = (g: string) => fireEvent.click(screen.getByTestId('gf-filter-groups').querySelector(`[data-group="${g}"]`)!);
+const openGroup = (g: string) => fireEvent.click(screen.getByTestId('filter-groups').querySelector(`[data-group="${g}"]`)!);
 const menu = async (f: string, item: RegExp) => { fireEvent.contextMenu(slot(f)); fireEvent.click(await screen.findByRole('menuitem', { name: item })); };
 
-beforeEach(() => { useGfFilters.setState(useGfFilters.getInitialState(), true); useOnlineStore.setState({ status: null, supported: null, rev: 0 }); useNoticeStore.setState({ notices: [] }); });
+beforeEach(() => { useGfView.setState(useGfView.getInitialState(), true); useUiStore.setState({ view: 'all', filters: {}, parkedFilters: {}, query: '', viOnly: false }); useFilterBar.setState({ group: null, pins: [], dropped: null }); useOnlineStore.setState({ status: null, supported: null, rev: 0 }); useNoticeStore.setState({ notices: [] }); });
 afterEach(() => { cleanup(); setLocale('vi'); });
 
 describe('Google Fonts: cùng thẻ và lưới của Library', () => {
@@ -50,23 +53,50 @@ describe('Google Fonts: cùng thẻ và lưới của Library', () => {
     expect(screen.getByTestId('view-open')).toBeTruthy();
   });
 
-  it('thanh lọc 4 nhóm (Category / Properties / Language / More) + tìm; bỏ lọc thì đủ lại', async () => {
-    await mountGf();
-    expect([...screen.getByTestId('gf-filter-groups').querySelectorAll('[data-group]')].map(x => x.getAttribute('data-group'))).toEqual(['category', 'properties', 'language', 'more']);
+  it('dùng đúng thanh lọc của Library: 4 nhóm, ô class đếm theo danh mục, tìm + xoá bộ lọc', async () => {
+    const api = createMockApi();
+    const query = vi.spyOn(api, 'queryFamilies');
+    await mountGf(api);
+    expect([...screen.getByTestId('filter-groups').querySelectorAll('[data-group]')].map(x => x.getAttribute('data-group'))).toEqual(['category', 'properties', 'language', 'more']);
     openGroup('category');
-    fireEvent.click(screen.getByTestId('gf-cat-monospace'));
+    fireEvent.click(await screen.findByTestId('class-facet-mono'));
+    expect(await tipOf(screen.getByTestId('gf-class-note'))).toContain('chưa đo');
+    await waitFor(() => expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ sources: ['google'], measured: expect.objectContaining({ classes: ['mono'] }) })));
     await waitFor(() => expect(screen.getByTestId('gf-count').textContent).toContain(` / ${N()}`));
-    openGroup('properties');
-    fireEvent.click(screen.getByTestId('gf-axis-wght'));
-    openGroup('language');
-    fireEvent.click(screen.getByTestId('gf-vi-filter'));
-    search('fira');
-    await waitFor(() => expect(names()).toEqual(['Fira Code']));
-    expect(screen.getByTestId('gf-count').textContent).toBe(`1 / ${N()} họ`);
     search('zzzz');
     await screen.findByTestId('gf-empty');
     fireEvent.click(screen.getByText('Xoá bộ lọc'));
     await waitFor(() => expect(screen.getByTestId('gf-count').textContent).toBe(N()));
+    expect(useUiStore.getState().filters).toEqual({});
+  });
+
+  it('mục cần đo hình chữ không hiện; lọc điều danh mục không biết thì đếm số họ bị loại', async () => {
+    await mountGf();
+    openGroup('properties');
+    const pop = await screen.findByTestId('group-popover');
+    expect(pop.querySelector('[data-section="weight_class"]')).toBeTruthy();
+    expect(pop.querySelector('[data-section="x_height_em"]')).toBeNull();
+    expect(pop.querySelector('[data-section="anatomy"]')).toBeNull();
+    expect(pop.querySelector('[data-axis-add]')).toBeNull();
+    expect(within(pop).queryByTestId('slant-back')).toBeNull();
+    expect(screen.queryByTestId('gf-excluded')).toBeNull();
+    act(() => { useUiStore.getState().setFilters({ traits: ['pixel'] }); });
+    const mark = (await screen.findByTestId('gf-excluded')).querySelector('.fa-note') as HTMLElement;
+    expect(await tipOf(mark)).toContain('cần đo');
+  });
+
+  it('bộ lọc của Google Fonts và Library tách riêng', () => {
+    const ui = useUiStore.getState();
+    ui.setFilters({ classes: ['serif'] });
+    ui.setView('gf');
+    expect(useUiStore.getState().filters).toEqual({});
+    useUiStore.getState().setFilters({ classes: ['mono'] });
+    useUiStore.getState().setView('all');
+    expect(useUiStore.getState().filters).toEqual({ classes: ['serif'] });
+    useUiStore.getState().setView('gf');
+    expect(useUiStore.getState().filters).toEqual({ classes: ['mono'] });
+    useUiStore.getState().setTag('7');
+    expect(useUiStore.getState()).toMatchObject({ view: 'all', filters: { classes: ['serif'], tagIds: [7] } });
   });
 
   it('View: sắp xếp Tên / Mới thêm / Số kiểu, không có mục gộp theo họ', async () => {
@@ -180,8 +210,8 @@ describe('Google Fonts: cùng thẻ và lưới của Library', () => {
     setLocale('en');
     await mountGf();
     expect(screen.getByTestId('gf-search').getAttribute('placeholder')).toBe('Search Google Fonts');
-    openGroup('language');
-    expect(await tipOf(screen.getByTestId('gf-vi-filter'))).toContain('vietnamese subset');
+    openGroup('category');
+    expect(await tipOf(await screen.findByTestId('gf-class-note'))).toContain('not measured');
   });
 });
 

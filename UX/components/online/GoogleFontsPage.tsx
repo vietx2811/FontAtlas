@@ -1,4 +1,4 @@
-// Google Fonts: cùng thẻ, lưới, View và thanh lọc 4 nhóm như Library (lưới luôn theo họ). Trạng thái = icon trên thẻ;
+// Google Fonts: cùng thẻ, lưới, View và thanh lọc như Library (lưới luôn theo họ). Trạng thái = icon trên thẻ;
 // tải / bật / gỡ ở menu chuột phải và khung xem nhanh. Xem trước họ chưa tải đi qua hàng đợi mạng (features/library-grid).
 import { useEffect, useMemo, useState } from 'react';
 import type { Api } from '../../api';
@@ -6,18 +6,22 @@ import type { FamilyCardDto, FamilyKeyDto } from '../../bindings';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import { formatDate, formatNumber, t } from '../../i18n';
-import { gfFamilyQuery, gfFiltered, useGfFilters, type GfSort } from '../../store/gfFilters';
+import { clearAllFilters } from '../../store/filterBar';
+import { useGfView, type GfSort } from '../../store/gfView';
 import { useOnlineStore } from '../../store/online';
 import { shownTasks, useTaskHubStore } from '../../store/taskHub';
-import { useUiStore } from '../../store/ui';
-import { FamilyGrid, type FamilyScope } from '../main/FamilyGrid';
+import { toMetadataQuery, useUiStore } from '../../store/ui';
+import { FilterGroups } from '../filter/FilterGroups';
+import { filterChips } from '../main/FilterChips';
+import { FamilyGrid, familyQueryOf, type FamilyScope } from '../main/FamilyGrid';
 import { COMPOSER_INSET, SampleComposer } from '../main/SampleComposer';
 import { SearchField } from '../main/SearchField';
 import { ViewOptions, type SourceSort } from '../main/ViewOptions';
 import { Icon } from '../sidebar/icons';
 import type { MenuEntry } from '../ui/Menu';
+import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
-import { GfFilterGroups } from './GfFilterGroups';
+import { gfFilterApi } from './gfFilterApi';
 import { GfQuickView } from './GfQuickView';
 import { GfStateMark } from './GfStateMark';
 import { codeOf, errText } from './gfText';
@@ -34,7 +38,10 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const sample = useUiStore(s => s.sample);
   const fontSize = useUiStore(s => s.sampleSize);
   const tasks = useTaskHubStore(s => s.tasks);
-  const { text, filters, sort, desc, setText, setSort, clear } = useGfFilters();
+  const { text, sort, desc, setText, setSort } = useGfView();
+  const filters = useUiStore(s => s.filters);
+  const viOnly = useUiStore(s => s.viOnly);
+  const [excluded, setExcluded] = useState(0);
   const actions = useGfActions(api);
   const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,8 +49,12 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const [quick, setQuick] = useState<FamilyKeyDto | null>(null);
   useEffect(() => { void useOnlineStore.getState().refresh(api); }, [api]); // vào Online Sources: hỏi danh mục mới (BE giới hạn một lần/ngày)
 
-  const query = useMemo(() => gfFamilyQuery(text, filters, sort, desc), [text, filters, sort, desc]);
-  const filtered = gfFiltered(text, filters);
+  // View 'gf' đặt ở đây chứ không đọc từ store: bộ lọc của Library không bao giờ lọt vào truy vấn danh mục.
+  const faceQuery = useMemo(() => toMetadataQuery({ view: 'gf', query: '', viOnly, filters }), [viOnly, filters]);
+  const query = useMemo(() => ({ ...familyQueryOf('google', faceQuery, text), sort, descending: desc }), [faceQuery, text, sort, desc]);
+  const filtered = !!text.trim() || filterChips(filters, [], 'gf').length > 0;
+  const clear = () => { setText(''); clearAllFilters(); };
+  const filterApi = useMemo(() => gfFilterApi(api, text), [api, text, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const jobs = useMemo(() => {
     const m = new Map<string, (typeof tasks)[string]>();
     for (const x of shownTasks({ rev: 0, tasks, done: {} })) if (x.groupKey?.startsWith('gf:') && typeof x.titleArgs.family === 'string') m.set(x.titleArgs.family, x);
@@ -68,7 +79,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     mark: c => <GfStateMark card={c} job={jobs.get(c.family) ?? (actions.pending.has(c.family) ? 'pending' : undefined)} />,
     entries,
     open: c => setQuick(c.key),
-    onResult: n => { setTotal(n); setError(null); },
+    onResult: (n, out) => { setTotal(n); setExcluded(out); setError(null); },
     onError: e => setError(codeOf(e)),
     changed: () => useOnlineStore.getState().bump(),
   };
@@ -96,11 +107,12 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
         <div className="fa-ttl">
           <h1>{t('on.gf')}</h1>
           <Tooltip label={t('on.gf.tip', { n: formatNumber(all) })}><span className="fa-cnt" data-testid="gf-count" tabIndex={0}>{total === null ? '…' : filtered ? t('on.count.of', { n: formatNumber(total), total: formatNumber(all) }) : formatNumber(total)}</span></Tooltip>
+          {excluded > 0 && <span className="fa-gf-excluded" data-testid="gf-excluded"><NoteMark inline kind="info" text={t('on.unmeasured.tip', { n: formatNumber(excluded) })} /><span aria-hidden>{formatNumber(excluded)}</span></span>}
           {status?.offline && !noCatalog && <Tooltip label={t('on.offline.tip', { date: status.fetchedAt ? formatDate(status.fetchedAt) : '—' })}><span className="fa-gf-offline" data-testid="gf-offline" tabIndex={0} role="img" aria-label={t('on.offline')}><Icon name="eject" size={12} /></span></Tooltip>}
         </div>
-        <SearchField source={{ value: text, set: setText, placeholder: t('on.search'), clearAll: clear }} onWarm={() => { void api.queryFamilies({ sources: ['google'], limit: 1 }).catch(() => {}); }} />
+        <FilterGroups api={filterApi} count={total} />
+        <SearchField source={{ value: text, set: setText, placeholder: t('on.search') }} onWarm={() => { void api.queryFamilies({ sources: ['google'], limit: 1 }).catch(() => {}); }} />
         <ViewOptions source={sortSource} />
-        <GfFilterGroups api={api} query={query} rev={rev} />
       </header>
       <div className="fa-gf-body">
         <div className="fa-gf-main">

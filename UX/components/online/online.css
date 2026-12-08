@@ -3,7 +3,6 @@
 .fa-gf-main { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; }
 .fa-gf-main > [data-testid="family-grid"] { flex: 1; min-height: 0; }
 .fa-gf-offline { display: inline-flex; color: var(--warn); cursor: help; border-radius: 6px; }
-.fa-gf-lbl { display: inline-block; margin: 6px 0 2px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .fa-gfm { display: inline-flex; align-items: center; gap: 3px; min-height: 16px; padding: 0 3px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; cursor: help; }
 .fa-gfm[data-state="active"], .fa-gfm[data-state="busy"] { color: var(--accent-ink); }
 .fa-gfm[data-state="updateAvailable"] { color: var(--warn); }
@@ -35,3 +34,5 @@
 .fa-gf-btn:disabled { opacity: .45; }
 .fa-gf-btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
 @media (max-width: 960px) { .fa-gf-quick { width: 248px; } }
+.fa-gf-excluded { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.fa-class-source { margin: 6px 0 0; display: flex; justify-content: flex-end; }

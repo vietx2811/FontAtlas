@@ -32,6 +32,14 @@ export function restrictsFaces(q: FaceQuery): boolean {
     || some(q.tagIds)
     || [q.license, q.sourceIds, q.rawAxisRanges, q.classes, q.subclasses, q.traits, q.langs, q.anatomy, q.otFeatures, q.formats].some(some);
 }
+/** Truy vấn face (bộ lọc của thanh lọc) → truy vấn họ của một nguồn. */
+export function familyQueryOf(source: 'library' | 'google', q: FaceQuery, text: string | undefined, favorites = false): Partial<FamilyQueryDto> {
+  return {
+    sources: [source], text: text?.trim() || null, favoritesOnly: favorites || !!q.favoritesOnly,
+    // Thẻ đi qua `measured` (ít nhất một face mang thẻ); `tagIds` cấp trên đòi MỌI face trong họ có thẻ.
+    tagIds: [], styleCount: q.styleCount ?? null, measured: restrictsFaces(q) ? toFaceQueryDto({ ...q, text: undefined }) : null,
+  };
+}
 export const familyId = (k: FamilyKeyDto): string => `${k.source}\u0000${k.family}`;
 
 /** Lưới dùng cho một nguồn trực tuyến: truy vấn riêng thay cho truy vấn face của Library, cùng thẻ và thao tác. */
@@ -44,7 +52,8 @@ export type FamilyScope = {
   /** Mục menu riêng của nguồn, đứng sau Bật/Tắt. */
   entries(targets: FamilyCardDto[]): MenuEntry[];
   open(card: FamilyCardDto): void;
-  onResult(total: number): void;
+  /** `excluded`: số họ chưa tải bị loại chỉ vì bộ lọc cần đo. */
+  onResult(total: number, excluded: number): void;
   onError(e: unknown): void;
   /** Sau một thao tác trên thẻ. */
   changed(): void;
@@ -89,10 +98,8 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const scopeQuery = scope?.query;
   const scopeRef = useRef(scope); scopeRef.current = scope;
   const familyQuery = useMemo((): Partial<FamilyQueryDto> => scopeQuery ?? ({
-    sources: ['library'], text: query.text?.trim() || null, favoritesOnly: favoritesView,
+    ...familyQueryOf('library', query, query.text, favoritesView),
     sort: query.sort === 'added' ? 'dateAdded' : 'name', descending: query.descending ?? false,
-    // Thẻ đi qua `measured` (ít nhất một face mang thẻ); `tagIds` cấp trên đòi MỌI face trong họ có thẻ.
-    tagIds: [], styleCount: query.styleCount ?? null, measured: restrictsFaces(query) ? toFaceQueryDto(query) : null,
   }), [scopeQuery, query, favoritesView]);
 
   const load = useCallback(async (page: number, g: number) => {
@@ -101,7 +108,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       const r = await api.queryFamilies({ ...familyQuery, offset: page * PAGE, limit: PAGE });
       if (g !== gen.current) return;
       const first = swap.current === g; // lần đầu của truy vấn mới: thay hẳn, không trộn với thẻ cũ
-      scopeRef.current?.onResult(r.total);
+      scopeRef.current?.onResult(r.total, r.excludedUnmeasured);
       if (first) { swap.current = 0; setPending(false); if (box.current) box.current.scrollTop = 0; setScrollTop(0); }
       setCards(prev => {
         const next = !first && prev && prev.length === r.total ? prev.slice() : new Array<FamilyCardDto | undefined>(r.total);
