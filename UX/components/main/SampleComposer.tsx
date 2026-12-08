@@ -9,6 +9,11 @@ import { SAMPLE_PRESETS, defaultSample, isDefaultSample } from '../../i18n/sampl
 export const COMPOSER_INSET = 64; // khoảng chừa ở đáy lưới để thẻ cuối không bị nút nổi che
 export const SAMPLE_KEY = 'fa.sample';
 const AA = 'Aa';
+const IBEAM = (
+  <svg width="14" height="20" viewBox="0 0 14 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+    <path d="M3 2.2c2.4 0 4 .9 4 2.8v10c0 1.9-1.6 2.8-4 2.8M11 2.2c-2.4 0-4 .9-4 2.8m0 10c0 1.9 1.6 2.8 4 2.8M4.8 10h4.4" />
+  </svg>
+);
 
 /** Nhớ chữ mẫu người dùng chọn/gõ; chữ mặc định thì không lưu (để còn đổi theo ngôn ngữ giao diện). */
 function useRememberedSample(): void {
@@ -69,7 +74,7 @@ export function SampleComposer(): React.JSX.Element {
         </div>
       )}
       <Tooltip label={t('sample.group')} disabled={open}>
-        <button ref={button} type="button" className="fa-composer-btn" data-testid="sample-open" data-size={size} aria-label={t('sample.group')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>{AA}</button>
+        <button ref={button} type="button" className="fa-composer-btn fa-glass" data-testid="sample-open" data-size={size} aria-label={t('sample.group')} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(o => !o)}>{IBEAM}{AA}</button>
       </Tooltip>
     </div>
   );

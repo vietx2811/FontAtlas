@@ -1,7 +1,8 @@
-/* Nút "Aa" nổi ở góc dưới phải; popover mở lên trên. Thanh chọn nằm bên trái nút nên không đè nhau. */
+/* Nút xem trước chữ mẫu (I-beam + "Aa", kính .fa-glass) nổi ở góc dưới phải; popover mở lên trên. Thanh chọn nằm bên trái nút nên không đè nhau. */
 .fa-composer { position: absolute; z-index: 12; right: 16px; bottom: 16px; }
-.fa-composer-btn { width: 44px; height: 44px; border-radius: 22px; background: var(--card); border: 1px solid var(--border-2, var(--border)); box-shadow: 0 8px 28px rgba(0,0,0,.18); color: var(--fg); font-size: 17px; font-weight: 600; }
-.fa-composer-btn:hover, .fa-composer-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.fa-composer-btn { display: inline-flex; align-items: center; justify-content: center; gap: 3px; width: 69px; height: 44px; border-radius: 22px; color: var(--fg); font-size: 17px; font-weight: 600; }
+.fa-composer-btn:active { transform: scale(.96); }
+.fa-composer-btn[aria-expanded="true"] { color: var(--accent-ink); }
 .fa-composer-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fa-composer-pop { position: absolute; right: 0; bottom: calc(100% + 8px); width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 150px); overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-md); background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow-pop, 0 8px 24px rgb(0 0 0 / .3)); color: var(--fg); }
 .fa-composer-pop input[type=text] { width: 100%; box-sizing: border-box; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--fg); font: inherit; font-size: var(--text-sm); }

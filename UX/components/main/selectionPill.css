@@ -1,7 +1,7 @@
 /* Pill chọn: nhóm riêng ở đáy, có nền riêng, ngay bên trái nút "Aa" của chữ mẫu. */
 .fa-main { container-type: inline-size; }
 .fa-selpill {
-  position: absolute; z-index: 11; bottom: 16px; right: 68px;
+  position: absolute; z-index: 11; bottom: 16px; right: 93px;
   display: flex; align-items: center; height: 44px; padding: 5px; border-radius: 22px;
   background: var(--card); border: 1px solid var(--border-2); box-shadow: 0 8px 28px rgba(0,0,0,.18);
   animation: fa-pill-in .3s cubic-bezier(.2,.8,.2,1) both;
