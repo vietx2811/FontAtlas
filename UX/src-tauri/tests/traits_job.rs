@@ -64,7 +64,7 @@ fn job_pauses_while_app_is_in_use_and_resumes_when_idle() {
 
 #[test]
 fn anatomy_facets_and_filter_expose_only_the_shipped_traits() {
-    use app_lib::dto::library::{AnatomyFilterDto, FaceQueryDto};
+    use app_lib::dto::library::{AnatomyFilterDto, FaceQueryDto, AnatomyGroupDto};
     use app_lib::services::{analysis, library};
     let d = tempfile::tempdir().unwrap();
     let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
@@ -89,6 +89,31 @@ fn anatomy_facets_and_filter_expose_only_the_shipped_traits() {
     assert_eq!((count(&facets, "q_tail", "outside"), count(&facets, "q_tail", "not_applicable")), (1, 1));
     // Roboto: a hai tầng, g một tầng; Dancing Script không áp dụng
     assert_eq!((count(&facets, "a_storey", "double"), count(&facets, "g_storey", "single"), count(&facets, "g_storey", "not_applicable")), (1, 1, 1));
+
+    // đã đo xong: không còn face nào chờ
+    assert!(facets.iter().all(|f| f.pending == 0), "{:?}", facets.iter().map(|f| f.pending).collect::<Vec<_>>());
+    // đưa Roboto về trạng thái chờ đo (như sau khi tăng TRAITS_VERSION): vào `pending`, không lẫn vào `unknown`
+    let roboto = st
+        .with_store(|s| {
+            let keys = s.face_family_keys()?;
+            Ok(keys.into_iter().map(|(k, _)| k).find(|k| s.face_traits(k, TRAITS_VERSION).unwrap().iter().any(|t| t.id == "a_storey" && t.code.as_deref() == Some("double"))).unwrap())
+        })
+        .unwrap();
+    let before: Vec<_> = facets.iter().map(|f| f.unknown).collect();
+    let saved = st.with_store(|s| Ok(s.face_traits(&roboto, TRAITS_VERSION)?)).unwrap();
+    st.with_store(|s| Ok(s.put_face_traits(&roboto, TRAITS_VERSION, &[])?)).unwrap();
+    for group in [AnatomyGroupDto::Face, AnatomyGroupDto::Family] {
+        let waiting = analysis::anatomy_facets(&st, &FaceQueryDto { anatomy_group: group, ..Default::default() }).unwrap();
+        for (f, unknown) in waiting.iter().zip(&before) {
+            assert_eq!(f.pending, 1, "{} {group:?}", f.trait_id);
+            assert!(f.unknown <= *unknown, "face chờ đo không được tính là không rõ: {}", f.trait_id);
+        }
+        assert_eq!(count(&waiting, "a_storey", "double"), 0);
+    }
+    // đo lại để phần còn lại của test thấy đủ dữ liệu
+    assert!(!saved.is_empty());
+    app_lib::services::traits::run_pass(&st);
+    assert!(analysis::anatomy_facets(&st, &FaceQueryDto::default()).unwrap().iter().all(|f| f.pending == 0));
 
     let filter = |id: &str, code: &str| FaceQueryDto { anatomy: vec![AnatomyFilterDto { trait_id: id.into(), codes: vec![code.into()] }], limit: 10, ..Default::default() };
     let total = |q: &FaceQueryDto| library::query_faces(&st, q).unwrap().total;

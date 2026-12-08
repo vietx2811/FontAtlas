@@ -10,6 +10,11 @@ export type AnatomyFacetDto = { traitId: string,
  */
 values: Array<AnatomyValueDto>, 
 /**
- * Face không có giá trị: chưa đo, thiếu chữ, hoặc lưng chừng. Không lọc được.
+ * Face không có giá trị: thiếu chữ, lưng chừng, không đọc được, hoặc mất file nên chưa đo. Không lọc được.
  */
-unknown: number, };
+unknown: number, 
+/**
+ * Face trong phạm vi truy vấn còn chờ đo ở phiên bản hiện tại (đúng hàng đợi của job nền; không nằm trong `unknown`).
+ * Luôn đếm theo face, kể cả `anatomy_group = family`.
+ */
+pending: number, };

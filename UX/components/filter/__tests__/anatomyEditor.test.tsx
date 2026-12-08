@@ -4,6 +4,7 @@ import { createMockApi } from '../../../api/mock';
 import { useUiStore } from '../../../store/ui';
 import { filterChips } from '../../main/FilterChips';
 import { AnatomyEditor, toggleAnatomy } from '../AnatomyEditor';
+import type { AnatomyFacetDto } from '../../../api';
 
 describe('toggleAnatomy', () => {
   it('OR trong một đặc trưng, AND giữa các đặc trưng, bỏ hết mã thì bỏ đặc trưng', () => {
@@ -39,7 +40,7 @@ describe('AnatomyEditor', () => {
 describe('AnatomyEditor: đặc trưng mới và đang đo lại', () => {
   beforeEach(() => useUiStore.getState().setFilters({}));
   const facet = (traitId: string, codes: string[], count: number, unknown: number, pending?: number) =>
-    ({ traitId, unknown, ...(pending === undefined ? {} : { pending }), values: codes.map(code => ({ code, count, beta: false })) });
+    ({ traitId, unknown, ...(pending === undefined ? {} : { pending }), values: codes.map(code => ({ code, count, beta: false })) }) as AnatomyFacetDto; // bỏ trống pending = thử nhánh dự phòng
 
   it('chip đặc trưng mới lọc được; chip trên thanh đọc được tên', async () => {
     const api = createMockApi();
