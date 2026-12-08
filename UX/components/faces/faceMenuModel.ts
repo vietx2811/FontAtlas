@@ -64,7 +64,7 @@ export function buildFaceMenu(rows: readonly FaceRow[], ctx: FaceMenuCtx): MenuE
   if (one) {
     out.push(
       { id: 'open', label: t('faces.open'), onSelect: () => a.openDetail(one) },
-      { id: 'family', label: 'Xem family', onSelect: () => a.viewFamily(one) },
+      { id: 'family', label: t('sim.viewFamily'), onSelect: () => a.viewFamily(one) },
       { id: 'similar', label: t('faces.similar'), onSelect: () => a.findSimilar(one) },
       { id: 'pair', label: t('faces.pair'), onSelect: () => a.pairWith(one) },
       { type: 'sep', id: 'sep-nav' },
