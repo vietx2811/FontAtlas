@@ -1,7 +1,8 @@
-.fa-anat { display: flex; flex-direction: column; gap: 10px; min-width: 260px; }
-.fa-anat-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
-.fa-anat-name { font-size: var(--text-xs, 12px); color: var(--muted); cursor: help; }
-.fa-anat-chips { display: flex; gap: 6px; }
+.fa-anat { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* Cột hẹp thì dãy chip xuống dòng dưới tên (và tự xuống dòng tiếp), không bao giờ bị cắt. */
+.fa-anat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.fa-anat-name { flex: 0 0 64px; font-size: var(--text-xs, 12px); color: var(--muted); cursor: help; }
+.fa-anat-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
 .fa-anat-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px; border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg); transition: background-color .15s, border-color .15s; }
 .fa-anat-chip:hover { background: var(--chrome-active); }
 .fa-anat-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }

@@ -220,6 +220,10 @@
     await wait(() => cells().length > 0, 15000); await fontsReady(); await settle(300);
     await snap('family-chip');
     await log('view-family', !!chip, { chip: chip?.textContent, title: chip?.getAttribute('aria-label'), target, cells: cells().length, cellNames: cells().slice(0, 6).map(c => c.textContent.replace(/\s+/g, ' ').slice(-40)) });
+    // Breadcrumb: "‹ Library", "›", tên họ và số đếm phải cùng một baseline (đo bằng hộp inline rỗng đặt trong chữ).
+    const baseline = s => { const el = document.querySelector(s); if (!el) return null; const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; el.appendChild(i); const y = i.getBoundingClientRect().bottom; i.remove(); return +y.toFixed(2); };
+    const bases = ['.fa-family-chip span', '.fa-crumb-sep', '.fa-ttl h1', '.fa-ttl .fa-cnt'].map(baseline);
+    await log('family-crumb-baseline', bases.every(v => v !== null && Math.abs(v - bases[0]) <= 0.5), { chip: bases[0], sep: bases[1], name: bases[2], count: bases[3] });
     // LỌC
     const groups = [...document.querySelectorAll('.fa-topbar [data-group]')].map(b => b.dataset.group);
     await log('filter-groups-on-topbar', ['category', 'properties', 'language', 'more'].every(g => groups.includes(g)) && !document.querySelector('.fa-topbar [data-group="category"][data-set="true"], .fa-topbar [data-group="language"][data-set="true"]'), { groups });
@@ -1634,6 +1638,18 @@
         await log('topbar-search-shortcut-' + w, opened && collapsed && o.oneRow && o.inside && o.barFits, { opened, collapsed, focus, ...o });
       }
       await clearChips();
+      // Popover Properties: khối Anatomy không được tràn mép phải ở cả hai cỡ.
+      for (const w of [1344, 1000]) {
+        await win([w, 756]);
+        q('[data-group=properties]').click();
+        const chips = await wait(() => { const c = [...document.querySelectorAll('[data-testid=group-popover] .fa-anat-chip')]; return c.length === 12 ? c : null; }, 8000);
+        await settle(600);
+        const p = document.querySelector('[data-testid=group-popover]'); const right = p?.getBoundingClientRect().right ?? 0;
+        const over = chips ? Math.round(Math.max(...chips.map(c => c.getBoundingClientRect().right)) - right) : null;
+        await fontsReady(); await snap('properties-anatomy-' + w);
+        await log('properties-anatomy-not-clipped-' + w, !!chips && over <= 0 && p.scrollWidth <= p.clientWidth + 1 && right <= window.innerWidth, { over, scroll: p?.scrollWidth, client: p?.clientWidth, right: Math.round(right), width: window.innerWidth });
+        await closePop();
+      }
       await win(size);
     } catch (e) { await log('khối-lỗi: Top Bar một hàng', false, String(e && e.stack || e).slice(0, 400)); }
 
