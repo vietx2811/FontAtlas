@@ -17,6 +17,7 @@ import { bucketFor, cardHeight, cellMinWidth } from '../../features/library-grid
 import { useCardFields } from '../../store/cardFields';
 import { useNoticeStore } from '../../store/notices';
 import { useScanStore } from '../../store/scan';
+import { useFavoriteStore } from '../../store/selection';
 import { useUiStore } from '../../store/ui';
 import { Modal } from '../Modal';
 import { Icon, type IconName } from '../sidebar/icons';
@@ -58,6 +59,8 @@ export type FamilyScope = {
   onError(e: unknown): void;
   /** Sau một thao tác trên thẻ. */
   changed(): void;
+  /** Các họ vừa được đánh dấu yêu thích (lưu xong). */
+  favorited?(cards: FamilyCardDto[]): void;
 };
 
 type Props = {
@@ -218,7 +221,22 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     });
   };
   const deactivate = (targets: FamilyCardDto[]) => run(targets, c => api.deactivateFamily(c.key), refreshActive);
-  const favorite = (targets: FamilyCardDto[], on: boolean) => run(targets, c => api.setFamilyFavorite(c.key, on));
+  /** Sao không đi qua `run`: `busy` của việc bật/tải sẽ nuốt cú bấm. Đổi ngay trên thẻ, đọc lại sau khi lưu (lỗi thì tự về đúng). */
+  const favorite = async (targets: FamilyCardDto[], on: boolean) => {
+    const ids = new Set(targets.map(c => familyId(c.key)));
+    setCards(p => p && p.map(c => (c && ids.has(familyId(c.key)) ? { ...c, isFavorite: on } : c)));
+    const done: FamilyCardDto[] = []; const errors: string[] = [];
+    for (const c of targets) {
+      try { await api.setFamilyFavorite(c.key, on); done.push(c); } catch (e) { errors.push(`${c.family}: ${e instanceof Error ? e.message : String(e)}`); }
+    }
+    if (errors.length) useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: errors.join(' · ') }) });
+    if (done.length) {
+      useFavoriteStore.setState({ overrides: new Map() }); // dấu tạm theo face đã cũ: mọi face của họ vừa đổi
+      if (on) scopeRef.current?.favorited?.(done);
+    }
+    useUiStore.getState().bumpLibrary(false);
+    scopeRef.current?.changed();
+  };
   const tag = (targets: FamilyCardDto[], tagId: number, on: boolean) => run(targets, c => api.tagFamilies(tagId, [c.key], on));
   const reveal = (targets: FamilyCardDto[]) => run(targets.slice(0, 1), async c => {
     const face = c.styles.find(s => s.face)?.face;

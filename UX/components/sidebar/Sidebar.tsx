@@ -404,7 +404,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
           <span className="fa-cloudrow-slot" style={{ right: `calc(${String(counts.all ?? '').length}ch + 16px)` }}><CloudChip api={api} view="all" /></span>
         </div>
-        <NavItem icon="star" label={t('side.favorites')} count={counts.star} current={cur('star')} onClick={() => setView('star')} />
+        <NavItem icon="star" label={t('side.favorites')} navId="star" count={counts.star} current={cur('star')} onClick={() => setView('star')} />
         <NavItem icon="clock" label={t('side.recent')} current={cur('recent')} onClick={() => setView('recent')} onContextMenu={openCtx('recent', null, t('side.recent'))} context={ctx?.kind === 'recent'} />
         <NavItem icon="power" label={t('side.active')} count={activeCount} current={cur('active')} onClick={() => setView('active')} onContextMenu={openCtx('active', null, t('side.active'))} context={ctx?.kind === 'active'} drop={{ kind: 'active', id: 0, name: t('side.active'), here: false }} />
         {(counts.dups === null || counts.dups > 0 || cur('dups')) && <NavItem icon="copy" label={t('dup.title')} count={counts.dups ?? '…'} current={cur('dups')} onClick={() => setView('dups')} />}

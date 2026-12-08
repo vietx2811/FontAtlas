@@ -8,6 +8,8 @@ import type { FamilyGroup, Ranges } from '../../features/library-grid/groupLayou
 import { openPrivacySettings } from '../../privacy';
 import { useScanStore } from '../../store/scan';
 import { refreshActivation } from '../../store/activationSync';
+import { t } from '../../i18n';
+import { useNoticeStore } from '../../store/notices';
 import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore } from '../../store/selection';
 import { useFaceActions } from '../faces/FaceActions';
 import { useLibrarySelection } from './useLibrarySelection';
@@ -82,14 +84,17 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const isFavorite = useCallback((r: FaceRow) => favs.get(r.faceId) ?? r.isFavorite, [favs]);
   const toggleFavorite = useCallback((r: FaceRow) => {
     const next = !(useFavoriteStore.getState().overrides.get(r.faceId) ?? r.isFavorite);
+    useFavoriteStore.getState().set([r], next); // sao đổi ngay; lưu hỏng thì trả lại
     api.setFavorite({ hashHex: r.hashHex, faceIndex: r.faceIndex }, next)
       .then(() => {
-        useFavoriteStore.getState().set([r], next);
         const inStar = !next && useUiStore.getState().view === 'star';
         if (inStar) dropFromSelection([r]); // thẻ sắp biến khỏi truy vấn
         useUiStore.getState().bumpLibrary(inStar);
       })
-      .catch(e => console.warn('set_favorite failed', e));
+      .catch(e => {
+        useFavoriteStore.getState().set([r], !next);
+        useNoticeStore.getState().push({ kind: 'error', text: t('faces.favFailed', { n: 1, msg: e instanceof Error ? e.message : String(e) }) });
+      });
   }, [api]);
   // "Gần đây": chọn/mở font đẩy nó lên đầu danh sách, nhưng thứ tự trên lưới đứng yên cho tới khi rời view (hoặc mở lại thư viện).
   const sort = useUiStore(s => s.sort);

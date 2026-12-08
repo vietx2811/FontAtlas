@@ -21,6 +21,8 @@ export function useViewSummary(api: Api): { title: string; count: number | null 
   const query = useUiStore(s => s.query);
   const viOnly = useUiStore(s => s.viOnly);
   const scanVersion = useScanStore(s => s.version);
+  // Mục mà thành viên đổi theo thao tác (Yêu thích, Đang bật, Font List, lọc thẻ): đếm lại sau mỗi thay đổi; mục khác thì không hỏi thêm.
+  const memberRev = useUiStore(s => (s.view === 'star' || s.view === 'active' || s.view.startsWith('col:') || !!s.filters.tagIds?.length || !!s.filters.favoritesOnly ? s.libraryRev : 0));
   const recentViews = useUiStore(s => s.recentViews);
   const locale = useLocale();
   const active = useUiStore(s => s.active);
@@ -33,6 +35,6 @@ export function useViewSummary(api: Api): { title: string; count: number | null 
       .then(([title, count]) => { if (alive) setOut({ title: familyScope?.name ?? title, count }); })
       .catch(() => { if (alive) setOut(o => ({ ...o, count: null })); });
     return () => { alive = false; };
-  }, [api, view, query, viOnly, recentViews, active, scanVersion, filters, familyScope, locale]);
+  }, [api, view, query, viOnly, recentViews, active, scanVersion, memberRev, filters, familyScope, locale]);
   return out;
 }

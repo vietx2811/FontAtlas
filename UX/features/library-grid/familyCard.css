@@ -32,7 +32,8 @@
 .fa-fam-style:empty { display: none; }
 .fa-fam-count + .fa-fam-style:not(:empty)::before { content: "·"; margin-right: 6px; }
 /* Sao: góc dưới phải (nhường dòng tên), hiện khi rê/focus; đã yêu thích thì luôn hiện. */
-.fa-fam .fa-star { top: auto; bottom: 4px; right: 4px; width: 24px; height: 24px; border-radius: 7px; background: var(--card); }
+/* z-index: vùng chữ mẫu đứng sau nút trong DOM và có position (thẻ họ) hoặc mask (thẻ face) nên vẽ đè lên, nuốt cú bấm. */
+.fa-fam .fa-star { z-index: 2; top: auto; bottom: 4px; right: 4px; width: 24px; height: 24px; border-radius: 7px; background: var(--card); }
 .fa-fam .fa-star svg { width: 15px; height: 15px; }
 .fa-fam:hover .fa-star, .fa-fam:focus-within .fa-star { opacity: 1; }
 .fa-fam .fa-star:hover { background: var(--accent-soft); color: var(--foreground); }

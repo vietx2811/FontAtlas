@@ -52,7 +52,7 @@ button.fa-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 .fa-libmark:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
 @keyframes fa-lib-pulse { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fa-libmark.copying { animation: none; } }
-.fa-star { position: absolute; top: 6px; right: 22px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; color: var(--muted); opacity: 0; }
+.fa-star { position: absolute; top: 6px; right: 22px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--muted); opacity: 0; }
 .fa-cell:hover .fa-star, .fa-star[aria-pressed="true"], .fa-star:focus-visible { opacity: 1; }
 .fa-star[aria-pressed="true"] { color: var(--accent); }
 
@@ -62,7 +62,7 @@ button.fa-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 .fa-cell[data-layout="list"] .fa-meta { width: 220px; flex: none; }
 .fa-cell[data-layout="list"] .fa-spec { flex: 1; align-items: flex-start; }
 .fa-dot[data-scope="available"] { background: transparent; box-sizing: border-box; border: 1.5px solid var(--muted); box-shadow: none; }
-.fa-cell[data-layout="list"] .fa-star { top: 50%; margin-top: -11px; }
+.fa-cell[data-layout="list"] .fa-star { top: 50%; margin-top: -12px; }
 /* Hàng thông tin thứ 2 (giấy phép, VAR): kéo sát hàng trên để vừa đúng CARD_ROW2_H (14 + 4 = 18 px), không tràn boxHeight. */
 .fa-meta2 { margin-top: -6px; min-height: 14px; flex: none; }
 

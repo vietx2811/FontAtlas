@@ -433,3 +433,21 @@ describe('Review fixes (Lead)', () => {
     await waitFor(() => expect(screen.getByTestId('gf-offline').textContent).toContain('No catalogue yet: connect to the internet once.'));
   });
 });
+
+describe('Google Fonts: nút sao', () => {
+  it('yêu thích họ chưa tải → tải về Library (không bật) để có mặt trong Yêu thích; bỏ sao không tải gì', async () => {
+    const api = createMockApi();
+    const dl = vi.spyOn(api, 'gfDownload');
+    await mountGf(api);
+    expect(stateOf('Alba Condensed 4')).toBe('notDownloaded');
+    const star = () => within(card('Alba Condensed 4')).getByTestId('family-favorite');
+    fireEvent.click(star());
+    expect(star().getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(dl).toHaveBeenCalledWith('Alba Condensed 4', false));
+    expect(useNoticeStore.getState().notices.some(n => n.text.includes('Alba Condensed 4'))).toBe(true);
+    dl.mockClear();
+    fireEvent.click(star());
+    await waitFor(() => expect(star().getAttribute('aria-pressed')).toBe('false'));
+    expect(dl).not.toHaveBeenCalled();
+  });
+});

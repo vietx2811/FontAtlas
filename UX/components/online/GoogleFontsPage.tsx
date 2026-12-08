@@ -8,6 +8,7 @@ import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import { formatDate, formatNumber, t } from '../../i18n';
 import { clearAllFilters } from '../../store/filterBar';
 import { useGfView, type GfSort } from '../../store/gfView';
+import { useNoticeStore } from '../../store/notices';
 import { useOnlineStore } from '../../store/online';
 import { shownTasks, useTaskHubStore } from '../../store/taskHub';
 import { toMetadataQuery, useUiStore } from '../../store/ui';
@@ -82,6 +83,13 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     onResult: (n, out) => { setTotal(n); setExcluded(out); setError(null); },
     onError: e => setError(codeOf(e)),
     changed: () => useOnlineStore.getState().bump(),
+    // Mục Yêu thích đếm font có trên máy: sao họ chưa tải thì tải về Library (dấu yêu thích chuyển sang file khi tải xong).
+    favorited: cs => {
+      const missing = cs.filter(c => c.availability === 'notDownloaded');
+      if (!missing.length) return;
+      missing.forEach(actions.download);
+      useNoticeStore.getState().push({ kind: 'info', text: missing.length === 1 ? t('on.fav.download', { family: missing[0]!.family }) : t('on.fav.downloadN', { n: missing.length }) });
+    },
   };
   const sortSource: SourceSort = {
     by: sort, desc, changed: sort !== 'name' || desc,
