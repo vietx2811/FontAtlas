@@ -1571,6 +1571,28 @@
       } else await log('view-options', false, 'no view-open button');
     } catch (e) { await log('khối-lỗi: Hiển thị A3 mở bằng nút bật Giấy phé', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
+    // Lưới face: hàng cuối thiếu thẻ phải cùng bề rộng và thẳng cột với hàng đủ (lỗi 0.8.1). Ép số cột đến khi có hàng thiếu.
+    try {
+      const grid = () => document.querySelector('[role=grid]');
+      const scroller = () => document.querySelector('[data-testid=library-grid-scroller]');
+      const rows = () => [...grid().querySelectorAll('[role=row]')]
+        .map(r => [...r.querySelectorAll('[role=gridcell][data-face-id]')].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width * 10) / 10]; }))
+        .filter(r => r.length);
+      let found = null; const tried = [];
+      if (grid() && scroller()) {
+        for (const max of ['', '1000px', '820px', '640px', '1160px']) {
+          grid().style.maxWidth = max; await settle(600);
+          for (let i = 0; i < 3; i++) { scroller().scrollTop = scroller().scrollHeight; await settle(500); }
+          const cols = Number(grid().getAttribute('aria-colcount')); const rs = rows(); const last = rs.at(-1) ?? [];
+          const full = rs.filter(r => r.length === cols).at(-1);
+          tried.push({ max, cols, last: last.length });
+          if (full && last.length && last.length < cols) { found = { cols, full: full.slice(0, last.length), last }; await snap('grid-last-row'); break; }
+        }
+        grid().style.maxWidth = ''; scroller().scrollTop = 0; await settle(400);
+      }
+      await log('grid-last-row-aligned', !!found && found.last.every((c, i) => Math.abs(c[0] - found.full[i][0]) <= 1 && Math.abs(c[1] - found.full[i][1]) < 1), found ?? { tried });
+    } catch (e) { await log('khối-lỗi: lưới face hàng cuối', false, String(e && e.stack || e).slice(0, 400)); }
+
     // Menu chuột phải Sidebar (C6): mở trên "Gần đây" không đổi view; Esc đóng và trả focus.
     try {
       const nav = [...document.querySelectorAll('[data-testid=sidebar] .fa-nav')].find(b => /Gần đây/.test(b.textContent));
