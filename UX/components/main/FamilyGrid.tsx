@@ -19,6 +19,7 @@ import { useNoticeStore } from '../../store/notices';
 import { useScanStore } from '../../store/scan';
 import { useUiStore } from '../../store/ui';
 import { Modal } from '../Modal';
+import { Icon, type IconName } from '../sidebar/icons';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 
 const GAP = 8; const PAGE = 100; const OVERSCAN = 2;
@@ -253,21 +254,22 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   };
 
   const entries = (targets: FamilyCardDto[]): MenuEntry[] => {
+    const ico = (name: IconName) => <Icon name={name} size={15} />;
     const allActive = targets.every(c => c.availability === 'active');
     const allFav = targets.every(c => c.isFavorite);
     return [
-      { id: 'active', label: t(allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
+      { id: 'active', icon: ico('power'), label: t(allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
       ...(scope?.entries(targets) ?? []),
-      { id: 'fav', label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
+      { id: 'fav', icon: ico('star'), label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
       {
-        id: 'tag', label: t('fam.tag'), disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
+        id: 'tag', icon: ico('tag'), label: t('fam.tag'), disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
         items: tags.map(x => {
           const has = targets.every(c => c.tagIds.includes(x.id));
           return { id: `tag:${x.id}`, label: x.name, checked: has, onSelect: () => void tag(targets, x.id, !has) };
         }),
       },
       { type: 'sep' },
-      { id: 'reveal', label: t('fam.reveal'), disabled: targets.length !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) },
+      { id: 'reveal', icon: ico('folder'), label: t('fam.reveal'), disabled: targets.length !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) },
     ];
   };
 

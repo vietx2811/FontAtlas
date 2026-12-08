@@ -65,6 +65,7 @@ export const EN_FILTER_4: Record<keyof typeof FILTER_I18N_4, string> = {
 
   'fgroup.lang.all': 'all of',
   'fgroup.lang.any': 'any of',
+  'search.label': 'Search',
   'search.placeholder': 'Search fonts',
   'search.clear': 'Clear search',
   'slider.min': 'minimum',

@@ -1607,12 +1607,16 @@
       const q = s => hdr().querySelector(s);
       const measure = () => {
         const h = hdr().getBoundingClientRect();
-        const parts = ['.fa-ttl', '.fa-fgroups', '.fa-search', '[data-testid=view-open]', '.fa-seg'].map(s => q(s).getBoundingClientRect());
+        const parts = ['.fa-ttl', '.fa-search', '.fa-fgroups', '[data-testid=view-open]', '.fa-seg'].map(s => q(s).getBoundingClientRect());
         const mid = r => (r.top + r.bottom) / 2;
         const shown = [...q('.fa-fgroups').querySelectorAll('button')].filter(b => !b.closest('[data-out]'));
-        const fg = parts[1];
+        const fg = parts[2];
+        const lastRight = Math.max(...shown.map(b => b.getBoundingClientRect().right));
         return { width: window.innerWidth, height: Math.round(h.height), oneRow: parts.every(r => Math.abs(mid(r) - mid(parts[0])) < 6), inside: parts[4].right <= h.right + 1,
-          barFits: shown.every(b => b.getBoundingClientRect().right <= fg.right + 1), shown: shown.map(b => b.dataset.group ?? b.dataset.testid), search: Math.round(parts[2].width) };
+          barFits: shown.every(b => b.getBoundingClientRect().right <= fg.right + 1), shown: shown.map(b => b.dataset.group ?? b.dataset.testid), search: Math.round(parts[1].width),
+          // Cụm tìm + lọc dồn sang phải: sát vạch trước View, xa tiêu đề; thứ tự tìm rồi mới tới nhóm lọc.
+          toView: Math.round(parts[3].left - lastRight), fromTitle: Math.round(parts[1].left - parts[0].right), compact: !!q('.fa-tools').dataset.compact,
+          ordered: parts[1].right <= shown[0].getBoundingClientRect().left + 1 };
       };
       document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
       await clearChips();
@@ -1626,7 +1630,7 @@
         await win([w, 756]);
         const m = measure();
         await fontsReady(); await snap('topbar-one-row-' + w);
-        await log('topbar-one-row-' + w, Math.abs(m.width - w) <= 2 && m.height <= 56 && m.oneRow && m.inside && m.barFits && m.search <= 40 && m.shown.includes('filter-clear-all'), m);
+        await log('topbar-one-row-' + w, Math.abs(m.width - w) <= 2 && m.height <= 56 && m.oneRow && m.inside && m.barFits && m.ordered && m.toView <= 40 && m.search <= 80 && (w < 1344 || !m.compact) && m.shown.includes('filter-clear-all'), m);
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', metaKey: true, bubbles: true, cancelable: true }));
         const opened = !!(await wait(() => document.activeElement === q('.fa-search input') && q('.fa-search').getBoundingClientRect().width > 100, 5000));
         const focus = { active: document.activeElement === q('.fa-search input'), open: q('.fa-search').dataset.open, windowFocused: document.hasFocus() };
@@ -1634,7 +1638,7 @@
         const o = measure();
         await snap('topbar-search-' + w);
         q('.fa-search input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-        const collapsed = !!(await wait(() => q('.fa-search').getBoundingClientRect().width <= 40, 5000));
+        const collapsed = !!(await wait(() => q('.fa-search').getBoundingClientRect().width <= 80, 5000));
         await log('topbar-search-shortcut-' + w, opened && collapsed && o.oneRow && o.inside && o.barFits, { opened, collapsed, focus, ...o });
       }
       await clearChips();

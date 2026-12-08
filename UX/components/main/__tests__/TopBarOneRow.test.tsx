@@ -12,12 +12,12 @@ const q = (s: string) => document.querySelector<HTMLElement>(s);
 const btn = (g: string) => q(`[data-group="${g}"]`)!;
 const set = (f: object) => act(() => { useUiStore.getState().setFilters(f); });
 
-/** jsdom không có layout: cấp bề rộng cho thanh lọc (`.fa-fgroups`) và các nút. */
+/** jsdom không có layout: cấp bề rộng cho khung công cụ (`.fa-tools`: ô tìm + thanh lọc) và các nút. */
 let bar = 1000;
 function layout() {
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('fa-fgroups') ? bar : 0; });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('fa-tools') ? bar : 0; });
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-    return this.classList.contains('fa-fg-btn') ? 80 : this.classList.contains('fa-fg-cleartext') ? 70 : this.classList.contains('fa-fg-clear') ? (this.dataset.icon === 'true' ? 26 : 96) : 0;
+    return this.classList.contains('fa-fg-btn') ? (this.closest('.fa-tools[data-compact]') && !this.dataset.pin ? 40 : 80) : this.classList.contains('fa-fg-label') ? 35 : this.classList.contains('fa-fg-cleartext') ? 70 : this.classList.contains('fa-fg-clear') ? (this.dataset.icon === 'true' ? 26 : 96) : 0;
   });
 }
 const mount = async () => { const r = render(<TopBar api={createMockApi()} />); await settle(); return r; };
@@ -26,9 +26,11 @@ describe('Top Bar một hàng', () => {
   beforeEach(() => { bar = 1000; localStorage.clear(); useUiStore.setState(initial, true); useFilterBar.setState({ group: null, pins: [], dropped: null }); });
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it('thứ tự: tiêu đề, nhóm lọc, ô tìm, View, lưới/danh sách', async () => {
+  it('thứ tự: tiêu đề, rồi cụm phải gồm ô tìm, nhóm lọc, vạch, View, lưới/danh sách', async () => {
     await mount();
-    const order = ['.fa-ttl', '.fa-fgroups', '.fa-search', '[data-testid=view-open]', '.fa-seg'].map(s => q(`header.fa-topbar ${s}`)!);
+    const order = ['.fa-ttl', '.fa-search', '.fa-fgroups', '.fa-tools-sep', '[data-testid=view-open]', '.fa-seg'].map(s => q(`header.fa-topbar ${s}`)!);
+    expect(q('.fa-tools > .fa-search')).toBeTruthy();
+    expect(q('.fa-tools > .fa-fgroups')).toBeTruthy();
     order.slice(1).forEach((el, i) => expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
   });
 
@@ -65,10 +67,33 @@ describe('Top Bar một hàng', () => {
     expect(field().dataset.open).toBe('false');
   });
 
+  it('nút nhóm lọc có icon và chữ, ô tìm trống có nhãn "Tìm"', async () => {
+    await mount();
+    for (const g of ['category', 'properties', 'language', 'more']) {
+      expect(btn(g).querySelector('svg')).toBeTruthy();
+      expect(btn(g).querySelector('.fa-fg-label')!.textContent).not.toBe('');
+      expect(btn(g).getAttribute('aria-label')).toBeNull();
+    }
+    expect(q('.fa-search-label')!.textContent).toMatch(/^(Tìm|Search)$/);
+  });
+
+  it('hẹp thì nút nhóm chỉ còn icon (tên giữ ở aria-label), rộng lại thì chữ trở về', async () => {
+    layout();
+    bar = 220; // 4×80+3×6 = 338 không vừa; 4×40+18 = 178 vừa
+    const r = await mount();
+    expect(q('.fa-tools')!.dataset.compact).toBe('true');
+    expect(btn('category').closest('[data-out]')).toBeNull();
+    expect(btn('category').getAttribute('aria-label')).toMatch(/Category|Phân loại|Loại/);
+    bar = 1000;
+    r.rerender(<TopBar api={createMockApi()} />);
+    await settle();
+    expect(q('.fa-tools')!.dataset.compact).toBeUndefined();
+  });
+
   it('thiếu chỗ: Xoá tất cả thành ×, bộ lọc ghim vào "» n" và mở được từ đó', async () => {
     layout();
     useFilterBar.setState({ pins: ['format', 'styles'] });
-    bar = 470;
+    bar = 330;
     await mount();
     set({ classes: ['serif'] });
     await settle();
@@ -85,7 +110,7 @@ describe('Top Bar một hàng', () => {
 
   it('thiếu hơn nữa: bốn nhóm gộp thành một nút ghi số bộ lọc đang bật', async () => {
     layout();
-    bar = 200;
+    bar = 100;
     await mount();
     set({ classes: ['serif'], italic: true });
     await settle();

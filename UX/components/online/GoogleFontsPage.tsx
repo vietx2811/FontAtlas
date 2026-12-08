@@ -68,10 +68,10 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     const updates = targets.filter(c => c.updateAvailable);
     const one = targets.length === 1 ? targets[0]! : null;
     return [
-      ...(missing.length ? [{ id: 'gf-download', label: t('on.act.download'), icon: <Icon name="download" size={14} />, onSelect: () => missing.forEach(actions.download) }] : []),
-      ...(updates.length ? [{ id: 'gf-update', label: t('on.act.update'), icon: <Icon name="download" size={14} />, onSelect: () => updates.forEach(actions.update) }] : []),
+      ...(missing.length ? [{ id: 'gf-download', label: t('on.act.download'), icon: <Icon name="download" size={15} />, onSelect: () => missing.forEach(actions.download) }] : []),
+      ...(updates.length ? [{ id: 'gf-update', label: t('on.act.update'), icon: <Icon name="download" size={15} />, onSelect: () => updates.forEach(actions.update) }] : []),
       // Gỡ hỏi lại từng họ nên chỉ làm một họ mỗi lần.
-      ...(one && one.availability !== 'notDownloaded' ? [{ id: 'gf-remove', label: t('on.act.remove'), icon: <Icon name="x" size={14} />, danger: true, onSelect: () => actions.remove(one) }] : []),
+      ...(one && one.availability !== 'notDownloaded' ? [{ id: 'gf-remove', label: t('on.act.remove'), icon: <Icon name="x" size={15} />, danger: true, onSelect: () => actions.remove(one) }] : []),
     ];
   };
   const scope: FamilyScope = {
@@ -110,8 +110,11 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
           {excluded > 0 && <span className="fa-gf-excluded" data-testid="gf-excluded"><NoteMark inline kind="info" text={t('on.unmeasured.tip', { n: formatNumber(excluded) })} /><span aria-hidden>{formatNumber(excluded)}</span></span>}
           {status?.offline && !noCatalog && <Tooltip label={t('on.offline.tip', { date: status.fetchedAt ? formatDate(status.fetchedAt) : '—' })}><span className="fa-gf-offline" data-testid="gf-offline" tabIndex={0} role="img" aria-label={t('on.offline')}><Icon name="eject" size={12} /></span></Tooltip>}
         </div>
-        <FilterGroups api={filterApi} count={total} />
-        <SearchField source={{ value: text, set: setText, placeholder: t('on.search') }} onWarm={() => { void api.queryFamilies({ sources: ['google'], limit: 1 }).catch(() => {}); }} />
+        <div className="fa-tools">
+          <SearchField source={{ value: text, set: setText, placeholder: t('on.search') }} onWarm={() => { void api.queryFamilies({ sources: ['google'], limit: 1 }).catch(() => {}); }} />
+          <FilterGroups api={filterApi} count={total} />
+        </div>
+        <span className="fa-tools-sep" aria-hidden />
         <ViewOptions source={sortSource} />
       </header>
       <div className="fa-gf-body">

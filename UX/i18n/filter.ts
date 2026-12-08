@@ -25,7 +25,7 @@ export const FILTER_I18N_3 = {
 
 export const FILTER_I18N_4 = {
  'fgroup.lang.all': 'đủ tất cả', 'fgroup.lang.any': 'một trong',
-  'search.placeholder': 'Tìm font', 'search.clear': 'Xoá tìm kiếm', 'slider.min': 'tối thiểu', 'slider.max': 'tối đa',
+  'search.label': 'Tìm', 'search.placeholder': 'Tìm font', 'search.clear': 'Xoá tìm kiếm', 'slider.min': 'tối thiểu', 'slider.max': 'tối đa',
   'lang.state.off': 'chưa chọn', 'lang.state.full': 'đủ', 'lang.state.near': 'gần đủ', 'lang.row': '{name}: {state}',
 } as const;
 

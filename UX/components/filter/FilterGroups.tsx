@@ -9,6 +9,7 @@ import { applyWithUndo, clearAllFilters, useFilterBar } from '../../store/filter
 import { modKey, shortcutText } from '../../platform';
 import { filterChips, type Chip } from '../main/FilterChips';
 import { Tooltip } from '../ui/Tooltip';
+import { Icon, type IconName } from '../sidebar/icons';
 import { GroupPanel, Section } from './GroupPanels';
 import { FilterPopover } from './FilterPopover';
 import { GROUPS, catalogHidden, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
@@ -18,12 +19,13 @@ import './filterBar.css';
 
 const WIDTH: Record<GroupId, number> = { category: 336, properties: 620, language: 460, more: 640 };
 const LABEL: Record<GroupId, 'fgrp.category' | 'fgrp.properties' | 'fgrp.language' | 'fgrp.more'> = { category: 'fgrp.category', properties: 'fgrp.properties', language: 'fgrp.language', more: 'fgrp.more' };
+const ICON: Record<GroupId, IconName> = { category: 'all', properties: 'sliders', language: 'lang', more: 'more' };
 /** Mục ghim → loại chip nó phủ (để đếm trên nút ghim). */
 const PIN_TYPES: Record<string, string[]> = { tech: ['color', 'style'], slant_deg: ['slant_deg', 'style'], contrast: ['contrast', 'traits'] };
 
 export const ANNOUNCE_MS = 500;
 /** Số đo cố định của thanh (khớp filterGroups.css): nút × và "» n", khe giữa mục, vạch trước bộ lọc ghim. */
-const CLEAR_ICON_W = 26; const MORE_W = 44; const GAP = 6; const SEP_W = 5;
+const LABEL_GAP = 5; const CLEAR_ICON_W = 26; const MORE_W = 44; const GAP = 6; const SEP_W = 5;
 
 export function FilterGroups({ api, count }: { api: Api; count: number | null }): React.JSX.Element {
   const filters = useUiStore(s => s.filters);
@@ -63,25 +65,40 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   // Cùng hàng với tiêu đề và ô tìm: đo sau mỗi lần dựng (nhãn, số đếm đổi bề rộng) và khi khung đổi cỡ.
   const [fit, setFit] = useState(FULL_FIT);
   const [menu, setMenu] = useState(false);
+  // `.fa-tools` = ô tìm + thanh lọc canh phải; đo theo khung đó, vì bề rộng của chính thanh co theo nội dung (đo nó thì đã thu là kẹt).
+  const host = () => { const p = bar.current?.parentElement; return p?.classList.contains('fa-tools') ? p : null; };
+  useLayoutEffect(() => { const h = host(); if (h) { if (fit.iconOnly) h.dataset.compact = 'true'; else delete h.dataset.compact; } }, [fit.iconOnly]);
   const measure = () => {
     const el = bar.current;
     if (!el) return;
     const width = (s: string) => el.querySelector<HTMLElement>(s)?.offsetWidth ?? 0;
+    const frame = host();
+    const search = frame?.querySelector<HTMLElement>('.fa-search') ?? null;
+    const compactNow = !!frame?.dataset.compact;
+    // Nhãn "Tìm" chỉ có chỗ khi ô tìm đang thu; ở dạng icon nó ẩn nhưng vẫn đo được.
+    const label = search && search.dataset.has === 'false' && search.dataset.open !== 'true' ? search.querySelector<HTMLElement>('.fa-search-label')?.offsetWidth ?? 0 : 0;
+    const bonus = label ? label + GAP : 0;
+    const available = frame && frame.clientWidth > 0 ? frame.clientWidth - (search ? search.offsetWidth + (compactNow ? bonus : 0) + GAP : 0) : el.clientWidth;
+    const labelW = (g: GroupId) => { const w = width(`[data-group="${g}"] .fa-fg-label`); return w ? w + LABEL_GAP : 0; };
+    const full = GROUPS.map(g => width(`[data-group="${g}"]`) + (compactNow ? labelW(g) : 0));
     const clear = el.querySelector<HTMLElement>('.fa-fg-clear');
     const next = fitFilters({
-      available: el.clientWidth,
-      groups: GROUPS.map(g => width(`[data-group="${g}"]`)),
+      available,
+      groups: full,
+      compact: frame ? GROUPS.map((g, i) => full[i]! - labelW(g)) : undefined,
+      compactBonus: bonus,
       pins: pins.map(p => width(`[data-group="pin:${p}"]`)),
       clear: clear ? clear.offsetWidth + (clear.dataset.icon === 'true' ? width('.fa-fg-cleartext') : 0) : 0,
       clearIcon: CLEAR_ICON_W, more: MORE_W, gap: GAP, sep: SEP_W,
     });
-    setFit(f => (f.clearIcon === next.clearIcon && f.hiddenPins === next.hiddenPins && f.merged === next.merged ? f : next));
+    setFit(f => (f.clearIcon === next.clearIcon && f.iconOnly === next.iconOnly && f.hiddenPins === next.hiddenPins && f.merged === next.merged ? f : next));
   };
   const latest = useRef(measure); latest.current = measure;
   useLayoutEffect(() => { latest.current(); });
   useEffect(() => {
     const ro = new ResizeObserver(() => latest.current());
-    if (bar.current) ro.observe(bar.current);
+    const frame = host();
+    for (const el of [bar.current, frame, frame?.querySelector('.fa-search')]) if (el) ro.observe(el);
     return () => ro.disconnect();
   }, []);
   const shownPins = pins.length - fit.hiddenPins;
@@ -108,7 +125,8 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const button = (id: string, label: string, n: number, extra?: React.ButtonHTMLAttributes<HTMLButtonElement> & { 'data-pin'?: string }) => (
     <button type="button" className="fa-fg-btn" data-group={id} data-set={n > 0} aria-haspopup="dialog" aria-expanded={group === id} {...extra}
       onClick={() => { if (drag.current?.moved) return; setMenu(false); setGroup(group === id ? null : id); }}>
-      <span>{label}</span>
+      {id in ICON && <Icon name={ICON[id as GroupId]} size={14} />}
+      <span className="fa-fg-label">{label}</span>
       {n > 0 && <span className="fa-fg-n">{n}</span>}
       <span className="fa-fg-caret" aria-hidden>▾</span>
     </button>
@@ -122,7 +140,10 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const open = group && (group.startsWith('pin:') ? pins.includes(group.slice(4)) : true) ? group : null;
   return (
     <div ref={bar} className="fa-fgroups" role="group" aria-label={t('fgrp.bar')} data-testid="filter-groups" data-merged={fit.merged || undefined}>
-      {GROUPS.map(g => <span key={g} data-out={isOut(g) || undefined}>{button(g, t(LABEL[g]), groupCount(g), { title: g === 'category' ? shortcutText('⌥⌘F') : undefined })}</span>)}
+      {GROUPS.map(g => <span key={g} data-out={isOut(g) || undefined}>{button(g, t(LABEL[g]), groupCount(g), {
+        title: [fit.iconOnly ? t(LABEL[g]) : '', g === 'category' ? shortcutText('⌥⌘F') : ''].filter(Boolean).join(' · ') || undefined,
+        'aria-label': fit.iconOnly ? [t(LABEL[g]), groupCount(g) || ''].join(' ').trim() : undefined,
+      })}</span>)}
       {!fit.merged && shownPins > 0 && <span className="fa-fg-sep" aria-hidden />}
       {pins.map((p, i) => (
         <span key={p} data-out={isOut(`pin:${p}`) || undefined}>
