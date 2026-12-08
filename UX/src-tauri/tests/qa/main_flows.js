@@ -967,25 +967,29 @@
       {
         const star = () => document.querySelector('[data-testid=family-favorite]');
         const before = favN(), dbBefore = await favTotal();
-        const on = pressStar(star()), pressed = star()?.getAttribute('aria-pressed');
-        const counted = !!(await wait(() => favN() > before, 8000)), dbOn = await favTotal(), stayed = !!document.querySelector('[data-testid=family-grid]');
-        await settle(300);
+        const t0 = performance.now(), on = pressStar(star()); await sleep(30); const pressed = star()?.getAttribute('aria-pressed');
+        const counted = !!(await wait(() => favN() > before, 8000)), countMs = Math.round(performance.now() - t0), dbOn = await favTotal(), stayed = !!document.querySelector('[data-testid=family-grid]');
+        // Nạp lại từ DB (lưới dựng lại ở mục Yêu thích rồi về Tất cả): dấu sao còn nguyên.
+        favNav()?.click();
+        const kept = !!(await wait(() => star()?.getAttribute('aria-pressed') === 'true', 10000));
+        document.querySelector('[data-nav-id=all]')?.click(); await wait(() => document.querySelector('[data-testid=family-grid]') && star()?.getAttribute('aria-pressed') === 'true', 10000);
+        await settle(500);
         const off = pressStar(star());
         const back = !!(await wait(() => favN() === before && star()?.getAttribute('aria-pressed') === 'false', 8000));
-        await log('favorite-family', on.hit && off.hit && on.w >= 24 && on.h >= 24 && pressed === 'true' && counted && dbOn > dbBefore && stayed && back, { on, off, pressed, before, after: favN(), dbBefore, dbOn, stayed, back });
+        await log('favorite-family', on.hit && off.hit && on.w >= 24 && on.h >= 24 && pressed === 'true' && counted && dbOn > dbBefore && stayed && kept && back, { on, off, pressed, counted, countMs, kept, before, after: favN(), dbBefore, dbOn, stayed, back });
       }
       altG(); await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000);
       await settle(800);
       {
         const star = () => cells()[0]?.querySelector('.fa-star');
         const before = favN(), selected = cells()[0]?.getAttribute('aria-selected');
-        const on = pressStar(star()), pressed = star()?.getAttribute('aria-pressed');
-        const counted = !!(await wait(() => favN() === before + 1, 8000)), untouched = cells()[0]?.getAttribute('aria-selected') === selected;
-        await log('favorite-face', on.hit && on.w >= 24 && on.h >= 24 && pressed === 'true' && counted && untouched && (await favTotal()) === before + 1, { on, pressed, before, after: favN(), untouched });
+        const t0 = performance.now(), on = pressStar(star()); await sleep(30); const pressed = star()?.getAttribute('aria-pressed');
+        const counted = !!(await wait(() => favN() === before + 1, 8000)), countMs = Math.round(performance.now() - t0), untouched = cells()[0]?.getAttribute('aria-selected') === selected;
+        await log('favorite-face', on.hit && on.w >= 24 && on.h >= 24 && pressed === 'true' && counted && untouched && (await favTotal()) === before + 1, { on, pressed, counted, countMs, before, after: favN(), untouched });
         // Mục Yêu thích: đúng thẻ vừa đánh dấu; bỏ sao ngay trong mục thì thẻ, tiêu đề và số ở thanh bên cùng giảm.
         const title = () => Number((document.querySelector('[data-testid=view-count]')?.textContent ?? '').replace(/\D/g, ''));
         favNav()?.click();
-        const opened = !!(await wait(() => cells().length === before + 1 && title() === before + 1, 8000));
+        const opened = !!(await wait(() => cells().length === before + 1 && title() === before + 1 && cells().every(c => c.querySelector('.fa-star')?.getAttribute('aria-pressed') === 'true'), 8000)); // mục này đọc mới từ DB
         await settle(300);
         const off = pressStar(star());
         const dropped = !!(await wait(() => favN() === before && title() === before && cells().length === before, 8000));
