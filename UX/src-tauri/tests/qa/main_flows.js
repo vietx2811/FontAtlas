@@ -1424,13 +1424,18 @@
           const info1 = await drag(cells()[0], navB);
           const b1 = await until(() => count(pb.id), 1, 15000);
           await log('drag-project-add', b1 === 1 && (await count(pa.id)) === 2 && info1.over === 'ok' && !/chuyển|move/i.test(info1.label ?? ''), { b1, a: await count(pa.id), info1 });
-          const oldUndo = new Set([...document.querySelectorAll('.fa-toast button')]);
+          // Lần THÊM và lần CHUYỂN cùng nhắc «QA đích» và đều có "Hoàn tác"; toast chỉ dựng ở khung hình sau, nên phải nhận đúng toast "Đã chuyển"
+          // (nhận theo "mới nhất" hay "chưa có trước lần kéo" đều có lúc bấm nhầm Hoàn tác của lần thêm: a=1, b=1).
+          const toastText = b => b?.closest('.fa-toast')?.querySelector('.fa-toast-text')?.textContent ?? null;
+          const movedUndo = () => [...document.querySelectorAll('.fa-toast button')].find(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && /^(Đã chuyển|Moved) .*QA đích/.test(toastText(b) ?? '')) ?? null;
           const info2 = await drag(cells()[1], navB, true);
           const a2 = await until(() => count(pa.id), 1, 15000);
-          const uM = await wait(() => { const u = toastUndo('QA đích'); return u && !oldUndo.has(u) ? u : null; }, 8000);
-          await log('drag-project-move', a2 === 1 && (await count(pb.id)) === 2 && /chuyển|move/i.test(info2.label ?? '') && !!uM, { a2, b: await count(pb.id), info2, undo: !!uM });
+          const firstSeen = toastText(toastUndo('QA đích')); // toast mà cách chọn theo tên sẽ bấm lúc này (để đối chiếu)
+          const uM = await wait(movedUndo, 8000);
+          await log('drag-project-move', a2 === 1 && (await count(pb.id)) === 2 && /chuyển|move/i.test(info2.label ?? '') && !!uM, { a2, b: await count(pb.id), info2, undo: !!uM, firstSeen, toasts: [...document.querySelectorAll('.fa-toast-text')].map(x => x.textContent) });
+          const clicked = toastText(uM);
           uM?.click();
-          await log('drag-project-move-undo', (await until(() => count(pa.id), 2, 15000)) === 2 && (await count(pb.id)) === 1, { a: await count(pa.id), b: await count(pb.id) });
+          await log('drag-project-move-undo', (await until(() => count(pa.id), 2, 15000)) === 2 && (await count(pb.id)) === 1, { a: await count(pa.id), b: await count(pb.id), clicked, firstSeen });
         }
       } catch (e) { await log('drag-g8-error', false, String(e && e.message || e)); }
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
