@@ -1623,7 +1623,7 @@
         await log('topbar-one-row-' + w, Math.abs(m.width - w) <= 2 && m.height <= 56 && m.oneRow && m.inside && m.barFits && m.search <= 40 && m.shown.includes('filter-clear-all'), m);
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', metaKey: true, bubbles: true, cancelable: true }));
         const opened = !!(await wait(() => document.activeElement === q('.fa-search input') && q('.fa-search').getBoundingClientRect().width > 100, 5000));
-        const focus = { active: document.activeElement === q('.fa-search input'), within: q('.fa-search').matches(':focus-within'), windowFocused: document.hasFocus() };
+        const focus = { active: document.activeElement === q('.fa-search input'), open: q('.fa-search').dataset.open, windowFocused: document.hasFocus() };
         await settle(300);
         const o = measure();
         await snap('topbar-search-' + w);

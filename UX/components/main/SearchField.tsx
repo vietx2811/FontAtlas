@@ -16,6 +16,8 @@ export function SearchField({ onWarm }: { onWarm?: () => void } = {}): React.JSX
   const setQuery = useUiStore(s => s.setQuery);
   const [text, setText] = useState(query);
   const input = useRef<HTMLInputElement>(null);
+  // Mở theo state chứ không theo :focus-within: WebKit không khớp :focus khi cửa sổ không ở trước, ô trống sẽ tự thu lại khi đổi app.
+  const [open, setOpen] = useState(false);
   useFilterHistory();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -28,6 +30,7 @@ export function SearchField({ onWarm }: { onWarm?: () => void } = {}): React.JSX
       const key = e.key.toLowerCase();
       if ((e.metaKey || e.ctrlKey) && (key === 'k' || (key === 'f' && !e.altKey && !e.shiftKey))) {
         e.preventDefault();
+        setOpen(true);
         input.current?.focus();
         input.current?.select();
       }
@@ -45,12 +48,14 @@ export function SearchField({ onWarm }: { onWarm?: () => void } = {}): React.JSX
   };
 
   return (
-    <label className="fa-search" data-has={text !== ''}>
+    <label className="fa-search" data-has={text !== ''} data-open={open}>
       <Tooltip label={t('search.placeholder')} shortcut={shortcutText('⌘F')} disabled={text !== ''}><span className="fa-search-ico"><Icon name="search" size={16} /></span></Tooltip>
-      <input ref={input} value={text} placeholder={t('search.placeholder')} autoComplete="off" aria-label={t('search.placeholder')} onFocus={onWarm}
+      <input ref={input} value={text} placeholder={t('search.placeholder')} autoComplete="off" aria-label={t('search.placeholder')} onFocus={() => { setOpen(true); onWarm?.(); }}
+        // Đổi sang app khác cũng bắn blur nhưng ô vẫn là activeElement: giữ mở.
+        onBlur={() => { if (document.activeElement !== input.current) setOpen(false); }}
         onChange={e => onChange(e.target.value)} onKeyDown={e => {
           if (e.key === 'Escape' && text !== '') { e.preventDefault(); commit(''); return; }
-          if (e.key === 'Escape') { input.current?.blur(); return; } // trống: rời ô, ô thu lại thành icon
+          if (e.key === 'Escape') { setOpen(false); input.current?.blur(); return; } // trống: rời ô, ô thu lại thành icon
           // Ô trống: ⌘⌫ xoá hết bộ lọc.
           if (e.key === 'Backspace' && text === '' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!e.repeat) clearAllFilters(); }
         }} />

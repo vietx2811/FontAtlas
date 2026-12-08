@@ -26,9 +26,9 @@
 /* Ô tìm: trống và không focus thì chỉ còn nút kính lúp; có chữ thì luôn mở. */
 .fa-topbar.has-groups .fa-search { position: relative; width: clamp(120px, calc(30cqw - 20px), 280px); min-width: 0; max-width: none; margin: 0; box-sizing: border-box; }
 .fa-search-ico { display: inline-grid; flex: none; place-items: center; }
-.fa-topbar.has-groups .fa-search[data-has="false"]:not(:focus-within) { width: 30px; height: 30px; padding: 0; gap: 0; justify-content: center; background: transparent; border-color: transparent; cursor: pointer; }
-.fa-topbar.has-groups .fa-search[data-has="false"]:not(:focus-within):hover { background: var(--chrome-active); }
-.fa-topbar.has-groups .fa-search[data-has="false"]:not(:focus-within) :is(input, .fa-kbd) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; overflow: hidden; }
+.fa-topbar.has-groups .fa-search[data-has="false"]:not([data-open="true"]) { width: 30px; height: 30px; padding: 0; gap: 0; justify-content: center; background: transparent; border-color: transparent; cursor: pointer; }
+.fa-topbar.has-groups .fa-search[data-has="false"]:not([data-open="true"]):hover { background: var(--chrome-active); }
+.fa-topbar.has-groups .fa-search[data-has="false"]:not([data-open="true"]) :is(input, .fa-kbd) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; overflow: hidden; }
 .fa-family-row { grid-column: 1 / -1; flex-basis: 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; animation: fa-row-in .12s ease-out both; }
 @keyframes fa-row-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fa-family-row { animation: none; } }
