@@ -609,7 +609,7 @@
     const themeV2 = document.documentElement.dataset.theme; document.documentElement.dataset.theme = "dark"; await settle(400); // đổi theme: chờ vẽ lại trước khi đo/chụp
     const fillGaps = [...document.querySelectorAll('.cmp-tbl .cmp-page')].map(pg => Math.round(pg.parentElement.getBoundingClientRect().bottom - pg.getBoundingClientRect().bottom));
     const noteBg = (document.querySelector('.cmp-tbl .fa-note') ? getComputedStyle(document.querySelector('.cmp-tbl .fa-note')).color : '').match(/\d+/g)?.map(Number) ?? [];
-    await log('compare-dark-fill-and-note-red', fillGaps.length > 0 && fillGaps.every(g => g <= 1) && noteBg.length >= 3 && noteBg[0] > 200 && noteBg[0] > noteBg[1] * 1.5 && noteBg[0] > noteBg[2] * 1.5, { fillGaps, noteBg });
+    await log('compare-dark-fill-and-note-grey', fillGaps.length > 0 && fillGaps.every(g => g <= 1) && noteBg.length >= 3 && Math.max(...noteBg.slice(0, 3)) - Math.min(...noteBg.slice(0, 3)) <= 20 && noteBg[0] >= 120, { fillGaps, noteBg });
     await snap('compare-v2-dark');
     if (themeV2) document.documentElement.dataset.theme = themeV2; else document.documentElement.removeAttribute("data-theme");
     const termC = await termCheck('.cmp-tbl .rh [data-term]');
@@ -1610,8 +1610,11 @@
       };
       document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
       await clearChips();
+      // Đóng khung chi tiết còn mở từ bước trước: ở 1000 nó chiếm nửa cột chính và thanh lọc gộp (đúng thiết kế, không phải thứ đang kiểm).
+      document.querySelector('.fa-panel-close')?.click();
+      document.activeElement?.blur?.(); await settle(300);
       await addFilter('class');
-      (await wait(() => pop()?.querySelector('input[type=checkbox]:not(:disabled)'), 8000))?.click();
+      (await wait(() => pop()?.querySelector('[data-testid^=class-facet-]'), 8000))?.click();
       await wait(() => !!chipOf('class'), 8000); await closePop(); document.activeElement?.blur?.();
       for (const w of [1344, 1000]) {
         await win([w, 756]);
@@ -1620,12 +1623,13 @@
         await log('topbar-one-row-' + w, Math.abs(m.width - w) <= 2 && m.height <= 56 && m.oneRow && m.inside && m.barFits && m.search <= 40 && m.shown.includes('filter-clear-all'), m);
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', metaKey: true, bubbles: true, cancelable: true }));
         const opened = !!(await wait(() => document.activeElement === q('.fa-search input') && q('.fa-search').getBoundingClientRect().width > 100, 5000));
+        const focus = { active: document.activeElement === q('.fa-search input'), within: q('.fa-search').matches(':focus-within'), windowFocused: document.hasFocus() };
         await settle(300);
         const o = measure();
         await snap('topbar-search-' + w);
         q('.fa-search input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         const collapsed = !!(await wait(() => q('.fa-search').getBoundingClientRect().width <= 40, 5000));
-        await log('topbar-search-shortcut-' + w, opened && collapsed && o.oneRow && o.inside && o.barFits, { opened, collapsed, ...o });
+        await log('topbar-search-shortcut-' + w, opened && collapsed && o.oneRow && o.inside && o.barFits, { opened, collapsed, focus, ...o });
       }
       await clearChips();
       await win(size);
