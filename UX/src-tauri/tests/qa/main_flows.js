@@ -23,6 +23,8 @@
   // Số khung hình thật trong 300ms (đo bằng rAF gốc) + trạng thái hiển thị: kèm vào các bước liên quan tới toast.
   const frames = () => new Promise(res => { let n = 0, on = true; const f = () => { n++; if (on) rawRaf(f); }; rawRaf(f); setTimeout(() => { on = false; res({ rafIn300ms: n, visibility: document.visibilityState, rafFallbacks }); }, 300); });
   const fontsReady = () => wait(() => document.fonts.status === 'loaded', 8000); // font đã nạp xong trước khi chụp (điều kiện thật)
+  // Khi thả không nhận (over != 'ok'): ghi phần tử thật sự nằm dưới con trỏ để biết đích bị che hay khuất.
+  const dropHit = (x, y, target) => { const h = document.elementFromPoint(x, y), r = target.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y), view: [window.innerWidth, window.innerHeight], rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], inTarget: !!h && target.contains(h), hit: h ? `${h.tagName.toLowerCase()}.${String(h.className?.baseVal ?? h.className).trim().split(/\s+/).slice(0, 3).join('.')}` : null, drop: Object.keys(h?.closest('[data-drop-col],[data-drop-case],[data-testid]')?.dataset ?? {}).slice(0, 3) }; };
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
   // Ngôn ngữ giao diện cố định cho cả lượt QA (mặc định vi; QA_LANG=en cho lượt chụp ảnh tiếng Anh). Không phụ thuộc ngôn ngữ của máy.
   await wait(() => window.__faLocale, 20000); window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__' || document.querySelector('[data-testid=splash], .fa-onb, .fa-lib'), 8000);
@@ -1308,6 +1310,7 @@
         window.dispatchEvent(ptr('pointermove', tx, ty));
         const layer = await wait(() => document.querySelector('[data-testid=drag-layer]'), 5000);
         const info = { layer: !!layer, count: layer?.querySelector('[data-testid=drag-count]')?.textContent ?? null, over: layer?.dataset.over ?? null };
+        if (info.over !== 'ok') info.at = dropHit(tx, ty, target);
         window.dispatchEvent(ptr('pointerup', tx, ty));
         return info;
       };
@@ -1351,6 +1354,7 @@
         window.dispatchEvent(ptr('pointermove', tx, ty, { metaKey: meta }));
         const layer = await wait(() => document.querySelector('[data-testid=drag-layer]'), 5000);
         const info = { layer: !!layer, over: layer?.dataset.over ?? null, label: layer?.querySelector('small')?.textContent ?? null };
+        if (info.over !== 'ok') info.at = dropHit(tx, ty, target);
         window.dispatchEvent(ptr('pointerup', tx, ty, { metaKey: meta }));
         await wait(() => !document.querySelector('[data-testid=drag-layer]'), 5000);
         return info;
@@ -1454,6 +1458,7 @@
               const sx = sr.left + 20, sy = sr.top + sr.height / 2, tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
               src.dispatchEvent(ptr('pointerdown', sx, sy)); window.dispatchEvent(ptr('pointermove', sx + 12, sy + 12)); window.dispatchEvent(ptr('pointermove', tx, ty));
               const layer = await wait(() => document.querySelector('[data-testid=drag-layer]'), 5000); const over = layer?.dataset.over ?? null;
+              if (over !== 'ok') await log('desk-drag-hit', true, dropHit(tx, ty, target));
               window.dispatchEvent(ptr('pointerup', tx, ty)); await wait(() => !document.querySelector('[data-testid=drag-layer]'), 5000); return over;
             };
             const roleBtn = r => [...document.querySelectorAll('[data-testid=desk-role]')].find(b => b.dataset.role === r);
