@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import { setSplashOpen } from './splashState';
 import { usePrefersReducedMotion } from '../onboarding/blueprint';
-import { BUNDLED_POOL, MAX_USER_FONTS, REDUCED_HOLD_MS, SANS_PART, SERIF_PART, SPLASH_MS, TICKS, WORD, finalFont, pickFonts, sizeForXHeight, stepSlots, tickDelays, xRatio, type PoolFont, type Slot } from './splashModel';
+import { BUNDLED_POOL, EXIT_LETTER_MS, EXIT_MS, EXIT_STAGGER_MS, FADE_MS, MAX_USER_FONTS, REDUCED_HOLD_MS, SANS_PART, SERIF_PART, SPLASH_MS, TICKS, WORD, finalFont, pickFonts, sizeForXHeight, stepSlots, tickDelays, xRatio, type PoolFont, type Slot } from './splashModel';
 import { SANS } from './wordmarkMetrics';
 import './splash.css';
 
@@ -42,19 +42,21 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
   const pool = useRef<PoolFont[]>([...BUNDLED_POOL]);
   const [slots, setSlots] = useState<Slot[]>(() => initialSlots(reduced, pool.current, rand));
   const [final, setFinal] = useState(reduced);
-  const [leaving, setLeaving] = useState(false);
+  // null = đang chạy; 'outline' = từng chữ ra nét viền rồi mất; 'fade' = mờ đi (bỏ qua, hoặc giảm chuyển động).
+  const [exit, setExit] = useState<'outline' | 'fade' | null>(null);
+  const leaving = exit !== null;
   const done = useRef(onDone); done.current = onDone;
-  const stage = useRef<HTMLDivElement>(null); const mark = useRef<HTMLSpanElement>(null);
-  const [guides, setGuides] = useState<{ base: number; x: number } | null>(null);
 
   // Báo "splash đang mở" để Onboarding/phím tắt không nhận phím bên dưới.
   useEffect(() => { setSplashOpen(true); return () => setSplashOpen(false); }, []);
-  const left = useRef(false); const fade = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const left = useRef<'outline' | 'fade' | null>(null); const fade = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(fade.current), []);
-  const finish = useCallback(() => {
-    if (left.current) return;
-    left.current = true; setLeaving(true);
-    fade.current = setTimeout(() => done.current(), 220); // mờ dần rồi mới gỡ lớp phủ
+  const finish = useCallback((how: 'outline' | 'fade') => {
+    // Bấm bỏ qua giữa chuỗi nét viền: chuyển sang mờ nhanh; còn lại chỉ chạy một lần.
+    if (left.current === how || left.current === 'fade') return;
+    left.current = how; setExit(how);
+    clearTimeout(fade.current);
+    fade.current = setTimeout(() => done.current(), how === 'outline' ? EXIT_MS + FADE_MS : FADE_MS); // xong hiệu ứng mới gỡ lớp phủ
   }, []);
 
   // Font người dùng: lọc (có file thật, không ở ổ cloud, đủ glyph = ngôn ngữ eng đủ, ≤ 14), nạp qua bộ nạp preview chung, thêm vào pool khi sẵn sàng.
@@ -90,7 +92,7 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
 
   // Nhịp đảo font: chậm dần, rồi frame cuối.
   useEffect(() => {
-    if (reduced) { const h = setTimeout(finish, hold ? 1e9 : REDUCED_HOLD_MS); return () => clearTimeout(h); }
+    if (reduced) { const h = setTimeout(() => finish('fade'), hold ? 1e9 : REDUCED_HOLD_MS); return () => clearTimeout(h); }
     const delays = tickDelays(TICKS); let tick = 0; let h: ReturnType<typeof setTimeout>;
     const step = () => {
       tick += 1;
@@ -99,7 +101,7 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
       h = setTimeout(step, delays[tick]);
     };
     h = setTimeout(step, delays[0]);
-    const end = setTimeout(finish, hold ? 1e9 : durationMs);
+    const end = setTimeout(() => finish('outline'), hold ? 1e9 : durationMs);
     return () => { clearTimeout(h); clearTimeout(end); };
   }, [reduced, finish, rand, durationMs, hold]);
 
@@ -111,48 +113,25 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
     const skip = (e: Event) => {
       if (e instanceof KeyboardEvent && (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta')) return;
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-      if (!(e instanceof KeyboardEvent && e.repeat)) finish();
+      if (!(e instanceof KeyboardEvent && e.repeat)) finish('fade');
     };
     window.addEventListener('keydown', skip, true); window.addEventListener('keyup', swallowUp, true); window.addEventListener('pointerdown', skip, true);
     return () => { window.removeEventListener('keydown', skip, true); window.removeEventListener('keyup', swallowUp, true); window.removeEventListener('pointerdown', skip, true); };
   }, [finish]);
 
-  // Vạch baseline / x-height khớp thật: đo vị trí baseline của dòng chữ ở frame cuối.
-  const wm = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!final) return;
-    const measure = () => {
-      if (!stage.current || !mark.current || !wm.current) return;
-      const s = stage.current.getBoundingClientRect(); const b = mark.current.getBoundingClientRect();
-      const size = parseFloat(getComputedStyle(wm.current).fontSize);
-      if (!(s.height > 0) || !Number.isFinite(size)) return;
-      setGuides({ base: b.bottom - s.top, x: b.bottom - s.top - size * xRatio(SANS) });
-    };
-    measure();
-    // Reduced motion (hoặc máy nhanh): frame cuối hiện trước khi font nạp xong → đo lại khi font sẵn sàng, nếu không vạch lệch baseline thật.
-    let alive = true;
-    void document.fonts?.ready.then(() => { if (alive) measure(); });
-    window.addEventListener('resize', measure);
-    return () => { alive = false; window.removeEventListener('resize', measure); };
-  }, [final]);
-
   return (
-    <div className="fa-splash" role="status" aria-label={t('splash.label')} data-testid="splash" data-final={final} data-leaving={leaving}>
-      <div className="fa-splash-stage" ref={stage}>
-        {guides && <>
-          <i className="fa-splash-guide x" data-testid="splash-guide-x" style={{ top: guides.x }} />
-          <i className="fa-splash-guide base" data-testid="splash-guide-base" style={{ top: guides.base }} />
-        </>}
+    <div className="fa-splash" role="status" aria-label={t('splash.label')} data-testid="splash" data-final={final} data-leaving={leaving} data-exit={exit ?? undefined}
+      style={{ '--exit-stagger': `${EXIT_STAGGER_MS}ms`, '--exit-letter': `${EXIT_LETTER_MS}ms`, '--exit-ms': `${EXIT_MS}ms` } as React.CSSProperties}>
+      <div className="fa-splash-stage">
         {/* Mỗi ký tự là một span riêng nhưng SÁT nhau (không khoảng trắng); căn theo baseline chung. */}
-        <div className="fa-wm" ref={wm} aria-hidden>
+        <div className="fa-wm" aria-hidden>
           {[...WORD].map((ch, i) => {
             const { font } = slots[i];
             // Mọi font đảo đều chỉnh theo x-height của phần Atlas (cỡ gốc 1em = --wm) nên nhìn đều nhau khi đảo.
             const size = sizeForXHeight(xRatio(SANS), font.ratio);
             return <span key={i} data-testid="splash-char" data-family={font.family} data-locked={slots[i].locked} data-part={i < SERIF_PART.length ? 'serif' : 'sans'}
-              style={{ fontFamily: `"${font.family}", var(--font-ui)`, fontWeight: font.weight, fontSize: `${size}em` }}>{ch}</span>;
+              style={{ '--i': i, fontFamily: `"${font.family}", var(--font-ui)`, fontWeight: font.weight, fontSize: `${size}em` } as React.CSSProperties}>{ch}</span>;
           })}
-          <span className="fa-wm-base" ref={mark} />
         </div>
       </div>
       <p className="fa-splash-hint">{t('splash.skip')}</p>
