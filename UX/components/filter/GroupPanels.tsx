@@ -20,10 +20,12 @@ const SELF_TITLED = ['weight_class', 'width_class', 'x_height_em', 'contrast'];
 export function Section({ api, id }: { api: Api; id: string }): React.JSX.Element {
   const pinned = useFilterBar(s => s.pins.includes(id));
   const name = typeLabel(id);
+  // Ở danh mục Google Fonts thanh đo Contrast bị ẩn, nên mục không còn tự vẽ tên được.
+  const selfTitled = useUiStore(s => SELF_TITLED.includes(id) && !(s.view === 'gf' && id === 'contrast'));
   return (
-    <section className="fa-fg-sec" data-section={id} data-self={SELF_TITLED.includes(id)}>
+    <section className="fa-fg-sec" data-section={id} data-self={selfTitled}>
       <div className="fa-fg-sechead">
-        {!SELF_TITLED.includes(id) && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('lang.quick') : name}</h4></TermTip>}
+        {!selfTitled && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('lang.quick') : name}</h4></TermTip>}
         <button type="button" className="fa-fg-pin" aria-pressed={pinned} data-testid={`pin-${id}`} aria-label={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} title={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} onClick={() => useFilterBar.getState().togglePin(id)}>
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"><path d="M5.5 2h5l-.7 4 2.2 2.5H4l2.2-2.5zM8 8.5V14" /></svg>
         </button>

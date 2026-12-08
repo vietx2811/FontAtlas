@@ -73,6 +73,8 @@ describe('Google Fonts: cùng thẻ và lưới của Library', () => {
   it('mục cần đo hình chữ không hiện; lọc điều danh mục không biết thì đếm số họ bị loại', async () => {
     await mountGf();
     openGroup('properties');
+    // Thanh đo Contrast bị ẩn ở danh mục thì mục vẫn phải có tên riêng.
+    await waitFor(() => expect(document.querySelector('[data-section=contrast] h4')?.textContent).toBe('Contrast'));
     const pop = await screen.findByTestId('group-popover');
     expect(pop.querySelector('[data-section="weight_class"]')).toBeTruthy();
     expect(pop.querySelector('[data-section="x_height_em"]')).toBeNull();
