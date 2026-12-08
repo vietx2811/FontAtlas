@@ -2070,10 +2070,11 @@
       const stacked = boxes();
       await snap('toast-stack');
       await log('toast-stack-3', items().length === 3 && items().every(e => e.dataset.visible === 'true' && e.dataset.expanded === 'false') && Math.abs(stacked[1].top - stacked[0].top) < 24 && stacked[1].width < stacked[0].width, stacked.map(r => [Math.round(r.top), Math.round(r.width), Math.round(r.height)]));
-      { // Toast ở góc dưới phải, đứng trên nút Aa: không che thanh trên; thanh bên không còn khối thông báo riêng.
-        const top = Math.min(...items().map(e => e.getBoundingClientRect().top)), low = Math.max(...items().map(e => e.getBoundingClientRect().bottom));
-        const right = Math.max(...items().map(e => e.getBoundingClientRect().right)), aa = document.querySelector('.fa-composer-btn')?.getBoundingClientRect();
-        await log('toast-bottom-right', top > innerHeight / 2 && innerWidth - right <= 20 && innerHeight - low >= 64 && (!aa || low <= aa.top) && !document.querySelector('.fa-notice'), { top: Math.round(top), bottom: Math.round(low), right: Math.round(right), aaTop: aa && Math.round(aa.top), vw: innerWidth, vh: innerHeight });
+      { // Toast ở giữa-dưới vùng nội dung: không đè sidebar, không che nút chữ mẫu; thanh bên không còn khối thông báo riêng.
+        const rs = items().map(e => e.getBoundingClientRect()), top = Math.min(...rs.map(r => r.top)), low = Math.max(...rs.map(r => r.bottom));
+        const main = document.querySelector('.fa-main')?.getBoundingClientRect(), mid = (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2;
+        const aa = document.querySelector('.fa-composer-btn')?.getBoundingClientRect(), right = Math.max(...rs.map(r => r.right));
+        await log('toast-bottom-center', !!main && top > innerHeight / 2 && Math.abs(mid - (main.left + main.width / 2)) <= 4 && Math.min(...rs.map(r => r.left)) >= main.left && innerHeight - low >= 12 && (!aa || right <= aa.left || low <= aa.top) && !document.querySelector('.fa-notice'), { top: Math.round(top), bottom: Math.round(low), mid: Math.round(mid), main: main && [Math.round(main.left), Math.round(main.width)], aa: aa && [Math.round(aa.left), Math.round(aa.top)], vw: innerWidth, vh: innerHeight });
       }
       items()[0].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       await wait(() => items().every(e => e.dataset.expanded === 'true'), 5000); await settle(600); settleAnims();

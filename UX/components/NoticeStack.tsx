@@ -3,11 +3,12 @@ import { Toaster, toast } from 'sonner';
 import { NoteMark } from './ui/noteMark';
 import { useNoticeStore, type Notice, type NoticeStore } from '../store/notices';
 import { t } from '../i18n';
+import { useToastAnchor } from './toastAnchor';
 
 export const NOTICE_TTL_MS = 8000;
 const MAX_VISIBLE = 3;
-/** Góc dưới phải, ngay trên nút "Aa" (cách đáy 16px, cao 44px): không che thanh trên và hàng thẻ đầu. */
-const TOAST_BOTTOM = 72;
+/** Giữa-dưới vùng nội dung (xem toastAnchor): góc dưới phải để dành cho nút chữ mẫu. */
+const TOAST_BOTTOM = 'var(--toast-bottom, 16px)';
 let serial = 0;
 
 function Body({ n, dismiss }: { n: Notice; dismiss(id: number): void }): React.JSX.Element {
@@ -27,6 +28,7 @@ export function NoticeStack({ store = useNoticeStore }: { store?: NoticeStore })
   const notices = store(s => s.notices);
   const dismiss = store(s => s.dismiss);
   const toasterId = useId();
+  useToastAnchor(notices.length > 0);
   // Chỗ đứng của một thông báo: cùng `key` = cùng một việc ⇒ giữ nguyên toast, chỉ đổi nội dung.
   const shown = useRef(new Map<string, { sid: string; notice: Notice }>());
   const latest = useRef(notices); latest.current = notices;
@@ -60,8 +62,8 @@ export function NoticeStack({ store = useNoticeStore }: { store?: NoticeStore })
   useEffect(() => () => { if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; } }, []);
   useEffect(() => { const m = shown.current; return () => { const ids = [...m.values()].map(v => v.sid); m.clear(); ids.forEach(id => toast.dismiss(id)); }; }, []);
   return (
-    <Toaster id={toasterId} className="fa-notices" position="bottom-right" visibleToasts={MAX_VISIBLE} gap={8}
-      offset={{ bottom: TOAST_BOTTOM, right: 16 }} mobileOffset={{ bottom: TOAST_BOTTOM, right: 16, left: 16 }} containerAriaLabel={t('notice.region')}
+    <Toaster id={toasterId} className="fa-notices" position="bottom-center" visibleToasts={MAX_VISIBLE} gap={8}
+      offset={{ bottom: TOAST_BOTTOM }} mobileOffset={{ bottom: TOAST_BOTTOM, right: 16, left: 16 }} containerAriaLabel={t('notice.region')}
       style={{ '--width': 'min(360px, calc(100vw - 32px))' } as React.CSSProperties} />
   );
 }

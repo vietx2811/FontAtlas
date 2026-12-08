@@ -63,6 +63,7 @@
 
 /* Sonner định vị và xếp chồng; thẻ là của mình. Thẻ nằm sau chỉ ló mép, không lộ chữ. */
 ol.fa-notices { z-index: 90; font-family: inherit; }
+ol.fa-notices[data-sonner-toaster][data-x-position="center"] { left: var(--toast-x, 50%); }
 /* Toast tự dựng không được Sonner đặt bề rộng: đặt ở đây để các thẻ chồng khít nhau. */
 .fa-notices [data-sonner-toast] { width: var(--width); }
 .fa-notices .fa-toast { width: 100%; box-sizing: border-box; }
