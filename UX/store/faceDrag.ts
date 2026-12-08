@@ -46,6 +46,30 @@ export function targetAt(x: number, y: number, doc: Document = document): DropTa
   return { kind, id, name: el.dataset.dropName ?? '', valid: el.dataset.dropHere !== 'true' };
 }
 
+/** Vùng gần mép (px) của cột cuộn được (`data-drag-scroll`) làm nó tự cuộn khi đang kéo; ra quá mép tối đa EDGE_OUT vẫn tính. */
+const EDGE = 44, EDGE_OUT = 60, EDGE_MAX = 14;
+/** px mỗi khung hình: âm = cuộn lên, dương = xuống, 0 = đứng yên. */
+export function edgeScrollSpeed(r: { left: number; right: number; top: number; bottom: number }, x: number, y: number): number {
+  if (x < r.left || x > r.right || y < r.top - EDGE_OUT || y > r.bottom + EDGE_OUT) return 0;
+  const edge = Math.min(EDGE, (r.bottom - r.top) / 3);
+  const up = r.top + edge - y, down = y - (r.bottom - edge);
+  const depth = Math.max(up, down);
+  if (depth <= 0) return 0;
+  return (up > down ? -1 : 1) * Math.max(2, Math.round(EDGE_MAX * Math.min(1, depth / edge)));
+}
+/** Cuộn một nhịp mọi cột đang nằm dưới con trỏ; trả true nếu có cột thật sự dịch. */
+function edgeScroll(x: number, y: number): boolean {
+  let moved = false;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-drag-scroll]')) {
+    const v = edgeScrollSpeed(el.getBoundingClientRect(), x, y);
+    if (!v) continue;
+    const before = el.scrollTop;
+    el.scrollTop = before + v;
+    if (el.scrollTop !== before) moved = true;
+  }
+  return moved;
+}
+
 let cancel: (() => void) | null = null;
 /** Hủy lượt kéo đang chạy (Esc, mất focus, hoặc gỡ màn hình). */
 export function cancelFaceDrag(): void { cancel?.(); }
@@ -66,6 +90,9 @@ export function beginFaceDrag(e: { button: number; clientX: number; clientY: num
   let lastX = sx, lastY = sy, meta = false;
   const moveFrom = o.solo || o.fromRole ? null : (stack.at(-1)?.source() ?? null);
   const set = (x: number, y: number) => useFaceDragStore.setState({ drag: { rows, x, y, over: targetAt(x, y), moveFrom, move: meta && moveFrom !== null, fromRole: o.fromRole } });
+  // Cuộn theo khung hình để con trỏ đứng yên ở mép vẫn cuộn tiếp; cuộn xong tính lại đích đang nằm dưới con trỏ.
+  let frame = 0;
+  const tick = () => { if (edgeScroll(lastX, lastY)) set(lastX, lastY); frame = requestAnimationFrame(tick); };
   const onMove = (ev: PointerEvent) => {
     if (!dragging) {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < DRAG_THRESHOLD) return;
@@ -74,12 +101,14 @@ export function beginFaceDrag(e: { button: number; clientX: number; clientY: num
       rows = !o.solo && sel.has(rowKey(row)) ? [...sel.values()] : [row];
       dragging = true;
       document.body.dataset.faceDragging = 'true';
+      frame = requestAnimationFrame(tick);
     }
     meta = modKey(ev); lastX = ev.clientX; lastY = ev.clientY;
     set(ev.clientX, ev.clientY);
   };
   const onMeta = (ev: KeyboardEvent) => { if (dragging && ev.key === modKeyName()) { meta = ev.type === 'keydown'; set(lastX, lastY); } };
   const end = () => {
+    cancelAnimationFrame(frame);
     window.removeEventListener('pointermove', onMove, true);
     window.removeEventListener('pointerup', onUp, true);
     window.removeEventListener('pointercancel', abort, true);

@@ -398,7 +398,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     {nested && <NestedSourceDialog {...nested} onCancel={() => setNested(null)} onReplace={() => void replaceSource(nested)}
       onCreateCollection={name => { setNested(null); void createCollection(name); }} />}
     <nav className="fa-side" data-testid="sidebar" data-collapsed={collapsed} aria-label={t('side.nav')}>
-      <div className="fa-side-scroll">
+      <div className="fa-side-scroll" data-drag-scroll>
         <NavItem icon="plus" label={t('side.addFont')} onClick={onAddFont} />
         <div className="fa-cloudrow">
           <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
