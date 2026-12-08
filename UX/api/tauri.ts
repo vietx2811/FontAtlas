@@ -280,6 +280,7 @@ export function createTauriApi(): Api {
     listAiShareLog: limit => call('list_ai_share_log', { limit }),
     // Thẻ family (dùng chung Library và Google Fonts).
     queryFamilies: q => call('query_families', { query: familyQuery(q) }),
+    familyFacets: q => call('facets_families', { query: familyQuery(q) }),
     getFamilyCard: key => call('get_family_card', { key }),
     setFamilyFavorite: (key, on) => none(call('set_family_favorite', { key, on })),
     tagFamilies: (tagId, keys, on) => none(call(on ? 'tag_families' : 'untag_families', { req: { tagId, keys } })),

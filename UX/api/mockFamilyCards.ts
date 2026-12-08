@@ -1,10 +1,13 @@
 /** Mock thẻ family: gom các face mock theo họ. */
-import type { FamilyActivationDto, FamilyCardDto, FamilyKeyDto } from '../bindings';
+import type { FacetDto, FamilyActivationDto, FamilyCardDto, FamilyKeyDto, FamilyQueryDto } from '../bindings';
+import type { GfFamilyDto } from './onlineTypes';
 import type { FaceRow } from '../features/library-grid/types';
 import { familyQuery, type FamilyCardsApi } from './familyCards';
 import { CmdError } from './types';
 
-export function createMockFamilyCards(rows: readonly FaceRow[]): FamilyCardsApi {
+export type MockGoogle = { list(): Array<GfFamilyDto & { dateAdded: string }>; activate(family: string): Promise<string>; deactivate(family: string): Promise<void> };
+
+export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoogle): FamilyCardsApi {
   const favorites = new Set<string>(); const on = new Set<string>(); const tags = new Map<string, Set<number>>();
   const id = (k: FamilyKeyDto) => `${k.source}\u0000${k.family.toLowerCase()}`;
   const cards = (): FamilyCardDto[] => {
@@ -23,8 +26,33 @@ export function createMockFamilyCards(rows: readonly FaceRow[]): FamilyCardsApi 
       };
     });
   };
+  const googleCards = (): FamilyCardDto[] => (google?.list() ?? []).map(f => {
+    const key: FamilyKeyDto = { source: 'google', family: f.family };
+    const availability = f.state === 'notDownloaded' ? 'notDownloaded' as const : f.state === 'active' ? 'active' as const : 'downloaded' as const;
+    return {
+      key, family: f.family, availability, measured: false, category: f.category, class: null, designers: f.designers, license: f.license, licenseReview: false,
+      axes: f.axes.map(tag => ({ tag, min: 100, max: 900 })), subsets: f.subsets, vi: f.subsets.includes('vietnamese') ? 'full' as const : 'unknown' as const, viMissing: null, styleCount: f.styleCount,
+      styles: Array.from({ length: f.styleCount }, (_, i) => ({ name: i === 0 ? 'Regular' : `Style ${i + 1}`, weight: 400 + 100 * (i % 4), italic: i % 2 === 1, postscriptName: null, face: null, availability, coords: [], instances: [], fileSize: null })),
+      previewStyle: 0, isFavorite: favorites.has(id(key)), tagIds: [...(tags.get(id(key)) ?? [])], updateAvailable: f.state === 'updateAvailable' || !!f.updateAvailable, localCopy: f.localCopy, dateAdded: f.dateAdded,
+    };
+  });
+  const from = (q: FamilyQueryDto) => [...(!q.sources.length || q.sources.includes('library') ? cards() : []), ...(q.sources.includes('google') ? googleCards() : [])];
+  type Skip = 'availability' | 'category' | 'license' | 'subset' | 'axis' | 'vi' | 'favorite' | 'none';
+  const keep = (c: FamilyCardDto, q: FamilyQueryDto, skip: Skip) => {
+    const text = q.text?.trim().toLowerCase();
+    return (!text || c.family.toLowerCase().includes(text))
+      && (skip === 'availability' || !q.availability.length || q.availability.includes(c.availability))
+      && (skip === 'category' || !q.categories.length || (!!c.category && q.categories.includes(c.category)))
+      && (skip === 'license' || !q.license.length || q.license.includes(c.license))
+      && (skip === 'subset' || q.subsets.every(s => c.subsets.includes(s)))
+      && (skip === 'axis' || q.axes.every(a => c.axes.some(x => x.tag === a)))
+      && (skip === 'vi' || !q.vietnamese || c.vi === 'full')
+      && (skip === 'favorite' || !q.favoritesOnly || c.isFavorite)
+      && (!q.updatesOnly || c.updateAvailable)
+      && q.tagIds.every(t => c.tagIds.includes(t)) && (q.measured?.tagIds ?? []).every(t => c.tagIds.includes(t));
+  };
   const find = (k: FamilyKeyDto) => {
-    const c = cards().find(x => id(x.key) === id(k));
+    const c = (k.source === 'google' ? googleCards() : cards()).find(x => id(x.key) === id(k));
     if (!c) throw new CmdError('not_found', 'family not found');
     return c;
   };
@@ -32,17 +60,36 @@ export function createMockFamilyCards(rows: readonly FaceRow[]): FamilyCardsApi 
   return {
     async queryFamilies(partial) {
       const q = familyQuery(partial);
-      const text = q.text?.trim().toLowerCase();
-      const all = cards()
-        .filter(c => (!text || c.family.toLowerCase().includes(text)) && (!q.favoritesOnly || c.isFavorite) && (!q.sources.length || q.sources.includes(c.key.source)) && q.tagIds.every(t => c.tagIds.includes(t)) && (q.measured?.tagIds ?? []).every(t => c.tagIds.includes(t)))
-        .sort((a, b) => (q.sort === 'styleCount' ? a.styleCount - b.styleCount : a.family.localeCompare(b.family)) * (q.descending ? -1 : 1));
+      const all = from(q).filter(c => keep(c, q, 'none'))
+        .sort((a, b) => (q.sort === 'styleCount' ? a.styleCount - b.styleCount : q.sort === 'dateAdded' && a.dateAdded && b.dateAdded ? a.dateAdded.localeCompare(b.dateAdded) : a.family.localeCompare(b.family)) * (q.descending ? -1 : 1));
       return { total: all.length, offset: q.offset, items: all.slice(q.offset, q.offset + (q.limit ?? 100)), excludedUnmeasured: 0 };
+    },
+    async familyFacets(partial) {
+      const q = familyQuery(partial);
+      const all = from(q);
+      const facet = (fid: string, skip: Skip, of: (c: FamilyCardDto) => string[]): FacetDto => {
+        const m = new Map<string, number>();
+        for (const c of all) if (keep(c, q, skip)) for (const v of of(c)) m.set(v, (m.get(v) ?? 0) + 1);
+        return { id: fid, needsMeasure: false, unmeasured: 0, values: [...m].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)) };
+      };
+      return {
+        total: all.filter(c => keep(c, q, 'none')).length,
+        facets: [
+          facet('availability', 'availability', c => [c.availability]), facet('category', 'category', c => (c.category ? [c.category] : [])),
+          facet('license', 'license', c => [c.license]), facet('subset', 'subset', c => c.subsets), facet('axis', 'axis', c => c.axes.map(a => a.tag)),
+          facet('vi', 'vi', c => [c.vi]), facet('favorite', 'favorite', c => (c.isFavorite ? ['true'] : [])),
+        ],
+      };
     },
     async getFamilyCard(k) { return find(k); },
     async setFamilyFavorite(k, v) { if (v) favorites.add(id(k)); else favorites.delete(id(k)); },
     async tagFamilies(tagId, keys, v) { for (const k of keys) { const s = tags.get(id(k)) ?? new Set<number>(); if (v) s.add(tagId); else s.delete(tagId); tags.set(id(k), s); } },
-    async activateFamily(k) { const c = find(k); on.add(id(k)); return done(c.styleCount); },
-    async deactivateFamily(k) { const c = find(k); on.delete(id(k)); return done(c.styleCount); },
+    async activateFamily(k) {
+      const c = find(k);
+      if (k.source === 'google') { const taskId = await google!.activate(c.family); return { ...done(0), taskId }; }
+      on.add(id(k)); return done(c.styleCount);
+    },
+    async deactivateFamily(k) { const c = find(k); if (k.source === 'google') await google!.deactivate(c.family); else on.delete(id(k)); return done(c.styleCount); },
     async previewFamilyStyle() { return { file: '', url: '', axes: [], weight: null, italic: false }; },
   };
 }
