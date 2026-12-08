@@ -1237,6 +1237,7 @@
       const pick2 = async () => { const cs2 = cells(); cs2[0]?.click(); await wait(() => cells()[0]?.getAttribute('aria-selected') === 'true', 5000); cs2[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })); return !!(await wait(() => /^2 đã chọn$/.test(document.querySelector('[data-testid=selection-count]')?.textContent ?? ''), 5000)); };
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const dragTo = async target => {
+        target.scrollIntoView({ block: 'nearest' }); // cửa sổ thấp (viewport 700): đích có thể khuất sau .fa-side-foot, thả sẽ hụt
         const cr = cells()[0].getBoundingClientRect(), tr = target.getBoundingClientRect();
         const sx = cr.left + cr.width / 2, sy = cr.top + cr.height / 2, tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
         cells()[0].dispatchEvent(ptr('pointerdown', sx, sy));
