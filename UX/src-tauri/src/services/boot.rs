@@ -110,6 +110,10 @@ fn after_ready(state: &Arc<AppState>) {
     if rescan_pref || version_changed {
         let _ = state.scans.enqueue_all_directories_as(state, crate::dto::events::ScanTrigger::Launch);
     }
+    if version_changed {
+        // lượt quét chỉ đi qua nguồn thư mục: Thư viện, font lẻ… phân tích lại riêng
+        crate::services::reanalyze::stale_in_background(state);
+    }
     mark_analyzer_seen_if_current(state);
     // dọn đăng ký session mồ côi (sống qua kill/crash): nền, sau khi UI đã lên; không chặn boot
     let st = state.clone();

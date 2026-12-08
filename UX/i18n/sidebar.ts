@@ -89,6 +89,8 @@ export const SIDEBAR_I18N = {
   'task.unknownTotal': 'Đang đếm…',
   'task.cancelAll': 'Huỷ tất cả',
   'task.scan': 'Quét «{source}»',
+  'task.reanalyze': 'Phân tích lại {count} file',
+  'task.error.reanalyze': 'Phân tích lại bị gián đoạn; kết quả cũ vẫn giữ nguyên.',
   'task.error.scan': 'Quét bị gián đoạn; font đã quét vẫn giữ nguyên.',
   'task.resolveDuplicates': 'Xử lý font trùng',
   'task.resolveDuplicates.cancelConfirm': 'Huỷ gộp font trùng? Phần đã xong giữ nguyên, hoàn tác được.',
