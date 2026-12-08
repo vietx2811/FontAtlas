@@ -25,6 +25,7 @@ pub mod cep;
 pub mod fontreq;
 pub mod gf;
 pub mod gf_measure;
+pub mod gf_preview_queue;
 pub mod indesign;
 pub mod brief;
 pub mod cloud;

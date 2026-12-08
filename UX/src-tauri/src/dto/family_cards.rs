@@ -222,6 +222,16 @@ pub struct FamilyTagReqDto {
     pub keys: Vec<FamilyKeyDto>,
 }
 
+/// Ưu tiên tải file xem trước: `idle` = nạp trước, `visible` = thẻ đang hiện (mặc định), `urgent` = style đang rê.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum PreviewPriorityDto {
+    Idle,
+    Visible,
+    Urgent,
+}
+
 /// Kết quả `previewFamilyStyle` cho style CHƯA tải: file font xem trước đã nằm trong cache (tên = sha256 nội dung, không đoán được
 /// từ đường dẫn). Giao diện đổi `file` thành URL bằng `convertFileSrc(file, 'fontatlas-font')` (như `gfPreviewFetch`), nạp một lần bằng
 /// `@font-face` rồi vẽ mọi chữ mẫu/cỡ bằng CSS (rẻ khi hover-scrub). Style đã tải (`face != null`) dùng bộ nạp font của Library.

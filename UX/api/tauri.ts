@@ -287,7 +287,7 @@ export function createTauriApi(): Api {
     activateFamily: (key, proceed) => call('activate_family', { key, proceed: proceed ?? null }),
     deactivateFamily: key => call('deactivate_family', { key }),
     previewFamilyStyle: async (key, styleIndex) => {
-      const r = await call('preview_family_style', { key, styleIndex });
+      const r = await call('preview_family_style', { key, styleIndex, ticket: null, priority: null });
       return { ...r, url: r.file ? convertFileSrc(r.file, 'fontatlas-font') : '' };
     },
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),

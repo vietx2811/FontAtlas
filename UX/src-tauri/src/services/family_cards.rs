@@ -3,6 +3,7 @@
 //! (thẻ `google`, có face thật); họ Library là mọi face còn lại. Họ chưa tải không có số đo (`measured = false`, `class = null`).
 //! Yêu thích/tag theo họ: họ Library áp cho mọi face của họ; họ Google/Adobe lưu theo khoá họ (`family_favorites`/`family_tags`)
 //! và face của họ thừa hưởng khi được tải (`inherit_marks`).
+use crate::services::gf_preview_queue::Priority;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -1019,14 +1020,23 @@ pub fn activate_family(state: &Arc<AppState>, key: &FamilyKeyDto, on: bool, proc
     Ok(FamilyActivationDto { changed: r.changed, needs_confirmation: r.needs_confirmation, failed: r.failed, busy: r.busy, task_id: None })
 }
 
-pub fn preview_family_style(state: &AppState, key: &FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError> {
+/// `ticket` để huỷ (`gf_preview_cancel`); lời gọi bị huỷ trả mã `cancelled`.
+pub fn preview_family_style(state: &AppState, key: &FamilyKeyDto, style_index: u32, ticket: Option<&str>, priority: Option<PreviewPriorityDto>) -> Result<FamilyStylePreviewDto, CmdError> {
     if key.source != FamilySourceDto::Google {
         return Err(CmdError::invalid_arg("source"));
     }
     let ix = gf::index(state).ok_or_else(|| CmdError::not_found("catalog"))?;
     let fam = ix.family(&key.family).ok_or_else(|| CmdError::not_found("family"))?;
     let st = fam.styles.get(style_index as usize).ok_or_else(|| CmdError::invalid_arg("styleIndex"))?;
-    let file = gf::preview_file(state, fam, &st.file).map_err(CmdError::from)?;
+    let prio = match priority {
+        Some(PreviewPriorityDto::Idle) => Priority::Idle,
+        Some(PreviewPriorityDto::Urgent) => Priority::Urgent,
+        Some(PreviewPriorityDto::Visible) | None => Priority::Visible,
+    };
+    let file = gf::preview_file(state, fam, &st.file, ticket, prio).map_err(|e| match e {
+        gf::GfError::Cancelled => CmdError::new("cancelled", "cancelled"),
+        e => CmdError::from(e),
+    })?;
     Ok(FamilyStylePreviewDto {
         file,
         axes: fam.axes.iter().map(|a| CardAxisDto { tag: a.tag.clone(), min: a.min, max: a.max }).collect(),
