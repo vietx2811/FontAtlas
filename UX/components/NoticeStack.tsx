@@ -21,7 +21,7 @@ export function NoticeStack({ store = useNoticeStore }: { store?: NoticeStore })
     <div className="fa-notices">
       {notices.map(n => (
         <div key={n.id} className={`fa-toast ${n.kind}`} role={n.kind === 'error' ? 'alert' : 'status'}>
-          <span>{n.text}</span>
+          <span className="fa-toast-text">{n.text}</span>
           {n.detail && <NoteMark kind="info" inline testId="notice-detail" text={n.detail} />}
           {n.action && <button type="button" onClick={() => { n.action!.run(); dismiss(n.id); }}>{n.action.label}</button>}
           {n.action2 && <button type="button" onClick={() => { n.action2!.run(); dismiss(n.id); }}>{n.action2.label}</button>}

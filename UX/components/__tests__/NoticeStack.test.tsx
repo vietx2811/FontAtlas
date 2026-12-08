@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTICE_TTL_MS, NoticeStack } from '../NoticeStack';
@@ -28,6 +29,16 @@ describe('NoticeStack', () => {
     act(() => { store.getState().push({ kind: 'info', text: 'Đã bật 3 font', detail: 'App gắn với Case vừa mở' }); });
     expect(screen.getByRole('status').textContent).toBe('Đã bật 3 font!×');
     expect(screen.getByTestId('notice-detail').getAttribute('aria-label')).toBe('App gắn với Case vừa mở');
+  });
+
+  it('dấu "!" trong toast giữ tròn: chỉ phần chữ được giãn, dấu có cỡ cố định', () => {
+    const store = createNoticeStore();
+    render(<NoticeStack store={store} />);
+    act(() => { store.getState().push({ kind: 'error', text: 'Chép không xong', detail: 'đường dẫn' }); });
+    expect(screen.getByText('Chép không xong').className).toBe('fa-toast-text');
+    const css = readFileSync('components/sidebar/sidebar.css', 'utf8');
+    expect(css).not.toMatch(/\.fa-toast span\b/); // từng kéo dấu "!" thành viên dẹt rộng gần cả toast
+    expect(css).toMatch(/\.fa-toast \.fa-note \{[^}]*flex: none;[^}]*width: 16px;[^}]*height: 16px/);
   });
 
   it('thông báo cùng key thay cái cũ; dismissKey gỡ cả nhóm', () => {

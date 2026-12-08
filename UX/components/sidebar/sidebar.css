@@ -66,7 +66,9 @@
 .fa-notices { position: fixed; z-index: 90; top: 54px; right: 16px; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); }
 .fa-toast { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--float); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,.18); font-size: 13px; line-height: 1.45; color: var(--fg); }
 .fa-toast.error { border-color: var(--warn); }
-.fa-toast span { flex: 1; }
+/* Chỉ phần chữ được giãn; dấu "!" là span, phải luôn tròn. */
+.fa-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fa-toast .fa-note { flex: none; width: 16px; height: 16px; margin: 1px 0 0; font-size: 10px; }
 .fa-toast button { color: var(--accent-ink); font-weight: 500; }
 
 .fa-d3-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
