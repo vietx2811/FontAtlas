@@ -53,4 +53,5 @@ export const EN_ONE: Record<string, string> = {
   'set.data.cacheInfo': '{mb} MB · {n} entry',
   'det.glyphs': '{n} glyph',
   'reanalyze.done': 'Re-analyzed {n} file',
+  'peek.faces': '{n} style',
 };

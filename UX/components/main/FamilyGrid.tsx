@@ -406,7 +406,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     const reps = targets.flatMap(c => repFace(c) ?? []);
     const part = applies(reps.length, m);
     return [
-      { id: 'active', icon: ico('power'), label: t(allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
+      { id: 'active', icon: ico('power'), label: t(m > 1 ? (allActive ? 'fam.offAll' : 'fam.onAll') : allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
       ...(scope?.entries(targets) ?? []),
       { id: 'fav', icon: ico('star'), label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
       ...(faceActions ? [{ id: 'lists', icon: ico('folder'), label: t('fam.lists'), hint: part, disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void addToLists(targets, at()) }] : []),

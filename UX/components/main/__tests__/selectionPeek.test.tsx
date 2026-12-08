@@ -68,11 +68,24 @@ describe('Side Peek theo vùng chọn', () => {
     expect(new Set(sent.map(f => f.hashHex))).toEqual(new Set(want));
   });
 
+  it('chọn nhiều family: số "kiểu", nút "Bật tất cả"; Gắn tag bị xám thì rê vào có lý do', async () => {
+    const api = createMockApi();
+    api.listTags = async () => [];
+    await mount(api);
+    fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
+    expect(within(peek()).getByTestId('peek-facts').textContent).toMatch(/^\d+ kiểu/);
+    expect(within(peek()).getByTestId('group-active').textContent).toMatch(/^(Bật|Tắt) tất cả/);
+    const tag = within(peek()).getByTestId('group-tag');
+    expect(tag.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.pointerEnter(tag); await act(async () => { await new Promise(r => setTimeout(r, 700)); });
+    expect(screen.getByRole('tooltip').textContent).toContain('Chưa có tag nào');
+  });
+
   it('chọn nhiều face: peek tóm tắt số face và family', async () => {
     await mount(createMockApi(), false);
     const cells = screen.getAllByRole('gridcell');
     fireEvent.click(cells[0]); fireEvent.click(cells[1], { metaKey: true }); await settle();
-    expect(within(peek()).getByTestId('peek-count').textContent).toBe('2 face');
+    expect(within(peek()).getByTestId('peek-count').textContent).toBe('2 kiểu');
   });
 });
 

@@ -148,7 +148,7 @@ describe('Library: chế độ Theo họ', () => {
     spy.mockRejectedValueOnce(new Error('hỏng')).mockResolvedValue({ changed: 0, needsConfirmation: 1, failed: 0, busy: 0, taskId: null });
     fireEvent.click(cards()[0], { metaKey: true }); fireEvent.click(cards()[1], { metaKey: true });
     fireEvent.contextMenu(slots()[0]);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Bật cả họ' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Bật tất cả' }));
     await settle();
     expect(spy).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('family-confirm')).toBeTruthy();
