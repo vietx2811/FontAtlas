@@ -1180,7 +1180,7 @@ fn presence_reports_client_and_tool_to_the_running_app_without_arguments() {
     wait(&|s| s.clients.iter().all(|c| !c.open));
 }
 
-/// Anatomy (8 đặc trưng đã ship): lọc `search_fonts`, facet chỉ khi được hỏi, mã lạ bị từ chối, và `find_similar` có `mode`.
+/// Anatomy (các đặc trưng đã ship): lọc `search_fonts`, facet chỉ khi được hỏi, mã lạ bị từ chối, và `find_similar` có `mode`.
 #[test]
 fn anatomy_filters_facet_and_similar_modes() {
     use fontatlas_core::anatomy2::{TRAITS_VERSION, TraitValue};
@@ -1200,7 +1200,7 @@ fn anatomy_filters_facet_and_similar_modes() {
     drop(s);
     let mut m = Mcp::start(&lib.data, &lib.root);
 
-    // facet: không có thì không trả; có thì đủ 8 đặc trưng, nhãn tiếng Anh, cờ beta ở "dotted" (ít mẫu)
+    // facet: không có thì không trả; có thì đủ mọi đặc trưng đã ship, nhãn tiếng Anh, cờ beta ở "dotted" (ít mẫu)
     assert!(m.ok("list_facets", json!({})).get("anatomy").is_none());
     let f = m.ok("list_facets", json!({ "facet": "anatomy" }));
     let traits = f["anatomy"].as_array().unwrap();
@@ -1210,13 +1210,15 @@ fn anatomy_filters_facet_and_similar_modes() {
     let count = |code: &str| zero["values"].as_array().unwrap().iter().find(|v| v["code"] == code).unwrap()["count"].as_u64().unwrap();
     assert_eq!((count("slashed"), count("dotted")), (1, 1), "{zero}");
     assert!(zero["values"].as_array().unwrap().iter().find(|v| v["code"] == "dotted").unwrap()["beta"].as_bool().unwrap());
+    assert!(!zero["values"].as_array().unwrap().iter().find(|v| v["code"] == "plain").unwrap()["beta"].as_bool().unwrap(), "{zero}");
     assert!(!f.to_string().contains("vi_mark_collision"), "đặc trưng nội bộ không lộ ra");
 
     // get_font / get_fonts: chỉ đặc trưng đã đo, có code + beta; font chưa đo thì không có khoá anatomy
     let slashed = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
     let detail = m.ok("get_font", json!({ "ref": slashed }));
     assert_eq!(detail["anatomy"]["zero_style"]["code"], "slashed", "{detail}");
-    assert_eq!(detail["anatomy"]["zero_style"]["beta"], false, "{detail}");
+    // "slashed" đạt trên cả tập nhưng nhóm ngẫu nhiên chỉ 2 mẫu → beta
+    assert_eq!(detail["anatomy"]["zero_style"]["beta"], true, "{detail}");
     assert_eq!(detail["anatomy"].as_object().unwrap().len(), 1, "{detail}");
     let dotted = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["dotted"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
     assert_eq!(m.ok("get_font", json!({ "ref": dotted }))["anatomy"]["zero_style"]["beta"], true);
@@ -1307,6 +1309,11 @@ fn type_filters_facet_and_validation() {
         assert_eq!(m.call("search_fonts", bad.clone())["error"]["data"]["code"], "invalid_arg", "{bad}");
     }
 
+    // đuôi Q: có nhãn + chú giải cho AI, mọi mã còn beta
+    let listed = m.ok("list_facets", json!({ "facet": "anatomy" }));
+    let q = listed["anatomy"].as_array().unwrap().iter().find(|t| t["id"] == "q_tail").expect("q_tail");
+    assert!(q["label"].as_str().unwrap().contains('Q') && q["gloss"].as_str().unwrap().len() > 10, "{q}");
+    m.ok("search_fonts", json!({ "anatomy": { "q_tail": ["crossing", "detached"] } }));
     // apex (anatomy2-2): có nhãn trong facet, lọc được, mã lạ bị từ chối
     let a = m.ok("list_facets", json!({ "facet": "anatomy" }));
     let apex = a["anatomy"].as_array().unwrap().iter().find(|t| t["id"] == "apex_m").expect("apex_m");

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use fontatlas_core::anatomy2::measure_traits_for;
 use fontatlas_core::{FontFile, analyze_path, pairing};
-use fontatlas_eval::trait_gold::{CATEGORICAL, apex_crop, sample_image, score, wilson_low};
+use fontatlas_eval::trait_gold::{CATEGORICAL, PAGE_CELLS, apex_crop, contact_page, letter_image, sample_image, score, wilson_low};
 use fontatlas_preview::encode_gray_png;
 
 fn fonts(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -104,6 +104,60 @@ fn apex_sheet(dir: &Path, list: &Path, out: &Path, salt: &str) -> Result<(), Box
     Ok(())
 }
 
+const STOREY: &[(&str, char)] = &[("a_storey", 'a'), ("g_storey", 'g')];
+const TAILS: &[(&str, char)] = &[("q_tail", 'Q'), ("r_leg", 'R'), ("y_tail", 'y')];
+
+/// Phiếu chấm một-chữ-một-đặc-trưng cho các file trong `list` (face 0): predictions.csv (số máy, KHÔNG đưa người chấm) +
+/// labels.csv + img/ + pages/. Đặc trưng chưa có bộ dò vẫn ra phiếu (dự đoán trống).
+fn letter_sheet(letters: &[(&str, char)], dir: &Path, list: &Path, out: &Path, salt: &str) -> Result<(), Box<dyn Error>> {
+    std::fs::create_dir_all(out.join("img"))?;
+    let mut pred = csv::Writer::from_path(out.join("predictions.csv"))?;
+    pred.write_record(["file", "face_index", "trait_id", "code", "num", "reason"])?;
+    let mut sheet: Vec<(String, [String; 2], Option<fontatlas_preview::GrayLine>)> = Vec::new();
+    for name in std::fs::read_to_string(list)?.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let path = dir.join(name);
+        let (Ok(report), Ok(file)) = (analyze_path(&path), FontFile::open(&path)) else { continue };
+        let Ok(faces) = file.faces() else { continue };
+        let (Some(face), Some(r)) = (faces.first(), report.faces.first()) else { continue };
+        let class = pairing::traits_from_face(r).map(|t| t.eff()).unwrap_or(fontatlas_core::classify::Class::Uncertain);
+        let measured = measure_traits_for(face.font(), class);
+        for &(id, ch) in letters {
+            let t = measured.iter().find(|t| t.id == id);
+            pred.write_record([name, "0", id, t.and_then(|t| t.code).unwrap_or(""), "", t.and_then(|t| t.reason).unwrap_or("")])?;
+            let order = blake3::hash(format!("{salt}{name}|0|{id}").as_bytes()).to_hex().to_string();
+            sheet.push((order, [name.to_string(), id.to_string()], letter_image(face, ch)));
+        }
+    }
+    pred.flush()?;
+    sheet.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut labels = csv::Writer::from_path(out.join("labels.csv"))?;
+    labels.write_record(["file", "face_index", "trait_id", "label", "image"])?;
+    for (n, (_, [f, t], g)) in sheet.iter().enumerate() {
+        let image = match g {
+            Some(g) => {
+                let image = format!("img/{:05}.png", n + 1);
+                std::fs::write(out.join(&image), encode_gray_png(g)?)?;
+                image
+            }
+            None => String::new(),
+        };
+        labels.write_record([f.as_str(), "0", t, "", &image])?;
+    }
+    // trang ghép đánh số dòng (số vẽ bằng font fixture): người chấm xem ít ảnh hơn mà vẫn từng chữ một ô
+    std::fs::create_dir_all(out.join("pages"))?;
+    let digits = FontFile::open(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../fontatlas-core/tests/fixtures/roboto.ttf"))?;
+    let digits = digits.faces()?;
+    let numbers: Vec<_> = (1..=sheet.len())
+        .map(|n| fontatlas_preview::render_text(&digits[0], &format!("#{n}"), 32.0, &Default::default()).ok())
+        .collect();
+    let cells: Vec<_> = sheet.iter().zip(&numbers).filter_map(|((_, _, g), n)| Some((g.as_ref()?, n.as_ref()))).collect();
+    for (p, page) in cells.chunks(PAGE_CELLS).enumerate() {
+        std::fs::write(out.join(format!("pages/{:02}.png", p + 1)), encode_gray_png(&contact_page(page))?)?;
+    }
+    labels.flush()?;
+    Ok(())
+}
+
 /// Hồ sơ bề rộng đỉnh để chỉnh ngưỡng: file,letter,w0..w8 (÷ thân H). `list`: mỗi dòng một tên file.
 fn apex_profile(dir: &Path, list: &Path) -> Result<(), Box<dyn Error>> {
     let mut w = csv::Writer::from_writer(std::io::stdout());
@@ -169,6 +223,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         (Some("score"), Some(p), Some(l)) => report(p, l),
         (Some("apex-profile"), Some(dir), Some(list)) => apex_profile(dir, list),
         (Some("apex-sheet"), Some(dir), Some(list)) if a.len() >= 4 => apex_sheet(dir, list, &a[3], a.get(4).and_then(|x| x.to_str()).unwrap_or("")),
-        _ => Err("dùng: traits_gold export <fonts> <out> [salt] | score <predictions.csv> <labels.csv> | apex-sheet <fonts> <list.txt> <out> [salt] | apex-profile <fonts> <list.txt>".into()),
+        (Some(cmd @ ("storey-sheet" | "tail-sheet")), Some(dir), Some(list)) if a.len() >= 4 => {
+            let letters = if cmd == "storey-sheet" { STOREY } else { TAILS };
+            letter_sheet(letters, dir, list, &a[3], a.get(4).and_then(|x| x.to_str()).unwrap_or(""))
+        }
+        _ => Err("dùng: traits_gold storey-sheet|tail-sheet <fonts> <list.txt> <out> [salt] | export <fonts> <out> [salt] | score <predictions.csv> <labels.csv> | apex-sheet <fonts> <list.txt> <out> [salt] | apex-profile <fonts> <list.txt>".into()),
     }
 }

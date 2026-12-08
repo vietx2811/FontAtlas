@@ -15,7 +15,7 @@ const categoryText = (key: string, value: string): string | undefined => ({
   serif_foot: { sans: t('anat.sf.sans'), serif: t('anat.sf.serif'), uncertain: t('anat.sf.uncertain') },
 } as Record<string, Record<string, string>>)[key]?.[value];
 const reasonText = (r: string): string | undefined => ({
-  no_latin_lowercase: t('anat.r.no_latin_lowercase'), missing_glyph: t('anat.r.missing_glyph'), no_outlines: t('anat.r.no_outlines'), low_contrast: t('anat.r.low_contrast'), degenerate: t('anat.r.degenerate'),
+  no_latin_lowercase: t('anat.r.no_latin_lowercase'), not_applicable: t('anat.r.not_applicable'), missing_glyph: t('anat.r.missing_glyph'), no_outlines: t('anat.r.no_outlines'), low_contrast: t('anat.r.low_contrast'), degenerate: t('anat.r.degenerate'),
 } as Record<string, string>)[r];
 
 export function percentileWord(p: number): string {
@@ -38,6 +38,7 @@ const lineLabel = (id: 'cap' | 'x' | 'baseline'): string => (id === 'baseline' ?
 function AxisRow({ a }: { a: AxisReadingDto }): React.JSX.Element {
   const meta = AXIS_META[a.key] ?? { label: a.key };
   const failed = a.quality === 'failed';
+  const na = failed && a.reason === 'not_applicable'; // không phải lỗi đo: đặc trưng vô nghĩa với kiểu chữ này
   const numeric = !failed && !['a_storeys', 'g_storeys'].includes(a.key) && a.rawValue !== null && Number.isFinite(a.rawValue);
   const category = categoryText(a.key, String(a.value));
   const estimated = a.quality === 'estimated';
@@ -51,8 +52,8 @@ function AxisRow({ a }: { a: AxisReadingDto }): React.JSX.Element {
     <li className="fa-axis" data-testid="axis-row" data-axis={a.key} data-quality={a.quality}>
       <span className="fa-axis-ico"><AxisIcon name={a.key} /></span>
       <TermTip term={a.key}><span className="fa-axis-name" data-term={termKey(a.key)}>{meta.label}</span></TermTip>
-      <span className="fa-axis-value">{failed ? t('anat.failed') : numeric ? <>{numberText(a.rawValue!, a.unit)} <small>{unitText(a.unit)}</small></> : category ?? t('anat.unmeasured')}</span>
-      {noteText && <NoteMark inline kind={failed ? 'warn' : 'info'} text={noteText} />}
+      <span className="fa-axis-value">{na ? t('anat.notApplicable') : failed ? t('anat.failed') : numeric ? <>{numberText(a.rawValue!, a.unit)} <small>{unitText(a.unit)}</small></> : category ?? t('anat.unmeasured')}</span>
+      {noteText && <NoteMark inline kind={failed && !na ? 'warn' : 'info'} text={noteText} />}
     </li>
     </Tooltip>
   );

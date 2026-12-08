@@ -164,9 +164,79 @@ pub fn score<'a>(rows: impl IntoIterator<Item = (&'a str, Option<&'a str>, &'a s
     out
 }
 
+/// Một chữ cái cỡ lớn ở vị trí đo chuẩn như engine, có lề; `None` khi font thiếu chữ hoặc chữ không có mực.
+pub fn letter_image(face: &fontatlas_core::Face<'_>, ch: char) -> Option<GrayLine> {
+    let opts = LineOpts { location: fontatlas_core::standard_location(face.font()), ..LineOpts::default() };
+    let g = render_text(face, &ch.to_string(), LETTER_PX, &opts).ok().filter(|g| g.missing == 0 && g.pixels.iter().any(|&p| p < 128))?;
+    let pad = 24u32;
+    let (width, height) = (g.width + 2 * pad, g.height + 2 * pad);
+    let mut pixels = vec![255u8; width as usize * height as usize];
+    for (y, row) in g.pixels.chunks_exact(g.width as usize).enumerate() {
+        let start = (y + pad as usize) * width as usize + pad as usize;
+        pixels[start..start + row.len()].copy_from_slice(row);
+    }
+    Some(GrayLine { width, height, pixels, baseline: g.baseline + pad as f32, missing: 0 })
+}
+
+const LETTER_PX: f32 = 360.0;
+
+const CELL_W: usize = 300;
+const CELL_H: usize = 340;
+const NUM_H: usize = 40;
+/// Số ô mỗi trang phiếu ghép.
+pub const PAGE_CELLS: usize = 20;
+const PAGE_COLS: usize = 5;
+
+/// Ghép tối đa `PAGE_CELLS` ảnh thành một trang; mỗi ô có số dòng phiếu (`number`) ở trên và viền xám.
+pub fn contact_page(cells: &[(&GrayLine, Option<&GrayLine>)]) -> GrayLine {
+    let (width, height) = (CELL_W * PAGE_COLS, CELL_H * PAGE_CELLS.div_ceil(PAGE_COLS));
+    let mut pixels = vec![255u8; width * height];
+    // thu nhỏ vừa ô (không phóng to), canh giữa; lấy mẫu điểm gần nhất
+    let mut paste = |g: &GrayLine, x0: usize, y0: usize, w: usize, h: usize| {
+        let (gw, gh) = (g.width as usize, g.height as usize);
+        let k = (w as f32 / gw as f32).min(h as f32 / gh as f32).min(1.0);
+        let (dw, dh) = ((gw as f32 * k) as usize, (gh as f32 * k) as usize);
+        for y in 0..dh {
+            for x in 0..dw {
+                let src = g.pixels[((y as f32 / k) as usize).min(gh - 1) * gw + ((x as f32 / k) as usize).min(gw - 1)];
+                pixels[(y0 + (h - dh) / 2 + y) * width + x0 + (w - dw) / 2 + x] = src;
+            }
+        }
+    };
+    for (i, (image, number)) in cells.iter().take(PAGE_CELLS).enumerate() {
+        let (x0, y0) = (i % PAGE_COLS * CELL_W, i / PAGE_COLS * CELL_H);
+        if let Some(n) = number {
+            paste(n, x0 + 4, y0 + 4, CELL_W - 8, NUM_H - 4);
+        }
+        paste(image, x0 + 4, y0 + NUM_H, CELL_W - 8, CELL_H - NUM_H - 4);
+    }
+    for y in 0..height {
+        for x in 0..width {
+            if x % CELL_W == 0 || y % CELL_H == 0 {
+                pixels[y * width + x] = 160;
+            }
+        }
+    }
+    GrayLine { width: width as u32, height: height as u32, pixels, baseline: 0.0, missing: 0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn letter_image_has_ink_inside_a_white_margin() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../fontatlas-core/tests/fixtures");
+        let file = fontatlas_core::FontFile::open(&dir.join("roboto.ttf")).unwrap();
+        let faces = file.faces().unwrap();
+        let g = letter_image(&faces[0], 'g').expect("ảnh g");
+        assert!(g.pixels.iter().any(|&p| p < 128));
+        assert!(g.pixels[..g.width as usize].iter().all(|&p| p == 255), "lề trên trắng");
+        assert!(letter_image(&faces[0], '\u{10FFFD}').is_none());
+        let page = contact_page(&[(&g, None)]);
+        assert_eq!((page.width, page.height), (1500, 1360));
+        assert!(page.pixels.iter().any(|&p| p < 128));
+    }
 
     #[test]
     fn apex_crop_is_a_thin_band_with_a_dashed_reference_line_and_none_for_missing_glyphs() {

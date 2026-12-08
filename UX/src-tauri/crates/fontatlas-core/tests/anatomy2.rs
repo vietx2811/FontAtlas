@@ -155,3 +155,76 @@ fn display_and_script_faces_are_not_applicable_except_gsub_traits() {
     }
     assert_eq!(t.len(), measure_traits_for(faces[0].font(), Class::Sans).len());
 }
+
+#[test]
+fn a_and_g_storeys_are_read_from_real_lowercase_only() {
+    use fontatlas_core::anatomy2::{SHIPPED, measure_traits_for};
+    use fontatlas_core::classify::Class;
+    let of = |file: &str, class: Class, id: &str| {
+        let f = fontatlas_core::FontFile::open(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file)).unwrap();
+        let faces = f.faces().unwrap();
+        let t = measure_traits_for(faces[0].font(), class).into_iter().find(|t| t.id == id).expect(id);
+        (t.code, t.reason)
+    };
+    assert_eq!(of("roboto.ttf", Class::Sans, "a_storey"), (Some("double"), None));
+    assert_eq!(of("roboto.ttf", Class::Sans, "g_storey"), (Some("single"), None));
+    assert_eq!(of("libre_baskerville.ttf", Class::Serif, "g_storey"), (Some("double"), None));
+    assert_eq!(of("libre_baskerville_italic_vf.ttf", Class::Serif, "a_storey"), (Some("single"), None));
+    // font chỉ có chữ hoa: chữ "thường" không phải chữ thường, không được gán 1 hay 2 tầng
+    for id in ["a_storey", "g_storey"] {
+        assert_eq!(of("bebas_neue.ttf", Class::Sans, id), (None, Some("not_applicable")), "{id}");
+        assert_eq!(of("dancing_script_vf.ttf", Class::Script, id), (None, Some("not_applicable")), "{id}");
+    }
+    // qua tập kín (2026-12-08): được làm facet/lọc/MCP; a một tầng còn Beta (nhóm ngẫu nhiên chỉ 6 mẫu)
+    for id in ["a_storey", "g_storey"] {
+        let codes = SHIPPED.iter().find(|(t, _)| *t == id).expect(id).1;
+        assert_eq!(codes, ["single", "double"], "{id}");
+        for c in codes {
+            assert_eq!(fontatlas_core::anatomy2::is_beta(id, c), (id, *c) == ("a_storey", "single"), "{id}/{c}");
+        }
+    }
+}
+
+#[test]
+fn q_r_y_tails_are_read_from_real_fonts() {
+    use fontatlas_core::anatomy2::{SHIPPED, measure_traits_for};
+    use fontatlas_core::classify::Class;
+    let of = |file: &str, id: &str| {
+        let f = FontFile::open(&fixture(file)).unwrap();
+        let faces = f.faces().unwrap();
+        // ép Class::Sans để thử bộ dò cả trên font mẫu thuộc loại display
+        let t = measure_traits_for(faces[0].font(), Class::Sans).into_iter().find(|t| t.id == id).expect(id);
+        (t.code, t.reason)
+    };
+    for (file, id, code) in [
+        ("open_sans.ttf", "q_tail", "outside"),
+        ("roboto_vf.ttf", "q_tail", "outside"),
+        ("libre_baskerville.ttf", "q_tail", "outside"),
+        ("chonburi.ttf", "q_tail", "detached"),
+        ("open_sans.ttf", "r_leg", "straight"),
+        ("roboto.ttf", "r_leg", "straight"),
+        ("public_sans_vf.ttf", "r_leg", "straight"),
+        ("playfair_display.ttf", "r_leg", "curved"),
+        ("chonburi.ttf", "r_leg", "curved"),
+        ("bebas_neue.ttf", "r_leg", "vertical"),
+        ("open_sans.ttf", "y_tail", "curved"),
+        ("roboto.ttf", "y_tail", "curved"),
+        ("playfair_display.ttf", "y_tail", "curved"),
+        ("dm_serif_display.ttf", "y_tail", "curved"),
+    ] {
+        assert_eq!(of(file, id), (Some(code), None), "{file} {id}");
+    }
+    // y vẽ như chữ hoa: không có đuôi để chấm
+    assert_eq!(of("bebas_neue.ttf", "y_tail"), (None, Some("not_applicable")));
+    // tập kín 2026-12-09: chỉ q_tail đạt (facet/lọc/MCP), recall từng mã còn dưới 90% nên Beta; r_leg, y_tail giữ nội bộ
+    let codes = SHIPPED.iter().find(|(t, _)| *t == "q_tail").expect("q_tail").1;
+    assert_eq!(codes, ["outside", "crossing", "detached"]);
+    for c in codes {
+        assert!(fontatlas_core::anatomy2::is_beta("q_tail", c), "{c}");
+    }
+    for id in ["r_leg", "y_tail"] {
+        assert!(!SHIPPED.iter().any(|(t, _)| *t == id), "{id}");
+    }
+    // đặc trưng mới ship → face đo ở anatomy2-2 phải đo lại
+    assert_eq!(fontatlas_core::anatomy2::TRAITS_VERSION, "anatomy2-3");
+}
