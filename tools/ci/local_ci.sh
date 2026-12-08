@@ -140,11 +140,11 @@ compute_keys() {
   local tc fe; tc="$(cd "${1:-$PWD}/UX/src-tauri" 2>/dev/null && { rustc -V; cargo -V; cargo clippy -V; } 2>&1 | shasum | cut -c1-8)"
   fe="$( { node -v; npm -v; } 2>&1 | shasum | cut -c1-8)"
   local tauri; tauri="$(cargo tauri -V 2>&1 | shasum | cut -c1-8)"
-  RUST_KEY="$(tree_hash $'\tUX/src-tauri/tests/qa/|\tUX/src-tauri/resources/THIRD-PARTY-NOTICES.txt' UX/src-tauri UX/bindings docs/team/eval UX/python-sidecar UX/binaries)-$tc"
+  RUST_KEY="$(tree_hash $'\tUX/src-tauri/tests/qa/|\tUX/src-tauri/resources/THIRD-PARTY-NOTICES.txt' UX/src-tauri UX/bindings UX/public/fonts docs/team/eval UX/python-sidecar UX/binaries)-$tc"
   # Frontend còn đọc 3 file trong src-tauri (fixture face_row.json, Cargo.toml, tauri.conf.json): đưa vào khoá frontend.
   FRONT_KEY="$(tree_hash $'\tUX/src-tauri/' UX)$(tree_hash '' UX/src-tauri/Cargo.toml UX/src-tauri/tauri.conf.json UX/src-tauri/crates/fontatlas-store/tests/fixtures/face_row.json)-$fe"
-  # vitest còn đọc tests/qa/main_flows.js (appPicker.test.tsx): khoá RIÊNG cho vitest, để sửa kịch bản QA chạy lại vitest mà KHÔNG build lại bundle (BUNDLE_KEY dùng FRONT_KEY).
-  VITEST_KEY="$(printf %s "$FRONT_KEY$(tree_hash '' UX/src-tauri/tests/qa/main_flows.js)" | shasum | cut -c1-16)"
+  # Test frontend đọc thẳng nhiều file trong src-tauri (main_flows.js, pairing.rs, suggest_pair.rs, fontatlas-store/src…): khoá vitest gồm cả src-tauri, khoá RIÊNG cho vitest, để sửa kịch bản QA chạy lại vitest mà KHÔNG build lại bundle (BUNDLE_KEY dùng FRONT_KEY).
+  VITEST_KEY="$(printf %s "$FRONT_KEY$(tree_hash '' UX/src-tauri)" | shasum | cut -c1-16)"
   # THIRD-PARTY-NOTICES.txt chỉ là văn bản (cargo-test/clippy không đọc) nên không nằm trong RUST_KEY, nhưng nó được đóng vào .app → vào khoá bundle.
   BUNDLE_KEY="$(printf %s "$RUST_KEY$FRONT_KEY$tauri$(tree_hash '' UX/src-tauri/resources/THIRD-PARTY-NOTICES.txt)" | shasum | cut -c1-16)"
 }

@@ -9,6 +9,8 @@ Một cổng duy nhất: **CI trên máy Mac của dự án**. Repo nguồn là 
 | light (mặc định) | npm ci, tsc, vitest, vite build, THIRD-PARTY-NOTICES, các test công cụ, tauri debug build, **native QA** | `dev/mvp` |
 | `--full` | thêm `cargo test --workspace`, bindings không lệch, `clippy -D warnings` | `main` |
 
+`--full` chạy `clippy` trước `cargo test`; clippy đỏ thì bỏ các bước Rust và native QA còn lại. Sau khi lấy khoá, mọi nguồn Rust trong checkout CI được `touch` để cargo không dùng lại artifact của nhánh khác. Thử: `bash tools/ci/test_ci_order.sh`.
+
 Light **không** chạy test Rust: đổi mã Rust thì chạy `--full` trước khi vào `dev/mvp`. Không còn gì kiểm Linux và Windows tự động.
 
 ## Luồng gộp
