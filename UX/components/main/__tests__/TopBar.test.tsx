@@ -54,13 +54,13 @@ describe('SearchField', () => {
     expect(useUiStore.getState().query).toBe('');
   });
 
-  it('shows the clear button only while there is text, otherwise the ⌘K hint', () => {
+  it('shows the clear button only while there is text, otherwise the ⌘F hint', () => {
     render(<SearchField />);
     expect(screen.queryByRole('button', { name: 'Xoá tìm kiếm' })).toBeNull();
-    expect(screen.getByText('⌘K')).toBeTruthy();
+    expect(screen.getByText('⌘F')).toBeTruthy();
     fireEvent.change(search(), { target: { value: 'a' } });
     expect(screen.getByRole('button', { name: 'Xoá tìm kiếm' })).toBeTruthy();
-    expect(screen.queryByText('⌘K')).toBeNull();
+    expect(screen.queryByText('⌘F')).toBeNull();
   });
 });
 

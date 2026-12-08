@@ -639,7 +639,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     ...ai,
     ...createMockPresence(),
     ...aiAct,
-    ...createMockFamilyCards(rows),
+    ...createMockFamilyCards(rows, { list: online.gfSnapshot, activate: f => online.gfDownload(f, true), deactivate: f => online.gfDeactivate(f) }),
     ...online,
     ...tasks.api,
     ...library.api,

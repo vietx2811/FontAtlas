@@ -14,7 +14,8 @@ export function cardTags(card: Pick<FamilyCardDto, 'tagIds' | 'class' | 'categor
   const mine = card.tagIds.filter(id => tagNames.has(id)).sort((a, b) => Number(filtered.has(b)) - Number(filtered.has(a)));
   const out: CardTag[] = mine.map(id => ({ label: tagNames.get(id)!, hot: filtered.has(id) }));
   const cls = card.class ?? card.category;
-  if (cls) out.push({ label: cls.charAt(0).toUpperCase() + cls.slice(1), hot: false, isClass: true });
+  // Class không chắc thì không dựng chip (chip không nói được gì, và "Uncertain" không phải thuật ngữ chữ).
+  if (cls && cls !== 'uncertain' && cls !== 'unclassified') out.push({ label: cls.charAt(0).toUpperCase() + cls.slice(1), hot: false, isClass: true });
   return out;
 }
 
@@ -32,36 +33,38 @@ const NO_TAGS: readonly CardTag[] = [];
 const chipWidth = (label: string): number => Math.min(96, 17 + label.length * 5.8);
 const GAP = 5; const MORE_W = 30;
 
-/** Số chip vừa trong `room` px (≥ 1: chip đầu tự co bằng "…"). `room` ≤ 0 = chưa đo → mặc định. */
-export function chipsThatFit(labels: readonly string[], room: number): number {
-  if (room <= 0) return Math.min(labels.length, FAMILY_TAGS_SHOWN);
+/** Số chip vừa trọn trong `room` px; không đủ chỗ cho chip đầu thì 0 (ẩn, không co còn "S…"). `room` null = chưa đo → mặc định. */
+export function chipsThatFit(labels: readonly string[], room: number | null): number {
+  if (room === null) return Math.min(labels.length, FAMILY_TAGS_SHOWN);
   let used = 0; let n = 0;
   for (let i = 0; i < labels.length; i += 1) {
     const need = chipWidth(labels[i]) + (n ? GAP : 0);
     const more = i < labels.length - 1 ? GAP + MORE_W : 0; // còn chip phía sau thì phải chừa chỗ cho "+n"
-    if (used + need + more > room && n >= 1) break;
+    if (used + need + more > room) break;
     used += need; n += 1;
   }
-  return Math.max(1, Math.min(n, labels.length));
+  return n;
 }
 
 /**
- * Chip tag ở chân thẻ: một hàng, không xuống dòng. Số chip theo chỗ còn trống (đo bề rộng vùng tag); chip dài bị cắt bằng "…"
- * (tooltip hiện đủ khi bị cắt), phần dư nằm sau "+n" mở popover. Popover neo vào thẻ (`.fa-fam` có position: relative),
+ * Chip tag trên dòng info của thẻ: một hàng, không xuống dòng. Số chip theo chỗ còn trống (đo bề rộng vùng tag), chip không vừa thì ẩn
+ * (tooltip hiện đủ khi chip dài quá trần bị cắt), phần dư nằm sau "+n" mở popover. Popover neo vào thẻ (`.fa-fam` có position: relative),
  * đóng bằng Esc, bấm ra ngoài hoặc khi chuột rời thẻ.
  */
 export function CardTagChips({ tags = NO_TAGS }: { tags?: readonly CardTag[] }): React.JSX.Element | null {
   useLocale();
   const [open, setOpen] = useState(false);
-  const [room, setRoom] = useState(0);
+  const [room, setRoom] = useState<number | null>(null);
   const box = useRef<HTMLSpanElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setRoom(el.clientWidth));
+    // Thẻ chưa được dàn trang (rộng 0) = chưa đo; thẻ đã có bề rộng mà vùng chip 0 = hết chỗ thật.
+    const measure = () => setRoom(el.closest<HTMLElement>('.fa-fam')?.clientWidth ? el.clientWidth : null);
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setRoom(el.clientWidth);
+    measure();
     return () => ro.disconnect();
   }, [tags.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -81,7 +84,7 @@ export function CardTagChips({ tags = NO_TAGS }: { tags?: readonly CardTag[] }):
   if (!tags.length) return null;
   const fit = chipsThatFit(tags.map(x => x.label), room);
   const shown = tags.slice(0, fit);
-  const rest = tags.length - shown.length;
+  const rest = shown.length ? tags.length - shown.length : 0; // không còn chỗ cho chip nào thì ẩn cả "+n"
   const chip = (x: CardTag, focusable = false) => {
     const el = <span key={x.label} className="fa-fam-tag" data-hot={x.hot || undefined} data-testid="card-tag" tabIndex={focusable || x.isClass ? 0 : undefined}>{x.label}</span>;
     return x.isClass

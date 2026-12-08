@@ -246,6 +246,7 @@ export type { PlanMemberDto } from './PlanMemberDto';
 export type { PreviewCacheInfoDto } from './PreviewCacheInfoDto';
 export type { PreviewInfoDto } from './PreviewInfoDto';
 export type { PreviewItemDto } from './PreviewItemDto';
+export type { PreviewPriorityDto } from './PreviewPriorityDto';
 export type { ProblemDto } from './ProblemDto';
 export type { ProgressDto } from './ProgressDto';
 export type { RawAxisRangeDto } from './RawAxisRangeDto';

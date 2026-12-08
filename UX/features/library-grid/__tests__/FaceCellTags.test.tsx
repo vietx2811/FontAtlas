@@ -31,10 +31,13 @@ describe('tags on the single font card footer', () => {
 describe('chipsThatFit', () => {
   it('chưa đo → 2; đủ chỗ cho tất cả thì không +n; chật thì bớt chip nhưng luôn còn ≥ 1', async () => {
     const { chipsThatFit } = await import('../cardParts');
-    expect(chipsThatFit(['Brand', 'Menu', 'Poster'], 0)).toBe(2);
+    expect(chipsThatFit(['Brand', 'Menu', 'Poster'], null)).toBe(2); // chưa đo
+    expect(chipsThatFit(['Brand', 'Menu', 'Poster'], 0)).toBe(0); // hết chỗ: ẩn, không co còn "S…"
     expect(chipsThatFit(['Brand', 'Menu'], 200)).toBe(2);
     expect(chipsThatFit(['Brand', 'Menu', 'Poster'], 200)).toBe(3);
     expect(chipsThatFit(['Brand', 'Menu', 'Poster'], 90)).toBe(1);
-    expect(chipsThatFit(['Một tag có tên rất dài không được xuống dòng', 'Menu'], 40)).toBe(1);
+    expect(chipsThatFit(['Một tag có tên rất dài không được xuống dòng', 'Menu'], 40)).toBe(0);
+    expect(chipsThatFit(['Sans'], 30)).toBe(0);
+    expect(chipsThatFit(['Sans'], 44)).toBe(1);
   });
 });

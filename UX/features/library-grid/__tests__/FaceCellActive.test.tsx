@@ -26,7 +26,7 @@ describe('FaceCell activation', () => {
     const btn = within(b).getByTestId('cell-active');
     expect(btn.getAttribute('aria-label')).toBe('Bật/Tắt font');
     expect(btn.closest('.fa-fam-name')?.firstElementChild).toBe(btn); // chấm đứng đầu dòng tên
-    expect(btn.closest('.fa-fam-foot')).toBeNull(); // chân thẻ không còn chấm
+    expect(btn.closest('.fa-fam-info')).toBeNull(); // dòng info không có chấm
     expect(btn.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(btn);
     expect(onToggleActive).toHaveBeenCalledTimes(1);

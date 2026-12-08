@@ -42,7 +42,7 @@ describe('điểm rê của thẻ family', () => {
 
   it('nạp face kèm kích thước file để loader tính ngân sách', async () => {
     const acquire = vi.fn(async () => 'x');
-    await createPreviewSource({ previewFamilyStyle: vi.fn() }, { acquire, release: vi.fn() } as never)(card, 0);
+    await createPreviewSource({ previewFamilyStyle: vi.fn(), gfPreviewCancel: vi.fn() }, { acquire, release: vi.fn() } as never)(card, 0);
     expect(acquire.mock.calls[0]).toEqual([{ hashHex: 'ab', faceIndex: 0, fileSize: 1234 }, { soft: false, urgent: false }]);
   });
 });

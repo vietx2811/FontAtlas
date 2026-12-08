@@ -87,6 +87,8 @@ export function createMockOnline(o: MockOnlineOptions = {}, tasks: MockTasks = c
   }
 
   return {
+    /** Cho mock thẻ họ: danh mục hiện tại (rỗng khi tắt hoặc chưa có bản lưu), ngày thêm giả theo thứ tự. */
+    gfSnapshot: () => (!enabled || (o.offline && o.noCache) ? [] : catalog.map(f => ({ ...f, dateAdded: `2020-01-01+${String(added.get(f.family)).padStart(5, '0')}` }))),
     async gfCatalogStatus() { return status(); },
     /** Mock của việc đổi `online_sources_enabled` qua setSettings (mock.ts gọi). */
     setEnabled(on: boolean) { enabled = on; },

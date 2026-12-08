@@ -302,7 +302,8 @@ macro_rules! command_list {
             async clear_ai_log() -> Result<(), CmdError>;
             async list_ai_share_log(limit: u32) -> Result<Vec<AiShareEntryDto>, CmdError>;
             async undo_ai_activation(log_id: i64) -> Result<AiLogEntryDto, CmdError>;
-            async preview_family_style(key: FamilyKeyDto, style_index: u32) -> Result<FamilyStylePreviewDto, CmdError>;
+            async preview_family_style(key: FamilyKeyDto, style_index: u32, ticket: Option<String>, priority: Option<PreviewPriorityDto>) -> Result<FamilyStylePreviewDto, CmdError>;
+            async gf_preview_cancel(tickets: Vec<String>) -> Result<u32, CmdError>;
             async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
             async gf_family_detail(family: String) -> Result<GfDetailDto, CmdError>;
             async gf_preview_fetch(families: Vec<String>) -> Result<Vec<GfPreviewDto>, CmdError>;
@@ -532,7 +533,8 @@ cmd!(list_ai_log(offset: u32, limit: u32) -> AiLogPageDto => |s| ai_control::lis
 cmd!(list_ai_share_log(limit: u32) -> Vec<AiShareEntryDto> => |s| ai_control::list_share_log(s, limit));
 cmd!(clear_ai_log() -> () => |s| ai_control::clear_log(s));
 cmd!(undo_ai_activation(log_id: i64) -> AiLogEntryDto => |s| ai_control::undo(s, log_id));
-cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32) -> FamilyStylePreviewDto => |s| family_cards::preview_family_style(s, &key, style_index));
+cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32, ticket: Option<String>, priority: Option<PreviewPriorityDto>) -> FamilyStylePreviewDto => |s| family_cards::preview_family_style(s, &key, style_index, ticket.as_deref(), priority));
+cmd!(gf_preview_cancel(tickets: Vec<String>) -> u32 => |s| Ok(gf::preview_cancel(s, &tickets)));
 cmd!(gf_catalog_search(query: GfSearchDto) -> GfSearchPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
 cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
 cmd!(gf_measure_status() -> GfMeasureStatusDto => |s| crate::services::gf_measure::status(s));

@@ -9,6 +9,7 @@ import { applyDevBoot, applyDevPreset, devInitial } from './store/devPreset';
 import { LocaleBoundary } from './i18n/LocaleBoundary';
 import { chooseLocale, initLocale, hasChosenThisSession } from './i18n';
 import { installScrollFade } from './components/ui/scrollFade';
+import { useNoticeStore } from './store/notices';
 
 installScrollFade();
 // Trong cửa sổ Tauri: lệnh thật (UX/bindings). Ngoài Tauri hoặc VITE_FA_API=mock: mock, kèm preset trạng thái cho dev/QA.
@@ -17,6 +18,8 @@ const { api } = createApi(dev ? { initial: devInitial(location.hash), tickMs: 15
 setApi(withInflightDedupe(api));
 // QA native chọn ngôn ngữ xác định (không phụ thuộc ngôn ngữ của máy chạy QA).
 (window as unknown as { __faLocale?: typeof chooseLocale }).__faLocale = chooseLocale;
+// QA native đẩy thông báo thử để kiểm toast (xếp chồng, cập nhật tại chỗ).
+(window as unknown as { __faNotices?: typeof useNoticeStore }).__faNotices = useNoticeStore;
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

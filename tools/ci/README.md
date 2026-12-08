@@ -59,10 +59,15 @@ bash tools/ci/disk_gc.sh --apply "$CARGO_TARGET_DIR"
 bash tools/ci/disk_gc.sh --apply --max-files 150000 "$CARGO_TARGET_DIR"
 ```
 
-Vì sao giới hạn số file: với `debug/deps` gần một triệu mục, lần chạy đầu của mỗi binary mới mất khoảng 130 giây và `cargo test` mất gần 5 giờ; target mới (khoảng 30 nghìn mục) thì khoảng 7 phút. Ngưỡng 150000 là ước chọn, chưa đo điểm bắt đầu chậm. Thư mục `_trash-*` vẫn chiếm chỗ cho tới khi xoá tay.
+Vì sao giới hạn số file: với `debug/deps` gần một triệu mục, lần chạy đầu của mỗi binary mới mất khoảng 130 giây và `cargo test` mất gần 5 giờ; target mới (khoảng 30 nghìn mục) thì khoảng 7 phút. Ngưỡng 150000 là ước chọn, chưa đo điểm bắt đầu chậm. Thư mục `_trash-*` vẫn chiếm chỗ cho tới khi bị xoá.
 
-Chạy mỗi tuần (ví dụ sáng thứ Hai) khi không có build nào đang chạy; xem kết quả dry-run trước khi `--apply`.
-Test: `bash tools/ci/disk_gc_test.sh` (chỉ dùng thư mục tạm giả).
+### Lượt tự động hằng tuần (`disk_gc_weekly.sh`)
+
+`bash tools/ci/disk_gc_weekly.sh [--apply] <thư mục chứa target>` dọn đúng ba target `cargo-target-{dev,ci,shared}`: incremental cũ hơn 7 ngày (không áp trần dung lượng), giới hạn 150000 mục (vượt thì xoá cả `debug` ngay trong lượt, lượt build sau dựng lại), và xoá `_trash-*` do gc tạo còn sót (có dấu `.fa-gc-trash`; thư mục làm tay không bị đụng). Bỏ qua khi CI máy chạy hoặc target bị khoá. Log: `~/.fontatlas-ci/gc/weekly.log`.
+
+Lịch: launchd, Chủ nhật 03:00, mẫu `tools/ci/disk_gc_weekly.plist.in`. Chép hai script vào `~/.fontatlas-ci/bin/` để lịch không phụ thuộc nhánh đang mở; sửa script thì chép lại. Cài hoặc gỡ lịch phải được chủ máy đồng ý.
+
+Test: `bash tools/ci/disk_gc_test.sh`, `bash tools/ci/disk_gc_weekly_test.sh` (chỉ dùng thư mục tạm giả).
 
 ## Test của chính công cụ
 

@@ -46,7 +46,7 @@ describe('AI bật/tắt font — toast', () => {
     await act(async () => { await Promise.resolve(); });
     let ev!: AiActivationEvent;
     await act(async () => { ev = api.emit({ app: 'Claude Code', action: 'activate', done: 3, skipped: 1, failed: 0, undoUntil: nowSec() + 30 }); });
-    expect(screen.getByRole('status').textContent).toContain('Claude Code vừa bật 3 font');
+    expect((await screen.findByRole('status')).textContent).toContain('Claude Code vừa bật 3 font'); // Sonner dựng toast ở nhịp sau
     expect(screen.getByRole('status').textContent).toContain('bỏ qua 1');
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác' }));
     await waitFor(async () => expect((await api.listAiLog(0, 10)).entries.find(e => e.id === ev.logId)?.undone).toBe(true));
@@ -56,7 +56,7 @@ describe('AI bật/tắt font — toast', () => {
     render(<><AiActivationToasts api={api} store={store} /><NoticeStack store={store} /></>);
     await act(async () => { await Promise.resolve(); });
     await act(async () => { api.emit({ app: 'Cursor', action: 'deactivate', done: 2, skipped: 0, failed: 0, undoUntil: nowSec() - 5 }); });
-    expect(screen.getByRole('status').textContent).toContain('Cursor vừa tắt 2 font');
+    expect((await screen.findByRole('status')).textContent).toContain('Cursor vừa tắt 2 font');
     expect(screen.queryByRole('button', { name: 'Hoàn tác' })).toBeNull();
     await act(async () => { api.emit({ app: 'Cursor', action: 'activate', done: 0, skipped: 0, failed: 0, undoUntil: nowSec() + 30 }); });
     expect(screen.getAllByRole('status')).toHaveLength(1);

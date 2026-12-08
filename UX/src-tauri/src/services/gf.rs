@@ -15,6 +15,7 @@ use fontatlas_gfonts::install::{self, InstallError, Installer, Provenance};
 use fontatlas_gfonts::{Family, FileEntry};
 use fontatlas_store::{FaceKey, SourceKind};
 
+use crate::services::gf_preview_queue::{Outcome, PreviewQueue, Priority};
 use fontatlas_gfonts::preview as gfpreview;
 
 use crate::dto::gf::*;
@@ -197,8 +198,8 @@ pub struct GfState {
     undo: Mutex<HashMap<String, UndoRec>>,
     undo_seq: std::sync::atomic::AtomicU64,
     gate: FamilyGate,
-    /// Một lần xem trước một lúc: tổng đồng thời ≤ 4 dù UI gọi dồn.
-    preview_gate: Mutex<()>,
+    /// Hàng tải file xem trước: ≤ 4 lượt song song, huỷ và ưu tiên được.
+    previews: PreviewQueue,
     /// Việc "đo trước" danh mục (một lượt một lúc).
     pub(crate) measure: crate::services::gf_measure::Job,
     /// Một khoá cho cả hai danh sách: người đọc không bao giờ thấy nửa cũ nửa mới.
@@ -251,7 +252,7 @@ impl GfState {
     }
     /// Đang tải file xem trước cho người dùng.
     pub(crate) fn previewing(&self) -> bool {
-        matches!(self.preview_gate.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+        self.previews.active()
     }
     pub(crate) fn trash_override(&self) -> Option<PathBuf> {
         self.trash_dir.get().cloned()
@@ -1056,46 +1057,73 @@ pub(crate) fn fetch_into(state: &AppState, commit: &str, items: Vec<FileEntry>, 
     run_async(async { Ok::<_, GfError>(gfpreview::fetch_many_cancellable(&fetcher_for(&net)?, commit, items, dir, cancel).await) })?
 }
 
+/// Bảo đảm file xem trước đã có (kho "đo trước" hoặc cache), tải qua hàng nếu chưa. Không giữ khoá nào trong lúc tải
+/// ngoài chỗ của hàng.
+fn fetch_preview(state: &AppState, commit: &str, entry: &FileEntry, ticket: Option<&str>, prio: Priority) -> Outcome {
+    // file đã "đo trước" có sẵn trong kho riêng: hiện ngay, không tải lại
+    if gfpreview::cached_path(&crate::services::gf_measure::dir(state), entry).is_file() {
+        return Outcome::Done;
+    }
+    let dir = preview_dir(state);
+    let have = gfpreview::cached_path(&dir, entry);
+    if have.is_file() {
+        gfpreview::touch(&have);
+        return Outcome::Done;
+    }
+    let net = state.gf.net().clone();
+    state.gf.previews.run(&entry.sha256.to_lowercase(), ticket, prio, |cancel| {
+        let r = fetcher_for(&net).and_then(|f| run_async(async { gfpreview::fetch_one_abortable(&f, commit, entry, &dir, cancel).await }));
+        match r {
+            Ok(Ok(_)) => {
+                gfpreview::prune(&dir, gfpreview::MAX_CACHE_BYTES);
+                Outcome::Done
+            }
+            Ok(Err(fontatlas_gfonts::fetch::FetchError::Cancelled)) => Outcome::Cancelled,
+            _ => Outcome::Failed,
+        }
+    })
+}
+
+/// Bỏ các yêu cầu xem trước mang vé này (thẻ đã ra khỏi màn); trả số yêu cầu đã huỷ.
+pub fn preview_cancel(state: &AppState, tickets: &[String]) -> u32 {
+    state.gf.previews.cancel(tickets)
+}
+
 /// Tải file Regular của các họ vào cache xem trước (tối đa 4 một lúc). Họ không có trong danh mục → `url` rỗng.
 pub fn preview_fetch(state: &AppState, families: &[String]) -> Result<Vec<GfPreviewDto>, GfError> {
     if !enabled(state) {
         return Err(GfError::Disabled);
     }
     let ix = index(state).ok_or(GfError::NotInCatalog)?;
-    let net = state.gf.net().clone();
-    let dir = preview_dir(state);
-    let picks: Vec<(String, Option<FileEntry>)> = families.iter().take(64).map(|n| (n.clone(), ix.family(n).and_then(gfpreview::pick_regular).cloned())).collect();
-    // file đã "đo trước" có sẵn trong kho riêng: hiện ngay, không tải lại
-    let measured = crate::services::gf_measure::dir(state);
-    let items: Vec<FileEntry> = picks.iter().filter_map(|(_, e)| e.clone()).filter(|e| !gfpreview::cached_path(&measured, e).is_file()).collect();
     let commit = ix.catalog.repo_commit.clone();
-    let _gate = state.gf.preview_gate.lock().unwrap_or_else(|e| e.into_inner());
-    let results = run_async(async {
-        Ok::<_, GfError>(gfpreview::fetch_many(&fetcher_for(&net)?, &commit, items, &dir).await)
-    })??;
-    gfpreview::prune(&dir, gfpreview::MAX_CACHE_BYTES);
-    let mut it = results.into_iter();
-    Ok(picks
-        .into_iter()
-        .map(|(family, e)| {
-            let url = match e {
-                Some(e) if gfpreview::cached_path(&measured, &e).is_file() => format!("{}_0.font", e.sha256.to_lowercase()),
-                Some(e) => match it.next() {
-                    Some(Ok(_)) => format!("{}_0.font", e.sha256.to_lowercase()),
-                    _ => String::new(),
-                },
-                None => String::new(),
-            };
-            GfPreviewDto { family, url }
-        })
-        .collect())
+    let commit = commit.as_str();
+    let picks: Vec<(String, Option<FileEntry>)> = families.iter().take(64).map(|n| (n.clone(), ix.family(n).and_then(gfpreview::pick_regular).cloned())).collect();
+    Ok(std::thread::scope(|scope| {
+        let running: Vec<_> = picks
+            .iter()
+            .map(|(family, e)| {
+                let got = e.as_ref().map(|e| scope.spawn(move || (fetch_preview(state, commit, e, None, Priority::Visible) == Outcome::Done).then(|| format!("{}_0.font", e.sha256.to_lowercase()))));
+                (family.clone(), got)
+            })
+            .collect();
+        running
+            .into_iter()
+            .map(|(family, got)| GfPreviewDto { family, url: got.and_then(|t| t.join().ok().flatten()).unwrap_or_default() })
+            .collect()
+    }))
 }
 
 /// `fontatlas-font://…/<sha256>_0.font` của file xem trước (không phải font trong thư viện). `None` = không phải file xem trước.
 pub fn serve_preview_font(state: &AppState, uri: &str, origin: Option<&str>) -> Option<fontatlas_preview::PreviewHttp> {
     let (hash, _) = fontatlas_preview::parse_font_uri(uri).ok()?;
     let path = preview_dir(state).join(format!("{hash}.ttf"));
-    let bytes = std::fs::read(path).or_else(|_| std::fs::read(crate::services::gf_measure::dir(state).join(format!("{hash}.ttf")))).ok()?;
+    let bytes = match std::fs::read(&path) {
+        Ok(b) => {
+            gfpreview::touch(&path);
+            b
+        }
+        Err(_) => std::fs::read(crate::services::gf_measure::dir(state).join(format!("{hash}.ttf"))).ok()?,
+    };
     Some(fontatlas_preview::PreviewHttp {
         status: 200,
         content_type: "font/ttf",
@@ -1107,6 +1135,7 @@ pub fn serve_preview_font(state: &AppState, uri: &str, origin: Option<&str>) -> 
 }
 
 pub fn preview_cache_clear(state: &AppState) {
+    state.gf.previews.cancel_all();
     gfpreview::clear(&preview_dir(state));
 }
 
@@ -1433,22 +1462,17 @@ fn do_folder_change(state: &Arc<AppState>, old: &Path, new: &Path, move_existing
 }
 
 /// Tải (vào cache xem trước, không cài) file font của MỘT style và trả `<sha256>_0.font`. Họ Variable: nhiều style dùng chung một file.
-pub(crate) fn preview_file(state: &AppState, fam: &Family, file_path: &str) -> Result<String, GfError> {
+/// `GfError::Cancelled` = vé đã bị huỷ.
+pub(crate) fn preview_file(state: &AppState, fam: &Family, file_path: &str, ticket: Option<&str>, prio: Priority) -> Result<String, GfError> {
     if !enabled(state) {
         return Err(GfError::Disabled);
     }
     let ix = index(state).ok_or(GfError::NotInCatalog)?;
-    let entry = fam.files.iter().find(|f| f.path == file_path).cloned().ok_or(GfError::NotInCatalog)?;
-    let net = state.gf.net().clone();
-    let dir = preview_dir(state);
-    let commit = ix.catalog.repo_commit.clone();
-    let _gate = state.gf.preview_gate.lock().unwrap_or_else(|e| e.into_inner());
-    let sha = entry.sha256.to_lowercase();
-    let r = run_async(async { Ok::<_, GfError>(gfpreview::fetch_many(&fetcher_for(&net)?, &commit, vec![entry], &dir).await) })??;
-    gfpreview::prune(&dir, gfpreview::MAX_CACHE_BYTES);
-    match r.into_iter().next() {
-        Some(Ok(_)) => Ok(format!("{sha}_0.font")),
-        _ => Err(GfError::Offline("preview".into())),
+    let entry = fam.files.iter().find(|f| f.path == file_path).ok_or(GfError::NotInCatalog)?;
+    match fetch_preview(state, &ix.catalog.repo_commit, entry, ticket, prio) {
+        Outcome::Done => Ok(format!("{}_0.font", entry.sha256.to_lowercase())),
+        Outcome::Cancelled => Err(GfError::Cancelled),
+        Outcome::Failed => Err(GfError::Offline("preview".into())),
     }
 }
 

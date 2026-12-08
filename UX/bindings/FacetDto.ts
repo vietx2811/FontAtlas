@@ -3,7 +3,8 @@ import type { FacetValueDto } from "./FacetValueDto";
 
 export type FacetDto = { 
 /**
- * source | availability | category | class | license | subset | axis | vi | tag | favorite
+ * source | availability | category | class | license | subset | axis | vi | tag | styleCount | favorite |
+ * format (ttf|otf) | italic ("true" có kiểu nghiêng, "false" có kiểu thẳng) | variable | weight (100…900) | lang (mã ISO 639-3)
  */
 id: string, 
 /**
@@ -11,6 +12,6 @@ id: string,
  */
 needsMeasure: boolean, values: Array<FacetValueDto>, 
 /**
- * Số họ không có giá trị cho facet này vì chưa đo (chỉ khi `needsMeasure`).
+ * Số họ trong phạm vi không biết giá trị cho facet này (chưa đo / danh mục không nói).
  */
 unmeasured: number, };
