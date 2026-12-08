@@ -99,3 +99,32 @@ describe('dark --faint keeps 4.5:1 on canvas and panel', () => {
     expect(ratio(get('--faint'), get('--panel'))).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe('thẻ xếp chồng: lớp dưới không bao giờ nổi hơn thẻ trước', () => {
+  const alphas = (sel: RegExp) => {
+    const b = css.match(sel)![1];
+    const a = (k: string) => Number(b.match(new RegExp(`${k}:\\s*rgba\\(250, 250, 250, (\\.\\d+)\\)`))![1]);
+    return { front: a('--card-line'), one: a('--stack-line-1'), two: a('--stack-line-2') };
+  };
+
+  it('tối: viền thẻ trước >= lớp 1 > lớp 2, ở cả hai khối theme tối', () => {
+    for (const sel of [/:root\[data-theme="dark"\][^{]*{([^}]*)}/, /:root:not\(\[data-theme="light"\]\)\s*{([^}]*)}/]) {
+      const { front, one, two } = alphas(sel);
+      expect(front).toBeGreaterThanOrEqual(one);
+      expect(one).toBeGreaterThan(two);
+    }
+  });
+
+  it('sáng: viền thẻ trước là --border, lớp dưới dùng mặc định không đậm hơn', () => {
+    const b = css.match(/\n:root\s*{([^}]*)}/)![1];
+    expect(b).toMatch(/--card-line:\s*var\(--border\);/);
+    expect(b).not.toMatch(/--stack-line/);
+  });
+
+  it('thẻ họ và thẻ face dùng chung viền thẻ trước', () => {
+    const fam = readFileSync(resolve(process.cwd(), 'features/library-grid/familyCard.css'), 'utf8');
+    const grid = readFileSync(resolve(process.cwd(), 'features/library-grid/libraryGrid.css'), 'utf8');
+    expect(fam).toMatch(/\n\.fa-fam {[^}]*border: 1px solid var\(--card-line\)/);
+    expect(grid).toMatch(/\n\.fa-cell {[^}]*border: 1px solid var\(--card-line\)/);
+  });
+});

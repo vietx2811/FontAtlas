@@ -2,17 +2,17 @@
  * Bề mặt thẻ chung cho lưới (chuẩn = thẻ family cũ của FamilyGrid): dòng 1 = chấm + tên (+ dấu góc "!"/nguồn); dòng 2 = info (số kiểu · kiểu · chip · định dạng); thân = chữ mẫu.
  * Thẻ kiểu đơn (FaceCell) và thẻ family (FamilyCard) dùng đúng các lớp này; thẻ đơn chỉ khác ở chỗ không có số kiểu.
  */
-.fa-fam { position: relative; display: flex; flex-direction: column; height: 178px; box-sizing: border-box; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); user-select: none; -webkit-user-select: none; transition: border-color .15s; }
-.fa-fam:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.fa-fam { position: relative; display: flex; flex-direction: column; height: 178px; box-sizing: border-box; overflow: hidden; background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-md); user-select: none; -webkit-user-select: none; transition: border-color .15s; }
+.fa-fam:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--card-line)); }
 .fa-fam:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fa-fam[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 /* Ô trong LibraryGrid (hàng flex, mỗi ô lề 4px); trong FamilyGrid khe nằm ở grid-gap nên lề 0. */
 .fa-fam[role="gridcell"] { flex: 1; min-width: 0; margin: 4px; text-align: left; }
 /*
  * Lớp xếp chồng: 2 kiểu = một lớp, từ 3 kiểu = hai lớp, mỗi lớp lệch 3px xuống dưới/phải (tổng 6px, nằm trong khe lưới 8px).
- * Càng sâu viền và nền càng nhạt về phía nền trang; không dùng bóng tối.
+ * Lớp dưới không nổi hơn thẻ trước: viền <= viền thẻ, thấy được nhờ nền lớp nhỉnh hơn nền trang; càng sâu càng nhạt; không dùng bóng tối.
  */
-.fa-fam[data-stack] { --layer-1-line: var(--stack-line-1, var(--border)); --layer-1-fill: color-mix(in srgb, var(--card) 85%, var(--background)); --layer-2-line: var(--stack-line-2, color-mix(in srgb, var(--border) 75%, transparent)); --layer-2-fill: color-mix(in srgb, var(--card) 55%, var(--background)); --layer-ring: 0 0 0 0 transparent; --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line); box-shadow: var(--layer-ring), var(--layers); }
+.fa-fam[data-stack] { --layer-1-line: var(--stack-line-1, var(--border)); --layer-1-fill: var(--card); --layer-2-line: var(--stack-line-2, color-mix(in srgb, var(--border) 75%, transparent)); --layer-2-fill: color-mix(in srgb, var(--card) 60%, var(--background)); --layer-ring: 0 0 0 0 transparent; --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line); box-shadow: var(--layer-ring), var(--layers); }
 .fa-fam[data-stack="2"] { --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line), 6px 6px 0 -1px var(--layer-2-fill), 6px 6px 0 0 var(--layer-2-line); }
 .fa-fam[data-stack]:hover { --layer-1-line: color-mix(in srgb, var(--accent) 32%, var(--border)); --layer-2-line: color-mix(in srgb, var(--accent) 18%, var(--border)); }
 .fa-fam-slot[data-selected] .fa-fam[data-stack] { --layer-ring: 0 0 0 3px var(--accent-soft); --layer-1-line: color-mix(in srgb, var(--accent) 45%, var(--border)); --layer-2-line: color-mix(in srgb, var(--accent) 25%, var(--border)); box-shadow: var(--layer-ring), var(--layers); }

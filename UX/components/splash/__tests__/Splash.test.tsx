@@ -32,8 +32,22 @@ describe('Splash', () => {
     expect(screen.getByTestId('splash').getAttribute('data-final')).toBe('true');
     expect(fams()).toEqual(['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter']);
     const size = (i: number) => parseFloat(chars()[i].style.fontSize);
-    expect(size(0)).toBeGreaterThan(size(4)); // serif cỡ lớn hơn để cùng x-height
+    expect(size(1)).toBeGreaterThan(size(4)); // 'ont' serif cỡ lớn hơn để cùng x-height
+    // 'F' là chữ hoa: cao đúng bằng 'A' (không theo x-height, nếu không F nhô cao hơn A ~20%).
+    expect(size(0) * (1410 / 2000)).toBeCloseTo(size(4) * (1490 / 2048), 6);
+    expect(chars()[0].style.fontWeight).toBe('560'); // bù nét vì F đặt cỡ nhỏ hơn 'ont'
     expect(size(4)).toBeCloseTo(1, 6);
+    expect(chars().every(c => c.getAttribute('data-locked') === 'true')).toBe(true);
+  });
+
+  it('khi bắt đầu tan, mọi chữ đã ở font cuối dù nhịp đảo bị chậm', async () => {
+    render(<Splash onDone={() => {}} durationMs={300} />);
+    await advance(320);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
+    const final = ['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter'];
+    expect(fams()).toEqual(final);
+    await advance(300); // nhịp đảo không được chạy tiếp lúc đang tan
+    expect(fams()).toEqual(final);
     expect(chars().every(c => c.getAttribute('data-locked') === 'true')).toBe(true);
   });
 

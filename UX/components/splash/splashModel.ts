@@ -22,6 +22,13 @@ export const xRatio = (f: Pick<WordmarkFont, 'xHeight' | 'upm'>): number => f.xH
 export const sizeForXHeight = (xHeightPx: number, ratio: number): number => xHeightPx / ratio;
 /** Cỡ chữ của phần serif sao cho x-height bằng phần sans cỡ `sansSize`. */
 export const serifSizeFor = (sansSize: number): number => sizeForXHeight(sansSize * xRatio(SANS), xRatio(SERIF));
+export const capRatio = (f: Pick<WordmarkFont, 'capHeight' | 'upm'>): number => f.capHeight / f.upm;
+/** 'F' đứng cạnh 'A' nên khớp theo chiều cao chữ hoa; theo x-height như chữ thường thì F nhô cao hơn A ~20%. */
+export const FINAL_CAP_SIZE = capRatio(SANS) / capRatio(SERIF);
+/** Nét của 'F' mảnh đi vì đặt cỡ nhỏ hơn 'ont': tăng wght để nét vẫn cùng độ đậm. */
+export const FINAL_CAP_WEIGHT = 560;
+/** Cỡ (em của --wm) của ký tự `i`. */
+export const charSize = (i: number, { font, locked }: Slot): number => (locked && i === 0 ? FINAL_CAP_SIZE : sizeForXHeight(xRatio(SANS), font.ratio));
 
 export type PoolFont = { family: string; weight: number; ratio: number; user: boolean };
 /** Font đóng gói (OFL) để đảo khi thư viện trống hoặc chưa nạp xong font người dùng. Tỉ lệ x-height đã đo. */
@@ -79,7 +86,7 @@ export function pickFrom(pool: readonly PoolFont[], rand: () => number, avoid?: 
 /** Nhịp `tick` (1…count) cho 9 ký tự: ký tự đã tới lượt khoá → font cuối; còn lại → ngẫu nhiên. */
 export type Slot = { font: PoolFont; locked: boolean };
 export function finalFont(i: number): PoolFont {
-  return i < SERIF_PART.length ? { family: SERIF.family, weight: SERIF.weight, ratio: xRatio(SERIF), user: false } : { family: SANS.family, weight: SANS.weight, ratio: xRatio(SANS), user: false };
+  return i < SERIF_PART.length ? { family: SERIF.family, weight: i === 0 ? FINAL_CAP_WEIGHT : SERIF.weight, ratio: xRatio(SERIF), user: false } : { family: SANS.family, weight: SANS.weight, ratio: xRatio(SANS), user: false };
 }
 export function stepSlots(prev: readonly Slot[], tick: number, pool: readonly PoolFont[], rand: () => number, count = TICKS): Slot[] {
   return Array.from({ length: WORD.length }, (_, i) => {

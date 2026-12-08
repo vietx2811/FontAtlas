@@ -1,6 +1,6 @@
 // Splash khi mở app (cũng là phần mở đầu của onboarding lần đầu — một component duy nhất).
 // "FontAtlas" hiện ra bằng cách đảo font NGẪU NHIÊN (từ thư viện của người dùng, lọc an toàn; thiếu thì dùng font đóng gói), nhịp chậm dần,
-// từng ký tự khoá lệch nhịp; frame cuối: "Font" = Newsreader, "Atlas" = Inter, CÙNG x-height, chung baseline, không khoảng trắng.
+// từng ký tự khoá lệch nhịp; frame cuối: "Font" = Newsreader, "Atlas" = Inter, CÙNG x-height, 'F' cao bằng 'A', chung baseline, không khoảng trắng.
 // Bấm/phím bất kỳ = bỏ qua. prefers-reduced-motion = hiện thẳng frame cuối. Không chặn app: chỉ là lớp phủ, app dựng song song bên dưới.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Api } from '../../api';
@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import { setSplashOpen } from './splashState';
 import { usePrefersReducedMotion } from '../onboarding/blueprint';
-import { BUNDLED_POOL, EXIT_LETTER_MS, EXIT_MS, EXIT_STAGGER_MS, FADE_MS, MAX_USER_FONTS, REDUCED_HOLD_MS, SANS_PART, SERIF_PART, SPLASH_MS, TICKS, WORD, finalFont, pickFonts, sizeForXHeight, stepSlots, tickDelays, xRatio, type PoolFont, type Slot } from './splashModel';
+import { BUNDLED_POOL, EXIT_LETTER_MS, EXIT_MS, EXIT_STAGGER_MS, FADE_MS, MAX_USER_FONTS, REDUCED_HOLD_MS, SANS_PART, SERIF_PART, SPLASH_MS, TICKS, WORD, charSize, finalFont, pickFonts, stepSlots, tickDelays, xRatio, type PoolFont, type Slot } from './splashModel';
 import { SANS } from './wordmarkMetrics';
 import './splash.css';
 
@@ -101,7 +101,8 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
       h = setTimeout(step, delays[tick]);
     };
     h = setTimeout(step, delays[0]);
-    const end = setTimeout(() => finish('outline'), hold ? 1e9 : durationMs);
+    // Máy bận làm nhịp đảo trễ: chốt font cuối trước khi tan, để khung viền không còn chữ nào ở font tạm.
+    const end = setTimeout(() => { clearTimeout(h); setSlots(initialSlots(true, pool.current, rand)); setFinal(true); finish('outline'); }, hold ? 1e9 : durationMs);
     return () => { clearTimeout(h); clearTimeout(end); };
   }, [reduced, finish, rand, durationMs, hold]);
 
@@ -127,8 +128,8 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
         <div className="fa-wm" aria-hidden>
           {[...WORD].map((ch, i) => {
             const { font } = slots[i];
-            // Mọi font đảo đều chỉnh theo x-height của phần Atlas (cỡ gốc 1em = --wm) nên nhìn đều nhau khi đảo.
-            const size = sizeForXHeight(xRatio(SANS), font.ratio);
+            // Mọi font đảo đều chỉnh theo x-height của phần Atlas (cỡ gốc 1em = --wm) nên nhìn đều nhau khi đảo; riêng 'F' khoá cuối khớp chiều cao chữ hoa.
+            const size = charSize(i, slots[i]);
             return <span key={i} data-testid="splash-char" data-family={font.family} data-locked={slots[i].locked} data-part={i < SERIF_PART.length ? 'serif' : 'sans'}
               style={{ '--i': i, fontFamily: `"${font.family}", var(--font-ui)`, fontWeight: font.weight, fontSize: `${size}em` } as React.CSSProperties}>{ch}</span>;
           })}

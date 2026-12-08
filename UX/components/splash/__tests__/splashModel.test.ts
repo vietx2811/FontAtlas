@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { X_HEIGHT, UPM } from '../../onboarding/glyphOutlines';
 import { BUNDLED_POOL, NEEDED_GLYPHS, SANS_PART, SERIF_PART, TICKS, WORD, finalFont, isSafeFontPath, isSplashCandidate, lockTick, pickFonts, serifSizeFor, sizeForXHeight, stepSlots, tickDelays, xRatio, type Slot } from '../splashModel';
@@ -104,5 +105,15 @@ describe('shuffle rhythm', () => {
     }
     expect(slots.every(s => s.locked)).toBe(true);
     expect(slots.map(s => s.font.family)).toEqual([...WORD].map((_, i) => (i < 4 ? 'Newsreader' : 'Inter')));
+  });
+});
+
+describe('khung nét viền', () => {
+  it('ruột chữ tô màu nền đè lên nét, để các đường chồng của font biến thiên (A, t) không lộ ra', () => {
+    const css = readFileSync(resolve(process.cwd(), 'components/splash/splash.css'), 'utf8');
+    expect(css).toMatch(/\.fa-wm \{[^}]*paint-order: stroke fill/);
+    const kf = css.slice(css.indexOf('@keyframes sp-letter-out'), css.indexOf('@media (prefers-reduced-motion'));
+    expect(kf).not.toContain('transparent');
+    expect(kf).toMatch(/color: var\(--sheet\); -webkit-text-stroke: 2px var\(--sp-line\)/);
   });
 });

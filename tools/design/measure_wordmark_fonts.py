@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Đo x-height của hai font bundled dùng cho wordmark "Font|Atlas" của splash → UX/components/splash/wordmarkMetrics.ts.
+"""Đo x-height và chiều cao chữ 'F' của các font bundled dùng cho wordmark "Font|Atlas" của splash → UX/components/splash/wordmarkMetrics.ts.
 
-x-height = đỉnh PHẲNG của glyph 'x' (không phải 'o', có overshoot) ở đúng wght sẽ dùng, theo đơn vị font. Hard-code vào TS; test kiểm lại tỉ lệ.
+x-height = đỉnh PHẲNG của glyph 'x' (không phải 'o', có overshoot); capHeight = đỉnh của glyph 'F' (chữ hoa đầu wordmark); đo ở wght gốc, theo đơn vị font. Hard-code vào TS; test kiểm lại tỉ lệ.
 Chạy:  /tmp/v/bin/python tools/design/measure_wordmark_fonts.py   (venv có fonttools brotli)
 """
 from pathlib import Path
@@ -21,7 +21,8 @@ for const, family, file, wght, lic in SPEC:
     gs, cm = t.getGlyphSet(), t.getBestCmap()
     assert all(ord(c) in cm for c in "FontAtlas"), family
     bp = BoundsPen(gs); gs[cm[ord("x")]].draw(bp)
-    rows.append(f"/** {family} {wght}, đỉnh phẳng của 'x' = {round(bp.bounds[3])}/{t['head'].unitsPerEm} em. Giấy phép: public/fonts/{lic}. */\n"
-                f"export const {const}: WordmarkFont = {{ family: '{family}', weight: {wght}, upm: {t['head'].unitsPerEm}, xHeight: {round(bp.bounds[3])} }};")
-OUT.write_text("// Tạo bởi tools/design/measure_wordmark_fonts.py. Không sửa tay.\nexport type WordmarkFont = { family: string; weight: number; upm: number; xHeight: number };\n" + "\n".join(rows) + "\n")
+    cap = BoundsPen(gs); gs[cm[ord("F")]].draw(cap)
+    rows.append(f"/** {family} {wght}, đỉnh phẳng của 'x' = {round(bp.bounds[3])}, đỉnh 'F' = {round(cap.bounds[3])} trên {t['head'].unitsPerEm}/em. Giấy phép: public/fonts/{lic}. */\n"
+                f"export const {const}: WordmarkFont = {{ family: '{family}', weight: {wght}, upm: {t['head'].unitsPerEm}, xHeight: {round(bp.bounds[3])}, capHeight: {round(cap.bounds[3])} }};")
+OUT.write_text("// Tạo bởi tools/design/measure_wordmark_fonts.py. Không sửa tay.\nexport type WordmarkFont = { family: string; weight: number; upm: number; xHeight: number; capHeight: number };\n" + "\n".join(rows) + "\n")
 print(OUT.read_text())

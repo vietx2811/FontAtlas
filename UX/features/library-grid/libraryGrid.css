@@ -8,10 +8,10 @@
 .fa-cell {
   position: relative; flex: 1; min-width: 0; margin: 4px; box-sizing: border-box; text-align: left;
   display: flex; flex-direction: column; justify-content: space-between; gap: 10px; overflow: hidden;
-  padding: 12px 12px 10px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: 12px 12px 10px; background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-md);
   transition: border-color .15s, box-shadow .15s; user-select: none; -webkit-user-select: none;
 }
-.fa-cell:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.fa-cell:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--card-line)); }
 .fa-cell[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .fa-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fa-cell-skeleton { background: var(--surface-2); border-color: transparent; }
