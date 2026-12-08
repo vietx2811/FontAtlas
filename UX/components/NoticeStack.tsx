@@ -6,6 +6,8 @@ import { t } from '../i18n';
 
 export const NOTICE_TTL_MS = 8000;
 const MAX_VISIBLE = 3;
+/** Góc dưới phải, ngay trên nút "Aa" (cách đáy 16px, cao 44px): không che thanh trên và hàng thẻ đầu. */
+const TOAST_BOTTOM = 72;
 let serial = 0;
 
 function Body({ n, dismiss }: { n: Notice; dismiss(id: number): void }): React.JSX.Element {
@@ -58,8 +60,8 @@ export function NoticeStack({ store = useNoticeStore }: { store?: NoticeStore })
   useEffect(() => () => { if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; } }, []);
   useEffect(() => { const m = shown.current; return () => { const ids = [...m.values()].map(v => v.sid); m.clear(); ids.forEach(id => toast.dismiss(id)); }; }, []);
   return (
-    <Toaster id={toasterId} className="fa-notices" position="top-right" visibleToasts={MAX_VISIBLE} gap={8}
-      offset={{ top: 54, right: 16 }} mobileOffset={{ top: 54, right: 16, left: 16 }} containerAriaLabel={t('notice.region')}
+    <Toaster id={toasterId} className="fa-notices" position="bottom-right" visibleToasts={MAX_VISIBLE} gap={8}
+      offset={{ bottom: TOAST_BOTTOM, right: 16 }} mobileOffset={{ bottom: TOAST_BOTTOM, right: 16, left: 16 }} containerAriaLabel={t('notice.region')}
       style={{ '--width': 'min(360px, calc(100vw - 32px))' } as React.CSSProperties} />
   );
 }

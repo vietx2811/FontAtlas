@@ -90,7 +90,7 @@ describe('Tải về máy — Sidebar', () => {
     reveal.mockRejectedValueOnce(new CmdError('source_unavailable', 'Thư mục của nguồn hiện không truy cập được'));
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Dự án khách/ })); await settle();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Hiện trong Finder' })); await settle();
-    expect(document.querySelector('.fa-notice')?.textContent).toMatch(/không truy cập được/);
+    expect(useNoticeStore.getState().notices.at(-1)).toMatchObject({ kind: 'error', text: expect.stringMatching(/không truy cập được/) });
   });
 
   it('English UI: button, progress and menu are translated', async () => {

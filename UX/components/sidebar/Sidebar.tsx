@@ -48,7 +48,14 @@ type Counts = { all: number | null; star: number | null; dups: number | null };
 type Nested = { newPath: string; existing: SourceDto; nesting: Nesting };
 type Ctx = { kind: SidebarMenuKind; id: number | null; name: string; anchor: MenuAnchor; el: HTMLElement; keyboard: boolean; colActive?: number };
 type Confirm = { title: string; body: string; ok: string; run(): Promise<void> | void };
-type Notice = { text: string; action?: { label: string; run(): void } };
+type Notice = { text: string; error?: boolean; action?: { label: string; run(): void } };
+/** Thông báo của thanh bên đi qua toast chung: một chỗ duy nhất (khoá `side`), lỗi ở lại tới khi đóng. */
+const SIDE_KEY = 'side';
+const setNotice = (n: Notice | null): void => {
+  const store = useNoticeStore.getState();
+  if (!n) { store.dismissKey(SIDE_KEY); return; }
+  store.push({ kind: n.error ? 'error' : 'info', key: SIDE_KEY, text: n.text, action: n.action, ttlMs: n.action ? 30_000 : undefined });
+};
 
 /** Tag hệ thống (style:/mood:/use:): do danh mục sở hữu, không đổi tên/xoá từ thanh bên. */
 const isSystemTag = (name: string): boolean => /^(style|mood|use):/.test(name);
@@ -116,7 +123,6 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const [cases, setCases] = useState<CaseSummaryDto[]>([]);
   const studioOpen = useUiStore(s => s.studio || s.desk !== null);
   const [counts, setCounts] = useState<Counts>({ all: null, star: null, dups: null });
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [nested, setNested] = useState<Nested | null>(null);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<number | null>(null);
@@ -165,7 +171,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     finally { running.current = false; loaded.current = true; }
   }, [loadOnce]);
   // Lần nạp đầu chưa xong thì bump/libraryRev đến sớm không kích thêm lần nạp: lần đang chạy sẽ lấy số mới nhất.
-  useEffect(() => { if (running.current && !loaded.current) return; refresh().catch(e => setNotice({ text: t('side.loadFail', { msg: e?.message ?? e }) })); }, [refresh, scanVersion, libraryRev]);
+  useEffect(() => { if (running.current && !loaded.current) return; refresh().catch(e => setNotice({ error: true, text: t('side.loadFail', { msg: e?.message ?? e }) })); }, [refresh, scanVersion, libraryRev]);
   // sourcesRev (quét changed=false còn file chưa tải, tải cloud xong/huỷ) chỉ đổi số liệu nguồn: nạp lại mỗi danh sách nguồn, không chạy cả loadOnce (thẻ, tag, queryFaces, trùng, case).
   const lastSourcesRev = useRef(sourcesRev);
   useEffect(() => {
@@ -195,14 +201,14 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         else if (norm(path) === norm(existing.path)) {
           setNotice({ text: t('side.exists', { name: existing.name }), action: { label: t('side.viewSource'), run: () => { setView(`src:${existing.id}`); setNotice(null); } } });
         } else setNested({ newPath: path, existing, nesting: norm(path).startsWith(`${norm(existing.path)}/`) ? 'inside' : 'contains' });
-      } else setNotice({ text: t('side.addFail', { msg: (e as Error).message }) });
+      } else setNotice({ error: true, text: t('side.addFail', { msg: (e as Error).message }) });
     }
   }, [api, refresh, sources, setView]);
 
   const replaceSource = async (n: Nested) => {
     setNested(null);
     try { await api.removeSource(n.existing.id); await addPath(n.newPath); }
-    catch (e) { setNotice({ text: t('side.replaceFail', { msg: (e as Error).message }) }); }
+    catch (e) { setNotice({ error: true, text: t('side.replaceFail', { msg: (e as Error).message }) }); }
   };
   /** Thư mục mới: khi đã có Library thì hỏi "Theo dõi" (mặc định) hay "Chép vào Library"; chưa có thì thêm như cũ. */
   const addFolder = useCallback((path: string) => { if (library) setChoosing(path); else void addPath(path); }, [library, addPath]);
@@ -240,7 +246,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const openCaseInDesk = async (id: number) => {
     try {
       await openPairing(api, id);
-    } catch (e) { warn(e); }
+    } catch (e) {
+      // Pairing đã bị xoá ở nơi khác mà danh sách còn cũ: nạp lại danh sách, nói bằng lời thường (không đưa chuỗi lỗi của kho ra).
+      if (e instanceof CmdError && e.code === 'not_found') { setNotice({ text: t('side.caseGone') }); await refresh().catch(() => undefined); } else warn(e);
+    }
   };
   const createCollection = async (name: string) => {
     setAdding(false);
@@ -272,7 +281,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     if (name === c.name) { endRename(c.id, via === 'enter'); return; }
     if (!name) {
       if (via === 'blur') { endRename(c.id, false); return; }
-      setNotice({ text: t('smenu.rename.empty') }); input.focus(); return;
+      setNotice({ error: true, text: t('smenu.rename.empty') }); input.focus(); return;
     }
     renameBusy.current = true;
     try { await api.renameCollection(c.id, name); await refresh(); endRename(c.id, via === 'enter'); }
@@ -282,7 +291,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const removeCollection = (id: number, name: string) => deleteFontList(api, { id, name }, {
     deleted: async () => { if (useUiStore.getState().view === `col:${id}`) setView('all'); await refresh(); },
     restored: refresh,
-    fail: text => setNotice({ text }),
+    fail: text => setNotice({ error: true, text }),
   });
   const focusTag = (id: number) => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tag-id="${id}"]`)?.focus());
   const tagRenameBusy = useRef(false);
@@ -294,13 +303,13 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     if (name === tg.name.normalize('NFC')) { endTagRename(tg.id, via === 'enter'); return; }
     if (!name) {
       if (via === 'blur') { endTagRename(tg.id, false); return; }
-      setNotice({ text: t('smenu.tag.empty') }); input.focus(); return;
+      setNotice({ error: true, text: t('smenu.tag.empty') }); input.focus(); return;
     }
     tagRenameBusy.current = true;
     try { await api.renameTag(tg.id, name); await refresh(); endTagRename(tg.id, via === 'enter'); }
     catch (e) {
       const code = e instanceof CmdError ? e.code : '';
-      setNotice({ text: code === 'conflict' ? t('smenu.tag.conflict', { name }) : code === 'invalid_arg' ? t('smenu.tag.invalid') : code === 'not_found' ? t('smenu.tag.gone') : t('smenu.tag.fail', { msg: (e as Error)?.message ?? String(e) }) });
+      setNotice({ error: true, text: code === 'conflict' ? t('smenu.tag.conflict', { name }) : code === 'invalid_arg' ? t('smenu.tag.invalid') : code === 'not_found' ? t('smenu.tag.gone') : t('smenu.tag.fail', { msg: (e as Error)?.message ?? String(e) }) });
       if (code === 'not_found') { endTagRename(tg.id, false); await refresh().catch(() => undefined); } else if (via === 'enter') input.focus(); else endTagRename(tg.id, false);
     } finally { tagRenameBusy.current = false; }
   };
@@ -321,7 +330,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       }, () => undefined);
     }
   };
-  const warn = (e: unknown) => setNotice({ text: t('side.opFail', { msg: (e as Error)?.message ?? String(e) }) });
+  const warn = (e: unknown) => setNotice({ error: true, text: t('side.opFail', { msg: (e as Error)?.message ?? String(e) }) });
   /** Báo kết quả tắt hàng loạt: đã tắt / lỗi / còn bật vì còn được giữ / cần xác nhận. Không im lặng khi có phần không tắt được. */
   const reportOff = (rep: ActivationReportDto, retry?: () => void, retried = false) => {
     const failed = rep.failed; const kept = rep.results.filter(r => r.outcome.kind === 'kept_active' || r.outcome.kind === 'held_by_collections').length;
@@ -400,14 +409,6 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         <NavItem icon="power" label={t('side.active')} count={activeCount} current={cur('active')} onClick={() => setView('active')} onContextMenu={openCtx('active', null, t('side.active'))} context={ctx?.kind === 'active'} drop={{ kind: 'active', id: 0, name: t('side.active'), here: false }} />
         {(counts.dups === null || counts.dups > 0 || cur('dups')) && <NavItem icon="copy" label={t('dup.title')} count={counts.dups ?? '…'} current={cur('dups')} onClick={() => setView('dups')} />}
         {cmpSession && <NavItem icon="compare" label={t('compare.session', { n: cmpSession.faces.length })} title={t('compare.session.tip', { n: cmpSession.faces.length })} current={cmpOpen} onClick={() => useUiStore.getState().resumeCompare()} onContextMenu={openCtx('compare', null, t('compare.session', { n: cmpSession.faces.length }))} context={ctx?.kind === 'compare'} drop={{ kind: 'compare', id: 0, name: t('compare.session', { n: cmpSession.faces.length }), here: false }} />}
-
-        {notice && (
-          <div className="fa-notice" role="status">
-            <span>{notice.text}</span>
-            {notice.action && <button type="button" onClick={notice.action.run}>{notice.action.label}</button>}
-            <button type="button" aria-label={t('side.dismiss')} onClick={() => setNotice(null)}>×</button>
-          </div>
-        )}
 
         {library && (
           <div className="fa-lib-top" data-testid="library-top">

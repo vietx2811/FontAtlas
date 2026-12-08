@@ -30,6 +30,16 @@ describe('NoticeStack', () => {
     expect(screen.getByText('lỗi')).toBeTruthy();
   });
 
+  it('toast đứng góc dưới phải, chừa chỗ nút "Aa": không che thanh trên và hàng thẻ đầu', () => {
+    const store = createNoticeStore();
+    render(<NoticeStack store={store} />);
+    act(() => { store.getState().push({ kind: 'info', text: 'Đã hoàn tác' }); });
+    tick();
+    const box = document.querySelector('ol.fa-notices') as HTMLElement;
+    expect([box.dataset.yPosition, box.dataset.xPosition]).toEqual(['bottom', 'right']);
+    expect(box.style.getPropertyValue('--offset-bottom')).toBe('72px');
+  });
+
   it('chi tiết phụ là dấu "!" có aria-label, không thêm chữ vào dòng chính', () => {
     const store = createNoticeStore();
     render(<NoticeStack store={store} />);

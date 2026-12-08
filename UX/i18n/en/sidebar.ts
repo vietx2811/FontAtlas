@@ -12,7 +12,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'side.replaceFail': 'Couldn’t replace the source: {msg}',
   'side.addFolder': 'Add the whole folder “{dir}” that contains this font?',
   'side.add': 'Add',
-  'side.opFail': 'Couldn’t do that: {msg}',
+  'side.caseGone': 'That Pairing has been deleted.', 'side.opFail': 'Couldn’t do that: {msg}',
   'side.nav': 'Sidebar',
   'side.addFont': 'Add fonts',
   'side.all': 'All',

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within, waitFor } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useNoticeStore } from '../../../store/notices';
+import { CmdError } from '../../../api/types';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { useCloudDownloadStore } from '../../../store/cloudDownload';
@@ -22,7 +23,7 @@ async function mount(over: Partial<React.ComponentProps<typeof Sidebar>> = {}, l
 }
 
 describe('Sidebar', () => {
-  beforeEach(() => useUiStore.setState(initial, true));
+  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
 
   it('lists nav items with counts and marks the current view', async () => {
     await mount();
@@ -124,7 +125,7 @@ describe('Sidebar', () => {
     expect((await api.listCollections()).find(x => x.id === c.id)).toMatchObject({ name: 'Cũ', color: '#c00' });
     // token dùng một lần: chạy lại thì báo hết hạn, không im lặng
     await act(async () => { n.action!.run(); }); await settle();
-    expect(screen.getByText('Không còn hoàn tác được nữa.')).toBeTruthy();
+    expect(useNoticeStore.getState().notices.at(-1)).toMatchObject({ kind: 'error', text: 'Không còn hoàn tác được nữa.' });
   });
 
   it('tag chips toggle the tag filter', async () => {
@@ -199,9 +200,12 @@ describe('Sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Thêm font/ }));
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
-    const note = screen.getByRole('status');
-    expect(note.textContent).toMatch(/Đã có/);
-    fireEvent.click(within(note).getByRole('button', { name: /Xem nguồn/ }));
+    const note = useNoticeStore.getState().notices.at(-1)!;
+    expect(note).toMatchObject({ kind: 'info', key: 'side' });
+    expect(note.text).toMatch(/Đã có/);
+    expect(note.action?.label).toMatch(/Xem nguồn/);
+    expect(document.querySelector('[data-testid=sidebar]')!.textContent).not.toMatch(/Đã có/); // không còn khối thông báo trong thanh bên
+    act(() => note.action!.run());
     expect(useUiStore.getState().view).toBe('src:1');
   });
 
@@ -634,12 +638,12 @@ describe('Sidebar', () => {
       const box = screen.getByTestId('tag-rename') as HTMLInputElement;
       fireEvent.change(box, { target: { value: 'Display' } });
       fireEvent.keyDown(box, { key: 'Enter' }); await settle();
-      expect(screen.getByText(/Đã có thẻ khác tên «Display»/)).toBeTruthy();
+      expect(useNoticeStore.getState().notices.at(-1)!.text).toMatch(/Đã có thẻ khác tên «Display»/);
       expect((screen.getByTestId('tag-rename') as HTMLInputElement).value).toBe('Display');
       expect((await api.listTags()).map(t => t.name).sort()).toEqual(['display', 'serif']);
       fireEvent.change(screen.getByTestId('tag-rename'), { target: { value: '  ' } });
       fireEvent.keyDown(screen.getByTestId('tag-rename'), { key: 'Enter' }); await settle();
-      expect(screen.getByText('Tên thẻ không được để trống.')).toBeTruthy();
+      expect(useNoticeStore.getState().notices.at(-1)!.text).toBe('Tên thẻ không được để trống.');
     });
     it('NFC: the decomposed spelling of the same name is not a rename (no API call); a real rename is sent in NFC', async () => {
       const { api } = await seed();
@@ -761,14 +765,25 @@ describe('Sidebar', () => {
       box.value = 'Mới'; fireEvent.keyDown(box, { key: 'Enter' }); await settle();
       box = screen.getByRole('textbox', { name: 'Đổi tên Font List' }) as HTMLInputElement; // vẫn còn
       expect(box.value).toBe('Mới');
-      expect(screen.getByRole('status').textContent).toContain('db locked');
+      expect(useNoticeStore.getState().notices.at(-1)!.text).toContain('db locked');
       box.value = '   '; fireEvent.keyDown(box, { key: 'Enter' }); await settle();
-      expect(screen.getByRole('status').textContent).toContain('không được để trống');
+      expect(useNoticeStore.getState().notices.map(n => n.text)).toEqual([expect.stringContaining('không được để trống')]); // cùng chỗ đứng: thông báo mới thay cũ
       box.value = 'Mới'; fireEvent.keyDown(box, { key: 'Enter' }); await settle(); await settle();
       expect(screen.queryByRole('textbox', { name: 'Đổi tên Font List' })).toBeNull();
       expect(screen.getByRole('button', { name: /^Mới/ })).toBeTruthy();
       await act(async () => { await new Promise(r => setTimeout(r, 30)); });
       expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Mới/ }));
+    });
+    it('Pairing đã bị xoá ở nơi khác: báo bằng lời thường, nạp lại danh sách, không đưa chuỗi lỗi của kho ra', async () => {
+      const api = createMockApi();
+      const c = await api.createCase('Bỏ', null, null);
+      render(<Sidebar api={api} pickFolder={async () => null} />); await settle();
+      vi.spyOn(api, 'openCase').mockRejectedValueOnce(new CmdError('not_found', 'không tìm thấy: Pairing #2 đã xoá'));
+      const list = vi.spyOn(api, 'listCases').mockResolvedValue([]);
+      fireEvent.click(document.querySelector(`[data-nav-id="case:${c.id}"]`)!); await settle();
+      expect(useNoticeStore.getState().notices.at(-1)).toMatchObject({ kind: 'info', text: 'Pairing này đã được xoá.' });
+      expect(list).toHaveBeenCalled();
+      expect(document.querySelector(`[data-nav-id="case:${c.id}"]`)).toBeNull();
     });
     it('a tag id that no longer exists is dropped from the filters when the tags load', async () => {
       useUiStore.setState({ filters: { tagIds: [9999] } });

@@ -11,7 +11,7 @@ export const SIDEBAR_I18N = {
   'side.replaceFail': 'Không thay được nguồn: {msg}',
   'side.addFolder': 'Thêm cả thư mục «{dir}» chứa font này?',
   'side.add': 'Thêm',
-  'side.opFail': 'Không thực hiện được: {msg}',
+  'side.caseGone': 'Pairing này đã được xoá.', 'side.opFail': 'Không thực hiện được: {msg}',
   'side.nav': 'Thanh bên',
   'side.addFont': 'Thêm font',
   'side.all': 'Tất cả',

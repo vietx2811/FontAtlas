@@ -40,14 +40,12 @@
 .fa-tag:hover { color: var(--fg); }
 .fa-tag[aria-pressed="true"] { background: var(--fg); color: var(--sheet); }
 .fa-inline-input { margin: 2px 9px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--fg); font-size: 13px; }
-.fa-notice { margin: 8px 4px 0; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); color: var(--fg); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
-.fa-notice button { color: var(--accent-ink); font-weight: 500; }
 
 .fa-side-foot { padding-block: 6px 2px; }
 .fa-foot-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 40px; padding: 0 4px; }
 
 /* Rail 56px: chỉ icon; nhãn vẫn là tên truy cập (aria-label). */
-.fa-side[data-collapsed="true"] :is(.fa-lbl, .fa-n, .fa-kbd, .fa-more, .fa-sec, .fa-notice) { display: none; }
+.fa-side[data-collapsed="true"] :is(.fa-lbl, .fa-n, .fa-kbd, .fa-more, .fa-sec) { display: none; }
 .fa-side[data-collapsed="true"] .fa-nav { justify-content: center; padding: 0; }
 .fa-side[data-collapsed="true"] .fa-foot-actions { flex-direction: column; height: auto; padding-block: 4px; }
 
