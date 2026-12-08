@@ -314,7 +314,7 @@ step online-mock-test . bash -c "bash tools/ci/test_online_sources_mock.sh && ba
 step install-test . bash tools/release/test_install.sh
 step dmg-test . bash tools/release/test_make_dmg.sh
 # Ẩn đường dẫn máy build + gói bản cập nhật (khoá thử dùng một lần trong thư mục tạm).
-step update-test . bash -c "bash tools/release/test_remap_paths.sh && bash tools/release/test_make_update.sh"
+step update-test . bash -c "bash tools/release/test_remap_paths.sh && bash tools/release/test_make_update.sh && bash tools/release/test_updater_pubkey.sh"
 
 # Doc-tests: cargo test --workspace chạy rustdoc cho TỪNG crate dù có 0 ví dụ (~9 phút/crate khi máy tải, ~2 giờ cho 13 crate).
 # Chỉ chạy lib/bin/tests; riêng crate nào CÓ khối ``` trong doc comment thì vẫn chạy `cargo test --doc` cho crate đó.
