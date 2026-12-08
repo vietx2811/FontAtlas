@@ -1539,8 +1539,10 @@
           }
           document.querySelector('[data-testid=draft-discard]')?.click();
         }
-        pressOn(deskEl() ?? desk, 'Escape');
-        await wait(() => !deskEl(), 8000);
+        // Esc ở Desk đóng theo tầng (bỏ nháp → bỏ xem trước → rời Desk): một lần Esc có thể chưa rời. Desk còn mở thì Thư viện bị ẩn và các bước sau đỏ lạc đề.
+        let escs = 0;
+        while (escs < 3 && deskEl()) { pressOn(deskEl(), 'Escape'); escs++; await wait(() => !deskEl(), 2000); }
+        await log('desk-leaves-after-combo', !deskEl(), { escs });
       }
     } catch (e) { await log('khối-lỗi: gợi ý combo Nhận cả combo rồi Hoàn t', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
