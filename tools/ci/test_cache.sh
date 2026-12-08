@@ -30,6 +30,15 @@ n="$(mk UX/src-tauri/resources/THIRD-PARTY-NOTICES.txt)"
 check "đổi THIRD-PARTY-NOTICES: khoá Rust giữ nguyên (cache cargo-test không mất)" "$(key $n rust)" "$(key $base rust)"
 check "đổi THIRD-PARTY-NOTICES: khoá bundle đổi (file nằm trong .app)" "$([ "$(key $n bundle)" != "$(key $base bundle)" ] && echo diff)" diff
 
+# File ngoài vùng của khoá nhưng được bước đó đọc: đổi nó phải đổi khoá, nếu không lượt sau SKIP nhầm.
+pr="$(mk UX/src-tauri/crates/fontatlas-core/src/pairing.rs)"
+check "đổi pairing.rs: khoá vitest đổi (whyCodes.test.ts đọc file này)" "$([ "$(key $pr vitest)" != "$(key $base vitest)" ] && echo diff)" diff
+ft="$(mk UX/public/fonts/inter-latin-wght-normal.woff2)"
+check "đổi font Inter: khoá Rust đổi (fontatlas-preview include_bytes!)" "$([ "$(key $ft rust)" != "$(key $base rust)" ] && echo diff)" diff
+
+se="$(mk "$(git ls-files 'UX/src-tauri/crates/fontatlas-store/src/*.rs' | head -1)")"
+check "đổi fontatlas-store/src: khoá vitest đổi (storeErrCodes.test.ts đọc thư mục này)" "$([ "$(key $se vitest)" != "$(key $base vitest)" ] && echo diff)" diff
+
 # doc_crates: crate nào có khối ``` trong doc comment thì được chạy cargo test --doc.
 eval "$(sed -n '/^doc_crates() {/,/^}/p' tools/ci/local_ci.sh)"
 T="$(mktemp -d)"; trap 'rm -rf "$T" "${T2:-}"' EXIT
@@ -58,8 +67,9 @@ CACHE=1; cstep demo k2 . false >/dev/null; check "khoá khác chạy thật" "$?
 check "FAIL không ghi cache" "$([ -e "$CI/cache/demo-k2" ] && echo yes || echo no)" no
 
 # Chốt cảnh báo: đường dẫn trèo ra ngoài UX/src-tauri (>= 3 cấp ../ từ crate) chưa nằm trong khoá Rust của local_ci.sh. Xuất hiện đường mới → thêm vào RUST_KEY.
-outside="$(grep -rnE '(\.\./){3,}' --include='*.rs' UX/src-tauri | grep -v '/target/' | grep -v 'docs/team/eval' | grep -v 'safe_name' | grep -v '#\[path' || true)"
+outside="$(grep -rnE '(\.\./){3,}' --include='*.rs' UX/src-tauri | grep -v '/target/' | grep -v 'docs/team/eval' | grep -v 'safe_name' | grep -v '#\[path' | grep -vE 'public/fonts/inter-(latin|latin-ext|vietnamese)-wght-normal\.woff2' || true)"
 check "không có đường dẫn ngoài src-tauri nào ngoài docs/team/eval" "$outside" ""
-ts_in="$(grep -rhoE "['\"][./]*src-tauri/[^'\"]*['\"]" --include='*.ts' --include='*.tsx' --exclude-dir=node_modules --exclude-dir=src-tauri UX | sort -u | grep -v 'target/release' | grep -vE 'Cargo.toml|tauri.conf.json|face_row.json|tests/qa/main_flows.js' || true)"
-check "frontend không đọc file nào khác trong src-tauri (ngoài những file đã vào khoá frontend / vitest)" "$ts_in" ""
+# Mã app (không phải test) đọc file trong src-tauri thì phải nằm trong khoá frontend; test thì đã được khoá vitest phủ cả src-tauri.
+ts_in="$(grep -rhoE "['\"][./]*src-tauri/[^'\"]*['\"]" --include='*.ts' --include='*.tsx' --exclude-dir=node_modules --exclude-dir=src-tauri --exclude-dir=__tests__ UX | sort -u | grep -v 'target/release' | grep -vE 'Cargo.toml|tauri.conf.json' || true)"
+check "mã frontend không đọc file nào trong src-tauri ngoài những file đã vào khoá frontend" "$ts_in" ""
 exit $fail
