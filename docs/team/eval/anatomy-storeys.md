@@ -40,4 +40,4 @@ Bảng `HELDOUT` trong code dùng số của nhóm ngẫu nhiên, nên `a_storey
 - Nới hoặc thay cổng `has_ascenders` cho font x-height cao: cần tập kín mới.
 
 ## Trước khi phát hành
-`TRAITS_VERSION` CHƯA tăng. Font đã đo ở `anatomy2-2` không có hai đặc trưng này cho tới khi tăng phiên bản (tăng một lần, gộp với đợt đuôi Q/R/y; nếu đợt đó không kịp thì tăng riêng). Khi tăng, giao diện cần trạng thái "đang đo lại" cho facet giải phẫu.
+`TRAITS_VERSION` đã tăng lên `anatomy2-3` (2026-12-09, gộp với đợt đuôi Q, xem `anatomy-tails.md`): font đo ở `anatomy2-2` được đo lại. Giao diện cần trạng thái "đang đo lại" cho facet giải phẫu.

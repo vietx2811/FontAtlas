@@ -216,8 +216,15 @@ fn q_r_y_tails_are_read_from_real_fonts() {
     }
     // y vẽ như chữ hoa: không có đuôi để chấm
     assert_eq!(of("bebas_neue.ttf", "y_tail"), (None, Some("not_applicable")));
-    // chưa qua tập kín: chưa được làm facet/lọc/MCP
-    for id in ["q_tail", "r_leg", "y_tail"] {
+    // tập kín 2026-12-09: chỉ q_tail đạt (facet/lọc/MCP), recall từng mã còn dưới 90% nên Beta; r_leg, y_tail giữ nội bộ
+    let codes = SHIPPED.iter().find(|(t, _)| *t == "q_tail").expect("q_tail").1;
+    assert_eq!(codes, ["outside", "crossing", "detached"]);
+    for c in codes {
+        assert!(fontatlas_core::anatomy2::is_beta("q_tail", c), "{c}");
+    }
+    for id in ["r_leg", "y_tail"] {
         assert!(!SHIPPED.iter().any(|(t, _)| *t == id), "{id}");
     }
+    // đặc trưng mới ship → face đo ở anatomy2-2 phải đo lại
+    assert_eq!(fontatlas_core::anatomy2::TRAITS_VERSION, "anatomy2-3");
 }

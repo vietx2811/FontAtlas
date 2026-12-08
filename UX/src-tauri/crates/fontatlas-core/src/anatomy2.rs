@@ -8,7 +8,7 @@ use crate::classify::Class;
 use crate::geom::{GlyphCtx, GlyphShape, hline, vline};
 use crate::metric::Quality;
 
-pub const TRAITS_VERSION: &str = "anatomy2-2";
+pub const TRAITS_VERSION: &str = "anatomy2-3";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TraitValue {
@@ -45,6 +45,7 @@ pub const SHIPPED: &[(&str, &[&str])] = &[
     ("g_storey", &["single", "double"]),
     ("m_legs", &["vertical", "splayed"]),
     ("one_flag", &["flag", "flag_foot", "bare"]),
+    ("q_tail", &["outside", "crossing", "detached"]),
     ("seven_bar", &["yes", "no"]),
     ("zero_style", &["plain", "slashed", "dotted"]),
 ];
@@ -57,6 +58,10 @@ pub const HELDOUT: &[(&str, &str, u32, u32)] = &[
     ("a_storey", "double", 68, 69),
     ("g_storey", "single", 27, 29),
     ("g_storey", "double", 45, 46),
+    // đuôi Q (SHA 1ca6bab4, 2026-12-09, 149 họ chọn ngẫu nhiên phân tầng; docs/team/eval/anatomy-tails.md)
+    ("q_tail", "outside", 90, 101),
+    ("q_tail", "crossing", 37, 44),
+    ("q_tail", "detached", 3, 4),
     // apex (SHA d557c642, tập kín 147–150 họ, 2026-12-06; nhãn mắt, bỏ unclear/not_applicable)
     ("apex_a", "flat", 91, 107),
     ("apex_a", "round", 16, 36),
@@ -92,7 +97,7 @@ pub const HELDOUT: &[(&str, &str, u32, u32)] = &[
 ];
 
 /// Cùng lượt chạy, CHỈ các họ chọn ngẫu nhiên (đợt 1: 98 họ kín; apex: 24 họ kín): HELDOUT có lẫn họ lấy theo dự đoán
-/// máy nên recall lớp hiếm bị đẹp lên. a/g không có ở đây vì HELDOUT của chúng đã là số ngẫu nhiên.
+/// máy nên recall lớp hiếm bị đẹp lên. a/g và q_tail không có ở đây vì HELDOUT của chúng đã là số ngẫu nhiên.
 /// docs/team/eval/anatomy-random-recount.md
 pub const HELDOUT_RANDOM: &[(&str, &str, u32, u32)] = &[
     ("apex_a", "flat", 14, 17),
@@ -673,14 +678,14 @@ mod tests {
             [
                 "a_storey/single", "apex_a/flat", "apex_a/pointed", "apex_a/round", "apex_m/flat", "apex_m/pointed", "apex_m/round", "apex_v/flat", "apex_v/pointed", "apex_v/round", "apex_w/flat",
                 "apex_w/pointed", "apex_w/round", "dot_shape/other", "dot_shape/square", "figures_default/oldstyle", "four_top/open", "m_legs/splayed", "one_flag/bare", "one_flag/flag_foot",
-                "seven_bar/yes", "zero_style/dotted", "zero_style/slashed"
+                "q_tail/crossing", "q_tail/detached", "q_tail/outside", "seven_bar/yes", "zero_style/dotted", "zero_style/slashed"
             ]
         );
         assert!(!is_beta("zero_style", NOT_APPLICABLE) && !is_beta("nope", "x"));
         // apex_m=flat đạt trên cả tập (110/116) nhưng nhóm ngẫu nhiên chỉ 18 mẫu → beta
         assert!(is_beta("apex_m", "flat"));
-        // mọi giá trị đã ship của đợt 1 + apex phải có số nhóm ngẫu nhiên; a/g đã dùng số ngẫu nhiên ngay trong HELDOUT
-        for (t, c, _, _) in HELDOUT.iter().filter(|(t, ..)| !t.ends_with("_storey")) {
+        // mọi giá trị đã ship của đợt 1 + apex phải có số nhóm ngẫu nhiên; a/g và q_tail đã dùng số ngẫu nhiên ngay trong HELDOUT
+        for (t, c, _, _) in HELDOUT.iter().filter(|(t, ..)| !t.ends_with("_storey") && *t != "q_tail") {
             assert!(HELDOUT_RANDOM.iter().any(|(a, b, _, _)| a == t && b == c), "thiếu số ngẫu nhiên cho {t}/{c}");
         }
     }

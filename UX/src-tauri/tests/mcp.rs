@@ -1309,6 +1309,11 @@ fn type_filters_facet_and_validation() {
         assert_eq!(m.call("search_fonts", bad.clone())["error"]["data"]["code"], "invalid_arg", "{bad}");
     }
 
+    // đuôi Q: có nhãn + chú giải cho AI, mọi mã còn beta
+    let listed = m.ok("list_facets", json!({ "facet": "anatomy" }));
+    let q = listed["anatomy"].as_array().unwrap().iter().find(|t| t["id"] == "q_tail").expect("q_tail");
+    assert!(q["label"].as_str().unwrap().contains('Q') && q["gloss"].as_str().unwrap().len() > 10, "{q}");
+    m.ok("search_fonts", json!({ "anatomy": { "q_tail": ["crossing", "detached"] } }));
     // apex (anatomy2-2): có nhãn trong facet, lọc được, mã lạ bị từ chối
     let a = m.ok("list_facets", json!({ "facet": "anatomy" }));
     let apex = a["anatomy"].as_array().unwrap().iter().find(|t| t["id"] == "apex_m").expect("apex_m");

@@ -154,6 +154,7 @@ const ANATOMY_TEXT: &[(&str, &str, &str)] = &[
     ("g_storey", "Storeys of the g", "Whether the lowercase g is single-storey (one bowl and a tail) or double-storey (a bowl linked to a second loop below)."),
     ("m_legs", "Legs of the m", "Whether the stems of the lowercase m are vertical or splayed outwards."),
     ("one_flag", "Flag of the 1", "Shape of the figure 1: flag only, flag with a foot serif, or a bare stem."),
+    ("q_tail", "Tail of the Q", "Where the tail of the capital Q sits: outside the bowl, crossing into its counter, or detached from it."),
     ("seven_bar", "Bar on the 7", "Whether the 7 has a crossbar through its stem."),
     ("zero_style", "Zero style", "Whether the zero is plain, slashed or dotted."),
 ];
