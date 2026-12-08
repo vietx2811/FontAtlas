@@ -50,3 +50,7 @@ export FONTATLAS_QA_TMP="${FONTATLAS_QA_TMP:-/duong/dan/o-du-lieu/qa-tmp}"
 ## Màn hình khi chạy native QA
 
 Cửa sổ QA là 1400×920 và được viết cho màn hình @2x. Nếu cửa sổ thấp hơn 900 điểm hoặc màn hình @1x, kết quả có dòng `ENV: màn hình nhỏ …` (chỉ cảnh báo; `FONTATLAS_QA_STRICT_ENV=1` thì tính là đỏ). Bước đỏ kèm dòng này: trả độ phân giải thường rồi chạy lại trước khi điều tra mã. Thử: `bash tools/ci/test_qa_report.sh`.
+
+## Build/test Rust trên target dùng chung của worker
+
+Dùng `bash tools/dev/cargo_dev.sh <lệnh cargo>` thay vì gọi `cargo` thẳng: script khoá target, chạm lại nguồn trong khoá rồi mới chạy, để không chạy nhầm bản build của worktree khác. Khai báo target bằng `FONTATLAS_DEV_TARGET` (biến môi trường hoặc `~/.fontatlas-ci/env`). Thử: `bash tools/dev/test_cargo_dev.sh`.
