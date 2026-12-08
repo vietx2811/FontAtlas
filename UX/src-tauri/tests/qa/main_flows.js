@@ -26,6 +26,24 @@
   // Khi thả không nhận (over != 'ok'): ghi phần tử thật sự nằm dưới con trỏ để biết đích bị che hay khuất.
   const dropHit = (x, y, target) => { const h = document.elementFromPoint(x, y), r = target.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y), view: [window.innerWidth, window.innerHeight], rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], inTarget: !!h && target.contains(h), hit: h ? `${h.tagName.toLowerCase()}.${String(h.className?.baseVal ?? h.className).trim().split(/\s+/).slice(0, 3).join('.')}` : null, drop: Object.keys(h?.closest('[data-drop-col],[data-drop-case],[data-testid]')?.dataset ?? {}).slice(0, 3) }; };
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
+  // MÔI TRƯỜNG: bước cần focus ghi trạng thái cửa sổ trước khi chạy. Chỉ khi cửa sổ app thử mất focus / bị che / đổi cỡ thì bước hỏng được
+  // thử lại MỘT lần sau khi kích hoạt lại cửa sổ (báo cáo đếm riêng). Điều kiện kiểm không đổi; thử lại vẫn hỏng là FAIL.
+  let blurs = 0, resizes = 0; window.addEventListener('blur', () => blurs++); window.addEventListener('resize', () => resizes++);
+  const winState = async () => { let key = null; try { key = await inv('plugin:window|is_focused', { label: 'main' }); } catch (e) {} const f = await frames(); return { key, vis: f.visibilityState, frames: f.rafIn300ms, w: window.innerWidth, h: window.innerHeight, blurs, resizes, at: Math.round(Date.now() / 1000) }; };
+  const envReasons = (a, b = a) => { const r = []; if (a.key === false || b.key === false || b.blurs > a.blurs) r.push('mất focus'); if (a.vis !== 'visible' || b.vis !== 'visible' || !a.frames || !b.frames) r.push('cửa sổ bị che (không vẽ khung hình)'); if (b.resizes > a.resizes || a.w !== b.w || a.h !== b.h) r.push('cửa sổ đổi kích thước'); return r; };
+  const activate = async () => { await inv('plugin:event|emit', { event: 'qa-activate', payload: null }); await sleep(800); };
+  // Trước thao tác không lặp lại được (kéo-thả): ghi trạng thái, đang mất focus/bị che thì kích hoạt trước.
+  const ensureActive = async step => { const win = await winState(), reasons = envReasons(win); await log('env-focus', true, { step, win, at: win.at }); if (reasons.length) { await activate(); await log('env-activate', true, { step, reasons, at: win.at }); } };
+  // attempt() trả [ok, detail]; reset() đưa màn hình về trạng thái đầu bước.
+  const focusStep = async (step, attempt, reset) => {
+    const a = await winState(); await log('env-focus', true, { step, win: a, at: a.at });
+    let [ok, detail] = await attempt();
+    if (!ok) {
+      const b = await winState(), reasons = envReasons(a, b);
+      if (reasons.length) { await log('env-retry', true, { step, reasons, first: detail, win: [a, b], at: b.at }); await activate(); await reset(); [ok, detail] = await attempt(); }
+    }
+    return [ok, detail];
+  };
   // Ngôn ngữ giao diện cố định cho cả lượt QA (mặc định vi; QA_LANG=en cho lượt chụp ảnh tiếng Anh). Không phụ thuộc ngôn ngữ của máy.
   await wait(() => window.__faLocale, 20000); window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__' || document.querySelector('[data-testid=splash], .fa-onb, .fa-lib'), 8000);
   // Kích thước cửa sổ thật: report.py cảnh báo "ENV: màn hình nhỏ" khi máy không đủ chỗ cho cửa sổ 1400×920 @2x.
@@ -226,8 +244,8 @@
       if (serifCell && orig) { const prevFam = document.querySelector('[data-testid=hxg-text]')?.style.fontFamily; serifCell.click(); await hxgCheck('anatomy-hxg-guides-match-serif', 'anatomy-hxg-serif', prevFam); orig.click(); await wait(() => document.querySelector('[data-testid=hxg-text]')?.style.fontFamily === prevFam, 8000); }
       else await log('anatomy-hxg-guides-match-serif', false, { error: 'không tìm thấy ô serif hoặc ô đang chọn (SKIPPED, không tính là pass)', hasSerif: !!serifCell, hasOrig: !!orig });
     } catch (e) { await log('khối-lỗi: khoi', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
-    const termA = await termCheck('[data-testid=axis-row] [data-term]');
-    await log('anatomy-term-tooltips', termA.n >= 5 && termA.bad.length === 0 && termA.art > 0, termA);
+    const [okA, termA] = await focusStep('anatomy-term-tooltips', async () => { const r = await termCheck('[data-testid=axis-row] [data-term]'); return [r.n >= 5 && r.bad.length === 0 && r.art > 0, r]; }, async () => { await wait(() => !document.querySelector('[role=tooltip]'), 3000); });
+    await log('anatomy-term-tooltips', okA, termA);
     const axisNames = [...document.querySelectorAll('[data-testid=axis-row] .fa-axis-name')].map(e => ({ text: e.textContent.trim(), term: e.dataset.term }));
     await log('anatomy-labels-english', axisNames.length >= 10 && axisNames.every(n => n.term && !/[À-ỹ]/.test(n.text)), { total: axisNames.length, bad: axisNames.filter(n => !n.term || /[À-ỹ]/.test(n.text)), sample: axisNames.slice(0, 8).map(n => n.text) });
     // TƯƠNG TỰ
@@ -1302,6 +1320,7 @@
       const pick2 = async () => { const cs2 = cells(); cs2[0]?.click(); await wait(() => cells()[0]?.getAttribute('aria-selected') === 'true', 5000); cs2[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })); return !!(await wait(() => /^2 đã chọn$/.test(document.querySelector('[data-testid=selection-count]')?.textContent ?? ''), 5000)); };
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const dragTo = async target => {
+        await ensureActive('drag');
         target.scrollIntoView({ block: 'nearest' }); // cửa sổ thấp (viewport 700): đích có thể khuất sau .fa-side-foot, thả sẽ hụt
         const cr = cells()[0].getBoundingClientRect(), tr = target.getBoundingClientRect();
         const sx = cr.left + cr.width / 2, sy = cr.top + cr.height / 2, tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
@@ -1347,6 +1366,7 @@
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const side = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
       const drag = async (cell, target, meta = false) => {
+        await ensureActive('drag');
         const cr = cell.getBoundingClientRect(), tr = target.getBoundingClientRect();
         const sx = cr.left + cr.width / 2, sy = cr.top + cr.height / 2, tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
         cell.dispatchEvent(ptr('pointerdown', sx, sy));
@@ -1404,9 +1424,10 @@
           const info1 = await drag(cells()[0], navB);
           const b1 = await until(() => count(pb.id), 1, 15000);
           await log('drag-project-add', b1 === 1 && (await count(pa.id)) === 2 && info1.over === 'ok' && !/chuyển|move/i.test(info1.label ?? ''), { b1, a: await count(pa.id), info1 });
+          const oldUndo = new Set([...document.querySelectorAll('.fa-toast button')]);
           const info2 = await drag(cells()[1], navB, true);
           const a2 = await until(() => count(pa.id), 1, 15000);
-          const uM = await wait(() => toastUndo('QA đích'), 8000);
+          const uM = await wait(() => { const u = toastUndo('QA đích'); return u && !oldUndo.has(u) ? u : null; }, 8000);
           await log('drag-project-move', a2 === 1 && (await count(pb.id)) === 2 && /chuyển|move/i.test(info2.label ?? '') && !!uM, { a2, b: await count(pb.id), info2, undo: !!uM });
           uM?.click();
           await log('drag-project-move-undo', (await until(() => count(pa.id), 2, 15000)) === 2 && (await count(pb.id)) === 1, { a: await count(pa.id), b: await count(pb.id) });
@@ -1618,24 +1639,32 @@
     try {
       const vb = () => document.querySelector('[data-testid=view-open]');
       if (vb()) {
-        vb().click();
-        await wait(() => !!document.querySelector('[data-testid=view-pop]'), 5000);
-        const cellH = () => document.querySelector('[role=gridcell][data-face-id]')?.getBoundingClientRect().height ?? 0;
-        const h0 = cellH();
-        const before = document.querySelectorAll('[data-testid=face-format]').length;
-        document.querySelector('[data-field=format] input')?.click();
-        await wait(() => document.querySelectorAll('[data-testid=face-format]').length === 0, 8000);
-        const after = document.querySelectorAll('[data-testid=face-format]').length;
-        await settle(300); // layout lưới sau khi tắt Định dạng xong trước khi đo chiều cao hàng
-        const h1 = cellH();
-        for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('view-options-' + th); }
-        document.querySelector('[data-testid=view-reset]')?.click();
-        await wait(() => document.querySelectorAll('[data-testid=face-format]').length > 0, 8000);
-        (document.activeElement && document.querySelector('[data-testid=view-pop]')?.contains(document.activeElement) ? document.activeElement : document.querySelector('[data-testid=view-pop]') ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-        await wait(() => !document.querySelector('[data-testid=view-pop]'), 3000); // Esc đóng popover; chờ commit React khi máy tải nặng
-        await log('view-options', before > 0 && after === 0 && Math.abs(h1 - h0) < 1 && !document.querySelector('[data-testid=view-pop]'), { before, after, h0, h1, popOpen: !!document.querySelector('[data-testid=view-pop]'), tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true]')].map(e => (e.getAttribute('aria-label') ?? e.className)), active: document.activeElement?.outerHTML?.slice(0, 120) });
-        await wait(() => document.activeElement === vb(), 1000);
-        await log('view-options-focus-returns', document.activeElement === vb(), { active: document.activeElement?.tagName + '.' + (document.activeElement?.getAttribute('data-testid') ?? '') });
+        let focusBack = null;
+        const attempt = async () => {
+          vb().click();
+          await wait(() => !!document.querySelector('[data-testid=view-pop]'), 5000);
+          const cellH = () => document.querySelector('[role=gridcell][data-face-id]')?.getBoundingClientRect().height ?? 0;
+          const h0 = cellH();
+          const before = document.querySelectorAll('[data-testid=face-format]').length;
+          document.querySelector('[data-field=format] input')?.click();
+          await wait(() => document.querySelectorAll('[data-testid=face-format]').length === 0, 8000);
+          const after = document.querySelectorAll('[data-testid=face-format]').length;
+          await settle(300); // layout lưới sau khi tắt Định dạng xong trước khi đo chiều cao hàng
+          const h1 = cellH();
+          for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('view-options-' + th); }
+          document.querySelector('[data-testid=view-reset]')?.click();
+          await wait(() => document.querySelectorAll('[data-testid=face-format]').length > 0, 8000);
+          (document.activeElement && document.querySelector('[data-testid=view-pop]')?.contains(document.activeElement) ? document.activeElement : document.querySelector('[data-testid=view-pop]') ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+          await wait(() => !document.querySelector('[data-testid=view-pop]'), 3000); // Esc đóng popover; chờ commit React khi máy tải nặng
+          const ok = before > 0 && after === 0 && Math.abs(h1 - h0) < 1 && !document.querySelector('[data-testid=view-pop]'), detail = { before, after, h0, h1, popOpen: !!document.querySelector('[data-testid=view-pop]'), tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true]')].map(e => (e.getAttribute('aria-label') ?? e.className)), active: document.activeElement?.outerHTML?.slice(0, 120) };
+          await wait(() => document.activeElement === vb(), 1000);
+          focusBack = [document.activeElement === vb(), { active: document.activeElement?.tagName + '.' + (document.activeElement?.getAttribute('data-testid') ?? '') }];
+          return [ok && focusBack[0], { ...detail, focusBack: focusBack[1], viewOk: ok }];
+        };
+        const reset = async () => { document.querySelector('[data-testid=view-reset]')?.click(); if (document.querySelector('[data-testid=view-pop]')) vb().click(); await wait(() => !document.querySelector('[data-testid=view-pop]'), 3000); };
+        const [, d] = await focusStep('view-options', attempt, reset);
+        await log('view-options', d.viewOk, d);
+        await log('view-options-focus-returns', focusBack[0], focusBack[1]);
       } else await log('view-options', false, 'no view-open button');
     } catch (e) { await log('khối-lỗi: Hiển thị A3 mở bằng nút bật Giấy phé', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
