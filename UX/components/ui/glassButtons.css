@@ -1,0 +1,63 @@
+/* Một dáng kính cho mọi nút (0.9.0): viền mảnh, mép trên sáng, bóng nhẹ, bo tròn. Ba bậc: thường, nhóm chọn, chính.
+   KHÔNG làm mờ nền ở đây — nút trên nền phẳng không cần, và blur hàng loạt tốn GPU khi cuộn; chỉ bề mặt nổi trên nội dung mới blur.
+   Tiền tố :root để thắng kiểu gốc của từng component mà không phụ thuộc thứ tự nạp CSS. */
+
+/* Thường */
+:root :is(.fa-iconbtn, .fa-fg-btn, .fa-search[data-open="false"][data-has="false"], .fa-desk-ibtn, .fa-combo > button, .fa-desk-actions > button, .fa-desk-help, .fa-desk-openwith, .fa-desk-activate, .fa-tray-compare, .fa-cstrip-btn, .fa-modal-actions button:not(.primary), .fa-desk-combo-suggest) {
+  border: 1px solid var(--glass-line); border-radius: 999px;
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 1px 3px rgba(0, 0, 0, .14), 0 4px 10px rgba(0, 0, 0, .07);
+}
+/* Nút gợi ý giữ viền sáng chạy khi rê/đang chạy (nền riêng), nên chỉ đặt nền lúc nghỉ. */
+:root :is(.fa-iconbtn, .fa-fg-btn, .fa-search[data-open="false"][data-has="false"], .fa-desk-ibtn, .fa-combo > button, .fa-desk-actions > button, .fa-desk-help, .fa-desk-openwith, .fa-desk-activate, .fa-tray-compare, .fa-cstrip-btn, .fa-modal-actions button:not(.primary), .fa-desk-combo-suggest:not(:hover):not([data-busy])) {
+  background: linear-gradient(180deg, var(--glass-hi), var(--glass-lo));
+}
+:root :is(.fa-iconbtn, .fa-fg-btn, .fa-desk-ibtn, .fa-combo > button, .fa-desk-actions > button, .fa-tray-compare, .fa-cstrip-btn, .fa-modal-actions button:not(.primary)):hover:not(:disabled):not([aria-disabled="true"]) {
+  background: linear-gradient(var(--chrome-active), var(--chrome-active)), linear-gradient(180deg, var(--glass-hi), var(--glass-lo)); color: var(--fg);
+}
+:root:root :is(.fa-iconbtn[aria-pressed="true"], .fa-iconbtn[aria-expanded="true"], .fa-fg-btn[data-set="true"], .fa-desk-ibtn[aria-pressed="true"], .fa-desk-actions > button[aria-pressed="true"]) {
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), linear-gradient(180deg, var(--glass-hi), var(--glass-lo)); color: var(--accent-ink);
+}
+:root .fa-fg-btn[aria-expanded="true"] { border-color: var(--accent); }
+
+/* Ô tìm lúc thu gọn là một nút: luật gốc ở thanh trên (có .has-groups) đặt nền/viền trong suốt với độ ưu tiên cao hơn. */
+:root:root .fa-topbar.has-groups .fa-search[data-open="false"][data-has="false"] {
+  border-color: var(--glass-line); background: linear-gradient(180deg, var(--glass-hi), var(--glass-lo));
+}
+:root:root .fa-topbar.has-groups .fa-search[data-open="false"][data-has="false"]:hover {
+  background: linear-gradient(var(--chrome-active), var(--chrome-active)), linear-gradient(180deg, var(--glass-hi), var(--glass-lo));
+}
+
+/* Nhóm chọn: một rãnh kính, mục bên trong phẳng (không chồng kính lên kính), mục đang chọn tô accent. */
+:root :is(.fa-seg, .fa-desk-mode, .fa-pick-src, .fa-seg-sm) {
+  gap: 2px; padding: 2px; border: 1px solid var(--glass-line); border-radius: 999px;
+  background: linear-gradient(180deg, var(--glass-hi), var(--glass-lo));
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 1px 3px rgba(0, 0, 0, .14);
+}
+:root:root :is(.fa-seg, .fa-desk-mode, .fa-pick-src, .fa-seg-sm) button { border: 0; border-radius: 999px; box-shadow: none; background: transparent; }
+:root:root :is(.fa-seg, .fa-desk-mode, .fa-pick-src, .fa-seg-sm) button:hover:not([aria-disabled="true"]) { background: var(--chrome-active); }
+:root:root:root :is(.fa-seg, .fa-desk-mode, .fa-pick-src, .fa-seg-sm) button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) {
+  background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+/* Tab khay Studio: chỉ tab đang mở thành viên kính (không bọc cả hàng thành hộp dài). */
+:root .fa-tray-tabs { padding-bottom: 6px; }
+:root .fa-tray-tabs button { margin-bottom: 0; border: 1px solid transparent; border-radius: 999px; }
+:root .fa-tray-tabs button[aria-selected="true"] {
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), linear-gradient(180deg, var(--glass-hi), var(--glass-lo)); color: var(--accent-ink);
+  border-color: var(--glass-line); box-shadow: inset 0 1px 0 var(--glass-shine), 0 1px 3px rgba(0, 0, 0, .14);
+}
+
+/* Chính: nền đặc accent để nổi hơn nút thường và chữ chắc chắn đạt AA. */
+:root :is(button.primary, .fa-modal-actions button.primary, .fa-desk-place, .fa-desk-addrole) {
+  background: var(--accent-ink); color: var(--sheet); border: 1px solid color-mix(in srgb, var(--accent-ink) 80%, #000); border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 3px rgba(0, 0, 0, .18), 0 4px 10px rgba(0, 0, 0, .1);
+}
+:root :is(button.primary, .fa-modal-actions button.primary, .fa-desk-place, .fa-desk-addrole):hover:not(:disabled):not([aria-disabled="true"]) { filter: brightness(1.08); }
+:root :is(button.primary, .fa-desk-place, .fa-desk-addrole) * { color: inherit; }
+
+/* Vô hiệu và đang nhấn */
+:root:root :is(.fa-iconbtn, .fa-desk-ibtn, .fa-combo > button, .fa-desk-actions > button, .fa-tray-compare, .fa-cstrip-btn, button.primary, .fa-desk-place, .fa-modal-actions button):is(:disabled, [aria-disabled="true"]) { opacity: .45; box-shadow: none; cursor: default; }
+:root :is(.fa-iconbtn, .fa-fg-btn, .fa-desk-ibtn, .fa-tray-compare, button.primary, .fa-desk-place, .fa-desk-addrole):active:not(:disabled):not([aria-disabled="true"]) { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { :root :is(.fa-iconbtn, .fa-fg-btn, .fa-desk-ibtn, .fa-tray-compare, button.primary, .fa-desk-place, .fa-desk-addrole):active { transform: none; } }
+
+/* Nổi trên nội dung → kính thật. */
+:root .fa-selpill { background: linear-gradient(180deg, var(--glass-hi), var(--glass-lo)); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-line); }

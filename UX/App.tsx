@@ -36,6 +36,7 @@ import { useUiStore } from './store/ui';
 import { hydrateCardFields } from './store/cardFields';
 import { watchReduceTransparency } from './store/reduceTransparency';
 import { t } from './i18n';
+import './components/ui/glassButtons.css';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
     state = { hasError: false };
