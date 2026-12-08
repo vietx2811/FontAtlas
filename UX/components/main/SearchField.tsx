@@ -57,6 +57,8 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
   };
 
   return (
+    <label className="fa-search" data-has={text !== ''} data-open={open}>
+      <Tooltip label={placeholder} shortcut={shortcutText('⌘F')} disabled={text !== ''}><span className="fa-search-ico"><Icon name="search" size={16} /></span></Tooltip>
       <input ref={input} value={text} placeholder={placeholder} autoComplete="off" aria-label={placeholder} data-testid={source ? 'gf-search' : undefined} onFocus={() => { setOpen(true); onWarm?.(); }}
         // Đổi sang app khác cũng bắn blur nhưng ô vẫn là activeElement: giữ mở.
         onBlur={() => { if (document.activeElement !== input.current) setOpen(false); }}
