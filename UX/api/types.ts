@@ -39,7 +39,7 @@ export class CmdError extends Error {
 }
 
 /** Tuỳ chọn Similar phía giao diện: phần thiếu được điền mặc định của 6a (trọng số 1, useImage, k 12). */
-export type SimilarQuery = { k?: number; useImage?: boolean; viOnly?: boolean; weights?: GroupWeightsDto; sourceIds?: number[]; weightRange?: [number, number] | null };
+export type SimilarQuery = { k?: number; useImage?: boolean; mode?: import('../bindings').SimilarModeDto; viOnly?: boolean; weights?: GroupWeightsDto; sourceIds?: number[]; weightRange?: [number, number] | null };
 
 export const DEFAULT_UI_STATE: UiStateDto = {
   sidebarCollapsed: false, openSections: ['col', 'src', 'tag'], closedSections: [], layout: 'grid', sampleSize: 42, infoExpanded: false,

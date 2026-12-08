@@ -8,7 +8,7 @@ export type SimilarOptsDto = { weights: GroupWeightsDto, useImage: boolean,
  */
 k: number, viOnly: boolean, sourceIds: Array<number>, weightRange: [number, number] | null, 
 /**
- * Chỉ `similar_families` dùng. Vắng hoặc `overall` = cách so mặc định. `structure`/`details` (Beta) so 3 tầng:
- * bỏ qua `weights`, vẫn theo `useImage`.
+ * Chỉ `similar_families` dùng. Mọi chế độ so 3 tầng trên bản Regular. Vắng hoặc `overall` = Giống tổng thể
+ * (mặc định, `weights` áp lên tầng 1); `structure`/`details` (Beta) bỏ qua `weights`. Cả ba theo `useImage`.
  */
 mode?: SimilarModeDto, };

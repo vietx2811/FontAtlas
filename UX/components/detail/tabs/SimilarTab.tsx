@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Api, FaceDetailDto, SimilarSource, SimilarFamilyPageDto } from '../../../api';
+import type { SimilarModeDto } from '../../../bindings';
 import { useModelStore, useModelUi, type ModelStore } from '../../../store/model';
 import { useScanStore } from '../../../store/scan';
 import { faceKey, toMetadataQuery, useUiStore } from '../../../store/ui';
@@ -10,7 +11,7 @@ import { faceMenuProps, useFaceActions } from '../../faces/FaceActions';
 import { FaceTitle } from '../../ui/FaceTitle';
 import { Tooltip } from '../../ui/Tooltip';
 import { AXIS_META } from './AnatomyTab';
-import { t, formatNumber, tn } from '../../../i18n';
+import { t, formatNumber, tn, type I18nKey } from '../../../i18n';
 
 // Getter: chuỗi theo ngôn ngữ hiện tại tại thời điểm đọc.
 export const SOURCE_BADGE: Record<SimilarSource, string> = { get axes() { return t('sim.badge.axes'); }, get axes_and_image() { return t('sim.badge.both'); }, get image() { return t('sim.badge.image'); } };
@@ -19,6 +20,7 @@ export const SOURCE_TIP: Record<SimilarSource, string> = {
   get axes_and_image() { return t('sim.tip.both'); },
   get image() { return t('sim.tip.image'); },
 };
+const MODES: SimilarModeDto[] = ['overall', 'structure', 'details'];
 const names = (keys: string[]): string => keys.map(k => (AXIS_META[k]?.label ?? k).toLowerCase()).join(', ');
 
 /** Ba font gần nhất. Không điểm, không phần trăm: chỉ "Giống ở / Khác ở" và nguồn phân tích. */
@@ -68,10 +70,11 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState<SimilarModeDto>('overall');
   const key = faceKey(detail.row);
   const imageReady = useModelUi(store).imageReady;
   // Gắn offset với face/query để không gửi trang cũ cho font hoặc bộ lọc mới.
-  const scope = `${key}:${queryKey}:${imageReady}:${scanVersion}`;
+  const scope = `${key}:${queryKey}:${imageReady}:${scanVersion}:${mode}`;
   const live = useRef(true);
   const scopeRef = useRef(scope); scopeRef.current = scope;
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
@@ -80,7 +83,7 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
   useEffect(() => {
     let alive = true; let redirected = false;
     setLoading(true); setError(null);
-    api.similarFamilies(detail.row, { useImage: imageReady }, { ...q, offset: currentOffset, limit: PAGE_SIZE })
+    api.similarFamilies(detail.row, { useImage: imageReady, mode }, { ...q, offset: currentOffset, limit: PAGE_SIZE })
       .then(p => {
         if (!alive) return;
         if (!p.items.length && p.total > 0 && currentOffset > 0) {
@@ -92,7 +95,7 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
       .catch(e => { if (alive) { setPage(null); setError(e instanceof Error ? e.message : String(e)); } })
       .finally(() => { if (alive && !redirected) setLoading(false); });
     return () => { alive = false; };
-  }, [api, key, q, imageReady, currentOffset, retry, scanVersion]);
+  }, [api, key, q, imageReady, currentOffset, retry, scanVersion, mode]);
   const go = (to: number) => setPaging({ scope, offset: to });
   const openFamily = async (family: string) => {
     if (familyLock.current) return;
@@ -112,12 +115,18 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
   const open = (id: string) => { state.select(id); state.setPanelTab('spec'); };
   return <>
     <ImageStrip api={api} store={store} />
+    <div className="fa-pair-bar">
+      <div className="fa-seg-sm" role="group" aria-label={t('sim.modeGroup')} data-testid="similar-mode">
+        {MODES.map(m => <Tooltip key={m} label={t(`sim.mode.${m}Tip` as I18nKey)}><button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{t(`sim.mode.${m}` as I18nKey)}{m !== 'overall' && <span className="fa-badge">{t('sim.beta')}</span>}</button></Tooltip>)}
+      </div>
+    </div>
     {familyError && <p role="alert" className="fa-soon">{familyError}</p>}
     {openingFamily && <p role="status" className="fa-soon">{t('sim.opening')}</p>}
     {loading ? <p role="status" className="fa-soon">{t('sim.finding')}</p>
       : error ? <div role="alert" className="fa-panel-error">{t('sim.findFail', { msg: error })} <button type="button" onClick={() => setRetry(n => n + 1)}>{t('det.retry')}</button></div>
       : !page?.items.length ? <ZeroState compact glyph="ơ" text={t('sim.none')} action={{ id: 'clear', label: t('sim.viewAll') }} onAction={() => { state.setView('all'); state.setQuery(''); state.setViOnly(false); state.setFilters({}); }} />
       : <>
+        {page.mode && page.mode !== mode && <p role="note" className="fa-soon" data-testid="similar-mode-fallback">{t('sim.modeFallback')}</p>}
         <p className="fa-soon">{t('sim.summary', { n: formatNumber(page.total) })}</p>
         <ul className="fa-sim">{page.items.map(group => {
           const h = group.representative;

@@ -60,7 +60,7 @@ pub struct SimilarFamilyPageDto {
     pub total: u32,
     pub offset: u32,
     pub items: Vec<SimilarFamilyDto>,
-    /// Cách so đã thật sự dùng: font không đủ số đo dáng thì chế độ Beta rơi về `overall`.
+    /// Cách so đã thật sự dùng: font không đủ số đo dáng thì mọi chế độ rơi về cách so cũ, ghi `overall`.
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode: Option<SimilarModeDto>,
@@ -135,8 +135,8 @@ pub struct SimilarOptsDto {
     #[ts(type = "Array<number>")]
     pub source_ids: Vec<i64>,
     pub weight_range: Option<[u16; 2]>,
-    /// Chỉ `similar_families` dùng. Vắng hoặc `overall` = cách so mặc định. `structure`/`details` (Beta) so 3 tầng:
-    /// bỏ qua `weights`, vẫn theo `useImage`.
+    /// Chỉ `similar_families` dùng. Mọi chế độ so 3 tầng trên bản Regular. Vắng hoặc `overall` = Giống tổng thể
+    /// (mặc định, `weights` áp lên tầng 1); `structure`/`details` (Beta) bỏ qua `weights`. Cả ba theo `useImage`.
     #[serde(default)]
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]

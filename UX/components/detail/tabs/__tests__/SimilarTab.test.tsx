@@ -42,6 +42,23 @@ describe('SimilarTab', () => {
     expect(second.total).toBe(page.total);
   });
 
+  it('defaults to Giống tổng thể, switches mode with Beta badges and shows a note when the backend falls back', async () => {
+    const api = createMockApi(); const d = await detail();
+    const spy = vi.spyOn(api, 'similarFamilies');
+    render(<SimilarTab api={api} detail={d} />);
+    await screen.findAllByTestId('similar-hit');
+    expect(spy).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ mode: 'overall' }), expect.anything());
+    const group = screen.getByTestId('similar-mode');
+    expect(within(group).getByRole('button', { name: 'Giống tổng thể' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(group).getAllByText('Beta')).toHaveLength(2);
+    expect(screen.queryByTestId('similar-mode-fallback')).toBeNull();
+    const plain = createMockApi();
+    spy.mockImplementation(async (f, o, q) => ({ ...(await plain.similarFamilies(f, o, q)), mode: 'overall' }));
+    fireEvent.click(within(group).getByRole('button', { name: /Giống chi tiết/ }));
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ mode: 'details' }), expect.objectContaining({ offset: 0 })));
+    expect(await screen.findByTestId('similar-mode-fallback')).toBeTruthy();
+  });
+
   it('Mở font opens the representative specimen; Xem family uses backend members and closes detail', async () => {
     const api = createMockApi(); const d = await detail();
     const page = await api.similarFamilies(d.row, {}, { limit: 6 });

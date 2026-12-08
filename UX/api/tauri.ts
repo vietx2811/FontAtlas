@@ -85,7 +85,7 @@ export function toFaceQueryDto(q: FaceQuery): FaceQueryDto {
 }
 const similarOpts = (o: SimilarQuery = {}) => ({
   weights: o.weights ?? { proportion: 1, weight: 1, structure: 1, detail: 1 }, useImage: o.useImage ?? true, k: o.k ?? 12, viOnly: o.viOnly ?? false,
-  sourceIds: o.sourceIds ?? [], weightRange: o.weightRange ?? null,
+  sourceIds: o.sourceIds ?? [], weightRange: o.weightRange ?? null, ...(o.mode ? { mode: o.mode } : {}),
 });
 const settingsPatch = (p: Partial<Record<keyof SettingsPatchDto, unknown>>): SettingsPatchDto => ({
   embedEnabled: (p.embedEnabled as boolean) ?? null, licenseNoticeAck: (p.licenseNoticeAck as boolean) ?? null, uiLang: (p.uiLang as string) ?? null,
