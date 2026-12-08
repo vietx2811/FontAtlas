@@ -35,6 +35,10 @@ run "$retry" '{"step":"view-options","ok":false,"t":4,"detail":{}}' "$done_"
 check "thử lại vẫn hỏng: vẫn đỏ" "$rc" 1
 run "$ok" "$done_"
 check "không có thử lại: ENV-retry 0" "$(grep -c '^ENV-retry: 0 bước' <<<"$out")" 1
+printf '990\tloginwindow\n999\tloginwindow\n' > "$front"
+out="$(printf '%s\n' "$bad" "$done_" | FONTATLAS_QA_FRONT_LOG="$front" python3 -I "$R" 2>&1)"; rc=$?
+check "màn hình khoá + bước đỏ: vẫn đỏ" "$rc" 1
+check "  và nói rõ màn hình khoá" "$(grep -c '^ENV: màn hình khoá trong lượt QA (2/2 lần ghi)' <<<"$out")" 1
 rm -f "$front"
 check "run.sh dùng report.py" "$(grep -c 'python3 -I "$HERE/report.py"' UX/src-tauri/tests/qa/run.sh)" 1
 check "kịch bản QA ghi env-screen" "$(grep -c "log('env-screen'" UX/src-tauri/tests/qa/main_flows.js)" 1
