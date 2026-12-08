@@ -5,6 +5,7 @@ import type { ActivationReportDto } from '../../bindings';
 import { AiPresence } from '../ai/AiPresence';
 import { savedTheme, setWindowTitle, syncNativeTheme, toggleDark } from '../../theme';
 import { useScanStore } from '../../store/scan';
+import { useStarDelta } from '../../store/selection';
 import { CloudDownloadControl } from './CloudDownload';
 import { cancelSourceDownload, downloadSourceToMac, useCloudDownloadStore } from '../../store/cloudDownload';
 import { CloudChip } from '../zero/CloudBanner';
@@ -123,6 +124,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const [cases, setCases] = useState<CaseSummaryDto[]>([]);
   const studioOpen = useUiStore(s => s.studio || s.desk !== null);
   const [counts, setCounts] = useState<Counts>({ all: null, star: null, dups: null });
+  const starDelta = useStarDelta(s => s.n);
   const [nested, setNested] = useState<Nested | null>(null);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<number | null>(null);
@@ -157,7 +159,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     ]);
     const rest = [
       api.queryFaces({ limit: 1 }).then(r => { if (live()) setCounts(c => ({ ...c, all: r.total })); }, () => undefined),
-      api.queryFaces({ favoritesOnly: true, limit: 1 }).then(r => { if (live()) setCounts(c => ({ ...c, star: r.total })); }, () => undefined),
+      api.queryFaces({ favoritesOnly: true, limit: 1 }).then(r => { if (live()) { setCounts(c => ({ ...c, star: r.total })); useStarDelta.getState().reset(); } }, () => undefined),
       // Lỗi đọc trùng không làm hỏng thanh bên; chưa có số thì giữ số cũ (null lúc đầu → "…", lỗi lần đầu → 0).
       api.duplicateSummary({}).then(d => { if (live()) setCounts(c => ({ ...c, dups: d.total })); }, () => { if (live()) setCounts(c => (c.dups === null ? { ...c, dups: 0 } : c)); }),
       api.listCases().then(cs => { if (live()) setCases([...cs].sort((a, b) => b.openedAt - a.openedAt)); }, () => undefined), // Case lỗi không làm hỏng thanh bên
@@ -404,7 +406,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
           <span className="fa-cloudrow-slot" style={{ right: `calc(${String(counts.all ?? '').length}ch + 16px)` }}><CloudChip api={api} view="all" /></span>
         </div>
-        <NavItem icon="star" label={t('side.favorites')} navId="star" count={counts.star} current={cur('star')} onClick={() => setView('star')} />
+        <NavItem icon="star" label={t('side.favorites')} navId="star" count={counts.star === null ? null : Math.max(0, counts.star + starDelta)} current={cur('star')} onClick={() => setView('star')} />
         <NavItem icon="clock" label={t('side.recent')} current={cur('recent')} onClick={() => setView('recent')} onContextMenu={openCtx('recent', null, t('side.recent'))} context={ctx?.kind === 'recent'} />
         <NavItem icon="power" label={t('side.active')} count={activeCount} current={cur('active')} onClick={() => setView('active')} onContextMenu={openCtx('active', null, t('side.active'))} context={ctx?.kind === 'active'} drop={{ kind: 'active', id: 0, name: t('side.active'), here: false }} />
         {(counts.dups === null || counts.dups > 0 || cur('dups')) && <NavItem icon="copy" label={t('dup.title')} count={counts.dups ?? '…'} current={cur('dups')} onClick={() => setView('dups')} />}

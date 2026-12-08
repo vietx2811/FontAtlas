@@ -17,7 +17,7 @@ import { bucketFor, cardHeight, cellMinWidth } from '../../features/library-grid
 import { useCardFields } from '../../store/cardFields';
 import { useNoticeStore } from '../../store/notices';
 import { useScanStore } from '../../store/scan';
-import { useFavoriteStore } from '../../store/selection';
+import { useFavoriteStore, useStarDelta } from '../../store/selection';
 import { useUiStore } from '../../store/ui';
 import { Modal } from '../Modal';
 import { Icon, type IconName } from '../sidebar/icons';
@@ -223,11 +223,14 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const deactivate = (targets: FamilyCardDto[]) => run(targets, c => api.deactivateFamily(c.key), refreshActive);
   /** Sao không đi qua `run`: `busy` của việc bật/tải sẽ nuốt cú bấm. Đổi ngay trên thẻ, đọc lại sau khi lưu (lỗi thì tự về đúng). */
   const favorite = async (targets: FamilyCardDto[], on: boolean) => {
+    // Số ở thanh bên đếm theo face. Chỉ cộng/trừ trước khi biết chắc: đánh dấu họ chưa có sao (mọi face đổi), hoặc bỏ sao họ 1 face.
+    const delta = (c: FamilyCardDto) => { const n = c.styles.filter(s => s.face).length; return c.isFavorite === on ? 0 : on ? n : n === 1 ? -1 : 0; };
+    useStarDelta.getState().add(targets.reduce((sum, c) => sum + delta(c), 0));
     const ids = new Set(targets.map(c => familyId(c.key)));
     setCards(p => p && p.map(c => (c && ids.has(familyId(c.key)) ? { ...c, isFavorite: on } : c)));
     const done: FamilyCardDto[] = []; const errors: string[] = [];
     for (const c of targets) {
-      try { await api.setFamilyFavorite(c.key, on); done.push(c); } catch (e) { errors.push(`${c.family}: ${e instanceof Error ? e.message : String(e)}`); }
+      try { await api.setFamilyFavorite(c.key, on); done.push(c); } catch (e) { useStarDelta.getState().add(-delta(c)); errors.push(`${c.family}: ${e instanceof Error ? e.message : String(e)}`); }
     }
     if (errors.length) useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: errors.join(' · ') }) });
     if (done.length) {

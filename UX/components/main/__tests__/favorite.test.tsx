@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import type { Api } from '../../../api';
 import { useNoticeStore } from '../../../store/notices';
-import { useFavoriteStore } from '../../../store/selection';
+import { useFavoriteStore, useStarDelta } from '../../../store/selection';
 import { useUiStore } from '../../../store/ui';
 import { FaceActionsProvider } from '../../faces/FaceActions';
+import { Sidebar } from '../../sidebar/Sidebar';
 import { Library } from '../Library';
 import { TopBar } from '../TopBar';
 
@@ -22,7 +23,7 @@ async function mount(api: Api, group = false) {
   if (group) { act(() => useUiStore.getState().setGroupByFamily(true)); await settle(); }
 }
 
-beforeEach(() => { useUiStore.setState(initial, true); useFavoriteStore.setState({ overrides: new Map() }); });
+beforeEach(() => { useUiStore.setState(initial, true); useFavoriteStore.setState({ overrides: new Map() }); useStarDelta.getState().reset(); });
 afterEach(cleanup);
 
 describe('nút Yêu thích', () => {
@@ -76,5 +77,20 @@ describe('nút Yêu thích', () => {
     fireEvent.click(faceStar());
     await settle();
     expect(screen.getByTestId('view-count').textContent).toBe('1');
+  });
+
+  it('số Yêu thích ở thanh bên đổi ngay khi bấm sao; lưu hỏng thì trả lại', async () => {
+    const api = createMockApi();
+    let fail!: (e: Error) => void;
+    vi.spyOn(api, 'setFavorite').mockImplementationOnce(() => new Promise<void>((_, rej) => { fail = rej; }));
+    render(<FaceActionsProvider api={api}><Sidebar api={api} /><Library api={api} width={1300} height={800} /></FaceActionsProvider>);
+    await settle();
+    const nav = () => document.querySelector('[data-nav-id="star"]')!.textContent!.replace(/\D/g, '');
+    expect(nav()).toBe('0');
+    fireEvent.click(faceStar());
+    expect(nav()).toBe('1');
+    await act(async () => { fail(new Error('x')); });
+    await settle();
+    expect(nav()).toBe('0');
   });
 });

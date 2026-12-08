@@ -76,3 +76,10 @@ export const useFavoriteStore: UseBoundStore<StoreApi<FavoriteOverrides>> = crea
   overrides: new Map(),
   set: (rows, on) => set(s => { const m = new Map(s.overrides); rows.forEach(r => m.set(r.faceId, on)); return { overrides: m }; }),
 }));
+
+/** Số "Yêu thích" ở thanh bên đổi ngay khi bấm: cộng/trừ tạm, xoá khi thanh bên đếm xong số thật. */
+export const useStarDelta: UseBoundStore<StoreApi<{ n: number; add(d: number): void; reset(): void }>> = create<{ n: number; add(d: number): void; reset(): void }>()(set => ({
+  n: 0,
+  add: d => set(s => ({ n: s.n + d })),
+  reset: () => set({ n: 0 }),
+}));

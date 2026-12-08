@@ -5,7 +5,7 @@ import type { CaseSummaryDto } from '../../bindings';
 import { dropFacesInto } from '../dnd/dropFaces';
 import type { FaceRow } from '../../features/library-grid/types';
 import { useNoticeStore } from '../../store/notices';
-import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore } from '../../store/selection';
+import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore, useStarDelta } from '../../store/selection';
 import { faceKey, useUiStore } from '../../store/ui';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import { Menu, type MenuAnchor } from '../ui/Menu';
@@ -84,6 +84,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     const todo = rows.filter(r => isFavorite(r) !== on);
     if (!todo.length) return;
     const done: FaceRow[] = []; const failed: string[] = [];
+    useStarDelta.getState().add(on ? todo.length : -todo.length);
     for (let i = 0; i < todo.length; i += CHUNK) {
       const part = todo.slice(i, i + CHUNK);
       const res = await Promise.allSettled(part.map(r => api.setFavorite(keyOf(r), on)));
@@ -96,7 +97,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
       if (reload) dropFromSelection(done); // lưới sắp nạp lại và các thẻ này không còn trong truy vấn
       useUiStore.getState().bumpLibrary(reload);
     }
-    if (failed.length) say('error', t('faces.favFailed', { n: failed.length, msg: failed[0] }));
+    if (failed.length) { useStarDelta.getState().add(on ? -failed.length : failed.length); say('error', t('faces.favFailed', { n: failed.length, msg: failed[0] })); }
   }, [api, isFavorite]);
 
   const setActive = useCallback(async (rows: readonly FaceRow[], on: boolean) => {

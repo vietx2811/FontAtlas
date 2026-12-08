@@ -10,7 +10,7 @@ import { useScanStore } from '../../store/scan';
 import { refreshActivation } from '../../store/activationSync';
 import { t } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
-import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore } from '../../store/selection';
+import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore, useStarDelta } from '../../store/selection';
 import { useFaceActions } from '../faces/FaceActions';
 import { useLibrarySelection } from './useLibrarySelection';
 import { ZeroState } from '../zero/ZeroState';
@@ -85,6 +85,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const toggleFavorite = useCallback((r: FaceRow) => {
     const next = !(useFavoriteStore.getState().overrides.get(r.faceId) ?? r.isFavorite);
     useFavoriteStore.getState().set([r], next); // sao đổi ngay; lưu hỏng thì trả lại
+    useStarDelta.getState().add(next ? 1 : -1);
     api.setFavorite({ hashHex: r.hashHex, faceIndex: r.faceIndex }, next)
       .then(() => {
         const inStar = !next && useUiStore.getState().view === 'star';
@@ -93,6 +94,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
       })
       .catch(e => {
         useFavoriteStore.getState().set([r], !next);
+        useStarDelta.getState().add(next ? -1 : 1);
         useNoticeStore.getState().push({ kind: 'error', text: t('faces.favFailed', { n: 1, msg: e instanceof Error ? e.message : String(e) }) });
       });
   }, [api]);
