@@ -24,9 +24,9 @@ describe('filter groups', () => {
 
   it('four group buttons; each counts only its own active filters', () => {
     render(<FilterGroups api={createMockApi()} count={null} />);
-    expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Category▾', 'Properties▾', 'Language▾', 'More▾']);
+    expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Phân loại▾', 'Thuộc tính▾', 'Ngôn ngữ▾', 'Thêm▾']);
     set({ classes: ['serif'], weightClass: [400, 500], italic: true, traits: ['monoline', 'pixel'], langs: [{ code: 'vie', level: 'full' }], color: true, formats: ['otf'] });
-    expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Category1▾', 'Properties3▾', 'Language1▾', 'More3▾']);
+    expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Phân loại1▾', 'Thuộc tính3▾', 'Ngôn ngữ1▾', 'Thêm3▾']);
     expect(btn('properties').dataset.set).toBe('true');
   });
 
@@ -47,11 +47,11 @@ describe('filter groups', () => {
     vi.spyOn(api, 'classFacets').mockResolvedValue([{ class: 'serif', count: 2, subclasses: [] }, { class: 'uncertain', count: 3, subclasses: [] }, { class: 'unclassified', count: 4, subclasses: [] }]);
     await open('category', api);
     const unknown = screen.getByTestId('class-facet-uncertain');
-    expect(unknown.closest('label')!.textContent).toBe('?Unknown7');
+    expect(unknown.closest('label')!.textContent).toBe('?Chưa rõ7');
     fireEvent.click(unknown);
     expect(filters().classes).toEqual(['uncertain', 'unclassified']);
     const chips = filterChips(filters(), [], 'all');
-    expect(chips.map(c => c.label)).toEqual(['Unknown']);
+    expect(chips.map(c => c.label)).toEqual(['Chưa rõ']);
     expect(chips[0].remove(filters())).toEqual({});
   });
 
@@ -68,7 +68,7 @@ describe('filter groups', () => {
     fireEvent.click(within(p()).getByTestId('slant-upright'));
     fireEvent.click(within(p()).getByTestId('slant-back'));
     expect(filters()).toMatchObject({ widthClass: [6, 9], traits: ['high_contrast'], italic: false, rawAxisRanges: [{ axis: 'x_height_em', range: [0.52, 1] }, { axis: 'slant_deg', range: [1, 90] }] });
-    expect(filterChips(filters(), [], 'all').map(c => c.label)).toEqual(expect.arrayContaining(['Upright', 'Backslant', 'Contrast High']));
+    expect(filterChips(filters(), [], 'all').map(c => c.label)).toEqual(expect.arrayContaining(['Upright', 'Backslant', 'Contrast Cao']));
   });
 
   it('properties: other measured axes open inside the popover, and stay there while filtering', async () => {
