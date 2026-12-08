@@ -125,13 +125,9 @@ fn bind(path: &Path) -> std::io::Result<UnixListener> {
     if !clear_stale(path)? {
         return Err(std::io::Error::other("socket_in_use"));
     }
-    // umask chặt khi tạo: không có khoảng hở file mở rộng quyền
-    // SAFETY: umask chỉ đổi mặt nạ của tiến trình; khôi phục ngay sau bind.
-    let old = unsafe { libc::umask(0o177) };
-    let l = UnixListener::bind(path);
-    // SAFETY: như trên.
-    unsafe { libc::umask(old) };
-    let l = l?;
+    // KHÔNG dùng umask: nó là của cả tiến trình, thư mục luồng khác tạo lúc đó sẽ mất quyền x và không vào được nữa.
+    // Khoảng hở trước chmod vô hại: thư mục cha không cho người khác ghi (check_parent) và server từ chối uid khác (same_user).
+    let l = UnixListener::bind(path)?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
     Ok(l)
 }
@@ -240,4 +236,36 @@ fn exchange(data: &Path, wire: &Wire, read: Duration, write: Duration) -> Result
     BufReader::new(&stream).take(4 * MAX_LINE as u64).read_line(&mut line).map_err(io_code)?;
     let reply: Reply = serde_json::from_str(&line).map_err(|_| "internal".to_string())?;
     if reply.ok { Ok(reply.outcome) } else { Err(reply.code.unwrap_or_else(|| "internal".into())) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Mở socket không được đổi quyền của file/thư mục mà luồng KHÁC đang tạo (umask là của cả tiến trình).
+    #[test]
+    fn binding_never_changes_the_mode_of_what_other_threads_create() {
+        let tmp = tempfile::tempdir().unwrap();
+        let sock = tmp.path().join("s.sock");
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    drop(bind(&sock).unwrap());
+                    std::fs::remove_file(&sock).unwrap();
+                }
+            });
+            let bad = (0..3000).find_map(|i| {
+                let d = tmp.path().join(format!("d{i}"));
+                std::fs::create_dir(&d).unwrap();
+                let mode = std::fs::metadata(&d).unwrap().mode() & 0o777;
+                (mode & 0o700 != 0o700).then_some((i, mode))
+            });
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            assert_eq!(bad, None, "(lượt, quyền) của thư mục bị tạo sai");
+        });
+        // vẫn chỉ chủ sở hữu đọc/ghi được socket
+        let _l = bind(&sock).unwrap();
+        assert_eq!(std::fs::symlink_metadata(&sock).unwrap().mode() & 0o777, 0o600);
+    }
 }
