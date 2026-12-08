@@ -36,6 +36,16 @@
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     const type = v => { setter.call(input, v); input.dispatchEvent(new Event('input', { bubbles: true })); };
     input.focus();
+    // Cửa sổ bị che thì không có khung hình: số đo vô hiệu. Xin đưa cửa sổ lên (chỉ bản debug), vẫn che thì dừng.
+    const framesIn300 = () => new Promise(res => { let n = 0, on = true; const f = () => { n++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(() => { on = false; res(n); }, 300); });
+    const shown = async () => document.visibilityState === 'visible' && await framesIn300() > 3;
+    let ready = false;
+    for (let i = 0; i < 90 && !ready; i++) {
+      ready = await shown(); if (ready) break;
+      if (i % 15 === 0) { try { await inv('plugin:event|emit', { event: 'qa-activate', payload: null }); } catch (e) {} }
+      await stage({ chờ: 'cửa sổ bị che', lần: i }); await sleep(2000);
+    }
+    if (!ready) throw new Error('cửa sổ bị che (không vẽ khung hình) — không đo');
     // Rộng / vừa / hẹp / trở về tất cả: hai truy vấn liền nhau luôn cho kết quả khác nhau.
     const queries = ['bebas', 'play', 'probe1', '', 'roboto', 'open sans', 'probe200', 'serif', '', 'source code', 'miltonian probe2', 'chonburi', 'libre', 'probe25', ''];
     const expect = [];
@@ -45,11 +55,14 @@
     try { const raw = T.invoke.bind(T); T.invoke = (c, a, o) => { const t = performance.now(); return raw(c, a, o).then(r => { calls.push([c, t, performance.now()]); return r; }); }; ipcWrapped = T.invoke !== raw; } catch (e) {}
     let rafFallbacks = 0;
     const frame = () => new Promise(res => { let done = false; const end = () => { if (!done) { done = true; res(); } }; requestAnimationFrame(end); setTimeout(() => { if (!done) rafFallbacks++; end(); }, 200); });
-    const samples = [];
-    for (let round = 0; round < 5; round++) {
+    const samples = []; let discarded = 0;
+    // Mẫu dính lúc cửa sổ bị che (rơi về hẹn giờ dự phòng) thì bỏ và đo bù, tới khi đủ 75 mẫu sạch.
+    for (let round = 0; round < 14 && samples.length < 75; round++) {
       for (let k = 0; k < queries.length; k++) {
         await sleep(700);
+        if (!await shown()) { try { await inv('plugin:event|emit', { event: 'qa-activate', payload: null }); } catch (e) {} await sleep(1500); }
         if (sig() === expect[k]) continue;
+        const fallbacksBefore = rafFallbacks;
         calls.length = 0;
         const done = new Promise(res => {
           const mo = new MutationObserver(() => { if (sig() === expect[k]) { mo.disconnect(); res(performance.now()); } });
@@ -61,6 +74,7 @@
         const dom = await done;
         await frame(); await frame();
         const t1 = performance.now();
+        if (rafFallbacks !== fallbacksBefore || document.visibilityState !== 'visible') { discarded++; continue; }
         if (dom === null) { samples.push({ q: queries[k], timeout: true, got: sig(), want: expect[k] }); continue; }
         const q = calls.filter(c => !/^plugin:|set_setting|get_setting/.test(c[0]));
         samples.push({ q: queries[k], n: count(), total: t1 - t0, dom: dom - t0, ipcStart: q.length ? Math.min(...q.map(c => c[1])) - t0 : null, ipc: q.map(c => [c[0], Math.round(c[1] - t0), Math.round(c[2] - c[1])]) });
@@ -69,7 +83,7 @@
     const ok = samples.filter(s => !s.timeout);
     const pct = (key, p) => { const a = ok.map(s => s[key]).filter(v => v != null).sort((x, y) => x - y); return a.length ? Math.round(a[Math.min(a.length - 1, Math.ceil(p * a.length) - 1)]) : null; };
     await put('ui.perf.result', {
-      faces: total, samples: ok.length, timeouts: samples.length - ok.length, rafFallbacks, visibility: document.visibilityState, ipcWrapped, width: innerWidth, height: innerHeight,
+      faces: total, valid: ok.length >= 75, discarded, samples: ok.length, timeouts: samples.length - ok.length, rafFallbacks, visibility: document.visibilityState, ipcWrapped, width: innerWidth, height: innerHeight,
       painted: { p50: pct('total', .5), p95: pct('total', .95) }, dom: { p50: pct('dom', .5), p95: pct('dom', .95) }, ipcStart: { p50: pct('ipcStart', .5), p95: pct('ipcStart', .95) },
       worst: ok.slice().sort((a, b) => b.total - a.total).slice(0, 6).map(s => ({ q: s.q, n: s.n, ms: Math.round(s.total), dom: Math.round(s.dom), ipc: s.ipc })),
       timedOut: samples.filter(s => s.timeout).slice(0, 4),

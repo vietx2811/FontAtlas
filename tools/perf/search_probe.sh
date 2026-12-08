@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Đo "ngừng gõ → lưới cập nhật" trên app native bản DEBUG với thư viện giả ~2.300 face. Không chạm thư viện thật.
 # usage: bash tools/perf/search_probe.sh <đường dẫn Font Atlas.app> [thư mục làm việc]
+#   Đo FPS cuộn lưới (có/không kính): PROBE_JS=tools/perf/scroll_probe.js bash tools/perf/search_probe.sh …
 #   Thư mục làm việc giữ lại fixture + DB đã quét: chạy lần sau (đo "sau khi sửa") không phải quét lại.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
@@ -32,7 +33,7 @@ if [ ! -f "$W/fonts.done" ]; then
 fi
 mkdir -p "$W/data"
 [ -f "$W/data/user.db" ] && sqlite3 "$W/data/user.db" "delete from settings where key like 'ui.perf.%'"
-sed "s#__PROBE_DIR__#$W#g" "$HERE/search_probe.js" > "$W/probe.js"
+sed "s#__PROBE_DIR__#$W#g" "${PROBE_JS:-$HERE/search_probe.js}" > "$W/probe.js"
 node --check "$W/probe.js"
 echo "tải máy: $(uptime | sed 's/.*load averages*: //')"
 FONTATLAS_DATA_DIR="$W/data" FONTATLAS_QA_SCRIPT="$W/probe.js" "$APP" > "$W/app.log" 2>&1 &
