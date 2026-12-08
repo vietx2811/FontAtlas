@@ -49,6 +49,12 @@ for line in sys.stdin:
             print("ENV: màn hình nhỏ — cửa sổ %s×%s @%sx (cần cao ≥ %d, @%dx)"
                   % (e.get("w"), e.get("h"), e.get("dpr"), MIN_HEIGHT, MIN_DPR))
 print("ENV-retry: %d bước" % retries)
+front = os.environ.get("FONTATLAS_QA_FRONT_LOG")
+if front and os.path.exists(front):
+    rows = open(front, encoding="utf-8", errors="replace").read().splitlines()
+    locked = sum(r.endswith("\tloginwindow") for r in rows)
+    if locked:
+        print("ENV: màn hình khoá trong lượt QA (%d/%d lần ghi) — WebView không vẽ khung hình, bước cần toast/focus có thể đỏ" % (locked, len(rows)))
 if "done" not in seen:
     print("FAIL    ?s done (script không chạy tới bước cuối — QA dừng sớm, app treo hoặc hết 15 phút)")
     fail += 1
