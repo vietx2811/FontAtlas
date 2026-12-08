@@ -11,7 +11,7 @@ use crate::dto::library::{AxisCoordDto, FaceKeyDto, FaceQueryDto, InstanceDto};
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub enum FamilySourceDto {
-    /// Face đã có ở Local Folder / Library (kể cả họ Google đã tải: nguồn hiển thị vẫn là `google` nếu do GF quản lý).
+    /// Face đã có ở Local Folder / Library. Họ Google đã tải giữ khoá `google` nhưng khớp CẢ bộ lọc `library` và `google`.
     Library,
     Google,
     Adobe,
@@ -97,7 +97,8 @@ pub struct FamilyCardDto {
     pub measured: bool,
     /// Danh mục nguồn: sans-serif | serif | display | handwriting | monospace (Google); `null` với họ Library không có.
     pub category: Option<String>,
-    /// Class hiệu lực của ta (serif|sans|…); `null` khi `measured = false`. Giao diện hiện `category` làm nhãn tạm kèm "nguồn: Google".
+    /// Class hiệu lực của ta (serif|sans|…). `measured = false` ở họ Google = class suy từ `category`, chưa đo;
+    /// họ Library chưa đo thì `null`.
     pub class: Option<String>,
     pub designers: Vec<String>,
     /// Phân loại giấy phép của ta cho họ Library (OFL/commercial/…); danh mục (OFL | Apache | UFL) với họ Google.
@@ -137,8 +138,9 @@ pub enum FamilySortDto {
     StyleCount,
 }
 
-/// Truy vấn họ chung. Bộ lọc "metadata" áp cho mọi nguồn; `measured` (FaceQueryDto) chỉ áp cho họ Library đã đo —
-/// khi nó có bộ lọc đo, họ chưa tải bị loại và được đếm ở `excludedUnmeasured` (giao diện nhắc "tải để đo").
+/// Truy vấn họ chung. Bộ lọc "metadata" áp cho mọi nguồn; `measured` (FaceQueryDto) áp theo face cho họ đã có file, và theo
+/// metadata danh mục cho họ Google chưa tải. Điều danh mục không biết (subclass, hình thái, giải phẫu, ngôn ngữ khác `vie`…)
+/// thì họ bị loại và được đếm ở `excludedUnmeasured` (giao diện nhắc "tải để đo").
 #[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export, rename_all = "camelCase")]
@@ -194,12 +196,13 @@ pub struct FacetValueDto {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FacetDto {
-    /// source | availability | category | class | license | subset | axis | vi | tag | favorite
+    /// source | availability | category | class | license | subset | axis | vi | tag | styleCount | favorite |
+    /// format (ttf|otf) | italic ("true" có kiểu nghiêng, "false" có kiểu thẳng) | variable | weight (100…900) | lang (mã ISO 639-3)
     pub id: String,
     /// `true`: facet dựa trên số đo; họ chưa tải không đếm vào (giao diện xám + tooltip "tải để đo" khi có họ chưa tải).
     pub needs_measure: bool,
     pub values: Vec<FacetValueDto>,
-    /// Số họ không có giá trị cho facet này vì chưa đo (chỉ khi `needsMeasure`).
+    /// Số họ trong phạm vi không biết giá trị cho facet này (chưa đo / danh mục không nói).
     pub unmeasured: u32,
 }
 
@@ -220,6 +223,16 @@ pub struct FamilyTagReqDto {
     #[ts(type = "number")]
     pub tag_id: i64,
     pub keys: Vec<FamilyKeyDto>,
+}
+
+/// Ưu tiên tải file xem trước: `idle` = nạp trước, `visible` = thẻ đang hiện (mặc định), `urgent` = style đang rê.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum PreviewPriorityDto {
+    Idle,
+    Visible,
+    Urgent,
 }
 
 /// Kết quả `previewFamilyStyle` cho style CHƯA tải: file font xem trước đã nằm trong cache (tên = sha256 nội dung, không đoán được

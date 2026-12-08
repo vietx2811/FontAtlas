@@ -15,6 +15,7 @@ import { ALL_TRAITS, BACKSLANT, CONTRAST_TRAITS, STYLE_RANGES, TRAITS, WEIGHT_PR
 import { useFilterFacets } from './useFilterFacets';
 import { LICENSE_OPTIONS, VI_OPTIONS, forcedFacets } from '../main/filterOptions';
 import { Tooltip } from '../ui/Tooltip';
+import { NoteMark } from '../ui/noteMark';
 import { plainAxisValue, roundedValue } from '../detail/tabs/measurements';
 import { PLAIN_AXIS_NAMES } from '../ui/termNames';
 import { AxisRow } from './AxisRow';
@@ -49,14 +50,15 @@ function useQuery() {
 function AnatomyHost({ api }: { api: Api }): React.JSX.Element { return <AnatomyEditor api={api} query={useQuery()} />; }
 
 export function FilterEditor({ api, type }: { api: Api; type: string }): React.JSX.Element {
+  const catalog = useUiStore(s => s.view === 'gf');
   if (type === 'class') return <ClassEditor api={api} />;
   if (type === 'ot') return <OtEditor api={api} />;
   if (type === 'tech' || type === 'color') return <TechEditor api={api} />;
   if (type === 'format') return <FormatEditor api={api} />;
   if (type === 'styles') return <StylesEditor />;
   if (type === 'traits') return <TraitsEditor />;
-  if (type === 'contrast') return <><AxisEditor api={api} axis={type} /><ContrastQuick /></>;
-  if (type === 'slant_deg') return <><SlantQuick /><AxisEditor api={api} axis={type} /></>;
+  if (type === 'contrast') return <>{!catalog && <AxisEditor api={api} axis={type} />}<ContrastQuick /></>;
+  if (type === 'slant_deg') return <><SlantQuick />{!catalog && <AxisEditor api={api} axis={type} />}</>;
   if (type === 'lang') return <LangEditor api={api} />;
   if (type === 'anatomy') return <AnatomyHost api={api} />;
   if (isAxisType(type)) return <AxisEditor api={api} axis={type} />;
@@ -66,7 +68,8 @@ export function FilterEditor({ api, type }: { api: Api; type: string }): React.J
 function ListEditor({ type }: { type: string }): React.JSX.Element {
   const filters = useUiStore(s => s.filters);
   const view = useUiStore(s => s.view);
-  const sources = useSourcesStore(s => s.sources);
+  const allSources = useSourcesStore(s => s.sources);
+  const sources = view === 'gf' ? [] : allSources; // thư mục máy không chứa họ của danh mục
   const tags = useTagsStore(s => s.tags);
   const forced = forcedFacets(view);
   if (type === 'style') return (
@@ -117,6 +120,7 @@ function ClassEditor({ api }: { api: Api }): React.JSX.Element {
     return () => { alive = false; clearTimeout(timer); };
   }, [api, query, version]);
 
+  const catalog = useUiStore(s => s.view === 'gf');
   const hasClassSel = !!filters.classes?.length || !!filters.subclasses?.length;
   const rank = (c: string) => { const i = (CLASS_ORDER as readonly string[]).indexOf(c); return i < 0 ? CLASS_ORDER.length : i; };
   // Class đang chọn vẫn hiện (kể cả đếm 0 hoặc facet chưa tải) để bỏ chọn được.
@@ -173,6 +177,7 @@ function ClassEditor({ api }: { api: Api }): React.JSX.Element {
           </TermTip>)}
         </div>
       ))}
+      {catalog && <p className="fa-class-source"><NoteMark inline kind="info" testId="gf-class-note" text={t('on.class.note')} /></p>}
       <div className="fa-class-switches">
         <TermTip term="hybrid"><label data-disabled={!hasClassSel || undefined}><input type="checkbox" data-testid="adv-hybrid" aria-disabled={!hasClassSel} aria-describedby={hasClassSel ? undefined : 'adv-hybrid-need'} checked={hasClassSel && filters.includeSecondary === true}
           onChange={e => { if (hasClassSel) patch({ includeSecondary: e.target.checked ? true : undefined }); }} />{t('filter.hybrid')}</label></TermTip>
@@ -221,11 +226,12 @@ export function SlantQuick(): React.JSX.Element {
   const italic = useUiStore(s => s.filters.italic);
   const slant = useUiStore(s => s.filters.rawAxisRanges?.find(r => r.axis === 'slant_deg')?.range);
   const back = sameRange(slant, BACKSLANT);
+  const catalog = useUiStore(s => s.view === 'gf');
   return (
     <div className="fa-fg-chips">
       <Opt testId="slant-italic" on={italic === true} onClick={() => patch({ italic: italic === true ? undefined : true })}>{t('filter.italic')}</Opt>
       <Opt testId="slant-upright" on={italic === false} onClick={() => patch({ italic: italic === false ? undefined : false })}>{t('filter.upright')}</Opt>
-      <Tooltip label={t('filter.backslant.gloss')}><Opt testId="slant-back" on={back} onClick={() => setAxisRange('slant_deg', back ? null : BACKSLANT)}>{t('filter.backslant')}</Opt></Tooltip>
+      {!catalog && <Tooltip label={t('filter.backslant.gloss')}><Opt testId="slant-back" on={back} onClick={() => setAxisRange('slant_deg', back ? null : BACKSLANT)}>{t('filter.backslant')}</Opt></Tooltip>}
     </div>
   );
 }

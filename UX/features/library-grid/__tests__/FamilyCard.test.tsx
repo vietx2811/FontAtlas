@@ -149,7 +149,7 @@ describe('FamilyCard', () => {
     Object.defineProperty(document, 'fonts', { configurable: true, value: { add() {}, delete: (f: Face) => { gone.push(f.family); return true; } } });
     try {
       let n = 0;
-      const source = createPreviewSource({ previewFamilyStyle: async () => ({ file: `file${n++}`, url: 'u', axes: [], weight: null, italic: false }) }, null);
+      const source = createPreviewSource({ gfPreviewCancel: async () => 0, previewFamilyStyle: async () => ({ file: `file${n++}`, url: 'u', axes: [], weight: null, italic: false }) }, null);
       const c = card({ styles: [style('Regular', 400)].map(x => ({ ...x })) });
       const cloud = { ...c, styles: [{ ...c.styles[0]!, face: null }] };
       const held = await source(cloud, 0);

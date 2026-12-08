@@ -2,7 +2,7 @@ import { Tooltip } from './Tooltip';
 import './noteMark.css';
 
 /**
- * Dấu chấm than đỏ nhỏ ở góc ô: cảnh báo / ghi chú phụ không hiện thành chip hay câu chữ.
+ * Dấu chấm than xám nhỏ ở góc ô: cảnh báo / ghi chú phụ không hiện thành chip hay câu chữ.
  * Hover hoặc focus bàn phím (tabIndex) mở tooltip. Đặt trong phần tử cha `position: relative` (class `fa-note-host`).
  * Ảnh PNG xuất ra không có hover nên giữ chữ rõ ràng (không dùng component này).
  */

@@ -280,13 +280,15 @@ export function createTauriApi(): Api {
     listAiShareLog: limit => call('list_ai_share_log', { limit }),
     // Thẻ family (dùng chung Library và Google Fonts).
     queryFamilies: q => call('query_families', { query: familyQuery(q) }),
+    familyFacets: q => call('facets_families', { query: familyQuery(q) }),
     getFamilyCard: key => call('get_family_card', { key }),
     setFamilyFavorite: (key, on) => none(call('set_family_favorite', { key, on })),
     tagFamilies: (tagId, keys, on) => none(call(on ? 'tag_families' : 'untag_families', { req: { tagId, keys } })),
     activateFamily: (key, proceed) => call('activate_family', { key, proceed: proceed ?? null }),
     deactivateFamily: key => call('deactivate_family', { key }),
-    previewFamilyStyle: async (key, styleIndex) => {
-      const r = await call('preview_family_style', { key, styleIndex });
+    gfPreviewCancel: tickets => call('gf_preview_cancel', { tickets }),
+    previewFamilyStyle: async (key, styleIndex, opts) => {
+      const r = await call('preview_family_style', { key, styleIndex, ticket: opts?.ticket ?? null, priority: opts?.priority ?? null });
       return { ...r, url: r.file ? convertFileSrc(r.file, 'fontatlas-font') : '' };
     },
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),

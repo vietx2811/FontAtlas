@@ -8,6 +8,9 @@ import { AXIS_GROUPS } from './axisGroups';
 
 export const isAxisType = (id: string): boolean => AXIS_GROUPS.some(g => g.axes.includes(id));
 
+/** Mục không áp được cho họ chưa tải (cần đo hình chữ / đọc file): ẩn ở trang Google Fonts. Weight, Width lọc được theo danh mục. */
+export const catalogHidden = (id: string): boolean => id === 'anatomy' || id === 'ot' || (isAxisType(id) && id !== 'weight_class' && id !== 'width_class' && id !== 'contrast');
+
 export function typeLabel(id: string): string {
   switch (id) {
     case 'class': return t('adv.class');

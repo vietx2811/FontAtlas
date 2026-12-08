@@ -26,7 +26,7 @@ describe('filter groups', () => {
     render(<FilterGroups api={createMockApi()} count={null} />);
     expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Category▾', 'Properties▾', 'Language▾', 'More▾']);
     set({ classes: ['serif'], weightClass: [400, 500], italic: true, traits: ['monoline', 'pixel'], langs: [{ code: 'vie', level: 'full' }], color: true, formats: ['otf'] });
-    expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Category· 1▾', 'Properties· 3▾', 'Language· 1▾', 'More· 3▾']);
+    expect(['category', 'properties', 'language', 'more'].map(g => btn(g).textContent)).toEqual(['Category1▾', 'Properties3▾', 'Language1▾', 'More3▾']);
     expect(btn('properties').dataset.set).toBe('true');
   });
 

@@ -42,6 +42,7 @@ export function GroupPanel({ api, group }: { api: Api; group: GroupId }): React.
 }
 
 function Properties({ api }: { api: Api }): React.JSX.Element {
+  const catalog = useUiStore(s => s.view === 'gf');
   const rest = AXIS_GROUPS.flatMap(g => g.axes).filter(a => !SHOWN_AXES.includes(a));
   const ranges = useUiStore(s => s.filters.rawAxisRanges);
   // Số đo khác mở ngay trong popover; trục đang lọc luôn hiện để chỉnh lại được.
@@ -53,21 +54,21 @@ function Properties({ api }: { api: Api }): React.JSX.Element {
         <div className="fa-fg-col">
           <Section api={api} id="weight_class" />
           <Section api={api} id="width_class" />
-          <Section api={api} id="x_height_em" />
+          {!catalog && <Section api={api} id="x_height_em" />}
         </div>
         <div className="fa-fg-col">
           <Section api={api} id="contrast" />
           <Section api={api} id="slant_deg" />
-          <Section api={api} id="anatomy" />
+          {!catalog && <Section api={api} id="anatomy" />}
         </div>
       </div>
-      <details className="fa-fg-other" open={extra.length > 0 || undefined}>
+      {!catalog && <details className="fa-fg-other" open={extra.length > 0 || undefined}>
         <summary>{t('fgrp.otherAxes')}</summary>
         <div className="fa-fg-chips">
           {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} aria-pressed={extra.includes(a)} onClick={() => { useFilterBar.setState({ dropped: null }); setOpened(list => (list.includes(a) ? list.filter(x => x !== a) : [...list, a])); }}>{a === 'slant_deg' ? `${typeLabel(a)} (°)` : typeLabel(a)}</button></TermTip>)}
         </div>
         {extra.length > 0 && <div className="fa-fg-cols" data-cols="2">{extra.map(a => <Section key={a} api={api} id={a} />)}</div>}
-      </details>
+      </details>}
     </>
   );
 }
@@ -91,7 +92,7 @@ function More({ api }: { api: Api }): React.JSX.Element {
       <div className="fa-fg-col">
         <Section api={api} id="traits" />
         {tags.length > 0 && <Section api={api} id="tags" />}
-        {sources.length > 0 && <Section api={api} id="library" />}
+        <Section api={api} id="library" />
         <Section api={api} id="license" />
       </div>
     </div>

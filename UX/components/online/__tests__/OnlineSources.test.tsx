@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { formatDate, formatNumber, setLocale } from '../../../i18n';
 import { setUrlOpener } from '../../../privacy';
-import { gfPreview } from '../../../store/gfPreview';
+import { useFilterBar } from '../../../store/filterBar';
+import { useGfView } from '../../../store/gfView';
+import { useUiStore } from '../../../store/ui';
 import { useNoticeStore } from '../../../store/notices';
 import { useOnlineStore } from '../../../store/online';
 import { createNoticeStore as createNoticeStoreForTest } from '../../../store/notices';
@@ -16,134 +18,200 @@ import { Sidebar } from '../../sidebar/Sidebar';
 import { TaskTray } from '../../sidebar/TaskTray';
 
 type Api = ReturnType<typeof createMockApi>;
-const names = () => screen.getAllByTestId('gf-card').map(c => c.dataset.family);
+const cards = () => screen.queryAllByTestId('family-card');
+const names = () => cards().map(c => c.getAttribute('aria-label'));
+const card = (f: string) => cards().find(c => c.getAttribute('aria-label') === f)!;
+const stateOf = (f: string) => within(card(f)).getByTestId('gf-state').dataset.state;
+const slot = (f: string) => card(f).closest('[data-testid="family-slot"]') as HTMLElement;
 
 const N = () => formatNumber(1900);
 async function mountGf(api: Api = createMockApi()) {
   await useOnlineStore.getState().load(api);
+  useUiStore.getState().setView('gf');
   render(<GoogleFontsPage api={api} />);
-  await screen.findAllByTestId('gf-card');
+  await screen.findAllByTestId('family-card');
   return api;
 }
+const search = (v: string) => fireEvent.change(screen.getByTestId('gf-search'), { target: { value: v } });
+const openGroup = (g: string) => fireEvent.click(screen.getByTestId('filter-groups').querySelector(`[data-group="${g}"]`)!);
+const menu = async (f: string, item: RegExp) => { fireEvent.contextMenu(slot(f)); fireEvent.click(await screen.findByRole('menuitem', { name: item })); };
 
-beforeEach(() => { gfPreview.reset(); useOnlineStore.setState({ status: null, supported: null, rev: 0 }); useNoticeStore.setState({ notices: [] }); });
+beforeEach(() => { useGfView.setState(useGfView.getInitialState(), true); useUiStore.setState({ view: 'all', filters: {}, parkedFilters: {}, query: '', viOnly: false }); useFilterBar.setState({ group: null, pins: [], dropped: null }); useOnlineStore.setState({ status: null, supported: null, rev: 0 }); useNoticeStore.setState({ notices: [] }); });
 afterEach(() => { cleanup(); setLocale('vi'); });
 
-describe('Google Fonts (Nguồn trực tuyến)', () => {
-  it('liệt kê cả kho nhưng chỉ dựng hàng đang hiện; xem trước chỉ xin cho thẻ đang dựng, tối đa 4 cùng lúc', async () => {
+describe('Google Fonts: cùng thẻ và lưới của Library', () => {
+  it('lưới theo họ chỉ hỏi nguồn google theo trang và chỉ dựng hàng đang hiện; xem trước chỉ xin style đang hiện của thẻ đang dựng', async () => {
     const api = createMockApi();
-    const spy = vi.spyOn(api, 'gfPreviewFetch');
+    const query = vi.spyOn(api, 'queryFamilies');
+    const prev = vi.spyOn(api, 'previewFamilyStyle');
     await mountGf(api);
-    expect(screen.getByTestId('gf-count').textContent).toBe(`${N()} họ`);
-    expect(screen.getAllByTestId('gf-card').length).toBeLessThan(60);
-    await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(0));
-    expect(spy.mock.calls.length).toBeLessThanOrEqual(screen.getAllByTestId('gf-card').length);
-    expect(gfPreview.peak()).toBeLessThanOrEqual(4);
+    expect(screen.getByTestId('gf-count').textContent).toBe(N());
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({ sources: ['google'], offset: 0, limit: 100 }));
+    expect(cards().length).toBeLessThan(60);
+    await waitFor(() => expect(prev.mock.calls.length).toBeGreaterThan(0));
+    expect(prev.mock.calls.length).toBeLessThanOrEqual(cards().length);
+    expect(screen.getByTestId('view-open')).toBeTruthy();
   });
 
-  it('bộ lọc Class / Axes / Tiếng Việt / trạng thái và tìm kiếm thu hẹp danh sách; bỏ lọc thì đủ lại', async () => {
-    await mountGf();
-    fireEvent.click(screen.getByTestId('gf-cat-monospace'));
-    await waitFor(() => expect(Number(screen.getByTestId('gf-count').textContent!.split(' ')[0]!.replace(/\D/g, ''))).toBeLessThan(1900));
-    fireEvent.click(screen.getByTestId('gf-axis-wght'));
-    fireEvent.click(screen.getByTestId('gf-vi-filter'));
-    fireEvent.change(screen.getByTestId('gf-search'), { target: { value: 'fira' } });
-    await waitFor(() => expect(names()).toEqual(['Fira Code']));
-    expect(screen.getByTestId('gf-count').textContent).toBe(`1 / ${N()} họ`);
-    fireEvent.change(screen.getByTestId('gf-search'), { target: { value: 'zzzz' } });
+  it('dùng đúng thanh lọc của Library: 4 nhóm, ô class đếm theo danh mục, tìm + xoá bộ lọc', async () => {
+    const api = createMockApi();
+    const query = vi.spyOn(api, 'queryFamilies');
+    await mountGf(api);
+    expect([...screen.getByTestId('filter-groups').querySelectorAll('[data-group]')].map(x => x.getAttribute('data-group'))).toEqual(['category', 'properties', 'language', 'more']);
+    openGroup('category');
+    fireEvent.click(await screen.findByTestId('class-facet-mono'));
+    expect(await tipOf(screen.getByTestId('gf-class-note'))).toContain('chưa đo');
+    await waitFor(() => expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ sources: ['google'], measured: expect.objectContaining({ classes: ['mono'] }) })));
+    await waitFor(() => expect(screen.getByTestId('gf-count').textContent).toContain(` / ${N()}`));
+    search('zzzz');
     await screen.findByTestId('gf-empty');
     fireEvent.click(screen.getByText('Xoá bộ lọc'));
-    await waitFor(() => expect(screen.getByTestId('gf-count').textContent).toBe(`${N()} họ`));
+    await waitFor(() => expect(screen.getByTestId('gf-count').textContent).toBe(N()));
+    expect(useUiStore.getState().filters).toEqual({});
   });
 
-  it('lọc nhiều Class cùng lúc và sắp xếp Tên / Mới thêm', async () => {
-    const api = await mountGf();
-    const spy = vi.spyOn(api, 'gfCatalogSearch');
-    fireEvent.click(screen.getByTestId('gf-cat-serif'));
-    fireEvent.click(screen.getByTestId('gf-cat-monospace'));
-    fireEvent.change(screen.getByTestId('gf-sort'), { target: { value: 'dateAdded' } });
-    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ category: ['serif', 'monospace'], sort: 'dateAdded' })));
-    const first = await api.gfCatalogSearch({ offset: 0, limit: 1, sort: 'dateAdded' });
-    const byName = await api.gfCatalogSearch({ offset: 0, limit: 1, sort: 'name' });
-    expect(first.items[0]!.family).not.toBe(byName.items[0]!.family);
+  it('mục cần đo hình chữ không hiện; lọc điều danh mục không biết thì đếm số họ bị loại', async () => {
+    await mountGf();
+    openGroup('properties');
+    const pop = await screen.findByTestId('group-popover');
+    expect(pop.querySelector('[data-section="weight_class"]')).toBeTruthy();
+    expect(pop.querySelector('[data-section="x_height_em"]')).toBeNull();
+    expect(pop.querySelector('[data-section="anatomy"]')).toBeNull();
+    expect(pop.querySelector('[data-axis-add]')).toBeNull();
+    expect(within(pop).queryByTestId('slant-back')).toBeNull();
+    expect(screen.queryByTestId('gf-excluded')).toBeNull();
+    act(() => { useUiStore.getState().setFilters({ traits: ['pixel'] }); });
+    const mark = (await screen.findByTestId('gf-excluded')).querySelector('.fa-note') as HTMLElement;
+    expect(await tipOf(mark)).toContain('cần đo');
   });
 
-  it('mỗi thẻ có icon trạng thái + tooltip; nút chính đổi theo trạng thái', async () => {
-    await mountGf(createMockApi({ online: { downloaded: ['Alba Condensed'], active: ['Alba Condensed 2'], update: ['Alba Condensed 3'] } }));
-    const card = (f: string) => screen.getAllByTestId('gf-card').find(c => c.dataset.family === f)!;
-    expect(card('Alba Condensed 2').dataset.state).toBe('active');
-    expect(within(card('Alba Condensed 2')).getByTestId('gf-deactivate')).toBeTruthy();
-    expect(within(card('Alba Condensed 3')).getByTestId('gf-update')).toBeTruthy();
-    expect(within(card('Alba Condensed')).getByTestId('gf-activate')).toBeTruthy();
-    expect(within(card('Alba Condensed 4')).getByTestId('gf-activate')).toBeTruthy();
-    expect(await tipOf(within(card('Alba Condensed 3')).getByTestId('gf-state'))).toContain('Có bản mới');
+  it('bộ lọc của Google Fonts và Library tách riêng', () => {
+    const ui = useUiStore.getState();
+    ui.setFilters({ classes: ['serif'] });
+    ui.setView('gf');
+    expect(useUiStore.getState().filters).toEqual({});
+    useUiStore.getState().setFilters({ classes: ['mono'] });
+    useUiStore.getState().setView('all');
+    expect(useUiStore.getState().filters).toEqual({ classes: ['serif'] });
+    useUiStore.getState().setView('gf');
+    expect(useUiStore.getState().filters).toEqual({ classes: ['mono'] });
+    useUiStore.getState().setTag('7');
+    expect(useUiStore.getState()).toMatchObject({ view: 'all', filters: { classes: ['serif'], tagIds: [7] } });
+  });
+
+  it('View: sắp xếp Tên / Mới thêm / Số kiểu, không có mục gộp theo họ', async () => {
+    const api = createMockApi();
+    const query = vi.spyOn(api, 'queryFamilies');
+    await mountGf(api);
+    fireEvent.click(screen.getByTestId('view-open'));
+    expect(screen.queryByTestId('view-group')).toBeNull();
+    expect(screen.getByTestId('view-density-compact')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('view-sort-by'), { target: { value: 'dateAdded' } });
+    await waitFor(() => expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'dateAdded', descending: true })));
+  });
+
+  it('trạng thái là icon + tooltip trên thẻ, không có nút chữ; bản mới của họ đang bật có dấu riêng', async () => {
+    await mountGf(createMockApi({ online: { downloaded: ['Alba Condensed'], activeUpdate: ['Alba Condensed 2'], update: ['Alba Condensed 3'] } }));
+    expect(stateOf('Alba Condensed')).toBe('downloaded');
+    expect(stateOf('Alba Condensed 2')).toBe('active');
+    expect(within(card('Alba Condensed 2')).getByTestId('gf-has-update')).toBeTruthy();
+    expect(stateOf('Alba Condensed 3')).toBe('updateAvailable');
+    expect(stateOf('Alba Condensed 4')).toBe('notDownloaded');
+    expect(within(card('Alba Condensed')).queryByTestId('family-source')).toBeNull();
     expect(await tipOf(within(card('Alba Condensed 4')).getByTestId('gf-state'))).toContain('Chưa tải');
   });
 
-  it('Bật một họ chưa tải: việc tải hiện ở khay Tác vụ, xong thì thẻ thành Đang bật', async () => {
-    const api = createMockApi({ online: { stepMs: 5 } });
-    const hub = createTaskHubStore();
-    const stop = await startTaskHub(api, hub);
+  it('chấm trên thẻ họ chưa tải = tải rồi bật; tiến độ hiện trên thẻ, xong thì thành Đang bật', async () => {
+    const api = createMockApi({ online: { stepMs: 20 } });
+    const stop = await startTaskHub(api, useTaskHubStore);
     await mountGf(api);
-    const card = () => screen.getAllByTestId('gf-card').find(c => c.dataset.family === 'Alba Condensed 4')!;
-    fireEvent.click(within(card()).getByTestId('gf-activate'));
-    await waitFor(() => expect(within(card()).getByTestId('gf-job')).toBeTruthy());
-    await waitFor(() => expect(card().dataset.state).toBe('active'), { timeout: 2000 });
+    fireEvent.click(within(card('Alba Condensed 4')).getByTestId('family-active'));
+    await waitFor(() => expect(within(card('Alba Condensed 4')).getByTestId('gf-job')).toBeTruthy());
+    await waitFor(() => expect(stateOf('Alba Condensed 4')).toBe('active'), { timeout: 3000 });
     stop();
   });
 
-  it('Gỡ bản tải: hỏi xác nhận, file vào Thùng rác, thông báo có Hoàn tác trả lại trạng thái', async () => {
+  it('menu chuột phải: Chỉ tải về / Cập nhật theo trạng thái', async () => {
+    const api = createMockApi({ online: { update: ['Alba Condensed 3'], stepMs: 5 } });
+    await mountGf(api);
+    const dl = vi.spyOn(api, 'gfDownload');
+    const up = vi.spyOn(api, 'gfUpdate');
+    await menu('Alba Condensed 4', /Chỉ tải về/);
+    expect(dl).toHaveBeenCalledWith('Alba Condensed 4', false);
+    await menu('Alba Condensed 3', /Cập nhật/);
+    expect(up).toHaveBeenCalledWith('Alba Condensed 3');
+  });
+
+  it('gỡ bản tải: hỏi xác nhận, thông báo có Hoàn tác trả lại trạng thái', async () => {
     const api = await mountGf(createMockApi({ online: { downloaded: ['Alba Condensed'] } }));
-    const card = () => screen.getAllByTestId('gf-card').find(c => c.dataset.family === 'Alba Condensed')!;
-    fireEvent.click(within(card()).getByTestId('gf-more'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Gỡ bản tải/ }));
+    await menu('Alba Condensed', /Gỡ bản tải/);
     fireEvent.click(await screen.findByTestId('gf-rm-confirm'));
-    await waitFor(() => expect(card().dataset.state).toBe('notDownloaded'));
+    await waitFor(() => expect(stateOf('Alba Condensed')).toBe('notDownloaded'));
     const n = useNoticeStore.getState().notices.find(x => x.key === 'gf-rm:Alba Condensed')!;
     expect(n.action?.label).toBe('Hoàn tác');
     await act(async () => { n.action!.run(); });
-    await waitFor(() => expect(card().dataset.state).toBe('downloaded'));
+    await waitFor(() => expect(stateOf('Alba Condensed')).toBe('downloaded'));
     expect((await api.gfManagedFolder()).sizeBytes).toBeGreaterThan(0);
   });
 
-  it('gỡ bản tải họ ĐANG BẬT: hộp nói rõ tắt rồi vào Thùng rác; Hoàn tác trả lại file và bật lại', async () => {
-    const mockApi = createMockApi({ online: { active: ['Alba Condensed 2'], stepMs: 5 } });
-    const stop = await startTaskHub(mockApi, createTaskHubStore());
-    const api = await mountGf(mockApi);
-    const card = () => screen.getAllByTestId('gf-card').find(c => c.dataset.family === 'Alba Condensed 2')!;
-    fireEvent.click(within(card()).getByTestId('gf-more'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Gỡ bản tải/ }));
+  it('gỡ bản tải họ ĐANG BẬT: hộp nói rõ, tắt trước; Hoàn tác trả lại file và bật lại', async () => {
+    const api = createMockApi({ online: { active: ['Alba Condensed 2'], stepMs: 5 } });
+    const stop = await startTaskHub(api, createTaskHubStore());
+    await mountGf(api);
+    const dea = vi.spyOn(api, 'gfDeactivate');
+    await menu('Alba Condensed 2', /Gỡ bản tải/);
     expect(screen.getByTestId('gf-rm-body').textContent).toContain('sẽ bị tắt rồi file chuyển vào Thùng rác');
     fireEvent.click(screen.getByTestId('gf-rm-confirm'));
-    await waitFor(() => expect(card().dataset.state).toBe('notDownloaded'));
+    await waitFor(() => expect(stateOf('Alba Condensed 2')).toBe('notDownloaded'));
+    expect(dea).toHaveBeenCalledWith('Alba Condensed 2');
     const n = useNoticeStore.getState().notices.find(x => x.key === 'gf-rm:Alba Condensed 2')!;
     await act(async () => { n.action!.run(); });
-    await waitFor(() => expect(card().dataset.state).toBe('active'), { timeout: 2000 });
-    void api; stop();
+    await waitFor(() => expect(stateOf('Alba Condensed 2')).toBe('active'), { timeout: 2000 });
+    stop();
+  });
+
+  it('bấm thẻ mở khung xem nhanh: mọi kiểu + nút theo trạng thái; Esc đóng', async () => {
+    const api = createMockApi({ online: { activeUpdate: ['Alba Condensed 2'] } });
+    await mountGf(api);
+    fireEvent.click(card('Alba Condensed 2'));
+    const panel = await screen.findByTestId('gf-quick');
+    expect(within(panel).getByRole('heading').textContent).toBe('Alba Condensed 2');
+    expect(within(panel).getAllByTestId('gf-quick-style').length).toBeGreaterThan(0);
+    expect(within(panel).getByTestId('gf-deactivate')).toBeTruthy();
+    expect(within(panel).getByTestId('gf-update')).toBeTruthy();
+    expect(within(panel).getByTestId('gf-remove')).toBeTruthy();
+    expect(within(panel).queryByTestId('gf-activate')).toBeNull();
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    expect(screen.queryByTestId('gf-quick')).toBeNull();
+    fireEvent.click(card('Alba Condensed 4'));
+    const other = await screen.findByTestId('gf-quick');
+    expect(within(other).getByTestId('gf-activate')).toBeTruthy();
+    expect(within(other).getByTestId('gf-download')).toBeTruthy();
+    expect(within(other).queryByTestId('gf-remove')).toBeNull();
   });
 
   it('ngoại tuyến: dấu "Ngoại tuyến" có tooltip, vẫn liệt kê danh mục đã lưu', async () => {
     await mountGf(createMockApi({ online: { offline: true } }));
     expect(await tipOf(screen.getByTestId('gf-offline'))).toContain('Không lấy được danh mục mới');
-    expect(screen.getAllByTestId('gf-card').length).toBeGreaterThan(0);
+    expect(cards().length).toBeGreaterThan(0);
   });
 
-  it('danh mục hỏng/ chưa có thì báo lỗi kèm Thử lại', async () => {
+  it('truy vấn hỏng thì báo lỗi kèm Thử lại', async () => {
     const api = createMockApi();
-    vi.spyOn(api, 'gfCatalogSearch').mockRejectedValueOnce(new Error('x'));
+    vi.spyOn(api, 'queryFamilies').mockRejectedValueOnce(new Error('x'));
     await useOnlineStore.getState().load(api);
     render(<GoogleFontsPage api={api} />);
     await screen.findByText('Không mở được Google Fonts');
     fireEvent.click(screen.getByText('Thử lại'));
-    await screen.findAllByTestId('gf-card');
+    await screen.findAllByTestId('family-card');
   });
 
-  it('bản English: chuỗi, thuật ngữ và tooltip đều có', async () => {
+  it('bản English: chuỗi và tooltip đều có', async () => {
     setLocale('en');
     await mountGf();
-    expect(screen.getByTestId('gf-count').textContent).toBe(`${N()} families`);
     expect(screen.getByTestId('gf-search').getAttribute('placeholder')).toBe('Search Google Fonts');
-    expect(await tipOf(screen.getByTestId('gf-vi-filter'))).toContain('vietnamese subset');
+    openGroup('category');
+    expect(await tipOf(await screen.findByTestId('gf-class-note'))).toContain('not measured');
   });
 });
 
@@ -327,22 +395,8 @@ describe('Settings → Nguồn trực tuyến', () => {
 });
 
 describe('Review fixes (Lead)', () => {
-  it('họ ĐANG BẬT mà có bản mới: thẻ có cả nút Tắt lẫn Cập nhật; gỡ bản tải vẫn tắt trước', async () => {
-    const mockApi = createMockApi({ online: { activeUpdate: ['Alba Condensed 2'], stepMs: 5 } });
-    const api = await mountGf(mockApi);
-    const card = () => screen.getAllByTestId('gf-card').find(c => c.dataset.family === 'Alba Condensed 2')!;
-    expect(within(card()).getByTestId('gf-deactivate')).toBeTruthy();
-    expect(within(card()).getByTestId('gf-update')).toBeTruthy();
-    const dea = vi.spyOn(api, 'gfDeactivate');
-    fireEvent.click(within(card()).getByTestId('gf-more'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Gỡ bản tải/ }));
-    fireEvent.click(screen.getByTestId('gf-rm-confirm'));
-    await waitFor(() => expect(card().dataset.state).toBe('notDownloaded'));
-    expect(dea).toHaveBeenCalledWith('Alba Condensed 2');
-  });
-
   it('lỗi có câu riêng: active, bad_token, not_downloaded; hoàn tác lần hai báo bad_token dễ hiểu', async () => {
-    const { errText } = await import('../GoogleFontsPage');
+    const { errText } = await import('../gfText');
     expect(errText('active')).toContain('tắt font trước khi gỡ');
     expect(errText('not_downloaded')).toContain('chưa được tải');
     const api = createMockApi({ online: { downloaded: ['Alba Condensed'] } });
