@@ -20,10 +20,16 @@
 .fa-seg .fa-iconbtn { width: 28px; height: 26px; }
 @media (max-width: 1180px) { .fa-ttl { width: auto; max-width: 140px; } }
 
-.fa-topbar.has-groups, .fa-topbar.has-row { height: auto; min-height: 48px; flex-wrap: wrap; padding-block: 8px; }
-/* Hàng nhóm lọc cần flex-wrap, nên ô tìm phải co được (basis 0) để nút grid/list không rớt xuống hàng riêng khi mở inspector ở 960px. */
-.fa-topbar.has-groups .fa-search { flex-basis: 0; min-width: 96px; }
-.fa-family-row { flex-basis: 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; animation: fa-row-in .12s ease-out both; }
+.fa-topbar.has-groups { display: grid; grid-template-columns: fit-content(220px) minmax(96px, 1fr) auto auto auto; align-items: center; column-gap: 8px; row-gap: 8px; height: auto; min-height: 48px; padding-block: 8px; }
+.fa-topbar.has-groups .fa-ttl { width: auto; max-width: none; margin-right: 6px; }
+.fa-topbar.has-groups .fa-ttl h1 { min-width: 0; }
+/* Ô tìm: trống và không focus thì chỉ còn nút kính lúp; có chữ thì luôn mở. */
+.fa-topbar.has-groups .fa-search { position: relative; width: clamp(120px, calc(30cqw - 20px), 280px); min-width: 0; max-width: none; margin: 0; box-sizing: border-box; }
+.fa-search-ico { display: inline-grid; flex: none; place-items: center; }
+.fa-topbar.has-groups .fa-search[data-has="false"]:not(:focus-within) { width: 30px; height: 30px; padding: 0; gap: 0; justify-content: center; background: transparent; border-color: transparent; cursor: pointer; }
+.fa-topbar.has-groups .fa-search[data-has="false"]:not(:focus-within):hover { background: var(--chrome-active); }
+.fa-topbar.has-groups .fa-search[data-has="false"]:not(:focus-within) :is(input, .fa-kbd) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; overflow: hidden; }
+.fa-family-row { grid-column: 1 / -1; flex-basis: 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; animation: fa-row-in .12s ease-out both; }
 @keyframes fa-row-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fa-family-row { animation: none; } }
 .fa-family-chip { display: inline-flex; flex: none; align-self: center; align-items: center; gap: 4px; padding: 4px 8px 4px 4px; border-radius: var(--radius-sm); color: var(--muted); font-size: 12px; transition: background-color .15s, color .15s, transform .1s; }
@@ -36,14 +42,12 @@
 @media (prefers-reduced-motion: reduce) { .fa-family-chip { transition: none; } }
 .fa-family-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 1180px) {
-  .fa-topbar.has-row { column-gap: 6px; padding-inline: 12px; }
-  .fa-topbar.has-row .fa-ttl { max-width: 88px; }
-  .fa-topbar.has-row .fa-search { min-width: 96px; padding-inline: 8px; gap: 6px; }
-  .fa-topbar.has-row .fa-kbd { display: none; }
-  .fa-topbar.has-row .fa-seg .fa-iconbtn { width: 24px; }
+  .fa-topbar.has-groups { column-gap: 6px; padding-inline: 12px; }
+  .fa-topbar.has-groups .fa-ttl { max-width: 140px; }
+  .fa-topbar.has-groups .fa-kbd { display: none; }
 }
 
-/* Breadcrumb "‹ Library › Family": tên family được ưu tiên chỗ, không bị cột tiêu đề 160px cắt. */
-.fa-topbar.has-family.has-row .fa-ttl { width: auto; max-width: 360px; flex: 0 1 auto; min-width: 180px; }
+/* Breadcrumb "‹ Library › Family": tên family được ưu tiên chỗ. */
+.fa-topbar.has-groups.has-family { grid-template-columns: fit-content(320px) minmax(96px, 1fr) auto auto auto; }
+.fa-topbar.has-family.has-groups .fa-ttl { max-width: 320px; }
 .fa-topbar.has-family .fa-ttl h1 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.fa-topbar.has-family .fa-search { min-width: 96px; }
