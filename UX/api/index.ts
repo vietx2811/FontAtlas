@@ -16,7 +16,7 @@ import type {
   ScanStatusDto, ScopeDto, SettingsDto, SimilarHitDto, SimilarQuery, SourceDto, SystemTagGroupDto, TagDto, UiStateDto, Unsubscribe, AutoLogDto, AutoStatusDto, AutoTargetDto, VfPolicyDto, AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto,
 } from './types';
 
-import type { DeskSuggestReqDto, DeskPageDto, SuggestPartnersReqDto, PartnerPageDto, SuggestCombosReqDto, ComboSuggestionDto, RoleRefDto, RoleFitDto, RecentViewDto } from '../bindings';
+import type { DeskSuggestReqDto, DeskPageDto, SuggestPartnersReqDto, PartnerPageDto, SuggestCombosReqDto, ComboSuggestionDto, RoleRefDto, RoleFitDto, RecentViewDto, ReanalyzeReportDto } from '../bindings';
 
 export * from './types';
 
@@ -138,6 +138,8 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   tagFaces(tagId: number, faces: FaceKeyDto[]): Promise<void>;
   untagFaces(tagId: number, faces: FaceKeyDto[]): Promise<void>;
   revealInFinder(face: FaceKeyDto): Promise<void>;
+  /** Đọc lại file của các face này và đo lại (việc hiện trong khay, huỷ được). */
+  reanalyzeFaces(faces: FaceKeyDto[]): Promise<ReanalyzeReportDto>;
   /** Mở Finder đúng một đường dẫn đã lưu trong thư viện (nhóm cùng tệp có nhiều đường dẫn cho một face). */
   revealLocation(path: string): Promise<void>;
   /** Grapheme (đã tách ở giao diện) mà font của face không có glyph, theo cmap thật. */

@@ -26,6 +26,7 @@ import { Modal } from '../Modal';
 import { Icon, type IconName } from '../sidebar/icons';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 import { compareRows, pairRows, shortcutBlocked } from './SelectionPill';
+import { runReanalyze } from '../faces/reanalyze';
 
 const GAP = 8; const PAGE = 100; const OVERSCAN = 2;
 /**
@@ -421,6 +422,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
         }),
       },
       { type: 'sep' },
+      { id: 'reanalyze', icon: ico('refresh'), label: t('faces.reanalyze'), hint: applies(targets.filter(c => localFaces(c).length).length, m), disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void runReanalyze(api, targets.flatMap(localFaces)) },
       { id: 'reveal', icon: ico('folder'), label: t('fam.reveal'), disabled: m !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) },
     ];
   };

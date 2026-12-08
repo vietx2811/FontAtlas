@@ -52,4 +52,5 @@ export const EN_ONE: Record<string, string> = {
   'mdl.embFailed': '{n} font couldn’t be analyzed',
   'set.data.cacheInfo': '{mb} MB · {n} entry',
   'det.glyphs': '{n} glyph',
+  'reanalyze.done': 'Re-analyzed {n} file',
 };

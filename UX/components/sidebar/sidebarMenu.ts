@@ -2,14 +2,16 @@ import type { MenuEntry } from '../ui/Menu';
 import { t } from '../../i18n';
 
 /** Mục Sidebar có menu chuột phải (spec library-view-options C6). Tất cả / Yêu thích / Trùng lặp không có menu. */
-export type SidebarMenuKind = 'source' | 'collection' | 'tag' | 'recent' | 'active' | 'compare' | 'case';
+export type SidebarMenuKind = 'source' | 'library' | 'collection' | 'tag' | 'recent' | 'active' | 'compare' | 'case';
 
 export type SidebarMenuCtx = {
   open(): void;
   /** Nguồn */
-  sourceAvailable?: boolean; hasPath?: boolean; scanning?: boolean; reveal?(): void; rescan?(): void; removeSource?(): void;
+  sourceAvailable?: boolean; /** Đọc được file của nguồn (kể cả font lẻ). */ sourceAvailableForRead?: boolean; hasPath?: boolean; scanning?: boolean; reveal?(): void; rescan?(): void; removeSource?(): void;
   /** Nguồn trên ổ cloud: số font chưa tải về, đang tải hay không, hành động Tải về máy / Huỷ. */
   cloudSource?: boolean; cloudLeft?: number; downloading?: boolean; downloadCloud?(): void; cancelDownload?(): void;
+  /** Đọc lại và đo lại mọi font của nguồn / Library. */
+  reanalyze?(): void;
   /** Dự án */
   rename?(): void; activateAll?(): void; /** Số font trong dự án (itemCount). */ colSize?: number; deactivateAll?(): void; /** Số font ĐANG BẬT trong dự án; chưa biết (đang đếm) → undefined. */ colActive?: number; remove?(): void;
   /** Thẻ */
@@ -34,6 +36,7 @@ export function buildSidebarMenu(kind: SidebarMenuKind, c: SidebarMenuCtx): Menu
       open(c),
       { id: 'reveal', label: t('smenu.reveal'), disabled: !c.sourceAvailable || !c.hasPath, reason: t('smenu.reveal.off'), onSelect: c.reveal },
       { id: 'rescan', label: t('smenu.rescan'), disabled: !!c.scanning || !c.sourceAvailable, reason: c.scanning ? t('smenu.rescan.busy') : t('smenu.reveal.off'), onSelect: c.rescan },
+      { id: 'reanalyze', label: t('faces.reanalyze'), disabled: !c.sourceAvailableForRead, reason: t('smenu.reveal.off'), onSelect: c.reanalyze },
       ...(c.cloudSource ? [{
         id: 'download', label: c.downloading ? t('cdl.menu.cancel') : t('cdl.menu'),
         disabled: !c.sourceAvailable || (!c.downloading && !(c.cloudLeft && c.cloudLeft > 0)),
@@ -43,6 +46,7 @@ export function buildSidebarMenu(kind: SidebarMenuKind, c: SidebarMenuCtx): Menu
       sep,
       { id: 'remove', label: t('smenu.removeSource'), danger: true, disabled: !!c.scanning, reason: t('smenu.removeSource.busy'), onSelect: c.removeSource },
     ];
+    case 'library': return [open(c), sep, { id: 'reanalyze', label: t('faces.reanalyze'), onSelect: c.reanalyze }];
     case 'collection': return [
       open(c),
       { id: 'rename', label: t('smenu.rename'), hint: 'F2', onSelect: c.rename },

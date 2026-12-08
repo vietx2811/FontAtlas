@@ -13,6 +13,7 @@ import { NamePrompt } from '../ui/NamePrompt';
 import { compareRows, pairRows } from '../main/SelectionPill';
 import { buildFaceMenu, faceName, projectEntries, type FaceMenuActions } from './faceMenuModel';
 import { fetchFamilyScope } from './familyScope';
+import { runReanalyze } from './reanalyze';
 import { t, formatNumber, tn } from '../../i18n';
 import { CopyConfirmDialog } from '../library/CopyConfirmDialog';
 import { libErr } from '../library/SyncDialog';
@@ -151,6 +152,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     setActive: (rows, on) => void setActive(rows, on),
     reveal: r => { api.revealInFinder(keyOf(r)).catch(e => say('error', t('faces.finderFail', { msg: errText(e) }))); },
     copyToLibrary: rows => void copyToLibrary(rows),
+    reanalyze: rows => void runReanalyze(api, rows.map(keyOf)),
     copyNames: rows => {
       copyText(rows.map(faceName).join('\n')).then(
         () => say('info', rows.length === 1 ? t('faces.copiedOne') : t('faces.copiedN', { n: formatNumber(rows.length) })),

@@ -177,6 +177,7 @@ export function createTauriApi(): Api {
     tagFaces: (tagId, faces) => none(call('tag_faces', { tagId, faces })),
     untagFaces: (tagId, faces) => none(call('untag_faces', { tagId, faces })),
     revealInFinder: face => none(call('reveal_in_finder', { face })),
+    reanalyzeFaces: faces => call('reanalyze_faces', { faces }),
     getUiState: () => call('get_ui_state'),
     setUiState: state => none(call('set_ui_state', { state })),
     // Phân tích

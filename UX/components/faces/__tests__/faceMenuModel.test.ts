@@ -5,7 +5,7 @@ import { buildFaceMenu, projectEntries, type FaceMenuActions, type FaceMenuCtx }
 
 const actions = (): FaceMenuActions => ({
   openDetail: vi.fn(), viewFamily: vi.fn(), findSimilar: vi.fn(), pairWith: vi.fn(), setFavorite: vi.fn(), addToProject: vi.fn(), newProject: vi.fn(),
-  tag: vi.fn(), newTag: vi.fn(), setActive: vi.fn(), reveal: vi.fn(), copyNames: vi.fn(), removeFromProject: vi.fn(),
+  tag: vi.fn(), newTag: vi.fn(), setActive: vi.fn(), reveal: vi.fn(), copyNames: vi.fn(), removeFromProject: vi.fn(), reanalyze: vi.fn(),
 });
 const ctx = (over: Partial<FaceMenuCtx> = {}): FaceMenuCtx => ({
   view: 'all', isFavorite: () => false, isActive: () => false,
@@ -15,15 +15,22 @@ const ids = (e: MenuEntry[]) => e.flatMap(x => ('id' in x && x.id && x.type !== 
 const find = (e: MenuEntry[], id: string) => e.find(x => 'id' in x && x.id === id) as Extract<MenuEntry, { label: string }>;
 
 describe('buildFaceMenu', () => {
+  it('re-analyze takes only the fonts that still have a file', () => {
+    const ok = makeRow(1); const c = ctx();
+    find(buildFaceMenu([ok, makeRow(2, { missing: true })], c), 'reanalyze').onSelect!();
+    expect(c.actions.reanalyze).toHaveBeenCalledWith([ok]);
+    expect(find(buildFaceMenu([makeRow(2, { missing: true })], ctx()), 'reanalyze').disabled).toBe(true);
+  });
+
   it('one font: navigation, favourite, project, tag, activate, Finder, copy', () => {
     const e = buildFaceMenu([makeRow(1)], ctx());
-    expect(ids(e)).toEqual(['open', 'family', 'similar', 'pair', 'fav', 'project', 'tag', 'activate', 'reveal', 'copy']);
+    expect(ids(e)).toEqual(['open', 'family', 'similar', 'pair', 'fav', 'project', 'tag', 'activate', 'reanalyze', 'reveal', 'copy']);
     expect(find(e, 'reveal').disabled).toBe(false);
   });
 
   it('many fonts: no per-font navigation; header counts; Finder disabled with a reason', () => {
     const e = buildFaceMenu([makeRow(1), makeRow(2), makeRow(3)], ctx());
-    expect(ids(e)).toEqual(['count', 'fav', 'project', 'tag', 'activate', 'reveal', 'copy']);
+    expect(ids(e)).toEqual(['count', 'fav', 'project', 'tag', 'activate', 'reanalyze', 'reveal', 'copy']);
     expect((e[0] as { text: string }).text).toBe('3 font đã chọn');
     const reveal = find(e, 'reveal');
     expect(reveal.disabled).toBe(true);

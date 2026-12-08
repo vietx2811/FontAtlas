@@ -24,6 +24,7 @@ export type FaceMenuActions = {
   setActive(rows: readonly FaceRow[], on: boolean): void;
   reveal(row: FaceRow): void;
   copyNames(rows: readonly FaceRow[]): void;
+  reanalyze(rows: readonly FaceRow[]): void;
   /** Chép vào Library (chỉ có khi backend hỗ trợ Library); menu hiện mục khi có font `libraryState === 'none'`. */
   copyToLibrary?(rows: readonly FaceRow[]): void;
   removeFromProject(rows: readonly FaceRow[], id: number): void;
@@ -101,6 +102,7 @@ export function buildFaceMenu(rows: readonly FaceRow[], ctx: FaceMenuCtx): MenuE
     out.push({ id: 'to-library', icon: ico('book'), label: t('lib.copy.menu'), hint: undefined, onSelect: () => a.copyToLibrary!(rows) });
   }
   out.push({ type: 'sep', id: 'sep-file' });
+  out.push({ id: 'reanalyze', icon: ico('refresh'), label: t('faces.reanalyze'), disabled: usable.length === 0, reason: t('faces.missingFile'), onSelect: () => a.reanalyze(usable) });
   out.push({
     id: 'reveal', icon: ico('folder'), label: t('faces.reveal'), disabled: !one || !one.path || one.missing,
     reason: !one ? t('faces.revealNeedOne') : t('faces.missingFile'),

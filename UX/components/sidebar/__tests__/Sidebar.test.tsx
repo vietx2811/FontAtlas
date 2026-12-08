@@ -838,3 +838,13 @@ describe('Sidebar: nhóm Pairing (G1)', () => {
     expect(container.querySelector(`[data-drop-case="${res.case.id}"]`)).toBeTruthy();
   });
 });
+
+describe('Sidebar: Phân tích lại', () => {
+  it.each([['thư mục theo dõi', /^Fonts \d/], ['Library', /^Library \d/]])('menu chuột phải của %s có "Phân tích lại"', async (_, name) => {
+    const { api } = await mount();
+    const spy = vi.spyOn(api, 'reanalyzeFaces');
+    fireEvent.contextMenu(screen.getByRole('button', { name })); await settle();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Phân tích lại/ })); await settle();
+    expect(spy.mock.calls[0]![0].length).toBeGreaterThan(1);
+  });
+});

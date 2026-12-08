@@ -35,6 +35,7 @@ import { Modal } from '../Modal';
 import { CONFIRM_ACTIVATE_FROM, CONFIRM_DEACTIVATE_FROM, buildSidebarMenu, type SidebarMenuKind } from './sidebarMenu';
 import { NoteMark } from '../ui/noteMark';
 import { SyncDialog, libErr } from '../library/SyncDialog';
+import { runReanalyzeSource } from '../faces/reanalyze';
 import { FolderChoiceDialog } from '../library/FolderChoiceDialog';
 import '../library/library.css';
 import { deleteFontList } from '../fontlists/deleteFontList';
@@ -354,14 +355,15 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   };
   const menuEntries = (c: Ctx) => {
     const col = c.kind === 'collection' ? cols.find(x => x.id === c.id) : undefined;
-    const src = c.kind === 'source' ? sources.find(x => x.id === c.id) : undefined;
+    const src = c.kind === 'source' || c.kind === 'library' ? sources.find(x => x.id === c.id) : undefined;
     const tg = c.kind === 'tag' ? tags.find(x => x.id === c.id) : undefined;
     const goView = (v: string) => () => setView(v as never);
     return buildSidebarMenu(c.kind, {
-      open: c.kind === 'compare' ? () => useUiStore.getState().resumeCompare() : c.kind === 'case' ? () => void openCaseInDesk(c.id as number) : goView(c.kind === 'source' ? `src:${c.id}` : c.kind === 'collection' ? `col:${c.id}` : c.kind),
+      open: c.kind === 'compare' ? () => useUiStore.getState().resumeCompare() : c.kind === 'case' ? () => void openCaseInDesk(c.id as number) : goView(c.kind === 'source' || c.kind === 'library' ? `src:${c.id}` : c.kind === 'collection' ? `col:${c.id}` : c.kind),
       openWithApp: () => { if (c.kind === 'case' && c.id !== null) useAppPickerStore.getState().open(c.id, c.name); },
       sourceAvailable: src?.available && src.kind !== 'loose', hasPath: !!src?.path, scanning: scanningNow,
       reveal: () => { if (src) api.revealSource(src.id).catch(warn); },
+      sourceAvailableForRead: src?.available, reanalyze: () => { if (src) void runReanalyzeSource(api, src.id); },
       rescan: () => { if (src) api.rescanSources([src.id]).catch(warn); },
       cloudSource: !!src && (!!src.cloudProvider || notDownloadedOf(src, cloud) > 0), cloudLeft: src ? notDownloadedOf(src, cloud) : 0, downloading: !!src && src.id in dlRuns,
       downloadCloud: () => { if (src) void downloadSourceToMac(api, src); },
@@ -415,7 +417,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         {library && (
           <div className="fa-lib-top" data-testid="library-top">
           <div className="fa-cloudrow">
-            <NavItem icon="book" label={t('lib.name')} count={library.faceCount} title={t('lib.tip', { n: formatNumber(library.faceCount) })} navId="library" current={cur(`src:${library.id}`)} onClick={() => setView(`src:${library.id}`)} />
+            <NavItem icon="book" label={t('lib.name')} count={library.faceCount} title={t('lib.tip', { n: formatNumber(library.faceCount) })} navId="library" current={cur(`src:${library.id}`)} onClick={() => setView(`src:${library.id}`)} onContextMenu={openCtx('library', library.id, t('lib.name'))} context={ctx?.kind === 'library'} />
             <span className="fa-cloudrow-slot" style={{ right: `calc(${String(library.faceCount).length}ch + 16px)` }}><CloudChip api={api} view={`src:${library.id}`} /></span>
           </div>
           </div>

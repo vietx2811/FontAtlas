@@ -428,6 +428,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     async deleteTag(id) { const t = tags.get(id); if (!t) throw new CmdError('not_found', 'tag'); tags.delete(id); return t.faces.size; },
     async untagFaces(id, faces) { const t = tags.get(id); if (t) faces.forEach(f => t.faces.delete(keyOf(f))); },
     async revealInFinder(k) { findRow(k); },
+    async reanalyzeFaces(faces) { return { files: faces.length, faces: faces.length, failed: 0, changed: 0, skippedMissing: 0, skippedCloud: 0, skippedAdobe: 0, cancelled: false }; },
     async openThirdPartyNotices() { /* mock: không có file để mở */ },
     async revealLocation(path) { if (!rows.some(r => r.path === path) && !path.includes('/')) throw new CmdError('not_found', 'path'); },
     // Mock: Latin + Latin mở rộng (U+0000–024F) và Việt (U+1E00–1EFF) có; còn lại (CJK…) thiếu.

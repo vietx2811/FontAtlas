@@ -55,6 +55,19 @@ describe('Side Peek theo vùng chọn', () => {
     expect(screen.queryByTestId('family-selbar')).toBeNull();
   });
 
+  it('menu family "Phân tích lại" gửi mọi file của các family đang chọn', async () => {
+    const api = createMockApi();
+    const spy = vi.spyOn(api, 'reanalyzeFaces');
+    await mount(api);
+    fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
+    const want = [...useFamilySelection.getState().cards.values()].flatMap(c => c.styles.flatMap(s => (s.face ? [s.face.hashHex] : [])));
+    expect(want.length).toBeGreaterThan(1);
+    fireEvent.contextMenu(cards()[1]); await settle();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Phân tích lại/ })); await settle();
+    const sent = spy.mock.calls[0]![0];
+    expect(new Set(sent.map(f => f.hashHex))).toEqual(new Set(want));
+  });
+
   it('chọn nhiều face: peek tóm tắt số face và family', async () => {
     await mount(createMockApi(), false);
     const cells = screen.getAllByRole('gridcell');
