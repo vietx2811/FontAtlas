@@ -512,7 +512,7 @@ export function createMockApi(o: MockOptions = {}): Api {
           counts.set(code, (counts.get(code) ?? 0) + 1);
         }
         const beta = (code: string) => (apex ? !(traitId === 'apex_m' && code === 'flat') : traitId === 'q_tail' || (traitId === 'a_storey' && code === 'single'));
-        return { traitId, unknown, values: codes.map(code => ({ code, count: counts.get(code) ?? 0, beta: beta(code) })) };
+        return { traitId, unknown, pending: 0, values: codes.map(code => ({ code, count: counts.get(code) ?? 0, beta: beta(code) })) };
       });
     },
     async classFacets(q = {}) {
