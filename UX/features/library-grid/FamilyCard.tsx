@@ -37,12 +37,14 @@ type Props = {
   onToggleFavorite?(card: FamilyCardDto): void;
   /** Thư viện: bật/tắt cả họ; Google chưa tải: tải rồi bật. */
   onToggleActive?(card: FamilyCardDto): void;
+  /** Dấu trạng thái nguồn trực tuyến (thay nhãn nguồn khi cả lưới cùng một nguồn). */
+  mark?: React.ReactNode;
 };
 
 const NO_NAMES: ReadonlyMap<number, string> = new Map();
 const NO_FILTER: ReadonlySet<number> = new Set();
 
-export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, boxHeight, fontSize, loadFormat, lang, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
+export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, boxHeight, fontSize, loadFormat, lang, mark, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
   useLocale();
   const fields = useCardFields(s => s.fields);
   const compact = useCardFields(s => s.density === 'compact');
@@ -79,9 +81,10 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const shownKey = useRef('');
   useEffect(() => {
     let alive = true;
+    const gone = new AbortController();
     const load = () => {
       // Giữ font cũ (và quyền giữ nó) cho tới khi font mới sẵn sàng: không chớp khi lướt.
-      preview(card, si, scrub.scrubbing ? { urgent: true } : undefined).then(
+      preview(card, si, { signal: gone.signal, urgent: scrub.scrubbing || undefined }).then(
         f => {
           if (!alive) { f?.release?.(); return; }
           if (f) { setLoaded({ key: keyId, font: f }); setFailed(null); } else if (f === null) setFailed({ key: keyId, why: 'none' });
@@ -93,7 +96,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     shownKey.current = keyId;
     const timer = sameCard && scrub.scrubbing && !warm.isWarm(si) ? setTimeout(load, SCRUB_LOAD_MS) : null;
     if (timer === null) load();
-    return () => { alive = false; if (timer !== null) clearTimeout(timer); };
+    return () => { alive = false; gone.abort(); if (timer !== null) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyId, si, preview]);
   // Trả font CŨ chỉ sau khi font mới đã lên màn hình (hoặc khi thẻ bị gỡ).
@@ -182,7 +185,8 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           {fields.includes('variable') && card.axes.length > 0 && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="family-variable">VAR</span></Tooltip>}
           {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
           {fields.includes('langMissing') && card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
-          {source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
+          {mark}
+          {mark === undefined && source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
         </span>
       </div>
     </div>
