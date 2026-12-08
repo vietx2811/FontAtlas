@@ -15,6 +15,7 @@ export const ONBOARDING_I18N = {
   'onb.keys.aria': 'Phím tắt: ← quay lại; → hoặc Enter đi tiếp ở các bước không cần xác nhận; Esc ở bước đầu bỏ qua hướng dẫn',
   'splash.label': 'Font Atlas',
   'splash.skip': 'Nhấn phím bất kỳ để bỏ qua',
+  'splash.preparing': 'Đang chuẩn bị thư viện…',
   'onb.art.o1': 'Bản vẽ giải phẫu chữ Ặ: đường cap height, x-height, baseline, dấu mũ breve và dấu nặng, kèm số đo',
   'onb.art.o2': 'Bản vẽ chuyển chữ ẫ từ khung phiên bản cũ sang khung phiên bản mới',
   'onb.art.o3': 'Khay mẫu có sáu ô, mỗi ô nhận một chữ khi thư mục được thêm',

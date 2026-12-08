@@ -8,6 +8,10 @@ export const WORD = `${SERIF_PART}${SANS_PART}`;
 /** Mọi chữ cái của wordmark: font ngẫu nhiên phải có đủ các glyph này (ở đây là Latin cơ bản; kiểm bằng lọc ngôn ngữ `eng` đủ). */
 export const NEEDED_GLYPHS = [...new Set(WORD)].join('');
 export const SPLASH_MS = 1800;
+/** App chưa sẵn sàng sau từng này: nói đang chuẩn bị thư viện. */
+export const SLOW_MS = 8000;
+/** …và sau từng này thì vẫn cho vào, phần còn lại báo ở khay tác vụ. */
+export const GIVE_UP_MS = 20000;
 /** Kết thúc: từng chữ chuyển sang nét viền rồi biến mất, lần lượt trái sang phải. */
 export const EXIT_STAGGER_MS = 45;
 export const EXIT_LETTER_MS = 300;

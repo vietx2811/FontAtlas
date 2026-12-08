@@ -4,6 +4,7 @@ import { createMockApi } from '../../../api/mock';
 import type { TaskDto } from '../../../api/taskTypes';
 import { createTaskHubStore } from '../../../store/taskHub';
 import { TaskTray } from '../TaskTray';
+import { markAllReady, markLate, resetReadiness } from '../../../store/readiness';
 
 const task = (id: string, o: Partial<TaskDto> = {}): TaskDto => ({
   id, rev: 1, kind: 'scan', trigger: 'user', titleKey: 'task.kind.scan', titleArgs: {}, done: 3, total: 12, unit: 'items', state: 'running', cancellable: true, startedAt: 1, ...o,
@@ -11,6 +12,17 @@ const task = (id: string, o: Partial<TaskDto> = {}): TaskDto => ({
 const put = (store: ReturnType<typeof createTaskHubStore>, ...ts: TaskDto[]) => act(() => { store.setState({ tasks: Object.fromEntries(ts.map(x => [x.id, x])) }); });
 
 describe('TaskTray', () => {
+  it('vào app khi thư viện chưa nạp xong: một dòng "Đang chuẩn bị thư viện…", tự mất khi xong', () => {
+    resetReadiness();
+    render(<TaskTray api={createMockApi()} store={createTaskHubStore()} />);
+    act(() => markLate());
+    fireEvent.click(screen.getByTestId('task-button'));
+    expect(screen.getByTestId('task-row').textContent).toContain('Đang chuẩn bị thư viện…');
+    expect(screen.queryByTestId('task-cancel')).toBeNull();
+    act(() => markAllReady());
+    expect(screen.queryByTestId('task-button')).toBeNull();
+  });
+
   it('rảnh: không render gì (ẩn hẳn)', () => {
     const store = createTaskHubStore();
     const { container } = render(<TaskTray api={createMockApi()} store={store} />);

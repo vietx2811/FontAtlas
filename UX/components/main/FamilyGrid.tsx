@@ -8,6 +8,7 @@ import type { Api, FaceQuery } from '../../api';
 import { toFaceQueryDto } from '../../api/tauri';
 import type { FamilyCardDto, FamilyKeyDto, FamilyQueryDto, TagDto } from '../../bindings';
 import { FamilyCard } from '../../features/library-grid/FamilyCard';
+import { markReady } from '../../store/readiness';
 import { defaultStyleIndex } from '../../features/library-grid/useHoverScrub';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import { PendingBar, useLate } from '../../features/library-grid/PendingBar';
@@ -177,6 +178,9 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     });
   }, [dataRev, reload, api]);
   useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
+
+  const firstPageIn = cards !== null;
+  useEffect(() => { if (firstPageIn) markReady('view'); }, [firstPageIn]);
 
   const total = cards?.length ?? 0;
   // Cùng công thức với lưới face (LibraryGrid): bật/tắt gộp thì thẻ giữ nguyên cỡ và cột.

@@ -235,6 +235,12 @@ export class FontFaceLoader {
     }
   }
 
+  /** Còn font mà thẻ đang cần xem (ref cứng) chưa nạp xong? Font chỉ để vẽ tên (ref mềm) không tính. */
+  busy(): boolean {
+    for (const e of this.entries.values()) if (e.refs > 0 && (e.state === 'waiting' || e.state === 'queued' || e.state === 'loading')) return true;
+    return false;
+  }
+
   stats() {
     let refs = 0; let soft = 0;
     for (const e of this.entries.values()) { refs += e.refs; soft += e.soft; }

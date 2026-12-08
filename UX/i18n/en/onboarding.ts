@@ -18,6 +18,7 @@ export const EN_ONBOARDING: Record<keyof typeof ONBOARDING_I18N, string> = {
   'onb.keys.aria': 'Keyboard: ← goes back; → or Enter continues on steps that need no confirmation; Esc on the first step skips the guide',
   'splash.label': 'Font Atlas',
   'splash.skip': 'Press any key to skip',
+  'splash.preparing': 'Preparing your library…',
   'onb.art.o1': 'Blueprint of the letter Ặ: cap height, x-height, baseline, the breve and dot-below marks, with measurements',
   'onb.art.o2': 'Blueprint moving the letter ẫ from the old version’s frame to the new version’s frame',
   'onb.art.o3': 'A sample tray with six wells, each receiving a letter as folders are added',

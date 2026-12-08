@@ -35,6 +35,8 @@ import { useModelStore } from './store/model';
 import { useUiStore } from './store/ui';
 import { hydrateCardFields } from './store/cardFields';
 import { watchReduceTransparency } from './store/reduceTransparency';
+import { isReady, markLate, markReady, useReadiness, watchFirstScreenFonts } from './store/readiness';
+import { sharedFontLoader } from './features/library-grid/sharedLoader';
 import { t } from './i18n';
 import './components/ui/glassButtons.css';
 
@@ -68,12 +70,16 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
     const lists = useUiStore(s => s.view === 'fontlists');
     const dups = useUiStore(s => s.view) === 'dups';
     const online = useUiStore(s => s.view);
-    useEffect(() => { void useUiStore.getState().hydrate(api); }, [api]);
     useEffect(() => {
         let stop: (() => void) | undefined; let dead = false;
-        hydrateCardFields(api).then(s => { if (dead) s(); else stop = s; }).catch(e => console.warn('card fields hydrate failed', e));
+        const ui = useUiStore.getState().hydrate(api).catch(e => console.warn('ui hydrate failed', e));
+        const fields = hydrateCardFields(api).then(s => { if (dead) s(); else stop = s; }).catch(e => console.warn('card fields hydrate failed', e));
+        void Promise.all([ui, fields]).then(() => { if (!dead) markReady('ui'); });
         return () => { dead = true; stop?.(); };
     }, [api]);
+    // Màn khôi phục lại không phải lưới font (Font Lists, nguồn online, Trùng lặp…): không có "trang đầu" để chờ.
+    const noGrid = lists || online === 'gf' || online === 'adobe' || dups || !!(compare || pairThese || desk || studio);
+    useEffect(() => { if (noGrid) markReady('view'); }, [noGrid]);
     useEffect(() => {
         let stop: (() => void) | undefined; let dead = false;
         useModelStore.getState().sync(api).then(s => { if (dead) s(); else stop = s; }).catch(e => console.warn('model sync failed', e));
@@ -94,7 +100,8 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
 
     useEffect(() => {
         let stop: (() => void) | undefined; let dead = false;
-        startActivationSync(api).then(s => { if (dead) s(); else stop = s; }).catch(e => console.warn('activation sync failed', e));
+        startActivationSync(api).then(s => { if (dead) s(); else stop = s; }).catch(e => console.warn('activation sync failed', e))
+            .finally(() => { if (!dead) markReady('active'); });
         return () => { dead = true; stop?.(); };
     }, [api]);
 
@@ -148,9 +155,11 @@ const App: React.FC = () => {
     // Công tắc Settings → Chung "Hiện splash khi mở app": đang tắt thì đóng ngay (giữa lúc đọc cài đặt splash đã hiện vài khung).
     useEffect(() => { if (splash) void readSplashEnabled(api).then(on => { if (!on) { splashShown = true; setSplash(false); } }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => watchReduceTransparency(api), [api]);
+    const ready = useReadiness(isReady);
+    useEffect(() => watchFirstScreenFonts(() => sharedFontLoader(api).loader.busy()), [api]);
     return (
         <ErrorBoundary>
-            {splash && <Splash api={api} hold={devSplash()?.hold} onDone={() => { splashShown = true; setSplash(false); }} />}
+            {splash && <Splash api={api} hold={devSplash()?.hold} ready={ready} onLate={markLate} onDone={() => { performance.mark?.('fa-splash-done'); splashShown = true; setSplash(false); }} />}
             {/* Phần dưới inert + ẩn với trình đọc màn hình khi splash hiện: không focus, không phím, không đọc nhầm. */}
             <div style={{ display: 'contents' }} inert={splash} aria-hidden={splash || undefined}>
                 <NoticeStack />
