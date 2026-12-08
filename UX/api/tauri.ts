@@ -286,8 +286,9 @@ export function createTauriApi(): Api {
     tagFamilies: (tagId, keys, on) => none(call(on ? 'tag_families' : 'untag_families', { req: { tagId, keys } })),
     activateFamily: (key, proceed) => call('activate_family', { key, proceed: proceed ?? null }),
     deactivateFamily: key => call('deactivate_family', { key }),
-    previewFamilyStyle: async (key, styleIndex) => {
-      const r = await call('preview_family_style', { key, styleIndex, ticket: null, priority: null });
+    gfPreviewCancel: tickets => call('gf_preview_cancel', { tickets }),
+    previewFamilyStyle: async (key, styleIndex, opts) => {
+      const r = await call('preview_family_style', { key, styleIndex, ticket: opts?.ticket ?? null, priority: opts?.priority ?? null });
       return { ...r, url: r.file ? convertFileSrc(r.file, 'fontatlas-font') : '' };
     },
     ...onlineApi(name => convertFileSrc(name, 'fontatlas-font')),

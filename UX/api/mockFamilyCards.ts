@@ -91,5 +91,6 @@ export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoo
     },
     async deactivateFamily(k) { const c = find(k); if (k.source === 'google') await google!.deactivate(c.family); else on.delete(id(k)); return done(c.styleCount); },
     async previewFamilyStyle() { return { file: '', url: '', axes: [], weight: null, italic: false }; },
+    async gfPreviewCancel() { return 0; },
   };
 }
