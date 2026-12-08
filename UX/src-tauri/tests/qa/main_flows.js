@@ -94,7 +94,7 @@
     } else await log('splash-skip', true, 'đã tự kết thúc trước khi kiểm');
     await wait(() => document.querySelector('.fa-onb, .fa-lib'), 90000);
     // ONBOARDING
-    let foldersDone = false; let tipsDone = false; // màn Xong chỉ kiểm bảng phím tắt MỘT lần (sau khi đóng bảng, h1 vẫn là Xong trong lúc outro chạy)
+    let foldersDone = false; let tipsDone = false; // màn Xong chỉ kiểm bảng phím tắt MỘT lần (sau khi đóng bảng, h1 vẫn là Xong cho tới khi app gỡ onboarding)
     for (let i = 0; i < 60 && document.querySelector('.fa-onb'); i++) {
       const h1 = document.querySelector('.fa-onb h1')?.textContent ?? '';
       await settle(600); // animation chuyển bước onboarding kết thúc trước khi chụp
@@ -137,13 +137,22 @@
         const names = [...document.querySelectorAll('.fa-onb-sources > li:not(.empty)')].map(li => li.textContent.replace(/\s+/g, ' ').slice(0, 80));
         await log('onb-sources-list', names.length === r0 + 3, names);
         await snap('onb-folders-3');
+        { // Đường dẫn rút gọn ở giữa, danh sách không đóng khung, cả cột trái cuộn; thả thư mục (đã có) đi đúng đường thêm.
+          const list = document.querySelector('.fa-onb-sources'); const cs = getComputedStyle(list); const left = getComputedStyle(document.querySelector('.fa-onb-left'));
+          const paths = [...list.querySelectorAll('.path')].map(e => e.textContent);
+          await log('onb-folders-unframed', paths.some(x => x.includes('/…/')) && cs.borderTopWidth === '0px' && cs.maxHeight === 'none' && /auto|scroll/.test(left.overflowY), { paths, border: cs.borderTopWidth, max: cs.maxHeight, left: left.overflowY });
+          const feedback = () => document.querySelector('.fa-onb-feedback, .fa-onb [role=alert]')?.textContent ?? '';
+          await inv('plugin:event|emit', { event: 'tauri://drag-drop', payload: { paths: ['__QA_DIR__/B'], position: { x: 200, y: 200 } } });
+          const dropped = !!(await wait(() => /\/B\b/.test(feedback()), 8000));
+          await log('onb-drop-folder', dropped && rows() === r0 + 3, { feedback: feedback().slice(0, 160), rows: rows() });
+        }
         foldersDone = true;
         const go = await wait(() => btn('Tiếp tục'));
         go?.click(); await wait(() => { const hn = document.querySelector('.fa-onb h1')?.textContent ?? ''; return (hn !== '' && hn !== h1) || !document.querySelector('.fa-onb'); }, 8000); continue; // h1 rỗng = đang chuyển cảnh, chưa phải bước kế
       }
       if (h1 === 'Xong' && !tipsDone && !document.querySelector('[role=dialog]')) {
         tipsDone = true;
-        // Cuối hướng dẫn: bảng phím tắt hiện TRƯỚC outro (lưới thẻ, bỏ qua được); ô minh hoạ vuông không viền.
+        // Cuối hướng dẫn: bảng phím tắt hiện trước khi vào thư viện (lưới thẻ, bỏ qua được); ô minh hoạ vuông không viền.
         await wait(() => document.querySelector('.fa-stage svg.fa-bp'), 8000); // màn Xong vẽ xong ô minh hoạ
         const vb = document.querySelector('.fa-stage svg.fa-bp')?.getAttribute('viewBox');
         const bw = document.querySelector('.fa-stage svg.fa-bp') ? getComputedStyle(document.querySelector('.fa-stage svg.fa-bp')).borderTopWidth : null;
@@ -156,7 +165,7 @@
         continue;
       }
       const order = /Kích hoạt/.test(h1) ? ['Để sau', 'Tiếp tục'] : ['Đã hiểu', 'Không dùng', 'Bỏ qua', 'Tiếp tục', 'Bắt đầu', 'Vào thư viện'];
-      // Intro (nút "Bỏ qua") và outro (~1,5 s, không có nút) là màn chuyển động: outro kết thúc thì .fa-onb biến mất, thoát vòng lặp.
+      // Đóng bảng phím tắt là vào thẳng thư viện: .fa-onb biến mất, thoát vòng lặp.
       const b = await wait(() => (document.querySelector('.fa-onb') ? order.map(t => btn(t)).find(Boolean) : true), 120000);
       if (!b) { await log('onb-stuck', false, h1); break; }
       if (b === true) break;
@@ -1982,6 +1991,32 @@
       await log('ai-sf-clean', sEnd.aiMcpPaths === false && sEnd.aiMcpFiles === false, { paths: sEnd.aiMcpPaths, files: sEnd.aiMcpFiles });
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     } catch (e) { await log('khối-lỗi: AI nhận đường dẫn/file', false, String(e && e.stack || e).slice(0, 400)); }
+
+    try { // Toast (Sonner): ba thông báo xếp chồng, rê vào xoè ra, cùng việc thì cập nhật tại chỗ.
+      const ns = () => window.__faNotices.getState();
+      const clear = () => ns().notices.forEach(x => ns().dismiss(x.id));
+      const items = () => [...document.querySelectorAll('[data-sonner-toast]')].filter(e => e.dataset.removed !== 'true');
+      const boxes = () => items().map(e => e.querySelector('.fa-toast').getBoundingClientRect());
+      clear(); await wait(() => items().length === 0, 8000);
+      ns().push({ kind: 'info', key: 'qa-job', ttlMs: 120000, text: 'QA đang tải 1/3' });
+      ns().push({ kind: 'error', text: 'QA chép không xong 2 file', detail: '__QA_DIR__/A' });
+      ns().push({ kind: 'info', ttlMs: 120000, text: 'QA đã bật 3 font', action: { label: 'Hoàn tác', run() {} } });
+      await wait(() => items().length === 3, 8000); await settle(600);
+      const stacked = boxes();
+      await snap('toast-stack');
+      await log('toast-stack-3', items().length === 3 && items().every(e => e.dataset.visible === 'true' && e.dataset.expanded === 'false') && Math.abs(stacked[1].top - stacked[0].top) < 24 && stacked[1].width < stacked[0].width, stacked.map(r => [Math.round(r.top), Math.round(r.width), Math.round(r.height)]));
+      items()[0].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      await wait(() => items().every(e => e.dataset.expanded === 'true'), 5000); await settle(600);
+      const open = boxes();
+      await snap('toast-expanded');
+      await log('toast-expand-on-hover', open[1].top >= open[0].bottom && open[2].top >= open[1].bottom && open.every(r => Math.abs(r.width - open[0].width) < 2), open.map(r => [Math.round(r.top), Math.round(r.width), Math.round(r.height)]));
+      const job = items().find(e => e.textContent.includes('1/3'));
+      ns().push({ kind: 'info', key: 'qa-job', ttlMs: 120000, text: 'QA đang tải 2/3' });
+      await wait(() => job.textContent.includes('2/3'), 5000);
+      await snap('toast-job-updated');
+      await log('toast-job-updates-in-place', items().length === 3 && items().includes(job) && job.textContent.includes('2/3'), { count: items().length, text: job.textContent });
+      clear();
+    } catch (e) { await log('khối-lỗi: toast', false, String(e && e.stack || e).slice(0, 400)); }
 
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
