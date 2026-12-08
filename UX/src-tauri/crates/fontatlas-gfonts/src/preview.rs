@@ -2,6 +2,9 @@
 //! Tên file cache = sha256 của file (nội dung đã kiểm), nên cùng file không tải hai lần và tên không đoán được từ đường dẫn.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
 
 use crate::catalog::{FileEntry, Family};
 use std::sync::atomic::AtomicBool;
@@ -44,13 +47,34 @@ pub async fn fetch_one_cancellable(f: &Fetcher, commit: &str, e: &FileEntry, dir
     }
     let dest = cached_path(dir, e);
     if dest.is_file() {
-        // chạm mtime để LRU coi là mới dùng
-        let _ = std::fs::File::options().append(true).open(&dest).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+        touch(&dest);
         return Ok(dest);
     }
     std::fs::create_dir_all(dir).map_err(|er| FetchError::Io(er.to_string()))?;
     f.fetch_to(commit, e, &dest, cancel).await?;
     Ok(dest)
+}
+
+/// Chạm mtime để LRU coi file là mới dùng.
+pub fn touch(path: &Path) {
+    let _ = std::fs::File::options().append(true).open(path).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+}
+
+/// Như `fetch_one_cancellable`, nhưng bỏ ngay cả khi máy chủ chưa trả lời hoặc đang chờ thử lại.
+pub async fn fetch_one_abortable(f: &Fetcher, commit: &str, e: &FileEntry, dir: &Path, cancel: &AtomicBool) -> Result<PathBuf, FetchError> {
+    {
+        let mut fut = Box::pin(fetch_one_cancellable(f, commit, e, dir, cancel));
+        loop {
+            match tokio::time::timeout(Duration::from_millis(50), &mut fut).await {
+                Ok(r) => return r,
+                Err(_) if cancel.load(Ordering::SeqCst) => break,
+                Err(_) => {}
+            }
+        }
+    }
+    // lượt tải đã bị bỏ giữa chừng: tự dọn file dở
+    let _ = std::fs::remove_file(cached_path(dir, e).with_extension("part"));
+    Err(FetchError::Cancelled)
 }
 
 /// Nhiều họ cùng lúc (tối đa `CONCURRENCY`). Trả kết quả theo thứ tự đầu vào.
@@ -70,25 +94,38 @@ pub async fn fetch_many_cancellable(f: &Fetcher, commit: &str, items: Vec<FileEn
     out
 }
 
-/// Giữ thư mục cache ≤ `max` byte: xoá file cũ nhất (theo mtime) trước. Chỉ đụng file `<sha256>.ttf` và `.part` dở.
+/// `.part` mới hơn mức này coi như một lượt tải đang ghi.
+const PART_ALIVE: Duration = Duration::from_secs(3600);
+
+/// Giữ thư mục cache ≤ `max` byte: xoá file lâu không dùng nhất (theo mtime) trước. Chỉ đụng file `<sha256>.ttf` và `.part`.
+/// `.part` đang tải không bị xoá, trừ khi `max == 0` (xoá toàn bộ).
 pub fn prune(dir: &Path, max: u64) {
+    // hai lượt dọn song song sẽ tính sai tổng và xoá quá tay
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let Ok(rd) = std::fs::read_dir(dir) else { return };
-    let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = rd
+    let mut files: Vec<(SystemTime, u64, PathBuf)> = rd
         .flatten()
-        .filter(|e| {
-            let n = e.file_name().to_string_lossy().into_owned();
-            n.ends_with(".ttf") || n.ends_with(".part")
-        })
         .filter_map(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            let part = n.ends_with(".part");
+            if !part && !n.ends_with(".ttf") {
+                return None;
+            }
             let m = e.metadata().ok()?;
-            m.is_file().then(|| (m.modified().unwrap_or(std::time::UNIX_EPOCH), m.len(), e.path()))
+            let used = m.modified().unwrap_or(std::time::UNIX_EPOCH);
+            if part && max > 0 && used.elapsed().map_or(true, |age| age < PART_ALIVE) {
+                return None;
+            }
+            m.is_file().then(|| (used, m.len(), e.path()))
         })
         .collect();
     let mut total: u64 = files.iter().map(|f| f.1).sum();
     files.sort();
     for (_, len, p) in files {
-        if total <= max {
-            break;
+        // .part bỏ dở lâu thì dọn dù chưa vượt trần
+        if total <= max && p.extension().is_none_or(|x| x != "part") {
+            continue;
         }
         if std::fs::remove_file(&p).is_ok() {
             total = total.saturating_sub(len);

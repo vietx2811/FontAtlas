@@ -38,8 +38,7 @@
 .fa-narrow-pop button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Panel chi tiết mở thì Top Bar hẹp: tiêu đề co lại. */
 .fa-topbar { container-type: inline-size; }
-@container (max-width: 960px) {
+@container (max-width: 640px) {
   .fa-topbar .fa-ttl { width: auto; max-width: 96px; }
-  .fa-topbar .fa-search { min-width: 100px; }
   .fa-topbar .fa-search .fa-kbd { display: none; }
 }

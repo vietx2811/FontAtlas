@@ -931,7 +931,7 @@ fn family_cards_unify_catalogue_and_library_with_marks_inherited_on_download() {
     let page = fc::query_families(st, &FamilyQueryDto::default()).unwrap();
     assert_eq!((page.total, page.items.len(), page.excluded_unmeasured), (2, 2, 0));
     let c = &page.items[0];
-    assert_eq!((c.family.as_str(), c.key.source, c.availability, c.measured, c.category.as_deref(), c.class.clone(), c.vi), ("Chonburi", FamilySourceDto::Google, FamilyAvailabilityDto::NotDownloaded, false, Some("display"), None, FamilyViDto::Full));
+    assert_eq!((c.family.as_str(), c.key.source, c.availability, c.measured, c.category.as_deref(), c.class.clone(), c.vi), ("Chonburi", FamilySourceDto::Google, FamilyAvailabilityDto::NotDownloaded, false, Some("display"), Some("display".into()), FamilyViDto::Full));
     assert_eq!((c.style_count, c.styles.len(), c.license.as_str(), c.license_review), (1, 1, "OFL", false));
 
     // yêu thích + tag cho họ CHƯA tải
@@ -944,15 +944,15 @@ fn family_cards_unify_catalogue_and_library_with_marks_inherited_on_download() {
     let fav = fc::query_families(st, &FamilyQueryDto { favorites_only: true, ..Default::default() }).unwrap();
     assert_eq!((fav.total, fav.items[0].family.as_str()), (1, "Chonburi"));
 
-    // facet: nguồn đếm đủ; class cần đo, cả hai họ chưa đo
+    // facet: nguồn đếm đủ; class của họ chưa tải lấy từ danh mục
     let fx_ = fc::facets_families(st, &FamilyQueryDto::default()).unwrap();
     let get = |id: &str| fx_.facets.iter().find(|x| x.id == id).unwrap();
     assert_eq!(get("source").values.iter().map(|v| (v.value.as_str(), v.count)).collect::<Vec<_>>(), vec![("google", 2)]);
-    assert!(get("class").needs_measure && get("class").values.is_empty() && get("class").unmeasured == 2);
+    assert!(get("class").needs_measure && get("class").values.iter().map(|v| (v.value.as_str(), v.count)).eq([("display", 2)]) && get("class").unmeasured == 0);
     assert_eq!(get("category").values[0].count, 2);
 
-    // bộ lọc đo loại họ chưa tải và đếm chúng
-    let m = FamilyQueryDto { measured: Some(FaceQueryDto { classes: vec!["display".into()], ..Default::default() }), ..Default::default() };
+    // bộ lọc cần số đo loại họ chưa tải và đếm chúng
+    let m = FamilyQueryDto { measured: Some(FaceQueryDto { subclasses: vec!["didone".into()], ..Default::default() }), ..Default::default() };
     let r = fc::query_families(st, &m).unwrap();
     assert_eq!((r.total, r.excluded_unmeasured), (0, 2));
 
@@ -970,6 +970,13 @@ fn family_cards_unify_catalogue_and_library_with_marks_inherited_on_download() {
     // họ đã tải chỉ hiện MỘT lần (không còn bản Library trùng)
     let all = fc::query_families(st, &FamilyQueryDto { text: Some("chonburi".into()), ..Default::default() }).unwrap();
     assert_eq!(all.total, 1);
+    // đã tải thì có trong Library (và vẫn ở trang Google); chưa tải thì chỉ ở Google
+    let names = |src: FamilySourceDto| fc::query_families(st, &FamilyQueryDto { sources: vec![src], ..Default::default() }).unwrap().items.into_iter().map(|c| c.family).collect::<Vec<_>>();
+    assert_eq!(names(FamilySourceDto::Library), ["Chonburi"]);
+    assert_eq!(names(FamilySourceDto::Google), ["Chonburi", "Miltonian"]);
+    let src = fc::facets_families(st, &FamilyQueryDto::default()).unwrap();
+    let src = src.facets.iter().find(|x| x.id == "source").unwrap();
+    assert!(src.values.iter().map(|v| (v.value.as_str(), v.count)).eq([("google", 2), ("library", 1)]));
 
     // bỏ yêu thích/tag theo họ áp xuống face
     fc::set_family_favorite(st, &key, false).unwrap();
@@ -993,6 +1000,10 @@ fn library_family_cards_carry_axes_designer_and_vietnamese_subset() {
     let page = fc::query_families(st, &FamilyQueryDto { sources: vec![FamilySourceDto::Library], ..Default::default() }).unwrap();
     let c = page.items.iter().find(|c| c.family.contains("Public Sans")).expect("Public Sans");
     assert!(c.axes.iter().any(|a| a.tag == "wght" && a.min < a.max), "trục wght từ fvar: {:?}", c.axes);
+    // lọc giải phẫu cũng lọc lưới họ (face chưa đo giải phẫu không khớp)
+    let anatomy = app_lib::dto::library::AnatomyFilterDto { trait_id: "zero_style".into(), codes: vec!["khong_co".into()] };
+    let r = fc::query_families(st, &FamilyQueryDto { measured: Some(app_lib::dto::library::FaceQueryDto { anatomy: vec![anatomy], ..Default::default() }), ..Default::default() }).unwrap();
+    assert!(r.items.iter().all(|c| !c.family.contains("Public Sans")), "lọc giải phẫu bị bỏ qua");
     // lọc theo trục khớp họ Library
     let r = fc::query_families(st, &FamilyQueryDto { axes: vec!["wght".into()], ..Default::default() }).unwrap();
     assert!(r.items.iter().any(|c| c.family.contains("Public Sans")));
@@ -1346,4 +1357,73 @@ fn unmeasured_families_stay_in_membership_views_and_leave_only_measuring_filters
     let r = fc::query_families(st, &FamilyQueryDto { measured: Some(m), ..Default::default() }).unwrap();
     assert!(!r.items.iter().any(|c| c.family.contains("Roboto")));
     assert!(r.excluded_unmeasured >= 1);
+}
+
+use app_lib::services::family_cards as fc;
+
+fn google_key(family: &str) -> app_lib::dto::family_cards::FamilyKeyDto {
+    app_lib::dto::family_cards::FamilyKeyDto { family: family.into(), source: app_lib::dto::family_cards::FamilySourceDto::Google }
+}
+
+#[test]
+fn a_card_that_leaves_the_screen_cancels_its_preview_download() {
+    use app_lib::dto::family_cards::PreviewPriorityDto as P;
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    f.mock.delay_ms.store(4000, Ordering::SeqCst);
+    let st2 = st.clone();
+    let asked = std::thread::spawn(move || fc::preview_family_style(&st2, &google_key("Miltonian"), 0, Some("card-1"), Some(P::Urgent)));
+    let t = std::time::Instant::now();
+    while f.mock.raw_hits.load(Ordering::SeqCst) == 0 {
+        assert!(t.elapsed() < Duration::from_secs(10), "chưa bắt đầu tải");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let t = std::time::Instant::now();
+    assert_eq!(gf::preview_cancel(st, &["card-1".into()]), 1);
+    assert_eq!(asked.join().unwrap().unwrap_err().code, "cancelled");
+    assert!(t.elapsed() < Duration::from_secs(2), "không chờ máy chủ trả lời");
+    let cached = fs::read_dir(st.dirs.cache.join("gf-preview")).map(|d| d.count()).unwrap_or(0);
+    assert_eq!(cached, 0, "không để lại file dở");
+    // xin lại thì tải bình thường
+    f.mock.delay_ms.store(0, Ordering::SeqCst);
+    let r = fc::preview_family_style(st, &google_key("Miltonian"), 0, Some("card-2"), None).unwrap();
+    assert!(r.file.ends_with("_0.font"));
+}
+
+#[test]
+fn preview_cache_stays_under_its_cap_by_dropping_the_least_recently_used() {
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    let dir = st.dirs.cache.join("gf-preview");
+    fs::create_dir_all(&dir).unwrap();
+    // file thưa 250 MB (không tốn đĩa), lâu không dùng
+    let big = dir.join(format!("{}.ttf", "1".repeat(64)));
+    let h = fs::File::create(&big).unwrap();
+    h.set_len(250 * 1024 * 1024).unwrap();
+    h.set_modified(std::time::SystemTime::now() - Duration::from_secs(600)).unwrap();
+    let r = gf::preview_fetch(st, &["Miltonian".into()]).unwrap();
+    assert!(!big.exists(), "vượt trần thì bỏ file cũ nhất");
+    let mine = dir.join(r[0].url.replace("_0.font", ".ttf"));
+    assert!(mine.exists());
+    // phục vụ file cho webview cũng tính là "vừa dùng"
+    let old = std::time::SystemTime::now() - Duration::from_secs(600);
+    fs::File::options().append(true).open(&mine).unwrap().set_modified(old).unwrap();
+    gf::serve_preview_font(st, &format!("fontatlas-font://localhost/{}", r[0].url), None).unwrap();
+    assert!(fs::metadata(&mine).unwrap().modified().unwrap() > old + Duration::from_secs(300));
+}
+
+#[test]
+fn style_preview_reuses_the_premeasured_file_without_downloading_again() {
+    use app_lib::services::gf_measure;
+    let f = fx();
+    let st = &f.st;
+    gf::catalog_refresh(st, false).unwrap();
+    gf_measure::set_consent(st, true).unwrap();
+    measure_done(st);
+    let hits = f.mock.raw_hits.load(Ordering::SeqCst);
+    let r = fc::preview_family_style(st, &google_key("Miltonian"), 0, None, None).unwrap();
+    assert!(r.file.ends_with("_0.font"));
+    assert_eq!(f.mock.raw_hits.load(Ordering::SeqCst), hits);
 }

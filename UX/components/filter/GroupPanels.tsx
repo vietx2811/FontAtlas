@@ -20,10 +20,12 @@ const SELF_TITLED = ['weight_class', 'width_class', 'x_height_em', 'contrast'];
 export function Section({ api, id }: { api: Api; id: string }): React.JSX.Element {
   const pinned = useFilterBar(s => s.pins.includes(id));
   const name = typeLabel(id);
+  // Ở danh mục Google Fonts thanh đo Contrast bị ẩn, nên mục không còn tự vẽ tên được.
+  const selfTitled = useUiStore(s => SELF_TITLED.includes(id) && !(s.view === 'gf' && id === 'contrast'));
   return (
-    <section className="fa-fg-sec" data-section={id} data-self={SELF_TITLED.includes(id)}>
+    <section className="fa-fg-sec" data-section={id} data-self={selfTitled}>
       <div className="fa-fg-sechead">
-        {!SELF_TITLED.includes(id) && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('lang.quick') : name}</h4></TermTip>}
+        {!selfTitled && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('lang.quick') : name}</h4></TermTip>}
         <button type="button" className="fa-fg-pin" aria-pressed={pinned} data-testid={`pin-${id}`} aria-label={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} title={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} onClick={() => useFilterBar.getState().togglePin(id)}>
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"><path d="M5.5 2h5l-.7 4 2.2 2.5H4l2.2-2.5zM8 8.5V14" /></svg>
         </button>
@@ -42,6 +44,7 @@ export function GroupPanel({ api, group }: { api: Api; group: GroupId }): React.
 }
 
 function Properties({ api }: { api: Api }): React.JSX.Element {
+  const catalog = useUiStore(s => s.view === 'gf');
   const rest = AXIS_GROUPS.flatMap(g => g.axes).filter(a => !SHOWN_AXES.includes(a));
   const ranges = useUiStore(s => s.filters.rawAxisRanges);
   // Số đo khác mở ngay trong popover; trục đang lọc luôn hiện để chỉnh lại được.
@@ -53,21 +56,21 @@ function Properties({ api }: { api: Api }): React.JSX.Element {
         <div className="fa-fg-col">
           <Section api={api} id="weight_class" />
           <Section api={api} id="width_class" />
-          <Section api={api} id="x_height_em" />
+          {!catalog && <Section api={api} id="x_height_em" />}
         </div>
         <div className="fa-fg-col">
           <Section api={api} id="contrast" />
           <Section api={api} id="slant_deg" />
-          <Section api={api} id="anatomy" />
+          {!catalog && <Section api={api} id="anatomy" />}
         </div>
       </div>
-      <details className="fa-fg-other" open={extra.length > 0 || undefined}>
+      {!catalog && <details className="fa-fg-other" open={extra.length > 0 || undefined}>
         <summary>{t('fgrp.otherAxes')}</summary>
         <div className="fa-fg-chips">
           {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} aria-pressed={extra.includes(a)} onClick={() => { useFilterBar.setState({ dropped: null }); setOpened(list => (list.includes(a) ? list.filter(x => x !== a) : [...list, a])); }}>{a === 'slant_deg' ? `${typeLabel(a)} (°)` : typeLabel(a)}</button></TermTip>)}
         </div>
         {extra.length > 0 && <div className="fa-fg-cols" data-cols="2">{extra.map(a => <Section key={a} api={api} id={a} />)}</div>}
-      </details>
+      </details>}
     </>
   );
 }
@@ -91,7 +94,7 @@ function More({ api }: { api: Api }): React.JSX.Element {
       <div className="fa-fg-col">
         <Section api={api} id="traits" />
         {tags.length > 0 && <Section api={api} id="tags" />}
-        {sources.length > 0 && <Section api={api} id="library" />}
+        <Section api={api} id="library" />
         <Section api={api} id="license" />
       </div>
     </div>

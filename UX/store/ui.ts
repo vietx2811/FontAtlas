@@ -33,6 +33,8 @@ export type FamilyScope = { name: string; faces: FaceKeyDto[] };
 
 export interface UiState {
   filters: LibraryFilters;
+  /** Bộ lọc đang cất của bên kia (Library ↔ Google Fonts): cùng thanh lọc, mỗi bên một bộ riêng. */
+  parkedFilters: LibraryFilters;
   familyScope: FamilyScope | null;
   view: View;
   query: string;
@@ -210,18 +212,21 @@ const reseedOverlay = (on: boolean, ids: string[], faces: FaceKeyDto[]): string[
 
 export type UiStore = UseBoundStore<StoreApi<UiState & UiActions>>;
 
+/** Đi vào hoặc rời Google Fonts: đổi chỗ bộ lọc đang dùng với bộ đang cất. */
+const swapFilters = (s: UiState, to: View): Partial<UiState> => ((s.view === 'gf') === (to === 'gf') ? {} : { filters: s.parkedFilters, parkedFilters: s.filters, viOnly: s.parkedFilters.vi === 'full' });
+
 export function createUiStore(): UiStore {
   const initial = fromDto(DEFAULT_UI_STATE);
   let stop: (() => void) | undefined;
   const store: UiStore = create<UiState & UiActions>()((set, get) => ({
-    filters: {}, familyScope: null, view: 'all', query: '', viOnly: false, sample: defaultSample(), sort: { ...DEFAULT_SORT }, groupCollapsed: new Set(), groupScope: '',
+    filters: {}, parkedFilters: {}, familyScope: null, view: 'all', query: '', viOnly: false, sample: defaultSample(), sort: { ...DEFAULT_SORT }, groupCollapsed: new Set(), groupScope: '',
     selectedId: null, style: null, panelTab: 'spec', active: new Map<string, readonly number[]>(), activeScope: new Map<string, 'session' | 'persistent'>(), activeReasons: new Map<string, readonly ReasonDto[]>(), activeReasonNames: new Map<string, readonly ReasonNamesDto[]>(), available: new Map<string, { owner: OwnerDto; path: string }>(), recentViews: [], addFolderRequest: 0, settingsOpen: false, compare: null, compareSession: null, pairThese: null, desk: null, deskReturn: null, libraryRev: 0, gridRev: 0, contentRev: 0, studio: false, ...initial,
 
     setFilters: filters => set({ filters, viOnly: filters.vi === 'full' }),
-    openFamily: familyScope => set(s => ({ filters: dropTags(s.filters), familyScope, view: 'all', query: '', selectedId: null, style: null, panelTab: 'spec', settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
-    setView: v => set({ view: v, familyScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false }),
+    openFamily: familyScope => set(s => ({ ...swapFilters(s, 'all'), filters: dropTags(s.view === 'gf' ? s.parkedFilters : s.filters), familyScope, view: 'all', query: '', selectedId: null, style: null, panelTab: 'spec', settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
+    setView: v => set(s => ({ ...swapFilters(s, v), view: v, familyScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
     // Mục "Thẻ" ở thanh bên đặt tagIds = [id] (thay mọi thẻ đang chọn); bấm lại thẻ đang là thẻ duy nhất thì bỏ.
-    setTag: t => set(s => ({ filters: t === null ? dropTags(s.filters) : { ...s.filters, tagIds: [Number(t)] }, familyScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
+    setTag: t => set(s => (s.view === 'gf' ? { ...swapFilters(s, 'all'), view: 'all' as const, filters: t === null ? dropTags(s.parkedFilters) : { ...s.parkedFilters, tagIds: [Number(t)] } } : { filters: t === null ? dropTags(s.filters) : { ...s.filters, tagIds: [Number(t)] }, familyScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
     // Xoá hết chữ tìm: Khớp không còn nghĩa → về mặc định (không để sort treo ở Khớp).
     setQuery: q => set(s => ({ query: q, familyScope: null, ...(!q.trim() && s.sort.by === 'match' ? { sort: { ...DEFAULT_SORT } } : {}) })),
     setViOnly: on => set(s => { const { vi: _vi, ...rest } = s.filters; return { viOnly: on, filters: on ? { ...rest, vi: 'full' } : rest }; }),

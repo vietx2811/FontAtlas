@@ -9,7 +9,7 @@
 #   (2) target vượt trần G GB (mặc định 20, env FONTATLAS_GC_CAP_GB): xoá incremental cũ nhất trước cho tới khi dưới trần.
 # --max-files M (env FONTATLAS_GC_MAX_FILES; không đặt thì tắt): <target>/debug/deps có hơn M mục thì CHUYỂN cả <target>/debug sang
 #   <cha của target>/_trash-<tên target>-<ngày>, không xoá (macOS xét binary mới rất chậm trong thư mục khổng lồ; lượt build sau dựng lại).
-#   Không chuyển khi CI máy đang chạy hoặc cargo_dev.sh đang giữ khoá target. Xoá _trash là việc làm tay, sau khi hỏi chủ máy.
+#   Không chuyển khi CI máy đang chạy hoặc cargo_dev.sh đang giữ khoá target. Script này không xoá _trash; disk_gc_weekly.sh xoá _trash có dấu .fa-gc-trash sau một tuần.
 # An toàn:
 #   - chỉ nhận thư mục có tên cargo-target-*, không phải symlink; đường dẫn lấy từ tham số (không gắn cứng đường dẫn máy);
 #   - bỏ qua target đang bận (có tiến trình mà dòng lệnh nhắc tới target, hoặc file khoá .cargo-lock đang mở);
@@ -82,6 +82,8 @@ ci_running() {
 }
 # Đổi tên <target>/debug sang _trash trong khi giữ khoá của cargo_dev.sh (không chờ). Mã 3 = khoá đang có người giữ.
 move_debug() {
+  # disk_gc_weekly.sh đã giữ khoá cho cả lượt: khoá lần nữa sẽ tự chặn mình.
+  [ "${FONTATLAS_GC_HAVE_LOCK:-}" = 1 ] && { mv -n -- "$1/debug" "$2" && [ ! -e "$1/debug" ]; return; }
   perl -MFcntl=:flock -e '
     my ($lock, $from, $to) = @ARGV;
     open(my $fh, ">>", $lock) or die "không mở được $lock: $!\n";
@@ -102,7 +104,8 @@ cap_files() {
   [ -e "$dest" ] && { echo "  LỖI: $dest đã tồn tại" >&2; return 1; }
   move_debug "$root" "$dest"; rc=$?
   case "$rc" in
-    0) echo "  ĐÃ CHUYỂN $root/debug ($n mục trong deps > $max_files) → $dest (chưa xoá gì)"; return 0 ;;
+    0) : > "$dest/.fa-gc-trash"   # dấu để lượt tuần (disk_gc_weekly.sh) biết _trash này do gc tạo
+       echo "  ĐÃ CHUYỂN $root/debug ($n mục trong deps > $max_files) → $dest (chưa xoá gì)"; return 0 ;;
     3) echo "  GIỮ debug ($n mục > $max_files): cargo_dev.sh đang giữ khoá"; return 1 ;;
     *) echo "  LỖI chuyển $root/debug" >&2; return 1 ;;
   esac

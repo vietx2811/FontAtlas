@@ -5,8 +5,9 @@ import type { FamilySortDto } from "./FamilySortDto";
 import type { FamilySourceDto } from "./FamilySourceDto";
 
 /**
- * Truy vấn họ chung. Bộ lọc "metadata" áp cho mọi nguồn; `measured` (FaceQueryDto) chỉ áp cho họ Library đã đo —
- * khi nó có bộ lọc đo, họ chưa tải bị loại và được đếm ở `excludedUnmeasured` (giao diện nhắc "tải để đo").
+ * Truy vấn họ chung. Bộ lọc "metadata" áp cho mọi nguồn; `measured` (FaceQueryDto) áp theo face cho họ đã có file, và theo
+ * metadata danh mục cho họ Google chưa tải. Điều danh mục không biết (subclass, hình thái, giải phẫu, ngôn ngữ khác `vie`…)
+ * thì họ bị loại và được đếm ở `excludedUnmeasured` (giao diện nhắc "tải để đo").
  */
 export type FamilyQueryDto = { text: string | null, 
 /**

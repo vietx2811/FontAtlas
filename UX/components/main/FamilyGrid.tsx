@@ -19,6 +19,7 @@ import { useNoticeStore } from '../../store/notices';
 import { useScanStore } from '../../store/scan';
 import { useUiStore } from '../../store/ui';
 import { Modal } from '../Modal';
+import { Icon, type IconName } from '../sidebar/icons';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 
 const GAP = 8; const PAGE = 100; const OVERSCAN = 2;
@@ -32,14 +33,40 @@ export function restrictsFaces(q: FaceQuery): boolean {
     || some(q.tagIds)
     || [q.license, q.sourceIds, q.rawAxisRanges, q.classes, q.subclasses, q.traits, q.langs, q.anatomy, q.otFeatures, q.formats].some(some);
 }
+/** Truy vấn face (bộ lọc của thanh lọc) → truy vấn họ của một nguồn. */
+export function familyQueryOf(source: 'library' | 'google', q: FaceQuery, text: string | undefined, favorites = false): Partial<FamilyQueryDto> {
+  return {
+    sources: [source], text: text?.trim() || null, favoritesOnly: favorites || !!q.favoritesOnly,
+    // Thẻ đi qua `measured` (ít nhất một face mang thẻ); `tagIds` cấp trên đòi MỌI face trong họ có thẻ.
+    tagIds: [], styleCount: q.styleCount ?? null, measured: restrictsFaces(q) ? toFaceQueryDto({ ...q, text: undefined }) : null,
+  };
+}
 export const familyId = (k: FamilyKeyDto): string => `${k.source}\u0000${k.family}`;
 
+/** Lưới dùng cho một nguồn trực tuyến: truy vấn riêng thay cho truy vấn face của Library, cùng thẻ và thao tác. */
+export type FamilyScope = {
+  /** Phải ổn định (useMemo): đổi tham chiếu = truy vấn mới. */
+  query: Partial<FamilyQueryDto>;
+  /** Đổi khi dữ liệu nguồn đổi (tải xong, gỡ…): đọc lại tại chỗ. */
+  rev: number;
+  mark(card: FamilyCardDto): React.ReactNode;
+  /** Mục menu riêng của nguồn, đứng sau Bật/Tắt. */
+  entries(targets: FamilyCardDto[]): MenuEntry[];
+  open(card: FamilyCardDto): void;
+  /** `excluded`: số họ chưa tải bị loại chỉ vì bộ lọc cần đo. */
+  onResult(total: number, excluded: number): void;
+  onError(e: unknown): void;
+  /** Sau một thao tác trên thẻ. */
+  changed(): void;
+};
+
 type Props = {
+  scope?: FamilyScope;
   api: Api; loader: FontFaceLoader | null; query: FaceQuery; sample: string; emptyState?: React.ReactNode;
   width?: number; height?: number; bottomInset?: number; fontSize?: number;
 };
 
-export function FamilyGrid({ api, loader, query, sample, emptyState, width, height, bottomInset = 0, fontSize = 30 }: Props): React.JSX.Element {
+export function FamilyGrid({ scope, api, loader, query, sample, emptyState, width, height, bottomInset = 0, fontSize = 30 }: Props): React.JSX.Element {
   const scanVersion = useScanStore(s => s.version);
   const libraryRev = useUiStore(s => s.libraryRev);
   const contentRev = useUiStore(s => s.contentRev);
@@ -69,12 +96,12 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
     return () => ro.disconnect();
   }, [width, height]);
 
-  const familyQuery = useMemo((): Partial<FamilyQueryDto> => ({
-    sources: ['library'], text: query.text?.trim() || null, favoritesOnly: favoritesView,
+  const scopeQuery = scope?.query;
+  const scopeRef = useRef(scope); scopeRef.current = scope;
+  const familyQuery = useMemo((): Partial<FamilyQueryDto> => scopeQuery ?? ({
+    ...familyQueryOf('library', query, query.text, favoritesView),
     sort: query.sort === 'added' ? 'dateAdded' : 'name', descending: query.descending ?? false,
-    // Thẻ đi qua `measured` (ít nhất một face mang thẻ); `tagIds` cấp trên đòi MỌI face trong họ có thẻ.
-    tagIds: [], styleCount: query.styleCount ?? null, measured: restrictsFaces(query) ? toFaceQueryDto(query) : null,
-  }), [query, favoritesView]);
+  }), [scopeQuery, query, favoritesView]);
 
   const load = useCallback(async (page: number, g: number) => {
     asked.current.add(page);
@@ -82,6 +109,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
       const r = await api.queryFamilies({ ...familyQuery, offset: page * PAGE, limit: PAGE });
       if (g !== gen.current) return;
       const first = swap.current === g; // lần đầu của truy vấn mới: thay hẳn, không trộn với thẻ cũ
+      scopeRef.current?.onResult(r.total, r.excludedUnmeasured);
       if (first) { swap.current = 0; setPending(false); if (box.current) box.current.scrollTop = 0; setScrollTop(0); }
       setCards(prev => {
         const next = !first && prev && prev.length === r.total ? prev.slice() : new Array<FamilyCardDto | undefined>(r.total);
@@ -90,7 +118,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
       });
     } catch (e) {
       asked.current.delete(page);
-      if (g === gen.current) { swap.current = 0; setPending(false); setCards(p => p ?? []); console.warn('query_families failed', e); }
+      if (g === gen.current) { swap.current = 0; setPending(false); setCards(p => p ?? []); console.warn('query_families failed', e); scopeRef.current?.onError(e); }
     }
   }, [api, familyQuery]);
 
@@ -109,7 +137,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
     swap.current = gen.current + 1; setPending(true);
     reload();
   }, [reload]);
-  const dataRev = `${scanVersion}:${libraryRev}:${contentRev}`;
+  const dataRev = `${scanVersion}:${libraryRev}:${contentRev}:${scope?.rev ?? 0}`;
   const seen = useRef(dataRev);
   const selectedRef = useRef(selected); selectedRef.current = selected;
   useEffect(() => {
@@ -171,6 +199,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
     } catch (e) { errors.push(e instanceof Error ? e.message : String(e)); } finally { busy.current = false; }
     if (errors.length) useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: errors.join(' · ') }) });
     useUiStore.getState().bumpLibrary(false); // thanh bên + lưới này đọc lại
+    scopeRef.current?.changed();
   }, []);
   const refreshActive = () => useUiStore.getState().refreshActive(api);
 
@@ -197,6 +226,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   });
 
   const open = (c: FamilyCardDto) => {
+    if (scope) { scope.open(c); return; }
     const faces = c.styles.flatMap(s => (s.face ? [s.face] : []));
     if (faces.length) useUiStore.getState().openFamily({ name: c.family, faces });
   };
@@ -224,20 +254,22 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   };
 
   const entries = (targets: FamilyCardDto[]): MenuEntry[] => {
+    const ico = (name: IconName) => <Icon name={name} size={15} />;
     const allActive = targets.every(c => c.availability === 'active');
     const allFav = targets.every(c => c.isFavorite);
     return [
-      { id: 'active', label: t(allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
-      { id: 'fav', label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
+      { id: 'active', icon: ico('power'), label: t(allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
+      ...(scope?.entries(targets) ?? []),
+      { id: 'fav', icon: ico('star'), label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
       {
-        id: 'tag', label: t('fam.tag'), disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
+        id: 'tag', icon: ico('tag'), label: t('fam.tag'), disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
         items: tags.map(x => {
           const has = targets.every(c => c.tagIds.includes(x.id));
           return { id: `tag:${x.id}`, label: x.name, checked: has, onSelect: () => void tag(targets, x.id, !has) };
         }),
       },
       { type: 'sep' },
-      { id: 'reveal', label: t('fam.reveal'), disabled: targets.length !== 1, onSelect: () => void reveal(targets) },
+      { id: 'reveal', icon: ico('folder'), label: t('fam.reveal'), disabled: targets.length !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) },
     ];
   };
 
@@ -264,7 +296,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
                       const rect = e.currentTarget.getBoundingClientRect();
                       setMenu({ at: { rect }, targets: targetsOf(c), el: e.target as HTMLElement });
                     }}>
-                    <FamilyCard card={c} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} boxHeight={boxHeight} fontSize={fontSize} lang={query.badgeLang ?? query.langs?.[0]?.code} loadFormat={showFormat ? loadFormat : undefined}
+                    <FamilyCard card={c} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} mark={scope?.mark(c)} boxHeight={boxHeight} fontSize={fontSize} lang={query.badgeLang ?? query.langs?.[0]?.code} loadFormat={showFormat ? loadFormat : undefined}
                       onOpen={open} onToggleFavorite={x => void favorite([x], !x.isFavorite)} onToggleActive={x => void (x.availability === 'active' ? deactivate([x]) : activate([x]))} />
                   </div>
                 );

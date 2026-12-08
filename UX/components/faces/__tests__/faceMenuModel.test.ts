@@ -102,3 +102,18 @@ describe('Thêm vào… liệt kê Case (G1)', () => {
     expect(projectEntries(rows, ctx({ cases: [], actions: { ...base, addToCase } })).some(e => (e as { id?: string }).id === 'lbl-case')).toBe(false);
   });
 });
+
+describe('icon trong menu chuột phải', () => {
+  it('mọi mục cấp đầu đều có icon; Gắn tag dùng icon tag chứ không phải ghim', () => {
+    const noop = () => {};
+    const actions = new Proxy({}, { get: () => noop }) as never;
+    const row = { family: 'A', subfamily: 'Regular', missing: false, path: '/a.ttf', libraryState: 'none' } as never;
+    const ctx = { view: 'col:1', isFavorite: () => false, isActive: () => false, collections: [], tags: [], actions } as never;
+    for (const rows of [[row], [row, row]]) {
+      const items = buildFaceMenu(rows, ctx).filter(e => e.type === undefined || e.type === 'item') as { id: string; icon?: { props: { name: string } } }[];
+      for (const item of items) expect(item.icon, item.id).toBeTruthy();
+      expect(items.find(i => i.id === 'tag')!.icon!.props.name).toBe('tag');
+    }
+  });
+});
+

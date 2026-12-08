@@ -65,6 +65,7 @@ export const EN_FILTER_4: Record<keyof typeof FILTER_I18N_4, string> = {
 
   'fgroup.lang.all': 'all of',
   'fgroup.lang.any': 'any of',
+  'search.label': 'Search',
   'search.placeholder': 'Search fonts',
   'search.clear': 'Clear search',
   'slider.min': 'minimum',
@@ -77,7 +78,7 @@ export const EN_FILTER_4: Record<keyof typeof FILTER_I18N_4, string> = {
 
 export const EN_FILTER_5: Record<keyof typeof FILTER_I18N_5, string> = {
   'fgrp.category': 'Category', 'fgrp.properties': 'Properties', 'fgrp.language': 'Language', 'fgrp.more': 'More',
-  'fgrp.bar': 'Filter groups', 'fgrp.pins': 'Pinned filters', 'fgrp.reset': 'Reset', 'fgrp.active': 'Active filters', 'lang.all': 'All languages…', 'lang.quick': 'Common languages', 'fgrp.toastReset': 'Reset the “{label}” group',
+  'fgrp.bar': 'Filter groups', 'fgrp.all': 'Filters', 'fgrp.morePins': '{n} more pinned filters', 'fgrp.pins': 'Pinned filters', 'fgrp.reset': 'Reset', 'fgrp.active': 'Active filters', 'lang.all': 'All languages…', 'lang.quick': 'Common languages', 'fgrp.toastReset': 'Reset the “{label}” group',
   'fgrp.pin': 'Pin {name} to the filter bar', 'fgrp.unpin': 'Unpin {name}', 'fgrp.pinHint': 'Drag to reorder (or ⌥← / ⌥→)',
   'fgrp.otherAxes': 'Other measurements', 'fgrp.unknown': 'Unknown', 'fgrp.scripts': 'Scripts', 'fgrp.script.other': 'Other', 'fgrp.empty': 'No languages in this script yet.',
   'adv.contrast': 'Contrast', 'adv.slant': 'Slant', 'adv.traits': 'Shape traits', 'adv.ot': 'OpenType', 'adv.tech': 'Technology', 'adv.format': 'Format', 'adv.styles': 'Styles in family',
