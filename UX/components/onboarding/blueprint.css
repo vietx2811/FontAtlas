@@ -93,16 +93,7 @@ g.fly { animation: bp-land .8s var(--bp-ease) var(--d, 0ms) both; }
 @keyframes bp-knob { to { transform: translateX(34px); } }
 @keyframes bp-land { from { transform: translateX(-190px); opacity: 0; } 30% { opacity: 1; } }
 
-.fa-intro { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: var(--sheet); }
-.fa-intro .fa-bp { width: min(760px, 92%); }
-.fa-outro .bp-outline, .fa-outro .bp-solid, .fa-outro .bp-guide { animation: none; }
-.fa-outro .bp-grid, .fa-outro .bp-tick, .fa-outro .bp-corner, .fa-outro .bp-fig, .fa-outro .bp-guide { animation: bp-out calc(var(--outro-ms, 1500ms) * .55) ease both; }
-.fa-outro .fa-mark-glyph { transform-box: view-box; transform-origin: 240px 150px; animation: bp-shrink calc(var(--outro-ms, 1500ms) * .85) var(--bp-ease) calc(var(--outro-ms, 1500ms) * .1) both; }
-@keyframes bp-out { to { opacity: 0; } }
-@keyframes bp-shrink { to { transform: translate(-210px, -120px) scale(.12); opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) {
   .fa-onb *, .fa-onb *::before, .fa-onb *::after { animation: none !important; transition: none !important; }
   .bp-beam, .bp-packet { opacity: 0 !important; }
-  .fa-outro .fa-mark-glyph { opacity: 1; }
 }

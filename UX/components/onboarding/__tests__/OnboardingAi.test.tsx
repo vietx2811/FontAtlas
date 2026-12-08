@@ -17,7 +17,7 @@ async function mount(opts: Parameters<typeof createMockApi>[0] = {}) {
   const onDone = vi.fn();
   const preview = vi.spyOn(api, 'aiConnectPreview');
   const apply = vi.spyOn(api, 'aiConnectApply');
-  render(<Onboarding api={api} onDone={onDone} animated={false} />);
+  render(<Onboarding api={api} onDone={onDone} />);
   await settle();
   return { api, onDone, preview, apply };
 }

@@ -22,7 +22,7 @@ async function mount(opts: Parameters<typeof createMockApi>[0] = { firstRun: tru
   const api = createMockApi(opts);
   const onDone = vi.fn();
   const step = vi.spyOn(api, 'setOnboardingStep');
-  render(<Onboarding api={api} pickFolder={async () => '/Users/me/FontsDemo'} onDone={onDone} animated={false} {...extra} />);
+  render(<Onboarding api={api} pickFolder={async () => '/Users/me/FontsDemo'} onDone={onDone} {...extra} />);
   await settle();
   return { api, onDone, step };
 }
@@ -57,7 +57,7 @@ describe('Onboarding', () => {
     expect(step).toHaveBeenLastCalledWith('o3'); // không có dữ liệu cũ → bỏ qua O2
     expect((screen.getByRole('button', { name: 'Tiếp tục' }) as HTMLButtonElement).disabled).toBe(true);
     await click(/Thêm thư mục/);
-    expect(screen.getByText('/Users/me/FontsDemo')).toBeTruthy();
+    expect(screen.getByText('~/FontsDemo')).toBeTruthy();
     expect((await api.listSources()).some(s => s.path === '/Users/me/FontsDemo')).toBe(true);
     await click('Tiếp tục');
     expect(heading()).toBe('Đang quét thư viện');
@@ -81,7 +81,7 @@ describe('Onboarding', () => {
   it('resumes where it stopped', async () => {
     const api = createMockApi({ firstRun: true });
     await api.setOnboardingStep('o5');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     expect(heading()).toBe('Giấy phép và trách nhiệm');
   });
@@ -119,7 +119,7 @@ describe('Onboarding', () => {
   it('O5 cannot be skipped: no "Để sau", but you can go back', async () => {
     const api = createMockApi({ firstRun: true });
     await api.setOnboardingStep('o5');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     expect(screen.queryByRole('button', { name: 'Để sau' })).toBeNull();
     expect(screen.getByText(/Dữ liệu không rời khỏi máy/)).toBeTruthy();
@@ -130,7 +130,7 @@ describe('Onboarding', () => {
   it('O6: disk space check, "Không dùng" turns analysis off, "Tải ngay" shows progress until the user continues', async () => {
     const api = createMockApi({ firstRun: true, initial: { model: { diskFree: 100 * 1024 * 1024 } } });
     await api.setOnboardingStep('o6');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     expect((screen.getByRole('button', { name: 'Tải ngay' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/Cần thêm \d+ MB trống/)).toBeTruthy();
@@ -138,7 +138,7 @@ describe('Onboarding', () => {
     const api2 = createMockApi({ firstRun: true });
     await api2.setOnboardingStep('o6');
     const dl = vi.spyOn(api2, 'modelDownload');
-    render(<Onboarding api={api2} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api2} onDone={() => {}} />);
     await settle();
     expect(screen.getByText(/371 MB/)).toBeTruthy();
     await click('Tải ngay');
@@ -154,7 +154,7 @@ describe('Onboarding', () => {
     const api = createMockApi({ firstRun: true });
     await api.setSettings({ embedEnabled: true });
     await api.setOnboardingStep('o6');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     // useModelStore là singleton: refresh trễ của test trước (api cũ, model 'ready') có thể ghi đè sau khi mount → đồng bộ lại từ api của test này tới khi ra nút.
     const { useModelStore } = await import('../../../store/model');
@@ -171,7 +171,7 @@ describe('Onboarding', () => {
   it('O6 exposes checking and collapsed technical errors with cancellation resume', { timeout: 120_000 }, async () => {
     const api = createMockApi({ firstRun: true, tickMs: 3_600_000, initial: { model: { state: 'downloading', doneBytes: 100, totalBytes: 100 } } }); // tickMs rất lớn: mock không đẩy tiến độ đè lên state test ép
     await api.setOnboardingStep('o6');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />); await settle();
+    render(<Onboarding api={api} onDone={() => {}} />); await settle();
     // Trạng thái "đang kiểm tra" chỉ thoáng qua vì mock đẩy tiến độ tải đè lên → ép lại state mỗi lượt chờ thay vì chờ khoảnh khắc ngẫu nhiên.
     const { useModelStore } = await import('../../../store/model');
     await waitFor(() => expect(useModelStore.getState().model).not.toBeNull());
@@ -197,7 +197,7 @@ describe('Onboarding', () => {
     const api = createMockApi({ firstRun: true });
     await api.setOnboardingStep('o7');
     const keep = vi.spyOn(api, 'activationSetKeep');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     expect((screen.getByRole('radio', { name: /Tắt các font đã kích hoạt/ }) as HTMLInputElement).checked).toBe(true);
     await click('Bật kích hoạt font');
@@ -210,7 +210,7 @@ describe('Onboarding', () => {
     await api.setOnboardingStep('o7');
     const keep = vi.spyOn(api, 'activationSetKeep');
     const activate = vi.spyOn(api, 'activationActivate');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     fireEvent.click(screen.getByRole('radio', { name: /Giữ font hoạt động/ }));
     await click('Bật kích hoạt font');
@@ -221,7 +221,7 @@ describe('Onboarding', () => {
   it('O7 mentions another font manager only when one is installed', async () => {
     const api = createMockApi({ firstRun: true });
     await api.setOnboardingStep('o7');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     expect(screen.getByText(/Phát hiện FontBase/)).toBeTruthy();
     expect(screen.queryByText(/Phát hiện RightFont/)).toBeNull();
@@ -230,7 +230,7 @@ describe('Onboarding', () => {
   it('O3 explains a nested folder instead of failing silently', async () => {
     const api = createMockApi({ firstRun: false });
     await api.setOnboardingStep('o3');
-    render(<Onboarding api={api} pickFolder={async () => '/Users/me/Fonts/src1/sub'} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} pickFolder={async () => '/Users/me/Fonts/src1/sub'} onDone={() => {}} />);
     await settle();
     await click(/Thêm thư mục/);
     expect(screen.getByRole('alert').textContent).toMatch(/đã nằm trong nguồn/);
@@ -240,7 +240,7 @@ describe('Onboarding', () => {
     const api = createMockApi({ firstRun: false, legacy: true });
     await api.legacyImport();
     await api.setOnboardingStep('o1');
-    render(<Onboarding api={api} pickFolders={async () => ['/Users/me/Thiết kế/Khách hàng A', '/Volumes/Font/Thư viện chữ Việt rất dài']} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} pickFolders={async () => ['/Users/me/Thiết kế/Khách hàng A', '/Volumes/Font/Thư viện chữ Việt rất dài']} onDone={() => {}} />);
     await settle();
     await click('Bắt đầu');
     expect(heading()).toBe('Thư mục font');
@@ -257,7 +257,7 @@ describe('Onboarding', () => {
     const api = createMockApi();
     await api.setOnboardingStep('o3');
     const pickFolders = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(['/Users/me/Fonts/src1', '/Users/me/Fonts', '/Users/me/New']);
-    render(<Onboarding api={api} pickFolders={pickFolders} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} pickFolders={pickFolders} onDone={() => {}} />);
     await settle();
     const old = (await api.listSources()).map(s => s.id);
     await click(/Thêm thư mục/);
@@ -266,7 +266,7 @@ describe('Onboarding', () => {
     expect(screen.getByRole('alert').textContent).toContain('đã có trong thư viện');
     expect(screen.getByRole('alert').textContent).toContain('chứa nguồn đã có');
     expect((await api.listSources()).map(s => s.id)).toEqual(expect.arrayContaining(old));
-    expect(screen.getByText('/Users/me/New')).toBeTruthy();
+    expect(screen.getByText('~/New')).toBeTruthy();
   });
 
   it('locks picker and navigation while pending, then reports permission failure without losing sources', async () => {
@@ -275,7 +275,7 @@ describe('Onboarding', () => {
     let resolve!: (paths: string[]) => void;
     const pickFolders = vi.fn(() => new Promise<string[]>(r => { resolve = r; }));
     vi.spyOn(api, 'addSource').mockRejectedValue(new CmdError('io', 'Permission denied'));
-    render(<Onboarding api={api} pickFolders={pickFolders} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} pickFolders={pickFolders} onDone={() => {}} />);
     await settle();
     await click(/Thêm thư mục/);
     await click(/Thêm thư mục/);
@@ -293,7 +293,7 @@ describe('Onboarding', () => {
     await api.setOnboardingStep('o3');
     vi.spyOn(api, 'listSources').mockRejectedValueOnce(new Error('offline'));
     vi.spyOn(api, 'removeSource').mockRejectedValue(new CmdError('busy', 'scanning'));
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     expect(screen.getByRole('alert').textContent).toContain('offline');
     await click('Thử lại');
@@ -308,7 +308,7 @@ describe('Onboarding', () => {
     const api = createMockApi(); await api.setOnboardingStep('o3');
     const sources = vi.spyOn(api, 'listSources');
     vi.spyOn(api, 'addSource').mockRejectedValueOnce(new CmdError('io', 'Folder A denied')).mockRejectedValueOnce(new CmdError('io', 'Folder B denied'));
-    render(<Onboarding api={api} pickFolders={async () => ['/A', '/B']} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} pickFolders={async () => ['/A', '/B']} onDone={() => {}} />);
     await settle();
     sources.mockRejectedValueOnce(new Error('refresh unavailable'));
     await click(/Thêm thư mục/);
@@ -322,7 +322,7 @@ describe('Onboarding', () => {
     const sources = (await api.listSources()).filter(x => x.kind !== 'library');
     vi.spyOn(api, 'scanStatus').mockResolvedValue({ running: true, paused: false, currentSourceId: sources[0].id, queued: [sources[1].id] });
     const remove = vi.spyOn(api, 'removeSource');
-    render(<Onboarding api={api} onDone={() => {}} animated={false} />); await settle();
+    render(<Onboarding api={api} onDone={() => {}} />); await settle();
     for (const source of sources.slice(0, 2)) {
       const button = screen.getByRole('button', { name: `Xoá ${source.name}` });
       expect(button).toHaveAttribute('aria-disabled', 'true'); fireEvent.click(button);
@@ -335,7 +335,7 @@ describe('Onboarding', () => {
     vi.useFakeTimers();
     const api = createMockApi({ firstRun: true, tickMs: 100 });
     await api.setOnboardingStep('o3');
-    render(<Onboarding api={api} pickFolder={async () => '/Users/me/NewFonts'} onDone={() => {}} animated={false} />);
+    render(<Onboarding api={api} pickFolder={async () => '/Users/me/NewFonts'} onDone={() => {}} />);
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Thêm thư mục/ })); await vi.advanceTimersByTimeAsync(10); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' })); await vi.advanceTimersByTimeAsync(10); });
@@ -346,7 +346,7 @@ describe('Onboarding', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.getAllByTestId('scan-block')).toHaveLength(9);
   });
-  describe('lab layout, intro and outro', () => {
+  describe('lab layout', () => {
     const startFresh = async (extra: Partial<React.ComponentProps<typeof Onboarding>> = {}) => {
       const api = createMockApi({ firstRun: true });
       const onDone = vi.fn();
@@ -355,45 +355,23 @@ describe('Onboarding', () => {
       return { api, onDone };
     };
 
-    it('reduced motion: "Vào thư viện" finishes at once, with no outro', async () => {
-      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('prefers-reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
-      const api = createMockApi({ firstRun: true });
-      await api.setOnboardingStep('end');
-      const onDone = vi.fn();
-      render(<Onboarding api={api} onDone={onDone} />);
-      await settle();
-      await click('Vào thư viện'); await click('Bắt đầu');
-      expect(onDone).toHaveBeenCalledTimes(1);
-      expect(screen.queryByTestId('onb-outro')).toBeNull();
-      vi.unstubAllGlobals();
-    });
-
     it('no intro of its own: the guide opens straight on step 1 (the splash belongs to the app)', async () => {
       await startFresh();
       expect(screen.queryByTestId('onb-intro')).toBeNull();
       expect(heading()).toBe('Chào mừng đến với Font Atlas');
     });
 
-    it('"Vào thư viện" plays the outro and only then calls onDone; the step is saved first', async () => {
+    it('"Vào thư viện" saves the step, then goes straight in: no closing animation', async () => {
       const api = createMockApi({ firstRun: true });
       await api.setOnboardingStep('end');
       const onDone = vi.fn();
       const save = vi.spyOn(api, 'setOnboardingStep');
-      // Biên rộng: outro 1500 ms, kiểm "chưa gọi" ngay sau thao tác (máy bận cũng chỉ mất vài trăm ms), rồi chờ có hạn dài tới khi gọi.
-      render(<Onboarding api={api} onDone={onDone} outroMs={1500} />);
+      render(<Onboarding api={api} onDone={onDone} />);
       await settle();
       await click('Vào thư viện'); await click('Bắt đầu');
       expect(save).toHaveBeenLastCalledWith('done');
-      expect(screen.getByTestId('onb-outro')).toBeTruthy();
-      expect(onDone).not.toHaveBeenCalled();
-      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1), { timeout: 30_000 });
-    });
-
-    it('"Bỏ qua hướng dẫn" skips the outro', async () => {
-      const { onDone } = await startFresh();
-      await click('Bỏ qua hướng dẫn');
       expect(onDone).toHaveBeenCalledTimes(1);
-      expect(screen.queryByTestId('onb-outro')).toBeNull();
+      expect(document.querySelector('.fa-outro, .fa-mark-glyph')).toBeNull();
     });
 
     it('the step indicator is plain dots (group label only: no "Bước n/total" text, no key hints); the stage and the text are separate regions', async () => {
@@ -413,7 +391,7 @@ describe('Onboarding', () => {
       const api = createMockApi({ firstRun: true });
       const calls: boolean[] = [];
       api.setWindowGlass = async on => { calls.push(on); return on; };
-      const { unmount } = render(<Onboarding api={api} onDone={() => undefined} animated={false} />);
+      const { unmount } = render(<Onboarding api={api} onDone={() => undefined} />);
       await waitFor(() => expect(document.querySelector('.fa-onb')!.getAttribute('data-glass')).toBe('true'));
       expect(calls).toEqual([true]);
       unmount();
@@ -426,24 +404,23 @@ describe('Onboarding', () => {
       expect(document.querySelector('.fa-onb')!.getAttribute('data-native')).toBe('false');
     });
 
-    it('the last step shows the shortcuts overlay BEFORE the outro; Esc skips it and finishes', async () => {
+    it('the last step shows the shortcuts overlay first; Esc skips it and finishes', async () => {
       const api = createMockApi({ firstRun: true });
       await api.setOnboardingStep('end');
       const onDone = vi.fn();
       const save = vi.spyOn(api, 'setOnboardingStep');
-      render(<Onboarding api={api} onDone={onDone} outroMs={50} />);
+      render(<Onboarding api={api} onDone={onDone} />);
       await settle();
       expect(screen.queryByRole('dialog')).toBeNull();
       await click('Vào thư viện');
       expect(screen.getByRole('dialog', { name: 'Phím tắt & tính năng chính' })).toBeTruthy();
       expect(screen.getAllByTestId('tip-card').length).toBeGreaterThanOrEqual(8);
-      expect(screen.queryByTestId('onb-outro')).toBeNull();
+      expect(onDone).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalledWith('done');
       await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
       await settle();
       expect(save).toHaveBeenLastCalledWith('done');
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(screen.getByTestId('onb-outro')).toBeTruthy();
+      expect(onDone).toHaveBeenCalledTimes(1); // App gỡ cả onboarding (kèm lớp phủ) khi nhận onDone
     });
 
     it('the illustration frame is square and has no border', async () => {
@@ -464,7 +441,7 @@ describe('Onboarding', () => {
       cleanupAll();
       const api2 = createMockApi({ firstRun: true });
       await api2.setOnboardingStep('o5');
-      render(<Onboarding api={api2} onDone={() => {}} animated={false} />);
+      render(<Onboarding api={api2} onDone={() => {}} />);
       await settle();
       await act(async () => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); fireEvent.keyDown(document.body, { key: 'Enter' }); });
       await settle();
@@ -509,17 +486,7 @@ import { cleanup } from '@testing-library/react';
 const cleanupAll = () => cleanup();
 void within;
 
-describe('Outro keys', () => {
-  it('Enter held down (key repeat) does not skip the outro; a single press does', async () => {
-    const { Outro } = await import('../Outro');
-    const onDone = vi.fn();
-    render(<Outro onDone={onDone} ms={10_000} />);
-    fireEvent.keyDown(document.body, { key: 'Enter', repeat: true });
-    expect(onDone).not.toHaveBeenCalled();
-    fireEvent.keyDown(document.body, { key: 'Enter' });
-    expect(onDone).toHaveBeenCalledTimes(1);
-  });
-
+describe('bước thư mục: ghi chú Library', () => {
   it('bước thư mục: một dòng giải thích Library + thư mục theo dõi (có tooltip), không còn lựa chọn kiểu quản lý Organized Library', async () => {
     const { tipOf } = await import('../../../test/tip');
     await mount();
@@ -543,7 +510,7 @@ describe('Outro keys', () => {
       const l = await real();
       return [{ ...l[0], id: 9001, kind: 'library', name: 'Library', path: '/Users/me/Library-QA' }, ...l];
     });
-    render(<Onboarding api={api} pickFolder={async () => '/Users/me/FontsDemo'} onDone={vi.fn()} animated={false} />);
+    render(<Onboarding api={api} pickFolder={async () => '/Users/me/FontsDemo'} onDone={vi.fn()} />);
     await settle();
     await click(/Tiếp tục|Bắt đầu|Continue/);
     await settle();
