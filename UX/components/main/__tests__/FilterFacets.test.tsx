@@ -121,7 +121,7 @@ describe('filter facets', () => {
 
   it('Uncertain and Unclassified chosen together are one Unknown chip; alone each keeps its label', () => {
     useUiStore.getState().setFilters({ classes: ['uncertain', 'unclassified'] });
-    expect(filterChips(useUiStore.getState().filters).map(c => c.label)).toEqual(['Unknown']);
+    expect(filterChips(useUiStore.getState().filters).map(c => c.label)).toEqual(['Chưa rõ']);
     expect(filterChips({ classes: ['unclassified'] }).map(c => c.label)).toEqual(['Chưa phân loại']);
   });
 
@@ -134,7 +134,7 @@ describe('filter facets', () => {
     expect((await api.queryFaces({ classes: ['unclassified'] })).total).toBe(un.count);
     await mount();
     const grp = await screen.findByRole('group', { name: 'Phân loại' });
-    fireEvent.click(await within(grp).findByRole('checkbox', { name: /Unknown/ }));
+    fireEvent.click(await within(grp).findByRole('checkbox', { name: /Chưa rõ/ }));
     expect(toGridQuery(useUiStore.getState()).classes).toEqual(['uncertain', 'unclassified']);
   });
 

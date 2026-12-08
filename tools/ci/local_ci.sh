@@ -140,11 +140,11 @@ compute_keys() {
   local tc fe; tc="$(cd "${1:-$PWD}/UX/src-tauri" 2>/dev/null && { rustc -V; cargo -V; cargo clippy -V; } 2>&1 | shasum | cut -c1-8)"
   fe="$( { node -v; npm -v; } 2>&1 | shasum | cut -c1-8)"
   local tauri; tauri="$(cargo tauri -V 2>&1 | shasum | cut -c1-8)"
-  RUST_KEY="$(tree_hash $'\tUX/src-tauri/tests/qa/|\tUX/src-tauri/resources/THIRD-PARTY-NOTICES.txt' UX/src-tauri UX/bindings docs/team/eval UX/python-sidecar UX/binaries)-$tc"
+  RUST_KEY="$(tree_hash $'\tUX/src-tauri/tests/qa/|\tUX/src-tauri/resources/THIRD-PARTY-NOTICES.txt' UX/src-tauri UX/bindings UX/public/fonts docs/team/eval UX/python-sidecar UX/binaries)-$tc"
   # Frontend còn đọc 3 file trong src-tauri (fixture face_row.json, Cargo.toml, tauri.conf.json): đưa vào khoá frontend.
   FRONT_KEY="$(tree_hash $'\tUX/src-tauri/' UX)$(tree_hash '' UX/src-tauri/Cargo.toml UX/src-tauri/tauri.conf.json UX/src-tauri/crates/fontatlas-store/tests/fixtures/face_row.json)-$fe"
-  # vitest còn đọc tests/qa/main_flows.js (appPicker.test.tsx): khoá RIÊNG cho vitest, để sửa kịch bản QA chạy lại vitest mà KHÔNG build lại bundle (BUNDLE_KEY dùng FRONT_KEY).
-  VITEST_KEY="$(printf %s "$FRONT_KEY$(tree_hash '' UX/src-tauri/tests/qa/main_flows.js)" | shasum | cut -c1-16)"
+  # Test frontend đọc thẳng nhiều file trong src-tauri (main_flows.js, pairing.rs, suggest_pair.rs, fontatlas-store/src…): khoá vitest gồm cả src-tauri, khoá RIÊNG cho vitest, để sửa kịch bản QA chạy lại vitest mà KHÔNG build lại bundle (BUNDLE_KEY dùng FRONT_KEY).
+  VITEST_KEY="$(printf %s "$FRONT_KEY$(tree_hash '' UX/src-tauri)" | shasum | cut -c1-16)"
   # THIRD-PARTY-NOTICES.txt chỉ là văn bản (cargo-test/clippy không đọc) nên không nằm trong RUST_KEY, nhưng nó được đóng vào .app → vào khoá bundle.
   BUNDLE_KEY="$(printf %s "$RUST_KEY$FRONT_KEY$tauri$(tree_hash '' UX/src-tauri/resources/THIRD-PARTY-NOTICES.txt)" | shasum | cut -c1-16)"
 }
@@ -206,6 +206,12 @@ touch "$CI/.metadata_never_index" "$CARGO_SHARED/.metadata_never_index" "$BUNDLE
 JOBS=$(( $(sysctl -n hw.ncpu 2>/dev/null || echo 8) * 2 / 3 )); [ $JOBS -ge 1 ] || JOBS=1
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$JOBS}"   # chừa CPU cho máy/worker khác; ghi đè bằng CARGO_BUILD_JOBS
 git clean -ffdxq -e UX/src-tauri/target -e UX/node_modules
+# cargo so mtime của nguồn với artifact trong target: nguồn cũ hơn bản build của một nhánh khác (cùng target) thì bị coi là đã build và
+# test chạy nhầm mã. Chạm lại mọi nguồn Rust SAU khi đã có khoá. -prune target và không theo symlink.
+touch_sources() {
+  find "$1/UX/src-tauri" -name target -prune -o -type f \( -name '*.rs' -o -name 'Cargo.toml' -o -name '*.json' \) -print0 | xargs -0 touch
+}
+touch_sources "$WT" || exit 2
 
 compute_keys "$WT"   # công cụ đúng như trong checkout của SHA (rust-toolchain.toml)
 export FONTATLAS_CI_RUN=1   # run.sh từ chối chạy khi không có biến này (tức là ngoài khoá CI)
@@ -368,9 +374,11 @@ fetch_bundle() {
   LC_ALL=C grep -a -q -F "$WT/UX/src-tauri" "$dst/Font Atlas.app/Contents/MacOS/app" || { echo "bundle không do checkout CI build (phiên khác ghi đè trong cache dùng chung)"; return 1; }
 }
 
-if [ $MODE = light ]; then
-  for s in cargo-test bindings-drift clippy; do skip "$s" "light: chỉ chạy ở --full"; done
-elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
+# clippy trước cargo-test: lỗi lint hiện sau vài phút thay vì sau cả lượt test; đỏ thì dừng các bước Rust/QA còn lại.
+rust_steps() {
+  if ! cstep clippy "$RUST_KEY" UX/src-tauri cargo clippy --workspace --all-targets --locked -- -D warnings; then
+    skip cargo-test "clippy đỏ"; skip bindings-drift "clippy đỏ"; return 1
+  fi
   cstep cargo-test "$RUST_KEY" UX/src-tauri rust_tests
   # drift chỉ được SKIP khi cargo-test cũng được lấy từ cache (cùng một đơn vị, xem rust_tests); nếu cargo-test chạy thật thì drift chạy thật.
   if [ "${#CACHED[@]}" -gt 0 ] && printf '%s\n' "${CACHED[@]}" | grep -q '^cargo-test='; then
@@ -378,7 +386,14 @@ elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
   else
     step bindings-drift . git diff --exit-code -- UX/bindings
   fi
-  cstep clippy "$RUST_KEY" UX/src-tauri cargo clippy --workspace --all-targets --locked -- -D warnings
+  return 0
+}
+
+CLIPPY_OK=1
+if [ $MODE = light ]; then
+  for s in cargo-test bindings-drift clippy; do skip "$s" "light: chỉ chạy ở --full"; done
+elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
+  rust_steps || CLIPPY_OK=0
 else
   R="thiếu UX/dist"; [ $FRONT = 1 ] && R="notices đỏ (chạy: bash tools/release/third_party_notices.sh rồi commit)"
   skip cargo-test "$R"; skip bindings-drift "$R"; skip clippy "$R"
@@ -390,6 +405,8 @@ elif [ $FRONT = 0 ]; then
   skip native-qa "frontend đỏ"
 elif [ $NOTICES = 0 ]; then
   skip native-qa "notices đỏ"
+elif [ $CLIPPY_OK = 0 ]; then
+  skip native-qa "clippy đỏ"
 else
   BKEY="${STAMP%.built-sha}.built-key"   # khoá nội dung của bundle (Rust + frontend, không tính tests/qa)
   APPBIN="$WT/UX/src-tauri/target/debug/bundle/macos/Font Atlas.app/Contents/MacOS/app"
@@ -416,6 +433,7 @@ else
     # caffeinate: màn hình ngủ thì WebKit treo trang và QA chạy hết giờ.
     echo "tải máy: $(loadavg)"
     step native-qa . caffeinate -dimsu bash UX/src-tauri/tests/qa/run.sh
+    grep '^ENV:' "$OUT/native-qa.log" || true   # cảnh báo môi trường hiện cả khi QA xanh
   else
     skip native-qa "build debug đỏ"
   fi

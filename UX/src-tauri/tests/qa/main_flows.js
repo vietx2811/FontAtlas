@@ -10,10 +10,24 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // settle: CHỜ VẼ LẠI trước khi chụp ảnh (đổi theme/layout/animation). WKWebView không có tín hiệu "đã vẽ xong" để chờ theo điều kiện, nên đây là số ms nhỏ có chủ ý — chỉ dùng ngay trước snap() hoặc sau khi ép theme.
   const settle = ms => sleep(ms);
+  // Cửa sổ QA bị che thì WebView không chạy requestAnimationFrame; Sonner gỡ toast bằng rAF nên toast đã đóng dồn lại. Hẹn giờ dự phòng
+  // chỉ trong lượt QA (đếm số lần phải dùng để báo cáo); khi cửa sổ hiện, rAF thật chạy trước và hẹn giờ bị huỷ.
+  const rawRaf = window.requestAnimationFrame.bind(window), rawCancel = window.cancelAnimationFrame.bind(window);
+  const rafTimers = new Map(); let rafFallbacks = 0;
+  window.requestAnimationFrame = cb => {
+    const id = rawRaf(t => { clearTimeout(rafTimers.get(id)); rafTimers.delete(id); cb(t); });
+    rafTimers.set(id, setTimeout(() => { rafTimers.delete(id); rawCancel(id); rafFallbacks++; cb(performance.now()); }, 300));
+    return id;
+  };
+  window.cancelAnimationFrame = id => { clearTimeout(rafTimers.get(id)); rafTimers.delete(id); rawCancel(id); };
+  // Số khung hình thật trong 300ms (đo bằng rAF gốc) + trạng thái hiển thị: kèm vào các bước liên quan tới toast.
+  const frames = () => new Promise(res => { let n = 0, on = true; const f = () => { n++; if (on) rawRaf(f); }; rawRaf(f); setTimeout(() => { on = false; res({ rafIn300ms: n, visibility: document.visibilityState, rafFallbacks }); }, 300); });
   const fontsReady = () => wait(() => document.fonts.status === 'loaded', 8000); // font đã nạp xong trước khi chụp (điều kiện thật)
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
   // Ngôn ngữ giao diện cố định cho cả lượt QA (mặc định vi; QA_LANG=en cho lượt chụp ảnh tiếng Anh). Không phụ thuộc ngôn ngữ của máy.
   await wait(() => window.__faLocale, 20000); window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__' || document.querySelector('[data-testid=splash], .fa-onb, .fa-lib'), 8000);
+  // Kích thước cửa sổ thật: report.py cảnh báo "ENV: màn hình nhỏ" khi máy không đủ chỗ cho cửa sổ 1400×920 @2x.
+  await log('env-screen', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
   // Bộ lọc: bốn nút nhóm dưới Top Bar (data-group) mở popover nhóm (data-testid=group-popover), mỗi mục là một [data-section];
   // không còn hàng chip: nhóm đang lọc có data-set=true, mục đang lọc gỡ ở dòng [data-chip-remove] đầu popover. `pop()` = mục vừa mở.
   let section = null;
@@ -92,7 +106,7 @@
     } else await log('splash-skip', true, 'đã tự kết thúc trước khi kiểm');
     await wait(() => document.querySelector('.fa-onb, .fa-lib'), 90000);
     // ONBOARDING
-    let foldersDone = false; let tipsDone = false; // màn Xong chỉ kiểm bảng phím tắt MỘT lần (sau khi đóng bảng, h1 vẫn là Xong trong lúc outro chạy)
+    let foldersDone = false; let tipsDone = false; // màn Xong chỉ kiểm bảng phím tắt MỘT lần (sau khi đóng bảng, h1 vẫn là Xong cho tới khi app gỡ onboarding)
     for (let i = 0; i < 60 && document.querySelector('.fa-onb'); i++) {
       const h1 = document.querySelector('.fa-onb h1')?.textContent ?? '';
       await settle(600); // animation chuyển bước onboarding kết thúc trước khi chụp
@@ -135,13 +149,23 @@
         const names = [...document.querySelectorAll('.fa-onb-sources > li:not(.empty)')].map(li => li.textContent.replace(/\s+/g, ' ').slice(0, 80));
         await log('onb-sources-list', names.length === r0 + 3, names);
         await snap('onb-folders-3');
+        { // Đường dẫn rút gọn ở giữa, danh sách không đóng khung, cả cột trái cuộn; thả thư mục đã theo dõi: ghi chú tại chỗ, không thêm lần hai.
+          const list = document.querySelector('.fa-onb-sources'); const cs = getComputedStyle(list); const left = getComputedStyle(document.querySelector('.fa-onb-left'));
+          const paths = [...list.querySelectorAll('.path')].map(e => e.textContent);
+          await log('onb-folders-unframed', paths.some(x => x.includes('/…/')) && cs.borderTopWidth === '0px' && cs.maxHeight === 'none' && /auto|scroll/.test(left.overflowY), { paths, border: cs.borderTopWidth, max: cs.maxHeight, left: left.overflowY });
+          const note = () => document.querySelector('[data-testid=onb-watched]')?.textContent ?? '';
+          const noteBefore = note(); // bước onb-duplicate-kept để lại ghi chú của thư mục A: phải chờ đúng ghi chú của B
+          await inv('plugin:event|emit', { event: 'tauri://drag-drop', payload: { paths: ['__QA_DIR__/B'], position: { x: 200, y: 200 } } });
+          const dropped = !!(await wait(() => /Đã theo dõi.*\/B$/.test(note()), 8000));
+          await log('onb-drop-folder', dropped && rows() === r0 + 3, { noteBefore: noteBefore.slice(0, 160), note: note().slice(0, 160), alert: document.querySelector('.fa-onb [role=alert]')?.textContent ?? null, rows: rows() });
+        }
         foldersDone = true;
         const go = await wait(() => btn('Tiếp tục'));
         go?.click(); await wait(() => { const hn = document.querySelector('.fa-onb h1')?.textContent ?? ''; return (hn !== '' && hn !== h1) || !document.querySelector('.fa-onb'); }, 8000); continue; // h1 rỗng = đang chuyển cảnh, chưa phải bước kế
       }
       if (h1 === 'Xong' && !tipsDone && !document.querySelector('[role=dialog]')) {
         tipsDone = true;
-        // Cuối hướng dẫn: bảng phím tắt hiện TRƯỚC outro (lưới thẻ, bỏ qua được); ô minh hoạ vuông không viền.
+        // Cuối hướng dẫn: bảng phím tắt hiện trước khi vào thư viện (lưới thẻ, bỏ qua được); ô minh hoạ vuông không viền.
         await wait(() => document.querySelector('.fa-stage svg.fa-bp'), 8000); // màn Xong vẽ xong ô minh hoạ
         const vb = document.querySelector('.fa-stage svg.fa-bp')?.getAttribute('viewBox');
         const bw = document.querySelector('.fa-stage svg.fa-bp') ? getComputedStyle(document.querySelector('.fa-stage svg.fa-bp')).borderTopWidth : null;
@@ -154,7 +178,7 @@
         continue;
       }
       const order = /Kích hoạt/.test(h1) ? ['Để sau', 'Tiếp tục'] : ['Đã hiểu', 'Không dùng', 'Bỏ qua', 'Tiếp tục', 'Bắt đầu', 'Vào thư viện'];
-      // Intro (nút "Bỏ qua") và outro (~1,5 s, không có nút) là màn chuyển động: outro kết thúc thì .fa-onb biến mất, thoát vòng lặp.
+      // Đóng bảng phím tắt là vào thẳng thư viện: .fa-onb biến mất, thoát vòng lặp.
       const b = await wait(() => (document.querySelector('.fa-onb') ? order.map(t => btn(t)).find(Boolean) : true), 120000);
       if (!b) { await log('onb-stuck', false, h1); break; }
       if (b === true) break;
@@ -218,6 +242,10 @@
     await wait(() => cells().length > 0, 15000); await fontsReady(); await settle(300);
     await snap('family-chip');
     await log('view-family', !!chip, { chip: chip?.textContent, title: chip?.getAttribute('aria-label'), target, cells: cells().length, cellNames: cells().slice(0, 6).map(c => c.textContent.replace(/\s+/g, ' ').slice(-40)) });
+    // Breadcrumb: "‹ Library", "›", tên họ và số đếm phải cùng một baseline (đo bằng hộp inline rỗng đặt trong chữ).
+    const baseline = s => { const el = document.querySelector(s); if (!el) return null; const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; el.appendChild(i); const y = i.getBoundingClientRect().bottom; i.remove(); return +y.toFixed(2); };
+    const bases = ['.fa-family-chip span', '.fa-crumb-sep', '.fa-ttl h1', '.fa-ttl .fa-cnt'].map(baseline);
+    await log('family-crumb-baseline', bases.every(v => v !== null && Math.abs(v - bases[0]) <= 0.5), { chip: bases[0], sep: bases[1], name: bases[2], count: bases[3] });
     // LỌC
     const groups = [...document.querySelectorAll('.fa-topbar [data-group]')].map(b => b.dataset.group);
     await log('filter-groups-on-topbar', ['category', 'properties', 'language', 'more'].every(g => groups.includes(g)) && !document.querySelector('.fa-topbar [data-group="category"][data-set="true"], .fa-topbar [data-group="language"][data-set="true"]'), { groups });
@@ -402,7 +430,7 @@
       return { label, scroller: rect(sc), grid: rect(grid), lib: rect(lib), panel: rect(panel), cols, expected, fits: !!sr && (!pr || sr.right <= pr.left + 1), colsOk: cols === expected, hidden: document.hidden, focus: document.hasFocus() };
     };
     // rAF có thể không chạy khi cửa sổ QA ở nền → hẹn giờ thật để không treo; số tick = 0 chứng minh WebView đang không dựng khung.
-    const rafTicks = ms => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(() => res(n), ms + 100); });
+    const rafTicks = ms => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < ms) rawRaf(f); }; rawRaf(f); setTimeout(() => res(n), ms + 100); });
     const cs = cells();
     const m0 = measure('before-panel');
     cs[0].click(); await sleep(300); // CÓ CHỦ Ý theo thời gian: đo lưới ở +300ms/+800ms sau khi panel mở để bắt đè lấn nhất thời trong lúc animation
@@ -609,7 +637,7 @@
     const themeV2 = document.documentElement.dataset.theme; document.documentElement.dataset.theme = "dark"; await settle(400); // đổi theme: chờ vẽ lại trước khi đo/chụp
     const fillGaps = [...document.querySelectorAll('.cmp-tbl .cmp-page')].map(pg => Math.round(pg.parentElement.getBoundingClientRect().bottom - pg.getBoundingClientRect().bottom));
     const noteBg = (document.querySelector('.cmp-tbl .fa-note') ? getComputedStyle(document.querySelector('.cmp-tbl .fa-note')).color : '').match(/\d+/g)?.map(Number) ?? [];
-    await log('compare-dark-fill-and-note-red', fillGaps.length > 0 && fillGaps.every(g => g <= 1) && noteBg.length >= 3 && noteBg[0] > 200 && noteBg[0] > noteBg[1] * 1.5 && noteBg[0] > noteBg[2] * 1.5, { fillGaps, noteBg });
+    await log('compare-dark-fill-and-note-grey', fillGaps.length > 0 && fillGaps.every(g => g <= 1) && noteBg.length >= 3 && Math.max(...noteBg.slice(0, 3)) - Math.min(...noteBg.slice(0, 3)) <= 20 && noteBg[0] >= 120, { fillGaps, noteBg });
     await snap('compare-v2-dark');
     if (themeV2) document.documentElement.dataset.theme = themeV2; else document.documentElement.removeAttribute("data-theme");
     const termC = await termCheck('.cmp-tbl .rh [data-term]');
@@ -879,7 +907,42 @@
       if (size) { await win([size[0], size[1]]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - size[0]) > 2; k++) await sleep(250); }
       const total = previews().length, loaded = previews().filter(p => p.dataset.loaded).length;
       await log('family-cards-preview', total > 0 && loaded === total && failed() === 0, { total, loaded, failed: failed() });
+      // Thẻ hai dòng + lớp xếp chồng, ở 1344 và 1000, Gọn và Thoáng: tên một dòng riêng, info dòng dưới, chip không bị bóp, lớp của cột cuối / hàng cuối không bị cắt.
+      const density = async d => { document.querySelector('[data-testid=view-open]')?.click(); (await wait(() => document.querySelector('[data-testid=view-density-' + d + ']'), 5000))?.click(); document.querySelector('[data-testid=view-open]')?.click(); await settle(600); };
+      const cardsNow = () => [...document.querySelectorAll('.fa-fam')];
+      const cardFacts = () => {
+        const cs = cardsNow(), grid = document.querySelector('[data-testid=family-grid]'), g = grid?.getBoundingClientRect();
+        const names = cs.map(c => c.querySelector('.fa-fam-name b'));
+        return { n: cs.length, cut: names.filter(b => b.scrollWidth > b.clientWidth + 1).length,
+          twoLines: cs.every(c => c.querySelector('.fa-fam-info').getBoundingClientRect().top >= c.querySelector('.fa-fam-name').getBoundingClientRect().bottom - 1 && c.querySelector('.fa-fam-preview').getBoundingClientRect().top >= c.querySelector('.fa-fam-info').getBoundingClientRect().bottom - 1),
+          noFoot: !document.querySelector('.fa-fam-foot'), squashed: cs.flatMap(c => [...c.querySelectorAll('.fa-fam-info .fa-fam-tag')]).filter(t => t.offsetTop < 16 && t.clientWidth < 94 && t.scrollWidth > t.clientWidth + 1).length,
+          stacks: cs.map(c => c.dataset.stack ?? '0').join(''), rightClear: g ? Math.round((g.left + grid.clientWidth - Math.max(...cs.map(c => c.getBoundingClientRect().right))) * 10) / 10 : null,
+          height: Math.round(cs[0]?.getBoundingClientRect().height ?? 0) };
+      };
+      // Họ 3 kiểu (thư mục I) chỉ có mặt trong bước này, gỡ ngay sau để số đếm của các bước khác không đổi.
+      const stackId = (await inv('add_source', { path: '__QA_DIR__/I' })).id;
+      await wait(() => document.querySelector('.fa-fam[data-stack="2"]'), 20000);
+      for (const w of [1344, 1000]) {
+        await win([w, 756]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250);
+        for (const d of ['compact', 'comfortable']) {
+          await density(d);
+          await wait(() => previews().every(p => p.dataset.loaded || p.querySelector('[data-testid=family-error]')), 10000);
+          const facts = cardFacts();
+          for (const th of ['light', 'dark']) { root.dataset.theme = th; await settle(500); await snap('card-family-' + w + '-' + d + '-' + th); }
+          const grid = document.querySelector('[data-testid=family-grid]'); grid.scrollTop = grid.scrollHeight; await settle(500);
+          const bottomClear = Math.round(grid.getBoundingClientRect().bottom - Math.max(...cardsNow().map(c => c.getBoundingClientRect().bottom))); grid.scrollTop = 0; await settle(300);
+          await log('card-layout-family-' + w + '-' + d, facts.n > 0 && facts.twoLines && facts.noFoot && facts.squashed === 0 && facts.rightClear >= 6 && bottomClear >= 6 && facts.stacks.includes('1') && facts.stacks.includes('2'), { ...facts, bottomClear });
+        }
+      }
+      await inv('remove_source', { sourceId: stackId });
+      await wait(() => !document.querySelector('.fa-fam[data-stack="2"]'), 20000);
+      await density('compact');
+      if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
+      if (size) { await win([size[0], size[1]]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - size[0]) > 2; k++) await sleep(250); }
       altG(); await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000);
+      await settle(800);
+      for (const th of ['light', 'dark']) { root.dataset.theme = th; await settle(500); await snap('card-face-' + th); }
+      if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
     } catch (e) { await log('khối-lỗi: Lưới Theo họ xem trước', false, String(e && e.stack || e).slice(0, 400)); }
     // Gỡ nguồn: menu chuột phải → hộp xem trước có số liệu khớp remove_source_preview; Huỷ không gỡ gì
     try {
@@ -1172,7 +1235,7 @@
         await fontsReady();
         document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
         await wait(() => !document.querySelector('.fa-toast'), 5000);
-        await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth });
+        await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth, desk: !!desk, candsReady: !!candsReady, filled: !!filledNow(), toasts: [...document.querySelectorAll('.fa-toast')].map(x => x.textContent.slice(0, 60)), frames: await frames() });
         await studioShots(role);
       }
       // Bản nháp Smart Suggest thật: lý do dưới từng ô.
@@ -1226,7 +1289,7 @@
     // 0.4.0 — G1: kéo font từ lưới vào Dự án và Case ở Sidebar, rồi Hoàn tác. Chỉ chờ theo điều kiện (có hạn).
     try {
       const setVal = (el, v) => { try { if (!el) return false; const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; } catch (e) { return false; } };
-      const toastUndo = name => [...document.querySelectorAll('.fa-toast button')].filter(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && (b.closest('.fa-toast')?.textContent ?? '').includes(name)).pop();
+      const toastUndo = name => [...document.querySelectorAll('.fa-toast button')].filter(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && (b.closest('.fa-toast')?.textContent ?? '').includes(name))[0]; // mới nhất đứng đầu
       [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^Tất cả/.test(b.textContent.trim()))?.click();
       await wait(() => cells().length >= 2, 15000);
       const proj = await inv('create_collection', { name: 'QA kéo thả', color: null });
@@ -1277,7 +1340,7 @@
 
     // 0.5.0 — G8: kéo font từ lưới vào "Đang bật" và vào thẻ; Dự án → Dự án (thêm; giữ ⌘ = chuyển); mỗi bước có Hoàn tác. Chỉ chờ theo điều kiện (có hạn).
     {
-      const toastUndo = name => [...document.querySelectorAll('.fa-toast button')].filter(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && (b.closest('.fa-toast')?.textContent ?? '').includes(name)).pop();
+      const toastUndo = name => [...document.querySelectorAll('.fa-toast button')].filter(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && (b.closest('.fa-toast')?.textContent ?? '').includes(name))[0]; // mới nhất đứng đầu
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const side = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
       const drag = async (cell, target, meta = false) => {
@@ -1355,7 +1418,7 @@
       const deskEl = () => document.querySelector('[data-testid=pairing-desk]');
       const pressOn = (el, k, extra = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }));
       const setVal = (el, v) => { try { if (!el) return false; const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; } catch (e) { return false; } };
-      const toastUndo = name => [...document.querySelectorAll('.fa-toast button')].filter(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && (b.closest('.fa-toast')?.textContent ?? '').includes(name)).pop();
+      const toastUndo = name => [...document.querySelectorAll('.fa-toast button')].filter(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim()) && (b.closest('.fa-toast')?.textContent ?? '').includes(name))[0]; // mới nhất đứng đầu
       const roleNames = () => [...document.querySelectorAll('[data-testid=desk-role]')].map(r => r.dataset.role);
       const filled = () => [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -1416,7 +1479,7 @@
               const fa = fontOf(target), fb = fontOf(second);
               const over2 = await drag(roleBtn(target), roleBtn(second).closest('li'));
               const swapped = await wait(() => fontOf(target) === fb && fontOf(second) === fa, 15000);
-              const uS = await wait(() => [...document.querySelectorAll('.fa-toast')].filter(x => /Đã đổi chỗ|Swapped/.test(x.textContent)).pop()?.querySelector('button'), 8000);
+              const uS = await wait(() => [...document.querySelectorAll('.fa-toast')].find(x => /Đã đổi chỗ|Swapped/.test(x.textContent))?.querySelector('button'), 8000);
               await log('desk-drag-swap-roles', !!swapped && over2 === 'ok' && !!uS, { fa, fb, now: [fontOf(target), fontOf(second)], over2, undo: !!uS });
               uS?.click();
               await log('desk-drag-swap-roles-undo', !!(await wait(() => fontOf(target) === fa && fontOf(second) === fb, 15000)), { now: [fontOf(target), fontOf(second)] });
@@ -1475,7 +1538,7 @@
               const line = await wait(() => document.querySelector('[data-insert]'), 5000);
               window.dispatchEvent(ptr('pointerup', gx, ty));
               const moved = await wait(() => { const now = roleNames(); return now[now.length - 1] === before[0] && now[0] !== before[0]; }, 15000);
-              const uR = await wait(() => [...document.querySelectorAll('.fa-toast')].filter(x => /Đã đổi thứ tự|Reordered/.test(x.textContent)).pop()?.querySelector('button'), 8000);
+              const uR = await wait(() => [...document.querySelectorAll('.fa-toast')].find(x => /Đã đổi thứ tự|Reordered/.test(x.textContent))?.querySelector('button'), 8000);
               await log('desk-drag-reorder-roles', !!line && !!moved && !!uR, { before, now: roleNames(), line: !!line, undo: !!uR });
               uR?.click();
               await log('desk-drag-reorder-roles-undo', !!(await wait(() => roleNames().join('|') === before.join('|'), 15000)), { before, now: roleNames() });
@@ -1539,8 +1602,10 @@
           }
           document.querySelector('[data-testid=draft-discard]')?.click();
         }
-        pressOn(deskEl() ?? desk, 'Escape');
-        await wait(() => !deskEl(), 8000);
+        // Esc ở Desk đóng theo tầng (bỏ nháp → bỏ xem trước → rời Desk): một lần Esc có thể chưa rời. Desk còn mở thì Thư viện bị ẩn và các bước sau đỏ lạc đề.
+        let escs = 0;
+        while (escs < 3 && deskEl()) { pressOn(deskEl(), 'Escape'); escs++; await wait(() => !deskEl(), 2000); }
+        await log('desk-leaves-after-combo', !deskEl(), { escs });
       }
     } catch (e) { await log('khối-lỗi: gợi ý combo Nhận cả combo rồi Hoàn t', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
@@ -1568,6 +1633,86 @@
         await log('view-options-focus-returns', document.activeElement === vb(), { active: document.activeElement?.tagName + '.' + (document.activeElement?.getAttribute('data-testid') ?? '') });
       } else await log('view-options', false, 'no view-open button');
     } catch (e) { await log('khối-lỗi: Hiển thị A3 mở bằng nút bật Giấy phé', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
+
+    // Lưới face: hàng cuối thiếu thẻ phải cùng bề rộng và thẳng cột với hàng đủ (lỗi 0.8.1). Ép số cột đến khi có hàng thiếu.
+    try {
+      const grid = () => document.querySelector('[role=grid]');
+      const scroller = () => document.querySelector('[data-testid=library-grid-scroller]');
+      const rows = () => [...grid().querySelectorAll('[role=row]')]
+        .map(r => [...r.querySelectorAll('[role=gridcell][data-face-id]')].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width * 10) / 10]; }))
+        .filter(r => r.length);
+      let found = null; const tried = [];
+      if (grid() && scroller()) {
+        for (const max of ['', '1000px', '820px', '640px', '1160px']) {
+          grid().style.maxWidth = max; await settle(600);
+          for (let i = 0; i < 3; i++) { scroller().scrollTop = scroller().scrollHeight; await settle(500); }
+          const cols = Number(grid().getAttribute('aria-colcount')); const rs = rows(); const last = rs.at(-1) ?? [];
+          const full = rs.filter(r => r.length === cols).at(-1);
+          tried.push({ max, cols, last: last.length });
+          if (full && last.length && last.length < cols) { found = { cols, full: full.slice(0, last.length), last }; await snap('grid-last-row'); break; }
+        }
+        grid().style.maxWidth = ''; scroller().scrollTop = 0; await settle(400);
+      }
+      await log('grid-last-row-aligned', !!found && found.last.every((c, i) => Math.abs(c[0] - found.full[i][0]) <= 1 && Math.abs(c[1] - found.full[i][1]) < 1), found ?? { tried });
+    } catch (e) { await log('khối-lỗi: lưới face hàng cuối', false, String(e && e.stack || e).slice(0, 400)); }
+
+    // Top Bar một hàng ở 1344 và 1000: tiêu đề, bộ lọc, ô tìm, Hiển thị, đổi lưới/danh sách cùng hàng, không tràn; ⌘F mở ô tìm, Esc khi trống thu lại.
+    try {
+      const size = [window.innerWidth, window.innerHeight];
+      const win = async r => { try { await inv('glass_probe', { resize: r }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - r[0]) > 2; k++) await sleep(250); await settle(500); };
+      const hdr = () => document.querySelector('header.fa-topbar');
+      const q = s => hdr().querySelector(s);
+      const measure = () => {
+        const h = hdr().getBoundingClientRect();
+        const parts = ['.fa-ttl', '.fa-search', '.fa-fgroups', '[data-testid=view-open]', '.fa-seg'].map(s => q(s).getBoundingClientRect());
+        const mid = r => (r.top + r.bottom) / 2;
+        const shown = [...q('.fa-fgroups').querySelectorAll('button')].filter(b => !b.closest('[data-out]'));
+        const fg = parts[2];
+        const lastRight = Math.max(...shown.map(b => b.getBoundingClientRect().right));
+        return { width: window.innerWidth, height: Math.round(h.height), oneRow: parts.every(r => Math.abs(mid(r) - mid(parts[0])) < 6), inside: parts[4].right <= h.right + 1,
+          barFits: shown.every(b => b.getBoundingClientRect().right <= fg.right + 1), shown: shown.map(b => b.dataset.group ?? b.dataset.testid), search: Math.round(parts[1].width),
+          // Cụm tìm + lọc dồn sang phải: sát vạch trước View, xa tiêu đề; thứ tự tìm rồi mới tới nhóm lọc.
+          toView: Math.round(parts[3].left - lastRight), fromTitle: Math.round(parts[1].left - parts[0].right), compact: !!q('.fa-tools').dataset.compact,
+          ordered: parts[1].right <= shown[0].getBoundingClientRect().left + 1 };
+      };
+      document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
+      await clearChips();
+      // Đóng khung chi tiết còn mở từ bước trước: ở 1000 nó chiếm nửa cột chính và thanh lọc gộp (đúng thiết kế, không phải thứ đang kiểm).
+      document.querySelector('.fa-panel-close')?.click();
+      document.activeElement?.blur?.(); await settle(300);
+      await addFilter('class');
+      (await wait(() => pop()?.querySelector('[data-testid^=class-facet-]'), 8000))?.click();
+      await wait(() => !!chipOf('class'), 8000); await closePop(); document.activeElement?.blur?.();
+      for (const w of [1344, 1000]) {
+        await win([w, 756]);
+        const m = measure();
+        await fontsReady(); await snap('topbar-one-row-' + w);
+        await log('topbar-one-row-' + w, Math.abs(m.width - w) <= 2 && m.height <= 56 && m.oneRow && m.inside && m.barFits && m.ordered && m.toView <= 40 && m.search <= 80 && (w < 1344 || !m.compact) && m.shown.includes('filter-clear-all'), m);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', metaKey: true, bubbles: true, cancelable: true }));
+        const opened = !!(await wait(() => document.activeElement === q('.fa-search input') && q('.fa-search').getBoundingClientRect().width > 100, 5000));
+        const focus = { active: document.activeElement === q('.fa-search input'), open: q('.fa-search').dataset.open, windowFocused: document.hasFocus() };
+        await settle(300);
+        const o = measure();
+        await snap('topbar-search-' + w);
+        q('.fa-search input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        const collapsed = !!(await wait(() => q('.fa-search').getBoundingClientRect().width <= 80, 5000));
+        await log('topbar-search-shortcut-' + w, opened && collapsed && o.oneRow && o.inside && o.barFits, { opened, collapsed, focus, ...o });
+      }
+      await clearChips();
+      // Popover Properties: khối Anatomy không được tràn mép phải ở cả hai cỡ.
+      for (const w of [1344, 1000]) {
+        await win([w, 756]);
+        q('[data-group=properties]').click();
+        const chips = await wait(() => { const c = [...document.querySelectorAll('[data-testid=group-popover] .fa-anat-chip')]; return c.length === 12 ? c : null; }, 8000);
+        await settle(600);
+        const p = document.querySelector('[data-testid=group-popover]'); const right = p?.getBoundingClientRect().right ?? 0;
+        const over = chips ? Math.round(Math.max(...chips.map(c => c.getBoundingClientRect().right)) - right) : null;
+        await fontsReady(); await snap('properties-anatomy-' + w);
+        await log('properties-anatomy-not-clipped-' + w, !!chips && over <= 0 && p.scrollWidth <= p.clientWidth + 1 && right <= window.innerWidth, { over, scroll: p?.scrollWidth, client: p?.clientWidth, right: Math.round(right), width: window.innerWidth });
+        await closePop();
+      }
+      await win(size);
+    } catch (e) { await log('khối-lỗi: Top Bar một hàng', false, String(e && e.stack || e).slice(0, 400)); }
 
     // Menu chuột phải Sidebar (C6): mở trên "Gần đây" không đổi view; Esc đóng và trả focus.
     try {
@@ -1790,7 +1935,7 @@
       const rOff = await aiReq({ action: 'activate', app: 'QA AI', files: FILES, scope: 'session' });
       await sleep(600);
       await snap('ai-act-switch-off');
-      await log('ai-act-switch-off-refuses', sw()?.getAttribute('aria-checked') === 'false' && s1.aiMcpActivate === false && rOff.ok === false && rOff.code === 'ai_activate_disabled' && (await activeHashes()).size === 0 && (await logTotal()) === totalBefore && !toastOf(/QA AI vừa bật/), { aria: sw()?.getAttribute('aria-checked'), setting: s1.aiMcpActivate, code: rOff.code, active: (await activeHashes()).size });
+      await log('ai-act-switch-off-refuses', sw()?.getAttribute('aria-checked') === 'false' && s1.aiMcpActivate === false && rOff.ok === false && rOff.code === 'ai_activate_disabled' && (await activeHashes()).size === 0 && (await logTotal()) === totalBefore && !toastOf(/QA AI vừa bật/), { aria: sw()?.getAttribute('aria-checked'), setting: s1.aiMcpActivate, code: rOff.code, active: (await activeHashes()).size, logBefore: totalBefore, logAfter: await logTotal(), toast: toastOf(/QA AI vừa bật/)?.textContent.slice(0, 80) ?? null, frames: await frames() });
       sw()?.click();
       let s2 = s1; for (let i = 0; i < 40 && s2.aiMcpActivate === false; i++) { await sleep(250); s2 = await inv('get_settings', {}); }
       const rOn = await aiReq({ action: 'activate', app: 'QA AI', files: one, scope: 'session' });
@@ -1894,6 +2039,43 @@
       await log('ai-sf-clean', sEnd.aiMcpPaths === false && sEnd.aiMcpFiles === false, { paths: sEnd.aiMcpPaths, files: sEnd.aiMcpFiles });
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     } catch (e) { await log('khối-lỗi: AI nhận đường dẫn/file', false, String(e && e.stack || e).slice(0, 400)); }
+
+    try { // Toast (Sonner): ba thông báo xếp chồng, rê vào xoè ra, cùng việc thì cập nhật tại chỗ.
+      const ns = () => window.__faNotices.getState();
+      const clear = () => ns().notices.forEach(x => ns().dismiss(x.id));
+      const items = () => [...document.querySelectorAll('[data-sonner-toast]')].filter(e => e.dataset.removed !== 'true');
+      const boxes = () => items().map(e => e.querySelector('.fa-toast').getBoundingClientRect());
+      clear(); await wait(() => items().length === 0, 8000);
+      ns().push({ kind: 'info', key: 'qa-job', ttlMs: 120000, text: 'QA đang tải 1/3' });
+      ns().push({ kind: 'error', text: 'QA chép không xong 2 file', detail: '__QA_DIR__/A' });
+      ns().push({ kind: 'info', ttlMs: 120000, text: 'QA đã bật 3 font', action: { label: 'Hoàn tác', run() {} } });
+      await wait(() => items().length === 3, 8000); await settle(600); settleAnims();
+      const stacked = boxes();
+      await snap('toast-stack');
+      await log('toast-stack-3', items().length === 3 && items().every(e => e.dataset.visible === 'true' && e.dataset.expanded === 'false') && Math.abs(stacked[1].top - stacked[0].top) < 24 && stacked[1].width < stacked[0].width, stacked.map(r => [Math.round(r.top), Math.round(r.width), Math.round(r.height)]));
+      items()[0].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      await wait(() => items().every(e => e.dataset.expanded === 'true'), 5000); await settle(600); settleAnims();
+      const open = boxes();
+      await snap('toast-expanded');
+      await log('toast-expand-on-hover', open[1].top >= open[0].bottom && open[2].top >= open[1].bottom && open.every(r => Math.abs(r.width - open[0].width) < 2), open.map(r => [Math.round(r.top), Math.round(r.width), Math.round(r.height)]));
+      const job = items().find(e => e.textContent.includes('1/3'));
+      ns().push({ kind: 'info', key: 'qa-job', ttlMs: 120000, text: 'QA đang tải 2/3' });
+      await wait(() => job.textContent.includes('2/3'), 5000);
+      await snap('toast-job-updated');
+      await log('toast-job-updates-in-place', items().length === 3 && items().includes(job) && job.textContent.includes('2/3'), { count: items().length, text: job.textContent });
+      clear();
+      await log('toast-all-removed', !!(await wait(() => document.querySelectorAll('[data-sonner-toast]').length === 0, 8000)), { left: document.querySelectorAll('[data-sonner-toast]').length, frames: await frames() });
+      // Giả lập cửa sổ không vẽ khung hình (rAF xếp hàng, không chạy), đẩy và đóng 20 thông báo, rồi cho khung hình chạy lại.
+      const live = window.requestAnimationFrame; const held = [];
+      window.requestAnimationFrame = cb => held.push(cb);
+      for (let i = 0; i < 20; i++) { const id = ns().push({ kind: 'info', ttlMs: 120000, text: 'QA ẩn ' + i }); await sleep(40); ns().dismiss(id); await sleep(40); }
+      ns().push({ kind: 'info', ttlMs: 120000, text: 'QA còn lại' }); await sleep(300);
+      const whileHidden = document.querySelectorAll('[data-sonner-toast]').length;
+      window.requestAnimationFrame = live; held.splice(0).forEach(cb => live(cb));
+      await wait(() => items().length === 1, 8000); await settle(600);
+      await log('toast-no-pileup-after-frames-stop', whileHidden === 0 && document.querySelectorAll('[data-sonner-toast]').length === 1 && items()[0]?.textContent.includes('QA còn lại'), { whileHidden, after: document.querySelectorAll('[data-sonner-toast]').length });
+      clear();
+    } catch (e) { await log('khối-lỗi: toast', false, String(e && e.stack || e).slice(0, 400)); }
 
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }

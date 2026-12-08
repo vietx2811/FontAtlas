@@ -1,5 +1,5 @@
 /*
- * Bề mặt thẻ chung cho lưới (chuẩn = thẻ family cũ của FamilyGrid): đầu = tên + số kiểu + dòng kiểu; thân = chữ mẫu; chân = tag (trái) · nhãn + chấm trạng thái (phải).
+ * Bề mặt thẻ chung cho lưới (chuẩn = thẻ family cũ của FamilyGrid): dòng 1 = chấm + tên (+ dấu góc "!"/nguồn); dòng 2 = info (số kiểu · kiểu · chip · định dạng); thân = chữ mẫu.
  * Thẻ kiểu đơn (FaceCell) và thẻ family (FamilyCard) dùng đúng các lớp này; thẻ đơn chỉ khác ở chỗ không có số kiểu.
  */
 .fa-fam { position: relative; display: flex; flex-direction: column; height: 178px; box-sizing: border-box; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); user-select: none; -webkit-user-select: none; transition: border-color .15s; }
@@ -8,22 +8,31 @@
 .fa-fam[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 /* Ô trong LibraryGrid (hàng flex, mỗi ô lề 4px); trong FamilyGrid khe nằm ở grid-gap nên lề 0. */
 .fa-fam[role="gridcell"] { flex: 1; min-width: 0; margin: 4px; text-align: left; }
-/* Family ≥ 2 kiểu: một lớp thẻ lệch xuống dưới/phải 4px phía sau (nền + viền nhạt hơn); nằm trong khe lưới 8px, theo hover/chọn của thẻ chính. */
-.fa-fam[data-stack] { --layer-line: color-mix(in srgb, var(--foreground) 22%, var(--border)); --layer-fill: color-mix(in srgb, var(--card) 40%, var(--surface-2)); --layer-ring: 0 0 0 0 transparent; box-shadow: var(--layer-ring), 4px 4px 0 -1px var(--layer-fill), 4px 4px 0 0 var(--layer-line); }
-.fa-fam[data-stack]:hover { --layer-line: color-mix(in srgb, var(--accent) 40%, var(--border)); }
-.fa-fam-slot[data-selected] .fa-fam[data-stack] { --layer-ring: 0 0 0 3px var(--accent-soft); --layer-line: color-mix(in srgb, var(--accent) 45%, var(--border)); box-shadow: var(--layer-ring), 4px 4px 0 -1px var(--layer-fill), 4px 4px 0 0 var(--layer-line); }
-.fa-fam { --pad-l: 20px; } /* lề trái chung của tên, dòng kiểu, chữ mẫu, chân thẻ; chấm bật/tắt treo trong lề này */
-.fa-fam-head { position: relative; padding: 11px 44px 0 var(--pad-l); min-width: 0; }
-.fa-fam-name { display: flex; align-items: center; gap: 8px; font: 600 13px/1.25 var(--font-ui); white-space: nowrap; }
+/*
+ * Lớp xếp chồng: 2 kiểu = một lớp, từ 3 kiểu = hai lớp, mỗi lớp lệch 3px xuống dưới/phải (tổng 6px, nằm trong khe lưới 8px).
+ * Càng sâu viền và nền càng nhạt về phía nền trang; không dùng bóng tối.
+ */
+.fa-fam[data-stack] { --layer-1-line: var(--stack-line-1, var(--border)); --layer-1-fill: color-mix(in srgb, var(--card) 85%, var(--background)); --layer-2-line: var(--stack-line-2, color-mix(in srgb, var(--border) 75%, transparent)); --layer-2-fill: color-mix(in srgb, var(--card) 55%, var(--background)); --layer-ring: 0 0 0 0 transparent; --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line); box-shadow: var(--layer-ring), var(--layers); }
+.fa-fam[data-stack="2"] { --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line), 6px 6px 0 -1px var(--layer-2-fill), 6px 6px 0 0 var(--layer-2-line); }
+.fa-fam[data-stack]:hover { --layer-1-line: color-mix(in srgb, var(--accent) 32%, var(--border)); --layer-2-line: color-mix(in srgb, var(--accent) 18%, var(--border)); }
+.fa-fam-slot[data-selected] .fa-fam[data-stack] { --layer-ring: 0 0 0 3px var(--accent-soft); --layer-1-line: color-mix(in srgb, var(--accent) 45%, var(--border)); --layer-2-line: color-mix(in srgb, var(--accent) 25%, var(--border)); box-shadow: var(--layer-ring), var(--layers); }
+.fa-fam { --pad-l: 20px; padding-bottom: 18px; } /* lề trái chung của tên, info, chữ mẫu; chấm bật/tắt treo trong lề này */
+.fa-fam-head { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 12px 10px 0 var(--pad-l); min-width: 0; }
+.fa-fam-name { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 13px/18px var(--font-ui); white-space: nowrap; }
 .fa-fam-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.fa-fam-count { flex: none; display: inline-flex; align-items: center; gap: 3px; font-weight: 500; font-size: var(--text-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
-.fa-fam-count svg { width: 12px; height: 12px; }
-/* Dấu "!" / chấm Library nằm ngay sau tên (không đè lên chữ). */
-.fa-fam-notes { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+/* Dấu "!" / nguồn / chấm Library: góc phải dòng tên, không đè lên chữ. */
+.fa-fam-notes { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.fa-fam-notes:empty { display: none; }
 .fa-fam-notes .fa-note, .fa-fam-notes .fa-libmark { position: static; margin: 0; }
-.fa-fam-style { height: 15px; font: 500 var(--text-2xs)/15px var(--font-ui); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Sao: góc trên phải, hiện khi rê/focus; đã yêu thích thì luôn hiện. */
-.fa-fam .fa-star { top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 7px; background: none; }
+/* Dòng info: một hàng cao cố định; mục không đủ chỗ rơi xuống hàng ẩn (không co chữ). Vùng chip có basis 0 nên chip nhường trước. */
+.fa-fam-info { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 6px; row-gap: 4px; height: 16px; overflow: hidden; font: 500 var(--text-2xs)/16px var(--font-ui); color: var(--muted); white-space: nowrap; }
+.fa-fam-count { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 16px; font-variant-numeric: tabular-nums; }
+.fa-fam-count svg { width: 12px; height: 12px; }
+.fa-fam-style { flex: 0 0 auto; max-width: 100%; height: 16px; overflow: hidden; text-overflow: ellipsis; }
+.fa-fam-style:empty { display: none; }
+.fa-fam-count + .fa-fam-style:not(:empty)::before { content: "·"; margin-right: 6px; }
+/* Sao: góc dưới phải (nhường dòng tên), hiện khi rê/focus; đã yêu thích thì luôn hiện. */
+.fa-fam .fa-star { top: auto; bottom: 4px; right: 4px; width: 24px; height: 24px; border-radius: 7px; background: var(--card); }
 .fa-fam .fa-star svg { width: 15px; height: 15px; }
 .fa-fam:hover .fa-star, .fa-fam:focus-within .fa-star { opacity: 1; }
 .fa-fam .fa-star:hover { background: var(--accent-soft); color: var(--foreground); }
@@ -39,53 +48,41 @@
 @media (prefers-reduced-motion: reduce) { .fa-fam-sample { transition: none; } .fa-fam-sample[data-fade] { animation: none; } .fa-fam-ghost { display: none; } }
 .fa-fam-preview:has(.fa-fam-err, .fa-spec-error) { -webkit-mask-image: none; mask-image: none; }
 .fa-fam-err, .fa-fam-preview .fa-spec-error { font: 12px var(--font-ui); color: var(--muted); white-space: normal; }
-.fa-fam-ticks { position: absolute; left: var(--pad-l); right: 14px; bottom: 32px; height: 8px; display: flex; align-items: flex-end; gap: 1px; opacity: 0; pointer-events: none; }
+.fa-fam-ticks { position: absolute; left: var(--pad-l); right: 34px; bottom: 5px; height: 8px; display: flex; align-items: flex-end; gap: 1px; opacity: 0; pointer-events: none; }
 .fa-fam-ticks i { flex: 1; height: 2px; border-radius: 2px; background: var(--border); }
 .fa-fam-ticks i[data-on] { height: 7px; background: var(--accent); }
 .fa-fam:hover .fa-fam-ticks, .fa-fam:focus-within .fa-fam-ticks { opacity: 1; }
-.fa-fam-step { position: absolute; bottom: 42px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); opacity: 0; pointer-events: none; }
+.fa-fam-step { position: absolute; bottom: 40px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); opacity: 0; pointer-events: none; }
 .fa-fam-step.prev { left: 4px; }
 .fa-fam-step.next { right: 4px; }
 .fa-fam:focus-within .fa-fam-step { opacity: 1; pointer-events: auto; }
-/* Chân thẻ: một hàng. Tag co lại bằng "…" trước, nhãn bên phải không bao giờ bị ép. */
-.fa-fam-foot { flex: none; height: 32px; display: flex; align-items: center; gap: 5px; padding: 0 12px 4px var(--pad-l); min-width: 0; font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); }
-.fa-fam-tags { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 0; overflow: hidden; }
-.fa-fam-tag, .fa-fam-more { padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; font: inherit; color: inherit; background: none; }
-.fa-fam-tag { flex: 0 1 auto; min-width: 26px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+/* Chip trên dòng info: giữ nguyên bề rộng; chip không vừa rơi xuống hàng ẩn. */
+.fa-fam-tags { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px 5px; height: 16px; overflow: hidden; }
+.fa-fam-tag, .fa-fam-more { height: 16px; box-sizing: border-box; line-height: 14px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; font: inherit; color: inherit; background: none; }
+.fa-fam-tag { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .fa-fam-tag[data-hot] { border-color: var(--accent); color: var(--foreground); }
 .fa-fam-more { flex: none; border-style: dashed; }
-.fa-fam-right { margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; }
+.fa-fam-right { margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; height: 16px; }
+.fa-fam-right:empty { display: none; }
 /* Chấm bật/tắt treo ở góc trên trái, trong lề, ngang tâm dòng tên (không đẩy tên); phẳng, vùng bấm 20×24 nằm trong thẻ. */
-.fa-fam-name .fa-state { position: absolute; left: 0; top: 7px; width: 20px; height: 24px; margin: 0; }
+.fa-fam-name .fa-state { position: absolute; left: 0; top: 9px; width: 20px; height: 24px; margin: 0; }
 .fa-fam-name .fa-dot { width: 10px; height: 10px; }
 .fa-dot[data-scope="some"] { background: linear-gradient(90deg, var(--on) 50%, color-mix(in srgb, var(--muted) 45%, transparent) 50%); box-shadow: none; }
 .fa-fam-badge { font-weight: 600; padding: 2px 5px; border: 1px solid var(--border); border-radius: 5px; }
-.fa-fam-pop { position: absolute; left: 8px; right: 8px; bottom: 34px; max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); z-index: 2; }
+.fa-fam-pop { position: absolute; left: 8px; right: 8px; top: 50px; max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); z-index: 2; }
 .fa-fam-pop .fa-fam-tag { max-width: none; }
-/* Tên được ưu tiên chỗ: mật độ thoải mái cho tên xuống tối đa 2 dòng (chữ mẫu co lại); gọn thì tên giữ một dòng, nhãn phụ nhường trước. */
-.fa-fam:not([data-density="compact"]) .fa-fam-name { white-space: normal; }
-.fa-fam:not([data-density="compact"]) .fa-fam-name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.fa-fam:not([data-density="compact"]) .fa-fam-head { padding-right: 34px; }
-/* Mật độ gọn: "Tên · Kiểu" và meta cùng một hàng, chữ mẫu chiếm phần còn lại. */
-.fa-fam[data-density="compact"] { display: grid; grid-template-columns: fit-content(calc(100% - 48px)) minmax(0, 1fr); grid-template-rows: 26px minmax(0, 1fr); padding-bottom: 6px; }
-.fa-fam[data-density="compact"] .fa-fam-head { grid-area: 1 / 1; display: flex; align-items: center; gap: 5px; padding: 4px 4px 0 var(--pad-l); }
-.fa-fam[data-density="compact"] .fa-fam-name { flex: 0 0 auto; max-width: 100%; min-width: 0; gap: 6px; }
-.fa-fam[data-density="compact"] .fa-fam-name .fa-state { top: 3px; }
-.fa-fam[data-density="compact"] .fa-fam-style { flex: 0 100 auto; min-width: 0; }
-.fa-fam[data-density="compact"] .fa-fam-style:not(:empty)::before { content: "·"; margin-right: 5px; }
-.fa-fam[data-density="compact"] .fa-fam-foot { grid-area: 1 / 2; height: auto; min-width: 0; justify-content: flex-end; padding: 4px 8px 0 0; overflow: hidden; }
-.fa-fam[data-density="compact"] .fa-fam-tags { flex: 0 1 auto; }
-.fa-fam[data-density="compact"] .fa-fam-right { gap: 4px; }
-.fa-fam[data-density="compact"] .fa-fam-preview { grid-area: 2 / 1 / 3 / 3; padding-right: 8px; }
-/* Sao xuống góc dưới phải để không đè meta. */
-.fa-fam[data-density="compact"] .fa-star { top: auto; bottom: 4px; right: 4px; width: 24px; height: 24px; background: var(--card); }
-.fa-fam[data-density="compact"] .fa-fam-ticks { bottom: 1px; right: 34px; }
+/* Mật độ gọn: cùng bố cục, khít hơn. */
+.fa-fam[data-density="compact"] { padding-bottom: 6px; }
+.fa-fam[data-density="compact"] .fa-fam-head { gap: 1px; padding: 7px 8px 0 var(--pad-l); }
+.fa-fam[data-density="compact"] .fa-fam-name .fa-state { top: 4px; }
+.fa-fam[data-density="compact"] .fa-fam-preview { padding-right: 8px; }
+.fa-fam[data-density="compact"] .fa-fam-ticks { bottom: 1px; }
 .fa-fam[data-density="compact"] .fa-fam-step { bottom: 10px; }
 .fa-fam[data-density="compact"] .fa-fam-step.next { right: 30px; }
-.fa-fam[data-density="compact"] .fa-fam-pop { top: 28px; bottom: auto; }
+.fa-fam[data-density="compact"] .fa-fam-pop { top: 42px; }
 @media (prefers-reduced-motion: reduce) { .fa-fam { transition: none; } .fa-fam:hover .fa-fam-step { opacity: 1; pointer-events: auto; } }
 .fa-fam-grid { position: relative; padding: 0 4px; box-sizing: border-box; } /* mép cột trùng lưới face */
-.fa-fam-row { position: absolute; left: 0; right: 0; display: grid; gap: 8px; }
+.fa-fam-row { position: absolute; left: 0; right: 2px; display: grid; gap: 8px; } /* chừa đủ 6px bên phải cho lớp xếp chồng của cột cuối */
 .fa-fam-slot { min-width: 0; border-radius: var(--radius-md); }
 .fa-fam-slot > .fa-fam { margin: 0; width: 100%; }
 .fa-fam-slot[data-selected] .fa-fam { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }

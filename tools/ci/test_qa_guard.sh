@@ -10,6 +10,9 @@ fail=0; check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: m
 # Cây giả: <T>/repo/UX/src-tauri/{tests/qa/run.sh, target/debug/bundle/macos/Font Atlas.app/Contents/MacOS/app}
 R="$T/repo"; mkdir -p "$R/UX/src-tauri/tests/qa" "$R/UX/src-tauri/target/debug/bundle/macos/Font Atlas.app/Contents/MacOS"
 cp UX/src-tauri/tests/qa/run.sh "$R/UX/src-tauri/tests/qa/"; printf '#!/bin/sh\\n' > "$R/UX/src-tauri/target/debug/bundle/macos/Font Atlas.app/Contents/MacOS/app"; chmod +x "$R/UX/src-tauri/target/debug/bundle/macos/Font Atlas.app/Contents/MacOS/app"
+# run.sh gọi chốt identifier dev trước các chốt khác: cây giả cần script đó và Info.plist mang identifier .dev.
+mkdir -p "$R/tools/ci"; cp tools/ci/assert_dev_bundle.sh "$R/tools/ci/"
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.app.dev</string></dict></plist>\n' > "$R/UX/src-tauri/target/debug/bundle/macos/Font Atlas.app/Contents/Info.plist"
 ( cd "$R" && git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm x )
 RUN="$R/UX/src-tauri/tests/qa/run.sh"; SHA="$(git -C "$R" rev-parse HEAD)"; STAMP="$R/UX/src-tauri/target/debug/bundle/.built-sha"
 out="$(bash "$RUN" 2>&1)"; check "ngoài CI bị từ chối" "$(grep -c 'phải chạy qua khoá CI' <<<"$out")" 1

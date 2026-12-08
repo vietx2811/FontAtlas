@@ -7,7 +7,7 @@ Font Atlas measures every font in your library: x-height, contrast, width, apert
 
 ![Library](docs/readme/library-light.png)
 
-> **Status:** `0.5.0` beta. Builds are signed ad hoc. Pre-releases are on the [Releases](https://github.com/vietx2811/FontAtlas/releases) page.
+> **Status:** `0.8.1`. Builds are signed ad hoc. Downloads are on the [Releases](https://github.com/vietx2811/FontAtlas-releases/releases) page.
 
 ---
 
@@ -87,8 +87,8 @@ Scans, cloud downloads, imports, duplicate resolving and organizing run in the b
 
 ## Install
 
-1. Download the latest `Font Atlas_<version>_aarch64.dmg` from [Releases](https://github.com/vietx2811/FontAtlas/releases).
-2. Open the DMG and drag **Font Atlas** to Applications, or run `Cài Font Atlas.command`.
+1. Download the latest `FontAtlas-<version>.dmg` from [Releases](https://github.com/vietx2811/FontAtlas-releases/releases).
+2. Open the DMG and run `Cài Font Atlas.command` (recommended), or drag **Font Atlas** to Applications. If macOS blocks it: System Settings → Privacy & Security → **Open Anyway**.
 
 Requirements:
 - macOS on Apple silicon.
@@ -161,4 +161,4 @@ Font Atlas là app quản lý font cho designer, AD và người dàn trang, d�
 - **Font trùng:** gộp an toàn, hoàn tác được.
 - **Tác vụ nền:** có khay theo dõi tiến độ, huỷ được.
 
-Bản cài ở trang [Releases](https://github.com/vietx2811/FontAtlas/releases).
+Bản cài ở trang [Releases](https://github.com/vietx2811/FontAtlas-releases/releases).

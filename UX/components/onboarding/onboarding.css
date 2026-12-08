@@ -5,7 +5,7 @@
   --onb-tint: #FAFAFA; --onb-tint-alpha: 78%;
   --onb-fg: #2A2A2A; --onb-fg2: #3F3F46; --onb-warn: #7C2D12; --onb-link: #0B3C8F;
   --onb-edge: rgba(255, 255, 255, .55);
-  position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); color: var(--onb-fg); overflow: hidden;
+  position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); grid-template-rows: minmax(0, 1fr); color: var(--onb-fg); overflow: hidden;
 }
 :root[data-theme="dark"] .fa-onb, .dark .fa-onb {
   --onb-tint: #0A0A0B; --onb-fg: #FAFAFA; --onb-fg2: #D4D4D8; --onb-warn: #FDBA74; --onb-link: #9CC4FF; --onb-edge: rgba(255, 255, 255, .16);
@@ -15,7 +15,6 @@
 }
 /* Ngoài app native (trình duyệt, test, mock) không có kính phía sau: nền đặc của theme. */
 .fa-onb[data-native="false"] { background: var(--sheet); }
-.fa-onb[data-phase="outro"] { background: var(--sheet); display: flex; }
 .fa-onb-drag { position: absolute; top: 0; left: 0; right: 0; height: 38px; z-index: 3; }
 .fa-onb-left {
   position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto;
@@ -32,7 +31,8 @@
 .fa-onb-dots i[data-on="true"] { background: var(--onb-fg2); }
 .fa-onb-dots i[data-now="true"] { background: var(--accent-ink); }
 @media (prefers-reduced-motion: reduce) { .fa-onb-dots i { transition: none; } }
-.fa-onb-body { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 460px; width: 100%; padding: clamp(16px, 4vh, 40px) 0 clamp(24px, 6vh, 64px); }
+/* Cả cột trái cuộn: thân không bị ép co (canh giữa mà co thì cắt mất đầu). */
+.fa-onb-body { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; max-width: 460px; width: 100%; padding: clamp(16px, 4vh, 40px) 0 clamp(24px, 6vh, 64px); }
 .fa-onb-pane { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* Mảng phải: giấy kẻ ô phủ kín (ô khớp lưới của hình vuông ở giữa), hình vuông minh hoạ co theo mảng. */
@@ -63,8 +63,8 @@
 .fa-onb-list { margin: 0; padding-left: 0; list-style: none; font-size: 14px; line-height: 1.6; color: var(--onb-fg2); }
 .fa-onb-note { font-size: 12px !important; }
 .fa-onb-warn { color: var(--onb-warn) !important; }
-.fa-onb-sources { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; border: 1px solid color-mix(in srgb, var(--onb-fg) 14%, transparent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--card) 70%, transparent); }
-.fa-onb-sources li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; }
+.fa-onb-sources { list-style: none; margin: 0; padding: 0; }
+.fa-onb-sources li { display: flex; gap: 10px; align-items: center; padding: 8px 0; font-size: 13px; }
 .fa-onb-sources li + li { border-top: 1px solid color-mix(in srgb, var(--onb-fg) 12%, transparent); }
 .fa-onb-source-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .fa-onb-source-info strong { font-weight: 500; overflow-wrap: anywhere; }
@@ -78,7 +78,9 @@
 .fa-onb-feedback button { color: var(--onb-link); text-decoration: underline; }
 .fa-onb-sources .kind { color: var(--onb-fg2); font-size: 12px; }
 .fa-onb-sources .empty { color: var(--onb-fg2); }
-.fa-onb-suggest { display: flex; gap: 8px; flex-wrap: wrap; }
+.fa-onb-suggest { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fa-onb-drophint { color: var(--onb-fg2); font-size: 12px; }
+.fa-onb-left[data-drop="true"] { outline: 2px dashed var(--accent); outline-offset: -10px; }
 .fa-onb-suggest button { height: 30px; padding: 0 12px; border-radius: 8px; background: color-mix(in srgb, var(--onb-fg) 9%, transparent); color: var(--onb-fg); font-size: 13px; }
 .fa-onb-preview { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--sheet); }
 .fa-onb-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }

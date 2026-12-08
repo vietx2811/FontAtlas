@@ -1,5 +1,5 @@
 // Thanh nhóm lọc: Category | Properties | Language | More, cộng các bộ lọc người dùng ghim (kéo để đổi thứ tự).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Api } from '../../api';
 import { t, tn } from '../../i18n';
 import { useUiStore, type LibraryFilters } from '../../store/ui';
@@ -9,18 +9,23 @@ import { applyWithUndo, clearAllFilters, useFilterBar } from '../../store/filter
 import { modKey, shortcutText } from '../../platform';
 import { filterChips, type Chip } from '../main/FilterChips';
 import { Tooltip } from '../ui/Tooltip';
+import { Icon, type IconName } from '../sidebar/icons';
 import { GroupPanel, Section } from './GroupPanels';
 import { FilterPopover } from './FilterPopover';
-import { GROUPS, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
+import { GROUPS, catalogHidden, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
+import { FULL_FIT, fitFilters } from './fitFilters';
 import './filterGroups.css';
 import './filterBar.css';
 
 const WIDTH: Record<GroupId, number> = { category: 336, properties: 620, language: 460, more: 640 };
 const LABEL: Record<GroupId, 'fgrp.category' | 'fgrp.properties' | 'fgrp.language' | 'fgrp.more'> = { category: 'fgrp.category', properties: 'fgrp.properties', language: 'fgrp.language', more: 'fgrp.more' };
+const ICON: Record<GroupId, IconName> = { category: 'all', properties: 'sliders', language: 'lang', more: 'more' };
 /** Mục ghim → loại chip nó phủ (để đếm trên nút ghim). */
 const PIN_TYPES: Record<string, string[]> = { tech: ['color', 'style'], slant_deg: ['slant_deg', 'style'], contrast: ['contrast', 'traits'] };
 
 export const ANNOUNCE_MS = 500;
+/** Số đo cố định của thanh (khớp filterGroups.css): nút × và "» n", khe giữa mục, vạch trước bộ lọc ghim. */
+const LABEL_GAP = 5; const CLEAR_ICON_W = 26; const MORE_W = 44; const GAP = 6; const SEP_W = 5;
 
 export function FilterGroups({ api, count }: { api: Api; count: number | null }): React.JSX.Element {
   const filters = useUiStore(s => s.filters);
@@ -28,7 +33,8 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const sources = useSourcesStore(s => s.sources);
   const group = useFilterBar(s => s.group);
   const setGroup = useFilterBar(s => s.setGroup);
-  const pins = useFilterBar(s => s.pins);
+  const allPins = useFilterBar(s => s.pins);
+  const pins = view === 'gf' ? allPins.filter(p => !catalogHidden(p)) : allPins;
   const tags = useTagsStore(s => s.tags);
   const bar = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; moved: boolean; x: number } | null>(null);
@@ -56,7 +62,51 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const reset = (g: GroupId) => drop(chips.filter(c => groupOfChip(c.id) === g).reduce((acc, c) => c.remove(acc), filters), t('fgrp.toastReset', { label: t(LABEL[g]) }));
   const remove = (c: Chip) => drop(c.remove(filters), t('fhist.toast', { label: c.label }));
 
-  const refocus = (id: string) => bar.current?.querySelector<HTMLElement>(`[data-group="${id}"]`)?.focus();
+  // Cùng hàng với tiêu đề và ô tìm: đo sau mỗi lần dựng (nhãn, số đếm đổi bề rộng) và khi khung đổi cỡ.
+  const [fit, setFit] = useState(FULL_FIT);
+  const [menu, setMenu] = useState(false);
+  // `.fa-tools` = ô tìm + thanh lọc canh phải; đo theo khung đó, vì bề rộng của chính thanh co theo nội dung (đo nó thì đã thu là kẹt).
+  const host = () => { const p = bar.current?.parentElement; return p?.classList.contains('fa-tools') ? p : null; };
+  useLayoutEffect(() => { const h = host(); if (h) { if (fit.iconOnly) h.dataset.compact = 'true'; else delete h.dataset.compact; } }, [fit.iconOnly]);
+  const measure = () => {
+    const el = bar.current;
+    if (!el) return;
+    const width = (s: string) => el.querySelector<HTMLElement>(s)?.offsetWidth ?? 0;
+    const frame = host();
+    const search = frame?.querySelector<HTMLElement>('.fa-search') ?? null;
+    const compactNow = !!frame?.dataset.compact;
+    // Nhãn "Tìm" chỉ có chỗ khi ô tìm đang thu; ở dạng icon nó ẩn nhưng vẫn đo được.
+    const label = search && search.dataset.has === 'false' && search.dataset.open !== 'true' ? search.querySelector<HTMLElement>('.fa-search-label')?.offsetWidth ?? 0 : 0;
+    const bonus = label ? label + GAP : 0;
+    const available = frame && frame.clientWidth > 0 ? frame.clientWidth - (search ? search.offsetWidth + (compactNow ? bonus : 0) + GAP : 0) : el.clientWidth;
+    const labelW = (g: GroupId) => { const w = width(`[data-group="${g}"] .fa-fg-label`); return w ? w + LABEL_GAP : 0; };
+    const full = GROUPS.map(g => width(`[data-group="${g}"]`) + (compactNow ? labelW(g) : 0));
+    const clear = el.querySelector<HTMLElement>('.fa-fg-clear');
+    const next = fitFilters({
+      available,
+      groups: full,
+      compact: frame ? GROUPS.map((g, i) => full[i]! - labelW(g)) : undefined,
+      compactBonus: bonus,
+      pins: pins.map(p => width(`[data-group="pin:${p}"]`)),
+      clear: clear ? clear.offsetWidth + (clear.dataset.icon === 'true' ? width('.fa-fg-cleartext') : 0) : 0,
+      clearIcon: CLEAR_ICON_W, more: MORE_W, gap: GAP, sep: SEP_W,
+    });
+    setFit(f => (f.clearIcon === next.clearIcon && f.iconOnly === next.iconOnly && f.hiddenPins === next.hiddenPins && f.merged === next.merged ? f : next));
+  };
+  const latest = useRef(measure); latest.current = measure;
+  useLayoutEffect(() => { latest.current(); });
+  useEffect(() => {
+    const ro = new ResizeObserver(() => latest.current());
+    const frame = host();
+    for (const el of [bar.current, frame, frame?.querySelector('.fa-search')]) if (el) ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const shownPins = pins.length - fit.hiddenPins;
+  const overflow = fit.merged ? [...GROUPS, ...pins.map(p => `pin:${p}`)] : pins.slice(shownPins).map(p => `pin:${p}`);
+  const isOut = (id: string) => overflow.includes(id);
+  useEffect(() => { if (!overflow.length) setMenu(false); }, [overflow.length]);
+
+  const refocus = (id: string) => bar.current?.querySelector<HTMLElement>(`[data-group="${isOut(id) ? 'overflow' : id}"]`)?.focus();
   const close = (focus: boolean) => { const g = useFilterBar.getState().group; if (focus && g) refocus(g); setGroup(null); };
 
   // Kéo bằng con trỏ (HTML5 DnD không chạy ổn trong webview của Tauri).
@@ -65,7 +115,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
     const d = drag.current;
     if (!d || (!d.moved && Math.abs(e.clientX - d.x) < 6)) return;
     d.moved = true;
-    const others = [...(bar.current?.querySelectorAll<HTMLElement>('[data-pin]') ?? [])].filter(el => el.dataset.pin !== d.id);
+    const others = [...(bar.current?.querySelectorAll<HTMLElement>('[data-pin]') ?? [])].filter(el => el.dataset.pin !== d.id && !el.closest('[data-out]'));
     const to = others.filter(el => { const r = el.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; }).length;
     if (useFilterBar.getState().pins.indexOf(d.id) !== to) useFilterBar.getState().movePin(d.id, to);
   };
@@ -74,31 +124,62 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
 
   const button = (id: string, label: string, n: number, extra?: React.ButtonHTMLAttributes<HTMLButtonElement> & { 'data-pin'?: string }) => (
     <button type="button" className="fa-fg-btn" data-group={id} data-set={n > 0} aria-haspopup="dialog" aria-expanded={group === id} {...extra}
-      onClick={() => { if (drag.current?.moved) return; setGroup(group === id ? null : id); }}>
-      <span>{label}</span>
-      {n > 0 && <span className="fa-fg-n">· {n}</span>}
+      onClick={() => { if (drag.current?.moved) return; setMenu(false); setGroup(group === id ? null : id); }}>
+      {id in ICON && <Icon name={ICON[id as GroupId]} size={14} />}
+      <span className="fa-fg-label">{label}</span>
+      {n > 0 && <span className="fa-fg-n">{n}</span>}
       <span className="fa-fg-caret" aria-hidden>▾</span>
     </button>
   );
 
+  const groupCount = (g: string) => (g.startsWith('pin:')
+    ? chips.filter(c => (PIN_TYPES[g.slice(4)] ?? [g.slice(4)]).includes(typeOfChip(c.id))).length
+    : chips.filter(c => groupOfChip(c.id) === g).length);
+  const nameOf = (id: string) => (id.startsWith('pin:') ? typeLabel(id.slice(4)) : t(LABEL[id as GroupId]));
+  const overflowCount = fit.merged ? chips.length : overflow.reduce((a, id) => a + groupCount(id), 0);
   const open = group && (group.startsWith('pin:') ? pins.includes(group.slice(4)) : true) ? group : null;
   return (
-    <div ref={bar} className="fa-fgroups" role="group" aria-label={t('fgrp.bar')} data-testid="filter-groups">
-      {GROUPS.map(g => <span key={g}>{button(g, t(LABEL[g]), chips.filter(c => groupOfChip(c.id) === g).length, { title: g === 'category' ? shortcutText('⌥⌘F') : undefined })}</span>)}
-      {pins.length > 0 && <span className="fa-fg-sep" aria-hidden />}
+    <div ref={bar} className="fa-fgroups" role="group" aria-label={t('fgrp.bar')} data-testid="filter-groups" data-merged={fit.merged || undefined}>
+      {GROUPS.map(g => <span key={g} data-out={isOut(g) || undefined}>{button(g, t(LABEL[g]), groupCount(g), {
+        title: [fit.iconOnly ? t(LABEL[g]) : '', g === 'category' ? shortcutText('⌥⌘F') : ''].filter(Boolean).join(' · ') || undefined,
+        'aria-label': fit.iconOnly ? [t(LABEL[g]), groupCount(g) || ''].join(' ').trim() : undefined,
+      })}</span>)}
+      {!fit.merged && shownPins > 0 && <span className="fa-fg-sep" aria-hidden />}
       {pins.map((p, i) => (
-        <Tooltip key={p} label={t('fgrp.pinHint')} disabled={group === `pin:${p}`}>
-          {button(`pin:${p}`, typeLabel(p), chips.filter(c => (PIN_TYPES[p] ?? [p]).includes(typeOfChip(c.id))).length, {
-            'data-pin': p, onPointerDown: down(p), onPointerMove: move, onPointerUp: up,
-            onKeyDown: e => { if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); useFilterBar.getState().movePin(p, i + (e.key === 'ArrowLeft' ? -1 : 1)); } },
-          })}
-        </Tooltip>
+        <span key={p} data-out={isOut(`pin:${p}`) || undefined}>
+          <Tooltip label={t('fgrp.pinHint')} disabled={group === `pin:${p}`}>
+            {button(`pin:${p}`, typeLabel(p), groupCount(`pin:${p}`), {
+              'data-pin': p, onPointerDown: down(p), onPointerMove: move, onPointerUp: up,
+              onKeyDown: e => { if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); useFilterBar.getState().movePin(p, i + (e.key === 'ArrowLeft' ? -1 : 1)); } },
+            })}
+          </Tooltip>
+        </span>
       ))}
-      {chips.length > 0 && <button type="button" className="fa-fb-clear fa-fg-clear" data-testid="filter-clear-all" title={shortcutText('⌘⌫')} onClick={clearAllFilters}><span aria-hidden>✕ </span>{t('fgroup.clearAll')}</button>}
+      {overflow.length > 0 && (
+        <button type="button" className="fa-fg-btn" data-group="overflow" data-set={overflowCount > 0} aria-haspopup="menu" aria-expanded={menu}
+          aria-label={fit.merged ? undefined : t('fgrp.morePins', { n: overflow.length })} onClick={() => { setGroup(null); setMenu(m => !m); }}>
+          <span>{fit.merged ? t('fgrp.all') : `» ${overflow.length}`}</span>
+          {overflowCount > 0 && <span className="fa-fg-n">{overflowCount}</span>}
+          {fit.merged && <span className="fa-fg-caret" aria-hidden>▾</span>}
+        </button>
+      )}
+      {chips.length > 0 && <button type="button" className="fa-fb-clear fa-fg-clear" data-testid="filter-clear-all" data-icon={fit.clearIcon} aria-label={t('fgroup.clearAll')} title={`${t('fgroup.clearAll')} · ${shortcutText('⌘⌫')}`} onClick={clearAllFilters}><span aria-hidden>✕</span><span className="fa-fg-cleartext">{t('fgroup.clearAll')}</span></button>}
+      {menu && (
+        <FilterPopover key="overflow" bar={bar} anchor='[data-group="overflow"]' inside=".fa-fgroups" testId="overflow-menu" type="overflow" label={t('fgrp.all')} width={220}
+          onClose={focus => { if (focus) bar.current?.querySelector<HTMLElement>('[data-group="overflow"]')?.focus(); setMenu(false); }}>
+          <ul className="fa-fg-overflow">
+            {overflow.map(id => (
+              <li key={id}><button type="button" data-testid={`overflow-${id}`} data-set={groupCount(id) > 0} onClick={() => { setMenu(false); setGroup(id); }}>
+                <span>{nameOf(id)}</span>{groupCount(id) > 0 && <span className="fa-fg-n">{groupCount(id)}</span>}
+              </button></li>
+            ))}
+          </ul>
+        </FilterPopover>
+      )}
       {/* Số kết quả đã hiện cạnh tiêu đề; ở đây chỉ đọc cho trình đọc màn hình sau khi số đứng yên. */}
       <span className="fa-sr-only" role="status" data-testid="fbar-announce">{announced}</span>
       {open && (
-        <FilterPopover key={open} bar={bar} anchor={`[data-group="${open}"]`} inside=".fa-fgroups" testId="group-popover" type={open}
+        <FilterPopover key={open} bar={bar} anchor={`[data-group="${isOut(open) ? 'overflow' : open}"]`} inside=".fa-fgroups" testId="group-popover" type={open}
           label={open.startsWith('pin:') ? typeLabel(open.slice(4)) : t(LABEL[open as GroupId])} width={open.startsWith('pin:') ? 300 : WIDTH[open as GroupId]} onClose={close}>
           {open.startsWith('pin:')
             ? <Section api={api} id={open.slice(4)} />

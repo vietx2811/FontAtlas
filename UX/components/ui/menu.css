@@ -14,7 +14,7 @@
 .fa-mi[aria-disabled="true"] { opacity: .45; cursor: default; }
 .fa-mi[aria-disabled="true"]:focus { background: var(--chrome-hover); }
 .fa-mi[data-danger="true"] { color: var(--warn); }
-.fa-mi-ico { flex: none; width: 14px; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+.fa-mi-ico { flex: none; width: 16px; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
 .fa-mi-lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fa-mi-hint { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .fa-mi-chev { flex: none; color: var(--muted); font-size: 14px; line-height: 1; }

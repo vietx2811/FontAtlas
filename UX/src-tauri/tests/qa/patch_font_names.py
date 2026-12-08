@@ -8,7 +8,7 @@
   PostScript (ID 6)       "Roboto-Regular"    → "RobotoFAQA-Regular"
   VF PS prefix (ID 25) và tên PS của instance (ID ≥ 256 dạng "<PSgốc>-…") được đổi cùng quy tắc.
 
-  python3 patch_font_names.py [--suffix FAQA] <thư mục|file.ttf> …   # sửa tại chỗ; in "<file>\\t<PS cũ>\\t<PS mới>"
+  python3 patch_font_names.py [--suffix FAQA] [--style Bold] <thư mục|file.ttf> …   # sửa tại chỗ; in "<file>\\t<PS cũ>\\t<PS mới>"
 Hai bản đã có cùng PostScript gốc (VF và static của cùng họ) vẫn cùng PostScript sau khi đổi ⇒ các bước QA về xung đột/«Giữ cả hai» còn nguyên nghĩa.
 Không đụng bảng nào khác ngoài `name` và `head.checkSumAdjustment`. KHÔNG dùng cho font ngoài thư mục QA tạm.
 """
@@ -32,7 +32,7 @@ def encode(pid, text):
     return text.encode("utf-16-be" if pid in (0, 3) else "mac_roman", "replace")
 
 
-def patch_name_table(nt, suffix):
+def patch_name_table(nt, suffix, style=None):
     fmt, count, sto = struct.unpack(">HHH", nt[:6])
     recs = []
     for i in range(count):
@@ -60,16 +60,20 @@ def patch_name_table(nt, suffix):
     for r in recs:
         pid, eid, lid, nid, raw = r
         t = decode(pid, raw)
-        if nid in (1, 16, 21):
+        if style and nid in (2, 17):
+            n = style
+        elif nid in (1, 16, 21):
             n = t + " " + suffix
         elif nid in (4, 18):
             fam = by.get((pid, lid, 16)) or by.get((pid, lid, 1)) or ""
             n = fam + " " + suffix + t[len(fam):] if fam and t.startswith(fam) else t + " " + suffix
+            if style and fam:
+                n = fam + " " + suffix + " " + style
         elif nid == 3:
             n = t + ";" + suffix
         elif nid == 6:
             base, sep, rest = t.partition("-")
-            n = base + suffix + sep + rest
+            n = base + suffix + "-" + style if style else base + suffix + sep + rest
             new_ps = n
         elif nid == 25:
             n = t + suffix
@@ -97,7 +101,7 @@ def patch_name_table(nt, suffix):
     return nt2, old_ps, new_ps
 
 
-def patch_file(path, suffix):
+def patch_file(path, suffix, style=None):
     d = open(path, "rb").read()
     tag = d[:4]
     if tag not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
@@ -112,7 +116,7 @@ def patch_file(path, suffix):
         blobs[t] = d[off: off + ln]
     if b"name" not in blobs:
         raise SystemExit("%s: không có bảng name" % path)
-    blobs[b"name"], old_ps, new_ps = patch_name_table(blobs[b"name"], suffix)
+    blobs[b"name"], old_ps, new_ps = patch_name_table(blobs[b"name"], suffix, style)
     # head.checkSumAdjustment tính lại sau khi ghi
     out = bytearray(d[:12 + 16 * n])
     pos = len(out)
@@ -142,9 +146,13 @@ def patch_file(path, suffix):
 
 
 def main(argv):
-    suffix = SUFFIX
-    if argv[:1] == ["--suffix"]:
-        suffix, argv = argv[1], argv[2:]
+    suffix, style = SUFFIX, None
+    while argv[:1] in (["--suffix"], ["--style"]):
+        if argv[0] == "--suffix":
+            suffix = argv[1]
+        else:
+            style = argv[1]
+        argv = argv[2:]
     files = []
     for a in argv:
         if os.path.isdir(a):
@@ -152,7 +160,7 @@ def main(argv):
         else:
             files.append(a)
     for f in files:
-        old, new = patch_file(f, suffix)
+        old, new = patch_file(f, suffix, style)
         print("%s\t%s\t%s" % (os.path.basename(f), old, new))
 
 

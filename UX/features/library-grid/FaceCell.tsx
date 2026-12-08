@@ -223,9 +223,19 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
                   : <NoteMark inline kind="info" testId="cloud-only-note" text={t('cloud.note')} />)}
               <ClashNote faceId={row.faceId} inline />
               <LibMark state={row.libraryState} pinned={active || !!favorite} />
+              {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             </span>
           </div>
-          <div className="fa-fam-style" data-testid="face-style">{fields.includes('style') ? row.subfamily : null}</div>
+          <div className="fa-fam-info">
+            <span className="fa-fam-style" data-testid="face-style">{fields.includes('style') ? row.subfamily : null}</span>
+            <CardTagChips tags={fields.includes('tags') ? chips : []} />
+            <span className="fa-fam-right">
+              {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
+              {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
+              {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
+              <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
+            </span>
+          </div>
         </div>
         <Tooltip label={favorite ? t('cell.unfavTip') : t('cell.favTip')}>
           <button type="button" className="fa-star" aria-label={t('cell.favTip')} aria-pressed={!!favorite}
@@ -246,16 +256,6 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
             url && <img className="fa-preview-img" src={url} width={cw} height={ch} alt=""
               onLoad={() => { setImgShown(url); setState('ready'); }} onError={() => setState('error')} />
           )}
-        </div>
-        <div className="fa-fam-foot">
-          <CardTagChips tags={fields.includes('tags') ? chips : []} />
-          <span className="fa-fam-right">
-            {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
-            {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
-            {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-            {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
-            <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
-          </span>
         </div>
       </div>
     );

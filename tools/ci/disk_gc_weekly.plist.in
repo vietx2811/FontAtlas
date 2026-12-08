@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Mẫu: thay @HOME@ (thư mục nhà) và @ROOT@ (thư mục chứa cargo-target-*). Chủ nhật 03:00. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>vn.fontatlas.disk-gc</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>@HOME@/.fontatlas-ci/bin/disk_gc_weekly.sh</string>
+    <string>--apply</string>
+    <string>@ROOT@</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key><integer>0</integer>
+    <key>Hour</key><integer>3</integer>
+    <key>Minute</key><integer>0</integer>
+  </dict>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>LANG</key><string>en_US.UTF-8</string>
+  </dict>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>@HOME@/.fontatlas-ci/gc/launchd.log</string>
+  <key>StandardErrorPath</key><string>@HOME@/.fontatlas-ci/gc/launchd.log</string>
+</dict>
+</plist>

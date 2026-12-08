@@ -7,7 +7,12 @@ export const SANS_PART = 'Atlas';
 export const WORD = `${SERIF_PART}${SANS_PART}`;
 /** Mọi chữ cái của wordmark: font ngẫu nhiên phải có đủ các glyph này (ở đây là Latin cơ bản; kiểm bằng lọc ngôn ngữ `eng` đủ). */
 export const NEEDED_GLYPHS = [...new Set(WORD)].join('');
-export const SPLASH_MS = 2000;
+export const SPLASH_MS = 1800;
+/** Kết thúc: từng chữ chuyển sang nét viền rồi biến mất, lần lượt trái sang phải. */
+export const EXIT_STAGGER_MS = 45;
+export const EXIT_LETTER_MS = 300;
+export const EXIT_MS = EXIT_STAGGER_MS * 8 + EXIT_LETTER_MS;
+export const FADE_MS = 220;
 export const REDUCED_HOLD_MS = 900;
 export const MAX_USER_FONTS = 14;
 export const MAX_FONT_BYTES = 6 * 1024 * 1024;

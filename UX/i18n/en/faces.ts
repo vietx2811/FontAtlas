@@ -80,7 +80,7 @@ export const EN_FACES: Record<keyof typeof FACES_I18N, string> = {
   'grid.loadFail': 'Couldn’t load the library: {msg}',
   'grid.noMatch': 'No fonts match',
   'grid.searching': 'Searching',
-  'notice.dismiss': 'Dismiss notice',
+  'notice.dismiss': 'Dismiss notice', 'notice.region': 'Notifications',
   'dnd.dropTo': 'Drop to add to “{name}”', 'dnd.here': 'Viewing “{name}”: the fonts are already here',
   'dnd.undo': 'Undo', 'dnd.allThere': 'Already in “{name}”: nothing added',
   'dnd.addedSome': 'Added {what} to “{name}” ({k} already there)', 'dnd.addFail': 'Couldn’t add to “{name}”: {msg}',

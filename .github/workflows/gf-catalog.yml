@@ -2,7 +2,8 @@ name: gf-catalog
 # Giữ danh mục Google Fonts (gf-catalog.json.gz) luôn mới: mỗi ngày dựng lại từ google/fonts và đăng vào release cố định `gf-catalog`
 # (không phải Latest, không phải bản phát hành app). App tải asset này (một lần/ngày, có cache offline).
 # - Chỉ chạy trên nhánh mặc định: chạy tay từ nhánh khác (vd int/**) không đăng gì.
-# - Chỉ GITHUB_TOKEN; quyền `contents: write` chỉ ở job publish. Token chỉ đưa vào các bước dùng `gh`, không nằm trên đĩa khi chạy cargo/gf-catalog.
+# - Đăng sang repo công khai FontAtlas-releases bằng secret GF_RELEASES_TOKEN (fine-grained, Contents: write chỉ trên repo đó); không ghi vào repo này.
+#   Token chỉ đưa vào các bước dùng `gh`, không nằm trên đĩa khi chạy cargo/gf-catalog.
 # - Clone một phần (--filter=blob:none) + checkout thưa: chỉ METADATA.pb, font và giấy phép. Có bản hiện tại thì chỉ tải font của họ đổi (tăng dần).
 # - Kiểm an toàn (tools/gf-catalog/check_catalog.py): JSON hợp lệ, schema, đường dẫn an toàn, số họ không giảm quá 2%; không đổi thì không đăng.
 on:
@@ -24,6 +25,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: '0'
+  GF_REPO: vietx2811/FontAtlas-releases
 
 jobs:
   publish:
@@ -33,8 +35,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
-      contents: write   # chỉ để tạo release `gf-catalog` và ghi asset của nó
+      contents: read
     steps:
+      - name: Kiểm secret
+        env:
+          GH_TOKEN: ${{ secrets.GF_RELEASES_TOKEN }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::thiếu secret GF_RELEASES_TOKEN (token Contents: write trên FontAtlas-releases): không dựng, không đăng"; exit 1; }
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -47,12 +54,12 @@ jobs:
 
       - name: Catalogue hiện tại (asset của release)
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GF_RELEASES_TOKEN }}
           FORCE_FULL: ${{ inputs.force_full }}
         run: |
           mkdir -p work/prev
           if [ "$FORCE_FULL" = true ]; then echo "force_full: bỏ qua catalogue hiện tại"
-          elif gh release download gf-catalog --repo "$GITHUB_REPOSITORY" --pattern gf-catalog.json.gz --dir work/prev; then echo "đã có catalogue hiện tại"
+          elif gh release download gf-catalog --repo "$GF_REPO" --pattern gf-catalog.json.gz --dir work/prev; then echo "đã có catalogue hiện tại"
           else echo "chưa có catalogue hiện tại: dựng đủ"; fi
 
       - name: Clone google/fonts (một phần, không blob)
@@ -101,5 +108,5 @@ jobs:
       - name: Đăng lên release gf-catalog
         if: steps.build.outputs.built == 'true' && steps.check.outputs.publish == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GF_RELEASES_TOKEN }}
         run: bash tools/gf-catalog/publish.sh work/gf-catalog.json.gz

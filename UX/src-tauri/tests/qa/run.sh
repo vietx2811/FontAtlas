@@ -67,6 +67,9 @@ cp "$F/roboto.ttf" "$QA/C/roboto_copy.ttf" # cùng nội dung với A/roboto.ttf
 # Đổi tên (family/full/PostScript, hậu tố « FAQA») của MỌI bản sao fixture trừ G (font hệ thống), chỉ trong thư mục QA tạm: QA không phụ thuộc vào font
 # đã cài/đăng ký trên máy (RightFont, Adobe Fonts…), mà bản gốc trong repo không đổi. VF và static cùng họ vẫn cùng PostScript sau khi đổi.
 python3 "$HERE/patch_font_names.py" "$QA/A" "$QA/B" "$QA/C" "$QA/H" > "$QA/patched_names.tsv" || { echo "đổi tên font fixture thất bại"; exit 1; }
+# I (chỉ trong bước card-layout, thêm rồi gỡ): một họ 3 kiểu để chụp được thẻ có 2 lớp xếp chồng mà không đổi số đếm của các bước khác.
+mkdir -p "$QA/I"
+for st in Regular Medium Bold; do cp "$F/fira_sans_regular.ttf" "$QA/I/stack_$st.ttf"; python3 "$HERE/patch_font_names.py" --suffix FAQAStack --style "$st" "$QA/I/stack_$st.ttf" >> "$QA/patched_names.tsv" || { echo "đổi tên font fixture thất bại"; exit 1; }; done
 # E (chỉ thêm ở bước cuối của QA): 12 bản SỬA 2 byte của font đã có (cùng tên PostScript ĐÃ ĐỔI, khác nội dung) để có xung đột kích hoạt thật,
 # tự QA đăng ký bản gốc trước rồi kiểm hộp thoại «đã có trên máy»: giữ nguyên độ phủ đường xung đột.
 for n in roboto roboto_italic_vf open_sans public_sans_vf playfair_display libre_baskerville fira_sans_regular bebas_neue oswald_vf dancing_script_vf miltonian source_code_pro; do src="$(ls "$QA"/{A,B,C}/$n.ttf 2>/dev/null | head -1 || true)"; [ -n "$src" ] || { echo "thiếu fixture đã đổi tên: $n"; exit 1; }; cp "$src" "$QA/E/$n.ttf"; printf 'QA' >> "$QA/E/$n.ttf"; done
@@ -108,14 +111,4 @@ done
 for t in "$QA"/data/snap-*.tiff; do [ -f "$t" ] && sips -s format png "$t" --out "${t%.tiff}.png" >/dev/null && rm "$t"; done
 echo "ảnh: $QA/data/snap-*.png"
 for th in light dark; do b64="$(q "select value from settings where key like 'ui.qapng.$th.%' order by key" | tr -d '\n')"; [ -n "$b64" ] && printf '%s' "$b64" | base64 -D > "$QA/data/png-$th.png" && echo "ảnh PNG xuất ($th): $QA/data/png-$th.png"; done
-q "select value from settings where key like 'ui.qa.%' order by key" | python3 -c '
-import sys, json
-fail = 0
-seen = set()
-for line in sys.stdin:
-    d = json.loads(line); fail += not d["ok"]
-    print("OK  " if d["ok"] else "FAIL", "%4ss" % d.get("t", "?"), d["step"], "" if d["ok"] else json.dumps(d.get("detail"), ensure_ascii=False)[:600])
-    seen.add(d["step"])
-if "done" not in seen:
-    print("FAIL    ?s done (script không chạy tới bước cuối — QA dừng sớm, app treo hoặc hết 15 phút)"); fail += 1
-sys.exit(1 if fail else 0)'
+q "select value from settings where key like 'ui.qa.%' order by key" | python3 -I "$HERE/report.py"

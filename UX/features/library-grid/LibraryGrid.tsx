@@ -72,8 +72,7 @@ function Row({ index, style, rows, cols, total, paged, applied, api, px, text, m
   const cells = [];
   for (let c = 0; c < cols; c++) {
     const i = base + c;
-    // Ô trống cùng hộp với thẻ (padding + viền) để hàng cuối không kéo giãn thẻ.
-    if (i >= end) { cells.push(<div key={c} className="fa-cell" aria-hidden style={{ visibility: "hidden", height: boxHeight }} />); continue; }
+    if (i >= end) break; // hàng cuối thiếu thẻ: cột đã cố định ở hàng, không cần ô lót
     const row = paged?.rowAt(i);
     // URL dùng chữ/cỡ "đã áp dụng" (cùng thế hệ backend) → ảnh cũ giữ nguyên trong lúc xin thế hệ mới.
     const url = row && applied
@@ -86,7 +85,8 @@ function Row({ index, style, rows, cols, total, paged, applied, api, px, text, m
         fontSize={fontSize} layout={layout} boxHeight={boxHeight} faceTags={faceTags} active={!!row && !!isActive?.(row)} favorite={row ? (isFavorite ? isFavorite(row) : row.isFavorite) : false} onToggleFavorite={onToggleFavorite} activeScope={row ? activeScopeOf?.(row) : undefined} onToggleActive={onToggleActive} />,
     );
   }
-  return <div role="row" style={{ ...style, display: 'flex' }}>{cells}</div>;
+  // Cột cố định theo số cột (như lưới họ). Không dùng flex: thẻ lưới (.fa-fam) và thẻ khác (.fa-cell) khác padding nên flex chia chỗ không đều.
+  return <div role="row" style={{ ...style, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, alignContent: 'start' }}>{cells}</div>;
 }
 
 /**

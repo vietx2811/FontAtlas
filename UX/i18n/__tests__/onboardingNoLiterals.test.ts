@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // Mọi chuỗi hiển thị của onboarding / splash / bảng phím tắt phải qua t(): không còn tiếng Việt cứng trong mã (trừ tên ngôn ngữ "Tiếng Việt").
 const FILES = [
   'components/onboarding/Onboarding.tsx', 'components/onboarding/Illustrations.tsx', 'components/onboarding/blueprint.tsx',
-  'components/onboarding/ScanBlocks.tsx', 'components/onboarding/Outro.tsx', 'components/splash/Splash.tsx',
+  'components/onboarding/ScanBlocks.tsx', 'components/splash/Splash.tsx',
   'components/help/ShortcutsOverlay.tsx', 'components/help/ShortcutsHelp.tsx',
 ];
 const VI = /[ạảãàáâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđĐ]/;

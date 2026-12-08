@@ -32,16 +32,20 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
       <div className="fa-ttl">
         {familyScope && <><Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><Icon name="back" size={14} /><span>{t('main.library')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
         <h1>{familyScope ? familyScope.name : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
-      <SearchField onWarm={() => {
-        // Đệm thẻ bị bỏ khi dữ liệu đổi (kể cả lúc mới mở app): dựng lại trong lúc người dùng còn đang gõ.
-        void api.queryFamilies({ sources: ['library'], limit: 1 }).catch(() => {});
-      }} />
+      {/* Cụm tìm + lọc nằm bên phải, tách khỏi điều hướng bên trái. */}
+      <div className="fa-tools">
+        <SearchField onWarm={() => {
+          // Đệm thẻ bị bỏ khi dữ liệu đổi (kể cả lúc mới mở app): dựng lại trong lúc người dùng còn đang gõ.
+          void api.queryFamilies({ sources: ['library'], limit: 1 }).catch(() => {});
+        }} />
+        <FilterGroups api={api} count={count} />
+      </div>
+      <span className="fa-tools-sep" aria-hidden />
       <ViewOptions />
       <div className="fa-seg" role="group" aria-label={t('main.layoutGroup')}>
         <Tooltip label={t('main.gridTip')}><button type="button" className="fa-iconbtn" aria-pressed={layout === 'grid'} aria-label={t('main.grid')} onClick={() => setLayout('grid')}><Icon name="grid" size={16} /></button></Tooltip>
         <Tooltip label={t('main.listTip')}><button type="button" className="fa-iconbtn" aria-pressed={layout === 'list'} aria-label={t('main.list')} onClick={() => setLayout('list')}><Icon name="list" size={16} /></button></Tooltip>
       </div>
-      <FilterGroups api={api} count={count} />
       {(familyScope || showSelection) && <div className="fa-family-row">
         {familyScope && <FamilyInfo api={api} family={familyScope.name} />}
         {showSelection && <SelectionBar rows={selectedRows} />}

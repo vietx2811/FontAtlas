@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Splash } from '../Splash';
 import { isSplashOpen, readSplashEnabled, writeSplashEnabled } from '../splashState';
 import { createMockApi } from '../../../api/mock';
-import { SPLASH_MS } from '../splashModel';
+import { EXIT_MS, SPLASH_MS } from '../splashModel';
 
 function motion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: reduced && q.includes('prefers-reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -43,13 +43,27 @@ describe('Splash', () => {
     for (const c of chars()) expect(parseFloat(c.style.fontSize)).toBeGreaterThan(0.5);
   });
 
-  it('ends by itself after ~2 s and calls onDone once, after a short fade', async () => {
+  it('ends by itself: letters turn to outline and vanish one after another, then onDone once', async () => {
     const onDone = vi.fn();
-    render(<Splash onDone={onDone} />);
+    const { container } = render(<Splash onDone={onDone} />);
     await advance(SPLASH_MS - 50);
+    expect(screen.getByTestId('splash').getAttribute('data-leaving')).toBe('false');
+    await advance(100);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
+    expect(chars().map(c => c.style.getPropertyValue('--i'))).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8']);
+    expect(container.querySelector('.fa-splash-guide')).toBeNull(); // không còn vạch xanh chạy
+    await advance(EXIT_MS - 200);
     expect(onDone).not.toHaveBeenCalled();
-    await advance(400);
-    expect(screen.getByTestId('splash').getAttribute('data-leaving')).toBe('true');
+    await advance(600);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('skipping does not wait for the outline sequence: short fade only, also in the middle of it', async () => {
+    const onDone = vi.fn(); render(<Splash onDone={onDone} />);
+    await advance(SPLASH_MS + 100);
+    fireEvent.pointerDown(document.body);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('fade');
+    await advance(240);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
@@ -80,7 +94,9 @@ describe('Splash', () => {
     const onDone = vi.fn(); render(<Splash onDone={onDone} />);
     expect(screen.getByTestId('splash').getAttribute('data-final')).toBe('true');
     expect(fams()).toEqual(['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter']);
-    await advance(1300);
+    await advance(950);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('fade'); // giảm chuyển động: chỉ mờ đi
+    await advance(350);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
