@@ -7,7 +7,7 @@ const CIRCLE = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r
 
 const REST: Record<string, Record<string, Omit<Code, 'term'>>> = {
   a_storey: {
-    single: { label: 'single', d: 'M16 8V21M16 14.500C16 10 7 10 7 15s9 5.500 9 0' },
+    single: { label: 'single', d: 'M17 9V20M17 14.500a5.500 5.500 0 1 0-11 0a5.500 5.500 0 1 0 11 0' },
     double: { label: 'double', d: 'M8 6c2-3 9-3 9 2v13M17 12.500c-4 0-10 0-10 4.500s7 5 10 1' },
   },
   g_storey: {
