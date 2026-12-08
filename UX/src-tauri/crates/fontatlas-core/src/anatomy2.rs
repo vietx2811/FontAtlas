@@ -33,6 +33,7 @@ pub const NOT_APPLICABLE: &str = "not_applicable";
 
 /// Đặc trưng đã qua gold (SPEC mục 10): CHỈ những cái này được làm facet, lọc, đưa ra MCP. Mã lớp ổn định, không dịch.
 pub const SHIPPED: &[(&str, &[&str])] = &[
+    ("a_storey", &["single", "double"]),
     ("apex_a", &["pointed", "flat", "round"]),
     ("apex_m", &["pointed", "flat", "round"]),
     ("apex_v", &["pointed", "flat", "round"]),
@@ -41,6 +42,7 @@ pub const SHIPPED: &[(&str, &[&str])] = &[
     ("dot_shape", &["round", "square", "other"]),
     ("figures_default", &["lining", "oldstyle"]),
     ("four_top", &["open", "closed"]),
+    ("g_storey", &["single", "double"]),
     ("m_legs", &["vertical", "splayed"]),
     ("one_flag", &["flag", "flag_foot", "bare"]),
     ("seven_bar", &["yes", "no"]),
@@ -49,6 +51,12 @@ pub const SHIPPED: &[(&str, &[&str])] = &[
 
 /// Kết quả tập kín (held-out, 200 family, SHA 69026723, SPEC mục 10): (đặc trưng, mã, số đúng, số mẫu) theo nhãn gold.
 pub const HELDOUT: &[(&str, &str, u32, u32)] = &[
+    // số tầng a/g (SHA ad13dd44, 2026-12-08): CHỈ nhóm chọn ngẫu nhiên 81 họ của tập kín, không tính nhóm làm giàu theo
+    // dự đoán máy (docs/team/eval/anatomy-storeys.md)
+    ("a_storey", "single", 4, 6),
+    ("a_storey", "double", 68, 69),
+    ("g_storey", "single", 27, 29),
+    ("g_storey", "double", 45, 46),
     // apex (SHA d557c642, tập kín 147–150 họ, 2026-12-06; nhãn mắt, bỏ unclear/not_applicable)
     ("apex_a", "flat", 91, 107),
     ("apex_a", "round", 16, 36),
@@ -614,7 +622,7 @@ mod tests {
         assert_eq!(
             beta,
             [
-                "apex_a/flat", "apex_a/pointed", "apex_a/round", "apex_m/pointed", "apex_m/round", "apex_v/flat", "apex_v/pointed", "apex_v/round", "apex_w/flat",
+                "a_storey/single", "apex_a/flat", "apex_a/pointed", "apex_a/round", "apex_m/pointed", "apex_m/round", "apex_v/flat", "apex_v/pointed", "apex_v/round", "apex_w/flat",
                 "apex_w/pointed", "apex_w/round", "dot_shape/other", "figures_default/oldstyle", "m_legs/splayed", "one_flag/bare", "one_flag/flag_foot",
                 "seven_bar/yes", "zero_style/dotted"
             ]

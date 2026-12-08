@@ -142,6 +142,7 @@ fn measures_schema() -> Value {
 
 /// Đặc trưng giải phẫu đã qua gold (nguồn: `anatomy2::SHIPPED`); nhãn/chú giải tiếng Anh để AI diễn đạt lại cho người dùng.
 const ANATOMY_TEXT: &[(&str, &str, &str)] = &[
+    ("a_storey", "Storeys of the a", "Whether the lowercase a is single-storey (one bowl) or double-storey (bowl with a hook above)."),
     ("apex_a", "Apex of the A", "Top of the capital A: pointed, flat (truncated) or round."),
     ("apex_m", "Apex of the M", "Outer top corners of the capital M where the stems meet the diagonals: pointed, flat or round."),
     ("apex_v", "Apex of the V", "Bottom vertex of the capital V: pointed, flat or round."),
@@ -150,6 +151,7 @@ const ANATOMY_TEXT: &[(&str, &str, &str)] = &[
     ("dot_shape", "Dot shape", "Shape of the dots on i and j: round, square or other."),
     ("figures_default", "Default figures", "Whether the default numerals are lining (cap height) or oldstyle (varying heights)."),
     ("four_top", "Top of the 4", "Whether the diagonal and vertical strokes of the 4 meet at a closed point or leave the top open."),
+    ("g_storey", "Storeys of the g", "Whether the lowercase g is single-storey (one bowl and a tail) or double-storey (a bowl linked to a second loop below)."),
     ("m_legs", "Legs of the m", "Whether the stems of the lowercase m are vertical or splayed outwards."),
     ("one_flag", "Flag of the 1", "Shape of the figure 1: flag only, flag with a foot serif, or a bare stem."),
     ("seven_bar", "Bar on the 7", "Whether the 7 has a crossbar through its stem."),

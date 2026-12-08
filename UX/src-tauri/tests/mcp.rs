@@ -1180,7 +1180,7 @@ fn presence_reports_client_and_tool_to_the_running_app_without_arguments() {
     wait(&|s| s.clients.iter().all(|c| !c.open));
 }
 
-/// Anatomy (8 đặc trưng đã ship): lọc `search_fonts`, facet chỉ khi được hỏi, mã lạ bị từ chối, và `find_similar` có `mode`.
+/// Anatomy (các đặc trưng đã ship): lọc `search_fonts`, facet chỉ khi được hỏi, mã lạ bị từ chối, và `find_similar` có `mode`.
 #[test]
 fn anatomy_filters_facet_and_similar_modes() {
     use fontatlas_core::anatomy2::{TRAITS_VERSION, TraitValue};
@@ -1200,7 +1200,7 @@ fn anatomy_filters_facet_and_similar_modes() {
     drop(s);
     let mut m = Mcp::start(&lib.data, &lib.root);
 
-    // facet: không có thì không trả; có thì đủ 8 đặc trưng, nhãn tiếng Anh, cờ beta ở "dotted" (ít mẫu)
+    // facet: không có thì không trả; có thì đủ mọi đặc trưng đã ship, nhãn tiếng Anh, cờ beta ở "dotted" (ít mẫu)
     assert!(m.ok("list_facets", json!({})).get("anatomy").is_none());
     let f = m.ok("list_facets", json!({ "facet": "anatomy" }));
     let traits = f["anatomy"].as_array().unwrap();

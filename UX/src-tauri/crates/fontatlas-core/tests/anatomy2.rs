@@ -175,5 +175,12 @@ fn a_and_g_storeys_are_read_from_real_lowercase_only() {
         assert_eq!(of("bebas_neue.ttf", Class::Sans, id), (None, Some("not_applicable")), "{id}");
         assert_eq!(of("dancing_script_vf.ttf", Class::Script, id), (None, Some("not_applicable")), "{id}");
     }
-    assert!(!SHIPPED.iter().any(|(id, _)| id.ends_with("_storey")), "chưa qua gold thì chưa lên lọc");
+    // qua tập kín (2026-12-08): được làm facet/lọc/MCP; a một tầng còn Beta (nhóm ngẫu nhiên chỉ 6 mẫu)
+    for id in ["a_storey", "g_storey"] {
+        let codes = SHIPPED.iter().find(|(t, _)| *t == id).expect(id).1;
+        assert_eq!(codes, ["single", "double"], "{id}");
+        for c in codes {
+            assert_eq!(fontatlas_core::anatomy2::is_beta(id, c), (id, *c) == ("a_storey", "single"), "{id}/{c}");
+        }
+    }
 }
