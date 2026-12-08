@@ -12,7 +12,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [ $# -gt 0 ] || { echo "cách dùng: bash tools/dev/cargo_dev.sh <lệnh cargo> [tham số]" >&2; exit 2; }
 TARGET="${FONTATLAS_DEV_TARGET:-}"
 if [ -z "$TARGET" ] && [ -f "$HOME/.fontatlas-ci/env" ]; then TARGET="$(. "$HOME/.fontatlas-ci/env" >/dev/null 2>&1; printf %s "${FONTATLAS_DEV_TARGET:-}")"; fi
-[ -n "$TARGET" ] || { echo "chưa khai báo FONTATLAS_DEV_TARGET (biến môi trường hoặc ~/.fontatlas-ci/env)" >&2; exit 2; }
+[ -n "$TARGET" ] || { echo "chưa khai báo FONTATLAS_DEV_TARGET, script không đoán đường dẫn. Dùng: FONTATLAS_DEV_TARGET=<cargo-target-dev của team> bash tools/dev/cargo_dev.sh $* (hoặc đặt trong ~/.fontatlas-ci/env)" >&2; exit 2; }
 mkdir -p "$TARGET" || exit 2
 
 if [ "${FONTATLAS_DEV_LOCKED:-}" != "$TARGET" ]; then
