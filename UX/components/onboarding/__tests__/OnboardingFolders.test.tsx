@@ -37,6 +37,21 @@ describe('Onboarding: thư mục theo dõi', () => {
     expect(await tipOf(short)).toContain('/Users/qa/Work/Clients/2026/Fonts');
   });
 
+  it('thả lại thư mục đã theo dõi (kể cả có "/" cuối): ghi chú nhẹ tại chỗ, không thêm lần hai, không báo lỗi', async () => {
+    const api = await folders();
+    await act(async () => { drop.onPaths!(['/Users/qa/Work/Fonts']); });
+    await settle();
+    expect(screen.queryByTestId('onb-watched')).toBeNull();
+    const add = vi.spyOn(api, 'addSource');
+    await act(async () => { drop.onPaths!(['/Users/qa/Work/Fonts/']); });
+    await settle();
+    expect(add).not.toHaveBeenCalled();
+    const note = screen.getByTestId('onb-watched');
+    expect(note.getAttribute('role')).toBe('status');
+    expect(note.textContent).toBe('Đã theo dõi: ~/Work/Fonts');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('thả ở bước khác thì không thêm gì', async () => {
     const api = createMockApi({ firstRun: true });
     const add = vi.spyOn(api, 'addSource');

@@ -62,6 +62,7 @@ export const ONBOARDING_I18N = {
   'onb.o2.failed': 'Không chuyển được: {msg}',
   'onb.o2.import': 'Chuyển dữ liệu',
   'onb.src.dup': 'Thư mục này đã có trong thư viện.',
+  'onb.src.watched': 'Đã theo dõi: {path}',
   'onb.src.contains': 'Thư mục này chứa nguồn đã có: {path}. Giữ nguyên nguồn cũ.',
   'onb.src.nested': 'Thư mục này đã nằm trong nguồn có sẵn. Giữ nguyên nguồn cũ.',
   'onb.src.busy': 'Nguồn đang quét. Hãy đợi quét xong rồi thử lại.',

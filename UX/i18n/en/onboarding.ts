@@ -53,6 +53,7 @@ export const EN_ONBOARDING: Record<keyof typeof ONBOARDING_I18N, string> = {
   'onb.o2.failed': 'Could not move it: {msg}',
   'onb.o2.import': 'Move data',
   'onb.src.dup': 'This folder is already in the library.',
+  'onb.src.watched': 'Already watched: {path}',
   'onb.src.contains': 'This folder contains an existing source: {path}. The existing source is kept.',
   'onb.src.nested': 'This folder is already inside an existing source. The existing source is kept.',
   'onb.src.busy': 'This source is being scanned. Wait for the scan to finish, then try again.',

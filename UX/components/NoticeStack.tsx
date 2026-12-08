@@ -27,10 +27,13 @@ export function NoticeStack({ store = useNoticeStore }: { store?: NoticeStore })
   const toasterId = useId();
   // Chỗ đứng của một thông báo: cùng `key` = cùng một việc ⇒ giữ nguyên toast, chỉ đổi nội dung.
   const shown = useRef(new Map<string, { sid: string; notice: Notice }>());
-  useEffect(() => {
+  const latest = useRef(notices); latest.current = notices;
+  const frame = useRef<number | null>(null);
+  const sync = () => {
     const live = new Set<string>();
-    for (const n of notices) {
-      const slot = n.key ? `key:${n.key}` : `id:${n.id}`;
+    for (const n of latest.current) {
+      // Cùng việc (`key`) hoặc cùng nội dung = cùng một chỗ đứng.
+      const slot = n.key ? `key:${n.key}` : `${n.kind}:${n.text}`;
       live.add(slot);
       const cur = shown.current.get(slot);
       if (cur?.notice === n) continue;
@@ -45,7 +48,14 @@ export function NoticeStack({ store = useNoticeStore }: { store?: NoticeStore })
       });
     }
     for (const [slot, { sid }] of shown.current) if (!live.has(slot)) { shown.current.delete(slot); toast.dismiss(sid); }
-  }, [notices, dismiss, toasterId]);
+  };
+  const syncRef = useRef(sync); syncRef.current = sync;
+  // Chỉ đưa sang Sonner ở nhịp vẽ: Sonner gỡ toast bằng requestAnimationFrame, nên khi cửa sổ bị ẩn (không có khung hình)
+  // mà vẫn dựng thì toast đã đóng sẽ dồn lại. Không có khung hình = không dựng gì; có lại = dựng đúng những gì store còn giữ.
+  useEffect(() => {
+    if (frame.current === null) frame.current = requestAnimationFrame(() => { frame.current = null; syncRef.current(); });
+  }, [notices]);
+  useEffect(() => () => { if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; } }, []);
   useEffect(() => { const m = shown.current; return () => { const ids = [...m.values()].map(v => v.sid); m.clear(); ids.forEach(id => toast.dismiss(id)); }; }, []);
   return (
     <Toaster id={toasterId} className="fa-notices" position="top-right" visibleToasts={MAX_VISIBLE} gap={8}

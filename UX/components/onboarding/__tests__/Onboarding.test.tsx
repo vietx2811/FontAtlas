@@ -263,7 +263,8 @@ describe('Onboarding', () => {
     await click(/Thêm thư mục/);
     expect(screen.queryByRole('alert')).toBeNull();
     await click(/Thêm thư mục/);
-    expect(screen.getByRole('alert').textContent).toContain('đã có trong thư viện');
+    expect(screen.getByTestId('onb-watched').textContent).toContain('Đã theo dõi'); // thư mục đã có: ghi chú nhẹ, không phải lỗi
+    expect(screen.getByRole('alert').textContent).not.toContain('đã có trong thư viện');
     expect(screen.getByRole('alert').textContent).toContain('chứa nguồn đã có');
     expect((await api.listSources()).map(s => s.id)).toEqual(expect.arrayContaining(old));
     expect(screen.getByText('~/New')).toBeTruthy();

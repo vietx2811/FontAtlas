@@ -50,6 +50,30 @@ describe('NoticeStack', () => {
     expect(css).toMatch(/\.fa-toast \.fa-note \{[^}]*flex: none;[^}]*width: 16px;[^}]*height: 16px/);
   });
 
+  it('khung hình ngừng chạy (cửa sổ ẩn) rồi chạy lại: không dồn toast, chỉ dựng những cái còn trong store', () => {
+    const store = createNoticeStore();
+    render(<NoticeStack store={store} />);
+    act(() => { store.getState().push({ kind: 'error', text: 'trước khi ẩn' }); });
+    tick();
+    const queue = new Map<number, FrameRequestCallback>(); let id = 0;
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => { queue.set(++id, cb); return id; });
+    const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(i => { queue.delete(i); });
+    for (let i = 0; i < 34; i++) {
+      let n = 0;
+      act(() => { n = store.getState().push({ kind: 'info', text: `ẩn ${i}` }); });
+      tick();
+      act(() => { store.getState().dismiss(n); });
+      tick();
+    }
+    act(() => { store.getState().push({ kind: 'info', text: 'còn lại' }); });
+    tick();
+    expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(1); // chỉ cái đã dựng từ trước
+    raf.mockRestore(); caf.mockRestore();
+    for (let round = 0; round < 4 && queue.size; round++) { const run = [...queue.values()]; queue.clear(); act(() => { run.forEach(cb => cb(0)); }); tick(); }
+    expect(toasts().map(e => e.querySelector('.fa-toast-text')!.textContent).sort()).toEqual(['còn lại', 'trước khi ẩn']);
+    expect(document.querySelectorAll('[data-sonner-toast]').length).toBeLessThanOrEqual(2);
+  });
+
   it('thông báo cùng key thay cái cũ; dismissKey gỡ cả nhóm', () => {
     const store = createNoticeStore();
     store.getState().push({ kind: 'info', text: 'a', key: 'k' });

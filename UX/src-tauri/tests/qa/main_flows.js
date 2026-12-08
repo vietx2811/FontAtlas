@@ -20,6 +20,8 @@
     return id;
   };
   window.cancelAnimationFrame = id => { clearTimeout(rafTimers.get(id)); rafTimers.delete(id); rawCancel(id); };
+  // Số khung hình thật trong 300ms (đo bằng rAF gốc) + trạng thái hiển thị: kèm vào các bước liên quan tới toast.
+  const frames = () => new Promise(res => { let n = 0, on = true; const f = () => { n++; if (on) rawRaf(f); }; rawRaf(f); setTimeout(() => { on = false; res({ rafIn300ms: n, visibility: document.visibilityState, rafFallbacks }); }, 300); });
   const fontsReady = () => wait(() => document.fonts.status === 'loaded', 8000); // font đã nạp xong trước khi chụp (điều kiện thật)
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
   // Ngôn ngữ giao diện cố định cho cả lượt QA (mặc định vi; QA_LANG=en cho lượt chụp ảnh tiếng Anh). Không phụ thuộc ngôn ngữ của máy.
@@ -147,14 +149,14 @@
         const names = [...document.querySelectorAll('.fa-onb-sources > li:not(.empty)')].map(li => li.textContent.replace(/\s+/g, ' ').slice(0, 80));
         await log('onb-sources-list', names.length === r0 + 3, names);
         await snap('onb-folders-3');
-        { // Đường dẫn rút gọn ở giữa, danh sách không đóng khung, cả cột trái cuộn; thả đường dẫn không tồn tại đi đúng đường thêm và hiện lỗi.
+        { // Đường dẫn rút gọn ở giữa, danh sách không đóng khung, cả cột trái cuộn; thả thư mục đã theo dõi: ghi chú tại chỗ, không thêm lần hai.
           const list = document.querySelector('.fa-onb-sources'); const cs = getComputedStyle(list); const left = getComputedStyle(document.querySelector('.fa-onb-left'));
           const paths = [...list.querySelectorAll('.path')].map(e => e.textContent);
           await log('onb-folders-unframed', paths.some(x => x.includes('/…/')) && cs.borderTopWidth === '0px' && cs.maxHeight === 'none' && /auto|scroll/.test(left.overflowY), { paths, border: cs.borderTopWidth, max: cs.maxHeight, left: left.overflowY });
-          const feedback = () => document.querySelector('.fa-onb-feedback, .fa-onb [role=alert]')?.textContent ?? '';
-          await inv('plugin:event|emit', { event: 'tauri://drag-drop', payload: { paths: ['__QA_DIR__/khong-co-thu-muc'], position: { x: 200, y: 200 } } });
-          const dropped = !!(await wait(() => /khong-co-thu-muc/.test(feedback()), 8000));
-          await log('onb-drop-folder', dropped && rows() === r0 + 3, { feedback: feedback().slice(0, 160), rows: rows() });
+          const note = () => document.querySelector('[data-testid=onb-watched]')?.textContent ?? '';
+          await inv('plugin:event|emit', { event: 'tauri://drag-drop', payload: { paths: ['__QA_DIR__/B'], position: { x: 200, y: 200 } } });
+          const dropped = !!(await wait(() => /Đã theo dõi/.test(note()), 8000));
+          await log('onb-drop-folder', dropped && /\/B$/.test(note()) && rows() === r0 + 3, { note: note().slice(0, 160), alert: document.querySelector('.fa-onb [role=alert]')?.textContent ?? null, rows: rows() });
         }
         foldersDone = true;
         const go = await wait(() => btn('Tiếp tục'));
@@ -1227,7 +1229,7 @@
         await fontsReady();
         document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
         await wait(() => !document.querySelector('.fa-toast'), 5000);
-        await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth });
+        await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth, desk: !!desk, candsReady: !!candsReady, filled: !!filledNow(), toasts: [...document.querySelectorAll('.fa-toast')].map(x => x.textContent.slice(0, 60)), frames: await frames() });
         await studioShots(role);
       }
       // Bản nháp Smart Suggest thật: lý do dưới từng ô.
@@ -1927,7 +1929,7 @@
       const rOff = await aiReq({ action: 'activate', app: 'QA AI', files: FILES, scope: 'session' });
       await sleep(600);
       await snap('ai-act-switch-off');
-      await log('ai-act-switch-off-refuses', sw()?.getAttribute('aria-checked') === 'false' && s1.aiMcpActivate === false && rOff.ok === false && rOff.code === 'ai_activate_disabled' && (await activeHashes()).size === 0 && (await logTotal()) === totalBefore && !toastOf(/QA AI vừa bật/), { aria: sw()?.getAttribute('aria-checked'), setting: s1.aiMcpActivate, code: rOff.code, active: (await activeHashes()).size });
+      await log('ai-act-switch-off-refuses', sw()?.getAttribute('aria-checked') === 'false' && s1.aiMcpActivate === false && rOff.ok === false && rOff.code === 'ai_activate_disabled' && (await activeHashes()).size === 0 && (await logTotal()) === totalBefore && !toastOf(/QA AI vừa bật/), { aria: sw()?.getAttribute('aria-checked'), setting: s1.aiMcpActivate, code: rOff.code, active: (await activeHashes()).size, logBefore: totalBefore, logAfter: await logTotal(), toast: toastOf(/QA AI vừa bật/)?.textContent.slice(0, 80) ?? null, frames: await frames() });
       sw()?.click();
       let s2 = s1; for (let i = 0; i < 40 && s2.aiMcpActivate === false; i++) { await sleep(250); s2 = await inv('get_settings', {}); }
       const rOn = await aiReq({ action: 'activate', app: 'QA AI', files: one, scope: 'session' });
@@ -2056,7 +2058,17 @@
       await snap('toast-job-updated');
       await log('toast-job-updates-in-place', items().length === 3 && items().includes(job) && job.textContent.includes('2/3'), { count: items().length, text: job.textContent });
       clear();
-      await log('toast-all-removed', !!(await wait(() => document.querySelectorAll('[data-sonner-toast]').length === 0, 8000)), { left: document.querySelectorAll('[data-sonner-toast]').length, visibility: document.visibilityState, rafFallbacks });
+      await log('toast-all-removed', !!(await wait(() => document.querySelectorAll('[data-sonner-toast]').length === 0, 8000)), { left: document.querySelectorAll('[data-sonner-toast]').length, frames: await frames() });
+      // Giả lập cửa sổ không vẽ khung hình (rAF xếp hàng, không chạy), đẩy và đóng 20 thông báo, rồi cho khung hình chạy lại.
+      const live = window.requestAnimationFrame; const held = [];
+      window.requestAnimationFrame = cb => held.push(cb);
+      for (let i = 0; i < 20; i++) { const id = ns().push({ kind: 'info', ttlMs: 120000, text: 'QA ẩn ' + i }); await sleep(40); ns().dismiss(id); await sleep(40); }
+      ns().push({ kind: 'info', ttlMs: 120000, text: 'QA còn lại' }); await sleep(300);
+      const whileHidden = document.querySelectorAll('[data-sonner-toast]').length;
+      window.requestAnimationFrame = live; held.splice(0).forEach(cb => live(cb));
+      await wait(() => items().length === 1, 8000); await settle(600);
+      await log('toast-no-pileup-after-frames-stop', whileHidden === 0 && document.querySelectorAll('[data-sonner-toast]').length === 1 && items()[0]?.textContent.includes('QA còn lại'), { whileHidden, after: document.querySelectorAll('[data-sonner-toast]').length });
+      clear();
     } catch (e) { await log('khối-lỗi: toast', false, String(e && e.stack || e).slice(0, 400)); }
 
     await log('done', true, '');

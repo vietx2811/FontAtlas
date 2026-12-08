@@ -190,6 +190,7 @@ function sourceError(error: unknown, path?: string): string {
 function O3({ api, reload, next, pickFolders, setWorking, setDropping }: Ctx) {
   const [sources, setSources] = useState<SourceDto[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
+  const [watched, setWatched] = useState<string[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -226,7 +227,7 @@ function O3({ api, reload, next, pickFolders, setWorking, setDropping }: Ctx) {
   }, [api, load, refresh]);
   const run = async (job: () => Promise<void>) => {
     if (lock.current) return;
-    lock.current = true; setBusy(true); setWorking(true); setMessages([]);
+    lock.current = true; setBusy(true); setWorking(true); setMessages([]); setWatched([]);
     try { await job(); }
     catch (e) { if (alive.current) setMessages([sourceError(e)].filter(Boolean)); }
     finally { lock.current = false; if (alive.current) { setBusy(false); setWorking(false); } }
@@ -234,7 +235,12 @@ function O3({ api, reload, next, pickFolders, setWorking, setDropping }: Ctx) {
   const add = (paths?: string[]) => run(async () => {
     const chosen = paths ?? await pickFolders();
     const errors: string[] = [];
-    for (const path of chosen) {
+    // Thư mục đã theo dõi: không thêm lần hai, chỉ ghi chú tại chỗ (không phải lỗi).
+    const bare = (p: string) => p.replace(/\/+$/, '');
+    const have = new Set(sources.flatMap(s => (s.path ? [bare(s.path)] : [])));
+    const again = chosen.filter(p => have.has(bare(p)));
+    if (alive.current) setWatched(again.map(bare));
+    for (const path of chosen.filter(p => !have.has(bare(p)))) {
       try { await api.addSource(path); }
       catch (e) { const msg = sourceError(e, path); if (msg) errors.push(`${path}: ${msg}`); }
     }
@@ -268,6 +274,7 @@ function O3({ api, reload, next, pickFolders, setWorking, setDropping }: Ctx) {
         })}
         {sources.length === 0 && <li className="empty">{loading ? t('onb.o3.loadingList') : loadError ? t('onb.o3.listFail') : t('onb.o3.empty')}</li>}
       </ul>
+      {watched.length > 0 && <p className="fa-onb-note" role="status" data-testid="onb-watched">{t('onb.src.watched', { path: watched.map(shortPath).join(', ') })}</p>}
       {loadError && <div className="fa-onb-feedback" role="alert">{t('onb.o3.loadFail', { msg: loadError })} <button type="button" disabled={busy || loading} onClick={() => void load()}>{t('onb.retry')}</button></div>}
       {messages.length > 0 && <ul className="fa-onb-feedback" role="alert">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {busy && <p role="status">{t('onb.o3.updating')}</p>}
