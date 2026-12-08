@@ -1,7 +1,10 @@
 //! Backend thật của tự cập nhật: `tauri-plugin-updater` (feed `latest.json`, gói `.app.tar.gz` ký minisign).
-//! Plugin kiểm chữ ký khi tải. Ở đây thêm hai chốt mà plugin không có:
-//! 1. chỉ thay một bundle `.app` thật, ghi được, cùng ổ với thư mục tạm (plugin sẽ thay cả thư mục chứa binary nếu không phải bundle);
-//! 2. gói tải về phải đúng app và đúng phiên bản feed đã báo (chữ ký không ràng buộc số phiên bản).
+//! Plugin lo kiểm feed, tải và kiểm chữ ký. Bước THAY APP làm ở đây, không dùng `Update::install` của plugin: nó xoá bản cũ ngay cả khi
+//! đổi chỗ lỗi, và khi bị từ chối quyền thì xin mật khẩu quản trị rồi `rm -rf`. Các chốt:
+//! 1. chỉ thay một bundle `.app` thật, ghi được;
+//! 2. gói phải đúng app và đúng phiên bản feed đã báo (chữ ký cập nhật không ràng buộc số phiên bản);
+//! 3. bản giải nén phải qua `codesign --verify` (bản ký ad-hoc hỏng niêm phong thì macOS không chạy);
+//! 4. đổi chỗ nguyên tử, bản cũ giữ cạnh app cho tới khi bản mới mở được.
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -44,10 +47,9 @@ fn location(reason: &str, path: &Path) -> CmdError {
     CmdError::new("update_location", format!("không thay được app ở {}", path.display())).with_detail(json!({ "reason": reason }))
 }
 
-/// Bundle sẽ bị thay, suy từ đường dẫn file chạy; lỗi `update_location` nếu thay không an toàn.
-/// `detail.reason`: `not_bundle` | `translocated` | `read_only` | `other_volume`.
-pub fn install_target(exe: &Path, tmp: &Path) -> Result<PathBuf, CmdError> {
-    use std::os::unix::fs::MetadataExt;
+/// Bundle sẽ bị thay, suy từ đường dẫn file chạy; lỗi `update_location` nếu thay không được.
+/// `detail.reason`: `not_bundle` | `translocated` | `read_only`.
+pub fn install_target(exe: &Path) -> Result<PathBuf, CmdError> {
     let named = |p: &Path, n: &str| p.file_name().is_some_and(|f| f == n);
     let app = exe
         .parent()
@@ -62,16 +64,107 @@ pub fn install_target(exe: &Path, tmp: &Path) -> Result<PathBuf, CmdError> {
         return Err(location("translocated", app));
     }
     let parent = app.parent().ok_or_else(|| location("not_bundle", app))?;
-    // ghi thử cạnh bundle: không ghi được thì plugin sẽ xin mật khẩu quản trị rồi `rm -rf`, không dùng đường đó
-    let probe = parent.join(format!(".fontatlas-update-probe-{}", std::process::id()));
+    // ghi thử cạnh bundle (nơi đặt bản mới), và chính bundle phải ghi được thì mới dời được
+    let probe = parent.join(format!(".fontatlas-probe-{}", std::process::id()));
     if std::fs::create_dir(&probe).is_err() {
         return Err(location("read_only", app));
     }
     let _ = std::fs::remove_dir(&probe);
-    // plugin ĐỔI TÊN bundle sang thư mục tạm: khác ổ là lỗi
-    match (std::fs::metadata(app), std::fs::metadata(tmp)) {
-        (Ok(a), Ok(t)) if a.dev() == t.dev() => Ok(app.to_path_buf()),
-        _ => Err(location("other_volume", app)),
+    let c_app = c_path(app).ok_or_else(|| location("read_only", app))?;
+    // SAFETY: chuỗi C hợp lệ, sống hết lời gọi
+    if unsafe { libc::access(c_app.as_ptr(), libc::W_OK) } != 0 {
+        return Err(location("read_only", app));
+    }
+    Ok(app.to_path_buf())
+}
+
+fn c_path(p: &Path) -> Option<std::ffi::CString> {
+    use std::os::unix::ffi::OsStrExt;
+    std::ffi::CString::new(p.as_os_str().as_bytes()).ok()
+}
+
+/// Tiền tố thư mục tạm đặt cạnh app; chỉ thư mục mang tiền tố này VÀ chứa `old.app` mới bị dọn.
+const STAGE_PREFIX: &str = ".fontatlas-update-";
+const OLD_APP: &str = "old.app";
+
+/// Đổi chỗ nguyên tử hai thư mục (APFS). `false`: ổ không hỗ trợ hoặc bị từ chối.
+#[cfg(target_os = "macos")]
+fn swap(a: &Path, b: &Path) -> bool {
+    let (Some(a), Some(b)) = (c_path(a), c_path(b)) else { return false };
+    // SAFETY: hai chuỗi C hợp lệ, sống hết lời gọi
+    unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) == 0 }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn swap(_: &Path, _: &Path) -> bool {
+    false
+}
+
+fn install_failed(app: &Path, e: &std::io::Error) -> CmdError {
+    if e.kind() == std::io::ErrorKind::PermissionDenied {
+        location("read_only", app)
+    } else {
+        CmdError::new("update_install", e.to_string())
+    }
+}
+
+/// Giải nén vào `stage`, kiểm niêm phong, rồi đưa vào chỗ của `app`. Mọi lỗi đều giữ nguyên app đang cài.
+fn stage_and_swap(bytes: &[u8], app: &Path, stage: &Path) -> Result<(), CmdError> {
+    let fail = |e: std::io::Error| install_failed(app, &e);
+    let new = stage.join("new");
+    std::fs::create_dir_all(&new).map_err(fail)?;
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(Cursor::new(bytes)));
+    for entry in archive.entries().map_err(fail)? {
+        // `unpack_in` từ chối đường dẫn thoát ra ngoài thư mục đích
+        if !entry.map_err(fail)?.unpack_in(&new).map_err(fail)? {
+            return Err(mismatch("gói có đường dẫn không an toàn"));
+        }
+    }
+    let staged = std::fs::read_dir(&new)
+        .map_err(fail)?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|e| e == "app"))
+        .ok_or_else(|| mismatch("gói không có .app"))?;
+    let seal = std::process::Command::new("/usr/bin/codesign").args(["--verify", "--deep", "--strict"]).arg(&staged).output().map_err(fail)?;
+    if !seal.status.success() {
+        return Err(mismatch(format!("chữ ký của bản mới không hợp lệ: {}", String::from_utf8_lossy(&seal.stderr).trim())));
+    }
+    let old = stage.join(OLD_APP);
+    if swap(&staged, app) {
+        // `staged` giờ là bản CŨ; không dời được cũng không sao (chỉ là không tự dọn)
+        let _ = std::fs::rename(&staged, &old);
+        return Ok(());
+    }
+    // ổ không có đổi chỗ nguyên tử: hai lần đổi tên, lỗi lần hai thì trả bản cũ về
+    std::fs::rename(app, &old).map_err(fail)?;
+    if let Err(e) = std::fs::rename(&staged, app) {
+        let _ = std::fs::rename(&old, app);
+        return Err(fail(e));
+    }
+    Ok(())
+}
+
+fn replace_app(bytes: &[u8], app: &Path) -> Result<(), CmdError> {
+    let parent = app.parent().ok_or_else(|| location("not_bundle", app))?;
+    let stage = parent.join(format!("{STAGE_PREFIX}{}-{}", std::process::id(), crate::services::dup_resolve::now_ms()));
+    std::fs::create_dir(&stage).map_err(|e| install_failed(app, &e))?;
+    let done = stage_and_swap(bytes, app, &stage);
+    // còn `old.app` khi lỗi nghĩa là chưa trả về được: TUYỆT ĐỐI không xoá
+    if done.is_err() && !stage.join(OLD_APP).exists() {
+        let _ = std::fs::remove_dir_all(&stage);
+    }
+    done
+}
+
+/// Xoá các bản cũ còn giữ cạnh `app` (gọi khi bản đang chạy đã mở được).
+fn remove_previous(app: &Path) {
+    let Some(parent) = app.parent() else { return };
+    let Ok(rd) = std::fs::read_dir(parent) else { return };
+    for e in rd.flatten() {
+        if e.file_name().to_string_lossy().starts_with(STAGE_PREFIX) && e.path().join(OLD_APP).is_dir() {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
     }
 }
 
@@ -134,12 +227,24 @@ impl<R: Runtime> TauriBackend<R> {
     }
 }
 
+impl<R: Runtime> TauriBackend<R> {
+    fn exe(&self) -> Result<PathBuf, CmdError> {
+        match &self.exe {
+            Some(p) => Ok(p.clone()),
+            None => std::env::current_exe().map_err(|e| CmdError::app_io("update_check", &e)),
+        }
+    }
+}
+
 impl<R: Runtime> UpdateBackend for TauriBackend<R> {
+    fn cleanup(&self) {
+        if let Ok(app) = self.exe().and_then(|e| install_target(&e)) {
+            remove_previous(&app);
+        }
+    }
+
     fn check(&self) -> Result<Option<Arc<dyn UpdateCandidate>>, CmdError> {
-        let exe = match &self.exe {
-            Some(p) => p.clone(),
-            None => std::env::current_exe().map_err(|e| CmdError::app_io("update_check", &e))?,
-        };
+        let exe = self.exe()?;
         let mut b = self
             .app
             .updater_builder()
@@ -174,7 +279,7 @@ impl UpdateCandidate for Candidate {
         self.update.date.map(|d| d.to_string())
     }
     fn download(&self, progress: &mut dyn FnMut(u64, Option<u64>)) -> Result<Vec<u8>, CmdError> {
-        install_target(&self.exe, &std::env::temp_dir())?; // biết trước là không cài được thì đừng tải
+        install_target(&self.exe)?; // biết trước là không cài được thì đừng tải
         let mut done = 0u64;
         let bytes = tauri::async_runtime::block_on(self.update.download(
             |chunk, total| {
@@ -188,8 +293,8 @@ impl UpdateCandidate for Candidate {
         Ok(bytes)
     }
     fn install(&self, bytes: &[u8]) -> Result<(), CmdError> {
-        install_target(&self.exe, &std::env::temp_dir())?;
-        self.update.install(bytes).map_err(map)
+        let app = install_target(&self.exe)?;
+        replace_app(bytes, &app)
     }
 }
 

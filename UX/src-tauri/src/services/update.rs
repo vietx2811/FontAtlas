@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::time::{Duration, Instant};
 
+use crate::dto::tasks::{TaskKind, TaskState};
 use crate::dto::update::UpdateStatusDto;
 use crate::error::CmdError;
 use crate::services::{backup, dup_resolve::now_ms};
@@ -17,6 +18,8 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
 pub trait UpdateBackend: Send + Sync {
     fn check(&self) -> Result<Option<Arc<dyn UpdateCandidate>>, CmdError>;
+    /// Dọn bản cũ còn giữ sau lần cập nhật trước.
+    fn cleanup(&self) {}
 }
 
 pub trait UpdateCandidate: Send + Sync {
@@ -252,6 +255,15 @@ pub fn download(state: &AppState) -> Result<UpdateStatusDto, CmdError> {
     Ok(u.emit())
 }
 
+/// Việc nền đang dời/ghi tệp của người dùng: mở lại app lúc này sẽ cắt ngang. Quét, tải, sao chép vào Thư viện tự làm tiếp được.
+fn moving_files(state: &AppState) -> bool {
+    state.tasks.list().tasks.iter().any(|t| {
+        t.state != TaskState::Queued
+            && (matches!(t.kind, TaskKind::LibraryMove | TaskKind::ResolveDuplicates | TaskKind::Export | TaskKind::Other)
+                || t.title_key == "task.gfMove")
+    })
+}
+
 /// Sao lưu dữ liệu, thay app, mở lại. Sao lưu lỗi thì KHÔNG thay app.
 pub fn install(state: &AppState) -> Result<(), CmdError> {
     let u = &state.update;
@@ -264,6 +276,13 @@ pub fn install(state: &AppState) -> Result<(), CmdError> {
         let (Phase::Ready, Some(c), Some(b)) = (i.phase, i.candidate.clone(), i.bytes.clone()) else {
             return Err(nothing_to_do("chưa tải xong bản mới"));
         };
+        if moving_files(state) {
+            let e = CmdError::new("update_busy", "đang chuyển tệp, chờ xong rồi cài");
+            i.error = Some(e.clone());
+            drop(i);
+            u.emit();
+            return Err(e);
+        }
         i.phase = Phase::Installing;
         i.error = None;
         (c, b)
@@ -290,12 +309,12 @@ pub fn install(state: &AppState) -> Result<(), CmdError> {
 
 /// Lúc mở app: kiểm nền nếu bật cài đặt. Lỗi chỉ ghi vào trạng thái.
 pub fn on_boot(state: &Arc<AppState>) {
-    if state.update.backend().is_none() || !check_on_launch(state) {
-        return;
-    }
+    let Some(backend) = state.update.backend() else { return };
+    let wanted = check_on_launch(state);
     let st = state.clone();
     let _ = std::thread::Builder::new().name("fontatlas-update".into()).spawn(move || {
-        if let Err(e) = check(&st, true) {
+        backend.cleanup(); // tới được đây nghĩa là bản đang chạy mở được
+        if wanted && let Err(e) = check(&st, true) {
             log::warn!("kiểm bản cập nhật lỗi: {}", e.code);
         }
     });

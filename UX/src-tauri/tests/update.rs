@@ -5,7 +5,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use app_lib::dto::tasks::{TaskKind, TaskOutcome, TaskState};
 use app_lib::error::CmdError;
+use app_lib::services::tasks::TaskSpec;
 use app_lib::services::activation::NoActivation;
 use app_lib::services::update::{self, UpdateBackend, UpdateCandidate};
 use app_lib::services::{backup, boot, settings};
@@ -242,4 +244,51 @@ fn launch_check_follows_the_setting_which_is_on_by_default() {
     }
     let s = update::status(&st);
     assert_eq!((s.phase.as_str(), s.automatic), ("available", true));
+}
+
+/// Mở lại app giữa lúc đang chuyển tệp sẽ cắt ngang việc đó.
+#[test]
+fn install_waits_while_files_are_being_moved() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let (fake, _) = wire(&st, available());
+    update::check(&st, false).unwrap();
+    update::download(&st).unwrap();
+    for (kind, title) in [
+        (TaskKind::LibraryMove, "task.libMove"),
+        (TaskKind::ResolveDuplicates, "task.resolveDuplicates"),
+        (TaskKind::Export, "task.organize"),
+        (TaskKind::Other, "task.import"),
+        (TaskKind::OnlineDownload, "task.gfMove"),
+    ] {
+        let id = st.tasks.begin(None, TaskSpec::new(kind, title), TaskState::Running);
+        assert_eq!(update::install(&st).unwrap_err().code, "update_busy", "{title}");
+        st.tasks.finish(&id, TaskOutcome::Done, None);
+    }
+    assert_eq!(fake.log.installs.load(Ordering::SeqCst), 0);
+    assert!(backup::status(&st).unwrap().backups.is_empty());
+    assert_eq!(update::status(&st).phase, "ready");
+    // việc đọc (quét) không cản
+    st.tasks.begin(None, TaskSpec::new(TaskKind::Scan, "task.scan"), TaskState::Running);
+    update::install(&st).unwrap();
+}
+
+#[test]
+fn repeated_failed_installs_do_not_push_out_other_backups() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let manual = backup::now(&st).unwrap();
+    let safety = backup::restore(&st, &manual.id, &[]).unwrap().safety_id.unwrap();
+    app_lib::services::organized::pack_restore_cancel(&st);
+    wire(&st, Script { install_error: Some("update_install"), ..available() });
+    update::check(&st, false).unwrap();
+    update::download(&st).unwrap();
+    for _ in 0..(backup::KEEP + 3) {
+        std::thread::sleep(Duration::from_millis(5)); // id gói = ms
+        assert_eq!(update::install(&st).unwrap_err().code, "update_install");
+    }
+    let list = backup::status(&st).unwrap().backups;
+    assert!(list.iter().any(|b| b.id == safety), "bản an toàn trước khôi phục còn nguyên");
+    assert!(list.iter().all(|b| b.kind == "manual" || b.kind == "auto"), "giao diện chỉ biết hai loại");
+    assert_eq!(list.len(), backup::KEEP + 2, "manual + safety + KEEP bản trước cập nhật");
 }

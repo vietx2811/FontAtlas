@@ -47,6 +47,7 @@ export const EN_ERR: Record<keyof typeof ERR_I18N, string> = {
   'err.update_signature': 'The update has an invalid signature, so it was not installed. Your app is unchanged.',
   'err.update_mismatch': 'The update does not match the announced version or app, so it was not installed. Your app is unchanged.',
   'err.update_location': 'The app cannot be replaced where it is. Copy Font Atlas to the Applications folder, reopen it and update, or install from the DMG.',
+  'err.update_busy': 'Font Atlas is moving files. Install the update when it has finished.',
   'err.update_backup': 'Your data could not be backed up, so the update was not installed. Check disk space and try again.',
   'err.update_install': 'The update could not be installed. If the app will not open, install it from the DMG; your library is kept.',
   'err.generic': 'Something went wrong ({code}).',

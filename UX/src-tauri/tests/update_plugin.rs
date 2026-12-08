@@ -14,29 +14,54 @@ const ID: &str = "com.vietx.fontatlas.test";
 
 fn info_plist(version: &str, identifier: &str) -> String {
     format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleShortVersionString</key><string>{version}</string><key>CFBundleIdentifier</key><string>{identifier}</string></dict></plist>\n"
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleExecutable</key><string>app</string><key>CFBundleShortVersionString</key><string>{version}</string><key>CFBundleIdentifier</key><string>{identifier}</string></dict></plist>\n"
     )
 }
 
-/// Bundle giả `<root>/Font Atlas.app`; trả đường dẫn "file chạy".
+/// Bundle thử `<root>/Font Atlas.app`: Mach-O thật, ký ad-hoc như bản phát hành. Trả đường dẫn file chạy.
+fn bundle_of(root: &Path, version: &str, identifier: &str) -> PathBuf {
+    let app = root.join("Font Atlas.app");
+    let contents = app.join("Contents");
+    std::fs::create_dir_all(contents.join("MacOS")).unwrap();
+    std::fs::create_dir_all(contents.join("Resources")).unwrap();
+    std::fs::copy("/usr/bin/true", contents.join("MacOS/app")).unwrap();
+    std::fs::write(contents.join("Resources/version.txt"), version).unwrap();
+    std::fs::write(contents.join("Info.plist"), info_plist(version, identifier)).unwrap();
+    let ok = std::process::Command::new("/usr/bin/codesign").args(["--force", "--sign", "-"]).arg(&app).output().unwrap();
+    assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+    contents.join("MacOS/app")
+}
+
 fn bundle(root: &Path, version: &str) -> PathBuf {
-    let macos = root.join("Font Atlas.app/Contents/MacOS");
-    std::fs::create_dir_all(&macos).unwrap();
-    std::fs::write(macos.join("app"), version).unwrap();
-    std::fs::write(macos.parent().unwrap().join("Info.plist"), info_plist(version, ID)).unwrap();
-    macos.join("app")
+    bundle_of(root, version, ID)
+}
+
+fn tar_gz(app: &Path) -> Vec<u8> {
+    let mut t = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+    t.append_dir_all("Font Atlas.app", app).unwrap();
+    t.into_inner().unwrap().finish().unwrap()
 }
 
 fn archive(version: &str, identifier: &str) -> Vec<u8> {
-    let mut t = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
-    for (path, body) in [("Font Atlas.app/Contents/Info.plist", info_plist(version, identifier)), ("Font Atlas.app/Contents/MacOS/app", version.to_string())] {
-        let mut h = tar::Header::new_gnu();
-        h.set_size(body.len() as u64);
-        h.set_mode(0o755);
-        h.set_cksum();
-        t.append_data(&mut h, path, body.as_bytes()).unwrap();
-    }
-    t.into_inner().unwrap().finish().unwrap()
+    let d = tempfile::tempdir().unwrap();
+    bundle_of(d.path(), version, identifier);
+    tar_gz(&d.path().join("Font Atlas.app"))
+}
+
+/// Gói bị sửa SAU khi ký ad-hoc: macOS sẽ không chạy được bản này.
+fn broken_seal_archive(version: &str) -> Vec<u8> {
+    let d = tempfile::tempdir().unwrap();
+    bundle(d.path(), version);
+    let app = d.path().join("Font Atlas.app");
+    std::fs::write(app.join("Contents/Resources/version.txt"), "sua sau khi ky").unwrap();
+    tar_gz(&app)
+}
+
+/// Tên mọi thứ cạnh bundle.
+fn siblings(root: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(root).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    v.sort();
+    v
 }
 
 struct Keys {
@@ -88,7 +113,7 @@ fn backend(a: &tauri::App<tauri::test::MockRuntime>, url: String, pubkey: String
 }
 
 fn installed_version(exe: &Path) -> String {
-    std::fs::read_to_string(exe).unwrap()
+    std::fs::read_to_string(exe.parent().unwrap().parent().unwrap().join("Resources/version.txt")).unwrap()
 }
 
 #[test]
@@ -107,6 +132,42 @@ fn a_signed_newer_bundle_is_downloaded_and_replaces_the_installed_one() {
     assert_eq!(installed_version(&exe), "0.9.0", "tải xong chưa được đổi gì");
     found.install(&bytes).unwrap();
     assert_eq!(installed_version(&exe), "0.9.1");
+    // bản cũ được giữ (ẩn, cạnh app) cho tới khi bản mới mở được
+    let kept = siblings(d.path());
+    assert_eq!(kept.len(), 2, "{kept:?}");
+    assert!(kept[0].starts_with(".fontatlas-update-"), "{kept:?}");
+}
+
+#[test]
+fn the_previous_copy_is_removed_once_the_new_version_has_started() {
+    let d = tempfile::tempdir().unwrap();
+    let exe = bundle(d.path(), "0.9.0");
+    let k = keys();
+    let tar = archive("0.9.1", ID);
+    let url = serve("0.9.1", sign(&k, &tar), tar);
+    let a = app();
+    let b = backend(&a, url, k.public.clone(), exe.clone());
+    let found = b.check().unwrap().unwrap();
+    let bytes = found.download(&mut |_, _| {}).unwrap();
+    found.install(&bytes).unwrap();
+    std::fs::create_dir(d.path().join(".fontatlas-update-khac")).unwrap(); // không có bản cũ bên trong: không đụng
+    b.cleanup();
+    assert_eq!(siblings(d.path()), [".fontatlas-update-khac", "Font Atlas.app"]);
+}
+
+#[test]
+fn a_bundle_macos_would_refuse_to_run_never_replaces_the_installed_one() {
+    let d = tempfile::tempdir().unwrap();
+    let exe = bundle(d.path(), "0.9.0");
+    let k = keys();
+    let tar = broken_seal_archive("0.9.1");
+    let url = serve("0.9.1", sign(&k, &tar), tar);
+    let a = app();
+    let found = backend(&a, url, k.public.clone(), exe.clone()).check().unwrap().unwrap();
+    let bytes = found.download(&mut |_, _| {}).unwrap();
+    assert_eq!(found.install(&bytes).unwrap_err().code, "update_mismatch");
+    assert_eq!(installed_version(&exe), "0.9.0");
+    assert_eq!(siblings(d.path()), ["Font Atlas.app"], "không để rác lại");
 }
 
 #[test]
@@ -172,11 +233,10 @@ fn network_and_feed_failures_have_their_own_codes() {
 #[test]
 fn only_a_replaceable_app_bundle_is_accepted_as_target() {
     let d = tempfile::tempdir().unwrap();
-    let tmp = std::env::temp_dir();
     let exe = bundle(d.path(), "0.9.0");
-    assert_eq!(update_tauri::install_target(&exe, &tmp).unwrap(), d.path().join("Font Atlas.app"));
+    assert_eq!(update_tauri::install_target(&exe).unwrap(), d.path().join("Font Atlas.app"));
     let reason = |exe: &Path| {
-        let e = update_tauri::install_target(exe, &tmp).unwrap_err();
+        let e = update_tauri::install_target(exe).unwrap_err();
         assert_eq!(e.code, "update_location");
         e.detail.unwrap()["reason"].as_str().unwrap().to_string()
     };
@@ -190,6 +250,13 @@ fn only_a_replaceable_app_bundle_is_accepted_as_target() {
     let locked = d.path().join("locked");
     let exe = bundle(&locked, "0.9.0");
     let mode = |m: u32| std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(m)).unwrap();
+    mode(0o555);
+    let r = reason(&exe);
+    mode(0o755);
+    assert_eq!(r, "read_only");
+    // chính bundle không ghi được (vd. cài bằng tài khoản khác) dù thư mục cha ghi được
+    let app_dir = locked.join("Font Atlas.app");
+    let mode = |m: u32| std::fs::set_permissions(&app_dir, std::os::unix::fs::PermissionsExt::from_mode(m)).unwrap();
     mode(0o555);
     let r = reason(&exe);
     mode(0o755);

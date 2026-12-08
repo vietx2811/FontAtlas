@@ -46,6 +46,7 @@ export const ERR_I18N = {
   'err.update_signature': 'Gói cập nhật không đúng chữ ký nên không được cài. App hiện tại không đổi.',
   'err.update_mismatch': 'Gói cập nhật không khớp phiên bản hoặc app đã báo nên không được cài. App hiện tại không đổi.',
   'err.update_location': 'Không thay được app ở vị trí hiện tại. Hãy chép Font Atlas vào thư mục Applications, mở lại rồi cập nhật, hoặc cài bằng DMG.',
+  'err.update_busy': 'Font Atlas đang chuyển tệp. Chờ xong rồi cài bản cập nhật.',
   'err.update_backup': 'Không sao lưu được dữ liệu nên chưa cài bản mới. Kiểm tra dung lượng đĩa rồi thử lại.',
   'err.update_install': 'Không cài được bản mới. Nếu app không mở lại được, hãy cài bằng DMG; dữ liệu thư viện được giữ nguyên.',
   'err.generic': 'Đã xảy ra lỗi ({code}).',
