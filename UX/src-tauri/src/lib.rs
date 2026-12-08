@@ -85,6 +85,15 @@ mod qa_snapshot {
         }
         let Some(dir) = std::env::var_os("FONTATLAS_DATA_DIR") else { return };
         let dir = std::path::PathBuf::from(dir);
+        // QA kích hoạt lại cửa sổ trước khi thử lại một bước hỏng do mất focus/bị che (main_flows.js, focusStep).
+        let h_front = app.clone();
+        app.listen("qa-activate", move |_| {
+            if let Some(w) = h_front.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        });
         let h = app.clone();
         app.listen("qa-snap", move |ev| {
             let name: String = serde_json::from_str(ev.payload()).unwrap_or_else(|_| "snap".into());

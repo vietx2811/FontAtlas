@@ -100,7 +100,10 @@ PID=$!
 # Cầu nối cho bước QA "AI bật/tắt font": client thử gửi lệnh tới mcp.sock của app QA (dữ liệu tạm), xem ai_watch.py. Dừng khi app thoát.
 python3 -I "$HERE/ai_watch.py" "$QA/data" "$QA" "$PID" "$APP" > "$QA/ai_watch.log" 2>&1 &
 WATCH=$!
-trap 'kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; kill "$WATCH" 2>/dev/null || true; sweep_qa_fonts; release_lock' EXIT   # chỉ PID của chính mình
+# Ghi app đang ở trước mỗi 2 giây (chỉ tên app): báo cáo dùng để giải thích bước ENV.
+( while kill -0 "$PID" 2>/dev/null; do printf '%s\t%s\n' "$(date +%s)" "$(lsappinfo info "$(lsappinfo front)" 2>/dev/null | head -1 | cut -d'"' -f2)"; sleep 2; done ) > "$QA/front.log" 2>/dev/null &
+FRONTW=$!
+trap 'kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; kill "$WATCH" 2>/dev/null || true; kill "$FRONTW" 2>/dev/null || true; sweep_qa_fonts; release_lock' EXIT   # chỉ PID của chính mình
 q() { sqlite3 "file:$QA/data/user.db?mode=ro" "$1" 2>/dev/null || true; }
 # Tối đa 15 phút (máy bận chạy chậm hơn); kiểm mỗi 2 giây để dừng ngay khi script báo xong.
 for _ in $(seq 1 450); do
@@ -111,4 +114,4 @@ done
 for t in "$QA"/data/snap-*.tiff; do [ -f "$t" ] && sips -s format png "$t" --out "${t%.tiff}.png" >/dev/null && rm "$t"; done
 echo "ảnh: $QA/data/snap-*.png"
 for th in light dark; do b64="$(q "select value from settings where key like 'ui.qapng.$th.%' order by key" | tr -d '\n')"; [ -n "$b64" ] && printf '%s' "$b64" | base64 -D > "$QA/data/png-$th.png" && echo "ảnh PNG xuất ($th): $QA/data/png-$th.png"; done
-q "select value from settings where key like 'ui.qa.%' order by key" | python3 -I "$HERE/report.py"
+q "select value from settings where key like 'ui.qa.%' order by key" | FONTATLAS_QA_FRONT_LOG="$QA/front.log" python3 -I "$HERE/report.py"
