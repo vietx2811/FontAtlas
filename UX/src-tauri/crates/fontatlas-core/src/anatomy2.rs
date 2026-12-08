@@ -91,10 +91,51 @@ pub const HELDOUT: &[(&str, &str, u32, u32)] = &[
     ("zero_style", "dotted", 14, 15),
 ];
 
-/// Giá trị còn ở mức beta: recall từng lớp < 90% hoặc dưới 20 mẫu trên tập kín (độ tin cậy chưa đủ để giữ nguyên lời hứa).
+/// Cùng lượt chạy, CHỈ các họ chọn ngẫu nhiên (đợt 1: 98 họ kín; apex: 24 họ kín): HELDOUT có lẫn họ lấy theo dự đoán
+/// máy nên recall lớp hiếm bị đẹp lên. a/g không có ở đây vì HELDOUT của chúng đã là số ngẫu nhiên.
+/// docs/team/eval/anatomy-random-recount.md
+pub const HELDOUT_RANDOM: &[(&str, &str, u32, u32)] = &[
+    ("apex_a", "flat", 14, 17),
+    ("apex_a", "round", 2, 4),
+    ("apex_a", "pointed", 0, 1),
+    ("apex_m", "flat", 18, 18),
+    ("apex_m", "round", 2, 3),
+    ("apex_m", "pointed", 0, 1),
+    ("apex_v", "flat", 15, 16),
+    ("apex_v", "round", 2, 3),
+    ("apex_v", "pointed", 0, 2),
+    ("apex_w", "flat", 14, 16),
+    ("apex_w", "round", 2, 4),
+    ("apex_w", "pointed", 0, 0),
+    ("cap_i_bars", "yes", 61, 66),
+    ("cap_i_bars", "no", 30, 31),
+    ("dot_shape", "round", 71, 75),
+    ("dot_shape", "square", 16, 17),
+    ("dot_shape", "other", 0, 0),
+    ("figures_default", "lining", 83, 91),
+    ("figures_default", "oldstyle", 3, 6),
+    ("four_top", "open", 15, 17),
+    ("four_top", "closed", 76, 80),
+    ("m_legs", "vertical", 66, 69),
+    ("m_legs", "splayed", 3, 4),
+    ("one_flag", "flag", 26, 26),
+    ("one_flag", "flag_foot", 63, 69),
+    ("one_flag", "bare", 1, 2),
+    ("seven_bar", "yes", 0, 0),
+    ("seven_bar", "no", 93, 98),
+    ("zero_style", "plain", 91, 96),
+    ("zero_style", "slashed", 1, 2),
+    ("zero_style", "dotted", 0, 0),
+];
+
+/// Giá trị còn ở mức beta khi MỘT trong hai điều đúng (độ tin cậy chưa đủ để giữ nguyên lời hứa):
+/// cả tập kín (`HELDOUT`): recall lớp < 90% hoặc dưới 20 mẫu; nhóm ngẫu nhiên (`HELDOUT_RANDOM`): recall < 80% hoặc dưới 20 mẫu.
 /// `not_applicable` và mã ngoài bảng: không beta (không phải lớp đo hình dạng).
 pub fn is_beta(trait_id: &str, code: &str) -> bool {
-    HELDOUT.iter().find(|(t, c, _, _)| *t == trait_id && *c == code).is_some_and(|&(_, _, ok, n)| ok * 10 < n * 9 || n < 20)
+    let fails = |table: &[(&str, &str, u32, u32)], pct: u32| {
+        table.iter().find(|(t, c, _, _)| *t == trait_id && *c == code).is_some_and(|&(_, _, ok, n)| ok * 100 < n * pct || n < 20)
+    };
+    fails(HELDOUT, 90) || fails(HELDOUT_RANDOM, 80)
 }
 
 pub fn measure_traits(font: &FontRef) -> Vec<TraitValue> {
@@ -585,7 +626,7 @@ fn classify_figures(b: &[(f64, f64)]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify_apex, is_beta, ApexFeatures, HELDOUT, NOT_APPLICABLE, SHIPPED};
+    use super::{classify_apex, is_beta, ApexFeatures, HELDOUT, HELDOUT_RANDOM, NOT_APPLICABLE, SHIPPED};
     fn feat(widths: [f64; 4], flat_extent: f64, depth_half: Option<f64>) -> ApexFeatures {
         let mut w = vec![0.0; 9];
         w[..4].copy_from_slice(&widths);
@@ -622,14 +663,18 @@ mod tests {
         assert_eq!(
             beta,
             [
-                "a_storey/single", "apex_a/flat", "apex_a/pointed", "apex_a/round", "apex_m/pointed", "apex_m/round", "apex_v/flat", "apex_v/pointed", "apex_v/round", "apex_w/flat",
-                "apex_w/pointed", "apex_w/round", "dot_shape/other", "figures_default/oldstyle", "m_legs/splayed", "one_flag/bare", "one_flag/flag_foot",
-                "seven_bar/yes", "zero_style/dotted"
+                "a_storey/single", "apex_a/flat", "apex_a/pointed", "apex_a/round", "apex_m/flat", "apex_m/pointed", "apex_m/round", "apex_v/flat", "apex_v/pointed", "apex_v/round", "apex_w/flat",
+                "apex_w/pointed", "apex_w/round", "dot_shape/other", "dot_shape/square", "figures_default/oldstyle", "four_top/open", "m_legs/splayed", "one_flag/bare", "one_flag/flag_foot",
+                "seven_bar/yes", "zero_style/dotted", "zero_style/slashed"
             ]
         );
         assert!(!is_beta("zero_style", NOT_APPLICABLE) && !is_beta("nope", "x"));
-        // apex_m=flat là giá trị apex duy nhất không beta (110/116, 95%)
-        assert!(!is_beta("apex_m", "flat") && is_beta("apex_a", "flat"));
+        // apex_m=flat đạt trên cả tập (110/116) nhưng nhóm ngẫu nhiên chỉ 18 mẫu → beta
+        assert!(is_beta("apex_m", "flat"));
+        // mọi giá trị đã ship của đợt 1 + apex phải có số nhóm ngẫu nhiên; a/g đã dùng số ngẫu nhiên ngay trong HELDOUT
+        for (t, c, _, _) in HELDOUT.iter().filter(|(t, ..)| !t.ends_with("_storey")) {
+            assert!(HELDOUT_RANDOM.iter().any(|(a, b, _, _)| a == t && b == c), "thiếu số ngẫu nhiên cho {t}/{c}");
+        }
     }
 
     // ngưỡng chỉnh trên 100 họ dev của gold anatomy2 (2026-12-05)

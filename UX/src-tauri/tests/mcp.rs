@@ -1210,13 +1210,15 @@ fn anatomy_filters_facet_and_similar_modes() {
     let count = |code: &str| zero["values"].as_array().unwrap().iter().find(|v| v["code"] == code).unwrap()["count"].as_u64().unwrap();
     assert_eq!((count("slashed"), count("dotted")), (1, 1), "{zero}");
     assert!(zero["values"].as_array().unwrap().iter().find(|v| v["code"] == "dotted").unwrap()["beta"].as_bool().unwrap());
+    assert!(!zero["values"].as_array().unwrap().iter().find(|v| v["code"] == "plain").unwrap()["beta"].as_bool().unwrap(), "{zero}");
     assert!(!f.to_string().contains("vi_mark_collision"), "đặc trưng nội bộ không lộ ra");
 
     // get_font / get_fonts: chỉ đặc trưng đã đo, có code + beta; font chưa đo thì không có khoá anatomy
     let slashed = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
     let detail = m.ok("get_font", json!({ "ref": slashed }));
     assert_eq!(detail["anatomy"]["zero_style"]["code"], "slashed", "{detail}");
-    assert_eq!(detail["anatomy"]["zero_style"]["beta"], false, "{detail}");
+    // "slashed" đạt trên cả tập nhưng nhóm ngẫu nhiên chỉ 2 mẫu → beta
+    assert_eq!(detail["anatomy"]["zero_style"]["beta"], true, "{detail}");
     assert_eq!(detail["anatomy"].as_object().unwrap().len(), 1, "{detail}");
     let dotted = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["dotted"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
     assert_eq!(m.ok("get_font", json!({ "ref": dotted }))["anatomy"]["zero_style"]["beta"], true);
