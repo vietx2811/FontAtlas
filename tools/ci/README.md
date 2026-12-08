@@ -44,3 +44,7 @@ export FONTATLAS_QA_TMP="${FONTATLAS_QA_TMP:-/duong/dan/o-du-lieu/qa-tmp}"
 ## Test của chính công cụ
 
 `bash tools/ci/test_<tên>.sh`: `pre_push`, `light`, `ref_resolve`, `online_sources_mock`, `gf_catalog_check`, `gf_prepare`, `gf_publish`, `trash_guard`, `gf_workflow_e2e` (cần bin: `GF_CATALOG_BIN=<gf-catalog> bash tools/ci/test_gf_workflow_e2e.sh`; chạy các bước của gf-catalog.yml với bin thật), `cache`, `queue`, `qa_guard`, `qa_prep`, `qa_preflight`, `patch_names`, `check_images`.
+
+## Build/test Rust trên target dùng chung của worker
+
+Dùng `bash tools/dev/cargo_dev.sh <lệnh cargo>` thay vì gọi `cargo` thẳng: script khoá target, chạm lại nguồn trong khoá rồi mới chạy, để không chạy nhầm bản build của worktree khác. Khai báo target bằng `FONTATLAS_DEV_TARGET` (biến môi trường hoặc `~/.fontatlas-ci/env`). Thử: `bash tools/dev/test_cargo_dev.sh`.
