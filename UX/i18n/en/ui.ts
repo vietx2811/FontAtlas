@@ -126,6 +126,8 @@ export const EN_UI: Record<keyof typeof UI_I18N, string> = {
   'anat.sf.sans': 'no serifs',
   'anat.sf.serif': 'has serifs',
   'anat.sf.uncertain': 'classification unclear',
+  'anat.notApplicable': 'Not applicable',
+  'anat.r.not_applicable': 'does not apply to this style of type',
   'anat.r.no_latin_lowercase': 'no Latin lowercase',
   'anat.r.missing_glyph': 'a glyph needed for measuring is missing',
   'anat.r.no_outlines': 'no outlines',

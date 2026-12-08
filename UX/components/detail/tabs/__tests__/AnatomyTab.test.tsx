@@ -75,6 +75,15 @@ describe('AnatomyTab', () => {
     expect(full(rows[2])).toContain('chữ thường Latin');
   });
 
+  it('says "not applicable" instead of a failed measurement when the trait has no meaning for the face', async () => {
+    const d = await detail();
+    d.axes = [{ ...ax('a_storeys', null, 'failed'), reason: 'not_applicable' }];
+    render(<AnatomyTab detail={d} family="X" />);
+    const row = screen.getByTestId('axis-row');
+    expect(full(row)).toContain('Không áp dụng');
+    expect(full(row)).not.toContain('Không đo được');
+  });
+
   it('keeps raw serif values, units from caps fallback, zero and missing distinct', async () => {
     const d = await detail();
     d.axes = [{...ax('serif_foot', 1.8), value: 'serif'}, {...ax('stem', .2), unit: 'cap_height_ratio'}, ax('slant_deg', 0), ax('unknown', null)];

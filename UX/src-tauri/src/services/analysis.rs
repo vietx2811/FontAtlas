@@ -827,6 +827,19 @@ fn reading_json(key: &str, m: &Value, percentile: Option<f32>) -> AxisReadingDto
     }
 }
 
+/// Số tầng a/g vô nghĩa với font không có chữ thường thật (chỉ chữ hoa, small caps) và chữ viết tay/script/blackletter/symbol.
+/// Chặn lúc ĐỌC từ số đã lưu: không cần phân tích lại, không đụng phân loại.
+fn gate_storeys(axes: &mut [AxisReadingDto], anatomy: &Value, class: &str) {
+    let of = |k: &str| anatomy.get(k).and_then(|m| m.get("value")).and_then(Value::as_f64);
+    let caps = matches!((of("x_height_em"), of("ascender_em")), (Some(x), Some(a)) if !fontatlas_core::anatomy2::has_ascenders(x, a));
+    if !caps && !matches!(class, "script" | "handwriting" | "blackletter" | "symbol") {
+        return;
+    }
+    for a in axes.iter_mut().filter(|a| matches!(a.key.as_str(), "a_storeys" | "g_storeys")) {
+        (a.quality, a.reason, a.value, a.raw_value) = ("failed".into(), Some("not_applicable".into()), None, None);
+    }
+}
+
 fn strs(v: Option<&Value>) -> Vec<String> {
     v.and_then(Value::as_array)
         .map(|a| {
@@ -965,6 +978,7 @@ fn get_face_with(
     let outline = opt_str(&m, "outline_format").unwrap_or_else(|| "none".into());
     let marks = v.get("marks").cloned().unwrap_or(Value::Null);
     let classification_info = classification_of(state, &sk, &m, &an)?;
+    gate_storeys(&mut axes, &an, &classification_info.class);
     let classification = match classification_info.class.as_str() {
         "uncertain" => None,
         _ => Some(classification_info.label.clone()),

@@ -155,3 +155,25 @@ fn display_and_script_faces_are_not_applicable_except_gsub_traits() {
     }
     assert_eq!(t.len(), measure_traits_for(faces[0].font(), Class::Sans).len());
 }
+
+#[test]
+fn a_and_g_storeys_are_read_from_real_lowercase_only() {
+    use fontatlas_core::anatomy2::{SHIPPED, measure_traits_for};
+    use fontatlas_core::classify::Class;
+    let of = |file: &str, class: Class, id: &str| {
+        let f = fontatlas_core::FontFile::open(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(file)).unwrap();
+        let faces = f.faces().unwrap();
+        let t = measure_traits_for(faces[0].font(), class).into_iter().find(|t| t.id == id).expect(id);
+        (t.code, t.reason)
+    };
+    assert_eq!(of("roboto.ttf", Class::Sans, "a_storey"), (Some("double"), None));
+    assert_eq!(of("roboto.ttf", Class::Sans, "g_storey"), (Some("single"), None));
+    assert_eq!(of("libre_baskerville.ttf", Class::Serif, "g_storey"), (Some("double"), None));
+    assert_eq!(of("libre_baskerville_italic_vf.ttf", Class::Serif, "a_storey"), (Some("single"), None));
+    // font chỉ có chữ hoa: chữ "thường" không phải chữ thường, không được gán 1 hay 2 tầng
+    for id in ["a_storey", "g_storey"] {
+        assert_eq!(of("bebas_neue.ttf", Class::Sans, id), (None, Some("not_applicable")), "{id}");
+        assert_eq!(of("dancing_script_vf.ttf", Class::Script, id), (None, Some("not_applicable")), "{id}");
+    }
+    assert!(!SHIPPED.iter().any(|(id, _)| id.ends_with("_storey")), "chưa qua gold thì chưa lên lọc");
+}

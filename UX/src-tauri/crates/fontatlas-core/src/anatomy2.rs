@@ -141,11 +141,34 @@ pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>)
         value("apex_v_overshoot_cap", Quality::Measured, apex_overshoot(&ctx, 'V', false)),
         value("apex_w_overshoot_cap", Quality::Measured, apex_overshoot(&ctx, 'W', false)),
         value("vi_hat_h_w_ratio", Quality::Measured, vi_hat(&ctx)),
+        value("a_storey", Quality::Estimated, storey(&ctx, 'a', 3)),
+        value("g_storey", Quality::Estimated, storey(&ctx, 'g', 4)),
     ]
 }
 
 fn glyph(ctx: &GlyphCtx, ch: char) -> Result<GlyphShape, &'static str> {
     ctx.glyph(ch, true).ok_or("no_glyph")
+}
+
+/// Chữ ở vị trí chữ thường có phải chữ thường thật? Font chỉ chữ hoa / small caps / unicase không có nét lên:
+/// `b d h` cao bằng `x`. Ngưỡng: nét lên phải cao hơn x-height ít nhất 10%.
+pub fn has_ascenders(x_height: f64, ascender: f64) -> bool {
+    x_height > 0.0 && ascender >= x_height * 1.1
+}
+
+/// Một hay hai tầng, theo số đoạn mực trên đường dọc giữa chữ (`double_at` đoạn trở lên là hai tầng).
+fn storey(ctx: &GlyphCtx, ch: char, double_at: usize) -> Out {
+    let (g, x) = (glyph(ctx, ch)?, glyph(ctx, 'x')?.bbox.y1);
+    let mut tops = ['b', 'd', 'h'].into_iter().map(|c| glyph(ctx, c).map(|g| g.bbox.y1)).collect::<Result<Vec<_>, _>>()?;
+    tops.sort_by(f64::total_cmp);
+    if !has_ascenders(x, tops[1]) {
+        return Err(NOT_APPLICABLE);
+    }
+    match vline(&g, g.bbox.center().x).len() {
+        n if n >= double_at => Ok((Some("double"), None)),
+        2.. => Ok((Some("single"), None)),
+        _ => Err("low_confidence"),
+    }
 }
 
 /// Tâm thanh ngang của `e` (đoạn mực giữa trên đường dọc qua tâm) ÷ x-height.

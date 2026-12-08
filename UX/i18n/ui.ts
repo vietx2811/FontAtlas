@@ -125,6 +125,8 @@ export const UI_I18N = {
   'anat.sf.sans': 'không chân',
   'anat.sf.serif': 'có chân',
   'anat.sf.uncertain': 'chưa rõ phân loại',
+  'anat.notApplicable': 'Không áp dụng',
+  'anat.r.not_applicable': 'không áp dụng cho kiểu chữ này',
   'anat.r.no_latin_lowercase': 'thiếu chữ thường Latin',
   'anat.r.missing_glyph': 'thiếu glyph cần đo',
   'anat.r.no_outlines': 'không có đường nét',
