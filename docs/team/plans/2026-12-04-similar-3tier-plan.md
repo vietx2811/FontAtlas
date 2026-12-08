@@ -86,6 +86,17 @@ Công cụ: `fontatlas-eval --bin similar_blind` (dựng trang + `--score`). B�
 
 Tín hiệu tốt nhưng chỉ 4 nhóm test áp dụng được ở mức họ (mỗi nhóm ≈ 25 điểm %). Chi tiết: `docs/team/eval/similar/eval-3tier-2026-12-04.md`. Lead nên chạy lại trên máy có font macOS. Cổng 2 (chấm mù) quyết định.
 
+### Cổng 2 thay bằng chấm tự động (2026-12-08, Vi chọn không chấm tay)
+
+Chuẩn: siêu họ, thẻ thể loại Google Fonts (≥ 50), category, designer, cos vector thẻ cảm giác. 1258 truy vấn, top 10 họ. Chi tiết + hạn chế: `docs/team/eval/similar/auto-2026-12-08.md`. Công cụ: `fontatlas-eval --bin similar_auto`.
+
+| Kịch bản | Δ nDCG@10 (Tổng thể − hiện tại) [95 %] | Δ P@10 cùng thể loại | thắng / thua |
+|---|---|---|---|
+| Đang xem Regular (1254) | +0,010 [+0,003, +0,016] | +2,0 điểm % | 553 / 437 |
+| Đang xem Bold (329) | +0,044 [+0,027, +0,063] | +8,1 điểm % | 197 / 115 |
+
+Cả ba chế độ đều không kém bản hiện tại ở chỉ số nào có ý nghĩa; lợi lớn nhất đến từ đại diện Regular khi người dùng đang xem bản đậm. Hệ số tầng 2–3 chưa được kiểm (chuẩn không mô tả chi tiết nhỏ).
+
 ## 7. Thứ tự việc
 
 | # | Việc | Ai | Phụ thuộc |
