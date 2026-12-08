@@ -15,8 +15,8 @@ pub use csvio::{
 };
 pub use embeds::embed_corpus;
 pub use metrics::{
-    FamilyRecall, LabelCounts, LabelSource, Outcome, PairCounts, SimilarReport,
-    image_only_same_family, markdown, pairing_report, same_family, similar_report,
+    FamilyRanker, FamilyRecall, LabelCounts, LabelSource, Outcome, PairCounts, SimilarReport,
+    image_only_same_family, markdown, pairing_report, same_family, similar_family_report, similar_report,
 };
 pub use refstats::{build_reference, d_fam, quantiles, spearman};
 pub use split::{SIMILAR_SPLIT_SEED, split_similar};

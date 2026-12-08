@@ -31,10 +31,11 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
   // Store đổi từ nơi khác (ví dụ xoá bộ lọc) → đồng bộ ô nhập.
   useEffect(() => { setText(query); }, [query]);
 
-  // ⌘K / Ctrl+K focus từ bất kỳ đâu.
+  // ⌘F hoặc ⌘K (Ctrl) mở ô tìm từ bất kỳ đâu. ⌥⌘F là của nhóm lọc.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const key = e.key.toLowerCase();
+      if ((e.metaKey || e.ctrlKey) && (key === 'k' || (key === 'f' && !e.altKey && !e.shiftKey))) {
         e.preventDefault();
         input.current?.focus();
         input.current?.select();
@@ -54,16 +55,17 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
 
   return (
     <label className="fa-search" data-has={text !== ''}>
-      <Icon name="search" size={16} />
+      <Tooltip label={placeholder} shortcut={shortcutText('⌘F')} disabled={text !== ''}><span className="fa-search-ico"><Icon name="search" size={16} /></span></Tooltip>
       <input ref={input} value={text} placeholder={placeholder} autoComplete="off" aria-label={placeholder} data-testid={source ? 'gf-search' : undefined} onFocus={onWarm}
         onChange={e => onChange(e.target.value)} onKeyDown={e => {
           if (e.key === 'Escape' && text !== '') { e.preventDefault(); commit(''); return; }
+          if (e.key === 'Escape') { input.current?.blur(); return; } // trống: rời ô, ô thu lại thành icon
           // Ô trống: ⌘⌫ xoá hết bộ lọc.
           if (e.key === 'Backspace' && text === '' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!e.repeat) (source?.clearAll ?? clearAllFilters)(); }
         }} />
       {text !== ''
         ? <Tooltip label={t('search.clear')} shortcut="Esc"><button type="button" className="fa-clear" aria-label={t('search.clear')} onClick={() => { commit(''); input.current?.focus(); }}><Icon name="x" size={13} /></button></Tooltip>
-        : <span className="fa-kbd">{shortcutText('⌘K')}</span>}
+        : <span className="fa-kbd">{shortcutText('⌘F')}</span>}
     </label>
   );
 }

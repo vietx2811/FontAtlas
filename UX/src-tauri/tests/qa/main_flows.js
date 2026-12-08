@@ -1571,6 +1571,66 @@
       } else await log('view-options', false, 'no view-open button');
     } catch (e) { await log('khối-lỗi: Hiển thị A3 mở bằng nút bật Giấy phé', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
+    // Lưới face: hàng cuối thiếu thẻ phải cùng bề rộng và thẳng cột với hàng đủ (lỗi 0.8.1). Ép số cột đến khi có hàng thiếu.
+    try {
+      const grid = () => document.querySelector('[role=grid]');
+      const scroller = () => document.querySelector('[data-testid=library-grid-scroller]');
+      const rows = () => [...grid().querySelectorAll('[role=row]')]
+        .map(r => [...r.querySelectorAll('[role=gridcell][data-face-id]')].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width * 10) / 10]; }))
+        .filter(r => r.length);
+      let found = null; const tried = [];
+      if (grid() && scroller()) {
+        for (const max of ['', '1000px', '820px', '640px', '1160px']) {
+          grid().style.maxWidth = max; await settle(600);
+          for (let i = 0; i < 3; i++) { scroller().scrollTop = scroller().scrollHeight; await settle(500); }
+          const cols = Number(grid().getAttribute('aria-colcount')); const rs = rows(); const last = rs.at(-1) ?? [];
+          const full = rs.filter(r => r.length === cols).at(-1);
+          tried.push({ max, cols, last: last.length });
+          if (full && last.length && last.length < cols) { found = { cols, full: full.slice(0, last.length), last }; await snap('grid-last-row'); break; }
+        }
+        grid().style.maxWidth = ''; scroller().scrollTop = 0; await settle(400);
+      }
+      await log('grid-last-row-aligned', !!found && found.last.every((c, i) => Math.abs(c[0] - found.full[i][0]) <= 1 && Math.abs(c[1] - found.full[i][1]) < 1), found ?? { tried });
+    } catch (e) { await log('khối-lỗi: lưới face hàng cuối', false, String(e && e.stack || e).slice(0, 400)); }
+
+    // Top Bar một hàng ở 1344 và 1000: tiêu đề, bộ lọc, ô tìm, Hiển thị, đổi lưới/danh sách cùng hàng, không tràn; ⌘F mở ô tìm, Esc khi trống thu lại.
+    try {
+      const size = [window.innerWidth, window.innerHeight];
+      const win = async r => { try { await inv('glass_probe', { resize: r }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - r[0]) > 2; k++) await sleep(250); await settle(500); };
+      const hdr = () => document.querySelector('header.fa-topbar');
+      const q = s => hdr().querySelector(s);
+      const measure = () => {
+        const h = hdr().getBoundingClientRect();
+        const parts = ['.fa-ttl', '.fa-fgroups', '.fa-search', '[data-testid=view-open]', '.fa-seg'].map(s => q(s).getBoundingClientRect());
+        const mid = r => (r.top + r.bottom) / 2;
+        const shown = [...q('.fa-fgroups').querySelectorAll('button')].filter(b => !b.closest('[data-out]'));
+        const fg = parts[1];
+        return { width: window.innerWidth, height: Math.round(h.height), oneRow: parts.every(r => Math.abs(mid(r) - mid(parts[0])) < 6), inside: parts[4].right <= h.right + 1,
+          barFits: shown.every(b => b.getBoundingClientRect().right <= fg.right + 1), shown: shown.map(b => b.dataset.group ?? b.dataset.testid), search: Math.round(parts[2].width) };
+      };
+      document.querySelector('[data-nav-id=all]')?.click(); await wait(() => cells().length > 0, 8000);
+      await clearChips();
+      await addFilter('class');
+      (await wait(() => pop()?.querySelector('input[type=checkbox]:not(:disabled)'), 8000))?.click();
+      await wait(() => !!chipOf('class'), 8000); await closePop(); document.activeElement?.blur?.();
+      for (const w of [1344, 1000]) {
+        await win([w, 756]);
+        const m = measure();
+        await fontsReady(); await snap('topbar-one-row-' + w);
+        await log('topbar-one-row-' + w, Math.abs(m.width - w) <= 2 && m.height <= 56 && m.oneRow && m.inside && m.barFits && m.search <= 40 && m.shown.includes('filter-clear-all'), m);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', metaKey: true, bubbles: true, cancelable: true }));
+        const opened = !!(await wait(() => document.activeElement === q('.fa-search input') && q('.fa-search').getBoundingClientRect().width > 100, 5000));
+        await settle(300);
+        const o = measure();
+        await snap('topbar-search-' + w);
+        q('.fa-search input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        const collapsed = !!(await wait(() => q('.fa-search').getBoundingClientRect().width <= 40, 5000));
+        await log('topbar-search-shortcut-' + w, opened && collapsed && o.oneRow && o.inside && o.barFits, { opened, collapsed, ...o });
+      }
+      await clearChips();
+      await win(size);
+    } catch (e) { await log('khối-lỗi: Top Bar một hàng', false, String(e && e.stack || e).slice(0, 400)); }
+
     // Menu chuột phải Sidebar (C6): mở trên "Gần đây" không đổi view; Esc đóng và trả focus.
     try {
       const nav = [...document.querySelectorAll('[data-testid=sidebar] .fa-nav')].find(b => /Gần đây/.test(b.textContent));

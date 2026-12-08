@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chấm mù Similar</title>
+<style>
+:root{color-scheme:light dark;--bg:#faf8f4;--fg:#1d1b18;--mut:#6b655d;--line:#d9d3c8;--card:#fff;--acc:#b3261e;--soft:#f1ede6}
+@media (prefers-color-scheme:dark){:root{--bg:#171512;--fg:#efeae2;--mut:#a39c91;--line:#3a352e;--card:#1f1c18;--acc:#ff8a80;--soft:#2a2621}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:8px 0}.intro{color:var(--mut);font-size:15px}
+.intro b{color:var(--fg)}
+.bar{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:2}
+.prog{flex:1;min-width:120px;height:6px;background:var(--line);border-radius:3px;overflow:hidden}.prog i{display:block;height:100%;background:var(--fg);width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+.card.calib{border-style:dashed}
+.head{display:flex;justify-content:space-between;font:12px system-ui;color:var(--mut);margin-bottom:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.pair{grid-template-columns:1fr}}
+.side{background:var(--soft);border-radius:8px;padding:12px;overflow:hidden;font-weight:400}
+.lab{font:11px/1 system-ui;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.big{font-size:44px;line-height:1.1;white-space:nowrap;overflow:hidden}
+.mid{font-size:26px;line-height:1.25;margin:6px 0}
+.txt{font-size:16px;line-height:1.55}
+.q{margin-top:12px}.q p{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.rate{display:flex;gap:8px;flex-wrap:wrap}.rate label{flex:1;min-width:120px;position:relative}.rate input{position:absolute;opacity:0}
+.rate span{display:block;text-align:center;padding:9px 6px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font:14px system-ui}
+.rate input:checked+span{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.rate input:focus-visible+span,.ticks input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.ticks{display:flex;gap:6px;flex-wrap:wrap}.ticks label{position:relative}.ticks input{position:absolute;opacity:0}
+.ticks span{display:inline-block;padding:5px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font:13px system-ui}
+.ticks input:checked+span{background:var(--acc);color:#fff;border-color:var(--acc)}
+button{font:15px system-ui;padding:8px 14px;border-radius:8px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--fg)}
+@font-face{font-family:"f000";src:url("fonts/afacadflux/AfacadFlux%5Bslnt,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f001";src:url("fonts/akt/Akt%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f002";src:url("fonts/alata/Alata-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f003";src:url("fonts/alatsi/Alatsi-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f004";src:url("fonts/aleo/Aleo%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f005";src:url("fonts/alexandria/Alexandria%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f006";src:url("fonts/allura/Allura-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f007";src:url("fonts/alumnisans/AlumniSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f008";src:url("fonts/alumnisanspinstripe/AlumniSansPinstripe-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f009";src:url("fonts/alumnisanssc/AlumniSansSC%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f010";src:url("fonts/aneklatin/AnekLatin%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f011";src:url("fonts/anuphan/Anuphan%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f012";src:url("fonts/arimo/Arimo%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f013";src:url("fonts/arizonia/Arizonia-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f014";src:url("fonts/arsenal/Arsenal-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f015";src:url("fonts/arsenalsc/ArsenalSC-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f016";src:url("fonts/asapcondensed/AsapCondensed-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f017";src:url("fonts/baijamjuree/BaiJamjuree-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f018";src:url("fonts/baloobhaijaan2/BalooBhaijaan2%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f019";src:url("fonts/baloobhaina2/BalooBhaina2%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f020";src:url("fonts/baloochettan2/BalooChettan2%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f021";src:url("fonts/baloopaaji2/BalooPaaji2%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f022";src:url("fonts/balootamma2/BalooTamma2%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f023";src:url("fonts/barlow/Barlow-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f024";src:url("fonts/barlowcondensed/BarlowCondensed-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f025";src:url("fonts/barlowsemicondensed/BarlowSemiCondensed-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f026";src:url("fonts/barriecito/Barriecito-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f027";src:url("fonts/bevietnampro/BeVietnamPro-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f028";src:url("fonts/beaurivage/BeauRivage-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f029";src:url("fonts/bitcountgridsingle/BitcountGridSingle%5BCRSV,ELSH,ELXP,slnt,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f030";src:url("fonts/braahone/BraahOne-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f031";src:url("fonts/bricolagegrotesque/BricolageGrotesque%5Bopsz,wdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f032";src:url("fonts/brygada1918/Brygada1918%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f033";src:url("fonts/bungeeinline/BungeeInline-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f034";src:url("fonts/cabin/Cabin%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f035";src:url("fonts/chivo/Chivo%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f036";src:url("fonts/corinthia/Corinthia-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f037";src:url("fonts/cousine/Cousine-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f038";src:url("fonts/crimsonpro/CrimsonPro%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f039";src:url("fonts/cuprum/Cuprum%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f040";src:url("fonts/dancingscript/DancingScript%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f041";src:url("fonts/danfo/Danfo%5BELSH%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f042";src:url("fonts/darkergrotesque/DarkerGrotesque%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f043";src:url("fonts/davidlibre/DavidLibre-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f044";src:url("fonts/encodesans/EncodeSans%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f045";src:url("fonts/encodesanscondensed/EncodeSansCondensed-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f046";src:url("fonts/encodesansexpanded/EncodeSansExpanded-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f047";src:url("fonts/encodesanssemiexpanded/EncodeSansSemiExpanded-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f048";src:url("fonts/ephesis/Ephesis-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f049";src:url("fonts/fahkwang/Fahkwang-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f050";src:url("fonts/familjengrotesk/FamiljenGrotesk%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f051";src:url("fonts/finlandicaheadline/FinlandicaHeadline%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f052";src:url("fonts/finlandicatext/FinlandicaText%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f053";src:url("fonts/firasans/FiraSans-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f054";src:url("fonts/firasanscondensed/FiraSansCondensed-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f055";src:url("fonts/firasansextracondensed/FiraSansExtraCondensed-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f056";src:url("fonts/fjallaone/FjallaOne-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f057";src:url("fonts/fraunces/Fraunces%5BSOFT,WONK,opsz,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f058";src:url("fonts/gfsdidot/GFSDidot-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f059";src:url("fonts/gfsneohellenic/GFSNeohellenic.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f060";src:url("fonts/gamaamli/GaMaamli-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f061";src:url("fonts/geist/Geist%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f062";src:url("fonts/greyqo/GreyQo-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f063";src:url("fonts/hankengrotesk/HankenGrotesk%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f064";src:url("fonts/inclusivesans/InclusiveSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f065";src:url("fonts/inconsolata/Inconsolata%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f066";src:url("fonts/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f067";src:url("fonts/josefinsans/JosefinSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f068";src:url("fonts/k2d/K2D-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f069";src:url("fonts/kodchasan/Kodchasan-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f070";src:url("fonts/kripa/Kripa%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f071";src:url("fonts/lalezar/Lalezar-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f072";src:url("fonts/leaguespartan/LeagueSpartan%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f073";src:url("fonts/lexend/Lexend%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f074";src:url("fonts/lexenddeca/LexendDeca%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f075";src:url("fonts/lexendexa/LexendExa%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f076";src:url("fonts/lexendgiga/LexendGiga%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f077";src:url("fonts/lexendmega/LexendMega%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f078";src:url("fonts/lexendpeta/LexendPeta%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f079";src:url("fonts/lexendtera/LexendTera%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f080";src:url("fonts/lexendzetta/LexendZetta%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f081";src:url("fonts/libertinussans/LibertinusSans-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f082";src:url("fonts/librefranklin/LibreFranklin%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f083";src:url("fonts/lilex/Lilex%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f084";src:url("fonts/lora/Lora%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f085";src:url("fonts/lunasima/Lunasima-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f086";src:url("fonts/madhuban/Madhuban%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f087";src:url("fonts/manrope/Manrope%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f088";src:url("fonts/marmelad/Marmelad-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f089";src:url("fonts/merriweathersans/MerriweatherSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f090";src:url("fonts/metrophobic/Metrophobic-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f091";src:url("fonts/missfajardose/MissFajardose-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f092";src:url("fonts/momotrustdisplay/MomoTrustDisplay-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f093";src:url("fonts/momotrustsans/MomoTrustSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f094";src:url("fonts/monasans/MonaSans%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f095";src:url("fonts/montserratalternates/MontserratAlternates-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f096";src:url("fonts/moolahlah/MooLahLah-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f097";src:url("fonts/mulish/Mulish%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f098";src:url("fonts/natasans/NataSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f099";src:url("fonts/newsreader/Newsreader%5Bopsz,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f100";src:url("fonts/niramit/Niramit-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f101";src:url("fonts/nunitosans/NunitoSans%5BYTLC,opsz,wdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f102";src:url("fonts/oldstandardtt/OldStandard-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f103";src:url("fonts/opensans/OpenSans%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f104";src:url("fonts/overpass/Overpass%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f105";src:url("fonts/overpassmono/OverpassMono%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f106";src:url("fonts/pathwayextreme/PathwayExtreme%5Bopsz,wdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f107";src:url("fonts/petrona/Petrona%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f108";src:url("fonts/pinyonscript/PinyonScript-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f109";src:url("fonts/playwritecoguides/PlaywriteCOGuides-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f110";src:url("fonts/playwritedegrundguides/PlaywriteDEGrundGuides-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f111";src:url("fonts/playwritengmodernguides/PlaywriteNGModernGuides-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f112";src:url("fonts/playwriteusmodernguides/PlaywriteUSModernGuides-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f113";src:url("fonts/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f114";src:url("fonts/prata/Prata-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f115";src:url("fonts/publicsans/PublicSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f116";src:url("fonts/rem/REM%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f117";src:url("fonts/radiocanada/RadioCanada%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f118";src:url("fonts/rasa/Rasa%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f119";src:url("fonts/readexpro/ReadexPro%5BHEXP,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f120";src:url("fonts/redditmono/RedditMono%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f121";src:url("fonts/redditsans/RedditSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f122";src:url("fonts/redditsanscondensed/RedditSansCondensed%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f123";src:url("fonts/robotocondensed/RobotoCondensed%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f124";src:url("fonts/robotomono/RobotoMono%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f125";src:url("fonts/rubikbrokenfax/RubikBrokenFax-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f126";src:url("fonts/suse/SUSE%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f127";src:url("fonts/susemono/SUSEMono%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f128";src:url("fonts/sairastencil/SairaStencil%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f129";src:url("fonts/sairastencilone/SairaStencilOne-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f130";src:url("fonts/sarabun/Sarabun-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f131";src:url("fonts/scoutiesans/ScoutieSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f132";src:url("fonts/shojumaru/Shojumaru-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f133";src:url("fonts/sigmarone/SigmarOne-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f134";src:url("fonts/smoochsans/SmoochSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f135";src:url("fonts/sofiasanscondensed/SofiaSansCondensed%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f136";src:url("fonts/sometypemono/SometypeMono%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f137";src:url("fonts/sourcecodepro/SourceCodePro%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f138";src:url("fonts/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f139";src:url("fonts/tiltwarp/TiltWarp%5BXROT,YROT%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f140";src:url("fonts/trispace/Trispace%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f141";src:url("fonts/varta/Varta%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f142";src:url("fonts/victormono/VictorMono%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f143";src:url("fonts/waterfall/Waterfall-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f144";src:url("fonts/windsong/WindSong-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f145";src:url("fonts/wixmadefortext/WixMadeforText-Regular.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f146";src:url("fonts/worksans/WorkSans%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f147";src:url("fonts/yanonekaffeesatz/YanoneKaffeesatz%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f148";src:url("fonts/yrsa/Yrsa%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f149";src:url("fonts/ysabeausc/YsabeauSC%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f150";src:url("fonts/zalandosans/ZalandoSans%5Bwdth,wght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f151";src:url("fonts/zalandosansexpanded/ZalandoSansExpanded%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+@font-face{font-family:"f152";src:url("fonts/zalandosanssemiexpanded/ZalandoSansSemiExpanded%5Bwght%5D.ttf");font-weight:100 900;font-display:block}
+
+</style></head>
+<body><main>
+<h1>Chấm mù Similar · đợt 2</h1>
+<p class="intro">Mỗi thẻ có <b>font gốc</b> (trái) và <b>ứng viên</b> (phải), cả hai ở bản Regular, không hiện tên.
+Câu hỏi chính: <b>nếu không có font gốc, Vi có dùng ứng viên này thay được không?</b>
+Rồi đánh dấu những chỗ thấy <b>khác rõ</b> (không cần đánh hết, chỉ cái đập vào mắt). Không có đáp án đúng, cứ theo cảm giác designer.
+5 thẻ viền đứt đầu tiên là khởi động, không tính. Bài tự lưu trong trình duyệt; xong bấm <b>Xuất kết quả</b> rồi gửi file JSON.</p>
+<div class="bar"><span id="cnt">0 / 0</span><div class="prog"><i id="pg"></i></div>
+<button class="ghost" id="next">Tới thẻ chưa chấm</button><button id="exp">Xuất kết quả (JSON)</button></div>
+<div id="list"></div>
+</main>
+<script>
+const CARDS=[{"a":"f092","b":"f151","calib":true,"id":"c01"},{"a":"f009","b":"f047","calib":true,"id":"c02"},{"a":"f094","b":"f010","calib":true,"id":"c03"},{"a":"f092","b":"f093","calib":true,"id":"c04"},{"a":"f009","b":"f007","calib":true,"id":"c05"},{"a":"f092","b":"f139","calib":false,"id":"q091"},{"a":"f092","b":"f093","calib":false,"id":"q089"},{"a":"f092","b":"f070","calib":false,"id":"q090"},{"a":"f092","b":"f151","calib":false,"id":"q092"},{"a":"f009","b":"f047","calib":false,"id":"q034"},{"a":"f009","b":"f134","calib":false,"id":"q032"},{"a":"f009","b":"f008","calib":false,"id":"q033"},{"a":"f009","b":"f007","calib":false,"id":"q031"},{"a":"f094","b":"f027","calib":false,"id":"q111"},{"a":"f094","b":"f098","calib":false,"id":"q109"},{"a":"f094","b":"f070","calib":false,"id":"q108"},{"a":"f094","b":"f010","calib":false,"id":"q112"},{"a":"f094","b":"f042","calib":false,"id":"q110"},{"a":"f131","b":"f011","calib":false,"id":"q076"},{"a":"f131","b":"f022","calib":false,"id":"q079"},{"a":"f131","b":"f034","calib":false,"id":"q075"},{"a":"f131","b":"f031","calib":false,"id":"q077"},{"a":"f131","b":"f063","calib":false,"id":"q078"},{"a":"f030","b":"f116","calib":false,"id":"q122"},{"a":"f030","b":"f121","calib":false,"id":"q123"},{"a":"f030","b":"f071","calib":false,"id":"q124"},{"a":"f030","b":"f104","calib":false,"id":"q125"},{"a":"f047","b":"f005","calib":false,"id":"q098"},{"a":"f047","b":"f046","calib":false,"id":"q097"},{"a":"f047","b":"f044","calib":false,"id":"q096"},{"a":"f052","b":"f085","calib":false,"id":"q086"},{"a":"f052","b":"f117","calib":false,"id":"q087"},{"a":"f052","b":"f046","calib":false,"id":"q085"},{"a":"f052","b":"f152","calib":false,"id":"q084"},{"a":"f052","b":"f150","calib":false,"id":"q083"},{"a":"f052","b":"f001","calib":false,"id":"q088"},{"a":"f007","b":"f134","calib":false,"id":"q061"},{"a":"f007","b":"f008","calib":false,"id":"q062"},{"a":"f007","b":"f135","calib":false,"id":"q063"},{"a":"f007","b":"f009","calib":false,"id":"q060"},{"a":"f068","b":"f024","calib":false,"id":"q018"},{"a":"f068","b":"f093","calib":false,"id":"q014"},{"a":"f068","b":"f069","calib":false,"id":"q017"},{"a":"f068","b":"f061","calib":false,"id":"q015"},{"a":"f068","b":"f017","calib":false,"id":"q016"},{"a":"f003","b":"f056","calib":false,"id":"q105"},{"a":"f003","b":"f011","calib":false,"id":"q107"},{"a":"f003","b":"f122","calib":false,"id":"q106"},{"a":"f003","b":"f039","calib":false,"id":"q104"},{"a":"f003","b":"f002","calib":false,"id":"q103"},{"a":"f049","b":"f151","calib":false,"id":"q026"},{"a":"f049","b":"f001","calib":false,"id":"q030"},{"a":"f049","b":"f106","calib":false,"id":"q028"},{"a":"f049","b":"f152","calib":false,"id":"q027"},{"a":"f049","b":"f035","calib":false,"id":"q029"},{"a":"f025","b":"f087","calib":false,"id":"q044"},{"a":"f025","b":"f045","calib":false,"id":"q043"},{"a":"f025","b":"f070","calib":false,"id":"q046"},{"a":"f025","b":"f023","calib":false,"id":"q045"},{"a":"f130","b":"f116","calib":false,"id":"q069"},{"a":"f130","b":"f042","calib":false,"id":"q070"},{"a":"f130","b":"f145","calib":false,"id":"q067"},{"a":"f130","b":"f123","calib":false,"id":"q068"},{"a":"f133","b":"f149","calib":false,"id":"q139"},{"a":"f133","b":"f132","calib":false,"id":"q140"},{"a":"f133","b":"f061","calib":false,"id":"q142"},{"a":"f133","b":"f060","calib":false,"id":"q141"},{"a":"f133","b":"f128","calib":false,"id":"q138"},{"a":"f027","b":"f050","calib":false,"id":"q121"},{"a":"f027","b":"f113","calib":false,"id":"q118"},{"a":"f027","b":"f093","calib":false,"id":"q119"},{"a":"f027","b":"f075","calib":false,"id":"q120"},{"a":"f027","b":"f061","calib":false,"id":"q117"},{"a":"f075","b":"f077","calib":false,"id":"q048"},{"a":"f075","b":"f095","calib":false,"id":"q049"},{"a":"f075","b":"f076","calib":false,"id":"q047"},{"a":"f014","b":"f054","calib":false,"id":"q037"},{"a":"f014","b":"f045","calib":false,"id":"q036"},{"a":"f014","b":"f088","calib":false,"id":"q038"},{"a":"f014","b":"f015","calib":false,"id":"q035"},{"a":"f064","b":"f073","calib":false,"id":"q042"},{"a":"f064","b":"f093","calib":false,"id":"q039"},{"a":"f064","b":"f017","calib":false,"id":"q040"},{"a":"f064","b":"f000","calib":false,"id":"q041"},{"a":"f059","b":"f126","calib":false,"id":"q050"},{"a":"f059","b":"f051","calib":false,"id":"q052"},{"a":"f059","b":"f002","calib":false,"id":"q051"},{"a":"f059","b":"f101","calib":false,"id":"q053"},{"a":"f059","b":"f082","calib":false,"id":"q054"},{"a":"f120","b":"f142","calib":false,"id":"q152"},{"a":"f120","b":"f124","calib":false,"id":"q151"},{"a":"f120","b":"f136","calib":false,"id":"q153"},{"a":"f006","b":"f048","calib":false,"id":"q154"},{"a":"f006","b":"f062","calib":false,"id":"q158"},{"a":"f006","b":"f028","calib":false,"id":"q156"},{"a":"f006","b":"f143","calib":false,"id":"q155"},{"a":"f006","b":"f108","calib":false,"id":"q157"},{"a":"f031","b":"f115","calib":false,"id":"q094"},{"a":"f031","b":"f052","calib":false,"id":"q095"},{"a":"f031","b":"f146","calib":false,"id":"q093"},{"a":"f013","b":"f144","calib":false,"id":"q162"},{"a":"f013","b":"f040","calib":false,"id":"q164"},{"a":"f013","b":"f091","calib":false,"id":"q165"},{"a":"f013","b":"f036","calib":false,"id":"q163"},{"a":"f071","b":"f086","calib":false,"id":"q114"},{"a":"f071","b":"f021","calib":false,"id":"q113"},{"a":"f071","b":"f030","calib":false,"id":"q115"},{"a":"f071","b":"f129","calib":false,"id":"q116"},{"a":"f096","b":"f125","calib":false,"id":"q131"},{"a":"f096","b":"f041","calib":false,"id":"q129"},{"a":"f096","b":"f029","calib":false,"id":"q133"},{"a":"f096","b":"f033","calib":false,"id":"q132"},{"a":"f096","b":"f026","calib":false,"id":"q130"},{"a":"f100","b":"f067","calib":false,"id":"q057"},{"a":"f100","b":"f027","calib":false,"id":"q055"},{"a":"f100","b":"f097","calib":false,"id":"q058"},{"a":"f100","b":"f090","calib":false,"id":"q059"},{"a":"f100","b":"f093","calib":false,"id":"q056"},{"a":"f016","b":"f089","calib":false,"id":"q006"},{"a":"f016","b":"f035","calib":false,"id":"q008"},{"a":"f016","b":"f147","calib":false,"id":"q007"},{"a":"f016","b":"f141","calib":false,"id":"q005"},{"a":"f081","b":"f102","calib":false,"id":"q102"},{"a":"f081","b":"f084","calib":false,"id":"q100"},{"a":"f081","b":"f058","calib":false,"id":"q101"},{"a":"f081","b":"f038","calib":false,"id":"q099"},{"a":"f065","b":"f083","calib":false,"id":"q023"},{"a":"f065","b":"f127","calib":false,"id":"q024"},{"a":"f065","b":"f137","calib":false,"id":"q022"},{"a":"f065","b":"f050","calib":false,"id":"q025"},{"a":"f086","b":"f031","calib":false,"id":"q012"},{"a":"f086","b":"f122","calib":false,"id":"q013"},{"a":"f086","b":"f146","calib":false,"id":"q010"},{"a":"f086","b":"f020","calib":false,"id":"q009"},{"a":"f086","b":"f063","calib":false,"id":"q011"},{"a":"f079","b":"f078","calib":false,"id":"q020"},{"a":"f079","b":"f080","calib":false,"id":"q019"},{"a":"f079","b":"f121","calib":false,"id":"q021"},{"a":"f057","b":"f032","calib":false,"id":"q159"},{"a":"f057","b":"f107","calib":false,"id":"q160"},{"a":"f130","b":"f123","calib":false,"id":"r03"},{"a":"f057","b":"f075","calib":false,"id":"q161"},{"a":"f007","b":"f008","calib":false,"id":"r01"},{"a":"f043","b":"f004","calib":false,"id":"q149"},{"a":"f027","b":"f050","calib":false,"id":"r02"},{"a":"f043","b":"f148","calib":false,"id":"q146"},{"a":"f043","b":"f099","calib":false,"id":"q148"},{"a":"f043","b":"f118","calib":false,"id":"q147"},{"a":"f043","b":"f114","calib":false,"id":"q150"},{"a":"f053","b":"f103","calib":false,"id":"q002"},{"a":"f053","b":"f054","calib":false,"id":"q001"},{"a":"f053","b":"f089","calib":false,"id":"q003"},{"a":"f053","b":"f055","calib":false,"id":"q004"},{"a":"f085","b":"f052","calib":false,"id":"q073"},{"a":"f085","b":"f138","calib":false,"id":"q074"},{"a":"f085","b":"f012","calib":false,"id":"q072"},{"a":"f085","b":"f117","calib":false,"id":"q071"},{"a":"f019","b":"f085","calib":false,"id":"q145"},{"a":"f019","b":"f021","calib":false,"id":"q143"},{"a":"f019","b":"f018","calib":false,"id":"q144"},{"a":"f080","b":"f079","calib":false,"id":"q080"},{"a":"f080","b":"f117","calib":false,"id":"q082"},{"a":"f080","b":"f078","calib":false,"id":"q081"},{"a":"f037","b":"f140","calib":false,"id":"q135"},{"a":"f037","b":"f105","calib":false,"id":"q134"},{"a":"f037","b":"f066","calib":false,"id":"q136"},{"a":"f037","b":"f072","calib":false,"id":"q137"},{"a":"f027","b":"f061","calib":false,"id":"r04"},{"a":"f112","b":"f109","calib":false,"id":"q128"},{"a":"f112","b":"f110","calib":false,"id":"q126"},{"a":"f112","b":"f111","calib":false,"id":"q127"},{"a":"f074","b":"f064","calib":false,"id":"q066"},{"a":"f074","b":"f119","calib":false,"id":"q065"},{"a":"f014","b":"f015","calib":false,"id":"r05"},{"a":"f074","b":"f073","calib":false,"id":"q064"}];
+const CRIT=[{"id":"overall","label":"Dáng tổng thể"},{"id":"width","label":"Độ rộng, tỉ lệ"},{"id":"xheight","label":"Chiều cao chữ thường"},{"id":"weight","label":"Độ đậm, tương phản nét"},{"id":"aperture","label":"Độ mở (c e a s)"},{"id":"crossbar","label":"Vị trí thanh ngang (e A H)"},{"id":"storeys","label":"a / g một hay hai tầng"},{"id":"tails","label":"Đuôi (Q R y j)"},{"id":"finish","label":"Chân chữ, đầu nét"},{"id":"mood","label":"Cảm giác, thời kỳ"}];
+const SEED="20261204";
+const SCORES=[[0,"0 · Không thay được"],[1,"1 · Tạm, phải chấp nhận"],[2,"2 · Thay được"],[3,"3 · Gần như một"]];
+const KEY="similar-blind-2-"+SEED;
+let st={};try{st=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){st={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const t0={};
+function spec(f,label){return `<div class="side" style="font-family:'${f}',serif"><div class="lab" style="font-family:system-ui">${label}</div>
+<div class="big">Hamburg Rāq</div>
+<div class="mid">aegs QRyj 2058 &amp; AEH</div>
+<div class="txt">Ánh sáng cuối ngày đổ dài trên phố cổ; người thợ in xếp từng con chữ, kiên nhẫn như đang dựng một ngôi nhà nhỏ.</div>
+<div class="txt" style="font-size:13px;margin-top:6px">THE QUICK BROWN FOX · Đường phố Hà Nội · 1234567890</div></div>`}
+const list=document.getElementById("list");
+CARDS.forEach((c,i)=>{
+ const d=document.createElement("section");d.className="card"+(c.calib?" calib":"");d.id=c.id;
+ const n=CARDS.filter((x,j)=>j<=i&&!x.calib).length;
+ d.innerHTML=`<div class="head"><span>${c.calib?"Khởi động":"Thẻ "+n}</span><span>${c.id}</span></div>
+ <div class="pair">${spec(c.a,"Font gốc")}${spec(c.b,"Ứng viên")}</div>
+ <div class="q"><p>Thay được không?</p><div class="rate">${SCORES.map(([v,l])=>`<label><input type="radio" name="s_${c.id}" value="${v}"><span>${l}</span></label>`).join("")}</div></div>
+ <div class="q"><p>Khác rõ ở (tuỳ chọn)</p><div class="ticks">${CRIT.map(k=>`<label><input type="checkbox" name="t_${c.id}" value="${k.id}"><span>${k.label}</span></label>`).join("")}</div></div>`;
+ list.appendChild(d);
+ const s=st[c.id]||{};
+ if(s.score!=null){const r=d.querySelector(`input[name="s_${c.id}"][value="${s.score}"]`);if(r)r.checked=true}
+ (s.ticks||[]).forEach(t=>{const x=d.querySelector(`input[name="t_${c.id}"][value="${t}"]`);if(x)x.checked=true});
+ d.addEventListener("pointerenter",()=>{t0[c.id]=t0[c.id]||Date.now()},{once:true});
+ d.addEventListener("change",()=>{
+  const sc=d.querySelector(`input[name="s_${c.id}"]:checked`);
+  const ticks=[...d.querySelectorAll(`input[name="t_${c.id}"]:checked`)].map(x=>x.value);
+  st[c.id]={score:sc?+sc.value:null,ticks,ms:t0[c.id]?Date.now()-t0[c.id]:null};save();upd();
+ });
+});
+function upd(){const n=CARDS.filter(c=>st[c.id]&&st[c.id].score!=null).length;
+ document.getElementById("cnt").textContent=n+" / "+CARDS.length;document.getElementById("pg").style.width=(100*n/CARDS.length)+"%"}
+upd();
+document.getElementById("next").onclick=()=>{const c=CARDS.find(c=>!(st[c.id]&&st[c.id].score!=null));if(c)document.getElementById(c.id).scrollIntoView({behavior:"smooth"})};
+document.getElementById("exp").onclick=()=>{
+ const left=CARDS.filter(c=>!(st[c.id]&&st[c.id].score!=null)).length;
+ if(left&&!confirm(`Còn ${left} thẻ chưa chấm. Vẫn xuất?`))return;
+ const out={version:"similar-blind-2",seed:SEED,exported:new Date().toISOString(),
+  results:CARDS.map(c=>({id:c.id,score:st[c.id]?st[c.id].score:null,ticks:st[c.id]?st[c.id].ticks:[],ms:st[c.id]?st[c.id].ms:null}))};
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:"application/json"}));
+ a.download="similar-blind-2-results.json";a.click();
+};
+</script></body></html>

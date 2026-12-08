@@ -33,7 +33,7 @@ describe('filter group bar', () => {
     expect(screen.queryByTestId('filter-clear-all')).toBeNull();
     set({ classes: ['serif'], weightClass: [400, 700] });
     expect(document.querySelector('[data-chip]')).toBeNull();
-    expect(group('category').textContent).toContain('· 1');
+    expect(group('category').querySelector('.fa-fg-n')?.textContent).toBe('1');
     fireEvent.click(screen.getByTestId('filter-clear-all'));
     expect(filters()).toEqual({});
     expect(screen.queryByTestId('filter-clear-all')).toBeNull();
