@@ -6,7 +6,7 @@ import type { WhyDto } from "./WhyDto";
 
 export type PartnerDto = { face: FaceKeyDto, row: FaceRowDto, 
 /**
- * "safe" | "controlled" | "experimental" (cổng va chạm của Pairs; không có "blocked").
+ * "safe" | "controlled" | "experimental" (cổng va chạm của Pairs; không có "blocked"). Cặp đạt `mono_companion` luôn "safe".
  */
 gate: string, 
 /**

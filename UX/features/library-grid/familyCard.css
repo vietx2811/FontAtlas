@@ -28,6 +28,15 @@
 .fa-fam:hover .fa-star, .fa-fam:focus-within .fa-star { opacity: 1; }
 .fa-fam .fa-star:hover { background: var(--accent-soft); color: var(--foreground); }
 .fa-fam-preview { flex: 1; min-height: 0; display: flex; align-items: center; padding: 0 14px 0 var(--pad-l); overflow: hidden; white-space: nowrap; font-size: 42px; line-height: 1.15; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+/* Đổi style: chữ mới hiện dần, chữ cũ (lớp phủ vẽ bằng ::after, không nhân đôi nội dung) mờ đi. */
+.fa-fam-preview { position: relative; }
+.fa-fam-sample { transition: font-variation-settings .2s ease; }
+.fa-fam-sample[data-fade] { animation: fa-style-in .12s ease-out both; }
+.fa-fam-ghost { position: absolute; left: var(--pad-l); top: 50%; transform: translateY(-50%); pointer-events: none; white-space: nowrap; animation: fa-style-out .12s ease-out both; }
+.fa-fam-ghost::after { content: attr(data-text); }
+@keyframes fa-style-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fa-style-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fa-fam-sample { transition: none; } .fa-fam-sample[data-fade] { animation: none; } .fa-fam-ghost { display: none; } }
 .fa-fam-preview:has(.fa-fam-err, .fa-spec-error) { -webkit-mask-image: none; mask-image: none; }
 .fa-fam-err, .fa-fam-preview .fa-spec-error { font: 12px var(--font-ui); color: var(--muted); white-space: normal; }
 .fa-fam-ticks { position: absolute; left: var(--pad-l); right: 14px; bottom: 32px; height: 8px; display: flex; align-items: flex-end; gap: 1px; opacity: 0; pointer-events: none; }
@@ -53,14 +62,18 @@
 .fa-fam-badge { font-weight: 600; padding: 2px 5px; border: 1px solid var(--border); border-radius: 5px; }
 .fa-fam-pop { position: absolute; left: 8px; right: 8px; bottom: 34px; max-height: 100px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); z-index: 2; }
 .fa-fam-pop .fa-fam-tag { max-width: none; }
+/* Tên được ưu tiên chỗ: mật độ thoải mái cho tên xuống tối đa 2 dòng (chữ mẫu co lại); gọn thì tên giữ một dòng, nhãn phụ nhường trước. */
+.fa-fam:not([data-density="compact"]) .fa-fam-name { white-space: normal; }
+.fa-fam:not([data-density="compact"]) .fa-fam-name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.fa-fam:not([data-density="compact"]) .fa-fam-head { padding-right: 34px; }
 /* Mật độ gọn: "Tên · Kiểu" và meta cùng một hàng, chữ mẫu chiếm phần còn lại. */
-.fa-fam[data-density="compact"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 26px minmax(0, 1fr); padding-bottom: 6px; }
+.fa-fam[data-density="compact"] { display: grid; grid-template-columns: fit-content(calc(100% - 48px)) minmax(0, 1fr); grid-template-rows: 26px minmax(0, 1fr); padding-bottom: 6px; }
 .fa-fam[data-density="compact"] .fa-fam-head { grid-area: 1 / 1; display: flex; align-items: center; gap: 5px; padding: 4px 4px 0 var(--pad-l); }
-.fa-fam[data-density="compact"] .fa-fam-name { flex: 0 1 auto; min-width: 0; gap: 6px; }
+.fa-fam[data-density="compact"] .fa-fam-name { flex: 0 0 auto; max-width: 100%; min-width: 0; gap: 6px; }
 .fa-fam[data-density="compact"] .fa-fam-name .fa-state { top: 3px; }
 .fa-fam[data-density="compact"] .fa-fam-style { flex: 0 100 auto; min-width: 0; }
 .fa-fam[data-density="compact"] .fa-fam-style:not(:empty)::before { content: "·"; margin-right: 5px; }
-.fa-fam[data-density="compact"] .fa-fam-foot { grid-area: 1 / 2; height: auto; max-width: 190px; padding: 4px 8px 0 0; overflow: hidden; }
+.fa-fam[data-density="compact"] .fa-fam-foot { grid-area: 1 / 2; height: auto; min-width: 0; justify-content: flex-end; padding: 4px 8px 0 0; overflow: hidden; }
 .fa-fam[data-density="compact"] .fa-fam-tags { flex: 0 1 auto; }
 .fa-fam[data-density="compact"] .fa-fam-right { gap: 4px; }
 .fa-fam[data-density="compact"] .fa-fam-preview { grid-area: 2 / 1 / 3 / 3; padding-right: 8px; }

@@ -38,7 +38,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'fl.off': 'Deactivate list “{name}”',
   'side.projects': 'Font Lists',
   'side.projects.tip': 'Font List — fonts you group to activate together.', 'side.cases.tip': 'Pairing — a font pairing set: fonts matched by role (Display, Body…).',
-  'side.cases': 'Pairings', 'side.caseTip': 'Open Pairing “{name}” in the Pairing Desk. Drag fonts here to add them to the Pairing.', 'side.caseEmpty': 'This Pairing has no Combo to open',
+  'side.cases': 'Pairings', 'side.caseTip': 'Open Pairing “{name}” in the Pairing Studio. Drag fonts here to add them to the Pairing.', 'side.caseEmpty': 'This Pairing has no Combo to open',
   'side.addProject': 'Add Font List',
   'side.projectName': 'Font List name',
   'side.renameProject': 'Rename Font List',

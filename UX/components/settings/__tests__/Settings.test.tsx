@@ -81,13 +81,13 @@ describe('Settings', () => {
       expect(useUiStore.getState().sample).toBe('Bún chả');
     });
 
-    it('presets fill the sample; "Dự án dùng tiếng Việt" is a saved switch', async () => {
+    it('presets fill the sample; "Mặc định cần tiếng Việt" is a saved switch', async () => {
       const { api } = await mount();
       const set = vi.spyOn(api, 'setSettings');
       fireEvent.click(screen.getByRole('button', { name: 'Thực đơn có giá' }));
       await settle();
       expect(useUiStore.getState().sample).toMatch(/35\.000/);
-      fireEvent.click(screen.getByRole('switch', { name: 'Dự án dùng tiếng Việt mặc định' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Mặc định cần tiếng Việt' }));
       await settle();
       expect(set).toHaveBeenLastCalledWith({ projectViDefault: true });
     });

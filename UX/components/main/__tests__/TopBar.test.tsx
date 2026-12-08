@@ -13,11 +13,11 @@ describe('SearchField', () => {
   beforeEach(() => { useUiStore.setState(initial, true); vi.useFakeTimers(); });
   afterEach(() => vi.useRealTimers());
 
-  it('debounces typing by 120ms before updating the query', () => {
-    expect(SEARCH_DEBOUNCE_MS).toBe(120);
+  it('debounces typing by one short wait before updating the query', () => {
+    expect(SEARCH_DEBOUNCE_MS).toBe(50);
     render(<SearchField />);
     fireEvent.change(search(), { target: { value: 'pho' } });
-    act(() => { vi.advanceTimersByTime(119); });
+    act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1); });
     expect(useUiStore.getState().query).toBe('');
     act(() => { vi.advanceTimersByTime(2); });
     expect(useUiStore.getState().query).toBe('pho');
@@ -25,7 +25,7 @@ describe('SearchField', () => {
 
   it('only the last keystroke in a burst reaches the store', () => {
     render(<SearchField />);
-    for (const v of ['r', 'ro', 'rob']) { fireEvent.change(search(), { target: { value: v } }); act(() => { vi.advanceTimersByTime(50); }); }
+    for (const v of ['r', 'ro', 'rob']) { fireEvent.change(search(), { target: { value: v } }); act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 20); }); }
     act(() => { vi.advanceTimersByTime(200); });
     expect(useUiStore.getState().query).toBe('rob');
   });
@@ -73,14 +73,20 @@ describe('TopBar', () => {
     expect(screen.getByPlaceholderText('Tìm font')).toBeTruthy();
   });
 
-  it('vi-toggle and layout segmented control write to the store', async () => {
+  it('focusing the search field warms the family card cache', async () => {
+    const api = createMockApi();
+    const warm = vi.spyOn(api, 'queryFamilies');
+    render(<TopBar api={api} />);
+    await settle();
+    warm.mockClear();
+    fireEvent.focus(search());
+    expect(warm).toHaveBeenCalledWith({ sources: ['library'], limit: 1 });
+  });
+
+  it('has no Vietnamese header toggle (it lives under Language); layout control writes to the store', async () => {
     render(<TopBar api={createMockApi()} />);
     await settle();
-    const vi_ = screen.getByRole('button', { name: /Ặ vi/ });
-    expect(vi_.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(vi_);
-    expect(useUiStore.getState().viOnly).toBe(true);
-    expect(vi_.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: /Ặ vi/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Danh sách' }));
     expect(useUiStore.getState().layout).toBe('list');
     expect(screen.getByRole('button', { name: 'Lưới' }).getAttribute('aria-pressed')).toBe('false');

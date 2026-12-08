@@ -36,6 +36,9 @@ pub enum StoreError {
     /// `role_limit`, `role_set_mismatch`.
     #[error("{msg}")]
     Role { code: &'static str, msg: String },
+    /// Chạm trần của Pairing, mã riêng cho giao diện: `pairing_face_limit`, `pairing_combo_limit`.
+    #[error("{msg}")]
+    Limit { code: &'static str, msg: String },
 }
 
 impl StoreError {
@@ -53,7 +56,7 @@ impl StoreError {
             StoreError::Invalid(_) => "invalid_arg",
             StoreError::Conflict(_) => "conflict",
             StoreError::NestedSource { .. } => "nested_source",
-            StoreError::Role { code, .. } => code,
+            StoreError::Role { code, .. } | StoreError::Limit { code, .. } => code,
         }
     }
 }

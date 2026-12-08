@@ -7,15 +7,17 @@
   display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px;
   border-radius: var(--radius-md); background: var(--surface-2); color: var(--muted); border: 1px solid transparent;
 }
-.fa-search:focus-within { background: var(--card); border-color: var(--accent); }
+.fa-search { cursor: text; transition: background-color .12s, border-color .12s, box-shadow .12s; }
+.fa-search:hover { background: var(--chrome-active); border-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.fa-search:focus-within { background: var(--card); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fa-search .fa-clear { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .fa-search { transition: none; } }
 .fa-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: inherit; font-size: 13px; outline: none; }
 .fa-search .fa-kbd { font-size: var(--text-2xs); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
 .fa-clear { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; }
 .fa-clear:hover { background: var(--chrome-active); }
 .fa-seg { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
 .fa-seg .fa-iconbtn { width: 28px; height: 26px; }
-.fa-vi-toggle { height: 30px; padding: 0 10px; border-radius: var(--radius-md); background: var(--surface-2); font-weight: 600; font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
-.fa-vi-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 @media (max-width: 1180px) { .fa-ttl { width: auto; max-width: 140px; } }
 
 .fa-topbar.has-groups, .fa-topbar.has-row { height: auto; min-height: 48px; flex-wrap: wrap; padding-block: 8px; }
@@ -38,7 +40,6 @@
   .fa-topbar.has-row .fa-ttl { max-width: 88px; }
   .fa-topbar.has-row .fa-search { min-width: 96px; padding-inline: 8px; gap: 6px; }
   .fa-topbar.has-row .fa-kbd { display: none; }
-  .fa-topbar.has-row .fa-vi-toggle { padding-inline: 8px; }
   .fa-topbar.has-row .fa-seg .fa-iconbtn { width: 24px; }
 }
 

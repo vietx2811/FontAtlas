@@ -47,6 +47,8 @@ export const EN_FILTER_3: Record<keyof typeof FILTER_I18N_3, string> = {
   'lang.counts': '{full} fonts at 100% · {near} fonts at 90% or more',
   'lang.levels': '● full 100% · ◐ near-full (≥ 90%, with all accents and special letters)',
   'lang.full': 'full',
+  'lang.vie.full.tip': 'Complete precomposed set: all 186 Vietnamese letters are in the font.',
+  'lang.vie.near.tip': 'Near-full (includes full fonts): precomposed letters may be missing and built from combining marks. Check a sample first.',
   'lang.near': 'near-full',
 
   'card.langMissing': 'Missing {n} {lang} characters',
@@ -75,7 +77,7 @@ export const EN_FILTER_4: Record<keyof typeof FILTER_I18N_4, string> = {
 
 export const EN_FILTER_5: Record<keyof typeof FILTER_I18N_5, string> = {
   'fgrp.category': 'Category', 'fgrp.properties': 'Properties', 'fgrp.language': 'Language', 'fgrp.more': 'More',
-  'fgrp.bar': 'Filter groups', 'fgrp.pins': 'Pinned filters', 'fgrp.reset': 'Reset', 'fgrp.toastReset': 'Reset the “{label}” group',
+  'fgrp.bar': 'Filter groups', 'fgrp.pins': 'Pinned filters', 'fgrp.reset': 'Reset', 'fgrp.active': 'Active filters', 'lang.all': 'All languages…', 'lang.quick': 'Common languages', 'fgrp.toastReset': 'Reset the “{label}” group',
   'fgrp.pin': 'Pin {name} to the filter bar', 'fgrp.unpin': 'Unpin {name}', 'fgrp.pinHint': 'Drag to reorder (or ⌥← / ⌥→)',
   'fgrp.otherAxes': 'Other measurements', 'fgrp.unknown': 'Unknown', 'fgrp.scripts': 'Scripts', 'fgrp.script.other': 'Other', 'fgrp.empty': 'No languages in this script yet.',
   'adv.contrast': 'Contrast', 'adv.slant': 'Slant', 'adv.traits': 'Shape traits', 'adv.ot': 'OpenType', 'adv.tech': 'Technology', 'adv.format': 'Format', 'adv.styles': 'Styles in family',

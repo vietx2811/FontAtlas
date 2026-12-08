@@ -183,6 +183,8 @@ pub fn assess(
     let rel = |ax: PairAxis| labels.iter().find(|l| l.axis == ax).map(|l| l.relation);
     let related = ctx.superfamilies.related(a, b);
     let same_des = same_designer(a, b);
+    // Cổng và va chạm coi "cùng bộ HOẶC cùng designer" là họ hàng; trường `related` chỉ nói về superfamily.
+    let kin = related || same_des;
     let global_distance = global_from_labels(&labels, ra, rb, t);
 
     // Va chạm theo trục.
@@ -199,7 +201,7 @@ pub fn assess(
     let any_expr_determined = expressive.iter().any(|r| *r != Relation::Unsure);
     let any_expr_contrast = expressive.contains(&Relation::Contrast);
     // R7: gần như giống hệt mà khác họ, và không có tương phản biểu cảm nào.
-    if !related
+    if !kin
         && any_expr_determined
         && !any_expr_contrast
         && global_distance.is_some_and(|d| d < ctx.reference.d_fam * 1.1)
@@ -216,7 +218,7 @@ pub fn assess(
     let struct_contrast = labels
         .iter()
         .any(|l| l.axis.group() == AxisGroup::Structure && l.relation == Relation::Contrast);
-    if !related && any_expr_determined && expr_calm && struct_contrast {
+    if !kin && any_expr_determined && expr_calm && struct_contrast {
         clashes.push(ClashKind::Skeleton);
     }
 
@@ -285,7 +287,7 @@ pub fn assess(
                     ClashKind::Axis(PairAxis::Width | PairAxis::Aperture | PairAxis::Stress)
                 )
             });
-        if related || (clashes.is_empty() && structure_calm && !blocking_warning) {
+        if kin || (clashes.is_empty() && structure_calm && !blocking_warning) {
             Gate::Safe
         } else if controlled_clash && any_expr_contrast && !blocking_warning {
             Gate::Controlled

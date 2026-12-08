@@ -1,3 +1,4 @@
+import { useState } from 'react';
 // Bốn popover nhóm: chia cột, mỗi mục là một Section (ghim được thành nút riêng trên thanh).
 import type { Api } from '../../api';
 import { t } from '../../i18n';
@@ -22,7 +23,7 @@ export function Section({ api, id }: { api: Api; id: string }): React.JSX.Elemen
   return (
     <section className="fa-fg-sec" data-section={id} data-self={SELF_TITLED.includes(id)}>
       <div className="fa-fg-sechead">
-        {!SELF_TITLED.includes(id) && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('fgrp.scripts') : name}</h4></TermTip>}
+        {!SELF_TITLED.includes(id) && <TermTip term={termKey(typeTerm(id))}><h4>{id === 'slant_deg' ? t('adv.slant') : id === 'lang' ? t('lang.quick') : name}</h4></TermTip>}
         <button type="button" className="fa-fg-pin" aria-pressed={pinned} data-testid={`pin-${id}`} aria-label={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} title={t(pinned ? 'fgrp.unpin' : 'fgrp.pin', { name })} onClick={() => useFilterBar.getState().togglePin(id)}>
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"><path d="M5.5 2h5l-.7 4 2.2 2.5H4l2.2-2.5zM8 8.5V14" /></svg>
         </button>
@@ -42,6 +43,10 @@ export function GroupPanel({ api, group }: { api: Api; group: GroupId }): React.
 
 function Properties({ api }: { api: Api }): React.JSX.Element {
   const rest = AXIS_GROUPS.flatMap(g => g.axes).filter(a => !SHOWN_AXES.includes(a));
+  const ranges = useUiStore(s => s.filters.rawAxisRanges);
+  // Số đo khác mở ngay trong popover; trục đang lọc luôn hiện để chỉnh lại được.
+  const [opened, setOpened] = useState<string[]>([]);
+  const extra = rest.filter(a => opened.includes(a) || ranges?.some(r => r.axis === a && a !== 'slant_deg'));
   return (
     <>
       <div className="fa-fg-cols" data-cols="2">
@@ -56,11 +61,12 @@ function Properties({ api }: { api: Api }): React.JSX.Element {
           <Section api={api} id="anatomy" />
         </div>
       </div>
-      <details className="fa-fg-other">
+      <details className="fa-fg-other" open={extra.length > 0 || undefined}>
         <summary>{t('fgrp.otherAxes')}</summary>
         <div className="fa-fg-chips">
-          {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} onClick={() => useFilterBar.getState().add(a)}>{a === 'slant_deg' ? `${typeLabel(a)} (°)` : typeLabel(a)}</button></TermTip>)}
+          {rest.map(a => <TermTip key={a} term={termKey(a)}><button type="button" className="fa-fg-opt" data-axis-add={a} aria-pressed={extra.includes(a)} onClick={() => { useFilterBar.setState({ dropped: null }); setOpened(list => (list.includes(a) ? list.filter(x => x !== a) : [...list, a])); }}>{a === 'slant_deg' ? `${typeLabel(a)} (°)` : typeLabel(a)}</button></TermTip>)}
         </div>
+        {extra.length > 0 && <div className="fa-fg-cols" data-cols="2">{extra.map(a => <Section key={a} api={api} id={a} />)}</div>}
       </details>
     </>
   );

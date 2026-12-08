@@ -9,6 +9,7 @@ import { toFaceQueryDto } from '../../api/tauri';
 import type { FamilyCardDto, FamilyKeyDto, FamilyQueryDto, TagDto } from '../../bindings';
 import { FamilyCard } from '../../features/library-grid/FamilyCard';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
+import { PendingBar, useLate } from '../../features/library-grid/PendingBar';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
 import { t, tn } from '../../i18n';
 import { fileFormat } from '../../features/library-grid/FaceCell';
@@ -54,6 +55,9 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   const [size, setSize] = useState({ w: width ?? 0, h: height ?? 0 });
   const gen = useRef(0);
   const asked = useRef(new Set<number>());
+  const swap = useRef(0);
+  const [pending, setPending] = useState(false);
+  const late = useLate(pending);
   const anchor = useRef<number | null>(null);
 
   useEffect(() => {
@@ -77,29 +81,32 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
     try {
       const r = await api.queryFamilies({ ...familyQuery, offset: page * PAGE, limit: PAGE });
       if (g !== gen.current) return;
+      const first = swap.current === g; // lần đầu của truy vấn mới: thay hẳn, không trộn với thẻ cũ
+      if (first) { swap.current = 0; setPending(false); if (box.current) box.current.scrollTop = 0; setScrollTop(0); }
       setCards(prev => {
-        const next = prev && prev.length === r.total ? prev.slice() : new Array<FamilyCardDto | undefined>(r.total);
+        const next = !first && prev && prev.length === r.total ? prev.slice() : new Array<FamilyCardDto | undefined>(r.total);
         r.items.forEach((c, i) => { next[r.offset + i] = c; });
         return next;
       });
     } catch (e) {
       asked.current.delete(page);
-      if (g === gen.current) { setCards(p => p ?? []); console.warn('query_families failed', e); }
+      if (g === gen.current) { swap.current = 0; setPending(false); setCards(p => p ?? []); console.warn('query_families failed', e); }
     }
   }, [api, familyQuery]);
 
   /** Dữ liệu đổi (quét, chép vào Library, vừa sửa): đọc lại các trang đang có, giữ vị trí cuộn. */
   const reload = useCallback(() => {
     const g = ++gen.current;
+    if (swap.current) swap.current = g; // đọc lại khi còn chờ truy vấn mới: lượt này mới là lượt thay thẻ
     const pages = asked.current.size ? [...asked.current] : [0];
     asked.current = new Set();
     pages.forEach(p => void load(p, g));
   }, [load]);
 
   useEffect(() => {
-    asked.current = new Set(); setCards(null); setSelected(new Map()); anchor.current = null;
-    if (box.current) box.current.scrollTop = 0;
-    setScrollTop(0);
+    // Giữ thẻ cũ tới khi truy vấn mới trả về (không chớp trống); vùng chọn bỏ ngay.
+    asked.current = new Set(); setSelected(new Map()); anchor.current = null;
+    swap.current = gen.current + 1; setPending(true);
     reload();
   }, [reload]);
   const dataRev = `${scanVersion}:${libraryRev}:${contentRev}`;
@@ -129,7 +136,7 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   useEffect(() => {
     for (let i = first * cols; i < Math.min(total, last * cols); i += 1) {
       const p = Math.floor(i / PAGE);
-      if (!cards?.[i] && !asked.current.has(p)) void load(p, gen.current);
+      if (!swap.current && !cards?.[i] && !asked.current.has(p)) void load(p, gen.current);
     }
   }, [first, last, cols, total, cards, load]);
 
@@ -235,9 +242,10 @@ export function FamilyGrid({ api, loader, query, sample, emptyState, width, heig
   };
 
   return (
-    <div ref={box} className="fa-fam-grid" data-testid="family-grid" style={{ width: width ?? '100%', height: height ?? '100%', overflowY: 'auto' }}
+    <div ref={box} className="fa-fam-grid" data-testid="family-grid" data-pending={late || undefined} aria-busy={late || undefined} style={{ width: width ?? '100%', height: height ?? '100%', overflowY: 'auto' }}
       onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
       onKeyDown={e => { if (e.key === 'Escape' && selected.size) { setSelected(new Map()); } }}>
+      <PendingBar on={late} />
       {cards && total === 0 && emptyState}
       {total > 0 && (
         <div style={{ position: 'relative', height: rows * ROW_H + bottomInset + GAP }}>

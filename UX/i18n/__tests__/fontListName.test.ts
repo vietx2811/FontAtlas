@@ -3,8 +3,8 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { setLocale, t } from '..';
 
-/** Từ 2026-12-03: nhóm font gom để bật cùng lúc tên là "Font List". "Dự án dùng tiếng Việt" là khái niệm công việc, giữ nguyên. */
-const ALLOWED = new Set(['pt.projectVi', 'pt.turnOffVi', 'pair.vi', 'pair.emptyVi', 'set.projectVi', 'ai.share.cases.note']);
+/** Từ 2026-12-03: nhóm font gom để bật cùng lúc tên là "Font List". Công tắc tiếng Việt tên là "Cần tiếng Việt" (không dùng chữ "Dự án"). */
+const ALLOWED = new Set(['ai.share.cases.note']);
 const files = (dir: string) => require('node:fs').readdirSync(resolve(__dirname, dir)).filter((f: string) => f.endsWith('.ts')).map((f: string) => resolve(__dirname, dir, f)) as string[];
 const offending = (paths: string[], re: RegExp) => paths.flatMap(p => [...readFileSync(p, 'utf8').matchAll(/'([\w.-]+)':\s*'((?:[^'\\]|\\.)*)'/g)].filter(m => !ALLOWED.has(m[1]) && re.test(m[2])).map(m => `${m[1]}: ${m[2]}`));
 

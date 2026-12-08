@@ -347,7 +347,7 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "suggest_partners",
-            description: "Fonts that could pair with the given heading font for a role, with reason codes. No scores.",
+            description: "Fonts that could pair with the given heading font for a role, with reason codes. No scores. styles: weight_width, mono_companion, superfamily, contrast, display_vs_neutral, same_structure, same_era, harmony (needs the image model); weight_width alone returns several faces of one family.",
             schema: object(paging(json!({ "ref": font, "role": role, "styles": strings, "vietnameseOnly": boolean })), &["ref"]),
             output: page_schema(),
         },
@@ -1240,7 +1240,11 @@ fn suggest_partners(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         // mức và lý do là của CẢ đối tác, không tách theo style
         .map(|p| json!({ "face": c.summary(&p.row), "gate": p.gate, "roleFit": p.role_fit, "styles": p.styles, "styleFit": p.style_fit, "reasons": p.reasons, "warnings": p.warnings }))
         .collect();
-    Ok(page(found.total, limit, offset, items))
+    let mut out = page(found.total, limit, offset, items);
+    if !found.unavailable.is_empty() {
+        out["unavailableStyles"] = json!(found.unavailable);
+    }
+    Ok(out)
 }
 
 fn role_fit(c: &Ctx, a: &Args) -> Result<Value, ToolError> {

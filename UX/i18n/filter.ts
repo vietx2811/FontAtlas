@@ -16,6 +16,7 @@ export const FILTER_I18N_3 = {
   'adv.lang': 'Ngôn ngữ', 'lang.search': 'Tìm ngôn ngữ', 'lang.incomplete': 'Đang tính độ phủ ngôn ngữ ({done}/{total} font): số đếm chỉ là phần đã tính.',
   'lang.mode': 'Cách ghép ngôn ngữ', 'lang.mode.all': 'Đủ tất cả', 'lang.mode.any': 'Một trong các ngôn ngữ', 'lang.counts': '{full} font đủ 100% · {near} font gần đủ (≥ 90%) trở lên',
   'lang.levels': '● đủ 100% · ◐ gần đủ (≥ 90%, đủ dấu và chữ riêng)', 'lang.full': 'đủ', 'lang.near': 'gần đủ',
+  'lang.vie.full.tip': 'Đủ chữ dựng sẵn: cả 186 chữ tiếng Việt có sẵn trong font.', 'lang.vie.near.tip': 'Gần đủ (gồm cả font đủ): có thể thiếu chữ dựng sẵn, dấu ghép từ dấu rời. Nên xem thử trước khi dùng.',
 
   'card.langMissing': 'Thiếu {n} ký tự {lang}', 'card.langMissing.some': 'Thiếu ký tự {lang}',
   'badge.full': '{lang} · đủ ký tự', 'badge.near': '{lang} · gần đủ ({have}/{total} ký tự)', 'badge.partial': '{lang} · thiếu {miss}/{total} ký tự', 'badge.low': '{lang} · thiếu hầu hết ({have}/{total} ký tự)', 'badge.below': '{lang} · chưa đủ ký tự (dưới 90%)', 'badge.unknown': '{lang} · chưa phân tích',
@@ -30,7 +31,7 @@ export const FILTER_I18N_4 = {
 
 export const FILTER_I18N_5 = {
   'fgrp.category': 'Category', 'fgrp.properties': 'Properties', 'fgrp.language': 'Language', 'fgrp.more': 'More',
-  'fgrp.bar': 'Nhóm bộ lọc', 'fgrp.pins': 'Bộ lọc đã ghim', 'fgrp.reset': 'Đặt lại', 'fgrp.toastReset': 'Đã đặt lại nhóm “{label}”',
+  'fgrp.bar': 'Nhóm bộ lọc', 'fgrp.pins': 'Bộ lọc đã ghim', 'fgrp.reset': 'Đặt lại', 'fgrp.active': 'Đang lọc', 'lang.all': 'Mọi ngôn ngữ…', 'lang.quick': 'Ngôn ngữ hay dùng', 'fgrp.toastReset': 'Đã đặt lại nhóm “{label}”',
   'fgrp.pin': 'Ghim {name} lên thanh lọc', 'fgrp.unpin': 'Bỏ ghim {name}', 'fgrp.pinHint': 'Kéo để đổi thứ tự (hoặc ⌥← / ⌥→)',
   'fgrp.otherAxes': 'Số đo khác', 'fgrp.unknown': 'Unknown', 'fgrp.scripts': 'Hệ chữ', 'fgrp.script.other': 'Khác', 'fgrp.empty': 'Chưa có ngôn ngữ nào trong hệ chữ này.',
   'adv.contrast': 'Contrast', 'adv.slant': 'Slant', 'adv.traits': 'Shape traits', 'adv.ot': 'OpenType', 'adv.tech': 'Công nghệ', 'adv.format': 'Định dạng', 'adv.styles': 'Số kiểu trong họ',

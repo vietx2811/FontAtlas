@@ -303,6 +303,7 @@ export type { SortKeyDto } from './SortKeyDto';
 export type { SourceDto } from './SourceDto';
 export type { StrengthDto } from './StrengthDto';
 export type { StyleStructureDto } from './StyleStructureDto';
+export type { StyleUnavailableDto } from './StyleUnavailableDto';
 export type { StylisticSetDto } from './StylisticSetDto';
 export type { SubclassFacetDto } from './SubclassFacetDto';
 export type { SuggestCombosReqDto } from './SuggestCombosReqDto';

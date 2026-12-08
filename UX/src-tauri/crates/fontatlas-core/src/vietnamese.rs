@@ -77,6 +77,16 @@ pub fn vi_required_chars() -> Vec<char> {
     v
 }
 
+/// Ký tự trong `vi_required_chars` mà cmap Unicode KHÔNG có glyph dựng sẵn.
+/// Một định nghĩa cho `supports_vietnamese` và mức "full" của bộ lọc ngôn ngữ `vie`.
+pub fn vi_missing_precomposed(font: &FontRef) -> Vec<char> {
+    let unicode = unicode_cmap(font);
+    vi_required_chars()
+        .into_iter()
+        .filter(|c| unicode.as_ref().and_then(|m| m.map_codepoint(*c)).is_none_or(|g| g.to_u32() == 0))
+        .collect()
+}
+
 fn is_composite(font: &FontRef, gid: GlyphId) -> bool {
     let (Ok(glyf), Ok(loca)) = (font.glyf(), font.loca(None)) else {
         return false;
@@ -120,11 +130,7 @@ pub(crate) fn coverage(font: &FontRef) -> VietnameseCoverage {
             .filter(|g| g.to_u32() != 0)
     };
     let chars = vi_required_chars();
-    let missing: Vec<char> = chars
-        .iter()
-        .copied()
-        .filter(|c| map(*c).is_none())
-        .collect();
+    let missing = vi_missing_precomposed(font);
     let present: Vec<GlyphId> = chars
         .iter()
         .filter(|c| !c.is_ascii())

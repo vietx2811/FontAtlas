@@ -1,7 +1,6 @@
 import type { Api } from '../../api';
 import type { FaceRowDto } from '../../bindings';
-import { numberText, unitText } from '../detail/tabs/measurements';
-import { formatDecimal } from '../../i18n';
+import { studioMetric } from '../detail/tabs/measurements';
 import { TermTip, termName } from '../ui/terms';
 import { useStripFaces } from './DetailStrip';
 
@@ -12,8 +11,6 @@ const ART: Record<string, React.ReactNode> = {
 };
 const METRICS = ['x_height_em', 'contrast', 'aperture'] as const;
 const LABEL: Record<string, string> = { x_height_em: 'x-height', contrast: 'Contrast', aperture: 'Aperture' };
-/** Độ tương phản là tỷ số dày/mảnh: in dạng "8,6∶1" cho dễ đọc. */
-const valueText = (k: string, v: number, unit: string | null): string => (k === 'contrast' ? `${formatDecimal(v, 1)}∶1` : numberText(v, unit) + unitText(unit));
 
 /** Số đo chính của font trong một vai: icon + số, thuật ngữ có tooltip. Số chưa đo được thì không hiện. */
 export function ZoneMeta({ api, row }: { api: Api; row: FaceRowDto }): React.JSX.Element | null {
@@ -22,11 +19,14 @@ export function ZoneMeta({ api, row }: { api: Api; row: FaceRowDto }): React.JSX
   if (!shown.length) return null;
   return (
     <ul className="fa-zone-metrics" data-testid="zone-metrics">
-      {shown.map(({ k, m }) => (
-        <li key={k}><TermTip term={k}><span aria-label={`${termName(k)} ${valueText(k, m.value!, m.unit)}`}>
-          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>{ART[k]}</svg><i>{LABEL[k]}</i><b>{valueText(k, m.value!, m.unit)}</b>
-        </span></TermTip></li>
-      ))}
+      {shown.map(({ k, m }) => {
+        const { value, unit, raw } = studioMetric(k, m.value!, m.unit);
+        return (
+          <li key={k}><TermTip term={k} extra={raw}><span aria-label={`${termName(k)} ${value}${unit}`}>
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>{ART[k]}</svg><i>{LABEL[k]}</i><b>{value}{unit}</b>
+          </span></TermTip></li>
+        );
+      })}
     </ul>
   );
 }

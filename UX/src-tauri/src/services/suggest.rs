@@ -48,6 +48,8 @@ pub(crate) fn traits_of(b: &IndexBundle, p: &FaceProfile, eff: &EffMap) -> Trait
         stress_deg: axis(p, AxisId::StressDeg),
         a_storeys: reading(&p.a_storeys),
         g_storeys: reading(&p.g_storeys),
+        weight_class: p.weight_class,
+        slant_deg: axis(p, AxisId::SlantDeg),
         vi_missing: Some(p.vi_missing as u32),
         has_tnum: p.has_tnum,
         family_rb: Some(facts.has_regular && facts.has_bold),

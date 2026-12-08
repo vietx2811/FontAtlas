@@ -1,13 +1,13 @@
 // Nguồn của Picker (G5): Pairs · Role fit · Similar · Pinned · Recent. Mỗi nguồn trả cùng một dạng `PickItem`.
 import type { Api, FaceKeyDto } from '../../api';
-import type { ComboRoleDto, FaceRowDto, FitDto, RoleRefDto, WhyDto } from '../../bindings';
+import type { ComboRoleDto, FaceRowDto, FitDto, RoleRefDto, WhyDto, StyleUnavailableDto } from '../../bindings';
 import { t, hasKey, getLocale } from '../../i18n';
 import { anchorPairRole } from './deskRoles';
 import { splitReasons } from './techniques';
 
 export const SOURCES = ['pair', 'role', 'sim', 'pin', 'recent'] as const;
 export type PickSource = typeof SOURCES[number];
-export type PickItem = { face: FaceKeyDto; row: FaceRowDto; /** Câu "vì sao" đã dịch (≤ 1 dòng). */ summary: string; /** Mã lý do + cảnh báo thô (nhãn kỹ thuật, khớp/lệch). */ reasons?: WhyDto[]; fit?: FitDto | null; pinned?: boolean; fromPeek?: boolean;
+export type PickItem = { face: FaceKeyDto; row: FaceRowDto; /** Câu "vì sao" đã dịch (≤ 1 dòng). */ summary: string; /** Mã lý do + cảnh báo thô (nhãn kỹ thuật, khớp/lệch). */ reasons?: WhyDto[]; fit?: FitDto | null; pinned?: boolean;
   /** Backend báo font thiếu ký tự tiếng Việt (mã lý do `missing_vietnamese`). Hiện dấu "!" thay vì chữ. */ viMissing?: boolean;
   /** Nguồn Ghép (G4): phong cách pair của dòng, mức hợp phong cách, cổng (safe/controlled/experimental). Chỉ nhãn, không số. */ styles?: string[]; styleFit?: FitDto; gate?: string; /** Font khác cùng họ (kể cả bản trùng tên khác hash) đã gom vào thẻ này. */ alts?: PickItem[] };
 export const PROFILES = ['body', 'caption', 'heading', 'display', 'quote', 'label', 'numerals'] as const;
@@ -32,8 +32,8 @@ function knownRole(name: string, profile: Profile | null = null): RoleRefDto | n
   const p = profile ?? guessProfile(name);
   return p ? { name, profile: p, size: null } : null;
 }
-const PRESET = ['display', 'heading', 'subheading', 'body', 'caption', 'accent', 'quote', 'label', 'numerals'];
-export type LoadCtx = { /** Vai của font neo (nguồn Ghép). */ anchorRole?: ComboRoleDto | null; /** Phong cách pair đang chọn; '' = Tự động (mọi phong cách, xếp theo mức). */ style?: string; role: ComboRoleDto; profile: Profile | null; anchor: FaceKeyDto | null; current: FaceKeyDto | null; caseId: number; projectVi: boolean; mode: 'safe' | 'controlled' | 'experimental' | string };
+const PRESET = ['display', 'heading', 'subheading', 'body', 'caption', 'accent', 'quote', 'label', 'numerals', 'ui', 'mono', 'logo'];
+export type LoadCtx = { /** Phong cách backend báo chưa chạy được với font neo này. */ onUnavailable?(list: StyleUnavailableDto[]): void; /** Vai của font neo (nguồn Ghép). */ anchorRole?: ComboRoleDto | null; /** Phong cách pair đang chọn; '' = Tự động (mọi phong cách, xếp theo mức). */ style?: string; role: ComboRoleDto; profile: Profile | null; anchor: FaceKeyDto | null; current: FaceKeyDto | null; caseId: number; projectVi: boolean; mode: 'safe' | 'controlled' | 'experimental' | string };
 
 export async function loadSource(api: Api, src: PickSource, c: LoadCtx): Promise<PickItem[]> {
   const target = roleRef(c);
@@ -43,6 +43,7 @@ export async function loadSource(api: Api, src: PickSource, c: LoadCtx): Promise
     if (aRef && tRef) {
       // Ghép theo vai + phong cách pair (G4). Cổng theo chế độ của Case: safe = chỉ an toàn; controlled = + có kiểm soát; còn lại mọi cổng.
       const page = await api.suggestPartners(c.anchor, { anchorRole: aRef, targetRole: tRef, styles: c.style ? [c.style] : [], projectVi: c.projectVi, limit: CLAMP, offset: 0, filter: null });
+      c.onUnavailable?.(page.unavailable ?? []);
       const allow = c.mode === 'safe' ? ['safe'] : c.mode === 'controlled' ? ['safe', 'controlled'] : ['safe', 'controlled', 'experimental'];
       return page.items.filter(p => allow.includes(p.gate)).map(p => ({ face: p.face, row: p.row, fit: p.roleFit, styles: p.styles, styleFit: p.styleFit, gate: p.gate, reasons: [...p.reasons, ...p.warnings], summary: summaryOf([...p.reasons, ...p.warnings]), viMissing: hasViMissing([...p.reasons, ...p.warnings]) }));
     }
@@ -86,18 +87,18 @@ export function groupFamilies(items: readonly PickItem[], textRole = false): Pic
     const head = textRole ? group.reduce((best, i) => (textRank(i) < textRank(best) ? i : best)) : group[0];
     return { ...head, alts: group.filter(i => i !== head) };
   });
-  const sturdy = textRole ? out.filter(i => i.fromPeek || !tooThin(i.row)) : out;
+  const sturdy = textRole ? out.filter(i => !tooThin(i.row)) : out;
   return sturdy.length ? sturdy : out;
 }
 
 /** Bỏ họ của font neo khỏi gợi ý ghép: ghép là hai HỌ khác nhau. Font đang xem thử giữ lại. */
 export const notFamily = (items: PickItem[], family: string | undefined): PickItem[] => {
   const f = family?.trim().toLowerCase();
-  return f ? items.filter(i => i.fromPeek || i.row.family.trim().toLowerCase() !== f) : items;
+  return f ? items.filter(i => i.row.family.trim().toLowerCase() !== f) : items;
 };
 
 /** Mã nói về QUAN HỆ giữa hai font (kỹ thuật ghép): đứng trước các mã hợp vai đơn lẻ. */
-const PAIRING = /^(serif_vs_sans|same_|display_vs_neutral|image_close|similar_|class_not_contrasting|xheight_mismatch|too_close|pair_clash)/;
+const PAIRING = /^(weight_contrast|width_contrast|mono_companion_|serif_vs_sans|same_|display_vs_neutral|image_close|similar_|class_not_contrasting|xheight_mismatch|too_close|pair_clash)/;
 const pairingFirst = (ws: readonly WhyDto[]): WhyDto[] => [...ws.filter(w => PAIRING.test(w.code)), ...ws.filter(w => !PAIRING.test(w.code))];
 
 /** Giữ các font thuộc `classes` (OR). Lọc phía backend bằng query_faces({faceKeys, classes}) vì dòng không mang class. */

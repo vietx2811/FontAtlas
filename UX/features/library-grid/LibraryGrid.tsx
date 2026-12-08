@@ -5,6 +5,7 @@ import type { LibraryApi } from './api';
 import { DEFAULT_PREVIEW_MODE, FaceCell, type PickMods, type PreviewMode } from './FaceCell';
 import { FontFaceLoader, ScrollVelocity, browserLoaderDeps } from './fontFaceLoader';
 import { usePagedFaces, type PagedFaces } from './pagedFaces';
+import { PendingBar, useLate } from './PendingBar';
 import { GroupHeader } from './GroupHeader';
 import { useFamilyGroups } from './familyGroups';
 import { HEADER_H, buildLayout, faceSpansOf, groupsCover, rowOfFace, type FamilyGroup, type LayoutRow } from './groupLayout';
@@ -125,6 +126,7 @@ export function LibraryGrid({
   const box = useRef<HTMLDivElement>(null);
   const size = useSize(box, { width, height });
   const { paged, snap } = usePagedFaces(api, query);
+  const late = useLate(snap.pending && snap.total !== null);
   const seenRefresh = useRef(refreshKey);
   const scanningRef = useRef(scanning); scanningRef.current = scanning;
   useEffect(() => {
@@ -244,6 +246,15 @@ export function LibraryGrid({
   const rowCount = glayout ? glayout.length : Math.ceil(total / cols);
   // Neo cuộn theo FACE đầu tiên đang thấy: bật/tắt nhóm, thu gọn, đổi số cột, đổi cao hàng… đều giữ đúng font đó trong tầm nhìn.
   const listRef = useListRef(null);
+  // Kết quả của chữ tìm mới thay tại chỗ (lưới không bị dựng lại) → cuộn về đầu.
+  const shownText = useRef(snap.query?.text ?? '');
+  useEffect(() => {
+    const next = snap.query?.text ?? '';
+    if (shownText.current === next || snap.pending) return;
+    shownText.current = next;
+    const el = listRef.current?.element;
+    if (el) el.scrollTop = 0;
+  }, [snap.query, snap.pending, listRef]);
   const topFace = useRef(0);
   const anchorQuery = useRef(snap.queryKey);
   useLayoutEffect(() => {
@@ -266,7 +277,8 @@ export function LibraryGrid({
   }, [groups, headRows, listRef]);
 
   return (
-    <div ref={box} role="grid" data-layout={layout} data-grouped={glayout ? 'true' : undefined} aria-rowcount={rowCount} aria-colcount={cols} style={{ width: width ?? '100%', height: height ?? '100%' }}>
+    <div ref={box} role="grid" data-layout={layout} data-grouped={glayout ? 'true' : undefined} data-pending={late || undefined} aria-busy={late || undefined} aria-rowcount={rowCount} aria-colcount={cols} style={{ width: width ?? '100%', height: height ?? '100%' }}>
+      <PendingBar on={late} />
       {previewError && (
         <div role="alert">
           {t('grid.previewFail', { msg: previewError })}{' '}

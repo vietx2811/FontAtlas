@@ -15,7 +15,7 @@ async function mount() {
   const f = (await api.queryFaces({ limit: 200 })).items;
   await api.setComboSlot(res.comboId, 'body', { hashHex: f.find(x => x.family !== 'Playfair Display')!.hashHex, faceIndex: 0 }).catch(() => undefined);
   await api.addComboRole(res.comboId, 'caption'); // vai trống
-  render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body', trial: null }} />); await settle();
+  render(<PairingDesk api={api} desk={{ caseId: res.case.id, comboId: res.comboId, role: 'body' }} />); await settle();
   return { api, res };
 }
 
