@@ -61,9 +61,10 @@ function Properties({ api }: { api: Api }): React.JSX.Element {
         <div className="fa-fg-col">
           <Section api={api} id="contrast" />
           <Section api={api} id="slant_deg" />
-          {!catalog && <Section api={api} id="anatomy" />}
         </div>
       </div>
+      {/* Nhiều đặc trưng: trải hết bề ngang thành 2 cột, không kéo cột phải dài thêm. */}
+      {!catalog && <div className="fa-fg-wide"><Section api={api} id="anatomy" /></div>}
       {!catalog && <details className="fa-fg-other" open={extra.length > 0 || undefined}>
         <summary>{t('fgrp.otherAxes')}</summary>
         <div className="fa-fg-chips">

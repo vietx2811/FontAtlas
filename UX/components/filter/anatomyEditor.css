@@ -1,4 +1,6 @@
-.fa-anat { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fa-anat { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px 20px; align-content: start; min-width: 0; }
+.fa-anat > p { grid-column: 1 / -1; margin: 0; }
+.fa-anat-wait { font-size: var(--text-xs, 12px); color: var(--muted); }
 /* Cột hẹp thì dãy chip xuống dòng dưới tên (và tự xuống dòng tiếp), không bao giờ bị cắt. */
 .fa-anat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .fa-anat-name { flex: 0 0 64px; font-size: var(--text-xs, 12px); color: var(--muted); cursor: help; }

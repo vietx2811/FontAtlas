@@ -1846,7 +1846,7 @@
       for (const w of [1344, 1000]) {
         await win([w, 756]);
         q('[data-group=properties]').click();
-        const chips = await wait(() => { const c = [...document.querySelectorAll('[data-testid=group-popover] .fa-anat-chip')]; return c.length === 12 ? c : null; }, 8000);
+        const chips = await wait(() => { const c = [...document.querySelectorAll('[data-testid=group-popover] .fa-anat-chip')]; return c.length === 38 ? c : null; }, 8000);
         await settle(600);
         const p = document.querySelector('[data-testid=group-popover]'); const right = p?.getBoundingClientRect().right ?? 0;
         const over = chips ? Math.round(Math.max(...chips.map(c => c.getBoundingClientRect().right)) - right) : null;

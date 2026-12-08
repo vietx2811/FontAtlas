@@ -1,4 +1,5 @@
 // Backend giả cho dev (trình duyệt/`cargo tauri dev` không có 6a) và Vitest. Hành vi bám bảng lệnh 6a.
+import { ANATOMY_ORDER, anatomyCodes } from '../components/filter/anatomyTraits';
 import { composeCompare } from './compare';
 import { downloadBlob } from './download';
 import { cssSize, type FaceRow, type PxBucket } from '../features/library-grid/types';
@@ -496,14 +497,21 @@ export function createMockApi(o: MockOptions = {}): Api {
     },
     async anatomyFacets(q = {}) {
       const { items } = await this.queryFaces({ ...q, anatomy: [], offset: 0, limit: 1000 });
-      const CODES = ['pointed', 'flat', 'round'];
       const hash = (str: string) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-      // Mock: mã suy ra từ hash tên family (ổn định giữa các lần gọi); beta theo bảng held-out của backend (chỉ M-flat đã đủ chuẩn).
-      return ['apex_a', 'apex_m', 'apex_v', 'apex_w'].map(traitId => {
-        const counts = new Map<string, number>(CODES.map(c => [c, 0]));
+      // Mock: mã suy ra từ hash tên family (ổn định giữa các lần gọi); beta theo bảng held-out của backend (apex: chỉ M-flat đã đủ chuẩn).
+      return ANATOMY_ORDER.map(traitId => {
+        const codes = anatomyCodes(traitId);
+        const apex = traitId.startsWith('apex_');
+        const counts = new Map<string, number>(codes.map(c => [c, 0]));
         let unknown = 0;
-        for (const r of items) { const h = hash(`${traitId}:${r.family}`) % 11; if (h === 10) { unknown++; continue; } const code = h < 6 ? 'flat' : h < 8 ? 'round' : 'pointed'; counts.set(code, (counts.get(code) ?? 0) + 1); }
-        return { traitId, unknown, values: CODES.map(code => ({ code, count: counts.get(code) ?? 0, beta: !(traitId === 'apex_m' && code === 'flat') })) };
+        for (const r of items) {
+          const h = hash(`${traitId}:${r.family}`) % 11;
+          if (h === 10) { unknown++; continue; }
+          const code = apex ? (h < 6 ? 'flat' : h < 8 ? 'round' : 'pointed') : codes[h % codes.length]!;
+          counts.set(code, (counts.get(code) ?? 0) + 1);
+        }
+        const beta = (code: string) => (apex ? !(traitId === 'apex_m' && code === 'flat') : traitId === 'q_tail' || (traitId === 'a_storey' && code === 'single'));
+        return { traitId, unknown, values: codes.map(code => ({ code, count: counts.get(code) ?? 0, beta: beta(code) })) };
       });
     },
     async classFacets(q = {}) {

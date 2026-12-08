@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { anatomyPathOfTerm } from '../filter/anatomyTraits';
 import { hasKey, t, type I18nKey } from '../../i18n';
 import { AXIS_PATHS } from '../detail/tabs/axisIcons';
 import { Tooltip } from './Tooltip';
@@ -56,6 +57,8 @@ const ILLU: Record<string, ReactNode> = {
 /** Thuật ngữ đã có hình riêng, hoặc dùng lại icon trục (24×24) phóng to. */
 function TermIllu({ term }: { term: string }): React.JSX.Element | null {
   const k = termKey(term);
+  const anat = anatomyPathOfTerm(k);
+  if (anat) return <svg className="fa-term-art small" viewBox="0 0 24 24" width="48" height="48" aria-hidden {...G} strokeWidth={1.4}><path d={anat} /></svg>;
   if (ILLU[k]) return <svg className="fa-term-art" viewBox="0 0 96 56" width="96" height="56" aria-hidden {...G}>{ILLU[k]}</svg>;
   if (AXIS_PATHS[k]) return <svg className="fa-term-art small" viewBox="0 0 24 24" width="48" height="48" aria-hidden {...G} strokeWidth={1.4}>{AXIS_PATHS[k]}</svg>;
   return null;

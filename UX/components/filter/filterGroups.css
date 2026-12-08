@@ -31,6 +31,7 @@
 .fa-fg-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .fa-fg-col + .fa-fg-col { border-left: 1px solid var(--border); padding-left: 16px; }
 .fa-fg-col:empty { display: none; }
+.fa-fg-wide { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .fa-fg-sec { position: relative; min-width: 0; }
 .fa-fg-sechead { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 20px; }
 .fa-fg-sechead h4 { margin: 0 0 4px; font-size: var(--text-xs); font-weight: 700; }
