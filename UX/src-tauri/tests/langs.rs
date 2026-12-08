@@ -438,7 +438,7 @@ fn without_chars(font: &[u8], drop: &[char]) -> Vec<u8> {
     cmap.extend(sub);
 
     let mut out = font.to_vec();
-    while out.len() % 4 != 0 {
+    while !out.len().is_multiple_of(4) {
         out.push(0);
     }
     let at = out.len() as u32;

@@ -124,7 +124,7 @@ fn cache_lives_until_data_changes() {
     let before = family_cards::builds();
     std::thread::scope(|sc| {
         for _ in 0..6 {
-            sc.spawn(|| cards());
+            sc.spawn(cards);
         }
     });
     assert_eq!(family_cards::builds(), before + 1, "không dựng song song");
