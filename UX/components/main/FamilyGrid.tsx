@@ -1,6 +1,6 @@
 /**
- * Chế độ "Theo họ": mỗi họ một thẻ (mọi weight trong một thẻ). Bấm thẻ = mở các face của họ; ⌘/Shift = chọn nhiều họ;
- * chuột phải = Bật/Tắt, Yêu thích, Tag, Hiện trong Finder cho các họ đang chọn.
+ * Chế độ "Theo họ": mỗi họ một thẻ (mọi weight trong một thẻ). Bấm thẻ = chọn + Side Peek; bấm đúp/Enter = vào các kiểu của họ;
+ * ⌘ bật tắt, ⇧ chọn dải, ⌘A chọn hết, Esc bỏ chọn, mũi tên chuyển chọn (⇧ mở rộng). Chuột phải = thao tác cho các họ đang chọn.
  * TODO: kéo thả cả họ vào Font List/Combo; kéo ra ngoài app = mọi file của họ.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import type { Api, FaceQuery } from '../../api';
 import { toFaceQueryDto } from '../../api/tauri';
 import type { FamilyCardDto, FamilyKeyDto, FamilyQueryDto, TagDto } from '../../bindings';
 import { FamilyCard } from '../../features/library-grid/FamilyCard';
+import { defaultStyleIndex } from '../../features/library-grid/useHoverScrub';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import { PendingBar, useLate } from '../../features/library-grid/PendingBar';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
@@ -17,11 +18,14 @@ import { bucketFor, cardHeight, cellMinWidth } from '../../features/library-grid
 import { useCardFields } from '../../store/cardFields';
 import { useNoticeStore } from '../../store/notices';
 import { useScanStore } from '../../store/scan';
-import { useFavoriteStore, useStarDelta } from '../../store/selection';
+import { useFamilySelection } from '../../store/familySelection';
+import { SELECT_MAX, useFavoriteStore, useStarDelta } from '../../store/selection';
 import { useUiStore } from '../../store/ui';
+import { useFaceActions } from '../faces/FaceActions';
 import { Modal } from '../Modal';
 import { Icon, type IconName } from '../sidebar/icons';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
+import { compareRows, pairRows, shortcutBlocked } from './SelectionPill';
 
 const GAP = 8; const PAGE = 100; const OVERSCAN = 2;
 /**
@@ -43,6 +47,11 @@ export function familyQueryOf(source: 'library' | 'google', q: FaceQuery, text: 
   };
 }
 export const familyId = (k: FamilyKeyDto): string => `${k.source}\u0000${k.family}`;
+/** Face đại diện cho họ (kiểu đang hiện trên thẻ, không có thì kiểu đầu tiên có file). Họ chưa tải: null. */
+export const repFace = (c: FamilyCardDto) => c.styles[defaultStyleIndex(c.styles, c.previewStyle)]?.face ?? c.styles.find(s => s.face)?.face ?? null;
+const localFaces = (c: FamilyCardDto) => c.styles.flatMap(s => (s.face ? [s.face] : []));
+/** Hành động chỉ áp được cho một phần nhóm thì ghi rõ. */
+const applies = (n: number, m: number): string | undefined => (n < m ? t('fam.applies', { n, m }) : undefined);
 
 /** Lưới dùng cho một nguồn trực tuyến: truy vấn riêng thay cho truy vấn face của Library, cùng thẻ và thao tác. */
 export type FamilyScope = {
@@ -54,6 +63,8 @@ export type FamilyScope = {
   /** Mục menu riêng của nguồn, đứng sau Bật/Tắt. */
   entries(targets: FamilyCardDto[]): MenuEntry[];
   open(card: FamilyCardDto): void;
+  /** Đang chọn nhiều hơn một họ (hoặc không còn chọn): đóng khung xem nhanh. */
+  closePeek?(): void;
   /** `excluded`: số họ chưa tải bị loại chỉ vì bộ lọc cần đo. */
   onResult(total: number, excluded: number): void;
   onError(e: unknown): void;
@@ -77,7 +88,11 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const filteredTags = useUiStore(s => s.filters.tagIds);
   const [cards, setCards] = useState<(FamilyCardDto | undefined)[] | null>(null);
   const [tags, setTags] = useState<TagDto[]>([]);
-  const [selected, setSelected] = useState<ReadonlyMap<string, FamilyCardDto>>(() => new Map());
+  const selected = useFamilySelection(s => s.cards);
+  const setSelected = useFamilySelection(s => s.set);
+  const faceActions = useFaceActions();
+  const selectedId = useUiStore(s => s.selectedId);
+  const view = useUiStore(s => s.view);
   const [menu, setMenu] = useState<{ at: MenuAnchor; targets: FamilyCardDto[]; el: HTMLElement | null } | null>(null);
   const [confirm, setConfirm] = useState<{ cards: FamilyCardDto[]; files: number } | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -134,12 +149,17 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     pages.forEach(p => void load(p, g));
   }, [load]);
 
+  // Chỉ danh sách thành viên đổi (Gần đây/Đang bật cập nhật ngay khi chọn thẻ) thì đọc lại tại chỗ, không coi là truy vấn mới.
+  const queryId = `${view}:${JSON.stringify(familyQuery, (k, v) => (k === 'faceKeys' ? undefined : v))}`;
+  const lastQuery = useRef<string | null>(null);
   useEffect(() => {
+    if (lastQuery.current === queryId) { reload(); return; }
+    lastQuery.current = queryId;
     // Giữ thẻ cũ tới khi truy vấn mới trả về (không chớp trống); vùng chọn bỏ ngay.
-    asked.current = new Set(); setSelected(new Map()); anchor.current = null;
+    asked.current = new Set(); clearPicked(); anchor.current = null;
     swap.current = gen.current + 1; setPending(true);
     reload();
-  }, [reload]);
+  }, [reload]); // eslint-disable-line react-hooks/exhaustive-deps
   const dataRev = `${scanVersion}:${libraryRev}:${contentRev}:${scope?.rev ?? 0}`;
   const seen = useRef(dataRev);
   const selectedRef = useRef(selected); selectedRef.current = selected;
@@ -150,7 +170,9 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     // Họ đã bị gỡ thì bỏ khỏi vùng chọn; họ còn lại lấy dữ liệu mới.
     void Promise.all([...selectedRef.current].map(([id, c]) => api.getFamilyCard(c.key).then(x => [id, x] as const, () => [id, null] as const))).then(r => {
       if (!r.length) return;
-      setSelected(prev => { const next = new Map(prev); for (const [id, x] of r) if (next.has(id)) { if (x) next.set(id, x); else next.delete(id); } return next; });
+      const next = new Map(useFamilySelection.getState().cards);
+      for (const [id, x] of r) if (next.has(id)) { if (x) next.set(id, x); else next.delete(id); }
+      setSelected(next);
     });
   }, [dataRev, reload, api]);
   useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
@@ -227,6 +249,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     const delta = (c: FamilyCardDto) => { const n = c.styles.filter(s => s.face).length; return c.isFavorite === on ? 0 : on ? n : n === 1 ? -1 : 0; };
     useStarDelta.getState().add(targets.reduce((sum, c) => sum + delta(c), 0));
     const ids = new Set(targets.map(c => familyId(c.key)));
+    setSelected(new Map([...useFamilySelection.getState().cards].map(([id, c]) => [id, ids.has(id) ? { ...c, isFavorite: on } : c])));
     setCards(p => p && p.map(c => (c && ids.has(familyId(c.key)) ? { ...c, isFavorite: on } : c)));
     const done: FamilyCardDto[] = []; const errors: string[] = [];
     for (const c of targets) {
@@ -248,40 +271,148 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
 
   const open = (c: FamilyCardDto) => {
     if (scope) { scope.open(c); return; }
-    const faces = c.styles.flatMap(s => (s.face ? [s.face] : []));
+    const faces = localFaces(c);
     if (faces.length) useUiStore.getState().openFamily({ name: c.family, faces });
   };
 
-  const pick = (c: FamilyCardDto, index: number, e: React.MouseEvent) => {
-    const toggle = e.metaKey || e.ctrlKey;
-    if (!toggle && !e.shiftKey) return false;
-    const next = new Map(selected);
-    if (e.shiftKey && anchor.current !== null) {
-      const [a, b] = [anchor.current, index].sort((x, y) => x - y);
-      for (let i = a; i <= b; i += 1) { const x = cards?.[i]; if (x) next.set(familyId(x.key), x); }
-    } else {
-      const id = familyId(c.key);
-      if (next.has(id)) next.delete(id); else next.set(id, c);
-      anchor.current = index;
-    }
+  /** selectedId do lưới này đặt: đổi khác đi (đóng Side Peek, mở font khác) thì vùng chọn họ không còn đúng. */
+  const ours = useRef(selectedId);
+  const show = (id: string | null) => { ours.current = id; useUiStore.getState().select(id); };
+  useEffect(() => {
+    if (selectedId === ours.current) return;
+    ours.current = selectedId;
+    clearPicked(); anchor.current = null;
+  }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Đặt vùng chọn và đồng bộ Side Peek: một họ = xem họ đó; nhiều họ = bảng tóm tắt. */
+  const choose = (next: ReadonlyMap<string, FamilyCardDto>) => {
     setSelected(next);
-    return true;
+    const one = next.size === 1 ? [...next.values()][0]! : null;
+    if (scope) { if (one) scope.open(one); else scope.closePeek?.(); return; }
+    const face = one && repFace(one);
+    show(face ? `${face.hashHex}:${face.faceIndex}` : null);
+  };
+  function clearPicked() { setSelected(new Map()); scopeRef.current?.closePeek?.(); }
+  const clearAll = () => { anchor.current = null; if (scope) clearPicked(); else choose(new Map()); };
+
+  /** Các họ trong dải [a, b] theo vị trí; trang chưa nạp thì đọc thêm. */
+  const rangeCards = async (a: number, b: number): Promise<FamilyCardDto[]> => {
+    const loaded = Array.from({ length: b - a + 1 }, (_, i) => cards?.[a + i]);
+    if (loaded.every(Boolean)) return loaded as FamilyCardDto[];
+    const out: FamilyCardDto[] = [];
+    for (let off = a; off <= b; off += PAGE) {
+      const r = await api.queryFamilies({ ...familyQuery, offset: off, limit: Math.min(PAGE, b - off + 1) });
+      out.push(...r.items);
+      if (!r.items.length) break;
+    }
+    return out;
+  };
+  const selectRange = (from: number, to: number, add: boolean) => {
+    const a = Math.min(from, to); const b = Math.min(Math.max(from, to), a + SELECT_MAX - 1);
+    const apply = (list: FamilyCardDto[]) => {
+      const next = new Map(add ? useFamilySelection.getState().cards : []);
+      list.forEach(x => next.set(familyId(x.key), x));
+      choose(next);
+    };
+    const loaded = Array.from({ length: b - a + 1 }, (_, i) => cards?.[a + i]);
+    if (loaded.every(Boolean)) apply(loaded as FamilyCardDto[]);
+    else void rangeCards(a, b).then(apply);
   };
 
+  const pick = (c: FamilyCardDto, index: number, e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => {
+    const toggle = e.metaKey || e.ctrlKey;
+    if (e.shiftKey && anchor.current !== null) { selectRange(anchor.current, index, toggle); return; }
+    anchor.current = index;
+    const id = familyId(c.key);
+    if (!toggle) { choose(new Map([[id, c]])); return; }
+    const next = new Map(useFamilySelection.getState().cards);
+    if (next.has(id)) next.delete(id); else next.set(id, c);
+    choose(next);
+  };
+
+  /** Mũi tên chuyển vùng chọn; ⇧ mở rộng từ mốc. */
+  const wantFocus = useRef<number | null>(null);
+  const move = (from: number, key: string, shift: boolean) => {
+    const step = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : key === 'ArrowUp' ? -cols : cols;
+    const to = from + step;
+    if (to < 0 || to >= total) return;
+    wantFocus.current = to;
+    const el = box.current;
+    if (el) {
+      const top = Math.floor(to / cols) * ROW_H;
+      if (top < el.scrollTop) el.scrollTop = top;
+      else if (size.h && top + ROW_H > el.scrollTop + size.h) el.scrollTop = top + ROW_H - size.h;
+      setScrollTop(el.scrollTop);
+    }
+    if (shift) { if (anchor.current === null) anchor.current = from; selectRange(anchor.current, to, false); return; }
+    anchor.current = to;
+    const x = cards?.[to];
+    if (x) choose(new Map([[familyId(x.key), x]]));
+  };
+  useEffect(() => {
+    if (wantFocus.current === null) return;
+    const el = box.current?.querySelector<HTMLElement>(`[data-index="${wantFocus.current}"] .fa-fam`);
+    if (!el) return;
+    wantFocus.current = null;
+    el.focus({ preventScroll: true });
+  });
+
+  const selectAll = async () => {
+    if (!total) return;
+    const list = await rangeCards(0, Math.min(total, SELECT_MAX) - 1);
+    anchor.current = 0;
+    choose(new Map(list.map(x => [familyId(x.key), x])));
+    if (total > SELECT_MAX) useNoticeStore.getState().push({ kind: 'info', text: t('sel.firstN', { n: SELECT_MAX, total }) });
+  };
+  // ⌘A / Esc: không gõ chữ, không menu/hộp thoại, focus ở lưới hoặc ngoài mọi vùng.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = e => {
+    if (shortcutBlocked(e)) return;
+    const a = document.activeElement;
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+      if (!(box.current?.contains(a) || a === document.body || a === null)) return;
+      e.preventDefault(); void selectAll();
+    } else if (e.key === 'Escape' && useFamilySelection.getState().cards.size) { e.preventDefault(); clearAll(); }
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    document.addEventListener('keydown', on);
+    return () => document.removeEventListener('keydown', on);
+  }, []);
+
   const targetsOf = (c: FamilyCardDto): FamilyCardDto[] => {
-    if (selected.has(familyId(c.key))) return [...selected.keys()].map(id => cards?.find(x => x && familyId(x.key) === id) ?? selected.get(id)!);
-    setSelected(new Map([[familyId(c.key), c]]));
+    const now = useFamilySelection.getState().cards;
+    if (now.has(familyId(c.key))) return [...now.keys()].map(id => cards?.find(x => x && familyId(x.key) === id) ?? now.get(id)!);
+    choose(new Map([[familyId(c.key), c]]));
     return [c];
   };
 
-  const entries = (targets: FamilyCardDto[]): MenuEntry[] => {
+  /** Thêm vào Font List / Pairing: mọi file đã có của các họ được chọn. */
+  const addToLists = async (targets: FamilyCardDto[], at: MenuAnchor) => {
+    const faceKeys = targets.flatMap(localFaces).slice(0, SELECT_MAX);
+    if (!faceKeys.length || !faceActions) return;
+    try {
+      const page = await api.queryFaces({ faceKeys, offset: 0, limit: faceKeys.length });
+      faceActions.openProjectMenu(page.items, at);
+    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: e instanceof Error ? e.message : String(e) }) }); }
+  };
+
+  const entries = (targets: FamilyCardDto[], at: () => MenuAnchor): MenuEntry[] => {
     const ico = (name: IconName) => <Icon name={name} size={15} />;
+    const m = targets.length;
     const allActive = targets.every(c => c.availability === 'active');
     const allFav = targets.every(c => c.isFavorite);
+    const reps = targets.flatMap(c => repFace(c) ?? []);
+    const part = applies(reps.length, m);
     return [
       { id: 'active', icon: ico('power'), label: t(allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
       ...(scope?.entries(targets) ?? []),
       { id: 'fav', icon: ico('star'), label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
+      ...(faceActions ? [{ id: 'lists', icon: ico('folder'), label: t('fam.lists'), hint: part, disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void addToLists(targets, at()) }] : []),
+      ...(m > 1 ? [
+        { id: 'compare', icon: ico('compare'), label: t('topbar.compare'), hint: part, disabled: reps.length < 2, reason: t('fam.needLocal'), onSelect: () => compareRows(reps) },
+        { id: 'pair', icon: ico('pair'), label: t('topbar.pairThese'), hint: part, disabled: reps.length < 2, reason: t('fam.needLocal'), onSelect: () => pairRows(reps) },
+      ] : []),
       {
         id: 'tag', icon: ico('tag'), label: t('fam.tag'), disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
         items: tags.map(x => {
@@ -290,14 +421,26 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
         }),
       },
       { type: 'sep' },
-      { id: 'reveal', icon: ico('folder'), label: t('fam.reveal'), disabled: targets.length !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) },
+      { id: 'reveal', icon: ico('folder'), label: t('fam.reveal'), disabled: m !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) },
     ];
   };
+
+  // Side Peek và thanh chọn dùng đúng các hành động này.
+  const api_ = useRef({ entries, open, clearAll }); api_.current = { entries, open, clearAll };
+  const scoped = !!scope;
+  useEffect(() => {
+    useFamilySelection.setState({ actions: {
+      entries: (targets, at) => api_.current.entries(targets, at),
+      open: scoped ? null : c => api_.current.open(c),
+      clear: () => api_.current.clearAll(),
+    } });
+    return () => { useFamilySelection.setState({ actions: null, cards: new Map() }); };
+  }, [scoped]);
 
   return (
     <div ref={box} className="fa-fam-grid" data-testid="family-grid" data-pending={late || undefined} aria-busy={late || undefined} style={{ width: width ?? '100%', height: height ?? '100%', overflowY: 'auto' }}
       onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
-      onKeyDown={e => { if (e.key === 'Escape' && selected.size) { setSelected(new Map()); } }}>
+>
       <PendingBar on={late} />
       {cards && total === 0 && emptyState}
       {total > 0 && (
@@ -309,9 +452,12 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
                 if (!c) return <div key={`s${i}`} className="fa-cell fa-cell-skeleton" style={{ height: boxHeight }} aria-hidden />;
                 return (
                   <div key={familyId(c.key)} className="fa-fam-slot" data-selected={selected.has(familyId(c.key)) || undefined} data-testid="family-slot"
-                    onClickCapture={e => { if (!(e.target as HTMLElement).closest('button') && pick(c, i, e)) e.stopPropagation(); }}
+                    data-index={i} aria-current={selected.has(familyId(c.key)) || undefined}
+                    onClick={e => { if (!(e.target as HTMLElement).closest('button')) pick(c, i, e); }}
+                    onMouseDown={e => { if (e.shiftKey) e.preventDefault(); }}
                     onContextMenu={e => { e.preventDefault(); setMenu({ at: { x: e.clientX, y: e.clientY }, targets: targetsOf(c), el: e.currentTarget.querySelector<HTMLElement>('.fa-fam') }); }}
                     onKeyDown={e => {
+                      if (/^Arrow/.test(e.key) && !e.altKey && !e.metaKey && !e.ctrlKey && (e.target as HTMLElement).classList.contains('fa-fam')) { e.preventDefault(); move(i, e.key, e.shiftKey); return; }
                       if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
                       e.preventDefault();
                       const rect = e.currentTarget.getBoundingClientRect();
@@ -326,7 +472,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
           ))}
         </div>
       )}
-      {menu && <Menu entries={entries(menu.targets)} anchor={menu.at} label={tn('fam.menu', { n: menu.targets.length })} focusFirst returnFocus={menu.el} onClose={() => setMenu(null)} />}
+      {menu && <Menu entries={entries(menu.targets, () => menu.at)} anchor={menu.at} label={tn('fam.menu', { n: menu.targets.length })} focusFirst returnFocus={menu.el} onClose={() => setMenu(null)} />}
       {confirm && (
         <Modal title={t('fam.confirm.title')} onClose={() => setConfirm(null)}>
           <p data-testid="family-confirm">{t('fam.confirm.body', { n: confirm.files, name: confirm.cards.map(c => c.family).join(', ') })}</p>

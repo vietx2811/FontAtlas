@@ -1,0 +1,64 @@
+import { within, act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMockApi } from '../../../api/mock';
+import type { Api } from '../../../api';
+import { useUiStore } from '../../../store/ui';
+import { useFamilySelection } from '../../../store/familySelection';
+import { useSelectionStore } from '../../../store/selection';
+import { DetailPanel } from '../../detail/DetailPanel';
+import { FaceActionsProvider } from '../../faces/FaceActions';
+import { Library } from '../Library';
+import { TopBar } from '../TopBar';
+
+const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
+const initial = useUiStore.getState();
+const cards = () => screen.getAllByTestId('family-card');
+const peek = () => screen.getByTestId('selection-peek');
+
+async function mount(api: Api = createMockApi(), group = true) {
+  render(<FaceActionsProvider api={api}><TopBar api={api} /><Library api={api} width={1300} height={800} /><DetailPanel api={api} /></FaceActionsProvider>);
+  await settle();
+  act(() => useUiStore.getState().setGroupByFamily(group));
+  await settle();
+  return api;
+}
+
+describe('Side Peek theo vùng chọn', () => {
+  beforeEach(() => { useUiStore.setState(initial, true); useFamilySelection.getState().clear(); useSelectionStore.getState().clear(); });
+
+  it('chọn một family: có nút "Xem family" đưa vào các kiểu', async () => {
+    await mount();
+    const i = cards().findIndex(c => !!c.dataset.stack);
+    const name = cards()[i].getAttribute('aria-label')!;
+    fireEvent.click(cards()[i]); await settle();
+    expect(screen.queryByTestId('selection-peek')).toBeNull();
+    fireEvent.click(screen.getByTestId('peek-view-family')); await settle();
+    expect(useUiStore.getState().familyScope?.name).toBe(name);
+  });
+
+  it('chọn nhiều family: peek tóm tắt + thanh chọn; hành động áp cả nhóm', async () => {
+    const api = createMockApi();
+    const fav = vi.spyOn(api, 'setFamilyFavorite');
+    await mount(api);
+    fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
+    expect(within(peek()).getByTestId('peek-count').textContent).toBe('2 family');
+    expect(screen.getByTestId('family-selbar').textContent).toContain('2 family');
+    for (const name of ['Yêu thích', 'Thêm vào Font List / Pairing…', 'So sánh', 'Gắn tag']) expect(within(peek()).getByRole('button', { name: new RegExp(name.replace(/[.…]/g, '.')) })).toBeTruthy();
+    fireEvent.click(within(peek()).getByRole('button', { name: /^Yêu thích/ })); await settle();
+    expect(fav).toHaveBeenCalledTimes(2);
+    expect(within(peek()).getByRole('button', { name: /^Bỏ yêu thích/ })).toBeTruthy();
+    fireEvent.click(within(peek()).getByRole('button', { name: /Thêm vào Font List/ })); await settle();
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); await settle();
+    fireEvent.click(within(peek()).getByRole('button', { name: /Bỏ chọn/ })); await settle();
+    expect(screen.queryByTestId('selection-peek')).toBeNull();
+    expect(screen.queryByTestId('family-selbar')).toBeNull();
+  });
+
+  it('chọn nhiều face: peek tóm tắt số face và family', async () => {
+    await mount(createMockApi(), false);
+    const cells = screen.getAllByRole('gridcell');
+    fireEvent.click(cells[0]); fireEvent.click(cells[1], { metaKey: true }); await settle();
+    expect(within(peek()).getByTestId('peek-count').textContent).toBe('2 face');
+  });
+});

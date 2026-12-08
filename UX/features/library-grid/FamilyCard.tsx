@@ -128,10 +128,11 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-density={compact ? 'compact' : 'comfortable'} data-stack={single ? undefined : card.styleCount > 2 ? '2' : '1'} data-active={active || undefined} style={{ height: boxHeight }}
       onPointerEnter={warm.start} onPointerMove={scrub.onPointerMove} onPointerLeave={() => { scrub.reset(); warm.stop(); }}
       onFocus={warm.start} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { scrub.reset(); warm.stop(); } }}
-      onClick={() => onOpen?.(card)}
+      onDoubleClick={e => { if (!(e.target as HTMLElement).closest('button')) onOpen?.(card); }}
       onKeyDown={e => {
         if (e.target !== e.currentTarget) return;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); scrub.step(e.key === 'ArrowRight' ? 1 : -1); }
+        // ←/→ thuộc về lưới (chuyển vùng chọn); lướt kiểu là ⌥←/⌥→.
+        if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); e.stopPropagation(); scrub.step(e.key === 'ArrowRight' ? 1 : -1); }
         else if (e.key === 'Enter') { e.preventDefault(); onOpen?.(card); }
       }}>
       <div className="fa-fam-head">

@@ -24,6 +24,9 @@ import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { gfFilterApi } from './gfFilterApi';
 import { GfQuickView } from './GfQuickView';
+import { useFamilySelection } from '../../store/familySelection';
+import { FamilySelectionBar } from '../main/FamilySelectionBar';
+import { SelectionPeek } from '../detail/SelectionPeek';
 import { GfStateMark } from './GfStateMark';
 import { codeOf, errText } from './gfText';
 import { useGfActions } from './useGfActions';
@@ -48,6 +51,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [quick, setQuick] = useState<FamilyKeyDto | null>(null);
+  const many = useFamilySelection(s => s.cards.size > 1);
   useEffect(() => { void useOnlineStore.getState().refresh(api); }, [api]); // vào Online Sources: hỏi danh mục mới (BE giới hạn một lần/ngày)
 
   // View 'gf' đặt ở đây chứ không đọc từ store: bộ lọc của Library không bao giờ lọt vào truy vấn danh mục.
@@ -68,9 +72,10 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     const missing = targets.filter(c => c.availability === 'notDownloaded');
     const updates = targets.filter(c => c.updateAvailable);
     const one = targets.length === 1 ? targets[0]! : null;
+    const part = (n: number) => (n < targets.length ? t('fam.applies', { n, m: targets.length }) : undefined);
     return [
-      ...(missing.length ? [{ id: 'gf-download', label: t('on.act.download'), icon: <Icon name="download" size={15} />, onSelect: () => missing.forEach(actions.download) }] : []),
-      ...(updates.length ? [{ id: 'gf-update', label: t('on.act.update'), icon: <Icon name="download" size={15} />, onSelect: () => updates.forEach(actions.update) }] : []),
+      ...(missing.length ? [{ id: 'gf-download', label: t('on.act.download'), icon: <Icon name="download" size={15} />, hint: part(missing.length), onSelect: () => missing.forEach(actions.download) }] : []),
+      ...(updates.length ? [{ id: 'gf-update', label: t('on.act.update'), icon: <Icon name="download" size={15} />, hint: part(updates.length), onSelect: () => updates.forEach(actions.update) }] : []),
       // Gỡ hỏi lại từng họ nên chỉ làm một họ mỗi lần.
       ...(one && one.availability !== 'notDownloaded' ? [{ id: 'gf-remove', label: t('on.act.remove'), icon: <Icon name="x" size={15} />, danger: true, onSelect: () => actions.remove(one) }] : []),
     ];
@@ -80,6 +85,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     mark: c => <GfStateMark card={c} job={jobs.get(c.family) ?? (actions.pending.has(c.family) ? 'pending' : undefined)} />,
     entries,
     open: c => setQuick(c.key),
+    closePeek: () => setQuick(null),
     onResult: (n, out) => { setTotal(n); setExcluded(out); setError(null); },
     onError: e => setError(codeOf(e)),
     changed: () => useOnlineStore.getState().bump(),
@@ -111,7 +117,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
 
   return (
     <div className="fa-gf-page" data-testid="gf-page">
-      <header className="fa-topbar has-groups">
+      <header className={`fa-topbar has-groups${many ? ' has-row' : ''}`}>
         <div className="fa-ttl">
           <h1>{t('on.gf')}</h1>
           <Tooltip label={t('on.gf.tip', { n: formatNumber(all) })}><span className="fa-cnt" data-testid="gf-count" tabIndex={0}>{total === null ? '…' : filtered ? t('on.count.of', { n: formatNumber(total), total: formatNumber(all) }) : formatNumber(total)}</span></Tooltip>
@@ -124,6 +130,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
         </div>
         <span className="fa-tools-sep" aria-hidden />
         <ViewOptions source={sortSource} />
+        {many && <div className="fa-family-row"><FamilySelectionBar /></div>}
       </header>
       <div className="fa-gf-body">
         <div className="fa-gf-main">
@@ -132,7 +139,8 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
             : <FamilyGrid key={attempt} scope={scope} api={api} loader={loader} query={NO_QUERY} sample={sample.trim()} fontSize={fontSize} bottomInset={COMPOSER_INSET} emptyState={empty} />}
           <SampleComposer />
         </div>
-        {quick && <GfQuickView api={api} familyKey={quick} rev={rev} preview={preview} busy={jobs.has(quick.family) || actions.pending.has(quick.family)} actions={actions} onClose={() => setQuick(null)} />}
+        {many && <SelectionPeek />}
+        {quick && !many && <GfQuickView api={api} familyKey={quick} rev={rev} preview={preview} busy={jobs.has(quick.family) || actions.pending.has(quick.family)} actions={actions} onClose={() => { setQuick(null); useFamilySelection.getState().clear(); }} />}
       </div>
       {actions.dialog}
     </div>

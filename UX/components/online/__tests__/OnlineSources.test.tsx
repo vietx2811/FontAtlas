@@ -193,6 +193,20 @@ describe('Google Fonts: cùng thẻ và lưới của Library', () => {
     expect(within(other).queryByTestId('gf-remove')).toBeNull();
   });
 
+  it('chọn nhiều thẻ GF: khung tóm tắt thay xem nhanh, việc chỉ áp một phần ghi "áp cho n/m"', async () => {
+    await mountGf(createMockApi({ online: { activeUpdate: ['Alba Condensed 2'] } }));
+    fireEvent.click(card('Alba Condensed 2'));
+    await screen.findByTestId('gf-quick');
+    fireEvent.click(card('Alba Condensed 4'), { metaKey: true });
+    const peek = await screen.findByTestId('selection-peek');
+    expect(screen.queryByTestId('gf-quick')).toBeNull();
+    expect(within(peek).getByTestId('peek-count').textContent).toBe('2 family');
+    expect(within(peek).getByTestId('group-gf-download').textContent).toContain('áp cho 1/2');
+    expect(screen.getByTestId('family-selbar')).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByTestId('selection-peek')).toBeNull();
+  });
+
   it('ngoại tuyến: dấu "Ngoại tuyến" có tooltip, vẫn liệt kê danh mục đã lưu', async () => {
     await mountGf(createMockApi({ online: { offline: true } }));
     expect(await tipOf(screen.getByTestId('gf-offline'))).toContain('Không lấy được danh mục mới');

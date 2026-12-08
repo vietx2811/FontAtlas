@@ -18,7 +18,7 @@ const say = (kind: 'info' | 'error', text: string) => void useNoticeStore.getSta
  * Đa chọn trên lưới: click = một, ⌘/Ctrl = bật tắt, Shift = dải theo index (lấy hàng còn thiếu từ backend),
  * ⌘A = cả truy vấn (≤ SELECT_MAX), Esc = bỏ chọn. Vùng chọn xoá khi `scopeKey` (view/truy vấn) đổi.
  */
-export function useLibrarySelection(api: Api, gridQuery: GridQuery, scopeKey: string, container: React.RefObject<HTMLElement | null>, hidden?: React.RefObject<Ranges>) {
+export function useLibrarySelection(api: Api, gridQuery: GridQuery, scopeKey: string, container: React.RefObject<HTMLElement | null>, hidden?: React.RefObject<Ranges>, enabled = true) {
   const rows = useSelectionStore(s => s.rows);
   const keys = useMemo(() => new Set(rows.keys()) as ReadonlySet<string>, [rows]);
   const queryRef = useRef(gridQuery); queryRef.current = gridQuery;
@@ -138,6 +138,7 @@ export function useLibrarySelection(api: Api, gridQuery: GridQuery, scopeKey: st
 
   // ⌘A / Esc: chỉ khi không đang gõ chữ, không có menu/hộp thoại, và focus ở thư viện hoặc ngoài mọi vùng.
   useEffect(() => {
+    if (!enabled) return; // lưới thẻ family đang hiện: ⌘A/Esc thuộc về nó
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (useUiStore.getState().compare || useUiStore.getState().pairThese) return; // thư viện đang ẩn sau màn Compare/Pair these: phím thuộc về màn đó
@@ -155,7 +156,7 @@ export function useLibrarySelection(api: Api, gridQuery: GridQuery, scopeKey: st
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [container, selectAll, clear]);
+  }, [enabled, container, selectAll, clear]);
 
   return { rows, keys, pick, selectAll, clear, deselectRange };
 }

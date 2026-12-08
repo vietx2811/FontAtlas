@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import type { Api } from '../../../api';
 import { useUiStore } from '../../../store/ui';
+import { useFamilySelection } from '../../../store/familySelection';
+import { useSelectionStore } from '../../../store/selection';
 import { FaceActionsProvider } from '../../faces/FaceActions';
 import { Library } from '../Library';
 import { TopBar } from '../TopBar';
@@ -21,9 +23,60 @@ async function mount(api: Api = createMockApi()) {
 }
 
 describe('Library: chế độ Theo họ', () => {
-  beforeEach(() => useUiStore.setState(initial, true));
+  beforeEach(() => { useUiStore.setState(initial, true); useFamilySelection.getState().clear(); useSelectionStore.getState().clear(); });
 
-  it('mỗi họ một thẻ; bấm thẻ mở các face của họ; bỏ phạm vi họ thì về lại thẻ', async () => {
+  it('bấm 1 lần = chọn thẻ và hiện Side Peek, không đi vào họ', async () => {
+    await mount();
+    fireEvent.click(cards()[1]);
+    await settle();
+    expect(useUiStore.getState().familyScope).toBeNull();
+    expect(screen.getByTestId('family-grid')).toBeTruthy();
+    expect(slots().map(s => !!s.dataset.selected).filter(Boolean)).toHaveLength(1);
+    expect(slots()[1].dataset.selected).toBe('true');
+    expect(useUiStore.getState().selectedId).toMatch(/:\d+$/);
+    fireEvent.click(cards()[0]); await settle();
+    expect(slots()[0].dataset.selected).toBe('true');
+    expect(slots()[1].dataset.selected).toBeUndefined();
+    act(() => useUiStore.getState().select(null)); await settle(); // đóng Side Peek = bỏ chọn
+    expect(slots().filter(s => s.dataset.selected)).toHaveLength(0);
+  });
+
+  it('bấm nút sao trên thẻ không đổi vùng chọn', async () => {
+    await mount();
+    fireEvent.click(cards()[0]); await settle();
+    fireEvent.click(screen.getAllByTestId('family-favorite')[1]); await settle();
+    expect(slots()[0].dataset.selected).toBe('true');
+    expect(slots().filter(s => s.dataset.selected)).toHaveLength(1);
+  });
+
+  it('⇧-click chọn dải, ⌘A chọn hết họ, Esc bỏ chọn', async () => {
+    const api = createMockApi();
+    await mount(api);
+    const total = (await api.queryFamilies({ sources: ['library'] })).total;
+    fireEvent.click(cards()[0]); await settle();
+    fireEvent.click(cards()[2], { shiftKey: true }); await settle();
+    expect(slots().filter(s => s.dataset.selected)).toHaveLength(3);
+    fireEvent.keyDown(document.body, { key: 'a', metaKey: true }); await settle();
+    expect(useFamilySelection.getState().cards.size).toBe(total);
+    expect(useSelectionStore.getState().rows.size).toBe(0); // ⌘A trong lưới họ không chọn face ẩn phía sau
+    fireEvent.keyDown(document.body, { key: 'Escape' }); await settle();
+    expect(useFamilySelection.getState().cards.size).toBe(0);
+    expect(useUiStore.getState().selectedId).toBeNull();
+  });
+
+  it('mũi tên chuyển vùng chọn, ⇧+mũi tên mở rộng', async () => {
+    await mount();
+    fireEvent.click(cards()[0]); await settle();
+    fireEvent.keyDown(cards()[0], { key: 'ArrowRight' }); await settle();
+    expect(slots().map(s => !!s.dataset.selected).slice(0, 3)).toEqual([false, true, false]);
+    expect(document.activeElement).toBe(cards()[1]);
+    fireEvent.keyDown(cards()[1], { key: 'ArrowRight', shiftKey: true }); await settle();
+    expect(slots().map(s => !!s.dataset.selected).slice(0, 3)).toEqual([false, true, true]);
+    fireEvent.keyDown(cards()[2], { key: 'ArrowLeft', shiftKey: true }); await settle();
+    expect(slots().map(s => !!s.dataset.selected).slice(0, 3)).toEqual([false, true, false]);
+  });
+
+  it('bấm đúp hoặc Enter vào xem các kiểu của họ; bỏ phạm vi họ thì về lại thẻ', async () => {
     const api = createMockApi();
     const total = (await api.queryFamilies({ sources: ['library'] })).total;
     await mount(api);
@@ -31,7 +84,10 @@ describe('Library: chế độ Theo họ', () => {
     expect(cards().length).toBeGreaterThan(1);
     expect(cards().length).toBeLessThanOrEqual(total);
     const name = cards()[0].getAttribute('aria-label')!;
-    fireEvent.click(cards()[0]);
+    fireEvent.keyDown(cards()[0], { key: 'Enter' }); await settle();
+    expect(useUiStore.getState().familyScope?.name).toBe(name);
+    fireEvent.click(document.querySelector('.fa-family-chip')!); await settle();
+    fireEvent.click(cards()[0]); fireEvent.doubleClick(cards()[0]);
     await settle();
     expect(useUiStore.getState().familyScope?.name).toBe(name);
     expect(screen.queryByTestId('family-grid')).toBeNull();

@@ -33,7 +33,7 @@ describe('nạp trước và chuyển style trên thẻ family', () => {
     fireEvent.pointerEnter(a);
     await act(async () => { vi.advanceTimersByTime(PRELOAD_AFTER_MS); });
     expect(heldKeys()).toEqual(['Demo1', 'Demo3']);
-    for (let n = 0; n < 2; n++) { fireEvent.keyDown(a, { key: 'ArrowRight' }); await act(async () => { vi.advanceTimersByTime(STYLE_FADE_MS); }); }
+    for (let n = 0; n < 2; n++) { fireEvent.keyDown(a, { key: 'ArrowRight', altKey: true }); await act(async () => { vi.advanceTimersByTime(STYLE_FADE_MS); }); }
     expect(heldKeys()).toEqual(['Demo3', 'Demo4']); // đang ở style 4: style 1 đã trả, chỉ giữ style kề và style đang hiện
     fireEvent.pointerEnter(b);
     await act(async () => { vi.advanceTimersByTime(PRELOAD_AFTER_MS); });
@@ -49,7 +49,7 @@ describe('nạp trước và chuyển style trên thẻ family', () => {
     fireEvent.pointerEnter(el);
     await act(async () => { vi.advanceTimersByTime(PRELOAD_AFTER_MS); });
     expect(preview.mock.calls.map(c => c[1])).toEqual([1, 0, 2]); // style đang hiện + hai style kề
-    fireEvent.keyDown(el, { key: 'ArrowRight' });
+    fireEvent.keyDown(el, { key: 'ArrowRight', altKey: true });
     await act(async () => {}); // đã nạp trước: không chờ SCRUB_LOAD_MS
     expect(screen.getByTestId('family-preview').dataset.loaded).toBe('f2');
     expect(screen.getByTestId('family-ghost')).toBeTruthy();

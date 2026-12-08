@@ -115,7 +115,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const collapsedGroups = useUiStore(s => s.groupCollapsed);
   const gridScope = useMemo(() => JSON.stringify(gridQuery), [gridQuery]);
   useEffect(() => { useUiStore.getState().syncGroupScope(gridScope); }, [gridScope]);
-  const selection = useLibrarySelection(api, gridQuery, scopeKey, wrap, hiddenRanges);
+  const selection = useLibrarySelection(api, gridQuery, scopeKey, wrap, hiddenRanges, !byFamily);
   const { deselectRange } = selection;
   const onToggleGroup = useCallback((g: FamilyGroup, collapse: boolean) => {
     useUiStore.getState().setGroupCollapsed(g.family, collapse);

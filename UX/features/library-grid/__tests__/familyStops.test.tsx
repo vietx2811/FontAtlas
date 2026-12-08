@@ -25,14 +25,14 @@ describe('điểm rê của thẻ family', () => {
     expect(familyStops([{ ...vf, instances: [] }], 0).stops.map(s => s.name)).toEqual(['Regular']);
   });
 
-  it('thẻ một style biến: ←/→ đổi trục mà không nạp lại font', async () => {
+  it('thẻ một style biến: ⌥←/⌥→ đổi trục mà không nạp lại font', async () => {
     const preview = vi.fn(async () => ({ family: 'v', weight: null, italic: false }));
     render(<FamilyCard card={card} preview={preview} />);
     await act(async () => {});
     const el = screen.getByTestId('family-card');
     const sample = () => (el.querySelector('.fa-fam-sample') as HTMLElement).style.fontVariationSettings;
     expect(sample()).toBe('"wght" 400, "wdth" 100');
-    fireEvent.keyDown(el, { key: 'ArrowRight' });
+    fireEvent.keyDown(el, { key: 'ArrowRight', altKey: true });
     await act(async () => {});
     expect(sample()).toBe('"wght" 700, "wdth" 75');
     expect(screen.getByTestId('family-style').textContent).toBe('Condensed Bold');

@@ -22,7 +22,7 @@ describe('FamilyCard', () => {
     expect(defaultStyleIndex([style('Italic', 400, true), style('Medium', 500)], null)).toBe(1);
     expect(defaultStyleIndex([style('A', 100), style('B', 900)], 1)).toBe(1);
   });
-  it('rê ngang đổi style, rời chuột về mặc định; ←/→ bằng bàn phím', async () => {
+  it('rê ngang đổi style, rời chuột về mặc định; ⌥←/⌥→ bằng bàn phím', async () => {
     render(<FamilyCard card={card()} preview={preview} />);
     const el = screen.getByTestId('family-card');
     el.getBoundingClientRect = () => ({ left: 0, width: 228 }) as DOMRect;
@@ -32,7 +32,7 @@ describe('FamilyCard', () => {
     await waitFor(() => expect(screen.getByTestId('family-preview').dataset.loaded).toBe('f2'));
     fireEvent.pointerLeave(el);
     expect(screen.getByTestId('family-style').textContent).toBe('Regular');
-    fireEvent.keyDown(el, { key: 'ArrowLeft' });
+    fireEvent.keyDown(el, { key: 'ArrowLeft', altKey: true });
     expect(screen.getByTestId('family-style').textContent).toBe('Light');
   });
   it('giấy phép chỉ khi bật; cần xem lại có "!"; nút không mở thẻ', () => {
@@ -146,10 +146,10 @@ describe('FamilyCard', () => {
       render(<FamilyCard card={card()} preview={spy} />);
       await act(async () => { await vi.advanceTimersByTimeAsync(1); });
       const el = screen.getByTestId('family-card');
-      fireEvent.keyDown(el, { key: 'ArrowRight' });
+      fireEvent.keyDown(el, { key: 'ArrowRight', altKey: true });
       await act(async () => { await vi.advanceTimersByTimeAsync(20); });
-      fireEvent.keyDown(el, { key: 'ArrowLeft' });
-      fireEvent.keyDown(el, { key: 'ArrowLeft' });
+      fireEvent.keyDown(el, { key: 'ArrowLeft', altKey: true });
+      fireEvent.keyDown(el, { key: 'ArrowLeft', altKey: true });
       expect(released).toEqual([]);
       await act(async () => { await vi.advanceTimersByTimeAsync(SCRUB_LOAD_MS + 5); });
       expect(spy.mock.calls.map(c => c[1])).toEqual([1, 0]);

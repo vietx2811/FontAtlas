@@ -1,0 +1,37 @@
+import { useState } from 'react';
+import type { MenuAnchor, MenuEntry } from '../ui/Menu';
+import { Menu } from '../ui/Menu';
+import { Tooltip } from '../ui/Tooltip';
+
+/** Các mục menu của một nhóm đang chọn, vẽ thành nút (thanh chọn và Side Peek dùng chung với menu chuột phải). */
+export function GroupActions({ entries, className }: { entries: (at: () => MenuAnchor) => MenuEntry[]; className: string }): React.JSX.Element {
+  const [sub, setSub] = useState<{ id: string; at: MenuAnchor; el: HTMLElement } | null>(null);
+  const [last, setLast] = useState<MenuAnchor>({ x: 0, y: 0 });
+  let anchor = last;
+  const list = entries(() => anchor);
+  return (
+    <div className={className}>
+      {list.map(e => {
+        if (e.type === 'sep' || e.type === 'label') return null;
+        if (e.id === 'reveal' && e.disabled) return null; // chỉ dùng được cho một họ
+        const button = (
+          <button type="button" data-testid={`group-${e.id}`} aria-disabled={e.disabled || undefined} aria-haspopup={e.items ? 'menu' : undefined}
+            onClick={ev => {
+              if (e.disabled) return;
+              anchor = { rect: ev.currentTarget.getBoundingClientRect() }; setLast(anchor);
+              if (e.items) setSub({ id: e.id, at: anchor, el: ev.currentTarget }); else e.onSelect?.();
+            }}>
+            {e.icon}<span>{e.label}</span>{e.hint && <small>{e.hint}</small>}
+          </button>
+        );
+        return e.disabled && e.reason ? <Tooltip key={e.id} label={e.reason}>{button}</Tooltip> : <span key={e.id} style={{ display: 'contents' }}>{button}</span>;
+      })}
+      {sub && (() => {
+        const e = list.find(x => x.type !== 'sep' && x.type !== 'label' && x.id === sub.id);
+        return e && e.type !== 'sep' && e.type !== 'label' && e.items
+          ? <Menu entries={e.items} anchor={sub.at} label={e.label} returnFocus={sub.el} onClose={() => setSub(null)} />
+          : null;
+      })()}
+    </div>
+  );
+}

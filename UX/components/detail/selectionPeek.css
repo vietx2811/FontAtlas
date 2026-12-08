@@ -1,0 +1,17 @@
+/* Side Peek khi chọn nhiều: số lượng, danh sách tên, rồi hành động chung. */
+.fa-peek-sel { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; overflow-y: auto; }
+.fa-peek-head h2 { margin: 0; font-size: 22px; font-weight: 650; }
+.fa-peek-head p { margin: 4px 0 0; color: var(--muted-foreground); font-size: 12px; }
+.fa-peek-names { list-style: none; margin: 0; padding: 10px 0; border-block: 1px solid var(--border); display: grid; gap: 4px; font-size: 13px; }
+.fa-peek-names li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-peek-names .more { color: var(--muted-foreground); }
+.fa-peek-acts { display: grid; gap: 2px; }
+.fa-peek-acts button, .fa-peek-clear { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.fa-peek-acts button:hover, .fa-peek-clear:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.fa-peek-acts button[aria-disabled] { opacity: .45; cursor: default; }
+.fa-peek-acts button span { flex: 1; min-width: 0; }
+.fa-peek-acts small { color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
+.fa-peek-clear { justify-content: space-between; color: var(--muted-foreground); }
+.fa-peek-clear kbd { font: inherit; font-size: 11px; }
+.fa-peek-view { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 30px; margin: 8px 0 0; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.fa-peek-view:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
