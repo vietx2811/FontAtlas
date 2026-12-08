@@ -23,6 +23,19 @@
       await log('done', true); return;
     }
     await log('downloaded-and-verified', !downloadErr && s.phase === 'ready' && s.downloadedBytes > 0, { downloadErr, s });
+    if (MODE === 'busy') {
+      // Nhập một thư mục nhiều tệp (tác vụ "task.import") rồi thử cài ngay khi nó đang chạy.
+      const col = await inv('create_collection', { name: 'QA bận', color: null });
+      const importing = inv('import_paths_into', { paths: ['__MANY__'], target: { kind: 'collection', id: col.id }, onProgress: '__CHANNEL__:' + T.transformCallback(() => {}) });
+      let importErr = null; importing.catch(e => { importErr = e && e.message || String(e); });
+      const running = async () => (await inv('list_tasks')).tasks.some(t => t.titleKey === 'task.import');
+      let seen = false; for (let i = 0; i < 100 && !(seen = await running()); i++) await sleep(50);
+      const installErr = seen ? await attempt('update_install') : null;
+      const stillRunning = await running(); s = await status();
+      await log('busy-import-blocks-install', seen && installErr === 'update_busy' && s.phase === 'ready' && s.currentVersion === OLD, { seen, stillRunning, installErr, importErr, s });
+      await inv('import_paths_cancel'); try { await importing; } catch (e) {}
+      await log('done', true); return;
+    }
     await log('install-requested', true, null);
     const installErr = await attempt('update_install'); // thành công thì app mở lại trước khi tới dòng dưới
     await sleep(15000);
