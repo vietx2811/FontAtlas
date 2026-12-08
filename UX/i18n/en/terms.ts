@@ -134,7 +134,7 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'term.apex_flat.gloss': 'Flat apex: the tip is cut flat, with a short horizontal edge at the top (A, M) or the bottom (V, W).',
   'term.apex_round.gloss': 'Round apex: the tip is rounded, the diagonals join through a curve.',
   'anat.beta.note': 'Beta: detection of this class is under 90% accurate on the test set; treat results as a guide.',
-  'anat.measuring': 'Re-measuring: {n} faces left, counts will fill in.',
+  'anat.measuring': 'Re-measuring: {n} styles left, counts will fill in.',
   'anat.measuring.tip': 'Measuring, no count yet.',
   'anat.count.tip': '{n} fonts',
   'anat.chip.aria': '{trait}: {code}, {n} fonts',
