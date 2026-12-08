@@ -1,4 +1,5 @@
 // Backend giả cho dev (trình duyệt/`cargo tauri dev` không có 6a) và Vitest. Hành vi bám bảng lệnh 6a.
+import { createMockUpdate, type MockUpdateOptions } from './mockUpdate';
 import { ANATOMY_ORDER, anatomyCodes } from '../components/filter/anatomyTraits';
 import { composeCompare } from './compare';
 import { downloadBlob } from './download';
@@ -82,7 +83,7 @@ import { createMockBackup, type MockBackupOptions } from './mockBackup';
 import { badgeOf, coverageFor, listFor, matchesLangs } from './mockLang';
 import { createMockResolve } from './mockResolve';
 import type { DuplicateGroupDto, DuplicateMemberDto, BootStatusDto, EmbedStatusDto, LegacyStateDto, ModelStatusDto, OnboardingDto, ScanEvent, AxisHistogramDto, NameClashDto } from './types';
-export type MockOptions = { auto?: MockAutoOptions; ai?: MockAiOptions; aiActivation?: MockAiActivationOptions; online?: MockOnlineOptions; library?: MockLibraryOptions; backup?: MockBackupOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; /** Đã xong hướng dẫn ở bản ≤0.7: chưa thấy bước "Kết nối AI". */ aiStepUnseen?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
+export type MockOptions = { update?: MockUpdateOptions; auto?: MockAutoOptions; ai?: MockAiOptions; aiActivation?: MockAiActivationOptions; online?: MockOnlineOptions; library?: MockLibraryOptions; backup?: MockBackupOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; /** Đã xong hướng dẫn ở bản ≤0.7: chưa thấy bước "Kết nối AI". */ aiStepUnseen?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
 
 export function createMockApi(o: MockOptions = {}): Api {
   const auto = createMockAuto(o.auto);
@@ -608,6 +609,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       return ok(settings);
     },
     ...sim,
+    ...createMockUpdate(o.update),
     async getSetting(key) { return uiSettings.get(key) ?? null; },
     async setSetting(key, value) {
       if (!/^ui\.[a-z0-9_.-]{1,60}$/.test(key)) throw new CmdError('invalid_arg', 'only ui.* keys');

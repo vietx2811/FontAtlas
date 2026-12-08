@@ -30,6 +30,7 @@ import { AdoptHost } from './components/library/AdoptHost';
 import { DeriveCopyDialog } from './components/activation/DeriveCopyDialog';
 import { startScanSync } from './store/scan';
 import { startTaskHub } from './store/taskHub';
+import { startUpdateSync } from './store/update';
 import { startActivationSync } from './store/activationSync';
 import { useModelStore } from './store/model';
 import { useUiStore } from './store/ui';
@@ -89,6 +90,12 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
     useEffect(() => {
         let stop: (() => void) | undefined; let dead = false;
         startScanSync(api).then(s => { if (dead) s(); else stop = s; }).catch(e => console.warn('scan sync failed', e));
+        return () => { dead = true; stop?.(); };
+    }, [api]);
+
+    useEffect(() => {
+        let stop: (() => void) | undefined; let dead = false;
+        startUpdateSync(api).then(s => { if (dead) s(); else stop = s; }).catch(e => console.warn('update sync failed', e));
         return () => { dead = true; stop?.(); };
     }, [api]);
 
