@@ -2053,6 +2053,11 @@
       const stacked = boxes();
       await snap('toast-stack');
       await log('toast-stack-3', items().length === 3 && items().every(e => e.dataset.visible === 'true' && e.dataset.expanded === 'false') && Math.abs(stacked[1].top - stacked[0].top) < 24 && stacked[1].width < stacked[0].width, stacked.map(r => [Math.round(r.top), Math.round(r.width), Math.round(r.height)]));
+      { // Toast ở góc dưới phải, đứng trên nút Aa: không che thanh trên; thanh bên không còn khối thông báo riêng.
+        const top = Math.min(...items().map(e => e.getBoundingClientRect().top)), low = Math.max(...items().map(e => e.getBoundingClientRect().bottom));
+        const right = Math.max(...items().map(e => e.getBoundingClientRect().right)), aa = document.querySelector('.fa-composer-btn')?.getBoundingClientRect();
+        await log('toast-bottom-right', top > innerHeight / 2 && innerWidth - right <= 20 && innerHeight - low >= 64 && (!aa || low <= aa.top) && !document.querySelector('.fa-notice'), { top: Math.round(top), bottom: Math.round(low), right: Math.round(right), aaTop: aa && Math.round(aa.top), vw: innerWidth, vh: innerHeight });
+      }
       items()[0].dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
       await wait(() => items().every(e => e.dataset.expanded === 'true'), 5000); await settle(600); settleAnims();
       const open = boxes();
