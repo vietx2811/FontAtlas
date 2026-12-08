@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
 # Dọn <target>/debug/incremental của các thư mục cargo-target-* được truyền vào.
 #
-#   disk_gc.sh [--apply] [--days N] [--cap-gb G] TARGET_DIR [TARGET_DIR...]
+#   disk_gc.sh [--apply] [--days N] [--cap-gb G] [--max-files M] TARGET_DIR [TARGET_DIR...]
 #
 # Mặc định DRY-RUN: chỉ in sẽ xoá gì + dung lượng. `--apply` mới xoá.
 # Phạm vi DUY NHẤT: các thư mục con trực tiếp của <target>/debug/incremental/
 #   (1) cũ hơn N ngày (mặc định 7, env FONTATLAS_GC_DAYS);
 #   (2) target vượt trần G GB (mặc định 20, env FONTATLAS_GC_CAP_GB): xoá incremental cũ nhất trước cho tới khi dưới trần.
+# --max-files M (env FONTATLAS_GC_MAX_FILES; không đặt thì tắt): <target>/debug/deps có hơn M mục thì CHUYỂN cả <target>/debug sang
+#   <cha của target>/_trash-<tên target>-<ngày>, không xoá (macOS xét binary mới rất chậm trong thư mục khổng lồ; lượt build sau dựng lại).
+#   Không chuyển khi CI máy đang chạy hoặc cargo_dev.sh đang giữ khoá target. Xoá _trash là việc làm tay, sau khi hỏi chủ máy.
 # An toàn:
 #   - chỉ nhận thư mục có tên cargo-target-*, không phải symlink; đường dẫn lấy từ tham số (không gắn cứng đường dẫn máy);
 #   - bỏ qua target đang bận (có tiến trình mà dòng lệnh nhắc tới target, hoặc file khoá .cargo-lock đang mở);
-#   - không theo symlink, không bao giờ xoá thư mục gốc target / debug / incremental, chỉ các mục con của incremental;
+#   - không theo symlink, không bao giờ XOÁ thư mục gốc target / debug / incremental, chỉ các mục con của incremental;
 #   - mỗi mục xoá được kiểm lại: nằm đúng dưới <target>/debug/incremental/ và không phải symlink.
 set -u
 
 apply=0
 days="${FONTATLAS_GC_DAYS:-7}"
 cap_gb="${FONTATLAS_GC_CAP_GB:-20}"
+max_files="${FONTATLAS_GC_MAX_FILES:-}"
 targets=()
 
 usage() {
-  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,/^set -u/{/^#/p;}' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -28,6 +32,7 @@ while [ $# -gt 0 ]; do
     --apply) apply=1 ;;
     --days) days="${2:-}"; shift ;;
     --cap-gb) cap_gb="${2:-}"; shift ;;
+    --max-files) max_files="${2:-x}"; shift ;;
     -h|--help) usage; exit 0 ;;
     --) shift; while [ $# -gt 0 ]; do targets+=("$1"); shift; done; break ;;
     -*) echo "disk_gc: tham số lạ: $1" >&2; exit 2 ;;
@@ -38,6 +43,7 @@ done
 
 case "$days" in ''|*[!0-9]*) echo "disk_gc: --days phải là số nguyên không âm" >&2; exit 2 ;; esac
 case "$cap_gb" in ''|*[!0-9]*) echo "disk_gc: --cap-gb phải là số nguyên không âm" >&2; exit 2 ;; esac
+case "$max_files" in *[!0-9]*) echo "disk_gc: --max-files phải là số nguyên không âm" >&2; exit 2 ;; esac
 if [ "${#targets[@]}" -eq 0 ]; then
   echo "disk_gc: cần ít nhất một thư mục cargo-target-* (không có đường dẫn mặc định)" >&2
   usage >&2
@@ -69,6 +75,39 @@ is_busy() {
   return 1
 }
 
+# CI máy đang chạy? (giữa hai bước có thể không có tiến trình nào nhắc tới target)
+ci_running() {
+  local p; p="$(cat "${FONTATLAS_CI_HOME:-$HOME/.fontatlas-ci}/lock/pid" 2>/dev/null)" || return 1
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null
+}
+# Đổi tên <target>/debug sang _trash trong khi giữ khoá của cargo_dev.sh (không chờ). Mã 3 = khoá đang có người giữ.
+move_debug() {
+  perl -MFcntl=:flock -e '
+    my ($lock, $from, $to) = @ARGV;
+    open(my $fh, ">>", $lock) or die "không mở được $lock: $!\n";
+    flock($fh, LOCK_EX | LOCK_NB) or exit 3;
+    rename($from, $to) or die "không chuyển được: $!\n";
+  ' "$1/.fa-dev-lock" "$1/debug" "$2"
+}
+# 0 = đã (hoặc sẽ) chuyển debug đi, không còn gì để dọn incremental.
+cap_files() {
+  local root="$1" n dest rc
+  [ -n "$max_files" ] && [ -d "$root/debug/deps" ] && [ ! -L "$root/debug/deps" ] || return 1
+  n="$(find "$root/debug/deps" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')"
+  [ "$n" -gt "$max_files" ] || return 1
+  dest="$(dirname "$root")/_trash-$(basename "$root")-$(date +%Y%m%d)"
+  [ -e "$dest" ] && dest="$dest-$(date +%H%M%S)-$$"
+  if ci_running; then echo "  GIỮ debug ($n mục > $max_files): CI máy đang chạy, đang giữ khoá"; return 1; fi
+  if [ "$apply" -ne 1 ]; then echo "  SẼ CHUYỂN $root/debug ($n mục trong deps > $max_files) → $dest"; return 0; fi
+  [ -e "$dest" ] && { echo "  LỖI: $dest đã tồn tại" >&2; return 1; }
+  move_debug "$root" "$dest"; rc=$?
+  case "$rc" in
+    0) echo "  ĐÃ CHUYỂN $root/debug ($n mục trong deps > $max_files) → $dest (chưa xoá gì)"; return 0 ;;
+    3) echo "  GIỮ debug ($n mục > $max_files): cargo_dev.sh đang giữ khoá"; return 1 ;;
+    *) echo "  LỖI chuyển $root/debug" >&2; return 1 ;;
+  esac
+}
+
 now="$(date +%s)"
 cutoff=$((now - days * 86400))
 cap_kb=$((cap_gb * 1048576))
@@ -89,8 +128,9 @@ for t in "${targets[@]}"; do
   root="$(cd -P -- "$t" && pwd -P)"
   inc="$root/debug/incremental"
   if [ -L "$root/debug" ] || [ -L "$inc" ]; then echo "BỎ QUA $t: debug/incremental là symlink"; continue; fi
-  if [ ! -d "$inc" ]; then echo "$t: không có debug/incremental"; continue; fi
   if is_busy "$root" "$t"; then echo "BỎ QUA $t: đang có tiến trình cargo/rustc dùng"; continue; fi
+  if cap_files "$root"; then continue; fi
+  if [ ! -d "$inc" ]; then echo "$t: không có debug/incremental"; continue; fi
 
   # Liệt kê các mục con trực tiếp (không theo symlink): "mtime<TAB>kb<TAB>path", cũ nhất trước.
   list=""

@@ -113,5 +113,36 @@ echo y >"$t9/release/bin"
 check "deps còn nguyên" test -f "$t9/debug/deps/lib.rlib"
 check "release còn nguyên" test -f "$t9/release/bin"
 
+# --- 10. --max-files: debug/deps quá nhiều mục thì CHUYỂN cả debug sang _trash-*, không xoá ---
+export FONTATLAS_CI_HOME="$work/no-ci"
+mk_deps() { mkdir -p "$1/debug/deps" "$1/release"; local i; for i in $(seq 1 "$2"); do : > "$1/debug/deps/f$i"; done; echo y > "$1/release/bin"; }
+trash_of() { ls -d "$work"/_trash-"$(basename "$1")"-* 2>/dev/null | head -1; }
+ta="$work/cargo-target-10"; mk_deps "$ta" 12
+out="$("$gc" --max-files 10 "$ta")"
+check "max-files: dry-run in SẼ CHUYỂN" grep -q "SẼ CHUYỂN.*12 mục" <<<"$out"
+check "max-files: dry-run không chuyển" test -f "$ta/debug/deps/f1"
+"$gc" --apply --max-files 20 "$ta" >/dev/null
+check "dưới ngưỡng thì giữ nguyên" test -f "$ta/debug/deps/f1"
+"$gc" --apply "$ta" >/dev/null
+check "không truyền --max-files thì không đụng deps" test -f "$ta/debug/deps/f1"
+"$gc" --apply --max-files 10 "$ta" >/dev/null
+check "vượt ngưỡng: debug không còn ở chỗ cũ" test ! -e "$ta/debug"
+check "  nội dung nằm nguyên trong _trash cạnh target" test -f "$(trash_of "$ta")/deps/f12"
+check "  release còn nguyên" test -f "$ta/release/bin"
+mk_deps "$ta" 12; "$gc" --apply --max-files 10 "$ta" >/dev/null
+check "chuyển lần hai cùng ngày không đè lần trước" test "$(ls -d "$work"/_trash-cargo-target-10-* | wc -l | tr -d ' ')" -eq 2
+tb="$work/cargo-target-11"; mk_deps "$tb" 12
+# Người giữ khoá mà dòng lệnh KHÔNG nhắc tới target (như cargo_dev.sh): chỉ chốt khoá mới chặn được.
+( cd "$tb" && exec perl -MFcntl=:flock -e 'open(F, ">>", ".fa-dev-lock") or die; flock(F, LOCK_EX) or die; sleep 30' ) & bgpid=$!; sleep 0.5
+out="$("$gc" --apply --max-files 10 "$tb")"
+check "cargo_dev.sh đang giữ khoá: không chuyển" test -f "$tb/debug/deps/f1"
+check "  có báo lý do" grep -q "khoá" <<<"$out"
+kill "$bgpid" 2>/dev/null; wait "$bgpid" 2>/dev/null; bgpid=""
+mkdir -p "$work/ci/lock"; echo $$ > "$work/ci/lock/pid"
+out="$(FONTATLAS_CI_HOME="$work/ci" "$gc" --apply --max-files 10 "$tb")"
+check "CI máy đang chạy: không chuyển" test -f "$tb/debug/deps/f1"
+rm -rf "$work/ci/lock"
+"$gc" --max-files abc "$tb" >/dev/null 2>&1; check "--max-files không phải số thì lỗi" test $? -eq 2
+
 [ "$fail" -eq 0 ] && echo "TẤT CẢ OK" || echo "CÓ LỖI"
 exit "$fail"

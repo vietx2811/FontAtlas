@@ -53,7 +53,11 @@ bash tools/ci/disk_gc.sh "$CARGO_TARGET_DIR"
 # 2. dọn thật, mặc định 7 ngày, trần 20 GB mỗi target
 bash tools/ci/disk_gc.sh --apply "$CARGO_TARGET_DIR"
 # tuỳ chỉnh: --days N, --cap-gb G (hoặc env FONTATLAS_GC_DAYS, FONTATLAS_GC_CAP_GB)
+# 3. giới hạn số file (cả cargo-target-ci): debug/deps quá M mục thì CHUYỂN cả debug sang _trash-*, không xoá
+bash tools/ci/disk_gc.sh --apply --max-files 150000 "$CARGO_TARGET_DIR"
 ```
+
+Vì sao giới hạn số file: với `debug/deps` gần một triệu mục, lần chạy đầu của mỗi binary mới mất khoảng 130 giây và `cargo test` mất gần 5 giờ; target mới (khoảng 30 nghìn mục) thì khoảng 7 phút. Ngưỡng 150000 là ước chọn, chưa đo điểm bắt đầu chậm. Thư mục `_trash-*` vẫn chiếm chỗ cho tới khi xoá tay.
 
 Chạy mỗi tuần (ví dụ sáng thứ Hai) khi không có build nào đang chạy; xem kết quả dry-run trước khi `--apply`.
 Test: `bash tools/ci/disk_gc_test.sh` (chỉ dùng thư mục tạm giả).
