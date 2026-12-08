@@ -86,7 +86,7 @@ scenario() { # <good|badsig|busy>
     for i in $(seq 1 30); do [ "$(leftovers "$dir")" = 0 ] && break; sleep 1; done
     check "bản cũ được dọn sau khi bản mới mở được" '[ "$(leftovers "$dir")" = 0 ]'
     check "có gói sao lưu loại \"update\" trong Backups/" 'backups "$data" | grep -q update'
-    check "bản mới ký ad-hoc khác bản cũ, vẫn cài và mở được" '[ -n "$oldhash" ] && [ "$(cdhash "$app")" != "$oldhash" ] && codesign -dv "$app" 2>&1 | grep -q "Signature=adhoc"'
+    check "bản mới ký ad-hoc khác bản cũ, vẫn cài và mở được" '[ -n "$oldhash" ] && [ "$(cdhash "$app")" != "$oldhash" ] && sig="$(codesign -dv "$app" 2>&1)" && grep -q "Signature=adhoc" <<<"$sig"'
     check "gói đã được tải từ feed cục bộ" 'grep -q "GET /good/FontAtlas_${NEW}_aarch64.app.tar.gz" "$QA/http.log"'
     echo "INFO  App Management: $(log show --start "$t0" --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -c 'SystemPolicyAppBundles') dòng log TCC nhắc kTCCServiceSystemPolicyAppBundles từ lúc bắt đầu ca (0 = không có yêu cầu)"
   elif [ "$m" = busy ]; then

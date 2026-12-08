@@ -33,7 +33,7 @@
       const installErr = seen ? await attempt('update_install') : null;
       const stillRunning = await running(); s = await status();
       await log('busy-import-blocks-install', seen && installErr === 'update_busy' && s.phase === 'ready' && s.currentVersion === OLD, { seen, stillRunning, installErr, importErr, s });
-      await inv('cancel_import'); try { await importing; } catch (e) {}
+      await inv('import_paths_cancel'); try { await importing; } catch (e) {}
       await log('done', true); return;
     }
     await log('install-requested', true, null);
