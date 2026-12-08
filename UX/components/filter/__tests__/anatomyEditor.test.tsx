@@ -1,5 +1,5 @@
-import { describe, expect, it, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createMockApi } from '../../../api/mock';
 import { useUiStore } from '../../../store/ui';
 import { filterChips } from '../../main/FilterChips';
@@ -39,8 +39,8 @@ describe('AnatomyEditor', () => {
 
 describe('AnatomyEditor: đặc trưng mới và đang đo lại', () => {
   beforeEach(() => useUiStore.getState().setFilters({}));
-  const facet = (traitId: string, codes: string[], count: number, unknown: number, pending?: number) =>
-    ({ traitId, unknown, ...(pending === undefined ? {} : { pending }), values: codes.map(code => ({ code, count, beta: false })) }) as AnatomyFacetDto; // bỏ trống pending = thử nhánh dự phòng
+  const facet = (traitId: string, codes: string[], count: number, unknown: number, pending = 0): AnatomyFacetDto =>
+    ({ traitId, unknown, pending, values: codes.map(code => ({ code, count, beta: false })) });
 
   it('chip đặc trưng mới lọc được; chip trên thanh đọc được tên', async () => {
     const api = createMockApi();
@@ -54,7 +54,7 @@ describe('AnatomyEditor: đặc trưng mới và đang đo lại', () => {
 
   it('chưa đo xong: báo "đang đo lại" và hiện … thay vì 0', async () => {
     const api = createMockApi();
-    api.anatomyFacets = async () => [facet('a_storey', ['single', 'double'], 0, 40), facet('g_storey', ['single', 'double'], 3, 1)];
+    api.anatomyFacets = async () => [facet('a_storey', ['single', 'double'], 0, 0, 40), facet('g_storey', ['single', 'double'], 3, 1)];
     render(<AnatomyEditor api={api} query={{}} />);
     await waitFor(() => expect(screen.getByTestId('anat-measuring').textContent).toContain('Đang đo lại'));
     expect(screen.getByTestId('anat-a_storey-single').textContent).toBe('…');
@@ -66,5 +66,37 @@ describe('AnatomyEditor: đặc trưng mới và đang đo lại', () => {
     api.anatomyFacets = async () => [facet('a_storey', ['single', 'double'], 5, 2, 120)];
     render(<AnatomyEditor api={api} query={{}} />);
     await waitFor(() => expect(screen.getByTestId('anat-measuring').textContent).toContain('120'));
+  });
+
+  // Từng nhịp ngắn: effect của React chỉ chạy sau mỗi `act`, gộp một lần thì không hẹn được lượt hỏi kế.
+  const advance = async (ms: number) => { for (let t = 0; t < ms; t += 500) await act(async () => { await vi.advanceTimersByTimeAsync(500); }); };
+
+  it('số chờ đứng yên (file chưa đọc được): thôi hỏi lại và nói thật là chưa đo được', async () => {
+    vi.useFakeTimers();
+    const api = createMockApi();
+    const ask = vi.fn(async () => [facet('a_storey', ['single', 'double'], 0, 0, 3)]);
+    api.anatomyFacets = ask;
+    render(<AnatomyEditor api={api} query={{}} />);
+    await advance(60_000);
+    const calls = ask.mock.calls.length;
+    expect(calls).toBeGreaterThan(2);
+    expect(calls).toBeLessThanOrEqual(7);
+    await advance(60_000);
+    expect(ask.mock.calls.length).toBe(calls);
+    expect(screen.getByTestId('anat-measuring').textContent).toContain('3 kiểu chưa đo được');
+    vi.useRealTimers();
+  });
+
+  it('số chờ còn giảm thì vẫn hỏi lại, hết chờ thì dòng báo mất', async () => {
+    vi.useFakeTimers();
+    const api = createMockApi();
+    let n = 12;
+    api.anatomyFacets = async () => [facet('a_storey', ['single', 'double'], 1, 0, Math.max(0, n--))];
+    render(<AnatomyEditor api={api} query={{}} />);
+    await advance(45_000);
+    expect(screen.getByTestId('anat-measuring').textContent).toContain('Đang đo lại');
+    await advance(20_000);
+    expect(screen.queryByTestId('anat-measuring')).toBeNull();
+    vi.useRealTimers();
   });
 });

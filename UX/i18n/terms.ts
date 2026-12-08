@@ -140,6 +140,8 @@ export const TERM_GLOSS = {
   'anat.beta.note': 'Beta: nhận diện lớp này còn dưới 90% chính xác trên bộ kiểm tra, kết quả chỉ để tham khảo.',
   'anat.measuring': 'Đang đo lại: còn {n} kiểu, số sẽ hiện dần.',
   'anat.measuring.tip': 'Đang đo, chưa có số.',
+  'anat.stalled': 'Còn {n} kiểu chưa đo được.',
+  'anat.stalled.tip': 'Chưa đo được, thường do file chưa đọc được (vd. font trên cloud chưa tải về).',
   'anat.count.tip': '{n} font',
   'anat.chip.aria': '{trait}: {code}, {n} font',
 } as const;

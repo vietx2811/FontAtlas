@@ -136,6 +136,8 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'anat.beta.note': 'Beta: detection of this class is under 90% accurate on the test set; treat results as a guide.',
   'anat.measuring': 'Re-measuring: {n} styles left, counts will fill in.',
   'anat.measuring.tip': 'Measuring, no count yet.',
+  'anat.stalled': '{n} styles could not be measured yet.',
+  'anat.stalled.tip': 'Not measured, usually because the file cannot be read (e.g. a cloud font that is not downloaded).',
   'anat.count.tip': '{n} fonts',
   'anat.chip.aria': '{trait}: {code}, {n} fonts',
 };

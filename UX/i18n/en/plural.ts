@@ -1,5 +1,6 @@
 /** Dạng số ít (n = 1) của tiếng Anh cho các khoá đếm; tiếng Việt không chia số ít/nhiều. Dùng qua `tn(key, vars)`. */
 export const EN_ONE: Record<string, string> = {
+  'anat.stalled': '{n} style could not be measured yet.',
   'fam.info.styleN': '{n} style',
   'fam.menu': 'Actions for {n} family',
   'fam.someFailed': '{n} file could not be activated',
