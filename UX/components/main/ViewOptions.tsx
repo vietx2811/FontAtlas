@@ -15,7 +15,10 @@ const label = (k: CardField) => t(`view.field.${k}` as I18nKey);
 const gloss = (k: CardField) => t(`view.field.${k}.gloss` as I18nKey);
 
 /** Nút "Hiển thị" trên Top Bar + popover chọn thông tin hiện trên thẻ. ⌘J bật/tắt; Esc đóng và trả focus về nút. */
-export function ViewOptions(): React.JSX.Element {
+/** Nguồn trực tuyến: cách sắp xếp riêng (lưới luôn theo họ nên không có mục gộp). */
+export type SourceSort = { by: string; desc: boolean; options: Array<{ id: string; label: string; asc: string; desc: string }>; set(by: string, desc: boolean): void; reset(): void; changed: boolean };
+
+export function ViewOptions({ source }: { source?: SourceSort } = {}): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -38,7 +41,7 @@ export function ViewOptions(): React.JSX.Element {
   const by: SortField = eff.by;
   const desc = eff.desc;
   const sortChanged = !isDefaultPrefs(sortPrefs);
-  const changed = sortChanged || density !== DEFAULT_CARD_DENSITY || fields.length !== DEFAULT_CARD_FIELDS.length || DEFAULT_CARD_FIELDS.some(k => !fields.includes(k));
+  const changed = (source ? source.changed : sortChanged) || density !== DEFAULT_CARD_DENSITY || fields.length !== DEFAULT_CARD_FIELDS.length || DEFAULT_CARD_FIELDS.some(k => !fields.includes(k));
   // Trả focus ĐỒNG BỘ (nút luôn còn trong DOM); rAF chỉ là dự phòng khi focus bị cướp lại ngay sau khi popover gỡ.
   const close = useCallback((refocus: boolean) => { setOpen(false); if (refocus) { btn.current?.focus(); requestAnimationFrame(() => { if (document.activeElement !== btn.current) btn.current?.focus(); }); } }, []);
 
@@ -93,7 +96,20 @@ export function ViewOptions(): React.JSX.Element {
       </Tooltip>
       {open && createPortal(
         <div ref={pop} className="fa-viewpop" role="dialog" aria-label={t('view.title')} data-testid="view-pop" tabIndex={-1} onKeyDown={onPopKey} onBlur={onPopBlur} style={pos ? { right: pos.right, top: pos.top } : undefined}>
-          <header><h2 tabIndex={-1}>{t('view.title')}</h2><button type="button" data-testid="view-reset" aria-disabled={!changed} onClick={() => { if (changed) { reset(); resetSort(); } }}>{t('view.reset')}</button></header>
+          <header><h2 tabIndex={-1}>{t('view.title')}</h2><button type="button" data-testid="view-reset" aria-disabled={!changed} onClick={() => { if (changed) { reset(); if (source) source.reset(); else resetSort(); } }}>{t('view.reset')}</button></header>
+          {source ? (
+            <fieldset data-testid="view-sort">
+              <legend>{t('view.sort')}</legend>
+              <select data-testid="view-sort-by" aria-label={t('view.sort')} value={source.by} onChange={e => source.set(e.target.value, e.target.value === 'dateAdded')}>
+                {source.options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
+              <div className="fa-viewpop-dir" role="radiogroup" aria-label={t('view.sort.dir')}>
+                {([false, true] as const).map(d => (
+                  <button key={String(d)} type="button" role="radio" aria-checked={source.desc === d} data-testid={d ? 'view-sort-desc' : 'view-sort-asc'} onClick={() => source.set(source.by, d)}>{source.options.find(o => o.id === source.by)?.[d ? 'desc' : 'asc']}</button>
+                ))}
+              </div>
+            </fieldset>
+          ) : <>
           <fieldset data-testid="view-sort" aria-describedby={locked ? 'view-sort-lock' : undefined} aria-disabled={locked || undefined}>
             <legend>{t('view.sort')}</legend>
             {locked ? <p id="view-sort-lock" className="fa-viewpop-lock" data-testid="view-sort-locked">{t(view === 'recent' ? 'view.sort.locked.recent' : 'view.sort.locked.active')}</p> : <>
@@ -116,6 +132,7 @@ export function ViewOptions(): React.JSX.Element {
               <kbd className="fa-viewpop-key">{shortcutText('⌥G')}</kbd>
             </label>
           </fieldset>
+          </>}
           <fieldset data-testid="view-density">
             <legend>{t('view.density')}</legend>
             <div className="fa-viewpop-dir" role="radiogroup" aria-label={t('view.density')}>

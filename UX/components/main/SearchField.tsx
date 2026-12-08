@@ -11,9 +11,18 @@ import { shortcutText } from '../../platform';
 export const SEARCH_DEBOUNCE_MS = 50;
 
 /** `onWarm`: ô vừa được focus, tức sắp tìm. */
-export function SearchField({ onWarm }: { onWarm?: () => void } = {}): React.JSX.Element {
-  const query = useUiStore(s => s.query);
-  const setQuery = useUiStore(s => s.setQuery);
+type Props = {
+  onWarm?: () => void;
+  /** Ô tìm của một nguồn khác Library: giá trị, chỗ ghi, chữ gợi ý và "xoá hết bộ lọc" riêng. */
+  source?: { value: string; set(v: string): void; placeholder: string; clearAll(): void };
+};
+
+export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
+  const libraryQuery = useUiStore(s => s.query);
+  const setLibraryQuery = useUiStore(s => s.setQuery);
+  const query = source?.value ?? libraryQuery;
+  const setQuery = source?.set ?? setLibraryQuery;
+  const placeholder = source?.placeholder ?? t('search.placeholder');
   const [text, setText] = useState(query);
   const input = useRef<HTMLInputElement>(null);
   useFilterHistory();
@@ -46,11 +55,11 @@ export function SearchField({ onWarm }: { onWarm?: () => void } = {}): React.JSX
   return (
     <label className="fa-search" data-has={text !== ''}>
       <Icon name="search" size={16} />
-      <input ref={input} value={text} placeholder={t('search.placeholder')} autoComplete="off" aria-label={t('search.placeholder')} onFocus={onWarm}
+      <input ref={input} value={text} placeholder={placeholder} autoComplete="off" aria-label={placeholder} data-testid={source ? 'gf-search' : undefined} onFocus={onWarm}
         onChange={e => onChange(e.target.value)} onKeyDown={e => {
           if (e.key === 'Escape' && text !== '') { e.preventDefault(); commit(''); return; }
           // Ô trống: ⌘⌫ xoá hết bộ lọc.
-          if (e.key === 'Backspace' && text === '' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!e.repeat) clearAllFilters(); }
+          if (e.key === 'Backspace' && text === '' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!e.repeat) (source?.clearAll ?? clearAllFilters)(); }
         }} />
       {text !== ''
         ? <Tooltip label={t('search.clear')} shortcut="Esc"><button type="button" className="fa-clear" aria-label={t('search.clear')} onClick={() => { commit(''); input.current?.focus(); }}><Icon name="x" size={13} /></button></Tooltip>
