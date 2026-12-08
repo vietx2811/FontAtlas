@@ -206,6 +206,12 @@ touch "$CI/.metadata_never_index" "$CARGO_SHARED/.metadata_never_index" "$BUNDLE
 JOBS=$(( $(sysctl -n hw.ncpu 2>/dev/null || echo 8) * 2 / 3 )); [ $JOBS -ge 1 ] || JOBS=1
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$JOBS}"   # chừa CPU cho máy/worker khác; ghi đè bằng CARGO_BUILD_JOBS
 git clean -ffdxq -e UX/src-tauri/target -e UX/node_modules
+# cargo so mtime của nguồn với artifact trong target: nguồn cũ hơn bản build của một nhánh khác (cùng target) thì bị coi là đã build và
+# test chạy nhầm mã. Chạm lại mọi nguồn Rust SAU khi đã có khoá. -prune target và không theo symlink.
+touch_sources() {
+  find "$1/UX/src-tauri" -name target -prune -o -type f \( -name '*.rs' -o -name 'Cargo.toml' -o -name '*.json' \) -print0 | xargs -0 touch
+}
+touch_sources "$WT" || exit 2
 
 compute_keys "$WT"   # công cụ đúng như trong checkout của SHA (rust-toolchain.toml)
 export FONTATLAS_CI_RUN=1   # run.sh từ chối chạy khi không có biến này (tức là ngoài khoá CI)
@@ -368,9 +374,11 @@ fetch_bundle() {
   LC_ALL=C grep -a -q -F "$WT/UX/src-tauri" "$dst/Font Atlas.app/Contents/MacOS/app" || { echo "bundle không do checkout CI build (phiên khác ghi đè trong cache dùng chung)"; return 1; }
 }
 
-if [ $MODE = light ]; then
-  for s in cargo-test bindings-drift clippy; do skip "$s" "light: chỉ chạy ở --full"; done
-elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
+# clippy trước cargo-test: lỗi lint hiện sau vài phút thay vì sau cả lượt test; đỏ thì dừng các bước Rust/QA còn lại.
+rust_steps() {
+  if ! cstep clippy "$RUST_KEY" UX/src-tauri cargo clippy --workspace --all-targets --locked -- -D warnings; then
+    skip cargo-test "clippy đỏ"; skip bindings-drift "clippy đỏ"; return 1
+  fi
   cstep cargo-test "$RUST_KEY" UX/src-tauri rust_tests
   # drift chỉ được SKIP khi cargo-test cũng được lấy từ cache (cùng một đơn vị, xem rust_tests); nếu cargo-test chạy thật thì drift chạy thật.
   if [ "${#CACHED[@]}" -gt 0 ] && printf '%s\n' "${CACHED[@]}" | grep -q '^cargo-test='; then
@@ -378,7 +386,14 @@ elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
   else
     step bindings-drift . git diff --exit-code -- UX/bindings
   fi
-  cstep clippy "$RUST_KEY" UX/src-tauri cargo clippy --workspace --all-targets --locked -- -D warnings
+  return 0
+}
+
+CLIPPY_OK=1
+if [ $MODE = light ]; then
+  for s in cargo-test bindings-drift clippy; do skip "$s" "light: chỉ chạy ở --full"; done
+elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
+  rust_steps || CLIPPY_OK=0
 else
   R="thiếu UX/dist"; [ $FRONT = 1 ] && R="notices đỏ (chạy: bash tools/release/third_party_notices.sh rồi commit)"
   skip cargo-test "$R"; skip bindings-drift "$R"; skip clippy "$R"
@@ -390,6 +405,8 @@ elif [ $FRONT = 0 ]; then
   skip native-qa "frontend đỏ"
 elif [ $NOTICES = 0 ]; then
   skip native-qa "notices đỏ"
+elif [ $CLIPPY_OK = 0 ]; then
+  skip native-qa "clippy đỏ"
 else
   BKEY="${STAMP%.built-sha}.built-key"   # khoá nội dung của bundle (Rust + frontend, không tính tests/qa)
   APPBIN="$WT/UX/src-tauri/target/debug/bundle/macos/Font Atlas.app/Contents/MacOS/app"
