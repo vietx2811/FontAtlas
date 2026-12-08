@@ -154,9 +154,10 @@
           const paths = [...list.querySelectorAll('.path')].map(e => e.textContent);
           await log('onb-folders-unframed', paths.some(x => x.includes('/…/')) && cs.borderTopWidth === '0px' && cs.maxHeight === 'none' && /auto|scroll/.test(left.overflowY), { paths, border: cs.borderTopWidth, max: cs.maxHeight, left: left.overflowY });
           const note = () => document.querySelector('[data-testid=onb-watched]')?.textContent ?? '';
+          const noteBefore = note(); // bước onb-duplicate-kept để lại ghi chú của thư mục A: phải chờ đúng ghi chú của B
           await inv('plugin:event|emit', { event: 'tauri://drag-drop', payload: { paths: ['__QA_DIR__/B'], position: { x: 200, y: 200 } } });
-          const dropped = !!(await wait(() => /Đã theo dõi/.test(note()), 8000));
-          await log('onb-drop-folder', dropped && /\/B$/.test(note()) && rows() === r0 + 3, { note: note().slice(0, 160), alert: document.querySelector('.fa-onb [role=alert]')?.textContent ?? null, rows: rows() });
+          const dropped = !!(await wait(() => /Đã theo dõi.*\/B$/.test(note()), 8000));
+          await log('onb-drop-folder', dropped && rows() === r0 + 3, { noteBefore: noteBefore.slice(0, 160), note: note().slice(0, 160), alert: document.querySelector('.fa-onb [role=alert]')?.textContent ?? null, rows: rows() });
         }
         foldersDone = true;
         const go = await wait(() => btn('Tiếp tục'));
