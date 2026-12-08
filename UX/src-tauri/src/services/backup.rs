@@ -49,11 +49,21 @@ fn packs(dir: &Path) -> Vec<(i64, PathBuf)> {
 }
 
 const KIND_FILE: &str = "kind";
+/// Bản trước khi cài cập nhật: giao diện thấy như `auto`, nhưng được giữ/dọn riêng để cài lỗi lặp lại không đẩy mất bản khác.
+const UPDATE_KIND: &str = "update";
+
+fn stored_kind(path: &Path) -> &'static str {
+    match std::fs::read_to_string(path.join(KIND_FILE)).ok().as_deref().map(str::trim) {
+        Some("auto") => "auto",
+        Some(UPDATE_KIND) => UPDATE_KIND,
+        _ => "manual",
+    }
+}
 
 fn kind_of(path: &Path) -> String {
-    match std::fs::read_to_string(path.join(KIND_FILE)).ok().as_deref().map(str::trim) {
-        Some("auto") => "auto".into(),
-        _ => "manual".into(),
+    match stored_kind(path) {
+        UPDATE_KIND => "auto".into(),
+        k => k.into(),
     }
 }
 
@@ -72,10 +82,15 @@ pub fn now(state: &AppState) -> Result<BackupItemDto, CmdError> {
     create(state, "manual")
 }
 
+/// Bản sao lưu ngay trước khi cài bản cập nhật (khôi phục được từ Cài đặt).
+pub fn before_update(state: &AppState) -> Result<BackupItemDto, CmdError> {
+    create(state, UPDATE_KIND)
+}
+
 /// Giữ `KEEP` gói mới nhất của `kind`; KHÔNG BAO GIỜ xoá gói đang chờ khôi phục (lệnh `pending-restore` trỏ vào nó).
 fn prune(state: &AppState, dir: &Path, kind: &str) {
     let pending = organized::pack_restore_pending(state).map(|i| PathBuf::from(i.path));
-    let same: Vec<(i64, PathBuf)> = packs(dir).into_iter().filter(|(_, p)| kind_of(p) == kind).collect();
+    let same: Vec<(i64, PathBuf)> = packs(dir).into_iter().filter(|(_, p)| stored_kind(p) == kind).collect();
     if same.len() > KEEP {
         for (_, old) in &same[..same.len() - KEEP] {
             if pending.as_ref().is_some_and(|p| p == old) {

@@ -155,6 +155,8 @@ pub fn run() {
         .plugin(log_plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // chỉ lệnh Rust của app dùng plugin này; webview không được cấp quyền nào của nó
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let dirs = resolve_dirs(app.handle())?;
             let state = AppState::new(dirs, platform_api());
@@ -190,6 +192,8 @@ pub fn run() {
             state.gf.set_adobe_added_provider(Box::new(|| {
                 fontatlas_activate::read_adobe_apps_only(&fontatlas_activate::adobe_manifest_path(&dirs::home_dir()?))
             }));
+            #[cfg(unix)]
+            crate::services::update_tauri::attach(app.handle(), &state); // trước boot: boot kiểm bản mới nếu được bật
             crate::services::boot::start(state);
             // QA nội bộ (chỉ bản debug): chạy một tệp JS trong webview thật để đi các luồng chính
             // trên IPC thật, cùng FONTATLAS_DATA_DIR tạm. Không có trong bản release.

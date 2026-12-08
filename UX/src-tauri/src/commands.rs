@@ -21,6 +21,7 @@ use crate::dto::dup_resolve::*;
 use crate::dto::family_cards::*;
 use crate::dto::events::{ActivationEvent, BootEvent, EmbedEvent, ModelEvent, ScanEvent};
 use crate::dto::tasks::{TaskEvent, TaskListDto};
+use crate::dto::update::UpdateStatusDto;
 use crate::dto::langs::*;
 use crate::dto::library::*;
 use crate::dto::library_home::{LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto};
@@ -38,7 +39,7 @@ use crate::services::{
     ai_control, app_sets, family_cards,
     activation, analysis, auto, backup, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_adopt, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
-    settings, sources, suggest, suggest_pair, system,
+    settings, sources, suggest, suggest_pair, system, update,
 };
 use crate::state::AppState;
 
@@ -321,6 +322,10 @@ macro_rules! command_list {
             async gf_update(family: String) -> Result<String, CmdError>;
             async backup_status() -> Result<BackupStatusDto, CmdError>;
             async backup_now() -> Result<BackupItemDto, CmdError>;
+            async update_status() -> Result<UpdateStatusDto, CmdError>;
+            async update_check() -> Result<UpdateStatusDto, CmdError>;
+            async update_download() -> Result<UpdateStatusDto, CmdError>;
+            async update_install() -> Result<(), CmdError>;
             async backup_restore(id: String, remap: Option<Vec<PathRemapDto>>) -> Result<BackupRestoreDto, CmdError>;
             async library_adopt_preview() -> Result<AdoptPreviewDto, CmdError>;
             async library_adopt_organized() -> Result<AdoptResultDto, CmdError>;
@@ -551,6 +556,10 @@ cmd!(gf_undo_remove(undo_token: String) -> () => |s| gf::undo_remove(s, &undo_to
 cmd!(gf_updates_list() -> Vec<GfUpdateDto> => |s| gf::updates_list(s).map_err(CmdError::from));
 cmd!(gf_update(family: String) -> String => |s| gf::update_family(s, &family).map_err(CmdError::from));
 cmd!(backup_status() -> BackupStatusDto => |s| backup::status(s));
+cmd!(update_status() -> UpdateStatusDto => |s| Ok(update::status(s)));
+cmd!(update_check() -> UpdateStatusDto => |s| update::check(s, false));
+cmd!(update_download() -> UpdateStatusDto => |s| update::download(s));
+cmd!(update_install() -> () => |s| update::install(s));
 cmd!(backup_now() -> BackupItemDto => |s| backup::now(s));
 cmd!(backup_restore(id: String, remap: Option<Vec<PathRemapDto>>) -> BackupRestoreDto => |s| backup::restore(s, &id, remap.as_deref().unwrap_or(&[])));
 cmd!(library_adopt_preview() -> AdoptPreviewDto => |s| library_adopt::preview(s));
