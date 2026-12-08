@@ -60,5 +60,21 @@ check "workflow: lần đầu (chưa có bản cũ) → đăng" "$(wf $V1 -)" "0
 check "workflow: có thay đổi → đăng" "$(wf $V2 $V1)" "0 publish=true"
 check "workflow: không đổi → không đăng, job vẫn xanh" "$(wf $V1 $V1)" "0 publish=false"
 check "workflow: giảm họ quá 2% → job đỏ, không đăng" "$(wf $V1 $V2)" "1 "
+# Đăng sang repo phát hành bằng secret GF_RELEASES_TOKEN; thiếu secret phải đỏ ngay, nói rõ tên.
+Y=.github/workflows/gf-catalog.yml
+python3 - > "$T/secret.sh" <<'PY'
+s = open(".github/workflows/gf-catalog.yml").read(); i = s.find("      - name: Kiểm secret")
+if i < 0: print("exit 99")
+else:
+    blk = s[i:s.index("      - ", i + 10)]; run = blk[blk.index("run: |\n") + 7:]
+    print("\n".join(l[10:] if l.startswith("          ") else l for l in run.splitlines()))
+PY
+check "thiếu secret → job đỏ" "$(GH_TOKEN= bash -eo pipefail "$T/secret.sh" > "$T/secret.out" 2>&1; echo $?)" 1
+check "  nói rõ tên secret" "$(grep -c '::error::.*GF_RELEASES_TOKEN' "$T/secret.out")" 1
+check "có secret → qua, không in giá trị" "$(GH_TOKEN=bi-mat bash -eo pipefail "$T/secret.sh" > "$T/secret.out" 2>&1; echo "$? $(grep -c bi-mat "$T/secret.out")")" "0 0"
+check "bước gh dùng GF_RELEASES_TOKEN (3 bước)" "$(grep -c 'GH_TOKEN: ${{ secrets.GF_RELEASES_TOKEN }}' $Y)" 3
+check "không còn dùng GITHUB_TOKEN để đăng" "$(grep -c 'secrets.GITHUB_TOKEN' $Y)" 0
+check "job không còn quyền ghi repo nguồn" "$(grep -c 'contents: write' $Y)" 0
+check "bản hiện tại lấy từ repo phát hành" "$(grep -c 'release download gf-catalog --repo "$GF_REPO"' $Y)" 1
 trash_guard_end
 exit $fail
