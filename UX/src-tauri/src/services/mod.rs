@@ -53,6 +53,7 @@ pub mod online;
 pub mod organized;
 pub mod preview;
 pub mod pairs;
+pub mod reanalyze;
 pub mod scan;
 pub mod settings;
 pub mod sources;

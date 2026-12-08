@@ -179,7 +179,7 @@ fn write_features(tx: &Transaction, file_id: i64, face_index: i64, m: &fontatlas
     Ok(())
 }
 
-fn write_report(tx: &Transaction, file_id: i64, hash: &[u8; 32], r: &FileReport, now: i64) -> rusqlite::Result<usize> {
+pub(crate) fn write_report(tx: &Transaction, file_id: i64, hash: &[u8; 32], r: &FileReport, now: i64) -> rusqlite::Result<usize> {
     tx.execute(
         "UPDATE files SET container=?1, num_faces=?2 WHERE file_id=?3",
         params![enum_str(&r.container), r.faces.len() as i64, file_id],

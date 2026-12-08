@@ -129,6 +129,25 @@ impl From<fontatlas_store::SourceRemovalReport> for RemoveSourceReportDto {
     }
 }
 
+/// Kết quả "Phân tích lại" (đếm theo FILE, trừ `faces`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct ReanalyzeReportDto {
+    pub files: u32,
+    pub faces: u32,
+    /// Đọc được nhưng phân tích lỗi: dữ liệu cũ giữ nguyên.
+    pub failed: u32,
+    /// Nội dung file đã khác lúc nhập: không ghi đè (quét lại nguồn để cập nhật).
+    pub changed: u32,
+    pub skipped_missing: u32,
+    /// Chưa tải từ cloud về máy (không tự tải).
+    pub skipped_cloud: u32,
+    /// Do Adobe Fonts quản lý: không bao giờ mở.
+    pub skipped_adobe: u32,
+    pub cancelled: bool,
+}
+
 /// Kết quả "Dựng lại thư viện": những gì đã xoá khỏi library.db và số nguồn xếp quét lại.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

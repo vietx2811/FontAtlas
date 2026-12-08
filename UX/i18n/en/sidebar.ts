@@ -90,6 +90,8 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'task.unknownTotal': 'Counting…',
   'task.cancelAll': 'Cancel all',
   'task.scan': 'Scan “{source}”',
+  'task.reanalyze': 'Re-analyzing {count} files',
+  'task.error.reanalyze': 'Re-analysis was interrupted; earlier results are kept.',
   'task.error.scan': 'The scan was interrupted; fonts already scanned are kept.',
   'task.resolveDuplicates': 'Resolving duplicates',
   'task.resolveDuplicates.cancelConfirm': 'Cancel resolving duplicates? What’s done stays, and can be undone.',

@@ -133,6 +133,7 @@ import type { PreviewItemDto } from './PreviewItemDto';
 import type { PreviewPriorityDto } from './PreviewPriorityDto';
 import type { ProblemDto } from './ProblemDto';
 import type { ProgressDto } from './ProgressDto';
+import type { ReanalyzeReportDto } from './ReanalyzeReportDto';
 import type { RebuildLibraryReportDto } from './RebuildLibraryReportDto';
 import type { RecentViewDto } from './RecentViewDto';
 import type { RemoveDerivedResultDto } from './RemoveDerivedResultDto';
@@ -184,6 +185,7 @@ export interface TauriCommandMap {
   remove_source_preview: { args: { sourceId: number }; result: RemoveSourceReportDto };
   rescan_sources: { args: { sourceIds: number[] | null }; result: null };
   rebuild_library: { args: Record<string, never>; result: RebuildLibraryReportDto };
+  reanalyze_faces: { args: { faces: FaceKeyDto[] }; result: ReanalyzeReportDto };
   source_download_cloud: { args: { sourceId: number; onProgress: Channel<CloudDownloadProgressDto> }; result: CloudDownloadReportDto };
   source_download_cancel: { args: { sourceId: number }; result: boolean };
   source_decline_cloud: { args: { sourceId: number }; result: null };

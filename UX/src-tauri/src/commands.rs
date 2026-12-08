@@ -78,6 +78,7 @@ macro_rules! command_list {
             async remove_source_preview(source_id: i64) -> Result<RemoveSourceReportDto, CmdError>;
             async rescan_sources(source_ids: Option<Vec<i64>>) -> Result<(), CmdError>;
             async rebuild_library() -> Result<RebuildLibraryReportDto, CmdError>;
+            async reanalyze_faces(faces: Vec<FaceKeyDto>) -> Result<ReanalyzeReportDto, CmdError>;
             async source_download_cloud(source_id: i64, on_progress: Channel<CloudDownloadProgressDto>) -> Result<CloudDownloadReportDto, CmdError>;
             async source_download_cancel(source_id: i64) -> Result<bool, CmdError>;
             async source_decline_cloud(source_id: i64) -> Result<(), CmdError>;
@@ -929,6 +930,11 @@ pub async fn remove_source_preview(
 #[tauri::command]
 pub async fn rebuild_library(state: State<'_, Arc<AppState>>) -> Result<RebuildLibraryReportDto, CmdError> {
     blocking(&state, sources::rebuild_library).await
+}
+
+#[tauri::command]
+pub async fn reanalyze_faces(state: State<'_, Arc<AppState>>, faces: Vec<FaceKeyDto>) -> Result<ReanalyzeReportDto, CmdError> {
+    blocking(&state, move |st| crate::services::reanalyze::reanalyze_faces(st, &faces)).await
 }
 
 #[tauri::command]

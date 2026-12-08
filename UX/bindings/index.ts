@@ -250,6 +250,7 @@ export type { PreviewPriorityDto } from './PreviewPriorityDto';
 export type { ProblemDto } from './ProblemDto';
 export type { ProgressDto } from './ProgressDto';
 export type { RawAxisRangeDto } from './RawAxisRangeDto';
+export type { ReanalyzeReportDto } from './ReanalyzeReportDto';
 export type { ReasonDto } from './ReasonDto';
 export type { ReasonNamesDto } from './ReasonNamesDto';
 export type { RebuildLibraryReportDto } from './RebuildLibraryReportDto';
