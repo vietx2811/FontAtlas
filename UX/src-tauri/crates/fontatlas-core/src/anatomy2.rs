@@ -192,6 +192,9 @@ pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>)
         value("vi_hat_h_w_ratio", Quality::Measured, vi_hat(&ctx)),
         value("a_storey", Quality::Estimated, storey(&ctx, 'a', 3)),
         value("g_storey", Quality::Estimated, storey(&ctx, 'g', 4)),
+        value("q_tail", Quality::Estimated, glyph(&ctx, 'Q').and_then(|g| crate::tails::q_tail(&g))),
+        value("r_leg", Quality::Estimated, glyph(&ctx, 'R').and_then(|g| crate::tails::r_leg(&g))),
+        value("y_tail", Quality::Estimated, y_tail(&ctx)),
     ]
 }
 
@@ -366,6 +369,11 @@ fn m_legs(ctx: &GlyphCtx) -> Out {
 /// `splayed` khi cả hai chân choãi từ 2,5° (ngưỡng chỉnh trên gold dev).
 fn classify_m(left: f64, right: f64) -> &'static str {
     if left.min(right) >= 2.5 { "splayed" } else { "vertical" }
+}
+
+fn y_tail(ctx: &GlyphCtx) -> Out {
+    let (g, x) = (glyph(ctx, 'y')?, glyph(ctx, 'x')?.bbox.y1);
+    crate::tails::y_tail(&g, x)
 }
 
 fn contours(path: &BezPath) -> Vec<BezPath> {

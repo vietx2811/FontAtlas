@@ -104,8 +104,12 @@ fn apex_sheet(dir: &Path, list: &Path, out: &Path, salt: &str) -> Result<(), Box
     Ok(())
 }
 
-/// Phiếu số tầng a/g cho các file trong `list` (face 0): predictions.csv (số máy, KHÔNG đưa người chấm) + labels.csv + img/.
-fn storey_sheet(dir: &Path, list: &Path, out: &Path, salt: &str) -> Result<(), Box<dyn Error>> {
+const STOREY: &[(&str, char)] = &[("a_storey", 'a'), ("g_storey", 'g')];
+const TAILS: &[(&str, char)] = &[("q_tail", 'Q'), ("r_leg", 'R'), ("y_tail", 'y')];
+
+/// Phiếu chấm một-chữ-một-đặc-trưng cho các file trong `list` (face 0): predictions.csv (số máy, KHÔNG đưa người chấm) +
+/// labels.csv + img/ + pages/. Đặc trưng chưa có bộ dò vẫn ra phiếu (dự đoán trống).
+fn letter_sheet(letters: &[(&str, char)], dir: &Path, list: &Path, out: &Path, salt: &str) -> Result<(), Box<dyn Error>> {
     std::fs::create_dir_all(out.join("img"))?;
     let mut pred = csv::Writer::from_path(out.join("predictions.csv"))?;
     pred.write_record(["file", "face_index", "trait_id", "code", "num", "reason"])?;
@@ -116,11 +120,12 @@ fn storey_sheet(dir: &Path, list: &Path, out: &Path, salt: &str) -> Result<(), B
         let Ok(faces) = file.faces() else { continue };
         let (Some(face), Some(r)) = (faces.first(), report.faces.first()) else { continue };
         let class = pairing::traits_from_face(r).map(|t| t.eff()).unwrap_or(fontatlas_core::classify::Class::Uncertain);
-        for t in measure_traits_for(face.font(), class) {
-            let Some(ch) = [("a_storey", 'a'), ("g_storey", 'g')].into_iter().find(|x| x.0 == t.id).map(|x| x.1) else { continue };
-            pred.write_record([name, "0", t.id, t.code.unwrap_or(""), "", t.reason.unwrap_or("")])?;
-            let order = blake3::hash(format!("{salt}{name}|0|{}", t.id).as_bytes()).to_hex().to_string();
-            sheet.push((order, [name.to_string(), t.id.to_string()], letter_image(face, ch)));
+        let measured = measure_traits_for(face.font(), class);
+        for &(id, ch) in letters {
+            let t = measured.iter().find(|t| t.id == id);
+            pred.write_record([name, "0", id, t.and_then(|t| t.code).unwrap_or(""), "", t.and_then(|t| t.reason).unwrap_or("")])?;
+            let order = blake3::hash(format!("{salt}{name}|0|{id}").as_bytes()).to_hex().to_string();
+            sheet.push((order, [name.to_string(), id.to_string()], letter_image(face, ch)));
         }
     }
     pred.flush()?;
@@ -218,7 +223,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         (Some("score"), Some(p), Some(l)) => report(p, l),
         (Some("apex-profile"), Some(dir), Some(list)) => apex_profile(dir, list),
         (Some("apex-sheet"), Some(dir), Some(list)) if a.len() >= 4 => apex_sheet(dir, list, &a[3], a.get(4).and_then(|x| x.to_str()).unwrap_or("")),
-        (Some("storey-sheet"), Some(dir), Some(list)) if a.len() >= 4 => storey_sheet(dir, list, &a[3], a.get(4).and_then(|x| x.to_str()).unwrap_or("")),
-        _ => Err("dùng: traits_gold storey-sheet <fonts> <list.txt> <out> [salt] | export <fonts> <out> [salt] | score <predictions.csv> <labels.csv> | apex-sheet <fonts> <list.txt> <out> [salt] | apex-profile <fonts> <list.txt>".into()),
+        (Some(cmd @ ("storey-sheet" | "tail-sheet")), Some(dir), Some(list)) if a.len() >= 4 => {
+            let letters = if cmd == "storey-sheet" { STOREY } else { TAILS };
+            letter_sheet(letters, dir, list, &a[3], a.get(4).and_then(|x| x.to_str()).unwrap_or(""))
+        }
+        _ => Err("dùng: traits_gold storey-sheet|tail-sheet <fonts> <list.txt> <out> [salt] | export <fonts> <out> [salt] | score <predictions.csv> <labels.csv> | apex-sheet <fonts> <list.txt> <out> [salt] | apex-profile <fonts> <list.txt>".into()),
     }
 }

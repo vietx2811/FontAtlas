@@ -184,3 +184,40 @@ fn a_and_g_storeys_are_read_from_real_lowercase_only() {
         }
     }
 }
+
+#[test]
+fn q_r_y_tails_are_read_from_real_fonts() {
+    use fontatlas_core::anatomy2::{SHIPPED, measure_traits_for};
+    use fontatlas_core::classify::Class;
+    let of = |file: &str, id: &str| {
+        let f = FontFile::open(&fixture(file)).unwrap();
+        let faces = f.faces().unwrap();
+        // ép Class::Sans để thử bộ dò cả trên font mẫu thuộc loại display
+        let t = measure_traits_for(faces[0].font(), Class::Sans).into_iter().find(|t| t.id == id).expect(id);
+        (t.code, t.reason)
+    };
+    for (file, id, code) in [
+        ("open_sans.ttf", "q_tail", "outside"),
+        ("roboto_vf.ttf", "q_tail", "outside"),
+        ("libre_baskerville.ttf", "q_tail", "outside"),
+        ("chonburi.ttf", "q_tail", "detached"),
+        ("open_sans.ttf", "r_leg", "straight"),
+        ("roboto.ttf", "r_leg", "straight"),
+        ("public_sans_vf.ttf", "r_leg", "straight"),
+        ("playfair_display.ttf", "r_leg", "curved"),
+        ("chonburi.ttf", "r_leg", "curved"),
+        ("bebas_neue.ttf", "r_leg", "vertical"),
+        ("open_sans.ttf", "y_tail", "curved"),
+        ("roboto.ttf", "y_tail", "curved"),
+        ("playfair_display.ttf", "y_tail", "curved"),
+        ("dm_serif_display.ttf", "y_tail", "curved"),
+    ] {
+        assert_eq!(of(file, id), (Some(code), None), "{file} {id}");
+    }
+    // y vẽ như chữ hoa: không có đuôi để chấm
+    assert_eq!(of("bebas_neue.ttf", "y_tail"), (None, Some("not_applicable")));
+    // chưa qua tập kín: chưa được làm facet/lọc/MCP
+    for id in ["q_tail", "r_leg", "y_tail"] {
+        assert!(!SHIPPED.iter().any(|(t, _)| *t == id), "{id}");
+    }
+}
