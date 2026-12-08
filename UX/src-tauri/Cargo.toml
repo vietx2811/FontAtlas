@@ -38,6 +38,10 @@ base64 = "0.22"
 tauri-plugin-dialog = "2"
 tauri-plugin-log = "2"
 tauri-plugin-opener = "2"
+# Tự cập nhật (khoá đúng bản hợp với tauri 2.9.5); tar/flate2 để kiểm gói trước khi cài.
+tauri-plugin-updater = "=2.9.0"
+tar = "0.4"
+flate2 = "1"
 thiserror = "2"
 unicode-normalization = "0.1.25"
 ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }
@@ -70,6 +74,7 @@ objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfigura
 tauri = { version = "2.9.5", features = ["macos-private-api", "test"] }
 tempfile = "3.27"
 tiny_http = "0.12"
+minisign = "0.7"
 # authorizer: test ghi lại bảng nào truy vấn thẻ họ thật sự đọc
 rusqlite = { version = "=0.31.0", features = ["bundled", "hooks"] }
 skrifa = "=0.48.0"

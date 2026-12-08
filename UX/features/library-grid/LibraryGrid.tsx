@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { markReady } from '../../store/readiness';
 import { useCardFields } from '../../store/cardFields';
 import { List, useListRef, type RowComponentProps } from 'react-window';
 import type { LibraryApi } from './api';
@@ -127,6 +128,8 @@ export function LibraryGrid({
   const size = useSize(box, { width, height });
   const { paged, snap } = usePagedFaces(api, query);
   const late = useLate(snap.pending && snap.total !== null);
+  const firstPageIn = snap.total !== null || !!snap.error;
+  useEffect(() => { if (firstPageIn) markReady('view'); }, [firstPageIn]);
   const seenRefresh = useRef(refreshKey);
   const scanningRef = useRef(scanning); scanningRef.current = scanning;
   useEffect(() => {

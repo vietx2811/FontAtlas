@@ -8,6 +8,7 @@ import type { Api, FaceQuery } from '../../api';
 import { toFaceQueryDto } from '../../api/tauri';
 import type { FamilyCardDto, FamilyKeyDto, FamilyQueryDto, TagDto } from '../../bindings';
 import { FamilyCard } from '../../features/library-grid/FamilyCard';
+import { markReady } from '../../store/readiness';
 import { defaultStyleIndex } from '../../features/library-grid/useHoverScrub';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import { PendingBar, useLate } from '../../features/library-grid/PendingBar';
@@ -177,6 +178,9 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     });
   }, [dataRev, reload, api]);
   useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
+
+  const firstPageIn = cards !== null;
+  useEffect(() => { if (firstPageIn) markReady('view'); }, [firstPageIn]);
 
   const total = cards?.length ?? 0;
   // Cùng công thức với lưới face (LibraryGrid): bật/tắt gộp thì thẻ giữ nguyên cỡ và cột.
@@ -406,7 +410,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     const reps = targets.flatMap(c => repFace(c) ?? []);
     const part = applies(reps.length, m);
     return [
-      { id: 'active', icon: ico('power'), label: t(allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
+      { id: 'active', icon: ico('power'), label: t(m > 1 ? (allActive ? 'fam.offAll' : 'fam.onAll') : allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
       ...(scope?.entries(targets) ?? []),
       { id: 'fav', icon: ico('star'), label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
       ...(faceActions ? [{ id: 'lists', icon: ico('folder'), label: t('fam.lists'), hint: part, disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void addToLists(targets, at()) }] : []),

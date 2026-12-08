@@ -1,14 +1,15 @@
 // Splash khi mở app (cũng là phần mở đầu của onboarding lần đầu — một component duy nhất).
 // "FontAtlas" hiện ra bằng cách đảo font NGẪU NHIÊN (từ thư viện của người dùng, lọc an toàn; thiếu thì dùng font đóng gói), nhịp chậm dần,
 // từng ký tự khoá lệch nhịp; frame cuối: "Font" = Newsreader, "Atlas" = Inter, CÙNG x-height, 'F' cao bằng 'A', chung baseline, không khoảng trắng.
-// Bấm/phím bất kỳ = bỏ qua. prefers-reduced-motion = hiện thẳng frame cuối. Không chặn app: chỉ là lớp phủ, app dựng song song bên dưới.
+// Gắn với khởi động thật: chưa `ready` thì đảo tiếp (không khoá chữ nào), thời gian tối thiểu như cũ; chậm thì nói đang chuẩn bị, quá lâu thì cho vào.
+// Bấm/phím bất kỳ = bỏ qua (chưa sẵn sàng thì nhớ lại, bỏ qua ngay khi xong). prefers-reduced-motion = hiện thẳng frame cuối. Không chặn app: chỉ là lớp phủ, app dựng song song bên dưới.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Api } from '../../api';
 import { t } from '../../i18n';
 import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import { setSplashOpen } from './splashState';
 import { usePrefersReducedMotion } from '../onboarding/blueprint';
-import { BUNDLED_POOL, EXIT_LETTER_MS, EXIT_MS, EXIT_STAGGER_MS, FADE_MS, MAX_USER_FONTS, REDUCED_HOLD_MS, SANS_PART, SERIF_PART, SPLASH_MS, TICKS, WORD, charSize, finalFont, pickFonts, stepSlots, tickDelays, xRatio, type PoolFont, type Slot } from './splashModel';
+import { BUNDLED_POOL, EXIT_LETTER_MS, EXIT_MS, EXIT_STAGGER_MS, FADE_MS, MAX_USER_FONTS, REDUCED_HOLD_MS, SANS_PART, SERIF_PART, SLOW_MS, GIVE_UP_MS, SPLASH_MS, TICKS, WORD, charSize, finalFont, lockTick, pickFonts, stepSlots, tickDelays, xRatio, type PoolFont, type Slot } from './splashModel';
 import { SANS } from './wordmarkMetrics';
 import './splash.css';
 
@@ -17,6 +18,8 @@ type Props = {
   api?: Pick<Api, 'queryFaces' | 'startupStatus'> & Parameters<typeof sharedFontLoader>[0];
   onDone(): void; durationMs?: number; rand?: () => number;
   /** Chỉ QA/ảnh chụp: không tự kết thúc. */ hold?: boolean;
+  /** App phía dưới đã dùng được chưa; chưa thì splash chờ. */ ready?: boolean;
+  /** Hết kiên nhẫn: cho vào app dù chưa xong. */ onLate?(): void;
 };
 
 /** x-height/em đo bằng canvas với font đã nạp; null khi không đo được (jsdom) hoặc kết quả vô lý. */
@@ -37,7 +40,7 @@ const swallowUp = (e: KeyboardEvent) => { if (!(e.metaKey || e.ctrlKey || e.altK
 const initialSlots = (final: boolean, pool: readonly PoolFont[], rand: () => number): Slot[] =>
   Array.from({ length: WORD.length }, (_, i) => final ? { font: finalFont(i), locked: true } : { font: pool[Math.floor(rand() * pool.length)], locked: false });
 
-export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random, hold = false }: Props): React.JSX.Element {
+export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random, hold = false, ready = true, onLate }: Props): React.JSX.Element {
   const reduced = usePrefersReducedMotion();
   const pool = useRef<PoolFont[]>([...BUNDLED_POOL]);
   const [slots, setSlots] = useState<Slot[]>(() => initialSlots(reduced, pool.current, rand));
@@ -46,6 +49,11 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
   const [exit, setExit] = useState<'outline' | 'fade' | null>(null);
   const leaving = exit !== null;
   const done = useRef(onDone); done.current = onDone;
+  const late = useRef(onLate); late.current = onLate;
+  const isReady = useRef(ready); isReady.current = ready;
+  const wantSkip = useRef(false);
+  const [slow, setSlow] = useState(false);
+  const [reducedShown, setReducedShown] = useState(false);
 
   // Báo "splash đang mở" để Onboarding/phím tắt không nhận phím bên dưới.
   useEffect(() => { setSplashOpen(true); return () => setSplashOpen(false); }, []);
@@ -90,21 +98,45 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
     return () => { dead = true; for (const k of held) loader.release(k, { soft: true }); };
   }, [api, reduced, rand]);
 
-  // Nhịp đảo font: chậm dần, rồi frame cuối.
+  // Nhịp đảo font: chậm dần, rồi frame cuối. Chưa sẵn sàng thì dừng ngay trước nhịp khoá chữ đầu tiên và đảo tiếp.
   useEffect(() => {
-    if (reduced) { const h = setTimeout(() => finish('fade'), hold ? 1e9 : REDUCED_HOLD_MS); return () => clearTimeout(h); }
-    const delays = tickDelays(TICKS); let tick = 0; let h: ReturnType<typeof setTimeout>;
+    if (reduced) return;
+    const delays = tickDelays(TICKS); const waitAt = lockTick(0) - 1;
+    let tick = 0; let h: ReturnType<typeof setTimeout>; let waited = false; let minPassed = false;
+    const leave = () => { clearTimeout(h); setSlots(initialSlots(true, pool.current, rand)); setFinal(true); finish('outline'); };
     const step = () => {
+      if (tick === waitAt && !isReady.current) {
+        waited = true;
+        setSlots(prev => stepSlots(prev, 0, pool.current, rand));
+        h = setTimeout(step, delays[waitAt]);
+        return;
+      }
       tick += 1;
       setSlots(prev => stepSlots(prev, tick, pool.current, rand));
-      if (tick >= TICKS) { setFinal(true); return; }
+      if (tick >= TICKS) { setFinal(true); if (minPassed) leave(); return; }
       h = setTimeout(step, delays[tick]);
     };
     h = setTimeout(step, delays[0]);
     // Máy bận làm nhịp đảo trễ: chốt font cuối trước khi tan, để khung viền không còn chữ nào ở font tạm.
-    const end = setTimeout(() => { clearTimeout(h); setSlots(initialSlots(true, pool.current, rand)); setFinal(true); finish('outline'); }, hold ? 1e9 : durationMs);
+    // Đã phải chờ app thì để chuỗi khoá chữ chạy hết rồi mới tan.
+    const end = setTimeout(() => { minPassed = true; if (isReady.current && (!waited || tick >= TICKS)) leave(); }, hold ? 1e9 : durationMs);
     return () => { clearTimeout(h); clearTimeout(end); };
   }, [reduced, finish, rand, durationMs, hold]);
+
+  // Giảm chuyển động: khung cuối đứng yên đủ lâu và app đã sẵn sàng thì mờ đi.
+  useEffect(() => {
+    if (!reduced || hold) return;
+    const h = setTimeout(() => setReducedShown(true), REDUCED_HOLD_MS);
+    return () => clearTimeout(h);
+  }, [reduced, hold]);
+  useEffect(() => { if (ready && (reducedShown || wantSkip.current)) finish('fade'); }, [ready, reducedShown, finish]);
+
+  useEffect(() => {
+    if (ready || hold) return;
+    const a = setTimeout(() => setSlow(true), SLOW_MS);
+    const b = setTimeout(() => { late.current?.(); finish('fade'); }, GIVE_UP_MS);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [ready, hold, finish]);
 
   // Bấm hoặc phím bất kỳ → bỏ qua, và NUỐT sự kiện (capture + stopImmediatePropagation) để Esc/Enter không rơi xuống Onboarding hay phím tắt bên dưới.
   // Tổ hợp ⌘/Ctrl/Alt và phím modifier đơn lẻ không tính là "bỏ qua" và không bị nuốt.
@@ -114,7 +146,8 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
     const skip = (e: Event) => {
       if (e instanceof KeyboardEvent && (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta')) return;
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-      if (!(e instanceof KeyboardEvent && e.repeat)) finish('fade');
+      if (e instanceof KeyboardEvent && e.repeat) return;
+      if (isReady.current) finish('fade'); else wantSkip.current = true;
     };
     window.addEventListener('keydown', skip, true); window.addEventListener('keyup', swallowUp, true); window.addEventListener('pointerdown', skip, true);
     return () => { window.removeEventListener('keydown', skip, true); window.removeEventListener('keyup', swallowUp, true); window.removeEventListener('pointerdown', skip, true); };
@@ -135,7 +168,7 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
           })}
         </div>
       </div>
-      <p className="fa-splash-hint">{t('splash.skip')}</p>
+      <p className="fa-splash-hint">{slow && !ready ? t('splash.preparing') : t('splash.skip')}</p>
       <span className="sr-only">{SERIF_PART}{SANS_PART}</span>
     </div>
   );

@@ -116,7 +116,7 @@
       const inertBelow = !!document.querySelector('[inert]');
       const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
       document.dispatchEvent(esc);
-      await wait(() => !document.querySelector('[data-testid=splash]'), 4000);
+      await wait(() => !document.querySelector('[data-testid=splash]'), 22000); // chưa sẵn sàng thì lượt bỏ qua được nhớ lại, tối đa 20 s
       // Esc phải bị nuốt (defaultPrevented) — listener ở window capture + layout effect nên không có khoảng hở khi máy tải; Esc không rơi xuống onboarding còn kiểm ở splash-esc-stays-o1.
       await log('splash-skip', !document.querySelector('[data-testid=splash]') && inertBelow && esc.defaultPrevented, { inertBelow, prevented: esc.defaultPrevented });
       await wait(() => document.querySelector('.fa-onb h1, .fa-lib'), 90000);
@@ -125,6 +125,11 @@
       await log('splash-esc-stays-o1', h1 === null ? !!document.querySelector('.fa-lib') : /Chào mừng/.test(h1), { h1 });
     } else await log('splash-skip', true, 'đã tự kết thúc trước khi kiểm');
     await wait(() => document.querySelector('.fa-onb, .fa-lib'), 90000);
+    // Splash không được rời trước khi app dùng được (trừ khi quá 20 s). Hai mốc cũng là số đo mở app → tương tác (ms từ lúc nạp trang).
+    await wait(() => performance.getEntriesByName('fa-ready').length, 25000);
+    const markAt = n => Math.round(performance.getEntriesByName(n)[0]?.startTime ?? -1);
+    const readyMs = markAt('fa-ready'), splashDoneMs = markAt('fa-splash-done'); // -1 = splash tắt trong cài đặt
+    await log('splash-waits-ready', readyMs >= 0 && (splashDoneMs < 0 || splashDoneMs >= readyMs || splashDoneMs >= 20000), { readyMs, splashDoneMs, interactiveMs: Math.max(readyMs, splashDoneMs) });
     // ONBOARDING
     let foldersDone = false; let tipsDone = false; // màn Xong chỉ kiểm bảng phím tắt MỘT lần (sau khi đóng bảng, h1 vẫn là Xong cho tới khi app gỡ onboarding)
     for (let i = 0; i < 60 && document.querySelector('.fa-onb'); i++) {
@@ -1846,7 +1851,7 @@
       for (const w of [1344, 1000]) {
         await win([w, 756]);
         q('[data-group=properties]').click();
-        const chips = await wait(() => { const c = [...document.querySelectorAll('[data-testid=group-popover] .fa-anat-chip')]; return c.length === 12 ? c : null; }, 8000);
+        const chips = await wait(() => { const c = [...document.querySelectorAll('[data-testid=group-popover] .fa-anat-chip')]; return c.length === 38 ? c : null; }, 8000);
         await settle(600);
         const p = document.querySelector('[data-testid=group-popover]'); const right = p?.getBoundingClientRect().right ?? 0;
         const over = chips ? Math.round(Math.max(...chips.map(c => c.getBoundingClientRect().right)) - right) : null;

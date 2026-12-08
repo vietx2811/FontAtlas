@@ -28,6 +28,7 @@ import { AiConnect, BetaChip } from './AiConnect';
 import { OnlineSettings } from './OnlineSettings';
 import { LibrarySettings } from './LibrarySettings';
 import { DataBackup } from './DataBackup';
+import { UpdateSettings } from './UpdateSettings';
 import { useOnlineStore } from '../../store/online';
 import { takeSettingsGroup } from './groupRequest';
 import { Icon, type IconName } from '../sidebar/icons';
@@ -148,6 +149,7 @@ function General({ api, s, patch }: { api: Api } & SubProps) {
       </div>
       <Switch label={t('set.projectVi')} tip={t('set.projectViTip')} on={s.projectViDefault} onChange={v => void patch({ projectViDefault: v })} />
       <Switch label={t('set.splash')} on={splashOn} onChange={v => { setSplashOn(v); void writeSplashEnabled(api, v); }} />
+      <UpdateSettings api={api} checkOnLaunch={s.updateCheckOnLaunch} onCheckOnLaunch={v => void patch({ updateCheckOnLaunch: v })} />
     </>
   );
 }

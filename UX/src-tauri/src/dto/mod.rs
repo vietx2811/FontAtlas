@@ -19,3 +19,4 @@ pub mod preview;
 pub mod settings;
 pub mod suggest;
 pub mod tasks;
+pub mod update;

@@ -154,6 +154,8 @@ pub struct AppState {
     pub library_copy: crate::services::library_copy::LibCopyState,
     /// Đang tạo bản sao lưu dữ liệu.
     pub backup_busy: std::sync::atomic::AtomicBool,
+    /// Tự cập nhật; không có backend (mặc định) = tắt.
+    pub update: crate::services::update::UpdateStore,
     /// Tự tải + bật font từ Google Fonts (broker): lịch sử để Hoàn tác.
     pub online: crate::services::online::OnlineState,
     pub index: IndexSlot,
@@ -210,6 +212,7 @@ impl AppState {
             gf: Default::default(),
             library_copy: Default::default(),
             backup_busy: Default::default(),
+            update: Default::default(),
             online: Default::default(),
             index: RwLock::new(None),
             rebuild: RebuildState::default(),

@@ -324,6 +324,7 @@ export type { ToneDto } from './ToneDto';
 export type { TonePairDto } from './TonePairDto';
 export type { TrashEligibilityDto } from './TrashEligibilityDto';
 export type { UiStateDto } from './UiStateDto';
+export type { UpdateStatusDto } from './UpdateStatusDto';
 export type { VarAxisMatchDto } from './VarAxisMatchDto';
 export type { VariableAxisDto } from './VariableAxisDto';
 export type { VfPolicyDto } from './VfPolicyDto';

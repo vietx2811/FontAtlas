@@ -6,7 +6,7 @@ export type ApexCode = (typeof APEX_CODES)[number];
 export const isApexTrait = (id: string): id is ApexTrait => (APEX_TRAITS as readonly string[]).includes(id);
 
 // Hộp 24×24: chỉ vẽ phần ĐỈNH (A, M) hoặc ĐÁY (V, W) phóng to để ba mã khác nhau rõ ngay ở cỡ chip.
-const PATHS: Record<ApexTrait, Record<ApexCode, string>> = {
+export const APEX_PATHS: Record<ApexTrait, Record<ApexCode, string>> = {
   apex_a: {
     pointed: 'M3 22L12 3L21 22',
     flat: 'M3 22L9 3H15L21 22',
@@ -28,11 +28,3 @@ const PATHS: Record<ApexTrait, Record<ApexCode, string>> = {
     round: 'M2 2L5 14Q7 23 9.5 15L12 9L14.5 15Q17 23 19 14L22 2',
   },
 };
-
-export function ApexGlyph({ trait, code, size = 22 }: { trait: ApexTrait; code: ApexCode; size?: number }): React.JSX.Element {
-  return (
-    <svg className="fa-apex-glyph" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d={PATHS[trait][code]} />
-    </svg>
-  );
-}

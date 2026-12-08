@@ -7,6 +7,7 @@ import { formatNumber, t, tn, hasKey, type I18nKey } from '../../i18n';
 import { buildRows, shownTasks, summarize, taskTitle, useTaskHubStore, type TaskHubStore, type TaskRow } from '../../store/taskHub';
 import { Tooltip } from '../ui/Tooltip';
 import { useOnlineStore } from '../../store/online';
+import { useReadiness } from '../../store/readiness';
 import { Icon, type IconName } from './icons';
 import './taskTray.css';
 
@@ -72,10 +73,14 @@ function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, onPause, undoab
   );
 }
 
+const LATE_START: TaskDto = { id: 'fe:startup', rev: 0, kind: 'other', trigger: 'user', titleKey: 'splash.preparing', titleArgs: {}, done: 0, total: null, unit: 'items', state: 'running', cancellable: false, startedAt: 0 };
+
 export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: TaskHubStore }): React.JSX.Element | null {
   const tasks = store(s => s.tasks);
   const doneMap = store(s => s.done);
-  const running = useMemo(() => shownTasks({ rev: 0, tasks, done: {} }), [tasks]);
+  // Splash đã cho vào khi thư viện chưa nạp xong: một dòng của riêng FE, tự mất khi xong.
+  const late = useReadiness(s => s.late);
+  const running = useMemo(() => [...(late ? [LATE_START] : []), ...shownTasks({ rev: 0, tasks, done: {} })], [tasks, late]);
   const finished = useMemo(() => Object.values(doneMap), [doneMap]);
   const rows = useMemo(() => buildRows(running, finished), [running, finished]);
   const [open, setOpen] = useState(false);

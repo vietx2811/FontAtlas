@@ -3,7 +3,7 @@ import { COMPARE_MAX, COMPARE_MIN } from './compare';
 import { fromWire } from './compareWire';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { AiPresenceDto } from '../bindings';
+import type { UpdateStatusDto, AiPresenceDto } from '../bindings';
 import type { AiActivationEvent } from './aiActivation';
 import { familyQuery } from './familyCards';
 import type { CommandName, FaceQueryDto, SettingsPatchDto, TauriCommandMap } from '../bindings';
@@ -91,7 +91,7 @@ const settingsPatch = (p: Partial<Record<keyof SettingsPatchDto, unknown>>): Set
   embedEnabled: (p.embedEnabled as boolean) ?? null, licenseNoticeAck: (p.licenseNoticeAck as boolean) ?? null, uiLang: (p.uiLang as string) ?? null,
   sampleText: (p.sampleText as string) ?? null, projectViDefault: (p.projectViDefault as boolean) ?? null, keepActiveOnExit: (p.keepActiveOnExit as boolean) ?? null,
   rescanOnLaunch: (p.rescanOnLaunch as boolean) ?? null, cloudPreviewDownload: (p.cloudPreviewDownload as boolean) ?? null, cloudWatch: (p.cloudWatch as boolean) ?? null, cloudAutoDownload: (p.cloudAutoDownload as boolean) ?? null,
-  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, aiMcpActivate: (p.aiMcpActivate as boolean) ?? null, aiMcpPaths: (p.aiMcpPaths as boolean) ?? null, aiMcpPreviews: (p.aiMcpPreviews as boolean) ?? null, aiMcpFiles: (p.aiMcpFiles as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null,
+  aiMcpRead: (p.aiMcpRead as boolean) ?? null, aiMcpCases: (p.aiMcpCases as boolean) ?? null, aiMcpOpenOnly: (p.aiMcpOpenOnly as boolean) ?? null, aiMcpActivate: (p.aiMcpActivate as boolean) ?? null, aiMcpPaths: (p.aiMcpPaths as boolean) ?? null, aiMcpPreviews: (p.aiMcpPreviews as boolean) ?? null, aiMcpFiles: (p.aiMcpFiles as boolean) ?? null, onlineSourcesEnabled: (p.onlineSourcesEnabled as boolean) ?? null, updateCheckOnLaunch: (p.updateCheckOnLaunch as boolean) ?? null,
 });
 
 export function createTauriApi(): Api {
@@ -274,6 +274,12 @@ export function createTauriApi(): Api {
     aiConfigSnippet: () => call('ai_config_snippet'),
     aiPresence: () => call('ai_presence'),
     aiPresenceSubscribe: async onEvent => listen<AiPresenceDto>('ai-presence', e => onEvent(e.payload)),
+    // Tự cập nhật: sự kiện Tauri `update-status` mang nguyên trạng thái.
+    updateStatus: () => call('update_status'),
+    updateCheck: () => call('update_check'),
+    updateDownload: () => call('update_download'),
+    updateInstall: () => none(call('update_install')),
+    updateSubscribe: async onEvent => listen<UpdateStatusDto>('update-status', e => onEvent(e.payload)),
     // AI bật/tắt font (MCP v2 M2): sự kiện Tauri `ai-activation`; mã lỗi 'already_undone' đi thẳng qua CmdError.
     aiActivationSubscribe: async onEvent => listen<AiActivationEvent>('ai-activation', e => onEvent(e.payload)),
     undoAiActivation: logId => call('undo_ai_activation', { logId }),

@@ -18,6 +18,7 @@ import { targetAt, useFaceDragStore } from '../../store/faceDrag';
 import { useNoticeStore } from '../../store/notices';
 import { ModelProgress } from './ModelProgress';
 import { TaskTray } from './TaskTray';
+import { markReady } from '../../store/readiness';
 import { NestedSourceDialog, type Nesting } from './NestedSourceDialog';
 import { CloudAsk } from './CloudAsk';
 import { NavItem } from './NavItem';
@@ -165,13 +166,15 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       api.duplicateSummary({}).then(d => { if (live()) setCounts(c => ({ ...c, dups: d.total })); }, () => { if (live()) setCounts(c => (c.dups === null ? { ...c, dups: 0 } : c)); }),
       api.listCases().then(cs => { if (live()) setCases([...cs].sort((a, b) => b.openedAt - a.openedAt)); }, () => undefined), // Case lỗi không làm hỏng thanh bên
     ];
-    await core; await Promise.all(rest);
+    // Splash chờ danh sách + số "Tất cả"/"Yêu thích"; đếm trùng và Case có thể chậm khi đang quét nên không chờ.
+    await core; await Promise.all(rest.slice(0, 2)); markReady('sidebar');
+    await Promise.all(rest);
   }, [api]);
   const refresh = useCallback(async () => {
     if (running.current) { again.current = true; return; }
     running.current = true;
     try { do { again.current = false; await loadOnce(); } while (again.current && alive.current); }
-    finally { running.current = false; loaded.current = true; }
+    finally { running.current = false; loaded.current = true; markReady('sidebar'); }
   }, [loadOnce]);
   // Lần nạp đầu chưa xong thì bump/libraryRev đến sớm không kích thêm lần nạp: lần đang chạy sẽ lấy số mới nhất.
   useEffect(() => { if (running.current && !loaded.current) return; refresh().catch(e => setNotice({ error: true, text: t('side.loadFail', { msg: e?.message ?? e }) })); }, [refresh, scanVersion, libraryRev]);

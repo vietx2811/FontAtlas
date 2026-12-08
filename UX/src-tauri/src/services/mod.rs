@@ -61,4 +61,7 @@ pub mod suggest;
 pub mod suggest_pair;
 pub mod system;
 pub mod tasks;
+pub mod update;
+#[cfg(unix)]
+pub mod update_tauri;
 pub mod traits;

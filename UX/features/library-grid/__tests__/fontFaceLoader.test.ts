@@ -22,6 +22,16 @@ function fake(o: { velocity?: number; fail?: boolean } = {}) {
 }
 
 describe('FontFaceLoader', () => {
+  it('busy only while a font a card is showing is still on its way (name-only refs do not count)', async () => {
+    const f = fake(); const l = new FontFaceLoader(f.deps);
+    l.acquire(makeRow(2), { soft: true });
+    expect(l.busy()).toBe(false);
+    l.acquire(makeRow(1));
+    expect(l.busy()).toBe(true);
+    await f.settle();
+    expect(l.busy()).toBe(false);
+  });
+
   it('dedupes, loads by url (no ArrayBuffer) and returns the family name', async () => {
     const f = fake(); const l = new FontFaceLoader(f.deps);
     const r = makeRow(1);

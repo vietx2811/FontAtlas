@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { anatomyCodeLabel } from '../filter/anatomyTraits';
 import type { Api, SourceDto } from '../../api';
 import type { LibraryFilters } from '../../store/ui';
 import { useSourcesStore } from '../../store/sources';
@@ -41,7 +42,7 @@ export function filterChips(f: LibraryFilters, sources: SourceDto[] = [], view =
   if (f.widthClass) out.push({ id: 'widthClass', label: `Width ${f.widthClass[0] === f.widthClass[1] ? widthName(f.widthClass[0]) : `${widthName(f.widthClass[0])}–${widthName(f.widthClass[1])}`}`, remove: x => { const { widthClass: _w, varAxisMatch: vm, ...rest } = x; return vm && x.weightClass ? { ...rest, varAxisMatch: vm } : rest; } });
   for (const l of f.langs ?? []) out.push({ id: `lang:${l.code}`, label: `${langName(l)} · ${t(l.level === 'full' ? 'lang.full' : 'lang.near')}`, remove: x => { const next = (x.langs ?? []).filter(v => v.code !== l.code); const { langs: _l, langMode: _m, ...rest } = x; return next.length ? { ...rest, langs: next, ...(x.langMode ? { langMode: x.langMode } : {}) } : rest; } });
   for (const a of f.anatomy ?? []) for (const code of a.codes) {
-    out.push({ id: `anatomy:${a.traitId}:${code}`, label: `${termName(a.traitId)} · ${termName(`apex_${code}`).replace(/ apex$/, '')}`, remove: x => {
+    out.push({ id: `anatomy:${a.traitId}:${code}`, label: `${termName(a.traitId)} · ${anatomyCodeLabel(a.traitId, code)}`, remove: x => {
       const left = (x.anatomy ?? []).map(v => (v.traitId === a.traitId ? { ...v, codes: v.codes.filter(c => c !== code) } : v)).filter(v => v.codes.length > 0);
       const { anatomy: _, ...rest } = x; return left.length ? { ...rest, anatomy: left } : rest;
     } });
