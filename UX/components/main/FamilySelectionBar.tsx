@@ -14,7 +14,7 @@ export function FamilySelectionBar(): React.JSX.Element | null {
     <div className="fa-selbar" role="toolbar" aria-label={tn('fam.menu', { n: targets.length })} data-testid="family-selbar">
       <span className="fa-selbar-n" data-testid="selection-count">{tn('peek.families', { n: formatNumber(targets.length) })}</span>
       <span className="fa-selbar-sep" aria-hidden />
-      <GroupActions className="fa-selbar-acts" entries={at => actions.entries(targets, at)} />
+      <GroupActions iconOnly className="fa-selbar-acts" entries={at => actions.entries(targets, at)} />
       <span className="fa-selbar-sep" aria-hidden />
       <Tooltip label={t('sel.clear')} shortcut="Esc"><button type="button" onClick={actions.clear}>{t('sel.clear')}</button></Tooltip>
     </div>

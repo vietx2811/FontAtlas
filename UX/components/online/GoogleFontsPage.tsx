@@ -75,7 +75,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
     const part = (n: number) => (n < targets.length ? t('fam.applies', { n, m: targets.length }) : undefined);
     return [
       ...(missing.length ? [{ id: 'gf-download', label: t('on.act.download'), icon: <Icon name="download" size={15} />, hint: part(missing.length), onSelect: () => missing.forEach(actions.download) }] : []),
-      ...(updates.length ? [{ id: 'gf-update', label: t('on.act.update'), icon: <Icon name="download" size={15} />, hint: part(updates.length), onSelect: () => updates.forEach(actions.update) }] : []),
+      ...(updates.length ? [{ id: 'gf-update', label: t('on.act.update'), icon: <Icon name="refresh" size={15} />, hint: part(updates.length), onSelect: () => updates.forEach(actions.update) }] : []),
       // Gỡ hỏi lại từng họ nên chỉ làm một họ mỗi lần.
       ...(one && one.availability !== 'notDownloaded' ? [{ id: 'gf-remove', label: t('on.act.remove'), icon: <Icon name="x" size={15} />, danger: true, onSelect: () => actions.remove(one) }] : []),
     ];

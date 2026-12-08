@@ -978,6 +978,54 @@
         const back = !!(await wait(() => favN() === before && star()?.getAttribute('aria-pressed') === 'false', 8000));
         await log('favorite-family', on.hit && off.hit && on.w >= 24 && on.h >= 24 && pressed === 'true' && counted && dbOn > dbBefore && stayed && kept && back, { on, off, pressed, counted, countMs, kept, before, after: favN(), dbBefore, dbOn, stayed, back });
       }
+      // Chọn thẻ family: 1 lần = chọn + Side Peek (không đi vào); "Xem family"/bấm đúp mới đi vào. Rồi ⌘/⇧/⌘A/Esc và hành động nhóm.
+      {
+        const fams = () => [...document.querySelectorAll('[data-testid=family-grid] .fa-fam')];
+        const chosen = () => document.querySelectorAll('[data-testid=family-slot][data-selected]').length;
+        const hit = (el, mods = {}) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...mods }));
+        const key = (k, mods = {}, on = document) => on.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...mods }));
+        const peekText = () => document.querySelector('[data-testid=peek-count]')?.textContent ?? '';
+        const back = async () => { document.querySelector('.fa-family-chip')?.click(); await wait(() => fams().length > 1, 10000); await settle(500); };
+        document.activeElement?.blur?.();
+        const multiStyle = () => fams().find(c => c.dataset.stack) ?? fams()[0];
+        const name = multiStyle().getAttribute('aria-label');
+        hit(multiStyle()); const view = await wait(() => document.querySelector('[data-testid=peek-view-family]'), 8000);
+        const one = chosen(), stayed = !!document.querySelector('[data-testid=family-grid]'), title = document.querySelector('aside.fa-panel .fa-p-name')?.textContent ?? '';
+        await snap('select-family-peek');
+        view?.click(); const entered = !!(await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000));
+        await back();
+        multiStyle().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        const dbl = !!(await wait(() => !document.querySelector('[data-testid=family-grid]'), 10000));
+        await back();
+        await log('select-family-peek', one === 1 && stayed && !!view && title.startsWith(name) && entered && dbl, { name, title, one, stayed, view: !!view, entered, dbl });
+
+        hit(fams()[0]); await settle(200); hit(fams()[1], { metaKey: true }); await settle(300);
+        const two = chosen(), twoText = peekText();
+        hit(fams()[1], { metaKey: true }); await settle(300); const toggled = chosen();
+        await log('multiselect-cmd', two === 2 && twoText.startsWith('2') && toggled === 1, { two, twoText, toggled });
+        hit(fams()[0]); await settle(200); hit(fams()[2], { shiftKey: true }); await settle(300); const range = chosen();
+        key('a', { metaKey: true }); await settle(600); const all = chosen(), allText = peekText();
+        key('Escape'); await settle(300); const none = chosen();
+        hit(fams()[0]); await settle(200); fams()[0].focus(); key('ArrowRight', {}, fams()[0]); await settle(300);
+        const moved = fams()[1]?.closest('[data-testid=family-slot]')?.dataset.selected === 'true' && chosen() === 1;
+        key('ArrowRight', { shiftKey: true }, fams()[1]); await settle(300); const grown = chosen();
+        await log('multiselect-shift', range === 3 && all >= 3 && none === 0 && moved && grown === 2, { range, all, allText, none, moved, grown });
+
+        key('Escape'); await settle(200); hit(fams()[0]); await settle(200); hit(fams()[1], { metaKey: true });
+        const peek = await wait(() => document.querySelector('[data-testid=selection-peek]'), 5000);
+        const bar = !!document.querySelector('[data-testid=family-selbar]');
+        const act = id => document.querySelector('[data-testid=selection-peek] [data-testid=group-' + id + ']');
+        const offered = ['active', 'fav', 'lists', 'compare', 'pair', 'tag'].filter(id => !!act(id));
+        await snap('multiselect-peek');
+        const favBefore = await favTotal();
+        act('fav')?.click(); const favOn = !!(await wait(() => favNav() && chosen() === 2 && fams().slice(0, 2).every(c => c.querySelector('[data-testid=family-favorite]')?.getAttribute('aria-pressed') === 'true'), 8000));
+        await settle(800); const favAfter = await favTotal();
+        act('fav')?.click(); const favOff = !!(await wait(() => fams().slice(0, 2).every(c => c.querySelector('[data-testid=family-favorite]')?.getAttribute('aria-pressed') === 'false'), 8000));
+        act('lists')?.click(); const menu = await wait(() => document.querySelector('[role=menu]'), 8000);
+        if (menu) key('Escape', {}, menu); await settle(300);
+        key('Escape'); const cleared = !!(await wait(() => chosen() === 0 && !document.querySelector('[data-testid=selection-peek]'), 5000));
+        await log('multiselect-actions', !!peek && bar && offered.length === 6 && favOn && favAfter > favBefore && favOff && !!menu && cleared, { bar, offered, favOn, favBefore, favAfter, favOff, menu: !!menu, cleared });
+      }
       altG(); await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000);
       await settle(800);
       {

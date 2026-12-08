@@ -77,7 +77,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
             {detail && <ClashNote faceId={detail.row.faceId} inline face={{ hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }} />}
           </div>
           {detail?.derivedFrom && <div className="fa-p-derived" data-testid="derived-badge"><span>{t('dnd.derived.badge', { name: detail.derivedFrom.name })}</span><NoteMark kind="info" inline text={t('dnd.derived.tip')} /><RemoveCopyButton api={api} face={{ hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }} name={faceLabel(detail.row)} /></div>}
-          {family1 && openFamily && family1.styleCount > 1 && <button type="button" className="fa-peek-view" data-testid="peek-view-family" onClick={() => openFamily(family1)}><Icon name="family" size={14} />{t('fam.view')} · {tn('fam.styles', { n: family1.styleCount })}</button>}
+          {family1 && openFamily && family1.styleCount > 1 && <button type="button" className="fa-peek-view" data-testid="peek-view-family" onClick={() => openFamily(family1)}><Icon name="family" size={14} />{t('fam.view')} · {formatNumber(family1.styleCount)}</button>}
           <ActiveRow face={detail ? face : null} flow={flow} api={api} />
           <div className="fa-p-sub" data-testid="panel-sub">{fmt}{detail?.row.onCloudOnly && <NoteMark kind="info" inline testId="cloud-only-note" text={t('cloud.note')} />}</div>
           {detail && face && detail.row.hashHex === face.hashHex && detail.row.faceIndex === face.faceIndex && <ClassChip key={`${face.hashHex}:${face.faceIndex}`} api={api} face={face} info={detail.classificationInfo} onChanged={retry} />}

@@ -8,5 +8,4 @@
 .fa-selbar button[aria-disabled="true"] { opacity: .45; }
 @media (max-width: 1180px) { .fa-selbar button { padding: 0 6px; } }
 .fa-selbar-acts { display: contents; }
-.fa-selbar-acts small { margin-left: 4px; font-size: 11px; opacity: .65; }
 .fa-selbar-acts button[aria-disabled] { opacity: .45; }
