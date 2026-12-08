@@ -17,4 +17,18 @@ export function roundedValue(value: number, unit: string | null | undefined, dir
   return integer / 10 ** digits;
 }
 export const numberText = (value: number, unit?: string | null): string => formatDecimal(value, precisionFor(unit));
+/** Số của ba trục chính trong bộ lọc: x-height theo % em, contrast dạng 1:N (mảnh : đậm), slant theo độ. null = trục khác. */
+export function plainAxisValue(axis: string): ((v: number) => string) | null {
+  if (axis === 'x_height_em') return v => `${formatDecimal(v * 100, 0)}%`;
+  if (axis === 'contrast') return v => `1:${formatDecimal(v, 1)}`;
+  if (axis === 'slant_deg') return v => `${formatDecimal(v, 1)}°`;
+  return null;
+}
 export const unitText = (unit: string | null): string => unit ? unitLabels()[unit] ?? unit : '';
+/** Cách in số đo ở Studio (ô trên trang, bảng Số đo, so sánh font): x-height, cap height theo % em và contrast dạng 1:N như bộ lọc; `raw` = số em gốc cho tooltip. */
+export function studioMetric(key: string, v: number, unit: string | null): { value: string; unit: string; raw: string | null } {
+  const ofEm = key === 'x_height_em' || key === 'cap_height_em';
+  const plain = ofEm ? plainAxisValue('x_height_em') : key === 'contrast' || key === 'contrast_h' ? plainAxisValue('contrast') : null;
+  if (!plain) return { value: numberText(v, unit), unit: unitText(unit), raw: null };
+  return { value: plain(v), unit: '', raw: ofEm ? `${numberText(v, 'em')} em` : null };
+}

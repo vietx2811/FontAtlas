@@ -1,4 +1,5 @@
 //! Truy vấn lưới thư viện: tìm, lọc, sắp xếp, phân trang phía backend.
+use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION};
 use rusqlite::{OptionalExtension, ToSql};
 use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
@@ -90,6 +91,35 @@ pub struct FaceQuery {
     /// Xếp theo NHÓM family: mỗi family liền nhau (không bao giờ bị xé), thứ tự nhóm theo `sort`, trong nhóm Weight
     /// tăng → thẳng trước nghiêng → tên. `family_groups` trả đúng thứ tự này.
     pub group_by_family: bool,
+    /// Chỉ đặc trưng trong `anatomy2::SHIPPED`; đặc trưng hoặc mã khác không khớp face nào.
+    pub anatomy: Vec<TraitFilter>,
+    /// `Family`: mỗi bộ lọc `anatomy` khớp khi family có ≥ 1 kiểu khớp (mặc định `Face`: từng kiểu).
+    pub anatomy_group: AnatomyGroup,
+    /// Thẻ OpenType GSUB/GPOS (liga, ss01, smcp, onum…): xem `ot_any`.
+    pub ot_features: Vec<String>,
+    /// true = có ÍT NHẤT MỘT thẻ trong `ot_features`; false (mặc định) = có ĐỦ mọi thẻ.
+    pub ot_any: bool,
+    /// Some(true) = font màu (COLR/SVG/sbix/CBDT); Some(false) = không phải font màu.
+    pub color: Option<bool>,
+    /// Định dạng file (ttf, otf, ttc, otc, woff, woff2), OR. Suy từ container + outline (như `FileInfoDto.format` khi không có đuôi file).
+    pub formats: Vec<String>,
+    /// Số kiểu của family (face còn hiện diện, chưa bị ẩn), khoảng đóng [min, max].
+    pub style_count: Option<[u32; 2]>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnatomyGroup {
+    #[default]
+    Face,
+    Family,
+}
+
+/// Một đặc trưng giải phẫu: OR giữa `codes` (gồm `not_applicable`); nhiều bộ lọc thì AND.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct TraitFilter {
+    pub id: String,
+    pub codes: Vec<String>,
 }
 
 /// `wdth` (%) ứng với usWidthClass 1..=9 theo OS/2.
@@ -158,6 +188,10 @@ impl FaceQuery {
             && self.tag_ids.is_empty()
             && self.weight_class.is_none()
             && self.width_class.is_none()
+            && self.ot_features.is_empty()
+            && self.color.is_none()
+            && self.formats.is_empty()
+            && self.style_count.is_none()
     }
 }
 
@@ -294,6 +328,36 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
         let parts: Vec<String> = q.langs.iter().map(|lf| one(lf, &mut p)).collect();
         w.push(if q.lang_any { format!("({})", parts.join(" OR ")) } else { parts.join(" AND ") });
     }
+    for t in &q.anatomy {
+        let Some((id, known)) = SHIPPED.iter().find(|(id, _)| *id == t.id) else {
+            w.push("0".into());
+            continue;
+        };
+        let codes: Vec<&str> = t.codes.iter().map(String::as_str).filter(|c| known.contains(c)).collect();
+        let mut any = Vec::new();
+        p.push(Value::Text(TRAITS_VERSION.into()));
+        p.push(Value::Text((*id).into()));
+        if !codes.is_empty() {
+            any.push(format!("t.code IN ({})", vec!["?"; codes.len()].join(",")));
+            p.extend(codes.iter().map(|c| Value::Text((*c).into())));
+        }
+        if t.codes.iter().any(|c| c == NOT_APPLICABLE) {
+            any.push(format!("t.reason = '{NOT_APPLICABLE}'"));
+        }
+        let any = if any.is_empty() { "0".into() } else { any.join(" OR ") };
+        w.push(match q.anatomy_group {
+            AnatomyGroup::Face => format!(
+                "EXISTS (SELECT 1 FROM face_traits t WHERE t.hash = fi.hash AND t.face_index = f.face_index \
+                 AND t.traits_version = ? AND t.trait_id = ? AND ({any}))"
+            ),
+            // family khớp khi ≥ 1 kiểu của nó khớp: lấy cả family (các bộ lọc khác vẫn áp từng kiểu)
+            AnatomyGroup::Family => format!(
+                "EXISTS (SELECT 1 FROM faces f2 JOIN files fi2 ON fi2.file_id = f2.file_id \
+                 JOIN face_traits t ON t.hash = fi2.hash AND t.face_index = f2.face_index \
+                 WHERE f2.family_key = f.family_key AND t.traits_version = ? AND t.trait_id = ? AND ({any}))"
+            ),
+        });
+    }
     if let Some(r) = q.weight_class {
         let c = weight_cond(r, q.var_weight, &mut p);
         w.push(c);
@@ -302,7 +366,50 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
         let c = width_cond(r, q.var_width, &mut p);
         w.push(c);
     }
+    feature_conds(q, &mut w, &mut p);
     (w.join(" AND "), p)
+}
+
+/// Biểu thức SQL định dạng file của face (container + outline), cùng quy tắc `file_format` khi file không có đuôi.
+pub(crate) const FORMAT_SQL: &str = "(CASE WHEN fi.container = 'woff1' THEN 'woff' WHEN fi.container = 'woff2' THEN 'woff2' \
+     WHEN fi.container = 'collection' THEN (CASE WHEN f.outline_format IN ('cff','cff2') THEN 'otc' ELSE 'ttc' END) \
+     WHEN f.outline_format IN ('cff','cff2') THEN 'otf' ELSE 'ttf' END)";
+
+/// Điều kiện OpenType / màu / định dạng / số kiểu (bộ lọc nhóm kiểu RightFont).
+fn feature_conds(q: &FaceQuery, w: &mut Vec<String>, p: &mut Vec<Value>) {
+    let tags: Vec<&str> = q.ot_features.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).collect();
+    if !tags.is_empty() {
+        if q.ot_any {
+            w.push(format!(
+                "EXISTS (SELECT 1 FROM face_features ff WHERE ff.face_id = f.face_id AND ff.tag IN ({}))",
+                vec!["?"; tags.len()].join(",")
+            ));
+            p.extend(tags.iter().map(|t| Value::Text((*t).into())));
+        } else {
+            for t in tags {
+                w.push("EXISTS (SELECT 1 FROM face_features ff WHERE ff.face_id = f.face_id AND ff.tag = ?)".into());
+                p.push(Value::Text(t.into()));
+            }
+        }
+    }
+    if let Some(c) = q.color {
+        w.push("f.has_color = ?".into());
+        p.push(Value::Integer(c as i64));
+    }
+    if !q.formats.is_empty() {
+        w.push(format!("{FORMAT_SQL} IN ({})", vec!["?"; q.formats.len()].join(",")));
+        p.extend(q.formats.iter().map(|f| Value::Text(f.trim().to_ascii_lowercase())));
+    }
+    if let Some(r) = q.style_count {
+        let (a, b) = (r[0].min(r[1]) as i64, r[0].max(r[1]) as i64);
+        w.push(format!(
+            "(SELECT count(*) FROM faces f2 WHERE f2.family_key = f.family_key AND EXISTS \
+             (SELECT 1 FROM file_locations l2 WHERE l2.file_id = f2.file_id AND l2.missing = 0 AND NOT {})) BETWEEN ? AND ?",
+            HIDDEN_LOC.replace("l.", "l2.")
+        ));
+        p.push(Value::Integer(a));
+        p.push(Value::Integer(b));
+    }
 }
 
 /// `Auto` (sort vắng mặt) và `Match` không scope: khớp đầu từ đứng trước khớp chuỗi con, rồi theo tên. Sort tường minh
@@ -400,6 +507,17 @@ pub struct ClassHistogram {
     pub span_bins: [u32; 9],
 }
 
+/// Kết quả [`Store::filter_facets`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FilterFacets {
+    /// (thẻ OpenType, số face), phổ biến nhất trước.
+    pub ot_features: Vec<(String, u32)>,
+    /// [không màu, có màu].
+    pub color: [u32; 2],
+    /// (định dạng, số face), nhiều nhất trước.
+    pub formats: Vec<(String, u32)>,
+}
+
 /// Một nhóm family trong kết quả `family_groups`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FamilyGroup {
@@ -493,6 +611,61 @@ impl Store {
                 }
             }
             Ok(h)
+        })();
+        if scope.is_some() {
+            self.clear_scope();
+        }
+        out
+    }
+
+    /// Đếm cho bộ lọc nhóm kiểu RightFont trên tập `q` (cùng scope với `query_faces`). Mỗi facet BỎ chính bộ lọc của nó
+    /// (đếm kiểu faceted search): `ot_features` (tối đa `top_features` thẻ phổ biến nhất, giảm dần rồi theo tên),
+    /// `color` (số face không màu / có màu) và `formats`. Đếm theo face.
+    pub fn filter_facets(&self, q: &FaceQuery, scope: Option<&[(i64, f32)]>, top_features: u32) -> Result<FilterFacets, StoreError> {
+        let from = if scope.is_some() {
+            "faces f JOIN files fi ON fi.file_id = f.file_id JOIN temp.scope sc ON sc.face_id = f.face_id"
+        } else {
+            "faces f JOIN files fi ON fi.file_id = f.file_id"
+        };
+        if let Some(sc) = scope {
+            self.load_scope(sc)?;
+        }
+        let out = (|| -> Result<FilterFacets, StoreError> {
+            let mut out = FilterFacets::default();
+            let mut qa = q.clone();
+            qa.ot_features.clear();
+            let (w, p) = where_clause(&qa);
+            let refs: Vec<&dyn ToSql> = p.iter().map(|v| v as &dyn ToSql).collect();
+            let sql = format!(
+                "SELECT ff.tag, count(*) AS n FROM {from} JOIN face_features ff ON ff.face_id = f.face_id WHERE {w} \
+                 GROUP BY ff.tag ORDER BY n DESC, ff.tag LIMIT {top_features}"
+            );
+            let mut st = self.conn.prepare(&sql)?;
+            out.ot_features = st
+                .query_map(refs.as_slice(), |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as u32)))?
+                .collect::<rusqlite::Result<_>>()?;
+
+            let mut qc = q.clone();
+            qc.color = None;
+            let (w, p) = where_clause(&qc);
+            let refs: Vec<&dyn ToSql> = p.iter().map(|v| v as &dyn ToSql).collect();
+            let sql = format!("SELECT f.has_color, count(*) FROM {from} WHERE {w} GROUP BY f.has_color");
+            let mut st = self.conn.prepare(&sql)?;
+            for r in st.query_map(refs.as_slice(), |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)? as u32)))? {
+                let (c, n) = r?;
+                out.color[(c != 0) as usize] = n;
+            }
+
+            let mut qf = q.clone();
+            qf.formats.clear();
+            let (w, p) = where_clause(&qf);
+            let refs: Vec<&dyn ToSql> = p.iter().map(|v| v as &dyn ToSql).collect();
+            let sql = format!("SELECT {FORMAT_SQL}, count(*) AS n FROM {from} WHERE {w} GROUP BY 1 ORDER BY n DESC, 1");
+            let mut st = self.conn.prepare(&sql)?;
+            out.formats = st
+                .query_map(refs.as_slice(), |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as u32)))?
+                .collect::<rusqlite::Result<_>>()?;
+            Ok(out)
         })();
         if scope.is_some() {
             self.clear_scope();

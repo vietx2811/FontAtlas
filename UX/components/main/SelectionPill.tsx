@@ -8,32 +8,36 @@ import { rowKey, useSelectionStore } from '../../store/selection';
 import { useUiStore, type PanelTab } from '../../store/ui';
 import { Icon, type IconName } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
-import './topbarActions.css';
+import './selectionPill.css';
 
 const COMPARE_MAX = 4; // ngưỡng gợi ý "nên ≤ 4"
 const COMPARE_MAX_FACES = 8; // trần cứng của màn Compare
 const PAIR_MAX_FACES = 4; // trần của Pair these
 
 type Row = { hashHex: string; faceIndex: number };
-/** Mở panel chi tiết của font đầu tiên ở tab đã cho (chưa có màn Pairing Desk / Compare riêng — xem brief 08 mục TODO). */
+const keys = (rows: readonly Row[]) => rows.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex }));
+/** Mở panel chi tiết của font đầu tiên ở tab đã cho. */
 function openOn(first: Row, tab: PanelTab): void {
   const ui = useUiStore.getState();
   ui.select(rowKey(first));
   ui.setPanelTab(tab);
 }
 const currentRows = () => [...useSelectionStore.getState().rows.values()];
-function doPair(): void {
-  const rows = currentRows(); if (!rows.length) return;
+/** Dùng chung cho pill, phím tắt và menu chuột phải. */
+export function pairRows(rows: readonly Row[]): void {
+  if (!rows.length) return;
   if (rows.length === 1) { openOn(rows[0], 'pair'); return; }
   if (rows.length > PAIR_MAX_FACES) useNoticeStore.getState().push({ kind: 'info', text: t('pair.cut', { n: rows.length }) });
-  useUiStore.getState().openPairThese(rows.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })));
+  useUiStore.getState().openPairThese(keys(rows));
 }
-const doSimilar = (): void => { const r = currentRows()[0]; if (r) openOn(r, 'sim'); };
-function doCompare(): void {
-  const rows = currentRows(); if (rows.length < 2) return;
+export function compareRows(rows: readonly Row[]): void {
+  if (rows.length < 2) return;
   if (rows.length > COMPARE_MAX_FACES) useNoticeStore.getState().push({ kind: 'info', text: t('topbar.compareCut', { n: rows.length }) });
-  useUiStore.getState().openCompare(rows.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })));
+  useUiStore.getState().openCompare(keys(rows));
 }
+const doPair = (): void => pairRows(currentRows());
+const doCompare = (): void => compareRows(currentRows());
+const doSimilar = (): void => { const r = currentRows(); if (r.length === 1) openOn(r[0], 'sim'); };
 /** Phím tắt chỉ chạy khi không có lớp phủ/hộp thoại/menu, không gõ chữ, không đang IME hay giữ phím. */
 export function shortcutBlocked(e: KeyboardEvent): boolean {
   if (useUiStore.getState().compare || useUiStore.getState().pairThese) return true; // đang ở màn Compare/Pair these: ⇧P/⇧C không đổi thư viện ẩn
@@ -44,7 +48,7 @@ export function shortcutBlocked(e: KeyboardEvent): boolean {
 
 type SelRow = { hashHex: string; faceIndex: number; missing?: boolean };
 /**
- * Phím tắt ⌘⇧A bật/tắt kích hoạt cho cả lựa chọn (cả khi chọn 1 font). Không có nút riêng trên Top Bar: thanh chọn đã có nút
+ * Phím tắt ⌘⇧A bật/tắt kích hoạt cho cả lựa chọn (cả khi chọn 1 font). Không có nút riêng trong pill chọn: thanh chọn đã có nút
  * "Kích hoạt / Tắt kích hoạt" có nhãn, hai nút cùng việc chỉ làm rối. Font mất file bị bỏ qua; font đã dùng được nhờ bản giống hệt của
  * bên khác coi như đã bật. Hộp thoại (xung đột / đang được dự án giữ) nằm ở hàng đợi chung, không mất khi bỏ chọn.
  */
@@ -68,11 +72,11 @@ function ActivationShortcut({ api, rows }: { api: Api; rows: SelRow[] }): null {
 }
 
 /**
- * Cụm hành động Pair / Compare trên Top Bar, theo số font đang chọn (brief 08):
- * 0 → không hiện; 1 → Pair · Find similar; 2–4 → Compare · Pair these; >4 → như 2–4 kèm gợi ý thu hẹp.
- * Compare và Pair these chưa có command backend: mở tab gần nhất của font đầu tiên và báo rõ, không giả dữ liệu.
+ * Pill chọn ở đáy, cạnh thanh xem trước nhưng là nhóm riêng. Hiện ngay khi có chọn (trượt lên + một nhịp sáng accent): số font đang chọn,
+ * Pair (nền accent, có nhãn), Compare (nền accent nhạt, có nhãn), Find similar (icon). Bỏ chọn đã có ở thanh chọn và Esc. Nút chưa dùng được chỉ mờ (aria-disabled) để vẫn đọc được tooltip.
+ * 0 font → không hiện. >4 → thêm tag gợi ý thu hẹp nổi phía trên.
  */
-export function TopBarActions({ api }: { api?: Api } = {}): React.JSX.Element | null {
+export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | null {
   const selected = useSelectionStore(s => s.rows);
   const rows = useMemo(() => [...selected.values()], [selected]);
   const n = rows.length;
@@ -94,19 +98,23 @@ export function TopBarActions({ api }: { api?: Api } = {}): React.JSX.Element | 
   }, [n]);
 
   if (n === 0) return null;
-  const btn = (icon: IconName, key: 'pair' | 'pairThese' | 'compare' | 'similar', kbd: string | null, primary: boolean, run: () => void) => (
+  const btn = (icon: IconName, key: 'pair' | 'pairThese' | 'compare' | 'similar', kbd: string | null, off: boolean, run: () => void, tone?: 'primary' | 'soft') => (
     <Tooltip label={`${t(`topbar.${key}`)} — ${t(`topbar.${key}.gloss`)}`} shortcut={kbd ?? undefined}>
-      <button type="button" className={`fa-act${primary ? ' pri' : ''}`} aria-label={t(`topbar.${key}`)} onClick={run}><Icon name={icon} size={15} /><span className="l">{t(`topbar.${key}`)}</span>{kbd && <kbd>{kbd}</kbd>}</button>
+      <button type="button" className="fa-act" data-tone={tone} aria-label={t(`topbar.${key}`)} aria-disabled={off || undefined} onClick={run}><Icon name={icon} size={17} />{tone && <span className="fa-act-l" aria-hidden="true">{t(`topbar.${key}`)}</span>}</button>
     </Tooltip>
   );
   return (
-    <>
-      <div className="fa-acts" role="group" aria-label={t('topbar.group')}>
-        <span className="fa-act-n">{t('topbar.selected', { n })}<button type="button" aria-label={t('topbar.clear')} onClick={() => useSelectionStore.getState().clear()}><Icon name="x" size={12} /></button></span>
-        {n === 1 ? <>{btn('pair', 'pair', '⇧P', true, doPair)}{btn('similar', 'similar', null, false, doSimilar)}</>
-          : <><span className="fa-act-wrap">{btn('compare', 'compare', '⇧C', true, doCompare)}{n > COMPARE_MAX && <NarrowTag n={n} max={COMPARE_MAX} onNarrow={narrow} />}</span>{btn('pair', 'pairThese', '⇧P', false, doPair)}</>}
-        {api && <ActivationShortcut api={api} rows={rows} />}
+    <div className="fa-selpill" role="group" aria-label={t('topbar.group')}>
+      <button type="button" className="fa-selpill-n" aria-label={t('topbar.selected', { n })}><Icon name="check" size={14} /><b>{n}</b></button>
+      <div className="fa-selpill-acts">
+        <div>
+          {btn('pair', n === 1 ? 'pair' : 'pairThese', '⇧P', false, doPair, 'primary')}
+          {btn('compare', 'compare', '⇧C', n < 2, doCompare, 'soft')}
+          {btn('similar', 'similar', null, n !== 1, doSimilar)}
+        </div>
       </div>
-    </>
+      {n > COMPARE_MAX && <NarrowTag n={n} max={COMPARE_MAX} onNarrow={narrow} />}
+      {api && <ActivationShortcut api={api} rows={rows} />}
+    </div>
   );
 }

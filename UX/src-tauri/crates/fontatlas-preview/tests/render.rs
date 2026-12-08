@@ -1,6 +1,7 @@
 mod common;
 use common::*;
 use fontatlas_core::FontFile;
+use fontatlas_preview::MISSING_ALPHA;
 use fontatlas_preview::*;
 
 /// Giải mã PNG GrayscaleAlpha → (w, h, kênh alpha).
@@ -56,6 +57,28 @@ fn missing_glyphs_fall_back_not_blank() {
     let r = render(&core_fixture("open_sans.ttf"), 0, "漢字かな", 48);
     assert_eq!((r.source, r.text.as_str()), (TextSource::LatinFallback, LATIN_FALLBACK));
     assert!(alpha(&r).2.iter().any(|&v| v > 128));
+}
+
+#[test]
+fn few_missing_glyphs_are_drawn_gray_not_blank() {
+    // DM Serif Display không có ữ: giữ chữ yêu cầu, ữ vẽ xám (alpha MISSING_ALPHA), phần còn lại đặc.
+    let r = render(&core_fixture("dm_serif_display.ttf"), 0, "Chữ", 64);
+    assert_eq!((r.source, r.text.as_str()), (TextSource::Requested, "Chữ"));
+    let (_, _, a) = alpha(&r);
+    let gray = a.iter().filter(|&&v| v == MISSING_ALPHA).count();
+    assert!(gray > 40, "phải có pixel xám cho ữ: {gray}");
+    assert!(a.iter().any(|&v| v > 200), "chữ có sẵn vẫn đặc");
+    // Cùng chữ mà font có đủ glyph thì không có vùng xám.
+    let full = render(&core_fixture("roboto.ttf"), 0, "Chữ", 64);
+    let (_, _, b) = alpha(&full);
+    assert_eq!(b.iter().filter(|&&v| v == MISSING_ALPHA).count(), 0);
+}
+
+#[test]
+fn mostly_missing_text_still_falls_back_to_latin() {
+    // Quá nửa ký tự thiếu → vẫn đổi sang chữ Latin như trước, không vẽ xám.
+    let r = render(&core_fixture("open_sans.ttf"), 0, "漢字ab", 48);
+    assert_eq!(r.source, TextSource::LatinFallback);
 }
 
 #[test]

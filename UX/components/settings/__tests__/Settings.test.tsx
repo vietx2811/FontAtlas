@@ -81,13 +81,13 @@ describe('Settings', () => {
       expect(useUiStore.getState().sample).toBe('Bún chả');
     });
 
-    it('presets fill the sample; "Dự án dùng tiếng Việt" is a saved switch', async () => {
+    it('presets fill the sample; "Mặc định cần tiếng Việt" is a saved switch', async () => {
       const { api } = await mount();
       const set = vi.spyOn(api, 'setSettings');
       fireEvent.click(screen.getByRole('button', { name: 'Thực đơn có giá' }));
       await settle();
       expect(useUiStore.getState().sample).toMatch(/35\.000/);
-      fireEvent.click(screen.getByRole('switch', { name: 'Dự án dùng tiếng Việt mặc định' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Mặc định cần tiếng Việt' }));
       await settle();
       expect(set).toHaveBeenLastCalledWith({ projectViDefault: true });
     });
@@ -224,7 +224,7 @@ describe('Settings', () => {
       await go('Phân tích hình ảnh');
       expect(screen.getByRole('switch', { name: 'Bật phân tích hình ảnh' }).getAttribute('aria-checked')).toBe('true');
       await waitFor(() => expect(screen.getByTestId('model-line').textContent).toMatch(/Phân tích hình ảnh 800\/3\.800/));
-      expect(await screen.findByText(/Metal \(GPU\)/)).toBeTruthy();
+      expect(await screen.findByText('Metal · GPU')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }));
       await settle();
       await waitFor(() => expect(screen.getByTestId('model-line').textContent).toMatch(/tạm dừng/));

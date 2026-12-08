@@ -1,4 +1,5 @@
 import { defaultSample, isDefaultSample } from '../../i18n/sample';
+import { Tooltip } from '../ui/Tooltip';
 import { readSplashEnabled, writeSplashEnabled } from '../splash/splashState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Api, OnboardingDto, ProblemDto, PreviewCacheInfoDto, ReplacedEntryDto, SettingsDto, SourceDto, VfPolicyDto } from '../../api';
@@ -49,13 +50,14 @@ const MB = 1024 * 1024;
 
 type Props = { api: Api; onClose(): void; onRerunOnboarding(): void; modelStore?: ModelStore };
 
-function Switch({ label, on, onChange }: { label: string; on: boolean; onChange(v: boolean): void }) {
-  return (
+function Switch({ label, tip, on, onChange }: { label: string; tip?: string; on: boolean; onChange(v: boolean): void }) {
+  const row = (
     <div className="fa-set-row">
       <span>{label}</span>
       <button type="button" role="switch" className="fa-switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
     </div>
   );
+  return tip ? <Tooltip label={tip}>{row}</Tooltip> : row;
 }
 
 export function Settings({ api, onClose, onRerunOnboarding, modelStore = useModelStore }: Props): React.JSX.Element {
@@ -144,7 +146,7 @@ function General({ api, s, patch }: { api: Api } & SubProps) {
         <input id="set-sample" type="text" aria-label={t('set.sample')} defaultValue={shownSample} key={shownSample} onBlur={e => { if (e.target.value !== shownSample) apply(e.target.value); }} onChange={e => apply(e.target.value)} />
         <div className="fa-set-presets">{samplePresets().map(([n, t]) => <button key={n} type="button" onClick={() => apply(t)}>{n}</button>)}</div>
       </div>
-      <Switch label={t('set.projectVi')} on={s.projectViDefault} onChange={v => void patch({ projectViDefault: v })} />
+      <Switch label={t('set.projectVi')} tip={t('set.projectViTip')} on={s.projectViDefault} onChange={v => void patch({ projectViDefault: v })} />
       <Switch label={t('set.splash')} on={splashOn} onChange={v => { setSplashOn(v); void writeSplashEnabled(api, v); }} />
     </>
   );
@@ -207,6 +209,7 @@ function Vision({ api, s, patch, store }: { api: Api; store: ModelStore } & SubP
       <div className="fa-set-group">
         <p data-testid="model-line" role={ui.severity === 'error' ? 'alert' : 'status'}><ModelSpinner ui={ui} />{line}</p>
         {ui.actions.length > 0 && <div className="fa-set-presets">{ui.actions.map(a => <button key={a.label} type="button" onClick={() => void store.getState().act(api, a.id)}>{a.label}</button>)}</div>}
+        {ui.meta && <p className="fa-set-note">{ui.meta}</p>}
         <ModelDetails detail={ui.detail} />
         {model && model.state === 'missing' && s.embedEnabled && <p className="fa-set-note">{t('set.vis.once', { mb: Math.round(model.totalBytes / MB) })}</p>}
         {ui.settingsText && <p className="fa-set-note">{ui.settingsText}</p>}

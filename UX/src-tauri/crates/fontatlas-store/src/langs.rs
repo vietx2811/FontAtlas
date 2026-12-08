@@ -103,6 +103,16 @@ impl Store {
         Ok(())
     }
 
+    /// `vie` "full" chỉ dành cho face đủ chữ dựng sẵn (`faces.supports_vi`): hạ các hàng còn lại xuống "near".
+    pub fn demote_vie_without_precomposed(&self) -> Result<usize, StoreError> {
+        Ok(self.conn.execute(
+            "UPDATE face_langs SET level = 'near' WHERE lang = 'vie' AND level = 'full' AND EXISTS (
+                 SELECT 1 FROM files fi JOIN faces f ON f.file_id = fi.file_id
+                  WHERE fi.hash = face_langs.hash AND f.face_index = face_langs.face_index AND f.supports_vi = 0)",
+            [],
+        )?)
+    }
+
     /// Đã tính / tổng số face còn file trên đĩa. Hai phép đếm nhẹ (không JOIN): `done` lấy từ bảng dấu
     /// (hàng mồ côi được `prune_langs` dọn) và kẹp ≤ `total`.
     pub fn lang_progress(&self, db_version: &str) -> Result<LangProgress, StoreError> {

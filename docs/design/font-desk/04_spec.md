@@ -453,6 +453,29 @@ CREATE TABLE plate_events (               -- lịch sử nhẹ (P1)
 | Độ sâu 0/1/2 (độ sâu 2: dumbbell + chồng dấu) | | |
 | Bàn phím đầy đủ, a11y cơ bản | | |
 
+### 9.1 Nợ thiết kế Pairing Studio (giữ nguyên cho 0.8.0)
+
+Bố cục trong app còn khác bản mock E2 (phẳng):
+
+- Mock có cột vai bên trái; app đặt vai thành vùng trên trang.
+- Mock vẽ trang xem thử là tờ giấy sáng có bóng (cả ở dark); app dùng nền card.
+- Mock cho dock thông số nổi trên trang; app đặt dưới trang.
+- Mock xếp thẻ khay chồng mép, chữ "Aa" lớn, nhãn class/VI/điểm; app dùng thẻ cùng cỡ, thẳng hàng, tên + mẫu chữ + lý do.
+- Mock cho thanh nháp có điểm và tên cặp; app hiện thứ tự, Beta, kỹ thuật ghép và lý do.
+- App giữ thêm nút chuyển combo và các nút mở bằng / bật / tắt trên thanh tiêu đề.
+
+### 9.2 Hướng dẫn ghép font: coach-mark tuần tự (thay khối hướng dẫn cố định)
+
+- Không còn khối "Pair fonts in 3 steps" trong Studio. Trạng thái trống chỉ giữ tiêu đề, một câu, nút Create Pairing và các cặp khởi đầu.
+- Pairing mới mở lần đầu hiện thẻ nhỏ có mũi tên chỉ đúng chỗ, theo 3 bước: (1) chọn font cho ô Display; (2) Smart Suggest gợi ý font cho Body; (3) Lưu combo. Mỗi thẻ có Tiếp / Bỏ qua / ×, "n/3"; tự sang bước sau khi người dùng làm đúng thao tác (đã có font → 2; mở nháp Smart → 3).
+- Không che bản xem thử: bước 1 và 3 đặt thẻ sát khay/nháp; bước chỉ vào nút ở thanh trên (Smart Suggest) đặt thẻ BÊN CẠNH nút. Đủ chỗ thì một hàng ngang cao ~44px nằm gọn trong thanh; hẹp thì xếp dọc bên trái nút (bỏ dòng phụ), lật sang phải khi trái không đủ.
+- Đóng, bỏ qua hoặc xong thì nhớ vĩnh viễn (`ui.tips.pairing_done`). Mở lại bằng nút "?" trên thanh Studio → "Replay the pairing guide". Esc đóng; tôn trọng reduced-motion; vi + en; Display/Body giữ tiếng Anh kèm tooltip.
+
+### 9.3 Chip font trên cloud (thay dải rộng trên lưới)
+
+- Dải "N font đang ở đám mây · Tải về máy · Chép vào Library" bỏ. Thay bằng chip nhỏ ☁ + số cạnh số đếm ở tiêu đề (hiện ở "Tất cả" và nguồn Library khi đã có font); 0 font trên cloud thì không hiện. Tooltip: số font còn trên cloud, chưa tải về máy.
+- Bấm chip mở thẻ nhỏ: một dòng giải thích + Tải về máy / Chép vào Library (logic giữ nguyên). Đang tải: chip hiện done/total, thẻ có nút Huỷ. Thẻ font trên cloud vẫn giữ icon mây nhỏ ở góc.
+
 ## 10. Chỉ số thành công
 
 Đo bằng log cục bộ (không gửi đi), chủ app đọc khi test nội bộ; và bằng 5 buổi test có kịch bản (§11).

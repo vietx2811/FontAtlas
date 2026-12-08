@@ -1,6 +1,9 @@
 //! Logic của lệnh: mỗi hàm nhận `&Arc<AppState>` và test được không cần webview.
+pub mod activity;
 pub mod ai_connect;
 pub mod ai_control;
+pub mod ai_icon;
+pub mod ai_presence;
 pub mod ai_socket;
 pub mod access;
 pub mod activation;
@@ -12,6 +15,7 @@ pub mod describe;
 pub mod dup_pick;
 pub mod dup_resolve;
 pub mod family_cards;
+mod card_variation;
 pub mod duplicates;
 pub mod boot;
 pub mod app_sets;
@@ -54,3 +58,4 @@ pub mod suggest;
 pub mod suggest_pair;
 pub mod system;
 pub mod tasks;
+pub mod traits;

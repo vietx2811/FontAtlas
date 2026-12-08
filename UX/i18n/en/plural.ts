@@ -1,15 +1,18 @@
 /** Dạng số ít (n = 1) của tiếng Anh cho các khoá đếm; tiếng Việt không chia số ít/nhiều. Dùng qua `tn(key, vars)`. */
 export const EN_ONE: Record<string, string> = {
+  'fam.info.styleN': '{n} style',
   'fam.menu': 'Actions for {n} family',
   'fam.someFailed': '{n} file could not be activated',
   'lib.drop.files': 'Copying {n} font into the Library',
   'lib.drop.alreadyIn': '{n} font is already in the Library',
   'lib.copy.queued': 'Queued {n} font to copy into the Library (see the Tasks tray)',
+  'fl.fonts': '{n} font',
   'desk.deactivateAll.kept': '{n} font stays active for another reason (manual, from a Font List, or per app).',
   'app.count': '{n} app selected',
   'act.busy': '{n} font busy, will retry',
   'faces.nFonts': '{n} font',
   'cloud.pending': '{n} font is in the cloud',
+  'cloud.chip.tip': '{n} font is in the cloud, not downloaded to this Mac yet',
   'faces.selectedN': '{n} font selected',
   'meta.faces': '{n} style',
   'act.family.on': 'Deactivate the whole family ({n} style)',
@@ -28,6 +31,7 @@ export const EN_ONE: Record<string, string> = {
   'cs.pins': 'Keeping {n} role',
   'cdl.done': 'Downloaded {n} font from “{name}”; rescanning so it appears.',
   'strip.viMissing': 'Missing {n} Vietnamese character',
+  'card.langMissing': 'Missing {n} {lang} character',
   'compare.viMissing': 'Missing {n} character',
 
   'act.held.title': 'This font is held by {n} Font List',

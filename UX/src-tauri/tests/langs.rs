@@ -35,7 +35,7 @@ fn settle(st: &Arc<AppState>) {
     let t = Instant::now();
     loop {
         let l = langs::language_list(st, &FaceQueryDto::default()).unwrap();
-        if l.complete && l.ready.total > 0 && !st.langs.is_running() {
+        if l.complete && l.ready.total > 0 && !st.langs.is_backfilling() {
             return;
         }
         assert!(t.elapsed() < Duration::from_secs(60), "backfill không xong: {:?}", l.ready);
@@ -341,7 +341,7 @@ fn level_thresholds_match_integer_arithmetic_for_any_total() {
     use fontatlas_core::langdata::{LangCoverage, LangLevel};
     for total in 1u32..=400 {
         for have in 0..=total {
-            let c = LangCoverage { base_have: have, base_total: total, marks_have: 2, marks_total: 2, core_ok: true, missing: vec![], missing_marks: vec![] };
+            let c = LangCoverage { base_have: have, base_total: total, marks_have: 2, marks_total: 2, core_ok: true, composed_only: 0, missing: vec![], missing_marks: vec![] };
             let want = if have == total {
                 Some(LangLevel::Full)
             } else if have * 10 >= total * 9 {
@@ -356,8 +356,146 @@ fn level_thresholds_match_integer_arithmetic_for_any_total() {
         }
     }
     // dấu thiếu hoặc lõi thiếu ⇒ không đạt near dù ≥ 90%
-    let miss_mark = LangCoverage { base_have: 99, base_total: 100, marks_have: 1, marks_total: 2, core_ok: true, missing: vec![], missing_marks: vec![] };
+    let miss_mark = LangCoverage { base_have: 99, base_total: 100, marks_have: 1, marks_total: 2, core_ok: true, composed_only: 0, missing: vec![], missing_marks: vec![] };
     assert_eq!(miss_mark.level(), None);
-    let miss_core = LangCoverage { base_have: 99, base_total: 100, marks_have: 2, marks_total: 2, core_ok: false, missing: vec![], missing_marks: vec![] };
+    let miss_core = LangCoverage { base_have: 99, base_total: 100, marks_have: 2, marks_total: 2, core_ok: false, composed_only: 0, missing: vec![], missing_marks: vec![] };
     assert_eq!(miss_core.level(), None);
+}
+
+#[test]
+fn language_pass_keeps_running_while_app_is_in_use() {
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    // người dùng vừa thêm font là lọc theo ngôn ngữ ngay: lượt này không chờ, khác job giải phẫu
+    settle(&st);
+    st.activity.set_focused(true);
+    st.activity.set_idle_for_test(Some(0.0));
+    let more = td.path().join("More");
+    std::fs::create_dir_all(&more).unwrap();
+    std::fs::copy(fixture("dancing_script_vf.ttf"), more.join("dancing_script_vf.ttf")).unwrap();
+    sources::add_source(&st, more.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let version = fontatlas_core::langdata::langdb().version().to_string();
+    let t = Instant::now();
+    while !st.with_store(|s| Ok(s.lang_pending(&version, 1)?)).unwrap().is_empty() {
+        assert!(t.elapsed() < Duration::from_secs(20), "lượt độ phủ ngôn ngữ không được tạm dừng khi app đang được dùng");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Font mới thêm phải có ngôn ngữ ngay, kể cả khi job đo giải phẫu đang đứng chờ (app đang được dùng).
+#[test]
+fn new_font_gets_languages_while_trait_job_is_waiting() {
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    st.activity.set_focused(true);
+    st.activity.set_idle_for_test(Some(0.0));
+    let version = fontatlas_core::langdata::langdb().version().to_string();
+    let add = |dir: &str, font: &str| {
+        let d = td.path().join(dir);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::copy(fixture(font), d.join(font)).unwrap();
+        sources::add_source(&st, d.to_str().unwrap()).unwrap();
+        assert!(st.scans.wait_idle(Duration::from_secs(60)));
+        let t = Instant::now();
+        while !st.with_store(|s| Ok(s.lang_pending(&version, 1)?)).unwrap().is_empty() {
+            assert!(t.elapsed() < Duration::from_secs(30), "{font}: độ phủ ngôn ngữ bị job giải phẫu chặn");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    add("More", "dancing_script_vf.ttf");
+    // để luồng nền vào hẳn job giải phẫu và đứng chờ
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(st.with_store(|s| Ok(s.traits_pending(fontatlas_core::anatomy2::TRAITS_VERSION, 1)?)).unwrap().len(), 1, "job giải phẫu phải đang chờ");
+    add("Later", "bebas_neue.ttf");
+}
+
+/// Bản sao `font` với cmap mới (format 12) bỏ các ký tự `drop`; glyph và mọi bảng khác giữ nguyên.
+fn without_chars(font: &[u8], drop: &[char]) -> Vec<u8> {
+    let file = skrifa::FontRef::new(font).unwrap();
+    let mut maps: Vec<(u32, u32)> = skrifa::MetadataProvider::charmap(&file)
+        .mappings()
+        .filter(|(c, _)| !drop.iter().any(|d| *d as u32 == *c))
+        .map(|(c, g)| (c, g.to_u32()))
+        .collect();
+    maps.sort_unstable();
+    let mut sub = Vec::new();
+    sub.extend(12u16.to_be_bytes());
+    sub.extend(0u16.to_be_bytes());
+    sub.extend((16u32 + 12 * maps.len() as u32).to_be_bytes());
+    sub.extend(0u32.to_be_bytes());
+    sub.extend((maps.len() as u32).to_be_bytes());
+    for (c, g) in maps {
+        for v in [c, c, g] {
+            sub.extend(v.to_be_bytes());
+        }
+    }
+    let mut cmap = Vec::new();
+    for v in [0u16, 1, 3, 10] {
+        cmap.extend(v.to_be_bytes());
+    }
+    cmap.extend(12u32.to_be_bytes());
+    cmap.extend(sub);
+
+    let mut out = font.to_vec();
+    while !out.len().is_multiple_of(4) {
+        out.push(0);
+    }
+    let at = out.len() as u32;
+    out.extend(&cmap);
+    let tables = u16::from_be_bytes([font[4], font[5]]) as usize;
+    let rec = (0..tables).map(|i| 12 + i * 16).find(|&r| &font[r..r + 4] == b"cmap").unwrap();
+    out[rec + 8..rec + 12].copy_from_slice(&at.to_be_bytes());
+    out[rec + 12..rec + 16].copy_from_slice(&(cmap.len() as u32).to_be_bytes());
+    out
+}
+
+/// Font ghép được Ơ/Ư từ dấu móc rời nhưng thiếu dựng sẵn: "near", không "full" — lọc, số đếm, badge,
+/// tooltip và hàng đã lưu từ trước (bảng MCP đọc) phải khớp nhau.
+#[test]
+fn vie_is_near_not_full_when_precomposed_letters_are_missing() {
+    let td = tempfile::tempdir().unwrap();
+    let dir = td.path().join("fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = std::fs::read(fixture("public_sans_vf.ttf")).unwrap();
+    std::fs::write(dir.join("patched.ttf"), without_chars(&source, &['Ơ', 'ơ', 'Ư', 'ư'])).unwrap();
+    let st = AppState::new(AppDirs::under(&td.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    assert!(wait_rebuilt(&st, Duration::from_secs(60)));
+    settle(&st);
+
+    let vie = |lv| library::query_faces(&st, &q(&[("vie", lv)], LangModeDto::All)).unwrap().total;
+    let check = || {
+        assert_eq!(vie(LangLevelDto::Full), 0, "lọc full");
+        assert_eq!(vie(LangLevelDto::Near), 1, "lọc near");
+        st.langs.bump();
+        for query in [FaceQueryDto::default(), FaceQueryDto { text: Some("public".into()), ..Default::default() }] {
+            let list = langs::language_list(&st, &query).unwrap();
+            let i = list.items.iter().find(|i| i.code == "vie").expect("vie");
+            assert_eq!((i.full, i.near), (0, 1), "số đếm");
+        }
+    };
+    check();
+
+    let row = library::query_faces(&st, &FaceQueryDto::default()).unwrap().items.remove(0);
+    assert_eq!(row.vi_missing, 4);
+    let badge = row.lang_badge.clone().unwrap();
+    assert_eq!((badge.state, badge.have, badge.total), (LangBadgeStateDto::Near, 182, 186));
+    let cov = langs::lang_coverage(&st, row.face_id, "vie").unwrap();
+    assert_eq!((cov.level, cov.base_have, cov.base_total), (LangCoverageLevelDto::Near, 182, 186));
+    let mut missing = cov.missing.clone();
+    missing.sort();
+    assert_eq!(missing, ["Ơ", "ơ", "Ư", "ư"]);
+
+    // hàng "full" lưu bởi luật cũ được hạ ngay cả khi lượt tính không phải đọc lại face này
+    st.with_store(|s| {
+        s.conn().execute("UPDATE face_langs SET level = 'full' WHERE lang = 'vie'", []).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(vie(LangLevelDto::Full), 1);
+    assert_eq!(langs::run_backfill(&st), 0, "không đọc lại file");
+    check();
 }

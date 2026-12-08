@@ -42,6 +42,8 @@ pub struct Pass {
 pub struct LangSupervisor {
     /// Có lượt đang chạy hoặc đã được yêu cầu nhưng chưa xong.
     running: AtomicBool,
+    /// Còn việc ngôn ngữ (đang chờ hoặc đang tính); job giải phẫu chạy sau không tính.
+    backfilling: AtomicBool,
     stop: AtomicBool,
     spawned: AtomicBool,
     /// true = có yêu cầu chạy lượt mới.
@@ -82,8 +84,21 @@ impl LangSupervisor {
         }
     }
 
+    pub(crate) fn stopping(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+
     pub fn is_running(&self) -> bool {
         self.running.load(Ordering::SeqCst)
+    }
+
+    pub fn is_backfilling(&self) -> bool {
+        self.backfilling.load(Ordering::SeqCst)
+    }
+
+    /// Có yêu cầu tính ngôn ngữ chưa được nhận: việc ưu tiên thấp hơn phải trả luồng ngay.
+    pub(crate) fn has_signal(&self) -> bool {
+        *self.signal.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Số lượt đã chạy từ đầu phiên (test: luồng không quay vòng).
@@ -107,6 +122,7 @@ pub fn ensure_started(state: &Arc<AppState>) {
     {
         let mut g = sup.signal.lock().unwrap_or_else(|e| e.into_inner());
         sup.running.store(true, Ordering::SeqCst);
+        sup.backfilling.store(true, Ordering::SeqCst);
         *g = true;
         sup.wake.notify_all();
     }
@@ -120,6 +136,7 @@ pub fn ensure_started(state: &Arc<AppState>) {
         Err(_) => {
             sup.spawned.store(false, Ordering::SeqCst);
             sup.running.store(false, Ordering::SeqCst);
+            sup.backfilling.store(false, Ordering::SeqCst);
         }
     }
 }
@@ -160,12 +177,20 @@ fn worker(state: &Arc<AppState>) {
             retry = p.skipped > 0;
             break;
         }
+        if !sup.has_signal() {
+            sup.backfilling.store(false, Ordering::SeqCst);
+        }
+        // giải phẫu (anatomy2) đo sau độ phủ ngôn ngữ, cùng luồng ưu tiên thấp; có font mới thì trả luồng ngay
+        if !sup.stop.load(Ordering::SeqCst) {
+            retry |= crate::services::traits::run_pass(state).skipped > 0;
+        }
         let g = sup.signal.lock().unwrap_or_else(|e| e.into_inner());
         if !*g {
             sup.running.store(false, Ordering::SeqCst);
         }
     }
     sup.running.store(false, Ordering::SeqCst);
+    sup.backfilling.store(false, Ordering::SeqCst);
 }
 
 /// Tính bù đồng bộ một lượt (luồng nền gọi). Trả số face đã ghi.
@@ -179,13 +204,18 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let version = langdb().version().to_string();
     // kết nối chỉ library.db: không giành khoá `state.store` với giao diện
     let Ok(store) = Store::open_library_only(&state.dirs.data) else { return Pass::default() };
+    // hàng lưu bởi luật cũ của face chưa đọc lại được (iCloud chưa tải) cũng phải khớp luật mới ngay
+    if store.demote_vie_without_precomposed().is_ok_and(|n| n > 0) {
+        state.langs.bump();
+    }
     let Ok(pending) = store.lang_pending(&version, usize::MAX >> 1) else { return Pass::default() };
     let mut pass = Pass::default();
+    let _low = crate::services::activity::LowPriority::enter();
     for p in pending {
         if state.langs.stop.load(Ordering::SeqCst) {
             return pass;
         }
-        // nhường quét và embed: ưu tiên thấp
+        // nhường quét. KHÔNG tạm dừng khi app đang được dùng: người dùng vừa thêm font là lọc theo ngôn ngữ ngay (chỉ hạ QoS)
         while state.scans.is_busy() && !state.langs.stop.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(250));
         }
@@ -375,5 +405,5 @@ pub fn lang_coverage(state: &AppState, face_id: i64, code: &str) -> Result<LangC
         .ok_or_else(|| CmdError::not_found("không có face này trong file"))?;
     let graphemes: Vec<String> = e.base.iter().chain(&e.marks).cloned().collect();
     let missing = fontatlas_preview::missing_set(face.font(), &graphemes);
-    Ok(coverage_dto(code, &e.evaluate(&missing)))
+    Ok(coverage_dto(code, &fontatlas_preview::lang_coverage_of(face.font(), e, &missing)))
 }

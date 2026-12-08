@@ -47,7 +47,7 @@ describe('filter facets', () => {
     useUiStore.getState().setFilters({ rawAxisRanges: [{ axis: 'slant_deg', range: [-12, 0] }] });
     const chips = filterChips(useUiStore.getState().filters);
     expect(chips[0].id).toBe('axis:slant_deg');
-    expect(chips[0].label).toMatch(/slant I\/T.*[-−]12.*0/);
+    expect(chips[0].label).toMatch(/^Slant [-−]12.*°–0.*°$/);
   });
 
   it('license keys are the backend ones (ofl | apache | other | unknown)', () => {
@@ -119,12 +119,13 @@ describe('filter facets', () => {
     expect(useUiStore.getState().filters).toEqual({});
   });
 
-  it('Uncertain and Unclassified are separate buckets with their own labels', () => {
+  it('Uncertain and Unclassified chosen together are one Unknown chip; alone each keeps its label', () => {
     useUiStore.getState().setFilters({ classes: ['uncertain', 'unclassified'] });
-    expect(filterChips(useUiStore.getState().filters).map(c => c.label)).toEqual(['Uncertain', 'Chưa phân loại']);
+    expect(filterChips(useUiStore.getState().filters).map(c => c.label)).toEqual(['Unknown']);
+    expect(filterChips({ classes: ['unclassified'] }).map(c => c.label)).toEqual(['Chưa phân loại']);
   });
 
-  it('unclassified is its own bucket, separate from uncertain, and the totals add up to the library', async () => {
+  it('the Unknown tile covers both the unclassified and uncertain buckets of the backend', async () => {
     const api = createMockApi();
     const facets = await api.classFacets({});
     const un = facets.find(f => f.class === 'unclassified')!;
@@ -133,8 +134,8 @@ describe('filter facets', () => {
     expect((await api.queryFaces({ classes: ['unclassified'] })).total).toBe(un.count);
     await mount();
     const grp = await screen.findByRole('group', { name: 'Phân loại' });
-    fireEvent.click(await within(grp).findByRole('checkbox', { name: /^Chưa phân loại/ }));
-    expect(toGridQuery(useUiStore.getState()).classes).toEqual(['unclassified']);
+    fireEvent.click(await within(grp).findByRole('checkbox', { name: /Unknown/ }));
+    expect(toGridQuery(useUiStore.getState()).classes).toEqual(['uncertain', 'unclassified']);
   });
 
   it('a selected class stays listed even when facets fail or its count is 0', async () => {

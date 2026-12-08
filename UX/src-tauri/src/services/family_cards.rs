@@ -12,6 +12,7 @@ use fontatlas_store::FaceKey;
 use crate::dto::family_cards::*;
 use crate::dto::library::{FaceKeyDto, FaceQueryDto, FaceRowDto};
 use crate::error::CmdError;
+use crate::services::card_variation::{Variation, catalogue_coords};
 use crate::services::{gf, library};
 use crate::state::AppState;
 
@@ -87,7 +88,7 @@ fn license_of(rows: &[&FaceRowDto]) -> (String, bool) {
 }
 
 /// Trục fvar và nhà thiết kế (name ID 9) của từng face, theo `face_id`: một truy vấn cho cả Library.
-type Extras = HashMap<i64, (Option<String>, Vec<CardAxisDto>)>;
+type Extras = HashMap<i64, (Option<String>, Vec<CardAxisDto>, Variation)>;
 
 fn extras(state: &AppState) -> Extras {
     state
@@ -98,16 +99,20 @@ fn extras(state: &AppState) -> Extras {
                     "SELECT f.face_id, f.designer,
                             CASE WHEN f.is_variable = 1 THEN (SELECT json_extract(a.metadata_json, '$.axes') FROM analyses a
                                  WHERE a.hash = fi.hash AND a.face_index = f.face_index AND json_valid(a.metadata_json)
+                                 ORDER BY a.analyzed_at DESC, a.rowid DESC LIMIT 1) END,
+                            CASE WHEN f.is_variable = 1 THEN (SELECT json_extract(a.metadata_json, '$.named_instance_coords') FROM analyses a
+                                 WHERE a.hash = fi.hash AND a.face_index = f.face_index AND json_valid(a.metadata_json)
                                  ORDER BY a.analyzed_at DESC, a.rowid DESC LIMIT 1) END
                      FROM faces f JOIN files fi ON fi.file_id = f.file_id
                      WHERE f.is_variable = 1 OR f.designer IS NOT NULL",
                 )
                 .map_err(fontatlas_store::StoreError::from)?;
             let rows = q
-                .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?)))
+                .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, Option<String>>(3)?)))
                 .map_err(fontatlas_store::StoreError::from)?;
             let mut out = Extras::new();
-            for (id, designer, axes) in rows.flatten() {
+            for (id, designer, axes, instances) in rows.flatten() {
+                let variation = Variation::parse(axes.as_deref(), instances.as_deref());
                 let ax: Vec<CardAxisDto> = axes
                     .and_then(|j| serde_json::from_str::<Vec<serde_json::Value>>(&j).ok())
                     .map(|v| {
@@ -116,7 +121,7 @@ fn extras(state: &AppState) -> Extras {
                             .collect()
                     })
                     .unwrap_or_default();
-                out.insert(id, (designer.map(|d| d.trim().to_string()).filter(|d| !d.is_empty()), ax));
+                out.insert(id, (designer.map(|d| d.trim().to_string()).filter(|d| !d.is_empty()), ax, variation));
             }
             Ok(out)
         })
@@ -128,7 +133,7 @@ fn merge_extras(rows: &[&FaceRowDto], ex: &Extras) -> (Vec<String>, Vec<CardAxis
     let mut designers: Vec<String> = Vec::new();
     let mut axes: Vec<CardAxisDto> = Vec::new();
     for r in rows {
-        let Some((d, ax)) = ex.get(&r.face_id) else { continue };
+        let Some((d, ax, _)) = ex.get(&r.face_id) else { continue };
         if let Some(d) = d
             && !designers.iter().any(|x| x.eq_ignore_ascii_case(d))
         {
@@ -252,6 +257,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
         counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0))).map(|(c, _)| c.to_string())
     };
     let is_active = |r: &FaceRowDto| key_of(r).is_some_and(|k| active.contains(&k.hash[..]));
+    let variation_of = |r: &FaceRowDto| ex.get(&r.face_id).map(|(_, _, v)| v).filter(|v| !v.axes.is_empty());
 
     let mut out: Vec<FamilyCardDto> = Vec::with_capacity(lib_by_fam.len() + cat.as_ref().map(|c| c.catalog.families.len()).unwrap_or(0));
 
@@ -285,6 +291,9 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                 postscript_name: None,
                 face: Some(FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index }),
                 availability: if is_active(r) { FamilyAvailabilityDto::Active } else { FamilyAvailabilityDto::Local },
+                coords: variation_of(r).map(Variation::default_coords).unwrap_or_default(),
+                instances: variation_of(r).map(Variation::capped_instances).unwrap_or_default(),
+                file_size: Some(r.file_size),
             })
             .collect();
         let any_active = rs.iter().any(|r| is_active(r));
@@ -329,6 +338,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                 (true, false) => FamilyAvailabilityDto::Downloaded,
             };
             let class = if downloaded { class_of(&rs) } else { None };
+            let catalogue_axes: Vec<(String, f64, f64)> = fam.axes.iter().map(|a| (a.tag.clone(), a.min, a.max)).collect();
             let styles_all: Vec<CardStyleDto> = fam
                 .styles
                 .iter()
@@ -339,8 +349,14 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                         .iter()
                         .find(|r| r.is_italic == italic && r.weight_class == Some(s.weight as u16))
                         .or_else(|| rs.iter().find(|r| r.is_italic == italic && r.is_variable))
-                        .or_else(|| rs.iter().find(|r| r.is_variable))
-                        .map(|r| FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index });
+                        .or_else(|| rs.iter().find(|r| r.is_variable));
+                    let weight = s.weight as u16;
+                    let (coords, instances) = match face {
+                        Some(r) => variation_of(r).map(|v| (v.style_coords(weight, italic), v.capped_instances())).unwrap_or_default(),
+                        None => (catalogue_coords(&catalogue_axes, weight, italic), Vec::new()),
+                    };
+                    let file_size = face.map(|r| r.file_size);
+                    let face = face.map(|r| FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index });
                     CardStyleDto {
                         name: s.full_name.clone(),
                         weight: Some(s.weight as u16),
@@ -348,6 +364,9 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                         postscript_name: Some(s.post_script_name.clone()),
                         availability: if face.is_some() { availability } else { FamilyAvailabilityDto::NotDownloaded },
                         face,
+                        coords,
+                        instances,
+                        file_size,
                     }
                 })
                 .collect();
@@ -400,13 +419,11 @@ pub(crate) struct Built {
     pub faces: HashMap<String, Vec<FaceKeyDto>>,
 }
 
-const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(2);
-type CardCache = Option<(std::path::PathBuf, std::time::Instant, Arc<Built>)>;
-static CACHE: std::sync::Mutex<CardCache> = std::sync::Mutex::new(None);
-/// Tăng sau mỗi thay đổi: một lần dựng bắt đầu TRƯỚC thay đổi thì không được lưu kết quả cũ vào đệm.
+static CACHE: std::sync::Mutex<Option<Cached>> = std::sync::Mutex::new(None);
+/// Tăng khi app tự báo đổi (`invalidate`): phần của dấu cho thay đổi không nằm trong DB.
 static GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Bỏ bộ nhớ đệm (mọi thay đổi bật/tắt, yêu thích, tag, tải/gỡ, quét lại gọi vào đây).
+/// Bỏ bộ nhớ đệm ngay. Ghi DB không cần gọi (đã có `data_version`); giữ cho thay đổi ngoài DB.
 #[doc(hidden)]
 pub fn invalidate() {
     GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -429,21 +446,204 @@ impl Drop for InvalGuard {
     }
 }
 
-/// Toàn bộ thẻ, đệm 2 giây theo thư mục dữ liệu; mọi thay đổi trong app gọi `invalidate()` nên không trễ.
-pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
-    if let Ok(g) = CACHE.lock()
-        && let Some((d, t, v)) = g.as_ref()
-        && *d == state.dirs.data
-        && t.elapsed() < CACHE_TTL
-    {
-        return Ok(v.clone());
+/// Dấu của MỌI dữ liệu thẻ dùng tới. Đệm sống tới khi dấu đổi, không hết hạn theo giờ.
+#[derive(Clone)]
+struct Stamp {
+    dir: std::path::PathBuf,
+    /// Dấu NỘI DUNG phần thẻ đọc của (library.db, user.db). `PRAGMA data_version` báo khi bất kỳ kết nối nào khác
+    /// ghi (quét, migration, tiến trình ngoài), không cần chỗ ghi nhớ báo; chỉ khi đó mới băm lại. So nội dung vì
+    /// việc nền và giao diện ghi hai file này liên tục vào những chỗ thẻ không đọc.
+    db: (u64, u64),
+    gen_: u64,
+    /// Danh mục Google và chỉ mục phân loại nằm trong bộ nhớ: so theo con trỏ (`Weak` giữ địa chỉ không bị dùng lại).
+    catalog: Option<std::sync::Weak<fontatlas_gfonts::index::Index>>,
+    bundle: Option<std::sync::Weak<crate::index_bundle::IndexBundle>>,
+    /// Thư mục Google đã tải (đọc `provenance.json`, không qua DB).
+    installed: (std::path::PathBuf, Option<std::time::SystemTime>),
+}
+
+impl PartialEq for Stamp {
+    fn eq(&self, o: &Self) -> bool {
+        fn same<T>(a: &Option<std::sync::Weak<T>>, b: &Option<std::sync::Weak<T>>) -> bool {
+            match (a, b) {
+                (Some(x), Some(y)) => std::sync::Weak::ptr_eq(x, y),
+                (None, None) => true,
+                _ => false,
+            }
+        }
+        self.dir == o.dir && self.db == o.db && self.gen_ == o.gen_ && same(&self.catalog, &o.catalog) && same(&self.bundle, &o.bundle) && self.installed == o.installed
     }
-    let gen_before = GEN.load(std::sync::atomic::Ordering::SeqCst);
+}
+
+struct Cached {
+    stamp: Stamp,
+    built: Arc<Built>,
+}
+
+/// Kết nối CHỈ ĐỌC, giữ mở để `data_version` có mốc so sánh.
+struct Watch {
+    dir: std::path::PathBuf,
+    store: fontatlas_store::Store,
+    /// (`data_version`, dấu nội dung tính ở phiên bản đó) cho library.db và user.db: chỉ băm lại khi file có ghi.
+    library: Option<(i64, u64)>,
+    user: Option<(i64, u64)>,
+}
+
+static WATCH: std::sync::Mutex<Option<Watch>> = std::sync::Mutex::new(None);
+
+/// Phần library.db mà thẻ đọc. Các bảng việc nền ghi liên tục (độ phủ ngôn ngữ, giải phẫu, embedding) KHÔNG ở đây.
+/// Dựng thẻ đọc thêm bảng library.db nào thì phải thêm vào danh sách này.
+const LIBRARY_READS: &[&str] = &[
+    "SELECT * FROM sources",
+    "SELECT * FROM files",
+    "SELECT * FROM file_locations",
+    "SELECT * FROM faces",
+    "SELECT hash, face_index, analyzer_version, source, analyzed_at, length(metadata_json) FROM analyses",
+];
+
+/// Tên các bảng trong `LIBRARY_READS` (test đối chiếu với bảng truy vấn thẻ thật sự đọc).
+#[doc(hidden)]
+pub fn library_read_tables() -> Vec<&'static str> {
+    LIBRARY_READS.iter().filter_map(|q| q.split(" FROM ").nth(1)?.split_whitespace().next()).collect()
+}
+
+/// user.db: mọi bảng TRỪ những thứ không vào thẻ (cài đặt giao diện `ui.*`, lịch sử xem, nhật ký AI).
+/// Bảng mới thêm sau này mặc định được tính (chậm hơn một chút còn hơn hiện dữ liệu cũ).
+fn user_reads(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<String>> {
+    const IGNORED: &[&str] = &["recent_faces", "ai_log", "ai_share_log"];
+    let tables: Vec<String> = conn
+        .prepare("SELECT name FROM u.sqlite_master WHERE type = 'table' ORDER BY name")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(tables
+        .iter()
+        .filter(|t| !IGNORED.contains(&t.as_str()))
+        .map(|t| {
+            let only = if t == "settings" { " WHERE key NOT LIKE 'ui.%'" } else { "" };
+            format!("SELECT * FROM u.\"{t}\"{only}")
+        })
+        .collect())
+}
+
+fn fingerprint<S: AsRef<str>>(conn: &rusqlite::Connection, queries: &[S]) -> rusqlite::Result<u64> {
+    use rusqlite::types::ValueRef;
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for q in queries {
+        q.as_ref().hash(&mut h);
+        let mut st = conn.prepare_cached(q.as_ref())?;
+        let columns = st.column_count();
+        let mut rows = st.query([])?;
+        while let Some(row) = rows.next()? {
+            for i in 0..columns {
+                match row.get_ref(i)? {
+                    ValueRef::Null => 0u8.hash(&mut h),
+                    ValueRef::Integer(v) => (1u8, v).hash(&mut h),
+                    ValueRef::Real(v) => (2u8, v.to_bits()).hash(&mut h),
+                    ValueRef::Text(v) => (3u8, v).hash(&mut h),
+                    ValueRef::Blob(v) => (4u8, v).hash(&mut h),
+                }
+            }
+        }
+    }
+    Ok(h.finish())
+}
+
+/// Dấu nội dung của một file DB; băm lại chỉ khi `data_version` đã đổi.
+fn content_of(seen: &mut Option<(i64, u64)>, version: i64, compute: impl FnOnce() -> rusqlite::Result<u64>) -> Option<u64> {
+    match *seen {
+        Some((v, p)) if v == version => Some(p),
+        _ => {
+            let p = compute().ok()?;
+            *seen = Some((version, p));
+            Some(p)
+        }
+    }
+}
+
+/// `None` = không lấy được dấu: khi đó không dùng đệm.
+fn stamp(state: &AppState) -> Option<Stamp> {
+    let dir = state.dirs.data.clone();
+    let db = {
+        let mut g = WATCH.lock().ok()?;
+        if g.as_ref().is_none_or(|w| w.dir != dir) {
+            *g = Some(Watch { dir: dir.clone(), store: fontatlas_store::Store::open_reader(&dir).ok()?, library: None, user: None });
+        }
+        let Watch { store, library, user, .. } = g.as_mut()?;
+        let conn = store.conn();
+        let version = |sql: &str| conn.query_row(sql, [], |r| r.get::<_, i64>(0)).ok();
+        (
+            content_of(library, version("PRAGMA main.data_version")?, || fingerprint(conn, LIBRARY_READS))?,
+            content_of(user, version("PRAGMA u.data_version")?, || fingerprint(conn, &user_reads(conn)?))?,
+        )
+    };
+    let catalog = if gf::enabled(state) { gf::index(state) } else { None };
+    let managed = gf::managed_dir(state);
+    let modified = std::fs::metadata(&managed).and_then(|m| m.modified()).ok();
+    Some(Stamp {
+        dir,
+        db,
+        gen_: GEN.load(std::sync::atomic::Ordering::SeqCst),
+        catalog: catalog.as_ref().map(Arc::downgrade),
+        bundle: crate::services::analysis::bundle(state).ok().as_ref().map(Arc::downgrade),
+        installed: (managed, modified),
+    })
+}
+
+static BUILDING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Dữ liệu thẻ còn đổi vài lần trong lúc khởi động (danh mục, chỉ mục phân loại, quét): dựng sẵn trên luồng nền
+/// để lượt tìm đầu của người dùng không phải trả giá dựng. Lượt trúng đệm chỉ tốn một lần so dấu.
+const WARM_FOR: std::time::Duration = std::time::Duration::from_secs(30);
+const WARM_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
+
+pub fn warm_in_background(state: &Arc<AppState>) {
+    let st = state.clone();
+    let spawned = std::thread::Builder::new().name("fontatlas-cards-warm".into()).spawn(move || {
+        let started = std::time::Instant::now();
+        while started.elapsed() < WARM_FOR {
+            if st.store.get().is_some()
+                && let Err(e) = build_cards(&st)
+            {
+                log::warn!("làm ấm đệm thẻ lỗi: {}", e.message);
+            }
+            std::thread::sleep(WARM_EVERY);
+        }
+    });
+    if let Err(e) = spawned {
+        log::warn!("không mở được luồng làm ấm đệm thẻ: {e}");
+    }
+}
+
+/// Số lần dựng lại toàn bộ thẻ trong tiến trình (test đếm lượt trúng đệm).
+static BUILDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[doc(hidden)]
+pub fn builds() -> u64 {
+    BUILDS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Toàn bộ thẻ, đệm tới khi dữ liệu đổi. Dấu lấy TRƯỚC khi dựng: ghi xen giữa lúc dựng làm lượt sau dựng lại.
+pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
+    let hit = |now: &Option<Stamp>| {
+        let now = now.as_ref()?;
+        CACHE.lock().ok()?.as_ref().filter(|c| c.stamp == *now).map(|c| c.built.clone())
+    };
+    if let Some(v) = hit(&stamp(state)) {
+        return Ok(v);
+    }
+    // một lượt dựng tại một thời điểm; lượt chờ lấy dấu lại rồi dùng kết quả vừa dựng
+    let _one = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
+    let now = stamp(state);
+    if let Some(v) = hit(&now) {
+        return Ok(v);
+    }
+    BUILDS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let v = Arc::new(build_cards_uncached(state)?);
-    if let Ok(mut g) = CACHE.lock()
-        && GEN.load(std::sync::atomic::Ordering::SeqCst) == gen_before
+    if let Some(stamp) = now
+        && let Ok(mut g) = CACHE.lock()
     {
-        *g = Some((state.dirs.data.clone(), std::time::Instant::now(), v.clone()));
+        *g = Some(Cached { stamp, built: v.clone() });
     }
     Ok(v)
 }
@@ -453,6 +653,7 @@ pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Skip {
     None,
+    StyleCount,
     Source,
     Availability,
     Category,
@@ -514,6 +715,12 @@ fn keep(c: &FamilyCardDto, q: &FamilyQueryDto, measured_ok: Option<&Measured>, s
     if q.updates_only && !c.update_available {
         return false;
     }
+    if skip != Skip::StyleCount
+        && let Some(r) = q.style_count
+        && !(r[0].min(r[1])..=r[0].max(r[1])).contains(&c.style_count)
+    {
+        return false;
+    }
     // facet class bỏ chính bộ lọc đo của nó, nhưng vẫn giữ phạm vi thành viên
     if let Some(m) = measured_ok
         && !(skip == Skip::Class && m.needs_measure)
@@ -542,6 +749,9 @@ fn needs_measure(m: &FaceQueryDto) -> bool {
         || !m.axis_filters.is_empty()
         || !m.raw_axis_ranges.is_empty()
         || !m.hard.is_empty()
+        || !m.ot_features.is_empty()
+        || m.color.is_some()
+        || !m.formats.is_empty()
 }
 
 /// Bộ lọc "thành viên" (nguồn, Gần đây, Active, Font List, Tag, yêu thích…): tập face, kể cả chưa đo.
@@ -555,6 +765,7 @@ fn filters_membership(m: &FaceQueryDto) -> bool {
         || m.variable.is_some()
         || m.italic.is_some()
         || !m.classes.is_empty()
+        || m.style_count.is_some()
 }
 
 struct Measured {
@@ -684,6 +895,7 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
         FacetDto { id: "axis".into(), needs_measure: false, values: count_by(sel(Skip::Axis), |c| c.axes.iter().map(|a| a.tag.clone()).collect()), unmeasured: 0 },
         FacetDto { id: "vi".into(), needs_measure: false, values: count_by(sel(Skip::Vi), vi), unmeasured: 0 },
         FacetDto { id: "tag".into(), needs_measure: false, values: count_by(sel(Skip::Tag), |c| c.tag_ids.iter().map(|t| t.to_string()).collect()), unmeasured: 0 },
+        FacetDto { id: "styleCount".into(), needs_measure: false, values: count_by(sel(Skip::StyleCount), |c| vec![c.style_count.to_string()]), unmeasured: 0 },
         FacetDto { id: "favorite".into(), needs_measure: false, values: count_by(sel(Skip::Favorite), |c| if c.is_favorite { vec!["true".into()] } else { vec![] }), unmeasured: 0 },
     ];
     Ok(FamilyFacetsDto { total, facets })
@@ -699,8 +911,9 @@ pub fn get_family_card(state: &AppState, key: &FamilyKeyDto) -> Result<FamilyCar
         && let Some(f) = ix.family(&c.family)
     {
         let have: HashSet<String> = c.styles.iter().filter_map(|s| s.postscript_name.clone()).collect();
+        let axes: Vec<(String, f64, f64)> = f.axes.iter().map(|a| (a.tag.clone(), a.min, a.max)).collect();
         for s in f.styles.iter().filter(|s| !have.contains(&s.post_script_name)) {
-            c.styles.push(CardStyleDto { name: s.full_name.clone(), weight: Some(s.weight as u16), italic: s.style == "italic", postscript_name: Some(s.post_script_name.clone()), face: None, availability: FamilyAvailabilityDto::NotDownloaded });
+            c.styles.push(CardStyleDto { name: s.full_name.clone(), weight: Some(s.weight as u16), italic: s.style == "italic", postscript_name: Some(s.post_script_name.clone()), face: None, availability: FamilyAvailabilityDto::NotDownloaded, coords: catalogue_coords(&axes, s.weight as u16, s.style == "italic"), instances: Vec::new(), file_size: None });
         }
     }
     Ok(c)

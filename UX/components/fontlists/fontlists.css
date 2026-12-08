@@ -1,0 +1,12 @@
+.fa-fl { height: 100%; overflow: auto; padding: 24px 28px; }
+.fa-fl h1 { margin: 0 0 4px; font-size: 20px; }
+.fa-fl > p { margin: 0 0 16px; color: var(--muted); max-width: 64ch; }
+.fa-fl ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fa-fl li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); }
+.fa-fl-name { min-width: 150px; max-width: 220px; text-align: left; font-weight: 600; overflow-wrap: anywhere; }
+.fa-fl-fonts { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 15px; }
+.fa-fl-fonts > * { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 2px 9px; }
+.fa-fl li small { color: var(--muted); }
+.fa-fl li > button:not(.fa-fl-name) { min-width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: var(--radius-md); }
+.fa-fl li > button[aria-disabled=true] { opacity: .35; }
+.fa-fl-confirm { padding: 0 10px; color: var(--accent-ink); background: var(--accent-soft); font-size: 12px; }

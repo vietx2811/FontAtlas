@@ -57,7 +57,8 @@ type Entry = {
   low: boolean;
   face?: unknown; promise: Promise<string | null>; resolve: (v: string | null) => void;
 };
-export type AcquireOpts = { soft?: boolean };
+/** `urgent`: font đang được rê tới, đứng đầu hàng và không chờ ngừng cuộn. Thứ tự: rê > đang hiện > nạp trước (làn thấp). */
+export type AcquireOpts = { soft?: boolean; urgent?: boolean };
 
 export class FontFaceLoader {
   private entries = new Map<string, Entry>();
@@ -90,6 +91,7 @@ export class FontFaceLoader {
       hit.used = this.deps.now();
       if (hit.state === 'evicted') this.revive(key, hit);
       else if (!soft && hit.low && (hit.state === 'queued' || hit.state === 'waiting')) this.promote(key, hit);
+      if (o.urgent && !soft) this.jump(key, hit);
       return hit.promise;
     }
     if (soft && row.fileSize > this.opts.NAME_MAX_BYTES) return Promise.resolve(null);
@@ -98,6 +100,7 @@ export class FontFaceLoader {
     const e: Entry = { state: 'waiting', refs: soft ? 0 : 1, soft: soft ? 1 : 0, used: this.deps.now(), bytes: row.fileSize, url, low: soft, promise, resolve };
     this.entries.set(key, e);
     this.admit(key, e);
+    if (o.urgent && !soft) this.jump(key, e);
     return promise;
   }
 
@@ -146,6 +149,15 @@ export class FontFaceLoader {
       (e.low ? this.lowQueue : this.queue).push(key);
       this.pump();
     } else e.state = 'waiting';
+  }
+
+  private jump(key: string, e: Entry) {
+    if (e.state !== 'waiting' && e.state !== 'queued') return;
+    this.dequeue(key);
+    e.low = false;
+    e.state = 'queued';
+    this.queue.unshift(key);
+    this.pump();
   }
 
   private dequeue(key: string) {

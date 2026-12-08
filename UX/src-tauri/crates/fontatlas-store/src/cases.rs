@@ -147,6 +147,10 @@ fn role_err(code: &'static str, msg: String) -> StoreError {
     StoreError::Role { code, msg }
 }
 
+fn face_limit_err() -> StoreError {
+    StoreError::Limit { code: "pairing_face_limit", msg: format!("Pairing tối đa {MAX_CASE_FACES} font") }
+}
+
 /// Tên vai: trim, 1–40 ký tự, không ký tự điều khiển.
 pub fn clean_role(role: &str) -> Result<String, StoreError> {
     let n = role.trim();
@@ -222,7 +226,7 @@ impl Store {
     pub fn case(&self, id: i64) -> Result<CaseRow, StoreError> {
         self.case_any(id).and_then(|c| match c.deleted_at {
             None => Ok(c),
-            Some(_) => Err(StoreError::NotFound(format!("Case #{id} đã xoá"))),
+            Some(_) => Err(StoreError::NotFound(format!("Pairing #{id} đã xoá"))),
         })
     }
 
@@ -230,7 +234,7 @@ impl Store {
         self.conn
             .query_row(&format!("SELECT {CASE_COLS} FROM u.cases WHERE id = ?1"), [id], case_row)
             .optional()?
-            .ok_or_else(|| StoreError::NotFound(format!("Case #{id}")))
+            .ok_or_else(|| StoreError::NotFound(format!("Pairing #{id}")))
     }
 
     pub fn touch_case(&mut self, id: i64) -> Result<(), StoreError> {
@@ -349,7 +353,7 @@ impl Store {
         Ok(out)
     }
 
-    /// Thêm font vào Case. Trả (số mới thêm, số đã có sẵn). Vượt `MAX_CASE_FACES` → `Invalid`, không thêm gì.
+    /// Thêm font vào Case. Trả (số mới thêm, số đã có sẵn). Vượt `MAX_CASE_FACES` → mã `pairing_face_limit`, không thêm gì.
     pub fn add_to_case(&mut self, case_id: i64, keys: &[FaceKey], origin: &str) -> Result<(usize, usize), StoreError> {
         if !ORIGINS.contains(&origin) {
             return Err(StoreError::Invalid(format!("origin không hợp lệ: {origin}")));
@@ -368,7 +372,7 @@ impl Store {
                 added += 1;
                 count += 1;
                 if count as usize > MAX_CASE_FACES {
-                    return Err(StoreError::Invalid(format!("Case tối đa {MAX_CASE_FACES} font")));
+                    return Err(face_limit_err());
                 }
             } else {
                 already += 1;
@@ -424,7 +428,7 @@ impl Store {
                 Some(id) => (id, false),
                 None => match s.latest_case()? {
                     Some(id) => (id, false),
-                    None => (s.create_case("Case 1", None, Some(settings))?, true),
+                    None => (s.create_case("Pairing 1", None, Some(settings))?, true),
                 },
             };
             s.case(case_id)?;
@@ -466,7 +470,7 @@ impl Store {
         let run = |s: &mut Store| -> Result<(i64, usize, usize, bool), StoreError> {
             let (id, created) = match s.latest_case()? {
                 Some(id) => (id, false),
-                None => (s.create_case("Case 1", None, None)?, true),
+                None => (s.create_case("Pairing 1", None, None)?, true),
             };
             let (added, already) = s.add_to_case(id, keys, origin)?;
             s.touch_case(id)?;
@@ -563,7 +567,7 @@ impl Store {
         let (n, max): (i64, Option<i64>) =
             tx.query_row("SELECT count(*), max(idx) FROM u.combos WHERE case_id = ?1", [case_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
         if n as usize >= MAX_COMBOS {
-            return Err(StoreError::Invalid(format!("Case tối đa {MAX_COMBOS} Combo")));
+            return Err(StoreError::Limit { code: "pairing_combo_limit", msg: format!("Pairing tối đa {MAX_COMBOS} Combo") });
         }
         let idx = max.map_or(1, |m| m + 1);
         let name = match name {
@@ -614,7 +618,7 @@ impl Store {
         }
         let total: i64 = tx.query_row("SELECT count(*) FROM u.case_faces WHERE case_id = ?1", [case_id], |r| r.get(0))?;
         if total as usize > MAX_CASE_FACES {
-            return Err(StoreError::Invalid(format!("Case tối đa {MAX_CASE_FACES} font")));
+            return Err(face_limit_err());
         }
         tx.execute("UPDATE u.cases SET updated_at = ?2 WHERE id = ?1", params![case_id, now])?;
         Ok(id)
@@ -743,7 +747,7 @@ impl Store {
                 )?;
                 let total: i64 = tx.query_row("SELECT count(*) FROM u.case_faces WHERE case_id = ?1", [combo.case_id], |r| r.get(0))?;
                 if total as usize > MAX_CASE_FACES {
-                    return Err(StoreError::Invalid(format!("Case tối đa {MAX_CASE_FACES} font")));
+                    return Err(face_limit_err());
                 }
             }
             None => {

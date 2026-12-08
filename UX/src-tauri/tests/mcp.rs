@@ -855,6 +855,9 @@ fn c_paths_and_files_stay_off_until_the_user_switches_them_on_and_every_send_is_
     // app chạy
     let st = AppState::new(AppDirs::under(&lib.data), Box::new(ActivationService::new(FakeEngine::new())));
     boot::run_boot(&st);
+    // boot xếp một lượt quét nền; phải xong trước khi test sửa tay `file_locations`, nếu không lượt quét thấy file gốc
+    // "mới" và chèn lại dòng với đường dẫn gốc (UNIQUE khi trả lại).
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
     ai_socket::start(st.clone(), |_| {}).expect("socket");
     let p = m.ok("get_font_path", json!({ "ref": a }));
     let path = p["path"].as_str().unwrap();
@@ -1146,4 +1149,168 @@ fn mcp_process_exits_when_stdin_closes() {
             std::thread::sleep(Duration::from_millis(50));
         }
     }
+}
+
+#[test]
+fn presence_reports_client_and_tool_to_the_running_app_without_arguments() {
+    use app_lib::services::ai_presence;
+    let lib = library_fixture();
+    let st = app_with_socket(&lib);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let wait = |f: &dyn Fn(&app_lib::dto::ai_presence::AiPresenceDto) -> bool| {
+        for _ in 0..200 {
+            let s = ai_presence::snapshot(&st);
+            if f(&s) {
+                return s;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        panic!("không đạt: {:?}", ai_presence::snapshot(&st));
+    };
+    let s = wait(&|s| s.clients.iter().any(|c| c.open));
+    assert_eq!((s.clients[0].name.as_str(), s.clients[0].last_tool.as_deref()), ("test", None));
+    m.ok("search_fonts", json!({ "query": "Playfair" }));
+    let s = wait(&|s| s.clients.iter().any(|c| c.last_tool.is_some()));
+    assert_eq!(s.clients[0].last_tool.as_deref(), Some("search_fonts"));
+    assert!(s.clients[0].last_used_at.is_some());
+    assert_eq!(s.clients[0].calls, 1);
+    wait(&|s| s.clients[0].last_ok == Some(true));
+    assert!(!format!("{s:?}").contains("Playfair"), "{s:?}");
+    drop(m.stdin.take());
+    wait(&|s| s.clients.iter().all(|c| !c.open));
+}
+
+/// Anatomy (8 đặc trưng đã ship): lọc `search_fonts`, facet chỉ khi được hỏi, mã lạ bị từ chối, và `find_similar` có `mode`.
+#[test]
+fn anatomy_filters_facet_and_similar_modes() {
+    use fontatlas_core::anatomy2::{TRAITS_VERSION, TraitValue};
+    let lib = library_fixture();
+    setting(&lib, SETTING_CASES, "1");
+    let (s, _) = Store::open(&lib.data).unwrap();
+    let rows = {
+        let mut c = s.conn().prepare("SELECT fi.hash, f.face_index FROM faces f JOIN files fi ON fi.file_id = f.file_id ORDER BY f.family_name, f.face_index LIMIT 2").unwrap();
+        c.query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?))).unwrap().collect::<Result<Vec<_>, _>>().unwrap()
+    };
+    assert_eq!(rows.len(), 2);
+    let value = |code| TraitValue { id: "zero_style", code: Some(code), num: None, quality: fontatlas_core::Quality::Measured, reason: None };
+    for ((hash, idx), code) in rows.iter().zip(["slashed", "dotted"]) {
+        let key = fontatlas_store::FaceKey { hash: <[u8; 32]>::try_from(hash.as_slice()).unwrap(), face_index: *idx };
+        s.put_face_traits(&key, TRAITS_VERSION, &[value(code)]).unwrap();
+    }
+    drop(s);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+
+    // facet: không có thì không trả; có thì đủ 8 đặc trưng, nhãn tiếng Anh, cờ beta ở "dotted" (ít mẫu)
+    assert!(m.ok("list_facets", json!({})).get("anatomy").is_none());
+    let f = m.ok("list_facets", json!({ "facet": "anatomy" }));
+    let traits = f["anatomy"].as_array().unwrap();
+    assert_eq!(traits.len(), fontatlas_core::anatomy2::SHIPPED.len(), "{f}");
+    let zero = traits.iter().find(|t| t["id"] == "zero_style").unwrap();
+    assert!(zero["label"].as_str().unwrap().len() > 3 && zero["gloss"].as_str().unwrap().len() > 10, "{zero}");
+    let count = |code: &str| zero["values"].as_array().unwrap().iter().find(|v| v["code"] == code).unwrap()["count"].as_u64().unwrap();
+    assert_eq!((count("slashed"), count("dotted")), (1, 1), "{zero}");
+    assert!(zero["values"].as_array().unwrap().iter().find(|v| v["code"] == "dotted").unwrap()["beta"].as_bool().unwrap());
+    assert!(!f.to_string().contains("vi_mark_collision"), "đặc trưng nội bộ không lộ ra");
+
+    // get_font / get_fonts: chỉ đặc trưng đã đo, có code + beta; font chưa đo thì không có khoá anatomy
+    let slashed = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
+    let detail = m.ok("get_font", json!({ "ref": slashed }));
+    assert_eq!(detail["anatomy"]["zero_style"]["code"], "slashed", "{detail}");
+    assert_eq!(detail["anatomy"]["zero_style"]["beta"], false, "{detail}");
+    assert_eq!(detail["anatomy"].as_object().unwrap().len(), 1, "{detail}");
+    let dotted = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["dotted"] } }))["items"][0]["ref"].as_str().unwrap().to_string();
+    assert_eq!(m.ok("get_font", json!({ "ref": dotted }))["anatomy"]["zero_style"]["beta"], true);
+    let batch = m.ok("get_fonts", json!({ "refs": [slashed], "fields": ["anatomy"] }));
+    assert_eq!(batch["items"][0]["anatomy"]["zero_style"]["code"], "slashed", "{batch}");
+    let unmeasured = m.ok("search_fonts", json!({ "limit": 50 }))["items"].as_array().unwrap().iter().map(|i| i["ref"].as_str().unwrap().to_string()).find(|r| *r != slashed && *r != dotted).unwrap();
+    assert!(m.ok("get_font", json!({ "ref": unmeasured })).get("anatomy").is_none());
+
+    // lọc: OR trong một đặc trưng, đặc trưng chưa đo thì không khớp
+    let one = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"] } }));
+    assert_eq!(one["total"], 1, "{one}");
+    let both = m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed", "dotted"] } }));
+    assert_eq!(both["total"], 2, "{both}");
+    assert_eq!(m.ok("search_fonts", json!({ "anatomy": { "zero_style": ["slashed"], "seven_bar": ["yes"] } }))["total"], 0);
+    let cells = m.ok("list_facets", json!({ "groupBy": ["class"], "anatomy": { "zero_style": ["slashed"] }, "facet": "anatomy" }));
+    assert_eq!(cells["total"], 1, "{cells}");
+    assert!(cells["anatomy"].is_array());
+
+    // mã/đặc trưng lạ, đặc trưng chưa ship, quá 6 đặc trưng, facet lạ → invalid_arg
+    for bad in [
+        json!({ "anatomy": { "zero_style": ["wiggly"] } }),
+        json!({ "anatomy": { "vi_mark_collision": ["over_ascender"] } }),
+        json!({ "anatomy": { "zero_style": [] } }),
+        json!({ "anatomy": { "cap_i_bars": ["yes"], "dot_shape": ["round"], "figures_default": ["lining"], "four_top": ["open"], "m_legs": ["vertical"], "one_flag": ["bare"], "seven_bar": ["yes"] } }),
+        json!({ "anatomyGroup": "genus" }),
+    ] {
+        assert_eq!(m.call("search_fonts", bad.clone())["error"]["data"]["code"], "invalid_arg", "{bad}");
+    }
+    assert_eq!(m.call("list_facets", json!({ "facet": "tags" }))["error"]["data"]["code"], "invalid_arg");
+
+    // find_similar: mặc định overall; structure/details báo mode đã dùng (rơi về overall nếu thiếu số đo) + beta; mode lạ bị từ chối
+    let any = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
+    let base = m.ok("find_similar", json!({ "ref": any, "limit": 3 }));
+    assert_eq!(base["mode"], "overall", "{base}");
+    for mode in ["structure", "details"] {
+        let r = m.ok("find_similar", json!({ "ref": any, "limit": 3, "mode": mode }));
+        assert!(["overall", mode].contains(&r["mode"].as_str().unwrap()), "{r}");
+        assert!(r["items"].as_array().unwrap().len() <= 3 && !r.to_string().contains(lib.root.to_str().unwrap()), "{r}");
+        for it in r["items"].as_array().unwrap() {
+            assert!(it["face"]["ref"].is_string() && it["similarOn"].is_array() && it["differsOn"].is_array(), "{it}");
+        }
+    }
+    assert_eq!(m.call("find_similar", json!({ "ref": any, "mode": "wild" }))["error"]["data"]["code"], "invalid_arg");
+}
+
+/// Bộ lọc nhóm kiểu (0.8.0): thẻ OpenType, font màu, định dạng, số kiểu; facet `filters` khớp với kết quả lọc; đầu vào xấu bị từ chối; apex có trong facet anatomy.
+#[test]
+fn type_filters_facet_and_validation() {
+    let lib = library_fixture();
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let total = m.ok("search_fonts", json!({}))["total"].as_u64().unwrap();
+
+    let f = m.ok("list_facets", json!({ "facet": "filters" }));
+    assert!(f.get("anatomy").is_none(), "{f}");
+    let filters = &f["filters"];
+    let tags = filters["otFeatures"].as_array().unwrap();
+    assert!(!tags.is_empty(), "{filters}");
+    for t in tags.iter().take(3) {
+        let r = m.ok("search_fonts", json!({ "otFeatures": [t["value"]] }));
+        assert_eq!(r["total"], t["count"], "thẻ {t}");
+    }
+    let (yes, no) = (filters["color"]["yes"].as_u64().unwrap(), filters["color"]["no"].as_u64().unwrap());
+    assert_eq!(yes + no, total, "{filters}");
+    assert_eq!(m.ok("search_fonts", json!({ "color": true }))["total"], yes);
+    assert_eq!(m.ok("search_fonts", json!({ "color": false }))["total"], no);
+    let fmt = &filters["formats"].as_array().unwrap()[0];
+    assert_eq!(m.ok("search_fonts", json!({ "formats": [fmt["value"]] }))["total"], fmt["count"], "{fmt}");
+    // otMode any ≥ all; facet có lọc kèm vẫn trả filters
+    let two = json!([tags[0]["value"], "zzzz"]);
+    assert_eq!(m.ok("search_fonts", json!({ "otFeatures": two, "otMode": "all" }))["total"], 0);
+    assert_eq!(m.ok("search_fonts", json!({ "otFeatures": two, "otMode": "any" }))["total"], tags[0]["count"]);
+    assert!(m.ok("list_facets", json!({ "facet": "filters", "variable": false }))["filters"].is_object());
+
+    // số kiểu: khoảng rỗng → không ra gì; get_font nói rõ font màu hay không
+    assert_eq!(m.ok("search_fonts", json!({ "styleMin": 1000 }))["total"], 0);
+    assert_eq!(m.ok("search_fonts", json!({ "styleMin": 1, "styleMax": 1000 }))["total"], total);
+    let one = m.ok("search_fonts", json!({ "limit": 1 }))["items"][0]["ref"].as_str().unwrap().to_string();
+    assert!(m.ok("get_font", json!({ "ref": one }))["color"].is_boolean());
+
+    for bad in [
+        json!({ "otFeatures": ["toolong"] }),
+        json!({ "otFeatures": ["li g"] }),
+        json!({ "otMode": "some" }),
+        json!({ "formats": ["exe"] }),
+        json!({ "styleMin": 5, "styleMax": 2 }),
+        json!({ "color": "yes" }),
+    ] {
+        assert_eq!(m.call("search_fonts", bad.clone())["error"]["data"]["code"], "invalid_arg", "{bad}");
+    }
+
+    // apex (anatomy2-2): có nhãn trong facet, lọc được, mã lạ bị từ chối
+    let a = m.ok("list_facets", json!({ "facet": "anatomy" }));
+    let apex = a["anatomy"].as_array().unwrap().iter().find(|t| t["id"] == "apex_m").expect("apex_m");
+    assert!(apex["label"].as_str().unwrap().contains("M") && apex["gloss"].as_str().unwrap().len() > 10, "{apex}");
+    m.ok("search_fonts", json!({ "anatomy": { "apex_a": ["flat", "round"] } }));
+    assert_eq!(m.call("search_fonts", json!({ "anatomy": { "apex_a": ["sharp"] } }))["error"]["data"]["code"], "invalid_arg");
 }

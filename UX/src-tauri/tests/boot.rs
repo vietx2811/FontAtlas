@@ -98,6 +98,21 @@ fn newer_user_db_fails_without_writing() {
     assert!(!d.path().join("backups").exists() || std::fs::read_dir(d.path().join("backups")).unwrap().count() == 0);
     assert!(!d.path().join("library.db").exists());
     assert_eq!(st.store().err().map(|e| e.code), Some("store_unavailable".into()));
+    // chưa có thư mục sao lưu: không mời mở; có rồi (lượt khởi động sau) thì trả đúng thư mục và mở đúng nó
+    assert_eq!(s.backup_dir, None);
+    assert!(app_lib::services::system::reveal_backups(&st, &|_| Ok(())).is_err());
+    let backups = d.path().join("backups");
+    std::fs::create_dir_all(&backups).unwrap();
+    let again = state(d.path());
+    assert_eq!(boot::run_boot(&again).backup_dir, Some(backups.to_string_lossy().into_owned()));
+    let opened = std::cell::RefCell::new(None);
+    app_lib::services::system::reveal_backups(&again, &|p| {
+        *opened.borrow_mut() = Some(p.to_path_buf());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(opened.into_inner(), Some(backups));
+    assert_eq!(sha(&u), before);
 }
 
 #[test]

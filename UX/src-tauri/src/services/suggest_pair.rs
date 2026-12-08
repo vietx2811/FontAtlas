@@ -28,7 +28,9 @@ fn parse_styles(ids: &[String]) -> Result<Vec<PairStyle>, CmdError> {
     if ids.is_empty() {
         return Ok(PairStyle::ALL.to_vec());
     }
-    ids.iter().map(|s| PairStyle::from_id(s).ok_or_else(|| coded("style_unknown", s))).collect()
+    let wanted: Vec<PairStyle> = ids.iter().map(|s| PairStyle::from_id(s).ok_or_else(|| coded("style_unknown", s))).collect::<Result<_, _>>()?;
+    // thứ tự người gọi gửi không đổi nhãn: luôn xét kiểu cụ thể trước
+    Ok(PairStyle::ALL.into_iter().filter(|s| wanted.contains(s)).collect())
 }
 
 fn gate_rank(g: Gate) -> u8 {
@@ -56,6 +58,8 @@ struct Cand<'a> {
     role_reasons: Vec<Reason>,
     style_fit: Fit,
     styles: Vec<PairStyle>,
+    /// Điểm ghép liên tục 0..1 (`pairing::pair_score`).
+    score: f32,
     style_reasons: Vec<Reason>,
     warnings: Vec<Reason>,
     /// Phá hoà: băm của (seed, neo, ứng viên).
@@ -96,10 +100,12 @@ impl<'a> Scan<'a> {
 
 impl Scan<'_> {
     fn ctx(&self, a: &FaceProfile, c: &FaceProfile) -> PairCtx {
+        let maker = |p: &FaceProfile| p.manufacturer.as_deref().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
         PairCtx {
-            same_family_root: pairing::family_root(&a.family) == pairing::family_root(&c.family),
-            same_foundry: matches!((&a.manufacturer, &c.manufacturer), (Some(x), Some(y)) if x == y)
-                || matches!((&a.designer, &c.designer), (Some(x), Some(y)) if x == y),
+            same_family_root: self.b.index.same_superfamily(&a.key, &c.key),
+            same_family: a.family.trim().to_lowercase() == c.family.trim().to_lowercase(),
+            same_designer: fontatlas_index::same_designer(a, c),
+            same_foundry: maker(a).is_some() && maker(a) == maker(c),
             embed_cos: match (&a.embedding, &c.embedding) {
                 (Some(x), Some(y)) => fontatlas_index::embed_cos(Some(x), Some(y)),
                 _ => None,
@@ -146,33 +152,46 @@ impl Scan<'_> {
                 continue;
             }
             let ctx = self.ctx(anchor, c);
-            let mut hit: Vec<PairStyle> = Vec::new();
-            let (mut best, mut best_reasons, mut warns) = (Fit::Unknown, Vec::new(), Vec::new());
-            for s in styles {
-                let x = pairing::pair_style(&at, ct, &ctx, *s);
-                if matches!(x.fit, Fit::Good | Fit::Ok) {
-                    hit.push(*s);
-                    if x.fit > best {
-                        best = x.fit;
-                        best_reasons = x.reasons;
-                        warns = x.warnings;
-                    }
-                }
-            }
-            if hit.is_empty() {
-                continue;
-            }
+            // `styles` đã theo thứ tự cụ thể → chung; sắp ổn định theo mức, nên phần tử đầu là nhãn đúng nhất.
+            let mut found: Vec<(PairStyle, pairing::StyleFit)> = styles
+                .iter()
+                .map(|s| (*s, pairing::pair_style(&at, ct, &ctx, *s)))
+                .filter(|(_, x)| matches!(x.fit, Fit::Good | Fit::Ok))
+                .collect();
+            found.sort_by_key(|(_, x)| std::cmp::Reverse(x.fit));
+            let hit: Vec<PairStyle> = found.iter().map(|f| f.0).collect();
+            let Some((_, first)) = found.into_iter().next() else { continue };
+            let (best, best_reasons, warns) = (first.fit, first.reasons, first.warnings);
             let Ok(a) = self.b.index.assess_pair(&anchor.key, ix_role(anchor_role), &c.key, ix_role(target), project_vi) else { continue };
             if a.gate == Gate::Blocked {
                 continue;
             }
-            out.push(Cand { p: c, gate: a.gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
+            // Mono là vai phụ trợ, không phải cặp chữ chính: miễn lọc cổng va chạm (Blocked do thiếu tiếng Việt vẫn giữ).
+            let gate = if hit.contains(&PairStyle::MonoCompanion) { Gate::Safe } else { a.gate };
+            let bonus = if rf.fit == Fit::Good { 0.05 } else { 0.0 };
+            let score = (pairing::pair_score(&at, ct, &ctx) + bonus).min(1.0);
+            out.push(Cand { p: c, score, gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
         }
         out.sort_by(cand_order);
+        // Ghép weight/width: cùng một họ nhiều face là chuyện bình thường, gộp theo bậc thay vì theo họ.
+        if styles == [PairStyle::WeightWidth] {
+            let mut steps = HashSet::new();
+            out.retain(|c| {
+                let t = self.tr.get(&c.p.key);
+                let width = t.and_then(|t| t.width).map(|w| (w * 10.0).round() as i32);
+                steps.insert((c.p.family.trim().to_lowercase(), c.p.weight_class, width))
+            });
+            if !good_only {
+                out.sort_by_key(|c| c.role_fit != Fit::Good);
+            }
+            return out;
+        }
         let mut seen = HashSet::new();
         // trước hết một family một lần (các face cùng family có thể khác phân loại), rồi mới gộp theo superfamily
         let mut names = HashSet::new();
         out.retain(|c| names.insert(c.p.family.trim().to_lowercase()));
+        let key = |c: &Cand<'_>| dedupe_key(&c.p.family, &anchor.family, self.tr.get(&c.p.key).map(|t| t.class));
+        base_first(&mut out, key, |c| ((gate_rank(c.gate), c.role_fit, c.style_fit), c.score), |c| &c.p.family);
         out.retain(|c| seen.insert(dedupe_key(&c.p.family, &anchor.family, self.tr.get(&c.p.key).map(|t| t.class))));
         // combo chỉ lấy mức `good` khi đã đủ; khay đối tác vẫn giữ `ok`, xếp sau
         if !good_only {
@@ -181,6 +200,32 @@ impl Scan<'_> {
             out.retain(|c| c.role_fit == Fit::Good);
         }
         out
+    }
+}
+
+/// Trong một nhóm gộp, đưa họ GỐC (tên là tiền tố theo từ của ứng viên đứng đầu; ngắn nhất) vào chỗ của ứng viên đứng đầu nhóm, khi cùng hạng và điểm lệch < .02.
+fn base_first<T, R: PartialEq>(items: &mut [T], key: impl Fn(&T) -> String, rank: impl Fn(&T) -> (R, f32), name: impl Fn(&T) -> &str) {
+    let keys: Vec<String> = items.iter().map(&key).collect();
+    let mut done = HashSet::new();
+    for lead in 0..items.len() {
+        if !done.insert(keys[lead].as_str()) {
+            continue;
+        }
+        let (top_rank, top_score) = rank(&items[lead]);
+        let size = |t: &T| (name(t).split_whitespace().count(), name(t).chars().count());
+        let best = (lead..items.len())
+            .filter(|&i| keys[i] == keys[lead])
+            .filter(|&i| {
+                let (r, s) = rank(&items[i]);
+                let lead_name = name(&items[lead]);
+                let base = i == lead || lead_name.strip_prefix(name(&items[i])).is_some_and(|rest| rest.starts_with(' '));
+                base && r == top_rank && top_score - s < 0.02
+            })
+            .min_by_key(|&i| size(&items[i]));
+        if let Some(i) = best {
+            // đổi chỗ trong cùng nhóm nên `keys` vẫn đúng
+            items.swap(lead, i);
+        }
     }
 }
 
@@ -212,13 +257,17 @@ fn non_latin_for_pairing(primary: bool, rtl_tags: bool, no_cyrillic_or_greek: bo
     primary || (rtl_tags && no_cyrillic_or_greek)
 }
 
-/// Chọn trong top-N theo thứ tự đã xếp: đổi sang họ ít dùng hơn chỉ khi KHÔNG kém ứng viên đầu (cổng, phong cách, vai, cảnh báo).
+/// Đổi sang họ ít dùng hơn được phép kém điểm ghép chừng này (chưa đo).
+const VARIETY_SLACK: f32 = 0.25;
+
+/// Chọn trong top-N theo thứ tự đã xếp: đổi sang họ ít dùng hơn chỉ khi KHÔNG kém ứng viên đầu về cổng, cảnh báo, và không thấp điểm ghép
+/// quá `VARIETY_SLACK`. Vai không chặn: bản `good` xếp trước nên vẫn được chọn trước, bản `ok` chỉ vào khi các họ `good` đã dùng.
 fn pick_varied<'a>(top: Vec<Cand<'a>>, usage: &HashMap<String, u32>) -> Option<Cand<'a>> {
     let first = top.first()?;
-    let (gate, style, role, warns) = (gate_rank(first.gate), first.style_fit, first.role_fit, first.warnings.len());
+    let (gate, score, warns) = (gate_rank(first.gate), first.score - VARIETY_SLACK, first.warnings.len());
     top.into_iter()
         .take(TOP_N)
-        .filter(|c| gate_rank(c.gate) <= gate && c.style_fit >= style && c.role_fit >= role && c.warnings.len() <= warns)
+        .filter(|c| gate_rank(c.gate) <= gate && c.score >= score && c.warnings.len() <= warns)
         .enumerate()
         .min_by_key(|(rank, c)| (usage.get(&family_key(&c.p.family)).copied().unwrap_or(0), *rank))
         .map(|x| x.1)
@@ -227,9 +276,9 @@ fn pick_varied<'a>(top: Vec<Cand<'a>>, usage: &HashMap<String, u32>) -> Option<C
 fn cand_order(x: &Cand<'_>, y: &Cand<'_>) -> std::cmp::Ordering {
     gate_rank(x.gate)
         .cmp(&gate_rank(y.gate))
-        .then(y.style_fit.cmp(&x.style_fit))
         .then(y.role_fit.cmp(&x.role_fit))
-        .then(y.styles.len().cmp(&x.styles.len()))
+        .then(y.score.total_cmp(&x.score))
+        .then(y.style_fit.cmp(&x.style_fit))
         .then(x.warnings.len().cmp(&y.warnings.len()))
         .then(x.tie.cmp(&y.tie))
         .then_with(|| x.p.key.cmp(&y.p.key))
@@ -250,7 +299,7 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
     let b = bundle(state)?;
     let key = ix_of(&b, anchor)?;
     let (Some(ar), Some(tr)) = (ar, tr) else {
-        return Ok(PartnerPageDto { items: vec![], total: 0 });
+        return Ok(PartnerPageDto { items: vec![], total: 0, unavailable: vec![] });
     };
     let eff = effective_classes(state)?;
     let allowed = req.filter.as_ref().map(|q| matching_keys(state, q)).transpose()?;
@@ -280,7 +329,17 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
             })
         })
         .collect();
-    Ok(PartnerPageDto { items, total })
+    Ok(PartnerPageDto { items, total, unavailable: unavailable_styles(state, ap) })
+}
+
+/// Harmony so ảnh chữ: font neo chưa có vector thì không bao giờ ra kết quả, phải nói vì sao.
+fn unavailable_styles(state: &AppState, anchor: &FaceProfile) -> Vec<StyleUnavailableDto> {
+    if anchor.embedding.is_some() {
+        return vec![];
+    }
+    let ready = crate::services::model::model_status(state).state == crate::dto::model::ModelState::Ready;
+    let code = if ready { "harmony_not_embedded" } else { "harmony_no_model" };
+    vec![StyleUnavailableDto { style: PairStyle::Harmony.id().into(), code: code.into() }]
 }
 
 // ---- cột 2 ----
@@ -635,7 +694,26 @@ pub fn mmr_select(items: &[(i64, Vec<String>)], k: usize, lambda: f32) -> Vec<us
 
 #[cfg(test)]
 mod tests {
-    use super::{Class, dedupe_key, family_key, non_latin_for_pairing};
+    use super::{Class, base_first, dedupe_key, family_key, non_latin_for_pairing};
+
+    #[test]
+    fn base_family_represents_its_group_only_when_it_is_not_worse() {
+        // (khoá gộp, hạng chất lượng, điểm, tên họ) theo thứ tự đã xếp
+        let run = |v: Vec<(&str, u8, f32, &str)>| {
+            let mut v = v;
+            base_first(&mut v, |x| x.0.to_string(), |x| (x.1, x.2), |x| x.3);
+            v.iter().map(|x| x.3.to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            run(vec![("encode", 0, 0.50, "Encode Sans Semi Expanded"), ("lato", 0, 0.495, "Lato"), ("encode", 0, 0.49, "Encode Sans")]),
+            ["Encode Sans", "Lato", "Encode Sans Semi Expanded"]
+        );
+        // họ ngắn hơn nhưng không phải họ gốc (không là tiền tố) thì không giành chỗ
+        assert_eq!(run(vec![("r", 0, 0.50, "Roboto Condensed"), ("r", 0, 0.50, "Roboto Flex")])[0], "Roboto Condensed");
+        // kém điểm rõ hoặc kém hạng thì không thay
+        assert_eq!(run(vec![("e", 0, 0.50, "Encode Sans Expanded"), ("e", 0, 0.40, "Encode Sans")])[0], "Encode Sans Expanded");
+        assert_eq!(run(vec![("e", 0, 0.50, "Encode Sans Expanded"), ("e", 1, 0.50, "Encode Sans")])[0], "Encode Sans Expanded");
+    }
 
     #[test]
     fn the_anchors_own_superfamily_keeps_one_slot_per_class() {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginFaceDrag, cancelFaceDrag, registerFaceDropHandler, targetAt, useFaceDragStore } from '../faceDrag';
+import { BOUNCE_MS, beginFaceDrag, cancelFaceDrag, registerFaceDropHandler, targetAt, useFaceDragStore } from '../faceDrag';
 import { useSelectionStore } from '../selection';
 import { createMockApi } from '../../api/mock';
 import { dropFacesInto, dropFacesIntoCollection } from '../../components/dnd/dropFaces';
@@ -59,6 +59,23 @@ describe('G1 faceDrag', () => {
     down(a); ptr('pointermove', 40, 40); ptr('pointerup', 40, 40); expect(h).not.toHaveBeenCalled(); off();
   });
 
+  it('thả hụt: thẻ bật về chỗ bấm rồi tự mất; thả trúng đích thì không bật; giảm chuyển động thì bỏ qua', async () => {
+    vi.useFakeTimers();
+    try {
+      const [r] = await rowsOf(createMockApi()); const h = vi.fn(); const off = registerFaceDropHandler(h);
+      down(r, 10, 12); ptr('pointermove', 40, 40); at = null; ptr('pointerup', 80, 90);
+      const b = useFaceDragStore.getState().bounce;
+      expect(b).toMatchObject({ x0: 80, y0: 90, x1: 10, y1: 12 }); expect(h).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(BOUNCE_MS + 50); expect(useFaceDragStore.getState().bounce).toBeNull();
+      at = target; down(r, 10, 12); ptr('pointermove', 40, 40); ptr('pointerup', 40, 40);
+      expect(useFaceDragStore.getState().bounce).toBeNull(); expect(h).toHaveBeenCalled();
+      const mm = window.matchMedia; (window as unknown as { matchMedia: unknown }).matchMedia = () => ({ matches: true });
+      at = null; down(r, 10, 12); ptr('pointermove', 40, 40); ptr('pointerup', 80, 90);
+      expect(useFaceDragStore.getState().bounce).toBeNull();
+      (window as unknown as { matchMedia: unknown }).matchMedia = mm; off();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('bấm vào nút con của thẻ (chấm bật, sao) không bắt đầu kéo', async () => {
     const [a] = await rowsOf(createMockApi()); const btn = document.createElement('button'); document.body.appendChild(btn);
     down(a, 10, 10, btn); ptr('pointermove', 80, 80);
@@ -102,7 +119,7 @@ describe('G1 dropFacesIntoCollection', () => {
   });
 });
 
-describe('G1 thả vào Case', () => {
+describe('G1 thả vào Pairing', () => {
   beforeEach(() => useNoticeStore.setState({ notices: [] }));
   it('targetAt nhận data-drop-case', () => {
     document.body.innerHTML = '<div data-drop-case="4" data-drop-name="Poster"></div>';
@@ -116,14 +133,14 @@ describe('G1 thả vào Case', () => {
     expect(at('a')).toEqual({ kind: 'active', id: 0, name: 'Đang bật', valid: true });
     expect(at('t')).toEqual({ kind: 'tag', id: 9, name: 'Logo', valid: true });
   });
-  it('thêm vào Case chỉ phần chưa có; Hoàn tác chỉ gỡ phần vừa thêm', async () => {
+  it('thêm vào Pairing chỉ phần chưa có; Hoàn tác chỉ gỡ phần vừa thêm', async () => {
     const api = createMockApi(); const [a, b] = await rowsOf(api);
     const res = await api.openCaseFromPeek({ face: { hashHex: a.hashHex, faceIndex: a.faceIndex }, as: 'heading', candidate: null, caseId: null, settings: { vi: true, mode: 'safe' }, replace: false });
     await dropFacesInto(api, [a, b], { kind: 'case', id: res.case.id, name: res.case.name });
     const inCase = async () => (await api.getCase(res.case.id)).faces.map(f => `${f.key.hashHex}:${f.key.faceIndex}`).sort();
     expect(await inCase()).toEqual([`${a.hashHex}:${a.faceIndex}`, `${b.hashHex}:${b.faceIndex}`].sort());
     const n = useNoticeStore.getState().notices.at(-1)!;
-    expect(n.text).toMatch(/vào «?Case /);
+    expect(n.text).toMatch(/vào «?Pairing /);
     n.action!.run(); await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
     expect(await inCase()).toEqual([`${a.hashHex}:${a.faceIndex}`]);
   });

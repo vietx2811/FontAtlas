@@ -166,6 +166,19 @@ fn axis_span(m: &fontatlas_core::Metadata, tag: &str) -> Option<(f64, f64)> {
     m.axes.iter().find(|a| a.tag == tag).map(|a| (a.min as f64, a.max as f64))
 }
 
+/// Thẻ GSUB/GPOS + cờ font màu của face vừa ghi (bảng phái sinh từ metadata; xem `LIBRARY_V8`).
+fn write_features(tx: &Transaction, file_id: i64, face_index: i64, m: &fontatlas_core::Metadata) -> rusqlite::Result<()> {
+    let face_id: i64 =
+        tx.query_row("SELECT face_id FROM faces WHERE file_id=?1 AND face_index=?2", params![file_id, face_index], |r| r.get(0))?;
+    tx.execute("DELETE FROM face_features WHERE face_id=?1", [face_id])?;
+    let mut ins = tx.prepare_cached("INSERT OR IGNORE INTO face_features(face_id, tag) VALUES (?1, ?2)")?;
+    for t in m.gsub_features.iter().chain(m.gpos_features.iter()) {
+        ins.execute(params![face_id, t])?;
+    }
+    tx.execute("UPDATE faces SET has_color=?2 WHERE face_id=?1", params![face_id, !m.color_tables.is_empty()])?;
+    Ok(())
+}
+
 fn write_report(tx: &Transaction, file_id: i64, hash: &[u8; 32], r: &FileReport, now: i64) -> rusqlite::Result<usize> {
     tx.execute(
         "UPDATE files SET container=?1, num_faces=?2 WHERE file_id=?3",
@@ -219,6 +232,7 @@ fn write_report(tx: &Transaction, file_id: i64, hash: &[u8; 32], r: &FileReport,
                 ry.1,
             ],
         )?;
+        write_features(tx, file_id, f.index as i64, m)?;
         tx.execute(
             "INSERT OR REPLACE INTO analyses(hash,face_index,analyzer_version,source,snapshot_id,metadata_json,
                 vietnamese_json,anatomy_json,analyzed_at) VALUES (?1,?2,?3,'local',NULL,?4,?5,?6,?7)",

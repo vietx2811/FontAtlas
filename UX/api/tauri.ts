@@ -3,6 +3,7 @@ import { COMPARE_MAX, COMPARE_MIN } from './compare';
 import { fromWire } from './compareWire';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { AiPresenceDto } from '../bindings';
 import type { AiActivationEvent } from './aiActivation';
 import { familyQuery } from './familyCards';
 import type { CommandName, FaceQueryDto, SettingsPatchDto, TauriCommandMap } from '../bindings';
@@ -77,6 +78,9 @@ export function toFaceQueryDto(q: FaceQuery): FaceQueryDto {
     langs: q.langs ?? [], langMode: q.langMode ?? 'all', badgeLang: q.badgeLang ?? null,
     weightClass: q.weightClass ?? null, widthClass: q.widthClass ?? null, varAxisMatch: q.varAxisMatch ?? { wght: true, wdth: true },
     groupByFamily: q.groupByFamily ?? false,
+    anatomy: q.anatomy ?? [],
+    anatomyGroup: q.anatomyGroup ?? 'face',
+    otFeatures: q.otFeatures ?? [], otMode: q.otMode ?? 'all', color: q.color ?? null, formats: q.formats ?? [], styleCount: q.styleCount ?? null,
   };
 }
 const similarOpts = (o: SimilarQuery = {}) => ({
@@ -117,6 +121,7 @@ export function createTauriApi(): Api {
     rebuildLibrary: () => call('rebuild_library'),
     rescanSources: sourceIds => none(call('rescan_sources', { sourceIds: sourceIds ?? null })),
     revealSource: sourceId => none(call('reveal_source', { sourceId })),
+    revealBackups: () => none(call('reveal_backups')),
     importPathsInto: (paths, target, onProgress) => call('import_paths_into', { paths, target, onProgress: channel(onProgress).ch }),
     importPathsCancel: () => call('import_paths_cancel'),
     organizedCheckLocation: path => call('organized_check_location', { path }),
@@ -239,6 +244,8 @@ export function createTauriApi(): Api {
     sourcePriority: () => call('source_priority'),
     setSourcePriority: ids => call('set_source_priority', { ids }),
     classFacets: (q = {}) => call('class_facets', { q: toFaceQueryDto(q) }),
+    anatomyFacets: (q = {}) => call('anatomy_facets', { q: toFaceQueryDto(q) }),
+    filterFacets: (q = {}) => call('filter_facets', { q: toFaceQueryDto(q) }),
     setClassificationOverride: over => none(call('set_classification_override', { over })),
     clearClassificationOverride: face => none(call('clear_classification_override', { face })),
     pairCandidates: (face, opts) => call('pair_candidates', { face, opts }),
@@ -263,6 +270,8 @@ export function createTauriApi(): Api {
     aiConnectPreview: (appId, action) => call('ai_connect_preview', { appId, action }),
     aiConnectApply: token => call('ai_connect_apply', { token }),
     aiConfigSnippet: () => call('ai_config_snippet'),
+    aiPresence: () => call('ai_presence'),
+    aiPresenceSubscribe: async onEvent => listen<AiPresenceDto>('ai-presence', e => onEvent(e.payload)),
     // AI bật/tắt font (MCP v2 M2): sự kiện Tauri `ai-activation`; mã lỗi 'already_undone' đi thẳng qua CmdError.
     aiActivationSubscribe: async onEvent => listen<AiActivationEvent>('ai-activation', e => onEvent(e.payload)),
     undoAiActivation: logId => call('undo_ai_activation', { logId }),

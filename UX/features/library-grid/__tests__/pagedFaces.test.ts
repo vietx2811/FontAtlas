@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockLibraryApi, makeRow } from '../api';
-import { PAGE_SIZE, PagedFaces, SEARCH_DEBOUNCE_MS } from '../pagedFaces';
+import { PAGE_SIZE, PagedFaces } from '../pagedFaces';
 import type { FacePage, FaceQuery } from '../types';
 
 const rows = Array.from({ length: 1000 }, (_, i) => makeRow(i));
@@ -40,7 +40,6 @@ describe('PagedFaces', () => {
     const api = deferredApi();
     const p = new PagedFaces(api, { text: 'a' });
     p.setQuery({ text: 'b' });
-    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
     api.resolvers[1]({ total: 1, offset: 0, items: [makeRow(42)] });
     api.resolvers[0]({ total: 9, offset: 0, items: [makeRow(1)] });
     await flush();
@@ -48,19 +47,19 @@ describe('PagedFaces', () => {
     expect(p.rowAt(0)?.faceId).toBe(43);
   });
 
-  it('debounces text; other filters apply immediately and cancel the pending debounce', async () => {
-    const api = createMockLibraryApi(rows);
+  it('đổi chữ tìm: hỏi ngay (ô tìm đã debounce), giữ lưới cũ và báo pending tới khi có kết quả', async () => {
+    const api = deferredApi();
     const p = new PagedFaces(api, {});
+    api.resolvers[0]({ total: 9, offset: 0, items: [makeRow(1)] });
     await flush();
-    p.setQuery({ text: 'f' }); p.setQuery({ text: 'fa' });
-    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1);
-    expect(api.calls).toHaveLength(1);
-    p.setQuery({ text: 'fa', favoritesOnly: true }); // áp dụng ngay, huỷ timer của 'fa'
+    p.setQuery({ text: 'fa' });
+    expect(api.resolvers).toHaveLength(2);
+    expect(p.getSnapshot()).toMatchObject({ total: 9, pending: true });
+    expect(p.rowAt(0)?.faceId).toBe(2);
+    api.resolvers[1]({ total: 1, offset: 0, items: [makeRow(42)] });
     await flush();
-    expect(api.calls).toHaveLength(2);
-    expect(api.calls.at(-1)).toMatchObject({ text: 'fa', favoritesOnly: true, offset: 0 });
-    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
-    expect(api.calls).toHaveLength(2);
+    expect(p.getSnapshot()).toMatchObject({ total: 1, pending: false, query: { text: 'fa' } });
+    expect(p.rowAt(0)?.faceId).toBe(43);
   });
 
   it('surfaces errors, does not refetch a failed page on its own, and retries on retry()', async () => {
@@ -89,7 +88,7 @@ describe('PagedFaces', () => {
     expect(cb).not.toHaveBeenCalled();
     expect(p.getSnapshot().total).toBeNull();
     p.setQuery({ text: 'x' }); p.ensureRange(0, 10);
-    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+    await flush();
     expect(api.calls).toHaveLength(1);
   });
 

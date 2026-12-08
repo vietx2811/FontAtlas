@@ -507,6 +507,35 @@ fn same_era_uses_the_subclass_table() {
     assert_eq!(pair_style(&garalde, &none, &PairCtx::default(), PairStyle::SameEra).fit, Fit::Unknown);
 }
 
+/// Bảng thời kỳ chủ app duyệt (pair-kinds.md §8): gán theo kiểu dáng gốc; không chắc thì để trống.
+#[test]
+fn era_labels_only_the_confident_subclasses() {
+    let fit = |a: &str, b: &str| {
+        let (mut x, mut y) = (old_serif(), old_serif());
+        x.subclass = Some(a.into());
+        y.subclass = Some(b.into());
+        pair_style(&x, &y, &PairCtx::default(), PairStyle::SameEra).fit
+    };
+    // mỗi subclass mới đứng cùng nhóm với một subclass đã có nhãn từ trước
+    for (new, known) in [
+        ("slab", "clarendon"),
+        ("typewriter", "egyptian"),
+        ("formal_copperplate", "transitional"),
+        ("sans_mono", "neo_grotesque"),
+        ("coding", "geometric"),
+        ("brush", "humanist"),
+        ("casual_brush", "humanist"),
+        ("signature", "humanist"),
+        ("handwritten", "humanist"),
+    ] {
+        assert_eq!(fit(new, known), Fit::Good, "{new} cùng nhóm {known}");
+    }
+    for blank in ["wedge", "calligraphic_unjoined", "glyphic", "serif_mono", "monoline_script", "upright_script"] {
+        assert_eq!(fit(blank, blank), Fit::Unknown, "{blank} để trống");
+        assert_eq!(fit(blank, "transitional"), Fit::Unknown, "{blank}: cần cả hai bên có nhãn");
+    }
+}
+
 #[test]
 fn display_vs_neutral_wants_one_expressive_and_one_neutral() {
     let ctx = PairCtx::default();
@@ -666,4 +695,221 @@ fn family_count_follows_the_agreed_rules() {
     assert_eq!((lv(2.0, "brand"), lv(3.0, "brand"), lv(4.0, "brand")), (FamilyLevel::None, FamilyLevel::Light, FamilyLevel::Strong));
     assert_eq!((lv(3.0, "editorial"), lv(4.0, "editorial"), lv(5.0, "editorial")), (FamilyLevel::None, FamilyLevel::Light, FamilyLevel::Strong));
     assert_eq!(lv(2.5, "brand"), FamilyLevel::Light, "2,5 > 2 nhưng ≤ 3");
+}
+
+// ---- đợt 2: khung xương (skeleton) và điểm liên tục ----
+
+use fontatlas_core::pairing::{SKEL_AXES_LEN, pair_score, skeleton, traits_from_face};
+
+const DYNAMIC: [f32; 3] = [0.9, 0.05, 0.05];
+const RATIONAL: [f32; 3] = [0.05, 0.9, 0.05];
+
+fn real(name: &str) -> Traits {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
+    traits_from_face(&fontatlas_core::analyze_path(&p).unwrap().faces[0]).unwrap()
+}
+
+fn argmax(p: [f32; 3]) -> usize {
+    (0..3).max_by(|&a, &b| p[a].total_cmp(&p[b])).unwrap()
+}
+
+#[test]
+fn real_fonts_land_on_their_skeleton() {
+    assert_eq!(argmax(real("open_sans.ttf").skeleton.unwrap()), 0, "Open Sans: dynamic");
+    assert_eq!(argmax(real("roboto.ttf").skeleton.unwrap()), 1, "Roboto: rational");
+}
+
+#[test]
+fn skeleton_is_a_distribution_and_tolerates_missing_stress() {
+    // giá trị đúng tâm geometric (mean + std × centroid), thiếu StressDeg
+    let geo = [Some(73.69), Some(0.1857), None, Some(1.1098), Some(0.4898), Some(0.2903), Some(1.0241), Some(0.7035)];
+    let p = skeleton(&geo).unwrap();
+    assert!((p.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+    assert_eq!(argmax(p), 2, "{p:?}");
+    // thiếu 3 trong 8 trở lên: không đoán
+    let mut few: [Option<f32>; SKEL_AXES_LEN] = geo;
+    few[0] = None;
+    few[1] = None;
+    assert!(skeleton(&few).is_none());
+    // không số đo nào làm ra NaN
+    let mut nan = geo;
+    nan[0] = Some(f32::NAN);
+    assert!(skeleton(&nan).unwrap().iter().all(|v| v.is_finite()));
+}
+
+fn face(class: Class, skel: [f32; 3], contrast: f32) -> Traits {
+    Traits { class, skeleton: Some(skel), contrast: Some(contrast), x_height_cap: Some(0.72), width: Some(0.97), ..Traits::default() }
+}
+
+#[test]
+fn same_skeleton_with_another_shell_beats_same_shell_with_another_skeleton() {
+    let ctx = PairCtx::default();
+    let anchor = face(Class::Sans, DYNAMIC, 1.3);
+    let kin_serif = face(Class::Serif, DYNAMIC, 1.8);
+    let alien_sans = face(Class::Sans, RATIONAL, 1.3);
+    let (good, bad) = (pair_score(&anchor, &kin_serif, &ctx), pair_score(&anchor, &alien_sans, &ctx));
+    assert!(good > 0.6, "{good}");
+    assert_eq!(bad, 0.0, "cùng vỏ khác khung không có điểm");
+}
+
+#[test]
+fn the_score_is_continuous_in_x_height_and_stays_within_bounds() {
+    let ctx = PairCtx { same_foundry: true, ..Default::default() };
+    let anchor = face(Class::Sans, DYNAMIC, 1.3);
+    let mut prev = f32::MAX;
+    for d in [0.0, 0.02, 0.04, 0.06] {
+        let mut b = face(Class::Serif, DYNAMIC, 1.8);
+        b.x_height_cap = Some(0.72 + d);
+        let s = pair_score(&anchor, &b, &ctx);
+        assert!((0.0..=1.0).contains(&s) && s < prev, "{d}: {s}");
+        prev = s;
+    }
+}
+
+#[test]
+fn contrasting_shell_and_skeleton_scores_but_less_when_x_heights_diverge() {
+    let ctx = PairCtx::default();
+    let anchor = face(Class::Sans, DYNAMIC, 1.1);
+    let other = face(Class::Serif, RATIONAL, 3.0);
+    let mut tall = other.clone();
+    tall.x_height_cap = Some(0.90);
+    assert!(pair_score(&anchor, &other, &ctx) > pair_score(&anchor, &tall, &ctx));
+}
+
+#[test]
+fn superfamily_counts_and_a_near_duplicate_is_penalised() {
+    let anchor = face(Class::Sans, DYNAMIC, 1.1);
+    let sib = face(Class::Serif, DYNAMIC, 1.6);
+    let family = PairCtx { same_family_root: true, ..Default::default() };
+    assert!(pair_score(&anchor, &sib, &family) > 0.9);
+    let twin = PairCtx { embed_cos: Some(0.95), ..Default::default() };
+    let free = PairCtx::default();
+    assert!((pair_score(&anchor, &sib, &free) - pair_score(&anchor, &sib, &twin) - 0.3).abs() < 1e-5);
+}
+
+#[test]
+fn unknown_skeleton_never_panics_and_scores_nothing_across_families() {
+    let a = Traits { class: Class::Sans, ..Traits::default() };
+    let b = Traits { class: Class::Serif, ..Traits::default() };
+    assert_eq!(pair_score(&a, &b, &PairCtx::default()), 0.0);
+}
+
+/// Nunito / Nunito Sans, Roboto / Roboto Condensed: cùng gốc, cùng vỏ vẫn là cặp superfamily.
+#[test]
+fn same_root_siblings_score_even_with_the_same_shell() {
+    let family = PairCtx { same_family_root: true, ..Default::default() };
+    let a = face(Class::Sans, DYNAMIC, 1.1);
+    assert!(pair_score(&a, &a.clone(), &family) > 0.9);
+}
+
+/// Hậu tố chung (fixture "FAQA", hay Pro/Std/Text/Display/Variable) không làm hai họ khác nhau thành cùng gốc.
+#[test]
+fn shared_suffixes_never_make_unrelated_families_share_a_root() {
+    use fontatlas_core::pairing::family_root;
+    for (a, b) in [
+        ("Playfair Display FAQA", "Roboto FAQA"),
+        ("Playfair Display FAQA", "Dancing Script FAQA"),
+        ("Minion Pro", "Myriad Pro"),
+        ("Futura Std", "Gill Std"),
+        ("Crimson Text", "Playfair Display"),
+        ("Inter Variable", "Lora Variable"),
+        // tên chỉ gồm từ bị bỏ: không được cùng rơi về gốc rỗng
+        ("Display Pro", "Text Std"),
+    ] {
+        assert_ne!(family_root(a), family_root(b), "{a} / {b}");
+    }
+    assert_eq!(family_root("Source Sans Pro"), family_root("Source Serif Pro"));
+}
+
+#[test]
+fn superfamily_reason_codes_separate_serif_contrast_extended_family_and_same_family() {
+    let code = |a: Class, b: Class, same_family: bool| {
+        let ctx = PairCtx { same_family_root: true, same_family, ..Default::default() };
+        pair_style(&face(a, DYNAMIC, 1.1), &face(b, DYNAMIC, 1.1), &ctx, PairStyle::Superfamily).reasons[0].code
+    };
+    assert_eq!(code(Class::Sans, Class::Serif, false), "same_superfamily");
+    assert_eq!(code(Class::Sans, Class::Slab, false), "same_superfamily");
+    assert_eq!(code(Class::Sans, Class::Sans, false), "same_family_extended");
+    assert_eq!(code(Class::Serif, Class::Slab, false), "same_family_extended");
+    // không biết lớp thì không khẳng định superfamily
+    assert_eq!(code(Class::Uncertain, Class::Serif, false), "same_family_extended");
+    assert_eq!(code(Class::Sans, Class::Sans, true), "same_family");
+}
+
+// ---------------------------------------------------------------- 0.8.1: đủ kiểu ghép
+
+fn codes_of(r: &fontatlas_core::pairing::StyleFit) -> Vec<&'static str> {
+    r.reasons.iter().map(|x| x.code).collect()
+}
+
+fn weighted(w: u16, width: f32) -> Traits {
+    Traits { weight_class: Some(w), width: Some(width), slant_deg: Some(0.0), ..roboto_like() }
+}
+
+fn superfamily_ctx() -> PairCtx {
+    PairCtx { same_family_root: true, same_family: true, ..PairCtx::default() }
+}
+
+#[test]
+fn designer_gives_the_designer_reason_but_a_shared_foundry_alone_does_not() {
+    let (a, b) = (old_serif(), roboto_like());
+    let by = pair_style(&a, &b, &PairCtx { same_designer: true, ..PairCtx::default() }, PairStyle::Superfamily);
+    assert_eq!((by.fit, codes_of(&by)), (Fit::Ok, vec!["same_designer"]));
+    let foundry = pair_style(&a, &b, &PairCtx { same_foundry: true, ..PairCtx::default() }, PairStyle::Superfamily);
+    assert_eq!((foundry.fit, codes_of(&foundry)), (Fit::Weak, vec!["not_same_family"]));
+}
+
+#[test]
+fn weight_width_needs_the_same_family_system_and_a_clear_step() {
+    let run = |a: &Traits, b: &Traits, ctx: &PairCtx| {
+        let r = pair_style(a, b, ctx, PairStyle::WeightWidth);
+        (r.fit, codes_of(&r))
+    };
+    let ctx = superfamily_ctx();
+    let regular = weighted(400, 0.92);
+    assert_eq!(run(&regular, &weighted(700, 0.94), &ctx), (Fit::Good, vec!["weight_contrast"]));
+    assert_eq!(run(&regular, &weighted(600, 0.93), &ctx), (Fit::Ok, vec!["weight_contrast"]));
+    assert_eq!(run(&regular, &weighted(500, 0.92), &ctx), (Fit::Weak, vec!["weight_width_similar"]));
+    // cùng weight, khác bề ngang
+    assert_eq!(run(&regular, &weighted(400, 0.72), &ctx), (Fit::Good, vec!["width_contrast"]));
+    assert_eq!(run(&regular, &weighted(400, 0.81), &ctx), (Fit::Ok, vec!["width_contrast"]));
+    // khác hệ chữ: không phải ghép weight/width
+    assert_eq!(run(&regular, &weighted(700, 0.92), &PairCtx::default()), (Fit::Weak, vec!["not_same_family"]));
+    // cùng bộ nhưng khác vỏ (serif + sans) là superfamily, không phải weight/width
+    let serif = Traits { class: Class::Serif, ..weighted(700, 0.92) };
+    let sibling = PairCtx { same_family_root: true, ..PairCtx::default() };
+    assert_eq!(run(&regular, &serif, &sibling).0, Fit::Weak);
+    // đứng với nghiêng không tính
+    let italic = Traits { slant_deg: Some(11.0), ..weighted(700, 0.92) };
+    assert_eq!(run(&regular, &italic, &ctx).0, Fit::Weak);
+    // chưa biết weight → không đoán
+    assert_eq!(run(&regular, &Traits { weight_class: None, ..weighted(400, 0.92) }, &ctx).0, Fit::Unknown);
+}
+
+#[test]
+fn mono_companion_needs_exactly_one_mono_side() {
+    let mono = |x: f32, stem: f32| Traits { class: Class::Mono, subclass: None, x_height_em: Some(x), stem: Some(stem), ..roboto_like() };
+    let text = roboto_like(); // x 0.53, stem 0.16
+    let run = |a: &Traits, b: &Traits, ctx: &PairCtx| {
+        let r = pair_style(a, b, ctx, PairStyle::MonoCompanion);
+        (r.fit, codes_of(&r))
+    };
+    let none = PairCtx::default();
+    assert_eq!(run(&text, &mono(0.54, 0.17), &none), (Fit::Good, vec!["mono_companion_match"]));
+    assert_eq!(run(&mono(0.565, 0.19), &text, &none), (Fit::Ok, vec!["mono_companion_match"]));
+    assert_eq!(run(&text, &mono(0.44, 0.17), &none), (Fit::Weak, vec!["mono_companion_mismatch"]));
+    // cùng bộ (IBM Plex Mono + IBM Plex Sans): hợp sẵn dù số đo lệch nhẹ
+    let sibling = PairCtx { same_family_root: true, ..PairCtx::default() };
+    assert_eq!(run(&text, &mono(0.55, 0.19), &sibling), (Fit::Good, vec!["mono_companion_family"]));
+    assert_eq!(run(&text, &text, &none), (Fit::Weak, vec!["no_mono_side"]));
+    assert_eq!(run(&mono(0.53, 0.16), &mono(0.53, 0.16), &none), (Fit::Weak, vec!["both_mono"]));
+    let unknown = Traits { class: Class::Uncertain, candidate: None, ..roboto_like() };
+    assert_eq!(run(&unknown, &mono(0.53, 0.16), &none).0, Fit::Unknown);
+    assert_eq!(run(&text, &Traits { stem: None, ..mono(0.53, 0.16) }, &none).0, Fit::Unknown);
+}
+
+#[test]
+fn the_most_specific_style_comes_first() {
+    let ids: Vec<&str> = PairStyle::ALL.iter().map(|s| s.id()).collect();
+    assert_eq!(ids, ["weight_width", "mono_companion", "superfamily", "contrast", "display_vs_neutral", "same_structure", "same_era", "harmony"]);
 }

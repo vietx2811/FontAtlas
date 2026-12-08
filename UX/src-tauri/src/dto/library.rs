@@ -403,6 +403,15 @@ pub struct RawAxisRangeDto {
     pub range: [f32; 2],
 }
 
+/// Lọc theo đặc trưng giải phẫu đã ship (xem `anatomyFacets`): OR giữa `codes` (gồm `not_applicable`), AND giữa các phần tử.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AnatomyFilterDto {
+    pub trait_id: String,
+    pub codes: Vec<String>,
+}
+
 /// Mọi trường `FaceQuery` của store + lọc theo trục + `faceKeys` ("Gần đây", "Đang bật").
 #[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -464,6 +473,49 @@ pub struct FaceQueryDto {
     /// match → điểm cao nhất; không có giá trị → cuối). Trong nhóm: Weight tăng → thẳng trước nghiêng → tên.
     /// `familyGroups` với cùng truy vấn trả khoảng `[start, start+count)` của từng nhóm trong thứ tự này.
     pub group_by_family: bool,
+    pub anatomy: Vec<AnatomyFilterDto>,
+    /// `family`: bộ lọc `anatomy` khớp khi family có ≥ 1 kiểu khớp (lấy cả family); `anatomyFacets` đếm family thay vì kiểu.
+    pub anatomy_group: AnatomyGroupDto,
+    /// Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
+    pub ot_features: Vec<String>,
+    /// `all` (mặc định): có đủ mọi thẻ trong `otFeatures`; `any`: có ít nhất một.
+    pub ot_mode: LangModeDto,
+    /// `true` = font màu (COLR, SVG, sbix hoặc CBDT); `false` = không phải font màu; `null` = không lọc.
+    pub color: Option<bool>,
+    /// Định dạng file (OR): ttf | otf | ttc | otc | woff | woff2 (suy từ container + outline; `dfont` hiện không khớp gì).
+    pub formats: Vec<String>,
+    /// Số kiểu của family (khoảng đóng [min, max]; face còn hiện diện): `FaceQuery` lọc theo family của face. Bucket 1, 2–4, 5–8… do UI.
+    pub style_count: Option<[u32; 2]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FilterFacetValueDto {
+    pub value: String,
+    pub count: u32,
+}
+
+/// Đếm face cho bộ lọc nhóm kiểu (xem `filterFacets`): mỗi facet bỏ bộ lọc của chính nó.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FilterFacetsDto {
+    /// Thẻ OpenType phổ biến nhất (tối đa 60), nhiều → ít.
+    pub ot_features: Vec<FilterFacetValueDto>,
+    pub color_no: u32,
+    pub color_yes: u32,
+    pub formats: Vec<FilterFacetValueDto>,
+}
+
+/// Đơn vị khớp/đếm của đặc trưng giải phẫu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum AnatomyGroupDto {
+    #[default]
+    Face,
+    Family,
 }
 
 /// Bật/tắt khớp theo dải trục Variable. `wdth` (%) quy về class theo bảng OS/2.
@@ -670,7 +722,7 @@ impl Default for UiStateDto {
             open_sections: vec!["col".into(), "src".into(), "tag".into()],
             closed_sections: vec![],
             layout: "grid".into(),
-            sample_size: 34,
+            sample_size: 42,
             info_expanded: false,
         }
     }

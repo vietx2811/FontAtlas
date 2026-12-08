@@ -32,22 +32,20 @@ describe('FaceCell skin (prototype)', () => {
     expect(screen.getByRole('grid').getAttribute('aria-colcount')).toBe(String(cols));
   });
 
-  it('shows a full ring for complete Vietnamese and a partial ring with a warning flag (no number) when characters are missing, whatever the sample', async () => {
+  it('shows nothing for a font with complete Vietnamese and a red ! note (no ring) when characters are missing, whatever the sample', async () => {
     await mount(undefined, { sampleText: 'abc' });
     const [a, b] = cells();
-    const ok = within(a).getByTestId('vi-mark');
-    expect(ok.dataset.state).toBe('full'); expect(ok.textContent).toBe('VI');
-    expect(ok).not.toHaveAttribute('title'); // chú thích do Tooltip chung hiện, không còn title gốc
-    expect(await tipOf(ok)).toBe('Tiếng Việt · đủ ký tự');
-    const miss = within(b).getByTestId('vi-mark');
-    expect(miss.textContent).not.toMatch(/\d/);
-    expect(await tipOf(miss)).toBe('Tiếng Việt · thiếu 12/134 ký tự');
-    expect(miss.getAttribute('data-warn')).toBe('true');
+    expect(within(a).queryByTestId('lang-note')).toBeNull();
+    expect(within(a).queryByTestId('vi-mark')).toBeNull();
+    const miss = within(b).getByTestId('lang-note');
+    expect(miss.textContent).toBe('!');
+    expect(await tipOf(miss)).toBe('Thiếu 12 ký tự tiếng Việt');
   });
 
-  it('names the face tiny: family + subfamily', async () => {
+  it('names the face: family on the title line, subfamily on the style line', async () => {
     await mount();
-    expect(within(cells()[1]).getByTestId('face-name').textContent).toBe('Family 00001 Bold');
+    expect(within(cells()[1]).getByTestId('face-name').textContent).toBe('Family 00001');
+    expect(within(cells()[1]).getByTestId('face-style').textContent).toBe('Bold');
   });
 
   it('shows the activation dot only for active faces', async () => {

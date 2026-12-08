@@ -23,13 +23,19 @@ describe('Font còn trên đám mây ở Tất cả', () => {
     const sync = vi.spyOn(api, 'sourceSetAutoSync');
     render(<CloudBanner api={api} targets={[target]} count={18} />);
     expect(screen.getByTestId('cloud-banner').textContent).toContain('18');
+    expect(screen.queryByTestId('cloud-banner-copy')).toBeNull(); // hai lệnh nằm trong thẻ, chỉ hiện khi bấm chip
+    fireEvent.click(screen.getByTestId('cloud-banner'));
+    expect(screen.getByTestId('cloud-banner-dl')).toBeTruthy();
     fireEvent.click(screen.getByTestId('cloud-banner-copy'));
+    expect(screen.queryByTestId('cloud-popover')).toBeNull();
     expect(sync).toHaveBeenCalledWith(target.id, true);
     cleanup();
     useCloudDownloadStore.getState().set(target.id, { done: 2, total: 9, failed: 0, cancelling: false });
     render(<CloudBanner api={api} targets={[target]} count={18} />);
     expect(screen.getByTestId('cloud-banner-progress').textContent).toContain('2');
+    fireEvent.click(screen.getByTestId('cloud-banner'));
     expect(screen.queryByTestId('cloud-banner-dl')).toBeNull();
+    expect(screen.getByTestId('cloud-banner-cancel')).toBeTruthy();
     useCloudDownloadStore.getState().set(target.id, null);
   });
 });
@@ -49,6 +55,7 @@ describe('Tải cả nhiều nguồn', () => {
     const dl = vi.spyOn(api, 'sourceDownloadCloud').mockImplementation(() => new Promise(res => { finish = () => res(report(true)); }));
     const done = downloadAll(api, targets);
     render(<CloudBanner api={api} targets={targets} count={12} />);
+    fireEvent.click(screen.getByTestId('cloud-banner'));
     fireEvent.click(screen.getByTestId('cloud-banner-cancel'));
     finish(); await done;
     expect(dl).toHaveBeenCalledTimes(1);
@@ -58,11 +65,12 @@ describe('Tải cả nhiều nguồn', () => {
     const { api, targets } = await three();
     const dl = vi.spyOn(api, 'sourceDownloadCloud').mockResolvedValue(report(false));
     const view = render(<CloudBanner api={api} targets={targets} count={12} />);
+    fireEvent.click(screen.getByTestId('cloud-banner'));
     fireEvent.click(screen.getByTestId('cloud-banner-dl'));
     await vi.waitFor(() => expect(dl).toHaveBeenCalledTimes(3));
     expect(dl.mock.calls.map(c => c[0])).toEqual([11, 12, 13]);
     view.rerender(<CloudBanner api={api} targets={[]} count={0} />);
-    expect(screen.queryByTestId('cloud-banner')).toBeNull();
+    expect(screen.queryByTestId('cloud-banner')).toBeNull(); // 0 font trên cloud → không chip
   });
 
   it('nguồn tắt hoặc rút ổ không làm hiện trạng thái cloud', async () => {

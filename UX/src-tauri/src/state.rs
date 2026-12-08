@@ -50,9 +50,18 @@ impl AppDirs {
 /// Hậu tố thư mục dữ liệu/cache của bản debug khi không có `FONTATLAS_DATA_DIR`.
 pub const DEV_DIR_SUFFIX: &str = "-dev";
 
+/// Hậu tố identifier của bản debug/QA: WebKit (LocalStorage), Logs, Caches của macOS đi theo identifier nên không được trùng bản cài.
+pub const DEV_ID_SUFFIX: &str = ".dev";
+
+pub fn dev_identifier(identifier: &str) -> String {
+    if identifier.ends_with(DEV_ID_SUFFIX) { identifier.to_string() } else { format!("{identifier}{DEV_ID_SUFFIX}") }
+}
+
+/// `<id>-dev`, kể cả khi thư mục theo identifier dev (`<id>.dev`): GUI và `app --mcp` phải ra cùng một chỗ.
 fn dev_sibling(p: &Path) -> PathBuf {
-    let mut name = p.file_name().unwrap_or_default().to_os_string();
-    name.push(DEV_DIR_SUFFIX);
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let mut name = name.strip_suffix(DEV_ID_SUFFIX).unwrap_or(&name).to_string();
+    name.push_str(DEV_DIR_SUFFIX);
     p.with_file_name(name)
 }
 
@@ -137,6 +146,8 @@ pub struct AppState {
     pub cloud_watch: crate::services::cloud_watch::CloudWatch,
     pub app_sets: crate::services::app_sets::AppSets,
     pub ai: crate::services::ai_connect::AiConnect,
+    /// AI đang nối / đang gọi (từ `mcp.sock`).
+    pub ai_presence: crate::services::ai_presence::Presence,
     /// Online Sources (Google Fonts): danh mục trong bộ nhớ, các lần tải đang chạy.
     pub gf: crate::services::gf::GfState,
     /// Library M2: hàng đợi sao chép nền vào Thư viện.
@@ -151,6 +162,8 @@ pub struct AppState {
     pub model: ModelRuntime,
     pub embed: EmbedSupervisor,
     pub langs: crate::services::langs::LangSupervisor,
+    /// App có đang được dùng không (việc nền nặng chờ).
+    pub activity: crate::services::activity::Activity,
     pub preview: OnceLock<Arc<crate::services::preview::Service>>,
     /// Máy chủ broker localhost (None khi chưa mở hoặc đã tắt).
     pub broker: Mutex<Option<fontatlas_broker::Server>>,
@@ -193,6 +206,7 @@ impl AppState {
             cloud_watch: Default::default(),
             app_sets: Default::default(),
             ai: Default::default(),
+            ai_presence: Default::default(),
             gf: Default::default(),
             library_copy: Default::default(),
             backup_busy: Default::default(),
@@ -203,6 +217,7 @@ impl AppState {
             model: ModelRuntime::default(),
             embed: EmbedSupervisor::default(),
             langs: Default::default(),
+            activity: Default::default(),
             preview: OnceLock::new(),
             broker: Mutex::new(None),
             fontreq: Mutex::new(None),

@@ -4,7 +4,9 @@ import type { FamilyCardsApi } from '../../api/familyCards';
 import type { FontFaceLoader } from './fontFaceLoader';
 
 export type PreviewFont = { family: string; weight: number | null; italic: boolean; release?(): void };
-export type PreviewSource = (card: FamilyCardDto, styleIndex: number) => Promise<PreviewFont | null>;
+/** `idle`: nạp trước, đi làn thấp. `urgent`: style đang rê tới. */
+export type PreviewOpts = { idle?: boolean; urgent?: boolean };
+export type PreviewSource = (card: FamilyCardDto, styleIndex: number, o?: PreviewOpts) => Promise<PreviewFont | null>;
 
 /** Số font xem trước (file cache) giữ trong `document.fonts` khi không thẻ nào dùng. */
 export const PREVIEW_FILES_MAX = 48;
@@ -44,15 +46,16 @@ async function loadFile(file: string, url: string): Promise<{ family: string; re
 }
 
 export function createPreviewSource(api: Pick<FamilyCardsApi, 'previewFamilyStyle'>, loader: FontFaceLoader | null): PreviewSource {
-  return async (card, i) => {
+  return async (card, i, o) => {
     const st = card.styles[i];
     if (!st) return null;
     if (st.face) {
       if (!loader) return null;
-      const row = { ...st.face, fileSize: 0 };
-      const family = await loader.acquire(row);
+      const row = { ...st.face, fileSize: st.fileSize ?? 0 };
+      const lane = { soft: !!o?.idle, urgent: !!o?.urgent };
+      const family = await loader.acquire(row, lane);
       // face đã nạp mang đúng độ đậm/nghiêng của nó → không giả lập thêm.
-      return family ? { family, weight: null, italic: false, release: () => loader.release(row) } : null;
+      return family ? { family, weight: null, italic: false, release: () => loader.release(row, lane) } : null;
     }
     const r = await api.previewFamilyStyle(card.key, i);
     if (!r.file) return null;

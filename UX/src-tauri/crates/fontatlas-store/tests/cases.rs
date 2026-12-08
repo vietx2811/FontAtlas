@@ -99,7 +99,8 @@ fn faces_in_case_dedupe_limit_and_remove_cascades_slots() {
 
     // giới hạn
     let many: Vec<FaceKey> = (100..100 + MAX_CASE_FACES as u16 + 1).map(key).collect();
-    assert!(s.add_to_case(c, &many, "added").is_err());
+    let e = s.add_to_case(c, &many, "added").unwrap_err();
+    assert_eq!((e.code(), e.to_string()), ("pairing_face_limit", format!("Pairing tối đa {MAX_CASE_FACES} font")));
     assert_eq!(s.case_faces(c).unwrap().len(), 2, "lỗi quá giới hạn không thêm gì");
 }
 
@@ -174,7 +175,7 @@ fn create_combos_is_atomic_and_limits_apply() {
     assert_eq!(s.case_faces(c).unwrap().len(), 2);
 
     let many: Vec<NewCombo> = (0..MAX_COMBOS).map(|_| good.clone()).collect();
-    assert!(s.create_combos(c, &many).is_err());
+    assert_eq!(s.create_combos(c, &many).unwrap_err().code(), "pairing_combo_limit");
     assert_eq!(s.combos(c).unwrap().len(), 2, "vượt giới hạn: không tạo gì");
 }
 
@@ -223,7 +224,7 @@ fn peek_open_is_atomic_idempotent_and_never_overwrites_silently() {
     let fill: Vec<FaceKey> = (1000..1000 + MAX_CASE_FACES as u16).map(key).collect();
     s.add_to_case(big, &fill, "added").unwrap();
     let before = (s.case_faces(big).unwrap().len(), s.combos(big).unwrap().len());
-    assert!(s.peek_open(Some(big), r#"{"vi":false}"#, &key(9999), None, "body", false).is_err());
+    assert_eq!(s.peek_open(Some(big), r#"{"vi":false}"#, &key(9999), None, "body", false).unwrap_err().code(), "pairing_face_limit");
     assert_eq!((s.case_faces(big).unwrap().len(), s.combos(big).unwrap().len()), before, "hoàn tác hết, kể cả Combo chính vừa tạo");
     assert_eq!(s.case(big).unwrap().settings, r#"{"vi":true}"#);
 
@@ -252,7 +253,7 @@ fn add_to_latest_case_is_atomic_and_reuses_the_open_case() {
     // quá giới hạn: không tạo Case mới nào ở thư viện trống
     let (_d2, mut s2) = open();
     let many: Vec<FaceKey> = (0..MAX_CASE_FACES as u16 + 1).map(key).collect();
-    assert!(s2.add_to_latest_case(&many, "added").is_err());
+    assert_eq!(s2.add_to_latest_case(&many, "added").unwrap_err().code(), "pairing_face_limit");
     assert_eq!(count(&s2, "SELECT count(*) FROM u.cases"), 0, "Case vừa tạo bị hoàn tác cùng lỗi");
 }
 
@@ -290,4 +291,34 @@ fn create_combos_rejects_duplicate_roles() {
     let dup = NewCombo { name: None, template: None, slots: vec![("body".into(), key(1)), ("body".into(), key(2))] };
     assert!(s.create_combos(c, &[dup]).is_err());
     assert!(s.combos(c).unwrap().is_empty());
+}
+
+#[test]
+fn auto_created_pairings_are_named_pairing_1_and_user_names_stay() {
+    let (_d, mut s) = open();
+    let kept = s.create_case("Case 7", None, None).unwrap();
+    assert_eq!(s.case(kept).unwrap().name, "Case 7");
+    let (_d2, mut s2) = open();
+    let id = s2.add_to_latest_case(&[key(1)], "pinned").unwrap().0;
+    assert_eq!(s2.case(id).unwrap().name, "Pairing 1");
+    let (_d3, mut s3) = open();
+    let id = s3.peek_open(None, "{}", &key(1), None, "display", false).unwrap().case_id;
+    assert_eq!(s3.case(id).unwrap().name, "Pairing 1");
+}
+
+#[test]
+fn pairing_limits_have_their_own_codes_on_every_path() {
+    let (_d, mut s) = open();
+    let c = s.create_case("C", None, None).unwrap();
+    let combo = s.create_combo(c, None, None).unwrap();
+    for _ in 1..MAX_COMBOS {
+        s.create_combo(c, None, None).unwrap();
+    }
+    let e = s.create_combo(c, None, None).unwrap_err();
+    assert_eq!((e.code(), e.to_string()), ("pairing_combo_limit", format!("Pairing tối đa {MAX_COMBOS} Combo")));
+    // Pairing đầy font: đặt font mới vào vai của Combo cũng báo đúng mã, không phải invalid_arg.
+    let fill: Vec<FaceKey> = (2000..2000 + MAX_CASE_FACES as u16).map(key).collect();
+    s.add_to_case(c, &fill, "added").unwrap();
+    let e = s.set_combo_slot(combo, "body", Some(&key(9999)), None, None).unwrap_err();
+    assert_eq!(e.code(), "pairing_face_limit");
 }

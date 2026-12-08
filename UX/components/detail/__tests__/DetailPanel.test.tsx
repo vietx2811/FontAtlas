@@ -184,7 +184,7 @@ describe('DetailPanel', () => {
       expect(screen.getByRole('switch', { name: 'Active' }).getAttribute('aria-checked')).toBe('false');
     });
 
-    it('turning off a font held by a project asks first, then forces', async () => {
+    it('turning off a font held by a Font List asks first, then forces', async () => {
       const api = createMockApi();
       const r = await select(api, 'Inter', 'Regular');
       const col = await api.createCollection('Menu', null);

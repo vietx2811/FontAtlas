@@ -1,28 +1,42 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PairingTitle } from './PairingTitle';
+import { applyAutoName, suggestedName } from './pairingName';
+import { newPairing } from './openPairing';
 import { Modal } from '../Modal';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import type { Api, FaceKeyDto, PairCandidateDto } from '../../api';
-import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto } from '../../bindings';
-import { t, tn } from '../../i18n';
+import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto, StyleUnavailableDto } from '../../bindings';
+import { t, tn, formatNumber } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
-import { defaultSample, useUiStore, type DeskState } from '../../store/ui';
+import { COMPARE_MAX, COMPARE_MIN, defaultSample, useUiStore, type DeskState } from '../../store/ui';
+import { Icon } from '../sidebar/icons';
+import { setWindowTitle } from '../../theme';
 import { useFontFamily } from '../detail/useFontFamily';
 import { FaceTitle } from '../ui/FaceTitle';
+import { SUGGEST_LIMIT, TECHNIQUES, groupByTechnique, techniqueOfItem, type Technique } from './techniques';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
 import { ROLE_ORDER, anchorRoles, isHeadingLike, presetKey, roleLabel } from './deskRoles';
-import { RoleList } from './RoleList';
 import { useAppPickerStore } from '../../store/appPicker';
 import { useDeskDrop } from './useDeskDrop';
 import { beginFaceDrag } from '../../store/faceDrag';
 import type { FaceRow } from '../../features/library-grid/types';
-import { PickerBar } from './PickerBar';
-import { ComboNameSuggest } from './ComboSuggest';
-import { SOURCES, guessProfile, keepClasses, loadSource, type PickItem, type PickSource, type Profile } from './pickerSources';
+import { PairingTips } from './PairingTips';
+import { Menu, type MenuAnchor } from '../ui/Menu';
+import { usePairingTips } from '../../store/pairingTips';
+import { PickerBar, SourceTabs } from './PickerBar';
+import { MethodPicker } from './MethodPicker';
+import { TrayFilter } from './TrayFilter';
+import { FontCard } from './FontCard';
+import type { ComboSuggestionDto } from '../../bindings';
+import { VerticalTabs, type TrayTab } from './VerticalTabs';
+import { DraftBar, useSmartDraft } from './smartDraft';
+import { SOURCES, guessProfile, keepClasses, groupFamilies, loadSource, notFamily, tooThin, type PickItem, type PickSource, type Profile } from './pickerSources';
 import { ComboCompare } from './ComboCompare';
 import { ComboStepper } from './ComboStepper';
 import { FontCompare } from './FontCompare';
-import { DetailStrip } from './DetailStrip';
+import { SpecDock } from './SpecDock';
+import { applyTemplate, type TemplateId } from './roleTemplates';
 import { RolePreview } from './RolePreview';
 import './desk.css';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
@@ -43,14 +57,12 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const closeDesk = useUiStore(s => s.closeDesk);
   const openDesk = useUiStore(s => s.openDesk);
   const openCompare = useUiStore(s => s.openCompare);
-  const [stripCollapsed, setStripCollapsed] = useState(false);
   const [mode, setMode] = useState<'pairing' | 'fonts' | 'combos'>('pairing');
   // Đối tượng đang gợi ý: một vai (cột giữa = ứng viên cho vai) hoặc cả Combo (cột giữa = thẻ gợi ý combo).
-  const [scope, setScope] = useState<'role' | 'combo'>('role');
-  const [host, setHost] = useState<HTMLElement | null>(null);
   // Vai ghim "Giữ font này khi gợi ý combo" theo từng Combo (trong phiên Desk). Mặc định không vai nào.
   const [pins, setPins] = useState<Record<number, string[]>>({});
   const [cmpRev, setCmpRev] = useState(0);
+  const [edits, setEdits] = useState<Record<string, string>>({}); // chữ mẫu sửa tại chỗ, theo vai, trong phiên
   const sample = useUiStore(s => s.sample);
   const [data, setData] = useState<CaseDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,72 +71,97 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
   const [idx, setIdx] = useState<number>(-1);
-  // G5: nguồn theo vai (nhớ trong phiên Desk), lọc class và "Đủ tiếng Việt" giữ khi đổi nguồn.
+  // G5: nguồn theo vai (nhớ trong phiên Desk), lọc class và "Cần tiếng Việt" giữ khi đổi nguồn.
   const srcByRole = useRef(new Map<string, PickSource>());
-  const [source, setSourceState] = useState<PickSource>(() => (desk.trial ? 'pair' : 'role'));
+  const [source, setSourceState] = useState<PickSource>('role');
   const setSource = useCallback((s: PickSource, r?: string) => { srcByRole.current.set(r ?? desk.role, s); setSourceState(s); }, [desk.role]);
   const [pairStyle, setPairStyle] = useState('');
+  /** "Thử trong Pairing" từ màn so font: hiện lên trang, chưa lưu gì. */
+  const [tried, setTried] = useState<{ comboId: number; role: ComboRoleDto; face: FaceKeyDto; row: FaceRowDto } | null>(null);
+  const [unavailable, setUnavailable] = useState<StyleUnavailableDto[]>([]);
   const [classes, setClasses] = useState<string[]>([]);
   const [viOnly, setViOnly] = useState(false);
   const viInit = useRef(false);
   const [passSet, setPassSet] = useState<Set<string> | null>(null);
   const [profiles, setProfiles] = useState<Record<string, Profile | null>>({});
   const root = useRef<HTMLDivElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
   const activation = useActivationFlow(api);
+  const [dockOpen, setDockOpen] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
   const [activating, setActivating] = useState(false);
   /** Sau «Tắt cả Case»: số font vẫn bật vì lý do khác (0 = không báo). */
   const [keptOther, setKeptOther] = useState(0);
   const role = desk.role;
 
+  const libraryRev = useUiStore(s => s.libraryRev);
   useEffect(() => {
     let alive = true; setError(null);
     api.getCase(desk.caseId).then(c => { if (alive) setData(c); }, e => { if (alive) setError(e?.message ?? String(e)); });
     return () => { alive = false; };
   }, [api, desk.caseId]);
 
+  // Đổi tên ở thanh bên → tên trên thanh trên theo kịp (chỉ lấy tên, không đè trạng thái đang sửa).
+  useEffect(() => {
+    let alive = true;
+    api.getCase(desk.caseId).then(c => { if (alive) setData(d => (d && d.id === c.id && d.name !== c.name ? { ...d, name: c.name } : d)); }, () => undefined);
+    return () => { alive = false; };
+  }, [api, desk.caseId, libraryRev]);
+  // Pairing mới còn mang tên tự đặt: đủ hai font chính thì đổi tên theo font.
+  const autoSig = data ? suggestedName(data) : null;
+  useEffect(() => {
+    if (!data || !autoSig) return;
+    const id = data.id;
+    applyAutoName(api, id).then(name => {
+      if (!name) return;
+      setData(d => (d && d.id === id ? { ...d, name } : d));
+      useUiStore.getState().bumpLibrary(false);
+    }, () => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, data?.id, autoSig]);
+
   const combo: ComboDto | undefined = useMemo(() => data?.combos.find(c => c.id === desk.comboId) ?? data?.combos[0], [data, desk.comboId]);
   const slotOf = useCallback((r: ComboRoleDto) => combo?.slots.find(s => s.role === r), [combo]);
-  const anchor = useMemo(() => { for (const r of anchorRoles(role)) { const s = slotOf(r); if (s && !s.missing) return s; } return undefined; }, [role, slotOf]);
+  // refreshCase/goCombo khai báo phía dưới: bọc lại để chỉ đọc lúc gọi.
+  const draftCtl = useSmartDraft({ api, data, combo, pinned: (combo && pins[combo.id]) || [], refresh: () => refreshCase(), go: id => goCombo(id) });
+  // Khay gợi ý theo đúng thứ đang hiện trên trang: đang xem nháp thì font của nháp đứng thay font đã lưu.
+  const draftSlots = draftCtl.current?.slots;
+  const shownOf = useCallback((r: ComboRoleDto): { role: ComboRoleDto; key: FaceKeyDto; row: FaceRowDto; missing: boolean } | undefined => {
+    const d = draftSlots?.find(x => (presetKey(x.role.name) ?? x.role.name).toLowerCase() === (presetKey(r) ?? r).toLowerCase());
+    return d ? { role: r, key: d.face, row: d.row, missing: false } : slotOf(r);
+  }, [draftSlots, slotOf]);
+  const anchor = useMemo(() => { for (const r of anchorRoles(role)) { const s = shownOf(r); if (s && !s.missing) return s; } return undefined; }, [role, shownOf]);
 
-  const anchorKey = keyStr(anchor?.key); const trialKey = keyStr(desk.trial);
+  const anchorKey = keyStr(anchor?.key);
   const selRef = useRef<{ role: ComboRoleDto; key: string } | null>(null);
   const mode0 = data?.settings.mode ?? 'safe'; const vi0 = data?.settings.vi ?? true; const ready = !!data && !!combo;
-  // Đổi vai: nguồn đã nhớ của vai đó, nếu chưa có thì Role fit (Lead chốt), có peek thì Ghép.
+  // Đổi vai: nguồn đã nhớ của vai đó, nếu chưa có thì Role fit (Lead chốt).
   const candRole = useRef(role);
   useEffect(() => {
     if (candRole.current === role) return;
     candRole.current = role; setAll([]); setIdx(-1); // đổi vai: bỏ ứng viên của vai cũ tới khi vai mới về
-    setSourceState(srcByRole.current.get(role) ?? (desk.trial ? 'pair' : 'role'));
+    setSourceState(srcByRole.current.get(role) ?? 'role');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
   useEffect(() => { if (data && !viInit.current) { viInit.current = true; setViOnly(!!data.settings.vi); } }, [data]);
-  // projectVi gửi backend = công tắc "Đủ tiếng Việt" đang hiện (không phải cài đặt Case lúc mở). Trước lần khởi tạo đầu thì dùng cài đặt Case để khỏi tải hai lần.
+  // projectVi gửi backend = công tắc "Cần tiếng Việt" đang hiện (không phải cài đặt Case lúc mở). Trước lần khởi tạo đầu thì dùng cài đặt Case để khỏi tải hai lần.
   const viEff = viInit.current ? viOnly : vi0;
   const profile: Profile | null = profiles[role] ?? null;
   const profileGuess = guessProfile(role);
   // Hồ sơ vai: vai preset tự biết; vai tuỳ ý dùng hồ sơ người dùng chọn (chưa chọn → backend trả fit unknown + role_unknown).
-  const currentKey = keyStr(slotOf(role)?.key);
+  const currentKey = keyStr(shownOf(role)?.key);
   const userPicked = useRef(false);
   useEffect(() => {
     if (!ready || !data) return;
     let alive = true; setCandError(null); setLoading(true);
-    const slotCur = slotOf(role);
-    const run = async (src: PickSource): Promise<Trial[]> => {
-      const list = await loadSource(api, src, { role, profile, anchor: anchor?.key ?? null, anchorRole: anchor?.role ?? null, style: pairStyle, current: slotCur && !slotCur.missing ? slotCur.key : null, caseId: desk.caseId, projectVi: viEff, mode: mode0 });
-      if (src !== 'pair' || !(desk.trial && desk.role === role)) return list;
-      const r = await api.queryFaces({ faceKeys: [desk.trial], limit: 1 }).catch(() => null);
-      const p: Trial | null = r?.items[0] ? { face: desk.trial, row: r.items[0], summary: '', fromPeek: true } : null;
-      return p ? [p, ...list.filter(x => !same(x.face, p.face))] : list;
-    };
+    const slotCur = shownOf(role);
+    const run = (src: PickSource): Promise<Trial[]> => loadSource(api, src, { role, profile, anchor: anchor?.key ?? null, anchorRole: anchor?.role ?? null, style: pairStyle, onUnavailable: list => { if (alive) setUnavailable(list); }, current: slotCur && !slotCur.missing ? slotCur.key : null, caseId: desk.caseId, projectVi: viEff, mode: mode0 });
     run(source).then(async merged => {
       if (!alive) return;
       const keep = await keepClasses(api, merged, classes).catch(() => null);
       if (!alive) return;
       const prev = selRef.current && selRef.current.role === role ? merged.findIndex(x => keyStr(x.face) === selRef.current!.key) : -1;
       setAll(merged); setPassSet(classes.length ? keep : null); setLoading(false);
-      setIdx(prev >= 0 ? prev : merged.length ? 0 : -1);
+      setIdx(prev);
     }, e => {
       if (!alive) return;
       setLoading(false);
@@ -134,40 +171,93 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, ready, mode0, viEff, anchorKey, role, trialKey, source, profile, classes, retry, currentKey, pairStyle]);
+  }, [api, ready, mode0, viEff, anchorKey, role, source, profile, classes, retry, currentKey, pairStyle]);
 
-  const cands = useMemo(() => all.filter(c => c.fromPeek || ((!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face))))), [all, viOnly, passSet]);
-  const hiddenN = all.length - cands.length;
-  // Danh sách đổi do lọc: giữ font đang chọn theo khoá nếu còn, không thì về đầu.
+  // Khay Smart: ít gợi ý, gom theo kỹ thuật, lọc theo kỹ thuật. Ghim và Gần đây giữ nguyên danh sách đầy đủ.
+  const smart = source !== 'pin' && source !== 'recent';
+  const [technique, setTechnique] = useState<Technique | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => { setTechnique(null); setShowAll(false); }, [role, source]);
+  const passed = useMemo(() => all.filter(c => (!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face)))), [all, viOnly, passSet]);
+  const techniques = useMemo(() => (smart ? TECHNIQUES.filter((tq): tq is Exclude<Technique, 'other'> => tq !== 'other' && passed.some(c => techniqueOfItem(c) === tq)) : []), [smart, passed]);
+  const matching = useMemo(() => (technique ? passed.filter(c => techniqueOfItem(c) === technique) : passed), [passed, technique]);
+  // Đang xem nháp: trang đã hiện font của vai này, không gợi ý lại chính họ đó. Ngoài nháp thì giữ (thẻ "Đang dùng", đặt xong không nhảy sang font khác).
+  const drafted = draftSlots ? shownOf(role) : undefined;
+  // Ghép theo độ đậm / bề ngang: nhiều face của một họ (kể cả họ neo) là chính kết quả, không gom lại.
+  const families = useMemo(() => (smart && pairStyle !== 'weight_width' ? notFamily(notFamily(groupFamilies(matching, !isHeadingLike(role)), anchor?.row.family), drafted?.row.family) : smart && !isHeadingLike(role) && matching.some(i => !tooThin(i.row)) ? matching.filter(i => !tooThin(i.row)) : matching), [smart, pairStyle, matching, role, anchor, drafted?.row.family]);
+  const cands = useMemo(() => (smart ? groupByTechnique(families, showAll ? families.length : SUGGEST_LIMIT) : families), [smart, families, showAll]);
+  const hiddenN = all.length - passed.length;
+  // Danh sách đổi do lọc: thẻ đang trỏ bằng bàn phím giữ theo khoá nếu còn.
   useEffect(() => {
-    setIdx(i => { const k = selRef.current && selRef.current.role === role ? cands.findIndex(x => keyStr(x.face) === selRef.current!.key) : -1; return k >= 0 ? k : cands.length ? Math.min(Math.max(i, 0), cands.length - 1) : -1; });
+    setIdx(i => { const k = selRef.current && selRef.current.role === role ? cands.findIndex(x => keyStr(x.face) === selRef.current!.key) : -1; return k >= 0 ? k : Math.min(i, cands.length - 1); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cands]);
 
   const current = slotOf(role);
+  // Đổi Combo hoặc vai thì hết thử; font thử chỉ thay vào bản sao dùng để vẽ trang.
+  const trying = tried && combo && tried.comboId === combo.id && tried.role === role ? tried : null;
+  useEffect(() => { if (tried && !trying && combo) setTried(null); }, [tried, trying, combo]);
+  const previewCombo = trying && combo
+    ? { ...combo, slots: [...combo.slots.filter(x => x.role !== trying.role), { role: trying.role, key: trying.face, row: trying.row, missing: false, note: null, style: combo.slots.find(x => x.role === trying.role)?.style ?? null }] }
+    : combo;
   const pinnedKeys = useMemo(() => new Set((data?.faces ?? []).map(f => keyStr(f.key))), [data]);
-  const chooseSource = (src: PickSource) => { userPicked.current = true; setSource(src); };
+  const chooseSource = (src: PickSource) => { userPicked.current = true; if (src !== 'pin') lastSmart.current = src; setSource(src); };
+  // Khay: tab dọc Added (= nguồn Đã ghim) / Smart (nguồn gợi ý gần nhất, mặc định Hợp vai hoặc Ghép).
+  const lastSmart = useRef<PickSource>('role');
+  useEffect(() => { if (source !== 'pin') lastSmart.current = source; }, [source]);
+  const trayTab: TrayTab = source === 'pin' ? 'added' : 'smart';
+  const onTray = (tb: TrayTab) => { if (tb === 'added') chooseSource('pin'); else chooseSource(disabledSources[lastSmart.current] ? (anchor ? 'pair' : 'role') : lastSmart.current); };
   const disabledSources: Partial<Record<PickSource, string>> = {
     ...(!anchor ? { pair: t('pick.needAnchor', { role: roleName(anchorRoles(role)[0]) }) } : {}),
     ...(!current || current.missing ? { sim: t('pick.needAnchor', { role: roleName(role) }) } : {}),
   };
-  const trial = idx >= 0 ? cands[idx] : undefined;
-  useEffect(() => { selRef.current = trial ? { role, key: keyStr(trial.face) } : null; }, [trial, role]);
-  const inUseSame = same(current?.key, trial?.face);
-  const placeFace = useCallback(async (face: FaceKeyDto, row: FaceRowDto): Promise<boolean> => {
-    if (!combo) return false;
+  /** Thẻ đang trỏ bằng bàn phím (↑↓): chỉ để Enter đặt / P ghim, không đổi trang xem trước. */
+  const picked = idx >= 0 ? cands[idx] : undefined;
+  useEffect(() => { selRef.current = picked ? { role, key: keyStr(picked.face) } : null; }, [picked, role]);
+  const inUseSame = same(current?.key, picked?.face);
+  /** Trả vai về như trước; font chỉ vào Pairing vì lần đặt này thì gỡ ra luôn. */
+  const undoPlace = useCallback(async (before: CaseDto, comboId: number, r: ComboRoleDto, face: FaceKeyDto) => {
+    const prev = before.combos.find(c => c.id === comboId)?.slots.find(x => x.role === r);
     try {
-      const next = await api.setComboSlot(combo.id, role, face);
-      setData(d => (d ? { ...d, combos: d.combos.map(c => (c.id === next.id ? next : c)) } : d)); setCmpRev(n => n + 1);
-      useNoticeStore.getState().push({ kind: 'info', text: t('desk.placed', { font: nameOf(row), role: roleName(role) }) });
+      await api.setComboSlot(comboId, r, prev?.key ?? null, prev?.note ?? undefined, prev?.style);
+      if (!before.faces.some(f => same(f.key, face))) {
+        const now = await api.getCase(before.id);
+        if (!now.combos.some(c => c.slots.some(x => same(x.key, face)))) await api.removeFromCase(before.id, [face]);
+      }
+      const fresh = await api.getCase(before.id);
+      setData(d => (d && d.id === fresh.id ? fresh : d)); setCmpRev(n => n + 1);
+    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('desk.opFail', { msg: e instanceof Error ? e.message : String(e) }) }); }
+  }, [api]);
+  const placing = useRef(false);
+  const placeIn = useCallback(async (r: ComboRoleDto, face: FaceKeyDto, label: string): Promise<boolean> => {
+    if (!combo || placing.current) return false;
+    placing.current = true;
+    try {
+      const before = await api.getCase(desk.caseId);
+      if (same(before.combos.find(c => c.id === combo.id)?.slots.find(x => x.role === r)?.key, face)) return true;
+      await api.setComboSlot(combo.id, r, face);
+      const fresh = await api.getCase(desk.caseId);
+      setData(fresh); setCmpRev(n => n + 1);
+      useNoticeStore.getState().push({ kind: 'info', key: 'desk-place', ttlMs: 8000, text: t('desk.placed', { font: label, role: roleName(r) }), action: { label: t('role.undo'), run: () => void undoPlace(before, combo.id, r, face) } });
       return true;
     } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('desk.opFail', { msg: e instanceof Error ? e.message : String(e) }) }); return false; }
-  }, [api, combo, role]);
-  const place = useCallback(async () => { if (trial) await placeFace(trial.face, trial.row); }, [placeFace, trial]);
+    finally { placing.current = false; }
+  }, [api, combo, desk.caseId, undoPlace]);
+  const placeFace = useCallback((face: FaceKeyDto, row: FaceRowDto) => placeIn(role, face, nameOf(row)), [placeIn, role]);
+  /** Cỡ chữ của một vai lưu cùng slot, nên mở lại Combo vẫn giữ. */
+  const setSize = async (r: ComboRoleDto, size: number) => {
+    const slot = combo?.slots.find(x => x.role === r);
+    if (!combo || !slot) return;
+    try {
+      const next = await api.setComboSlot(combo.id, r, slot.key, undefined, { ...(slot.style as object | null), size });
+      setData(d => (d ? { ...d, combos: d.combos.map(c => (c.id === next.id ? next : c)) } : d)); setCmpRev(n => n + 1);
+    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('desk.opFail', { msg: e instanceof Error ? e.message : String(e) }) }); }
+  };
+  const place = useCallback(async () => { if (picked) await placeFace(picked.face, picked.row); }, [placeFace, picked]);
   useDeskDrop(api, combo ?? null, next => { setData(d => (d ? { ...d, combos: d.combos.map(c => (c.id === next.id ? next : c)) } : d)); setCmpRev(n => n + 1); });
 
   const fail = (e: unknown) => useNoticeStore.getState().push({ kind: 'error', text: t('desk.opFail', { msg: e instanceof Error ? e.message : String(e) }) });
-  const goCombo = useCallback((id: number) => { openDesk({ caseId: desk.caseId, comboId: id, role, trial: null }); }, [openDesk, desk.caseId, role]);
+  const goCombo = useCallback((id: number) => { openDesk({ caseId: desk.caseId, comboId: id, role }); }, [openDesk, desk.caseId, role]);
   const [confirmDel, setConfirmDel] = useState(false);
   // Mọi thao tác Combo (tạo/nhân bản/đổi tên/đặt chính/xoá) đọc lại Case và làm mới bảng So sánh Combo.
   const refreshCase = async () => { const c = await api.getCase(desk.caseId); setData(c); setCmpRev(n => n + 1); return c; };
@@ -181,12 +271,24 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       useNoticeStore.getState().push({ kind: 'info', text: t(pinned ? 'pick.unpin.done' : 'pick.pin.done', { font: nameOf(c.row) }) });
     } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('pick.fail.pin', { msg: e instanceof Error ? e.message : String(e) }) }); }
   };
+  /** "Lưu thành Font List": một danh sách mới gồm các font của Combo (Font List không liên kết ngược với Pairing). */
+  const saveAsList = async (c: ComboDto) => {
+    const seen = new Map(c.slots.filter(x => !x.missing).map(x => [`${x.key.hashHex}:${x.key.faceIndex}`, x.key]));
+    const name = `${data?.name ?? ''} · ${c.name ?? `${t('combo.label')} ${c.idx}`}`.slice(0, 80);
+    try {
+      const list = await api.createCollection(name, null);
+      await api.addToCollection(list.id, [...seen.values()]);
+      useUiStore.getState().bumpLibrary(false);
+      useNoticeStore.getState().push({ kind: 'info', text: t('cc.savedList', { name }) });
+    } catch (e) { fail(e); }
+  };
   const comboOps = {
     go: goCombo,
     create: () => { void api.createCombo(desk.caseId).then(async c => { await refreshCase(); goCombo(c.id); }).catch(fail); },
     duplicate: () => { if (combo) void api.createCombo(desk.caseId, undefined, combo.id).then(async c => { await refreshCase(); goCombo(c.id); }).catch(fail); },
     rename: (name: string) => { if (combo) void api.updateCombo(combo.id, { name }).then(async () => { await refreshCase(); }).catch(fail); },
     makeMain: () => { if (combo) comboOps.makeMainOf(combo.id); },
+    template: (id: TemplateId) => { if (combo) void applyTemplate(api, combo, id).then(async next => { await refreshCase(); if (!next.roles.includes(role)) openDesk({ caseId: desk.caseId, comboId: next.id, role: next.roles[0] }); }).catch(fail); },
     makeMainOf: (id: number) => { void api.updateCombo(id, { isMain: true }).then(async () => { await refreshCase(); }).catch(fail); },
     remove: () => setConfirmDel(true),
     removeNow: async () => {
@@ -201,7 +303,11 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     },
   };
   const step = (d: -1 | 1) => { if (!data || !combo) return; const i = data.combos.findIndex(c => c.id === combo.id); const n = data.combos[i + d]; if (n) goCombo(n.id); };
-  const selectRole = (r: ComboRoleDto) => { setScope('role'); if (combo && r !== role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: r, trial: null }); };
+  const useStarter = async (s: ComboSuggestionDto) => {
+    if (!combo) return;
+    try { for (const sl of s.slots) await api.setComboSlot(combo.id, sl.role.name, sl.face); await refreshCase(); } catch (e) { fail(e); }
+  };
+  const selectRole = (r: ComboRoleDto) => { if (combo && r !== role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: r }); };
 
   useEffect(() => { root.current?.focus(); }, []);
   // Nút vừa bị vô hiệu (‹ ở Combo 1, Xoá…) làm focus rơi về body: đưa về Desk để phím tắt còn sống.
@@ -211,29 +317,33 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     if (!a || a === document.body || !root.current?.contains(a) || (a as HTMLButtonElement).disabled) root.current?.focus();
   }, [desk.comboId, mode, confirmDel]);
   const leave = useCallback(() => { closeDesk(); requestAnimationFrame(() => (document.querySelector('[data-testid=open-desk]') as HTMLElement | null)?.focus()); }, [closeDesk]);
-  const cmpFaces = trial ? (current && !current.missing && !inUseSame ? [current.key, trial.face] : [trial.face]) : [];
+  const cmpFaces = picked ? (current && !current.missing && !inUseSame ? [current.key, picked.face] : [picked.face]) : [];
   const compareReason = cmpFaces.length < 2 ? t('desk.compareNeed') : null;
+  // So sánh font (khay): font đã tick; chưa tick = toàn bộ danh sách đang hiện. Tick giữ khi đổi tab; tick/bỏ tick không đổi "đang thử".
+  const [ticked, setTicked] = useState<Map<string, FaceKeyDto>>(() => new Map());
+  const tickFace = (f: FaceKeyDto) => setTicked(m => { const n = new Map(m); const k = keyStr(f); if (n.has(k)) n.delete(k); else n.set(k, f); return n; });
+  const trayFaces: FaceKeyDto[] = ticked.size ? [...ticked.values()] : cands.map(c => c.face);
+  const toTrayCompare = () => { if (trayFaces.length >= COMPARE_MIN) openCompare(trayFaces); };
   const toCompare = () => { if (!compareReason) openCompare(cmpFaces); };
   const onKey = (e: React.KeyboardEvent) => {
-    const picking = mode === 'pairing' && scope === 'role'; // khi chọn Combo, phím của danh sách ứng viên (1–5, V, P, ↑↓…) không chạy ngầm
+    const picking = mode === 'pairing' && !draftCtl.draft; // khi chọn Combo, phím của danh sách ứng viên (1–5, V, P, ↑↓…) không chạy ngầm
     if (confirmDel) return; // hộp xác nhận mở: không phím tắt nào của Desk chạy
     const tgt = e.target as HTMLElement;
     // Sự kiện nổi bọt từ portal (menu, hộp đổi tên) hoặc từ ô nhập không thuộc phím tắt của Desk.
     if (!root.current?.contains(tgt) || tgt.closest('input, textarea, select, [contenteditable]')) return;
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
-    if (e.key === 'Escape') { e.preventDefault(); leave(); }
-    else if (e.key === 'ArrowDown' && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
-    else if (e.key === 'ArrowUp' && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
-    else if (e.key === 'Enter' && onList && !tgt.closest('button') && !e.repeat && picking && trial && !inUseSame) { e.preventDefault(); void place(); }
-    else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'n' || e.key === 'N') && mode !== 'fonts') { e.preventDefault(); nameRef.current?.focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else if (trying) setTried(null); else leave(); }
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
+    else if (e.key === 'Enter' && onList && !tgt.closest('button') && !e.repeat && picking && picked && !inUseSame) { e.preventDefault(); void place(); }
     else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); const src = SOURCES[Number(e.key) - 1]; if (!disabledSources[src]) chooseSource(src); }
     else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); setViOnly(v => !v); }
-    else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'p' || e.key === 'P') && trial) { e.preventDefault(); void togglePin(trial); }
+    else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'p' || e.key === 'P') && picked) { e.preventDefault(); void togglePin(picked); }
     else if (picking && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === '/' || e.key === 'f' || e.key === 'F')) { e.preventDefault(); root.current?.querySelector<HTMLElement>('[data-testid=pick-class]')?.focus(); }
-    else if ((e.key === '+' || e.key === '=') && onList && !tgt.closest('button') && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && picking && trial && !inUseSame) { e.preventDefault(); void place(); }
+    else if ((e.key === '+' || e.key === '=') && onList && !tgt.closest('button') && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && picking && picked && !inUseSame) { e.preventDefault(); void place(); }
     else if ((e.key === '[' || e.key === ']') && mode !== 'fonts' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); step(e.key === '[' ? -1 : 1); }
-    else if ((e.key === 'i' || e.key === 'I') && !e.metaKey && !e.ctrlKey && !e.altKey && picking) { e.preventDefault(); setStripCollapsed(c => !c); }
-    else if ((e.key === 'c' || e.key === 'C') && e.shiftKey && picking && trial && !compareReason) { e.preventDefault(); toCompare(); }
+    else if ((e.key === 'i' || e.key === 'I') && !e.metaKey && !e.ctrlKey && !e.altKey && picking) { e.preventDefault(); setDockOpen(o => !o); }
+    else if ((e.key === 'c' || e.key === 'C') && e.shiftKey && picking && picked && !compareReason) { e.preventDefault(); toCompare(); }
   };
 
   const runActivateAll = async () => { setConfirmAll(false); setActivating(true); try { await activation.activateCase(desk.caseId); } finally { setActivating(false); } };
@@ -247,119 +357,115 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     return list;
   })();
 
-  const comboOn = scope === 'combo' && mode === 'pairing';
-  useEffect(() => { if (mode !== 'pairing') setScope('role'); }, [mode]); // đổi sang Fonts/Combos: không để trạng thái "đang chọn Combo" nằm chờ
   const pinnedRoles = (combo && pins[combo.id]) || [];
   const togglePinRole = (r: ComboRoleDto) => { if (combo) setPins(p => { const cur = p[combo.id] ?? []; return { ...p, [combo.id]: cur.includes(r) ? cur.filter(x => x !== r) : [...cur, r] }; }); };
-  return (
-    <div ref={root} className="fa-desk" data-testid="pairing-desk" tabIndex={-1} onKeyDown={onKey}>
-      <header className="fa-desk-head">
-        <Tooltip label={t('desk.backTip')} shortcut="Esc"><button type="button" className="fa-desk-back" data-testid="desk-back" onClick={leave}>← {t('desk.back')}</button></Tooltip>
-        <h1>{t('desk.title')}</h1>
-        {data && <span className="fa-desk-case" data-testid="desk-case">{t('desk.case')}: {data.name}</span>}
-        {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}>{t('case.openWith')}</button></Tooltip>}
+  const [helpAnchor, setHelpAnchor] = useState<MenuAnchor | null>(null);
+  const comboBar = data && combo ? (
+        <div className="fa-desk-combobar" data-testid="desk-combobar">
+          <ComboStepper data={data} combo={combo} ops={comboOps} />
+          <button type="button" className="fa-desk-combo-suggest" data-testid="desk-combo-suggest" aria-pressed={!!draftCtl.draft} data-busy={draftCtl.draft?.loading || undefined} onClick={() => { setMode('pairing'); if (draftCtl.draft) draftCtl.close(); else void draftCtl.generate(); }}><Icon name="spark" size={14} />{t('cs.smart')}</button>
+          <span className="fa-desk-actions" onClick={e => e.stopPropagation()}>
+        <Tooltip label={t('desk.newPairing')}><button type="button" data-testid="desk-new-pairing" aria-label={t('desk.newPairing')} onClick={() => void newPairing(api)}><Icon name="plus" size={16} /></button></Tooltip>
+        <Tooltip label={t('tip.help')}><button type="button" className="fa-desk-help" data-testid="desk-help" aria-label={t('tip.help')} aria-haspopup="menu" aria-expanded={!!helpAnchor} onClick={e => { const rect = e.currentTarget.getBoundingClientRect(); setHelpAnchor(a => (a ? null : { rect })); }}><Icon name="help" size={16} /></button></Tooltip>
+        {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="appwin" size={16} /></button></Tooltip>}
         {data && (
           <Tooltip label={t('desk.activateAll.tip')}>
-            <button type="button" className="fa-desk-activate" data-testid="desk-activate-all" aria-disabled={activating || data.faces.length === 0 || undefined}
-              onClick={() => { if (activating || data.faces.length === 0) return; if (data.faces.length > CONFIRM_ACTIVATE_FROM) setConfirmAll(true); else void runActivateAll(); }}>{t('desk.activateAll')}</button>
+            <button type="button" className="fa-desk-activate" data-testid="desk-activate-all" aria-label={t('desk.activateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
+              onClick={() => { if (activating || data.faces.length === 0) return; if (data.faces.length > CONFIRM_ACTIVATE_FROM) setConfirmAll(true); else void runActivateAll(); }}><Icon name="power" size={16} /></button>
           </Tooltip>
         )}
         {data && (
           <Tooltip label={t('desk.deactivateAll.tip')}>
-            <button type="button" className="fa-desk-activate" data-testid="desk-deactivate-all" aria-disabled={activating || data.faces.length === 0 || undefined}
-              onClick={() => { if (activating || data.faces.length === 0) return; setKeptOther(0); void runDeactivateAll(); }}>{t('desk.deactivateAll')}</button>
+            <button type="button" className="fa-desk-activate" data-testid="desk-deactivate-all" aria-label={t('desk.deactivateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
+              onClick={() => { if (activating || data.faces.length === 0) return; setKeptOther(0); void runDeactivateAll(); }}><Icon name="minus" size={16} /></button>
           </Tooltip>
         )}
         {keptOther > 0 && <NoteMark kind="info" testId="desk-kept-other" text={tn('desk.deactivateAll.kept', { n: keptOther })} />}
+          </span>
+        </div>) : null;
+  return (
+    <div ref={root} className="fa-desk" data-testid="pairing-desk" tabIndex={-1} onKeyDown={onKey}>
+      {combo && <PairingTips api={api} hasFont={combo.slots.some(sl => !sl.missing)} draftOpen={!!draftCtl.draft} />}
+      {helpAnchor && <Menu anchor={helpAnchor} label={t('tip.help')} onClose={() => setHelpAnchor(null)} entries={[{ id: 'replay', label: t('tip.replay'), onSelect: () => { setHelpAnchor(null); usePairingTips.getState().replay(api); } }]} />}
+      <header className="fa-desk-head">
+        <Tooltip label={t('desk.backTip')} shortcut="Esc"><button type="button" className="fa-desk-ibtn" data-testid="desk-back" aria-label={t('desk.back')} onClick={leave}><Icon name="back" size={16} /></button></Tooltip>
         <span className="fa-desk-mode" role="group" aria-label={t('desk.mode.tip')}>
-          <button type="button" data-testid="mode-pairing" aria-pressed={mode === 'pairing'} onClick={() => setMode('pairing')}>{t('desk.mode.pairing')}</button>
-          <button type="button" data-testid="mode-fonts" aria-pressed={mode === 'fonts'} onClick={() => setMode('fonts')}>{t('desk.mode.fonts')}</button>
-          <button type="button" data-testid="mode-combos" aria-pressed={mode === 'combos'} onClick={() => setMode('combos')}>{t('desk.mode.combos')}</button>
+          <Tooltip label={t('desk.mode.edit.tip')}><button type="button" data-testid="mode-pairing" aria-label={t('desk.mode.edit')} aria-pressed={mode === 'pairing'} onClick={() => setMode('pairing')}><Icon name="edit" size={15} /></button></Tooltip>
+          <Tooltip label={t('desk.mode.compare.tip')}><button type="button" data-testid="mode-combos" aria-label={t('desk.mode.combos')} aria-pressed={mode === 'combos'} onClick={() => setMode('combos')}><Icon name="compare" size={15} /></button></Tooltip>
         </span>
+        {data && <PairingTitle key={data.id} api={api} id={data.id} name={data.name} onRenamed={name => setData(d => (d ? { ...d, name } : d))} />}
+        {comboBar}
       </header>
-      {data && combo && (
-        <div className="fa-desk-combobar" data-testid="desk-combobar" data-selected={comboOn ? 'true' : undefined}>
-          <Tooltip label={t('desk.combobar.tip')}><span className="fa-desk-combobar-label" onClick={() => { if (mode === 'pairing') setScope('combo'); }}>{t('desk.combobar')}</span></Tooltip>
-          <ComboStepper data={data} combo={combo} ops={comboOps} />
-          <ComboNameSuggest api={api} data={data} combo={combo} nameRef={nameRef} ops={{ refresh: refreshCase, go: goCombo }} pinned={pinnedRoles} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} open={comboOn} onOpenChange={o => { if (o && mode !== 'pairing') return; setScope(o ? 'combo' : 'role'); }} host={host} />
-          <button type="button" className="fa-desk-combo-suggest" data-testid="desk-combo-suggest" aria-pressed={comboOn} onClick={e => { e.stopPropagation(); setScope('combo'); setMode('pairing'); }}>✦ {t('cs.open')}</button>
-        </div>)}
       {error && <p role="alert" className="fa-desk-err">{t('desk.loadFail', { msg: error })}</p>}
       {mode === 'fonts' && data && combo ? (
         <FontCompare key={`${combo.id}:${role}`} api={api} role={role}
           base={current && !current.missing ? { face: current.key, row: current.row } : null}
           partner={(anchor?.row ?? null)} suggestions={cands.map(c => ({ face: c.face, row: c.row }))}
           onPlace={f => placeFace(f.face, f.row)}
-          onTry={f => { setMode('pairing'); openDesk({ caseId: desk.caseId, comboId: combo.id, role, trial: f.face }); }} />
+          onTry={f => { setTried({ comboId: combo.id, role, face: f.face, row: f.row }); setMode('pairing'); }} />
       ) : mode === 'combos' && data && combo ? (
-        <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
+        <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} edits={edits} onMove={ids => { void api.reorderCombos(desk.caseId, ids).then(async () => { await refreshCase(); }).catch(fail); }} onSaveList={c => void saveAsList(c)} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
       <div className="fa-desk-body">
-        <section className="fa-desk-roles" aria-label={t('desk.roles')}>
-          <h2>{t('desk.roles')}</h2>
-          {combo && <RoleList api={api} combo={combo} roles={shownRoles} role={role} selected={!comboOn} pinned={pinnedRoles} onTogglePin={togglePinRole} onSelect={selectRole}
-            onCombo={(c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel, trial: null }); }}
-            onRenamed={(from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to, trial: null }); }} />}
-        </section>
-        {/* Luôn dựng khung chứa gợi ý combo (ẩn khi không chọn Combo) để khung vẽ đúng chỗ ngay khung hình đầu. */}
-        <section className="fa-desk-picker fa-desk-combohost" aria-label={t('desk.combobar')} ref={setHost} data-testid="desk-combohost" hidden={!comboOn} />
-        {comboOn ? null : (
-        <section className="fa-desk-picker" aria-label={t('desk.picker')}>
-          <h2>{t('pick.title', { role: roleName(role) })}</h2>
-          <PickerBar source={source} onSource={chooseSource} pairStyle={pairStyle} onPairStyle={setPairStyle} disabled={disabledSources} counts={{ pin: pinnedKeys.size }} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
-            shown={cands.length} hidden={hiddenN} profile={profile} profileGuess={profileGuess} showProfile={source === 'role' && !presetKey(role)}
-            onProfile={p => setProfiles(m => ({ ...m, [role]: p }))} clearRecent={() => { void api.clearRecentViews().then(() => { setAll([]); setIdx(-1); useNoticeStore.getState().push({ kind: 'info', text: t('pick.recent.cleared') }); }, fail); }} />
+        <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')} data-tab={trayTab}>
+          <VerticalTabs tab={trayTab} onTab={onTray} counts={{ added: pinnedKeys.size, smart: trayTab === 'smart' && !loading ? cands.length : undefined }} />
+          <div className="fa-tray-main" role="tabpanel" aria-labelledby={`tray-tab-${trayTab}`}>
+          <h2 aria-label={t('pick.title', { role: roleName(role) })}>{roleName(role)}</h2>
+          <div className="fa-tray-src" data-testid="tray-src">
+            <SourceTabs source={source} onSource={chooseSource} disabled={disabledSources} counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }} />
+            {source === 'pair' && <MethodPicker api={api} value={pairStyle} onChange={setPairStyle} unavailable={unavailable} />}
+          </div>
           {source === 'pair' && !anchor && <p className="fa-desk-hint" data-testid="desk-noanchor">{t('desk.noAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {candError && <div role="alert" className="fa-desk-err">{t('pick.fail', { msg: candError })} <button type="button" data-testid="pick-retry" onClick={() => setRetry(n => n + 1)}>{t('pick.retry')}</button></div>}
           {loading && all.length === 0 && !candError && <div className="fa-pick-loading" data-testid="pick-loading" aria-busy="true" role="status"><span className="fa-pick-skel" /><span className="fa-pick-skel" /><span className="fa-pick-skel" /></div>}
           {!loading && !candError && all.length === 0 && (source !== 'pair' || anchor) && <p className="fa-desk-hint" data-testid="pick-empty">{t(`pick.empty.${source}` as 'pick.empty.pair')}</p>}
           {!loading && !candError && all.length > 0 && cands.length === 0 && <p className="fa-desk-hint" data-testid="pick-filtered">{t('pick.filtered', { n: hiddenN })}</p>}
+          <div className="fa-tray-tools" data-testid="tray-tools">
+            <TrayFilter active={classes.length + (viOnly ? 1 : 0) + (technique ? 1 : 0)}>
+          <PickerBar source={source} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
+            shown={cands.length} hidden={hiddenN} profile={profile} profileGuess={profileGuess} showProfile={source === 'role' && !presetKey(role)}
+            onProfile={p => setProfiles(m => ({ ...m, [role]: p }))} clearRecent={() => { void api.clearRecentViews().then(() => { setAll([]); setIdx(-1); useNoticeStore.getState().push({ kind: 'info', text: t('pick.recent.cleared') }); }, fail); }} />
+          {techniques.length > 0 && (
+            <div className="fa-tech-filter" role="group" aria-label={t('tech.filter')} data-testid="tech-filter">
+              {techniques.map(tq => <Tooltip key={tq} label={t(`tech.${tq}.tip`)}><button type="button" aria-pressed={technique === tq} onClick={() => setTechnique(v => (v === tq ? null : tq))}>{t(`style.${tq}`)}</button></Tooltip>)}
+            </div>)}
+            </TrayFilter>
+            <Tooltip label={t('desk.mode.fonts')}><button type="button" className="fa-desk-ibtn" data-testid="mode-fonts" aria-label={t('desk.mode.fonts')} onClick={() => setMode('fonts')}><Icon name="link" size={15} /></button></Tooltip>
+            <Tooltip label={trayFaces.length < COMPARE_MIN ? t('tray.compare.need') : t(ticked.size ? 'tray.compare.tipTicked' : 'tray.compare.tipAll', { n: Math.min(trayFaces.length, COMPARE_MAX), max: COMPARE_MAX })}>
+              <button type="button" className="fa-tray-compare" data-testid="tray-compare" aria-disabled={trayFaces.length < COMPARE_MIN || undefined} onClick={toTrayCompare}>
+                <Icon name="compare" size={14} /><span>{t('tray.compare')}</span><i>{formatNumber(Math.min(trayFaces.length, COMPARE_MAX))}</i>
+              </button>
+            </Tooltip>
+            {ticked.size > 0 && <button type="button" className="fa-tray-untick" data-testid="tray-untick-all" onClick={() => setTicked(new Map())}>{t('tray.untickAll', { n: ticked.size })}</button>}
+          </div>
           <ul className="fa-desk-cands" role="listbox" aria-label={t('desk.picker')} data-stale={loading && all.length > 0 ? 'true' : undefined}>
             {cands.map((c, i) => {
-              const inUse = same(current?.key, c.face); const pinned = pinnedKeys.has(keyStr(c.face)); const unavailable = c.row.missing;
-              const weakVi = !!c.viMissing && viOnly && c.fit === 'weak' && source === 'pair'; // nhãn Yếu có tooltip lý do thay cho dấu "!"
-              return (
-              <li key={`${c.face.hashHex}:${c.face.faceIndex}`} role="option" aria-selected={i === idx} data-testid="desk-cand" data-trial={c.fromPeek ? 'peek' : undefined}
-                onPointerEnter={() => setIdx(i)} onPointerDown={e => beginFaceDrag(e, c.row as unknown as FaceRow, { solo: true })} onClick={() => { setIdx(i); }} onDoubleClick={() => { setIdx(i); void place(); }}>
-                <FaceTitle api={api} face={c.row} className="fa-desk-cand-name">{nameOf(c.row)}</FaceTitle><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
-                {inUse && <span className="fa-desk-cand-sum" data-testid="cand-inuse">{t('pick.inUse')}</span>}
-                {unavailable && <NoteMark inline text={t('pick.unavailable')} />}
-                {(c.viMissing || (c.row.supportsVi === false && c.row.viMissing > 0)) && !weakVi && <NoteMark inline kind="warn" testId="cand-vi-note" text={t('pick.viMissing.note')} />}
-                {(c.styles?.length || c.fit || c.gate) && source === 'pair' && (
-                  <span className="fa-desk-cand-tags" data-testid="cand-tags">
-                    {c.styles?.[0] && <span data-testid="cand-style">{t(`style.${c.styles[0]}` as 'style.contrast')}</span>}
-                    {c.fit && c.fit !== 'unknown' && (weakVi
-                      ? <Tooltip label={t('pick.fit.weakVi')}><span data-testid="cand-fit" data-fit={c.fit} data-why="vi" tabIndex={0}>{t('pick.fit.weak')}</span></Tooltip>
-                      : <span data-testid="cand-fit" data-fit={c.fit}>{t(`pick.fit.${c.fit}` as 'pick.fit.good')}</span>)}
-                    {c.gate && c.gate !== 'safe' && <span data-testid="cand-gate">{t(`pick.gate.${c.gate}` as 'pick.gate.controlled')}</span>}
-                  </span>)}
-                {c.summary && <Tooltip label={c.summary}><span className="fa-desk-cand-why" data-testid="cand-why">{c.summary}</span></Tooltip>}
-                <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
-                  <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}
-                    onClick={e => { e.stopPropagation(); setIdx(i); void togglePin(c); }} onDoubleClick={e => e.stopPropagation()}>{pinned ? '★' : '☆'}</button>
-                </Tooltip>
-                {!inUse && !unavailable && (
-                  <Tooltip label={t('desk.candAdd', { role: roleName(role) })} shortcut="+">
-                    <button type="button" className="fa-desk-cand-add" data-testid="desk-cand-add" aria-label={t('desk.candAdd', { role: roleName(role) })}
-                      onClick={e => { e.stopPropagation(); setIdx(i); void placeFace(c.face, c.row); }} onDoubleClick={e => e.stopPropagation()}>+</button>
-                  </Tooltip>
-                )}
-              </li>);
+              const tq = smart && techniques.length > 0 ? techniqueOfItem(c) : null;
+              const head = tq && (i === 0 || techniqueOfItem(cands[i - 1]) !== tq);
+              return (<Fragment key={`${c.face.hashHex}:${c.face.faceIndex}`}>
+              {head && <li role="presentation" className="fa-tech-group" data-testid="tech-group">{tq === 'other' ? t('tech.other') : <Tooltip label={t(`tech.${tq}.tip`)}><span tabIndex={0}>{t(`style.${tq}`)}</span></Tooltip>}</li>}
+              <FontCard api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face) || !!c.alts?.some(a => a.row.fullName === c.row.fullName && same(current?.key, a.face))}
+                pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} ticked={ticked.has(keyStr(c.face))} onTick={() => tickFace(c.face)} onPlace={() => void placeFace(c.face, c.row)} onPin={() => void togglePin(c)} />
+              </Fragment>);
             })}
           </ul>
+          {smart && families.length > SUGGEST_LIMIT && <button type="button" className="fa-tech-more" data-testid="tech-more" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{showAll ? t('tech.less') : t('tech.more', { n: families.length })}</button>}
           <p className="fa-desk-keys">{t('pick.keys')}</p>
-        </section>)}
+          </div>
+        </section>
         <section className="fa-desk-page" aria-label={t('desk.sampleLabel')}>
+          {trying && (
+            <div className="fa-trying" data-testid="desk-trying" role="status">
+              <span>{t('desk.trying')} <b>{nameOf(trying.row)}</b> · {roleName(trying.role)}</span>
+              <button type="button" data-testid="trying-place" onClick={() => { void placeIn(trying.role, trying.face, nameOf(trying.row)).then(ok => { if (ok) setTried(null); }); }}>{t('desk.place')}</button>
+              <button type="button" data-testid="trying-stop" aria-label={t('desk.trying.stop')} onClick={() => setTried(null)}>×</button>
+            </div>)}
+          <DraftBar smart={draftCtl} pinned={pinnedRoles.length} onUnpinAll={() => combo && setPins(p => ({ ...p, [combo.id]: [] }))} />
           <div className="fa-desk-sheet">
-            <RolePreview api={api} combo={combo} roles={shownRoles} role={role} selected={!comboOn} trial={comboOn ? null : trial?.row ?? null}
-              headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} />
+            <RolePreview added={data?.faces ?? []} onFont={(r, face, label) => void placeIn(r, face, label)} onSize={(r, n) => void setSize(r, n)} edits={edits} setEdits={setEdits} api={api} trying={trying?.role} combo={previewCombo} roles={shownRoles} role={role} selected={!draftCtl.draft} draft={draftCtl.current?.slots}
+              headline={sample.trim() && sample !== defaultSample() ? sample : t('desk.pageHeading')} body={t('desk.pageBody')} onSelect={selectRole} list={{ pinned: pinnedRoles, onTogglePin: togglePinRole, onCombo: (c, sel) => { setData(d => (d ? { ...d, combos: d.combos.map(x => (x.id === c.id ? c : x)) } : d)); setCmpRev(n => n + 1); if (sel && sel !== role) openDesk({ caseId: desk.caseId, comboId: c.id, role: sel }); }, onRenamed: (from, to) => { if (from === role) openDesk({ caseId: desk.caseId, comboId: combo.id, role: to }); } }} />
           </div>
-          <div className="fa-desk-strip">
-            {trial && <span className="fa-desk-trying" data-testid="desk-trying">{t('desk.trying')}: <b>{nameOf(trial.row)}</b><ClashNote faceId={trial.row.faceId} inline face={{ hashHex: trial.row.hashHex, faceIndex: trial.row.faceIndex }} /></span>}
-            {current && <span className="fa-desk-using">{t('desk.inUse')}: {nameOf(current.row)}<ClashNote faceId={current.row.faceId} inline face={{ hashHex: current.row.hashHex, faceIndex: current.row.faceIndex }} /></span>}
-            <button type="button" className="fa-desk-place" data-testid="desk-place" aria-disabled={!trial || inUseSame} onClick={() => { if (trial && !inUseSame) void place(); }}>↵ {t('desk.place')}</button>
-          </div>
-          <DetailStrip api={api} inUse={current && !current.missing ? current.row : null} trial={trial?.row ?? null} collapsed={stripCollapsed} onToggle={() => setStripCollapsed(c => !c)} onCompare={toCompare} compareReason={compareReason} />
+          <SpecDock api={api} inUse={current && !current.missing ? current.row : null} open={dockOpen} onOpen={setDockOpen} />
         </section>
       </div>
       )}

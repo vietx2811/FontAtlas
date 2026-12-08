@@ -1,0 +1,88 @@
+.fa-guide { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; text-align: left; font-family: var(--font-ui); color: var(--foreground); }
+.fa-guide h2 { margin: 0; font-size: 15px; }
+.fa-guide h3 { margin: 4px 0 0; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.fa-guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fa-guide-steps li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 12px; line-height: 1.4; }
+.fa-guide-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-ink); }
+.fa-guide-term { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; font-weight: 600; }
+.fa-guide-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+.fa-guide-pick .fa-desk-place { padding: 6px 14px; }
+.fa-guide-pairs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fa-guide-pairs li { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.fa-guide-big, .fa-guide-small, .fa-guide-names { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fa-guide-big { font-size: 22px; height: 30px; line-height: 30px; }
+.fa-guide-small { font-size: 13px; height: 19px; line-height: 19px; }
+.fa-guide-names { font-size: var(--text-2xs); color: var(--muted); }
+.fa-guide-why { font-size: var(--text-2xs); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: help; }
+.fa-guide-use { margin-top: auto; align-self: flex-start; padding: 4px 10px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; }
+.fa-guide-none { margin: 0; font-size: 12px; color: var(--muted); }
+@container (max-width: 560px) { .fa-guide-steps, .fa-guide-pairs { grid-template-columns: minmax(0, 1fr); } }
+@media (max-height: 960px) {
+  .fa-guide { gap: 6px; margin-bottom: 8px; }
+  .fa-guide-steps li { padding: 4px 8px; }
+  .fa-guide-ic { width: 20px; height: 20px; }
+  .fa-guide-pairs li { gap: 2px; padding: 8px 10px; }
+  .fa-guide-big { font-size: 18px; height: 24px; line-height: 24px; }
+  .fa-guide-small { display: none; }
+  .fa-guide h3 { margin: 0; }
+  .fa-desk-page > .fa-desk-sheet:has(.fa-guide) { padding-block: 10px; }
+}
+/* Cùng lưới 3 cột, cùng khoảng cách; thẻ cặp chia hàng: mẫu chữ / tên / kỹ thuật + lý do / nút. */
+.fa-guide { gap: 12px; margin-bottom: 16px; }
+.fa-guide-steps, .fa-guide-pairs { gap: 12px; }
+.fa-guide-steps li, .fa-guide-pairs li { padding: 12px; }
+.fa-guide-pick { gap: 12px; }
+.fa-guide-pairs li { gap: 8px; }
+.fa-guide-sample, .fa-guide-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fa-guide-meta { padding-top: 8px; border-top: 1px solid var(--border); }
+.fa-guide-names { padding-top: 8px; border-top: 1px solid var(--border); }
+.fa-guide-use { margin-top: auto; }
+@media (max-height: 960px) {
+  .fa-guide { gap: 8px; margin-bottom: 8px; }
+  .fa-guide-steps li { padding: 4px 8px; }
+  .fa-guide-pairs li { gap: 4px; padding: 8px 12px; }
+  .fa-guide-names, .fa-guide-meta { padding-top: 4px; }
+}
+.fa-guide .fa-guide-pick .fa-desk-place { margin-left: 0; }
+.fa-guide-pairs li.fa-guide-more { align-items: center; justify-content: center; gap: 8px; border-style: dashed; color: var(--muted); font-size: 12px; text-align: center; }
+.fa-guide-pairs li.fa-guide-more { padding: 0; align-items: stretch; }
+.fa-guide-more button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: var(--radius-md); color: inherit; }
+.fa-guide-more button:hover, .fa-guide-more button:focus-visible { color: var(--accent-ink); background: var(--accent-soft); }
+
+/* Chính / phụ: một nút chính (Chọn font), bước hướng dẫn thành một dòng nhẹ, thẻ cặp hiện đủ hai font, nhiều khoảng thở. */
+.fa-guide { gap: 20px; margin-bottom: 24px; }
+.fa-guide h2 { font-size: 17px; font-weight: 600; }
+.fa-guide-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.fa-guide-steps li { padding: 0; border: 0; border-radius: 0; font-size: 12px; color: var(--muted); }
+.fa-guide-ic { width: 18px; height: 18px; font-size: 10px; font-weight: 600; background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); }
+.fa-guide-pick { gap: 14px; }
+.fa-guide .fa-guide-pick .fa-desk-place { padding: 8px 18px; background: var(--accent); color: var(--panel); font-weight: 600; }
+.fa-guide .fa-guide-pick .fa-desk-place:hover { filter: brightness(1.08); }
+.fa-guide h3 { margin: 4px 0 -8px; font-weight: 500; }
+.fa-guide-pairs { gap: 16px; }
+.fa-guide-pairs li { gap: 10px; padding: 16px; border-color: color-mix(in srgb, var(--border) 70%, transparent); }
+.fa-guide-sample { gap: 2px; }
+.fa-guide-big { font-size: 22px; height: 30px; line-height: 30px; }
+.fa-guide-small { display: block; font-size: 13px; height: 19px; line-height: 19px; color: var(--muted); }
+.fa-guide-meta { padding-top: 0; border-top: 0; }
+.fa-guide-why { color: var(--muted); }
+.fa-guide-use { padding: 4px 0; background: none; color: var(--accent-ink); font-weight: 600; }
+.fa-guide-use:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-height: 960px) {
+  .fa-guide { gap: 14px; margin-bottom: 14px; }
+  .fa-guide-small { display: block; }
+  .fa-guide-pairs li { gap: 6px; padding: 12px 14px; }
+  .fa-guide-big { font-size: 20px; height: 26px; line-height: 26px; }
+}
+.fa-guide[data-compact] { gap: 12px; margin-bottom: 12px; }
+.fa-guide[data-compact] h2 { font-size: 14px; }
+.fa-guide[data-compact] .fa-guide-pairs { gap: 8px; }
+.fa-guide[data-compact] .fa-guide-pairs li { padding: 8px 12px; gap: 2px; }
+.fa-guide[data-compact] .fa-guide-big { font-size: 16px; height: 22px; line-height: 22px; }
+.fa-guide[data-compact] .fa-guide-small, .fa-guide[data-compact] .fa-guide-meta { display: none; }
+
+/* Thẻ cặp khởi đầu: mỗi vai một khối (nhãn vai nhỏ + tên font vẽ bằng chính font đó), thấy rõ Display và Body là font nào; tên dài xuống 2 dòng thay vì cắt. */
+.fa-guide-slot { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fa-guide-role { align-self: flex-start; font-size: var(--text-2xs); line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.fa-guide-pairs .fa-guide-big { font-size: 18px; height: auto; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fa-guide-pairs .fa-guide-small { font-size: 14px; height: auto; line-height: 1.3; color: var(--foreground); }

@@ -1,6 +1,8 @@
-import { LangBadge, viBadgeFromMissing } from './LangBadge';
+import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
 import { memo, useEffect, useRef, useState } from 'react';
 import './libraryGrid.css';
+import { CardTagChips, faceTags, licenseLabel } from './cardParts';
+import type { FaceTagSource } from './faceTags';
 import type { FontFaceLoader } from './fontFaceLoader';
 import { PreviewHttpError, type PreviewBlobs } from './previewBlobs';
 import { Tooltip } from '../../components/ui/Tooltip';
@@ -19,7 +21,6 @@ import { cssSize, previewBox, type FaceRow, type PxBucket } from './types';
 export const HOVER_DELAY_MS = 150;
 /** Chiều cao thêm của hàng thông tin thứ 2 (giấy phép, Variable) ở dạng lưới. */
 export const CARD_ROW2_H = 18;
-const LICENSE_KEY: Record<string, 'view.license.ofl' | 'view.license.apache' | 'view.license.other' | 'view.license.unknown'> = { ofl: 'view.license.ofl', apache: 'view.license.apache', other: 'view.license.other', unknown: 'view.license.unknown' };
 
 /** Mã lỗi preview của backend → câu giải thích trên thẻ font cloud (`not_found` là file mất thật, KHÔNG phải công tắc tắt). */
 const CLOUD_ERR_KEY: Record<string, 'cloud.errTimeout' | 'cloud.errFailed' | 'cloud.errOff' | 'cloud.errMissing' | 'cloud.errBusy'> = {
@@ -48,6 +49,8 @@ type Props = {
   onToggleFavorite?(row: FaceRow): void; boxHeight?: number;
   /** Vị trí của ô trong truy vấn hiện tại (để chọn dải bằng index). */
   index?: number;
+  /** Tag gán cho face (chân thẻ dạng lưới). Thiếu → không chip. */
+  faceTags?: FaceTagSource;
   /** Bấm chọn kèm phím bổ trợ: ⌘/Ctrl bật tắt, Shift chọn dải. Thiếu → dùng onSelect. */
   onPick?(row: FaceRow, index: number, mods: PickMods): void;
   /** Chuột phải, phím ContextMenu hoặc Shift+F10. `rect` có khi mở bằng bàn phím. */
@@ -55,9 +58,10 @@ type Props = {
 };
 export type PickMods = { meta: boolean; shift: boolean };
 
-function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSelect, onStale, fontSize, layout = 'grid', active = false, activeScope, onToggleActive, favorite, onToggleFavorite, boxHeight, index = 0, onPick, onContextMenu }: Props): React.JSX.Element {
+function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSelect, onStale, fontSize, layout = 'grid', active = false, activeScope, onToggleActive, favorite, onToggleFavorite, boxHeight, index = 0, onPick, onContextMenu, faceTags: tagSource }: Props): React.JSX.Element {
   useNameClashes();
   const fields = useCardFields(s => s.fields);
+  const density = useCardFields(s => s.density);
   useLocale(); // memo: vẽ lại khi đổi ngôn ngữ
   const avail = useUiStore(st => (activeScope === 'available' ? st.available.get(row?.hashHex ?? '') : undefined));
   // Màn «Đang bật»: lý do chính trên từng thẻ (icon + tên ngắn + «+N»).
@@ -73,6 +77,16 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
   const hovering = useRef(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const acquired = useRef(false);
+  // Tag của face cho chân thẻ (chỉ lưới): hỏi chậm 60ms để cuộn nhanh không dồn lệnh; kết quả gắn với khoá face.
+  const [tagged, setTagged] = useState<{ key: string; tags: ReadonlyArray<{ id: number; name: string }> } | null>(null);
+  const tagKey = row ? `${row.hashHex}:${row.faceIndex}` : '';
+  useEffect(() => {
+    if (!tagSource || !row || layout !== 'grid') return;
+    let alive = true;
+    const timer = setTimeout(() => { tagSource.tagsOf(row).then(tags => { if (alive) setTagged({ key: tagKey, tags }); }, () => {}); }, 60);
+    return () => { alive = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagSource, tagKey, layout]);
 
   // mask: tải một lần → blob URL; giữ ảnh cũ cho tới khi ảnh mới sẵn sàng.
   useEffect(() => {
@@ -118,7 +132,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
   const startLive = () => {
     if (!row || !loader || acquired.current) return;
     acquired.current = true;
-    loader.acquire(row).then(fam => { if (fam && (hovering.current || selected)) setLive(fam); });
+    loader.acquire(row, { urgent: true }).then(fam => { if (fam && (hovering.current || selected)) setLive(fam); });
   };
   const stopLive = () => {
     if (hoverTimer.current) { clearTimeout(hoverTimer.current); hoverTimer.current = null; }
@@ -167,11 +181,85 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
       </button>
     </Tooltip>
   ) : <span className="fa-state" aria-hidden><span className="fa-dot" data-scope="off" /></span>;
-  const hasExtras = fields.includes('license') || fields.includes('variable');
   const extras = <>
-    {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{LICENSE_KEY[row.licenseClass] ? t(LICENSE_KEY[row.licenseClass]) : row.licenseClass.toUpperCase()}</span>}
     {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
   </>;
+  if (layout === 'grid') {
+    const chips = tagSource && tagged?.key === tagKey ? faceTags(tagged.tags, tagSource.filtered) : [];
+    const nameOnly = faceLabel({ faceId: row.faceId, family: row.family, subfamily: null });
+    return (
+      <div
+        role="gridcell" tabIndex={0} aria-selected={selected} className="fa-fam fa-note-host" data-layout="grid" data-density={density}
+        data-face-id={row.faceId} data-state={shownState} data-shown-url={shownUrl} style={{ height: boxHeight }}
+        onClick={pick}
+        onPointerDown={e => beginFaceDrag(e, row)} onDragStart={e => e.preventDefault()}
+        onContextMenu={onContextMenu ? e => { e.preventDefault(); onContextMenu(row, index, { x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); } : undefined}
+        onKeyDown={e => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); }
+          else if (onContextMenu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+            e.preventDefault();
+            const r = e.currentTarget.getBoundingClientRect();
+            onContextMenu(row, index, { x: r.left + 24, y: r.top + Math.min(r.height - 8, 40), keyboard: true, el: e.currentTarget });
+          }
+        }}
+        onPointerEnter={() => {
+          if (!canLive) return;
+          hovering.current = true;
+          hoverTimer.current = setTimeout(() => { hoverTimer.current = null; startLive(); }, HOVER_DELAY_MS);
+        }}
+        onPointerLeave={() => { hovering.current = false; if (!selected) stopLive(); }}
+      >
+        <div className="fa-fam-head">
+          <div className="fa-fam-name">
+            {stateDot}
+            <Tooltip label={name} onlyIfTruncated><b data-testid="face-name">{nameOnly}</b></Tooltip>
+            <span className="fa-fam-notes">
+              {/* theo trạng thái của ẢNH preview (state), không phải `shownState`: hover mở FontFace sống không được đổi ghi chú */}
+              {row.onCloudOnly && (state === 'loading'
+                ? <NoteMark inline kind="info" testId="cloud-loading-note" text={t('cloud.loading')} />
+                : state === 'error'
+                  ? <NoteMark inline kind="warn" testId="cloud-error-note" text={t(CLOUD_ERR_KEY[errCode] ?? 'cloud.errFailed')} />
+                  : <NoteMark inline kind="info" testId="cloud-only-note" text={t('cloud.note')} />)}
+              <ClashNote faceId={row.faceId} inline />
+              <LibMark state={row.libraryState} pinned={active || !!favorite} />
+            </span>
+          </div>
+          <div className="fa-fam-style" data-testid="face-style">{fields.includes('style') ? row.subfamily : null}</div>
+        </div>
+        <Tooltip label={favorite ? t('cell.unfavTip') : t('cell.favTip')}>
+          <button type="button" className="fa-star" aria-label={t('cell.favTip')} aria-pressed={!!favorite}
+            onClick={e => { e.stopPropagation(); onToggleFavorite?.(row); }} onKeyDown={e => e.stopPropagation()}>
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden fill={favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></svg>
+          </button>
+        </Tooltip>
+        <div className="fa-fam-preview" data-preview-box data-aligned="middle">
+          {live ? (
+            <span data-live style={{ fontFamily: `"${live}"`, fontSize: fontSize ?? px / 2, lineHeight: `${ch}px`, whiteSpace: 'nowrap' }}>{text}</span>
+          ) : state === 'error' ? (
+            <span className="fa-spec-error">{t('cell.noPreview')}</span>
+          ) : mode === 'mask' ? (
+            shown
+              ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")`, transform: `translateY(${(ch * (density === 'compact' ? 0.2 : 0.14)).toFixed(1)}px)` }} />
+              : row.onCloudOnly && state === 'loading' && <div data-cloud-skeleton aria-hidden className="fa-cloud-skeleton" style={{ width: Math.min(cw, 160), height: Math.max(10, Math.round(ch * 0.4)) }} />
+          ) : (
+            url && <img className="fa-preview-img" src={url} width={cw} height={ch} alt=""
+              onLoad={() => { setImgShown(url); setState('ready'); }} onError={() => setState('error')} />
+          )}
+        </div>
+        <div className="fa-fam-foot">
+          <CardTagChips tags={fields.includes('tags') ? chips : []} />
+          <span className="fa-fam-right">
+            {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
+            {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
+            {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
+            {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+            <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
+          </span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       role="gridcell" tabIndex={0} aria-selected={selected} className="fa-cell" data-layout={layout}
@@ -209,7 +297,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
           <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden fill={favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></svg>
         </button>
       </Tooltip>
-      <div className="fa-spec" data-preview-box data-aligned={layout === 'grid' ? 'middle' : 'start'} style={{ minHeight: ch }}>
+      <div className="fa-spec" data-preview-box data-aligned="start" style={{ minHeight: ch }}>
         {live ? (
           // Rust vẽ ở px trên canvas 2× → cỡ hiển thị px/2 css px, khớp ảnh preview (plan ghi nhầm px·3/4).
           <span data-live style={{ fontFamily: `"${live}"`, fontSize: fontSize ?? px / 2, lineHeight: `${ch}px`, whiteSpace: 'nowrap' }}>{text}</span>
@@ -217,7 +305,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
           <span className="fa-spec-error" style={{ lineHeight: `${ch}px` }}>{t('cell.noPreview')}</span>
         ) : mode === 'mask' ? (
           shown
-            ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")`, ...(layout === 'grid' ? { transform: `translateY(${(ch * 0.14).toFixed(1)}px)` } : {}) }} />
+            ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")` }} />
             : row.onCloudOnly && state === 'loading' && <div data-cloud-skeleton aria-hidden className="fa-cloud-skeleton" style={{ width: Math.min(cw, 160), height: Math.max(10, Math.round(ch * 0.4)) }} />
         ) : (
           url && <img className="fa-preview-img" src={url} width={cw} height={ch} alt=""
@@ -229,12 +317,12 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
         <Tooltip label={name} onlyIfTruncated>
           <span className="fa-name" data-testid="face-name">{name}</span>
         </Tooltip>
+        {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
         {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-        {fields.includes('lang') && <LangBadge badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
-        {layout === 'list' && extras}
+        {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+        {extras}
         <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
       </div>
-      {layout === 'grid' && hasExtras && <div className="fa-meta fa-meta2" data-testid="face-meta2">{extras}</div>}
     </div>
   );
 }

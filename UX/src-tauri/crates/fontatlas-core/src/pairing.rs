@@ -73,6 +73,10 @@ pub struct Traits {
     pub stress_deg: Option<f32>,
     pub a_storeys: Option<f32>,
     pub g_storeys: Option<f32>,
+    /// OS/2 usWeightClass (100–900).
+    pub weight_class: Option<u16>,
+    /// Độ nghiêng đo được (độ).
+    pub slant_deg: Option<f32>,
     /// Số ký tự tiếng Việt còn thiếu.
     pub vi_missing: Option<u32>,
     /// Có số tabular (`tnum`).
@@ -81,11 +85,13 @@ pub struct Traits {
     pub family_rb: Option<bool>,
     /// Họ của face có kiểu nghiêng (`None` = chưa biết).
     pub family_italic: Option<bool>,
+    /// Xác suất khung xương [dynamic, rational, geometric] (`skeleton`); của bản đại diện họ.
+    pub skeleton: Option<[f32; 3]>,
 }
 
 impl Traits {
     /// Class hiệu lực: class đã chắc, nếu không thì candidate của bộ phân loại, nếu không thì Uncertain.
-    fn eff(&self) -> Class {
+    pub fn eff(&self) -> Class {
         if self.class == Class::Uncertain { self.candidate.unwrap_or(Class::Uncertain) } else { self.class }
     }
 }
@@ -107,10 +113,13 @@ impl Default for Traits {
             stress_deg: None,
             a_storeys: None,
             g_storeys: None,
+            weight_class: None,
+            slant_deg: None,
             vi_missing: None,
             has_tnum: None,
             family_rb: None,
             family_italic: None,
+            skeleton: None,
         }
     }
 }
@@ -511,25 +520,34 @@ pub fn role_from_name(name: &str) -> Option<Role> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PairStyle {
-    Contrast,
+    /// Cùng hệ chữ, khác weight hoặc bề ngang.
+    WeightWidth,
+    /// Một mono đi phụ cho một font chữ thường.
+    MonoCompanion,
     Superfamily,
+    Contrast,
+    DisplayVsNeutral,
     SameStructure,
     SameEra,
-    DisplayVsNeutral,
     Harmony,
 }
 
 impl PairStyle {
-    pub const ALL: [PairStyle; 6] = [
-        PairStyle::Contrast,
+    /// Thứ tự = độ cụ thể: khi một cặp đạt nhiều kiểu cùng mức, kiểu đứng trước làm nhãn và lý do.
+    pub const ALL: [PairStyle; 8] = [
+        PairStyle::WeightWidth,
+        PairStyle::MonoCompanion,
         PairStyle::Superfamily,
+        PairStyle::Contrast,
+        PairStyle::DisplayVsNeutral,
         PairStyle::SameStructure,
         PairStyle::SameEra,
-        PairStyle::DisplayVsNeutral,
         PairStyle::Harmony,
     ];
     pub fn id(self) -> &'static str {
         match self {
+            PairStyle::WeightWidth => "weight_width",
+            PairStyle::MonoCompanion => "mono_companion",
             PairStyle::Contrast => "contrast",
             PairStyle::Superfamily => "superfamily",
             PairStyle::SameStructure => "same_structure",
@@ -546,9 +564,13 @@ impl PairStyle {
 /// Dữ kiện của cặp mà số đo từng font không có.
 #[derive(Debug, Clone, Default)]
 pub struct PairCtx {
-    /// Cùng gốc tên họ (`family_root` bằng nhau).
+    /// Cùng superfamily (`fontatlas_index::SuperfamilyTable::related`; công cụ eval dùng `family_root`).
     pub same_family_root: bool,
-    /// Cùng nhà thiết kế/nhà làm (tên hãng khớp).
+    /// Đúng cùng một họ (khác face).
+    pub same_family: bool,
+    /// Cùng nhà thiết kế (tên designer khớp).
+    pub same_designer: bool,
+    /// Cùng hãng phát hành (manufacturer). Chỉ cộng nhẹ vào điểm xếp hạng, không thành lý do.
     pub same_foundry: bool,
     /// Độ giống ảnh (embedding, cosine). `None` khi chưa có embedding.
     pub embed_cos: Option<f32>,
@@ -566,27 +588,119 @@ pub struct StyleFit {
 pub fn family_root(name: &str) -> String {
     const DROP: &[&str] = &[
         "sans", "serif", "mono", "display", "text", "condensed", "narrow", "wide", "slab", "rounded", "ui", "soft",
-        "headline", "caption", "std", "pro", "variable", "vf", "semi", "extra", "ultra", "expanded", "compressed",
+        "headline", "caption", "std", "pro", "variable", "vf", "semi", "extra", "ultra", "expanded", "compressed", "code",
     ];
-    name.to_lowercase()
+    let root = name
+        .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !DROP.contains(w) && !w.chars().all(|c| c.is_ascii_digit()))
         .collect::<Vec<_>>()
-        .join(" ")
+        .join(" ");
+    // tên chỉ gồm từ bị bỏ ("Display Pro"): giữ nguyên tên, kẻo mọi tên như vậy thành cùng gốc rỗng
+    if root.is_empty() { name.trim().to_lowercase() } else { root }
 }
 
+/// Thời kỳ theo KIỂU DÁNG GỐC của subclass (không phải năm phát hành font): 0 Phục hưng, 1 thế kỷ 18,
+/// 2 thế kỷ 19, 3 thế kỷ 20 trở đi. Không chắc thì để trống (pair-kinds.md §8).
 fn era(sub: &str) -> Option<u8> {
     Some(match sub {
         "venetian_oldstyle" | "garalde" | "humanist_oldstyle" => 0,
-        "transitional" => 1,
-        "didone" | "clarendon" | "egyptian" | "grotesque" => 2,
-        "neo_grotesque" | "geometric" | "humanist" | "flared" | "rounded" | "squarish" | "humanist_slab" => 3,
+        "transitional" | "formal_copperplate" => 1,
+        "didone" | "clarendon" | "egyptian" | "grotesque" | "slab" | "typewriter" => 2,
+        "neo_grotesque" | "geometric" | "humanist" | "flared" | "rounded" | "squarish" | "humanist_slab" | "sans_mono"
+        | "coding" | "brush" | "casual_brush" | "signature" | "handwritten" => 3,
         _ => return None,
     })
 }
 
 fn serifish(c: Class) -> bool {
     matches!(c, Class::Serif | Class::Slab)
+}
+
+/// Nghiêng rõ (italic/oblique) theo độ nghiêng đo được.
+fn slanted(t: &Traits) -> bool {
+    t.slant_deg.is_some_and(|s| s.abs() >= 4.0)
+}
+
+// Ngưỡng của hai kiểu dưới là GIẢ THUYẾT, chưa kiểm mù: docs/team/research/pair-kinds.md.
+/// Cách nhau từ 300 (Regular–Bold) là rõ; 200 (Regular–SemiBold) tạm được.
+const WEIGHT_STEP: (u16, u16) = (300, 200);
+/// Tỉ số bề ngang chữ o ÷ x-height giữa hai font: rõ / tạm.
+const WIDTH_RATIO: (f32, f32) = (1.2, 1.1);
+/// Mono phụ trợ khác bộ: độ lệch tối đa (x-height em, stem) cho good / ok.
+const MONO_GOOD: (f32, f32) = (0.025, 0.02);
+const MONO_OK: (f32, f32) = (0.041, 0.04);
+
+/// Cùng hệ chữ (cùng bộ, cùng vỏ, cùng đứng hoặc cùng nghiêng), phân cấp bằng weight hoặc bề ngang.
+fn weight_width(a: &Traits, b: &Traits, ctx: &PairCtx, reasons: &mut Vec<Reason>) -> Fit {
+    let (x, y) = (a.eff(), b.eff());
+    let other_shell = !ctx.same_family && x != Class::Uncertain && y != Class::Uncertain && x != y;
+    if !ctx.same_family_root || other_shell {
+        reasons.push(Reason::new("not_same_family"));
+        return Fit::Weak;
+    }
+    if slanted(a) != slanted(b) {
+        reasons.push(Reason::new("weight_width_similar"));
+        return Fit::Weak;
+    }
+    let (Some(wa), Some(wb)) = (a.weight_class, b.weight_class) else {
+        return Fit::Unknown;
+    };
+    let step = wa.abs_diff(wb);
+    if step >= WEIGHT_STEP.1 {
+        reasons.push(Reason::with("weight_contrast", "delta", f32::from(step)));
+        return if step >= WEIGHT_STEP.0 { Fit::Good } else { Fit::Ok };
+    }
+    // weight gần nhau: xét bề ngang (chữ đậm hơn cũng rộng hơn đôi chút, nên chỉ xét sau weight)
+    let ratio = a.width.zip(b.width).filter(|(p, q)| *p > 0.0 && *q > 0.0).map(|(p, q)| p.max(q) / p.min(q));
+    match ratio {
+        Some(r) if r >= WIDTH_RATIO.1 => {
+            reasons.push(Reason::with("width_contrast", "ratio", r));
+            if r >= WIDTH_RATIO.0 { Fit::Good } else { Fit::Ok }
+        }
+        _ => {
+            reasons.push(Reason::new("weight_width_similar"));
+            Fit::Weak
+        }
+    }
+}
+
+/// Đúng một bên là mono; hợp khi cùng bộ, hoặc x-height và độ đậm nét khớp.
+fn mono_companion(a: &Traits, b: &Traits, ctx: &PairCtx, reasons: &mut Vec<Reason>) -> Fit {
+    let (x, y) = (a.eff(), b.eff());
+    if x == Class::Uncertain || y == Class::Uncertain {
+        return Fit::Unknown;
+    }
+    match (x == Class::Mono, y == Class::Mono) {
+        (false, false) => {
+            reasons.push(Reason::new("no_mono_side"));
+            Fit::Weak
+        }
+        (true, true) => {
+            reasons.push(Reason::new("both_mono"));
+            Fit::Weak
+        }
+        _ if ctx.same_family_root => {
+            reasons.push(Reason::new("mono_companion_family"));
+            Fit::Good
+        }
+        _ => {
+            let (Some(xa), Some(xb), Some(sa), Some(sb)) = (a.x_height_em, b.x_height_em, a.stem, b.stem) else {
+                return Fit::Unknown;
+            };
+            let (dx, ds) = ((xa - xb).abs(), (sa - sb).abs());
+            let within = |t: (f32, f32)| dx <= t.0 && ds <= t.1;
+            let fit = if within(MONO_GOOD) {
+                Fit::Good
+            } else if within(MONO_OK) {
+                Fit::Ok
+            } else {
+                Fit::Weak
+            };
+            reasons.push(Reason::new(if fit == Fit::Weak { "mono_companion_mismatch" } else { "mono_companion_match" }));
+            fit
+        }
+    }
 }
 
 pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> StyleFit {
@@ -614,6 +728,8 @@ pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> St
     }
 
     let base = match style {
+        PairStyle::WeightWidth => weight_width(a, b, ctx, &mut reasons),
+        PairStyle::MonoCompanion => mono_companion(a, b, ctx, &mut reasons),
         PairStyle::Contrast => {
             if a.eff() == Class::Uncertain || b.eff() == Class::Uncertain {
                 Fit::Unknown
@@ -627,9 +743,17 @@ pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> St
         }
         PairStyle::Superfamily => {
             if ctx.same_family_root {
-                reasons.push(Reason::new("same_superfamily"));
+                let (x, y) = (a.eff(), b.eff());
+                let other_serif = x != Class::Uncertain && y != Class::Uncertain && serifish(x) != serifish(y);
+                reasons.push(Reason::new(if ctx.same_family {
+                    "same_family"
+                } else if other_serif {
+                    "same_superfamily"
+                } else {
+                    "same_family_extended"
+                }));
                 Fit::Good
-            } else if ctx.same_foundry {
+            } else if ctx.same_designer {
                 reasons.push(Reason::new("same_designer"));
                 Fit::Ok
             } else {
@@ -716,6 +840,90 @@ pub fn pair_style(a: &Traits, b: &Traits, ctx: &PairCtx, style: PairStyle) -> St
     StyleFit { fit, reasons, warnings }
 }
 
+// ---------------------------------------------------------------- khung xương và điểm liên tục (đợt 2)
+
+/// Đầu vào `skeleton`, đúng thứ tự: Aperture, ApertureE, StressDeg, Contrast, Counter, WidthCv, Width, XHeightCap.
+pub const SKEL_AXES_LEN: usize = 8;
+// Đo trên 62 family quen, nhãn do AI gán, CHƯA có người kiểm; tính lại khi có nhãn người.
+const SKEL_MEAN: [f32; SKEL_AXES_LEN] = [78.2419, 0.24727, 6.5, 1.93838, 0.48881, 0.27706, 0.97290, 0.70768];
+const SKEL_STD: [f32; SKEL_AXES_LEN] = [18.0623, 0.08027, 6.8228, 1.54300, 0.05154, 0.01821, 0.06653, 0.04862];
+const SKEL_CENTROIDS: [[f32; SKEL_AXES_LEN]; 3] = [
+    [0.872, 0.834, 0.419, 0.017, -0.139, -0.239, -0.110, -0.031],  // dynamic
+    [-0.615, -0.136, -0.400, 0.448, 0.116, -0.402, -0.560, 0.104], // rational
+    [-0.252, -0.765, 0.0, -0.537, 0.019, 0.729, 0.769, -0.087],    // geometric
+];
+/// Nhiệt độ softmax: đoán, chưa hiệu chỉnh.
+const SKEL_T: f32 = 2.0;
+/// Từ ngần này giá trị thiếu thì không đoán khung.
+const SKEL_MAX_MISSING: usize = 2;
+
+/// Chỉ serif, sans, slab có khung xương theo nghĩa này.
+pub fn skeleton_class(c: Class) -> bool {
+    matches!(c, Class::Serif | Class::Sans | Class::Slab)
+}
+
+/// Xác suất [dynamic, rational, geometric]. Giá trị thiếu tính như trung bình.
+pub fn skeleton(values: &[Option<f32>; SKEL_AXES_LEN]) -> Option<[f32; 3]> {
+    let v = values.map(|x| x.filter(|x| x.is_finite()));
+    if v.iter().filter(|x| x.is_none()).count() > SKEL_MAX_MISSING {
+        return None;
+    }
+    let d2 = SKEL_CENTROIDS.map(|c| (0..SKEL_AXES_LEN).map(|i| (v[i].map_or(0.0, |x| (x - SKEL_MEAN[i]) / SKEL_STD[i]) - c[i]).powi(2)).sum::<f32>());
+    let best = d2.into_iter().fold(f32::MAX, f32::min);
+    let e = d2.map(|d| (-(d - best) / SKEL_T).exp());
+    let sum: f32 = e.iter().sum();
+    Some(e.map(|x| x / sum))
+}
+
+fn near(delta: Option<f32>, t: f32) -> f32 {
+    delta.map_or(0.0, |d| (1.0 - d.abs() / t).max(0.0))
+}
+
+fn far(delta: Option<f32>, t: f32) -> f32 {
+    delta.map_or(0.0, |d| (d.abs() / t).min(1.0))
+}
+
+/// Điểm ghép liên tục 0..1: max theo kỹ thuật rồi cộng/trừ. Mọi hằng số là giá trị khởi đầu, chưa đo.
+pub fn pair_score(a: &Traits, b: &Traits, ctx: &PairCtx) -> f32 {
+    let diff = |x: Option<f32>, y: Option<f32>| Some(y? - x?);
+    let (ca, cb) = (a.eff(), b.eff());
+    let other_serif = ca != Class::Uncertain && cb != Class::Uncertain && serifish(ca) != serifish(cb);
+    let dct = diff(a.contrast, b.contrast);
+    let dxr = diff(a.x_height_cap, b.x_height_cap);
+    // "khác vỏ": khác serif hoặc khác tương phản
+    let shell = if other_serif { 1.0 } else { far(dct, 0.8) };
+    // cùng khung 0..1; `None` khi một bên không có khung
+    let same = a.skeleton.zip(b.skeleton).map(|(x, y)| x.iter().zip(y).map(|(p, q)| p * q).sum::<f32>());
+    let same_shell = ca != Class::Uncertain && cb != Class::Uncertain && serifish(ca) == serifish(cb) && dct.is_some_and(|d| d.abs() < 0.2);
+
+    let mut s = 0.0f32;
+    if ctx.same_family_root {
+        // mọi anh em cùng gốc (kể cả cùng vỏ: Nunito/Nunito Sans, bản width) đều là cặp superfamily
+        s = s.max(0.5 * same.unwrap_or(0.5) + 0.5 * near(dxr, 0.06));
+    } else if let Some(same) = same {
+        if shell > 0.0 && !same_shell {
+            let width = a.width.zip(b.width).filter(|(x, _)| *x > 0.0).map(|(x, y)| y / x - 1.0);
+            s = s.max(same * (0.5 * near(dxr, 0.08) + 0.3 * near(width, 0.2) + 0.2 * shell));
+        }
+        if other_serif && same < 0.5 {
+            // "một bên trung tính": tạm lấy sans ít tương phản (đợt 2b thay bằng độ nổi bật từ vector ảnh)
+            let neutral = |t: &Traits| t.eff() == Class::Sans && t.contrast.is_some_and(|c| c <= 1.2);
+            let n = if neutral(a) != neutral(b) { 1.0 } else { 0.0 };
+            s = s.max((1.0 - same) * shell * (0.6 * near(dxr, 0.08) + 0.4 * n));
+        }
+    }
+    if ctx.same_foundry || ctx.same_designer {
+        s += 0.08;
+    }
+    if same_shell && same.is_some_and(|x| x < 0.3) {
+        s -= 0.25;
+    }
+    if !ctx.same_family_root && ctx.embed_cos.is_some_and(|c| c > 0.92) {
+        s -= 0.3;
+    }
+    s.clamp(0.0, 1.0)
+}
+
 /// Dựng `Traits` từ báo cáo phân tích một face (phân loại bằng `classify_v2`). `has_tnum`/độ đầy đủ họ để `None`: báo cáo một face không biết cả họ.
 pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
     use crate::classify::{ClassifyInput, classify_v2};
@@ -739,10 +947,18 @@ pub fn traits_from_face(face: &crate::FaceReport) -> Option<Traits> {
         stress_deg: m.stress_abs,
         a_storeys: m.a_storeys,
         g_storeys: m.g_storeys,
+        weight_class: face.metadata.weight_class,
+        slant_deg: face.anatomy.slant_deg.value,
         vi_missing: Some(face.vietnamese.missing.len() as u32),
         has_tnum: None,
         family_rb: None,
         family_italic: None,
+        skeleton: if skeleton_class(c.class) {
+            let an = &face.anatomy;
+            skeleton(&[an.aperture, an.aperture_e, an.stress_deg, an.contrast, an.counter, an.width_cv, an.width, an.x_height_cap].map(|m| m.value))
+        } else {
+            None
+        },
     })
 }
 

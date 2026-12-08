@@ -1,4 +1,6 @@
 //! Superfamily (R2): bảng tay (chỉ từ tập tune) cộng quy tắc metadata — designer, tiền tố tên.
+use fontatlas_core::pairing::family_root;
+
 use crate::profile::FaceProfile;
 use crate::reference::IndexError;
 
@@ -55,6 +57,8 @@ impl SuperfamilyTable {
             .map(|(g, _)| g.as_str())
     }
 
+    /// Định nghĩa superfamily DUY NHẤT (nhãn ghép, cổng, đếm số họ): đúng cùng họ, cùng nhóm trong bảng, cùng gốc tên
+    /// (`family_root`), hoặc cùng từ đầu mà metadata không phủ nhận. Cùng designer KHÔNG tự thành superfamily.
     pub fn related(&self, a: &FaceProfile, b: &FaceProfile) -> bool {
         let (fa, fb) = (norm(&a.family), norm(&b.family));
         if fa == fb {
@@ -66,8 +70,12 @@ impl SuperfamilyTable {
         {
             return true;
         }
-        if same_designer(a, b) {
-            return true;
+        let maker = |p: &FaceProfile| p.manufacturer.as_deref().map(norm).filter(|s| !s.is_empty());
+        let (ma, mb) = (maker(a), maker(b));
+        let same_maker = ma.is_some() && ma == mb;
+        let root = family_root(&a.family);
+        if root == family_root(&b.family) {
+            return !PREFIX_STOP_UNLESS_SAME_MANUFACTURER.contains(&root.as_str()) || same_maker;
         }
         let (Some(pa), Some(pb)) = (fa.split_whitespace().next(), fb.split_whitespace().next())
         else {
@@ -77,19 +85,10 @@ impl SuperfamilyTable {
             return false;
         }
         if PREFIX_STOP_UNLESS_SAME_MANUFACTURER.contains(&pa) {
-            let ma = a
-                .manufacturer
-                .as_deref()
-                .map(norm)
-                .filter(|s| !s.is_empty());
-            let mb = b
-                .manufacturer
-                .as_deref()
-                .map(norm)
-                .filter(|s| !s.is_empty());
-            return ma.is_some() && ma == mb;
+            return same_maker;
         }
-        true
+        // hai hãng khác nhau và không cùng designer: trùng từ đầu chỉ là trùng tên
+        same_maker || ma.is_none() || mb.is_none() || same_designer(a, b)
     }
 }
 

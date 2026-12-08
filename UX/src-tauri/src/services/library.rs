@@ -50,7 +50,17 @@ pub(crate) fn to_store_query(q: &FaceQueryDto) -> FaceQuery {
         var_weight: q.var_axis_match.wght,
         var_width: q.var_axis_match.wdth,
         group_by_family: q.group_by_family,
+        anatomy: q.anatomy.iter().map(|a| fontatlas_store::TraitFilter { id: a.trait_id.clone(), codes: a.codes.clone() }).collect(),
+        ot_features: q.ot_features.clone(),
+        ot_any: q.ot_mode == crate::dto::langs::LangModeDto::Any,
+        color: q.color,
+        formats: q.formats.clone(),
+        style_count: q.style_count,
         badge_lang: Some(q.badge_lang.clone().unwrap_or_else(|| crate::services::langs::DEFAULT_BADGE_LANG.to_string())),
+        anatomy_group: match q.anatomy_group {
+            crate::dto::library::AnatomyGroupDto::Face => fontatlas_store::AnatomyGroup::Face,
+            crate::dto::library::AnatomyGroupDto::Family => fontatlas_store::AnatomyGroup::Family,
+        },
     }
 }
 
@@ -112,6 +122,16 @@ pub(crate) fn scope_of(state: &AppState, q: &FaceQueryDto) -> Result<Option<Vec<
         scope = Some(by_keys);
     }
     Ok(scope)
+}
+
+/// Đếm cho bộ lọc nhóm kiểu: thẻ OpenType phổ biến, font màu, định dạng (mỗi facet bỏ bộ lọc của chính nó).
+pub fn filter_facets(state: &AppState, q: &FaceQueryDto) -> Result<crate::dto::library::FilterFacetsDto, CmdError> {
+    use crate::dto::library::{FilterFacetsDto, FilterFacetValueDto};
+    let scope = scope_of(state, q)?;
+    let sq = to_store_query(q);
+    let f = state.with_store(|s| Ok(s.filter_facets(&sq, scope.as_deref(), 60)?))?;
+    let v = |x: Vec<(String, u32)>| x.into_iter().map(|(value, count)| FilterFacetValueDto { value, count }).collect();
+    Ok(FilterFacetsDto { ot_features: v(f.ot_features), color_no: f.color[0], color_yes: f.color[1], formats: v(f.formats) })
 }
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {

@@ -5,7 +5,7 @@ import type { Api } from './index';
 import type { ComboSuggestionDto, FaceKeyDto, FaceRowDto, FitDto, RecentViewDto, WhyDto } from '../bindings';
 
 type SuggestApi = Pick<Api, 'deskSuggest' | 'suggestPartners' | 'suggestCombos' | 'roleFit' | 'recentViews' | 'recordView' | 'clearRecentViews'>;
-const PAIR_STYLES = ['contrast', 'superfamily', 'same_structure', 'same_era', 'display_vs_neutral', 'harmony'];
+const PAIR_STYLES = ['contrast', 'superfamily', 'same_structure', 'same_era', 'display_vs_neutral', 'harmony', 'weight_width', 'mono_companion'];
 const PROFILES = ['body', 'caption', 'heading', 'display', 'quote', 'label', 'numerals'];
 const PRESETS = ['display', 'heading', 'subheading', 'body', 'caption', 'accent', 'quote', 'label', 'numerals'];
 const kOf = (k: FaceKeyDto) => `${k.hashHex}:${k.faceIndex}`;
@@ -46,13 +46,13 @@ export function createMockSuggest(deps: { rows: () => FaceRowDto[]; caseFaces: (
     async suggestPartners(anchor, req) {
       for (const s of req.styles) if (!PAIR_STYLES.includes(s)) throw bad('style_unknown');
       const target = profileOf(req.targetRole.name, req.targetRole.profile);
-      if (target === null) return { items: [], total: 0 };
+      if (target === null) return { items: [], total: 0, unavailable: [] };
       const pool = mocksort(usable().filter(r => r.family !== deps.rows().find(x => kOf(key(x)) === kOf(anchor))?.family && passFilter(r, req.filter as never, req.projectVi)));
       const items = pool.slice(req.offset, req.offset + req.limit).map((r, i) => ({
         face: key(r), row: r, gate: i % 5 === 4 ? 'controlled' : 'safe', styles: [req.styles[0] ?? PAIR_STYLES[i % 3]],
         roleFit: fitOf(r, target), styleFit: 'ok' as FitDto, reasons: [why('class_not_contrasting'), why('x_height_ok')], warnings: i % 7 === 6 ? [why('xheight_mismatch', [['delta', 0.1]])] : [],
       }));
-      return { items, total: pool.length };
+      return { items, total: pool.length, unavailable: [] };
     },
     async suggestCombos(req) {
       for (const s of req.styles) if (!PAIR_STYLES.includes(s)) throw bad('style_unknown');
@@ -72,7 +72,7 @@ export function createMockSuggest(deps: { rows: () => FaceRowDto[]; caseFaces: (
           return { role, face: key(row), row, fit: fitOf(row, profileOf(role.name, role.profile)), locked: !!lock, reasons: [why('x_height_ok')] };
         });
         if (new Set(slots.map(s => s.row.family)).size < Math.min(2, slots.length)) continue;
-        out.push({ slots, style: req.styles[0] ?? PAIR_STYLES[out.length % 3], reasons: [why('class_not_contrasting')], warnings: [], viMissing: slots.reduce((n, s) => n + (s.row.supportsVi ? 0 : s.row.viMissing), 0), score: 90 - out.length * 7, seed: req.seed });
+        out.push({ slots, style: req.styles[0] ?? PAIR_STYLES[out.length % 3], reasons: i % 3 === 2 ? [why('class_not_contrasting')] : [why('x_height_ok')], warnings: [], viMissing: slots.reduce((n, s) => n + (s.row.supportsVi ? 0 : s.row.viMissing), 0), score: 90 - out.length * 7, seed: req.seed });
       }
       return out;
     },

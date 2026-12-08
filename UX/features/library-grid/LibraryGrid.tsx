@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCardFields } from '../../store/cardFields';
 import { List, useListRef, type RowComponentProps } from 'react-window';
 import type { LibraryApi } from './api';
-import { CARD_ROW2_H, DEFAULT_PREVIEW_MODE, FaceCell, type PickMods, type PreviewMode } from './FaceCell';
-import { useCardFields } from '../../store/cardFields';
+import { DEFAULT_PREVIEW_MODE, FaceCell, type PickMods, type PreviewMode } from './FaceCell';
 import { FontFaceLoader, ScrollVelocity, browserLoaderDeps } from './fontFaceLoader';
 import { usePagedFaces, type PagedFaces } from './pagedFaces';
+import { PendingBar, useLate } from './PendingBar';
 import { GroupHeader } from './GroupHeader';
 import { useFamilyGroups } from './familyGroups';
 import { HEADER_H, buildLayout, faceSpansOf, groupsCover, rowOfFace, type FamilyGroup, type LayoutRow } from './groupLayout';
 import { PreviewBlobs } from './previewBlobs';
-import { DEFAULT_SAMPLE, bucketFor, cellMinWidth, cssSize, previewBox, type FaceRow, type GridQuery, type PxBucket } from './types';
+import type { FaceTagSource } from './faceTags';
+import { DEFAULT_SAMPLE, bucketFor, cardHeight, cellMinWidth, cssSize, previewBox, type FaceRow, type GridQuery, type PxBucket } from './types';
 import { t } from '../../i18n';
 
 export { HOVER_DELAY_MS, DEFAULT_PREVIEW_MODE, type CellState, type PickMods, type PreviewMode } from './FaceCell';
@@ -41,6 +43,8 @@ export type LibraryGridProps = {
   refreshKey?: number;
   /** Đang quét: total=0 thoáng qua không được thay dữ liệu cũ ngay. */
   scanning?: boolean;
+  /** Tag gán cho từng face, hiện ở chân thẻ dạng lưới. */
+  faceTags?: FaceTagSource;
 };
 
 const NOOP = () => {};
@@ -50,7 +54,7 @@ type RowProps = {
   cols: number; total: number; paged: PagedFaces | null; version: number; applied: Applied | null;
   api: LibraryApi; px: PxBucket; text: string; mode: PreviewMode; selectedFaceId: number | null; selectedKey: string | null;
   blobs: PreviewBlobs; loader: FontFaceLoader | null; onSelect(row: FaceRow): void; onStale(): void;
-  fontSize?: number; layout: 'grid' | 'list'; boxHeight: number; rows: number;
+  fontSize?: number; layout: 'grid' | 'list'; boxHeight: number; rows: number; faceTags?: FaceTagSource;
   isActive?(row: FaceRow): boolean; isFavorite?(row: FaceRow): boolean; onToggleFavorite?(row: FaceRow): void;
   activeScopeOf?(row: FaceRow): 'session' | 'persistent' | 'available' | undefined; onToggleActive?(row: FaceRow): void;
   selectedKeys?: ReadonlySet<string>; onPick?: LibraryGridProps['onPick']; onContextMenu?: LibraryGridProps['onContextMenu'];
@@ -59,7 +63,7 @@ type RowProps = {
   headFamily: string | null; onHeadFocus(family: string): void; onHeadNav(groupIndex: number, delta: number): void;
 };
 
-function Row({ index, style, rows, cols, total, paged, applied, api, px, text, mode, selectedFaceId, selectedKey, selectedKeys, blobs, loader, onSelect, onPick, onContextMenu, onStale, fontSize, layout, boxHeight, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, gl, groups, collapsed, onToggleGroup, headFamily, onHeadFocus, onHeadNav }: RowComponentProps<RowProps>) {
+function Row({ index, style, rows, cols, total, paged, applied, api, px, text, mode, selectedFaceId, selectedKey, selectedKeys, blobs, loader, onSelect, onPick, onContextMenu, onStale, fontSize, layout, boxHeight, faceTags, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, gl, groups, collapsed, onToggleGroup, headFamily, onHeadFocus, onHeadNav }: RowComponentProps<RowProps>) {
   if (index >= rows) return <div role="presentation" style={style} />; // hàng đệm đáy
   const lr: LayoutRow | null = gl ? gl[index] ?? null : null;
   if (lr && lr.kind === 'head') return <GroupHeader group={groups![lr.g]} collapsed={collapsed.has(groups![lr.g].family)} onToggle={onToggleGroup} tabStop={headFamily === groups![lr.g].family} onFocusHead={onHeadFocus} onNavigate={d => onHeadNav(lr.g, d)} style={style} />;
@@ -79,7 +83,7 @@ function Row({ index, style, rows, cols, total, paged, applied, api, px, text, m
       <FaceCell key={row ? `${i}:${row.faceId}` : `p${i}`} row={row} url={url} px={px} text={text} mode={mode}
         selected={!!row && (selectedKeys ? selectedKeys.has(`${row.hashHex}:${row.faceIndex}`) || `${row.hashHex}:${row.faceIndex}` === selectedKey : selectedKey ? `${row.hashHex}:${row.faceIndex}` === selectedKey : row.faceId === selectedFaceId)} blobs={blobs} loader={loader} onSelect={onSelect} onStale={onStale}
         index={i} onPick={onPick} onContextMenu={onContextMenu}
-        fontSize={fontSize} layout={layout} boxHeight={boxHeight} active={!!row && !!isActive?.(row)} favorite={row ? (isFavorite ? isFavorite(row) : row.isFavorite) : false} onToggleFavorite={onToggleFavorite} activeScope={row ? activeScopeOf?.(row) : undefined} onToggleActive={onToggleActive} />,
+        fontSize={fontSize} layout={layout} boxHeight={boxHeight} faceTags={faceTags} active={!!row && !!isActive?.(row)} favorite={row ? (isFavorite ? isFavorite(row) : row.isFavorite) : false} onToggleFavorite={onToggleFavorite} activeScope={row ? activeScopeOf?.(row) : undefined} onToggleActive={onToggleActive} />,
     );
   }
   return <div role="row" style={{ ...style, display: 'flex' }}>{cells}</div>;
@@ -116,12 +120,13 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>, fixed: { width?: n
 export function LibraryGrid({
   api, query, sampleText = DEFAULT_SAMPLE, px: pxProp = 48, previewMode = DEFAULT_PREVIEW_MODE,
   selectedFaceId = null, selectedKey = null, onSelect = NOOP, loader: loaderProp, velocity: velocityProp, blobs: blobsProp, width, height,
-  fontSize, layout = 'grid', bottomInset = 0, emptyState, refreshKey = 0, scanning = false, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, selectedKeys, onPick, onContextMenu, onHiddenRanges, collapsed: collapsedProp, onToggleGroup: onToggleGroupProp,
+  fontSize, layout = 'grid', bottomInset = 0, emptyState, refreshKey = 0, scanning = false, faceTags, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, selectedKeys, onPick, onContextMenu, onHiddenRanges, collapsed: collapsedProp, onToggleGroup: onToggleGroupProp,
 }: LibraryGridProps): React.JSX.Element {
   const px: PxBucket = fontSize ? bucketFor(fontSize) : pxProp;
   const box = useRef<HTMLDivElement>(null);
   const size = useSize(box, { width, height });
   const { paged, snap } = usePagedFaces(api, query);
+  const late = useLate(snap.pending && snap.total !== null);
   const seenRefresh = useRef(refreshKey);
   const scanningRef = useRef(scanning); scanningRef.current = scanning;
   useEffect(() => {
@@ -198,19 +203,19 @@ export function LibraryGrid({
     return () => { alive = false; if (pending.current === key) pending.current = null; };
   }, [api, applied, sampleText, px]);
 
-  const row2 = useCardFields(s => s.fields.includes('license') || s.fields.includes('variable'));
+  const density = useCardFields(s => s.density);
   let cols: number; let rowH: number; let boxHeight: number;
   if (fontSize) {
     const dispH = previewBox(px, fontSize).height;
     cols = layout === 'list' ? 1 : Math.max(1, Math.floor((size.width - 28) / (cellMinWidth(fontSize) + 8)));
-    boxHeight = Math.ceil(layout === 'list' ? Math.max(48, dispH + 20) : Math.max(132, dispH + 78) + (row2 ? CARD_ROW2_H : 0));
+    boxHeight = layout === 'list' ? Math.ceil(Math.max(48, dispH + 20)) : cardHeight(px, fontSize, density);
     rowH = boxHeight + 8;
   } else {
     const { width: cw, height: ch } = cssSize(px);
     cols = Math.max(1, Math.floor(size.width / (cw + 24)));
     rowH = ch + 64;
-    boxHeight = ch + 48 + (layout === 'grid' && row2 ? CARD_ROW2_H : 0);
-    rowH = rowH + (layout === 'grid' && row2 ? CARD_ROW2_H : 0);
+    boxHeight = layout === 'grid' ? ch + 80 : ch + 48;
+    rowH = boxHeight + 8;
   }
   // Trang đầu chưa về (total chưa biết, không lỗi): dựng sẵn khung xương cùng kích thước thẻ thay vì vùng trắng (máy nặng: có thể chờ vài giây).
   const skeletonCount = snap.total === null && !snap.error ? cols * (Math.ceil(size.height / Math.max(1, rowH)) + 1) : 0;
@@ -241,6 +246,15 @@ export function LibraryGrid({
   const rowCount = glayout ? glayout.length : Math.ceil(total / cols);
   // Neo cuộn theo FACE đầu tiên đang thấy: bật/tắt nhóm, thu gọn, đổi số cột, đổi cao hàng… đều giữ đúng font đó trong tầm nhìn.
   const listRef = useListRef(null);
+  // Kết quả của chữ tìm mới thay tại chỗ (lưới không bị dựng lại) → cuộn về đầu.
+  const shownText = useRef(snap.query?.text ?? '');
+  useEffect(() => {
+    const next = snap.query?.text ?? '';
+    if (shownText.current === next || snap.pending) return;
+    shownText.current = next;
+    const el = listRef.current?.element;
+    if (el) el.scrollTop = 0;
+  }, [snap.query, snap.pending, listRef]);
   const topFace = useRef(0);
   const anchorQuery = useRef(snap.queryKey);
   useLayoutEffect(() => {
@@ -263,7 +277,8 @@ export function LibraryGrid({
   }, [groups, headRows, listRef]);
 
   return (
-    <div ref={box} role="grid" data-layout={layout} data-grouped={glayout ? 'true' : undefined} aria-rowcount={rowCount} aria-colcount={cols} style={{ width: width ?? '100%', height: height ?? '100%' }}>
+    <div ref={box} role="grid" data-layout={layout} data-grouped={glayout ? 'true' : undefined} data-pending={late || undefined} aria-busy={late || undefined} aria-rowcount={rowCount} aria-colcount={cols} style={{ width: width ?? '100%', height: height ?? '100%' }}>
+      <PendingBar on={late} />
       {previewError && (
         <div role="alert">
           {t('grid.previewFail', { msg: previewError })}{' '}
@@ -288,7 +303,7 @@ export function LibraryGrid({
           overscanCount={2}
           defaultHeight={size.height}
           style={{ height: '100%', width: '100%' }}
-          rowProps={{ headFamily, onHeadFocus: setActiveHead, onHeadNav: navHead, cols, total, paged, version: snap.version, applied, api, px, text: sampleText, mode: previewMode, selectedFaceId, selectedKey, selectedKeys, blobs, loader, onSelect, onPick, onContextMenu, onStale, fontSize, layout, boxHeight, rows: rowCount, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, gl: glayout, groups, collapsed, onToggleGroup: toggleGroup }}
+          rowProps={{ headFamily, onHeadFocus: setActiveHead, onHeadNav: navHead, cols, total, paged, version: snap.version, applied, api, px, text: sampleText, mode: previewMode, selectedFaceId, selectedKey, selectedKeys, blobs, loader, onSelect, onPick, onContextMenu, onStale, fontSize, layout, boxHeight, rows: rowCount, faceTags, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, gl: glayout, groups, collapsed, onToggleGroup: toggleGroup }}
           onRowsRendered={({ startIndex, stopIndex }) => {
             if (glayout && groups) { const r0 = glayout[startIndex]; if (r0) topFace.current = r0.kind === 'head' ? groups[r0.g].start : r0.first; } else topFace.current = startIndex * cols;
             if (glayout && groups) faceSpansOf(glayout, groups, startIndex, stopIndex).forEach(([a, b]) => paged?.ensureRange(a, b));

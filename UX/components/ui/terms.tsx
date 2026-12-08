@@ -48,6 +48,9 @@ const ILLU: Record<string, ReactNode> = {
   'sub.monoline_script': <>{guide(44, false)}<path d="M12 40C24 6 32 6 32 24C32 42 42 42 50 28C58 14 64 44 84 22" strokeWidth="3" /><path d="M8 52H88" className="acc" strokeDasharray="2 4" /></>,
   'sub.coding': <><rect x="34" y="8" width="28" height="36" rx="12" strokeWidth="3.2" /><path d="M40 38L56 14" className="acc" strokeWidth="2.6" /><path d="M10 50H86" strokeDasharray="2 4" opacity=".55" strokeWidth="1.2" /></>,
   hybrid: <><circle cx="38" cy="26" r="16" /><circle cx="58" cy="26" r="16" className="acc" /></>,
+  apex_pointed: <>{guide(44, false)}{guide(10)}<path d="M26 44L48 10L70 44" strokeWidth="3" /><path d="M48 4V10" className="acc" /></>,
+  apex_flat: <>{guide(44, false)}{guide(10)}<path d="M26 44L42 10H54L70 44" strokeWidth="3" /><path d="M42 5H54" className="acc" /></>,
+  apex_round: <>{guide(44, false)}{guide(10)}<path d="M26 44L41 18Q48 4 55 18L70 44" strokeWidth="3" /><path d="M48 4V10" className="acc" strokeDasharray="2 3" /></>,
   baseline: <>{guide(44, false)}<path d="M30 44V16M30 26c4-4 14-4 14 5v13" /></>,
 };
 /** Thuật ngữ đã có hình riêng, hoặc dùng lại icon trục (24×24) phóng to. */

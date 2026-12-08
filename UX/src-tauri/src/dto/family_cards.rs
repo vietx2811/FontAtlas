@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::dto::library::{FaceKeyDto, FaceQueryDto};
+use crate::dto::library::{AxisCoordDto, FaceKeyDto, FaceQueryDto, InstanceDto};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -62,6 +62,14 @@ pub struct CardStyleDto {
     /// Có khi face đã nằm trong Library; `null` với style chưa tải (xem trước qua `previewFamilyStyle`).
     pub face: Option<FaceKeyDto>,
     pub availability: FamilyAvailabilityDto,
+    /// Toạ độ trục biến của chính style này (đơn vị trục) cho `font-variation-settings`; rỗng = font tĩnh.
+    /// Họ chưa tải chỉ biết `wght`/`ital` theo danh mục.
+    pub coords: Vec<AxisCoordDto>,
+    /// Named instance của face biến (tối đa 32, thứ tự `fvar`); rỗng = tĩnh hoặc chưa tải.
+    pub instances: Vec<InstanceDto>,
+    /// Số byte của file font; `null` khi chưa tải (giao diện tính ngân sách bộ nhớ khi nạp xem trước).
+    #[ts(type = "number | null")]
+    pub file_size: Option<u64>,
 }
 
 /// Độ phủ tiếng Việt: Library đo thật (`viMissing`); họ chưa tải chỉ biết cờ của danh mục.
@@ -152,6 +160,8 @@ pub struct FamilyQueryDto {
     pub tag_ids: Vec<i64>,
     /// Chỉ họ đã tải mà danh mục có bản mới.
     pub updates_only: bool,
+    /// Số kiểu của họ, khoảng đóng [min, max] (mọi nguồn; thẻ Google dùng số kiểu của danh mục).
+    pub style_count: Option<[u32; 2]>,
     pub sort: FamilySortDto,
     pub descending: bool,
     pub offset: u32,

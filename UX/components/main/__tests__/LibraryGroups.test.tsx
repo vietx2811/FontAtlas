@@ -18,7 +18,7 @@ const familyOf = (key: string) => [...useSelectionStore.getState().rows.values()
 
 async function mount(api: Api = createMockApi()) {
   const r = render(<FaceActionsProvider api={api}><NoticeStack /><Library api={api} width={1300} height={800} /></FaceActionsProvider>);
-  useUiStore.getState().setGroupByFamily(true);
+  useUiStore.getState().setLayout('list'); useUiStore.getState().setGroupByFamily(true);
   await settle();
   return { api, ...r };
 }

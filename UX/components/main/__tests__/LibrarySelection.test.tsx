@@ -116,7 +116,7 @@ describe('Library multi-select', () => {
     it('with a tooltip showing: the first Esc closes only the tooltip, wherever focus is', async () => {
       await mount();
       const c = select2();
-      fireEvent.pointerEnter(within(c[0]).getByTestId('vi-mark'));
+      fireEvent.pointerEnter(within(c[0]).getByRole('button', { name: 'Yêu thích' }));
       await act(async () => { await new Promise(r => setTimeout(r, 520)); });
       expect(screen.getByRole('tooltip')).toBeInTheDocument();
       esc(c[0]);
@@ -194,11 +194,11 @@ describe('Library multi-select', () => {
     const [a, b] = cells();
     click(a); click(b, { metaKey: true });
     const row = screen.getByRole('toolbar').closest('.fa-family-row')!;
-    expect(row.querySelectorAll('.fa-family-chip')).toHaveLength(1);
-    // bỏ chọn → hàng chỉ còn chip; không còn chip → hàng biến mất
+    expect(document.querySelectorAll('.fa-family-chip')).toHaveLength(1); // nút "‹ Library" trên breadcrumb
+    // bỏ chọn → hàng chỉ còn thông tin family; rời family → hàng biến mất
     fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Bỏ chọn' }));
     expect(screen.queryByRole('toolbar')).toBeNull();
-    expect(row.querySelector('.fa-family-chip')).not.toBeNull();
+    expect(within(row as HTMLElement).getByTestId('family-info')).toBeTruthy();
   });
 
   it('unfavouriting in Yêu thích drops those cards from the selection (they leave the query) but keeps the rest', async () => {
@@ -343,7 +343,7 @@ describe('Library multi-select', () => {
       expect(item('Bỏ yêu thích')).toBeInTheDocument();
     });
 
-    it('Thêm vào Font List ▸ Dự án mới… creates a project holding both fonts', async () => {
+    it('Thêm vào Font List ▸ Font List mới… creates a Font List holding both fonts', async () => {
       const api = await mount();
       const create = vi.spyOn(api, 'createCollection');
       const add = vi.spyOn(api, 'addToCollection');
@@ -368,7 +368,7 @@ describe('Library multi-select', () => {
       expect(useUiStore.getState().libraryRev).toBeGreaterThan(0); // thanh bên nạp lại danh sách dự án
     });
 
-    it('adds to an existing project and tags the selection', async () => {
+    it('adds to an existing Font List and tags the selection', async () => {
       const api = await mount();
       const col = await api.createCollection('Có sẵn', null);
       const tag = await api.createTag('Serif');
@@ -426,7 +426,7 @@ describe('Library multi-select', () => {
       expect(selected()).toHaveLength(0);
     });
 
-    it('selection bar opens the project list under its button', async () => {
+    it('selection bar opens the Font List list under its button', async () => {
       const api = await mount();
       await api.createCollection('Một', null);
       const c = cells();
@@ -438,13 +438,13 @@ describe('Library multi-select', () => {
   });
 });
 
-describe('Library: thêm vào dự án (G1)', () => {
+describe('Library: thêm vào Font List (G1)', () => {
   beforeEach(() => {
     useUiStore.setState(initial, true); useSelectionStore.getState().clear(); useFavoriteStore.setState({ overrides: new Map() }); useNoticeStore.setState({ notices: [] });
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('⌥⌘P mở danh sách dự án cho font đang chọn, Enter thêm vào dự án đó; không có vùng chọn thì không làm gì', async () => {
+  it('⌥⌘P mở danh sách Font List cho font đang chọn, Enter thêm vào Font List đó; không có vùng chọn thì không làm gì', async () => {
     const api = createMockApi(); const col = await api.createCollection('Menu', null);
     await mount(api);
     fireEvent.keyDown(window, { key: 'π', code: 'KeyP', altKey: true, metaKey: true }); await settle();
@@ -457,7 +457,7 @@ describe('Library: thêm vào dự án (G1)', () => {
     expect(useNoticeStore.getState().notices.some(n => /Đã thêm/.test(n.text))).toBe(true);
   });
 
-  it('kéo thẻ rồi thả lên mục dự án (đích data-drop-col) thêm font vào dự án và báo có Hoàn tác', async () => {
+  it('kéo thẻ rồi thả lên mục Font List (đích data-drop-col) thêm font vào Font List và báo có Hoàn tác', async () => {
     const api = createMockApi(); const col = await api.createCollection('Poster', null);
     await mount(api);
     const drop = document.createElement('div'); drop.dataset.dropCol = String(col.id); drop.dataset.dropName = 'Poster'; document.body.appendChild(drop);
@@ -494,7 +494,7 @@ describe('Library: thêm vào dự án (G1)', () => {
     drop.remove();
   });
 
-  it('kéo từ Dự án A sang B: mặc định thêm (A giữ nguyên); giữ ⌘ thì chuyển (A mất font), Hoàn tác đưa về A', async () => {
+  it('kéo từ Font List A sang B: mặc định thêm (A giữ nguyên); giữ ⌘ thì chuyển (A mất font), Hoàn tác đưa về A', async () => {
     const api = createMockApi(); const a = await api.createCollection('A', null); const b = await api.createCollection('B', null);
     const first = (await api.queryFaces({ limit: 1 })).items[0]; await api.addToCollection(a.id, [{ hashHex: first.hashHex, faceIndex: first.faceIndex }]);
     useUiStore.setState({ view: `col:${a.id}` });

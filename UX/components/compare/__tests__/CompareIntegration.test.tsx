@@ -7,6 +7,7 @@ import { useSelectionStore } from '../../../store/selection';
 import { useUiStore } from '../../../store/ui';
 import { Library } from '../../main/Library';
 import { TopBar } from '../../main/TopBar';
+import { SelectionPill } from '../../main/SelectionPill';
 import { ComparePage } from '../ComparePage';
 
 const initial = useUiStore.getState();
@@ -17,7 +18,7 @@ const cells = () => screen.getAllByRole('gridcell').filter(c => c.hasAttribute('
 function Shell({ api }: { api: ReturnType<typeof createMockApi> }) {
   const compare = useUiStore(s => s.compare);
   return <FaceActionsProvider api={api}>
-    <div style={{ display: compare ? 'none' : 'contents' }}><TopBar api={api} /><Library api={api} width={1300} height={800} /></div>
+    <div style={{ display: compare ? 'none' : 'contents' }}><TopBar api={api} /><Library api={api} width={1300} height={800} /><SelectionPill api={api} /></div>
     {compare && <ComparePage api={api} faces={compare} />}
   </FaceActionsProvider>;
 }
@@ -30,7 +31,7 @@ describe('Compare over a mounted library', () => {
     render(<Shell api={api} />); await settle();
     fireEvent.click(cells()[0]); fireEvent.click(cells()[1], { metaKey: true });
     expect(useSelectionStore.getState().rows.size).toBe(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+    fireEvent.click(screen.getByRole('button', { name: 'So sánh' }));
     await screen.findByRole('table');
     fireEvent.keyDown(document.body, { key: 'Escape' });
     await settle();
@@ -44,7 +45,7 @@ describe('Compare over a mounted library', () => {
     const api = createMockApi();
     render(<Shell api={api} />); await settle();
     fireEvent.click(cells()[0]); fireEvent.click(cells()[1], { metaKey: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' })); await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'So sánh' })); await screen.findByRole('table');
     fireEvent.keyDown(document.body, { key: 'a', metaKey: true });
     await settle();
     expect(useSelectionStore.getState().rows.size).toBe(2);
@@ -54,7 +55,7 @@ describe('Compare over a mounted library', () => {
     const api = createMockApi();
     render(<Shell api={api} />); await settle();
     fireEvent.click(cells()[0]); fireEvent.click(cells()[1], { metaKey: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Compare' })); await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'So sánh' })); await screen.findByRole('table');
     const tab = useUiStore.getState().panelTab;
     fireEvent.keyDown(document.body, { key: 'P', shiftKey: true });
     fireEvent.keyDown(document.body, { key: 'C', shiftKey: true });

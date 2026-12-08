@@ -18,7 +18,7 @@ describe('định dạng số theo ngôn ngữ UI', () => {
   it('chuỗi đã định dạng, tên và biến không phải đếm (id, px…) giữ nguyên', () => {
     setLocale('vi');
     expect(t('topbar.selected', { n: formatNumber(1234) })).toBe('1.234 chọn');
-    expect(t('act.why.case', { name: '2.000 Fonts' })).toBe('Bật cả Case «2.000 Fonts»');
+    expect(t('act.why.case', { name: '2.000 Fonts' })).toBe('Bật cả Pairing «2.000 Fonts»');
     expect(t('meta.created', { y: 2024 })).toBe('Tạo 2024'); // năm không có dấu ngăn nghìn
   });
 

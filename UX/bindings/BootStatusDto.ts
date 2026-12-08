@@ -3,4 +3,8 @@ import type { BootPhase } from "./BootPhase";
 import type { CmdError } from "./CmdError";
 import type { LegacyStateDto } from "./LegacyStateDto";
 
-export type BootStatusDto = { phase: BootPhase, storeError: CmdError | null, libraryRecreated: boolean, userBackup: string | null, legacy: LegacyStateDto, };
+export type BootStatusDto = { phase: BootPhase, storeError: CmdError | null, libraryRecreated: boolean, userBackup: string | null, 
+/**
+ * Thư mục bản sao lưu tự động, chỉ đặt khi mở thư viện thất bại và thư mục có thật.
+ */
+backupDir: string | null, legacy: LegacyStateDto, };

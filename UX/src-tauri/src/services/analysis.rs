@@ -1,8 +1,10 @@
 //! Chi tiết face, Similar và Pairing trên Index (không cần model: thiếu ảnh thì chạy theo trục).
+use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use fontatlas_index::{
+    SimilarMode,
     AxisId, Block, BodyWarning, ClashKind, FaceKey as IxKey, FaceProfile, Gate, GroupWeights,
     IndexError, Lang, PairAssessment, PairAxis, Q, Relation, Role, Side, SimilarHit,
     SimilarOptions, SimilarSource, explain_pair, fmt_num, summarize_face,
@@ -172,6 +174,17 @@ pub fn similar_families(
     opts: &SimilarOptsDto,
     q: &FaceQueryDto,
 ) -> Result<SimilarFamilyPageDto, CmdError> {
+    similar_families_where(state, face, opts, q, &|_| true)
+}
+
+/// Như `similar_families`, thêm điều kiện giữ ứng viên (MCP: chỉ font nhìn thấy được qua công tắc giấy phép).
+pub(crate) fn similar_families_where(
+    state: &AppState,
+    face: &FaceKeyDto,
+    opts: &SimilarOptsDto,
+    q: &FaceQueryDto,
+    keep: &dyn Fn(&IxKey) -> bool,
+) -> Result<SimilarFamilyPageDto, CmdError> {
     if opts.weight_range.is_some_and(|[lo, hi]| lo > hi) {
         return Err(CmdError::invalid_arg("weightRange đảo ngược"));
     }
@@ -183,6 +196,7 @@ pub fn similar_families(
     let latin_source = !b.meta.get(&key).is_some_and(|m| m.non_latin_primary);
     let filter = |p: &FaceProfile| {
         allowed.contains(&p.key)
+            && keep(&p.key)
             && (!latin_source || !b.meta.get(&p.key).is_some_and(|m| m.non_latin_primary))
             && (!opts.vi_only || b.meta.get(&p.key).is_some_and(|m| m.vi_supported))
             && (opts.source_ids.is_empty()
@@ -203,7 +217,30 @@ pub fn similar_families(
         embed_weight: if opts.use_image { None } else { Some(0.0) },
         k: 0,
     };
-    let mut groups = b.index.similar_families(&key, &o, &filter, 0, b.len())?;
+    let tiered = match opts.mode {
+        Some(SimilarModeDto::Structure) => Some((SimilarModeDto::Structure, SimilarMode::Structure)),
+        Some(SimilarModeDto::Details) => Some((SimilarModeDto::Details, SimilarMode::Details)),
+        // `overall` giữ nguyên cách so cũ cho tới khi đo tự động và chấm mù đều cho thấy 3 tầng lợi hơn
+        _ => None,
+    };
+    let tiered = match tiered {
+        Some((used, m)) => {
+            let mut p = m.params();
+            if !opts.use_image {
+                p.embed_weight = 0.0;
+            }
+            match b.index.similar_families_tiered_with(&key, &p, &filter, 0, b.len()) {
+                Ok(g) => Some((used, g)),
+                Err(IndexError::NotComparable(_)) => None,
+                Err(e) => return Err(e.into()),
+            }
+        }
+        None => None,
+    };
+    let (mode, mut groups) = match tiered {
+        Some(t) => t,
+        None => (SimilarModeDto::Overall, b.index.similar_families(&key, &o, &filter, 0, b.len())?),
+    };
     // macOS hidden system families (".Aqua Kana", ".New York", ".Hiragino … Interface") are UI
     // fonts that design apps do not list; never suggest them (seen on real /System/Library/Fonts).
     groups.retain(|g| !is_hidden_family(&g.family));
@@ -240,6 +277,7 @@ pub fn similar_families(
         })
         .collect();
     Ok(SimilarFamilyPageDto {
+        mode: Some(mode),
         total,
         offset: q.offset,
         items,
@@ -492,6 +530,66 @@ pub fn class_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<ClassFacet
         .collect();
     if unclassified > 0 {
         out.push(ClassFacetDto { class: "unclassified".into(), count: unclassified, subclasses: Vec::new() });
+    }
+    Ok(out)
+}
+
+/// Đếm theo từng đặc trưng đã ship; mỗi đặc trưng bỏ bộ lọc của chính nó, giữ mọi bộ lọc khác.
+/// `anatomy_group = family`: đếm family; một family tính vào giá trị `v` (hoặc `unknown`) nếu ≥ 1 kiểu của nó mang giá trị đó,
+/// nên tổng các giá trị có thể lớn hơn số family (family có kiểu khác nhau).
+pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyFacetDto>, CmdError> {
+    use crate::dto::library::AnatomyGroupDto;
+    let rows = state.with_store(|s| Ok(s.shipped_trait_values(TRAITS_VERSION)?))?;
+    let mut by: std::collections::HashMap<(String, fontatlas_index::FaceKey), Option<String>> = Default::default();
+    for (key, id, value) in rows {
+        let key = fontatlas_index::FaceKey { hash: blake3::Hash::from(key.hash).to_hex().to_string(), index: key.face_index };
+        by.insert((id, key), value);
+    }
+    let by_family = q.anatomy_group == AnatomyGroupDto::Family;
+    let family_of: std::collections::HashMap<fontatlas_index::FaceKey, String> = if by_family {
+        state
+            .with_store(|s| Ok(s.face_family_keys()?))?
+            .into_iter()
+            .map(|(k, fam)| (fontatlas_index::FaceKey { hash: blake3::Hash::from(k.hash).to_hex().to_string(), index: k.face_index }, fam))
+            .collect()
+    } else {
+        Default::default()
+    };
+    let all = crate::services::library::matching_keys(state, q)?;
+    let mut out = Vec::new();
+    for (id, codes) in SHIPPED {
+        let own;
+        let allowed = if q.anatomy.iter().any(|a| a.trait_id == *id) {
+            let mut other = q.clone();
+            other.anatomy.retain(|a| a.trait_id != *id);
+            own = crate::services::library::matching_keys(state, &other)?;
+            &own
+        } else {
+            &all
+        };
+        let mut values: Vec<AnatomyValueDto> = codes
+            .iter()
+            .chain([&NOT_APPLICABLE])
+            .map(|c| AnatomyValueDto { code: (*c).into(), count: 0, beta: fontatlas_core::anatomy2::is_beta(id, c) })
+            .collect();
+        // (family, giá trị) đã đếm; face mode: mỗi face một lần
+        let mut seen: std::collections::HashSet<(String, Option<String>)> = Default::default();
+        let mut unknown = 0u32;
+        for k in allowed {
+            let value = by.get(&(id.to_string(), k.clone())).and_then(Option::as_deref);
+            let slot = value.filter(|v| values.iter().any(|x| x.code == *v));
+            if by_family {
+                let Some(fam) = family_of.get(k) else { continue };
+                if !seen.insert((fam.clone(), slot.map(str::to_string))) {
+                    continue;
+                }
+            }
+            match slot.and_then(|v| values.iter_mut().find(|x| x.code == v)) {
+                Some(x) => x.count += 1,
+                None => unknown += 1,
+            }
+        }
+        out.push(AnatomyFacetDto { trait_id: (*id).into(), values, unknown });
     }
     Ok(out)
 }

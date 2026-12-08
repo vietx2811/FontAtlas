@@ -1,5 +1,6 @@
 // Mọi lệnh backend đi qua một interface; tên phương thức = tên lệnh 6a (camelCase).
 // Cài đặt thật: api/tauri.ts (invoke + Channel). Cài đặt giả: api/mock.ts (dev không có Tauri, Vitest).
+import type { AiPresenceDto } from '../bindings';
 import type { AiActivationApi } from './aiActivation';
 import type { FamilyCardsApi } from './familyCards';
 import type { TaskEvent, TaskListDto } from './taskTypes';
@@ -11,7 +12,7 @@ import type { LibraryAdoptPreviewDto, LibraryAdoptResultDto, LibraryEnqueueDto, 
 import type { AdobeStateDto, GfAutoFetchedDto, GfUndoDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto } from './onlineTypes';
 import type {
   ActivationEvent, ActivationReportDto, ActivationStateDto, AvailabilityDto, RestoreOutcomeDto, ConfirmedConflictDto, ReplacedEntryDto, BootEvent, BootStatusDto, CollectionDto, DeletedFontListDto, EmbedEvent, EmbedStatusDto, FaceDetailDto,
-  AxisStatsDto, AxisHistogramDto, LangListDto, LangCoverageDto, BriefDto, BriefStarterDto, CaseCompareDto, PeekOpenDto, PeekOpenResultDto, CaseSettingsDto, CaseDto, CaseSummaryDto, CasePatchDto, CaseOriginDto, AddToCaseDto, ComboDto, ComboPatchDto, ComboRoleDto, NewComboDto, DuplicateGroupDto, DuplicateSummaryDto, DuplicateKindDto, IgnoredGroupDto, ResolutionDto, ResolvePlanDto, ResolveRequestDto, ResolveResultDto, ResolveScopeDto, PairComboDto, PairTheseOpts, ClassFacetDto, ClassificationOverrideDto, SimilarFamilyPageDto, FaceQuery, FaceKeyDto, FamilyStyleDto, LegacyStateDto, PreviewCacheInfoDto, ProblemDto, NameClashDto, ModelEvent, ModelStatusDto, OnboardingDto, PairCandidateDto, PairOptsDto, ProgressDto, ScanEvent, FamilyGroupDto, RemoveSourceReportDto, RebuildLibraryReportDto, CloudDownloadProgressDto, CloudDownloadReportDto, ImportProgressDto, ImportResultDto, ImportTargetDto, CaseAppDto, InstalledAppDto, AppSetEventDto, OrganizedLocationCheckDto, OrganizedStatusDto, OrganizePlanDto, OrganizeResultDto, OrganizeProgressDto, OrganizeScopeDto, ResortPlanDto, ResortResultDto, PackInfoDto, PathRemapDto, RelocateTargetDto, DerivedCopyDto, DerivedCopyInfoDto, RemoveDerivedResultDto, RestoreDerivedResultDto, CaseActivationDto,
+  AnatomyFacetDto, FilterFacetsDto, AxisStatsDto, AxisHistogramDto, LangListDto, LangCoverageDto, BriefDto, BriefStarterDto, CaseCompareDto, PeekOpenDto, PeekOpenResultDto, CaseSettingsDto, CaseDto, CaseSummaryDto, CasePatchDto, CaseOriginDto, AddToCaseDto, ComboDto, ComboPatchDto, ComboRoleDto, NewComboDto, DuplicateGroupDto, DuplicateSummaryDto, DuplicateKindDto, IgnoredGroupDto, ResolutionDto, ResolvePlanDto, ResolveRequestDto, ResolveResultDto, ResolveScopeDto, PairComboDto, PairTheseOpts, ClassFacetDto, ClassificationOverrideDto, SimilarFamilyPageDto, FaceQuery, FaceKeyDto, FamilyStyleDto, LegacyStateDto, PreviewCacheInfoDto, ProblemDto, NameClashDto, ModelEvent, ModelStatusDto, OnboardingDto, PairCandidateDto, PairOptsDto, ProgressDto, ScanEvent, FamilyGroupDto, RemoveSourceReportDto, RebuildLibraryReportDto, CloudDownloadProgressDto, CloudDownloadReportDto, ImportProgressDto, ImportResultDto, ImportTargetDto, CaseAppDto, InstalledAppDto, AppSetEventDto, OrganizedLocationCheckDto, OrganizedStatusDto, OrganizePlanDto, OrganizeResultDto, OrganizeProgressDto, OrganizeScopeDto, ResortPlanDto, ResortResultDto, PackInfoDto, PathRemapDto, RelocateTargetDto, DerivedCopyDto, DerivedCopyInfoDto, RemoveDerivedResultDto, RestoreDerivedResultDto, CaseActivationDto,
   ScanStatusDto, ScopeDto, SettingsDto, SimilarHitDto, SimilarQuery, SourceDto, SystemTagGroupDto, TagDto, UiStateDto, Unsubscribe, AutoLogDto, AutoStatusDto, AutoTargetDto, VfPolicyDto, AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto,
 } from './types';
 
@@ -57,6 +58,7 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   rebuildLibrary(): Promise<RebuildLibraryReportDto>;
   /** Mở Finder tại thư mục của nguồn (đường dẫn lấy từ Store). Ném CmdError('source_unavailable') khi thư mục không còn (ổ chưa mount). */
   revealSource(sourceId: number): Promise<void>;
+  revealBackups(): Promise<void>;
   /**
    * "Tải về máy": yêu cầu hệ điều hành tải các font còn là placeholder trên ổ cloud của nguồn (tối đa 4 cùng lúc), báo tiến độ,
    * xong thì quét lại nguồn. Lỗi từng font không làm hỏng phần còn lại (`firstFailureCode`). Ném CmdError('busy') nếu nguồn đang tải,
@@ -183,7 +185,7 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   suggestPartners(anchor: FaceKeyDto, req: SuggestPartnersReqDto): Promise<PartnerPageDto>;
   /** G6: gợi ý combo từ thư viện. Cùng `seed` cùng kết quả. Lỗi: `style_unknown`, `roles_invalid`, `locked_role_unknown`, `locked_duplicate`, `scope_unknown`, `case_required`. */
   suggestCombos(req: SuggestCombosReqDto): Promise<ComboSuggestionDto[]>;
-  /** Mức hợp vai của một font cho một vai (G4). `projectVi` = Case/Desk bật "Đủ tiếng Việt": thiếu ký tự thì hạ mức
+  /** Mức hợp vai của một font cho một vai (G4). `projectVi` = Case/Desk bật "Cần tiếng Việt": thiếu ký tự thì hạ mức
    *  (lý do `vi_missing`); không bật (mặc định) thì chấm theo hình dạng và chỉ thêm lý do `missing_vietnamese` (NoteMark "!"). */
   roleFit(face: FaceKeyDto, role: RoleRefDto, projectVi?: boolean): Promise<RoleFitDto>;
   /** Font vừa xem (lưu ở backend, sống qua các lần mở app). */
@@ -204,6 +206,10 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   axisHistogram(q?: FaceQuery, bins?: number): Promise<AxisHistogramDto[]>;
   /** Facet phân loại cho Library (đếm bỏ qua chính classes/subclasses; gồm bucket `unclassified`). */
   classFacets(q?: FaceQuery): Promise<ClassFacetDto[]>;
+  /** Facet giải phẫu đã ship (apex A/M/V/W…): đếm theo mã, cờ beta lấy từ backend. */
+  anatomyFacets(q?: FaceQuery): Promise<AnatomyFacetDto[]>;
+  /** Đếm cho nhóm lọc OpenType / Color / Format (mỗi facet bỏ lọc của chính nó). */
+  filterFacets(q?: FaceQuery): Promise<FilterFacetsDto>;
   /** Ngôn ngữ (Hyperglot) có ≥ 1 face trong tập lọc, kèm số face `full`/`near`; bỏ điều kiện `langs` của chính q. */
   languageList(q?: FaceQuery): Promise<LangListDto>;
   /** Ký tự thiếu của một face với một ngôn ngữ (≤ 200 + cờ cắt). */
@@ -271,6 +277,9 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   aiConnectApply(token: string): Promise<AiApplyDto>;
   /** Khối cấu hình MCP để người dùng tự chép; không đụng file. Lỗi: isolated_build | unstable_location. */
   aiConfigSnippet(): Promise<string>;
+  // Chỉ báo AI: ảnh chụp lúc đầu + sự kiện `ai-presence` (mỗi lần là cả ảnh chụp).
+  aiPresence(): Promise<AiPresenceDto>;
+  aiPresenceSubscribe(onEvent: (p: AiPresenceDto) => void): Promise<() => void>;
   // AI bật/tắt font (MCP v2 M2; CHỜ 02 chốt lệnh): chưa có lệnh thì listAiLog/undoAiActivation/clearAiLog ném CmdError('unsupported').
   aiActivationSubscribe: AiActivationApi['aiActivationSubscribe'];
   undoAiActivation: AiActivationApi['undoAiActivation'];

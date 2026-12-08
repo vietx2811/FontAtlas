@@ -50,7 +50,7 @@ fn case_lifecycle_through_services() {
     assert_eq!((b.case_id, b.added, b.already_in), (a.case_id, 1, 1));
 
     let c = cases::get_case(&st, a.case_id).unwrap();
-    assert_eq!(c.name, "Case 1");
+    assert_eq!(c.name, "Pairing 1");
     assert_eq!(c.faces.len(), 2);
     assert!(c.faces.iter().all(|f| f.row.is_some()), "có hàng thư viện cho từng font");
     assert_eq!(c.faces.iter().find(|f| f.key == playfair).unwrap().origin, CaseOriginDto::Pinned);

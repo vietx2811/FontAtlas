@@ -32,7 +32,8 @@ describe('card title in the UI font', () => {
   // Owner: tên trên mọi thẻ dùng font giao diện; chỉ vùng preview dùng font thật.
   it('never draws the name in the card font and loads no font just for it', async () => {
     const { loader } = await mount();
-    expect(names()[0].textContent).toBe('Playfair Display Bold');
+    expect(names()[0].textContent).toBe('Playfair Display');
+    expect(screen.getAllByTestId('face-style')[0].textContent).toBe('Bold');
     expect(names()[0].style.fontFamily).toBe('');
     expect(loader.acquire).not.toHaveBeenCalled();
   });
@@ -50,7 +51,7 @@ describe('card title in the UI font', () => {
   it('badges, star and active dot all carry tooltips instead of native titles', async () => {
     await mount([makeRow(0, { viMissing: 3, supportsVi: false, path: '/f/a.otf' })]);
     expect(await tipOf(screen.getByTestId('face-format'))).toBe('Định dạng file OTF');
-    expect(await tipOf(screen.getByTestId('vi-mark'))).toBe('Tiếng Việt · thiếu 3/134 ký tự');
+    expect(await tipOf(screen.getByTestId('lang-note'))).toBe('Thiếu 3 ký tự tiếng Việt');
     expect(await tipOf(screen.getByRole('button', { name: 'Yêu thích' }))).toBe('Yêu thích');
     expect(document.querySelectorAll('[title]')).toHaveLength(0);
   });

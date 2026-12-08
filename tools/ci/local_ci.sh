@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# CI trên máy Mac của dự án. Cổng chính là GitHub Actions (.github/workflows/ci.yml); CI máy bổ sung phần GitHub không làm được (native QA)
-# và hook pre-push đòi CẢ HAI cho dev/mvp, main.
+# CI trên máy Mac của dự án, là cổng DUY NHẤT: hook pre-push đòi note xanh của script này cho dev/mvp, main.
+# (.github/workflows/ci.yml chỉ còn chạy tay.)
 #
 #   bash tools/ci/local_ci.sh [ref] [--full] [--no-qa] [--qa-only] [--no-cache] [--print-keys] [--no-wait] [--priority]
 #   bash tools/ci/local_ci.sh --status
 #
 # - ref mặc định là dev/mvp. Kiểm đúng commit đã commit (checkout sạch trong ~/.fontatlas-ci/worktree-shared),
 #   không bao giờ kiểm cây đang sửa dở.
-# - Chế độ light (MẶC ĐỊNH): npm ci + vite build, tsc, vitest, notices, qa-prep-test, install-test, tauri debug build, QA trên app native thật
-#   (bản debug, dữ liệu tạm). KHÔNG chạy cargo test, bindings-drift, clippy: ci.yml trên GitHub đã chạy (ubuntu, macOS, Windows).
-# - --full: hành vi cũ, thêm cargo test --workspace (sinh lại bindings và bắt lệch) và clippy -D warnings. Dùng khi phát hành hoặc không có GitHub.
+# - Chế độ light (MẶC ĐỊNH): npm ci + vite build, tsc, vitest, notices, qa-prep-test, install-test, dmg-test, tauri debug build, QA trên app native thật
+#   (bản debug, dữ liệu tạm). KHÔNG chạy cargo test, bindings-drift, clippy (chỉ có ở --full).
+# - --full: thêm cargo test --workspace (sinh lại bindings và bắt lệch) và clippy -D warnings. Bắt buộc cho main; dùng khi đổi mã Rust.
 # - Rust build vào cache dùng chung CARGO_TARGET_DIR=$FONTATLAS_CARGO_TARGET (mặc định ~/.fontatlas-ci/cargo-target-shared).
 #   Cấu hình riêng của máy (không commit): ~/.fontatlas-ci/env, được nạp nếu có và chưa đặt FONTATLAS_CI_HOME; đặt ở đó các ổ đĩa muốn dùng.
 #   Bundle debug được chép về thư mục riêng của CI (UX/src-tauri/target của checkout CI là symlink tới đó; FONTATLAS_CI_BUNDLE_HOME để đổi)
@@ -299,11 +299,14 @@ step qa-prep-test . bash tools/ci/test_qa_prep.sh
 # Client QA "AI bật/tắt font" (socket giả, không mở app).
 step ai-client-test . bash tools/ci/test_ai_client.sh
 step ai-mcp-test . bash tools/ci/test_ai_mcp.sh
+# Bản debug/QA dùng identifier .dev (vài giây, không build): mọi lệnh build/dev có --config, chốt chặn bundle còn nguyên.
+step dev-identifier-test . bash tools/ci/test_dev_identifier.sh
 step local-paths . bash -c "bash tools/ci/test_local_paths.sh && bash tools/ci/check_local_paths.sh HEAD"
 # Mock catalogue/file server của QA Online Sources + bộ kiểm (vài giây, chỉ loopback, không mạng thật).
 step online-mock-test . bash -c "bash tools/ci/test_online_sources_mock.sh && bash tools/ci/test_gf_catalog_check.sh && bash tools/ci/test_gf_prepare.sh && bash tools/ci/test_gf_publish.sh"
 # Script cài trong DMG: thay bản cũ an toàn, không lẫn phiên bản (vài giây, app giả trong thư mục tạm).
 step install-test . bash tools/release/test_install.sh
+step dmg-test . bash tools/release/test_make_dmg.sh
 
 # Doc-tests: cargo test --workspace chạy rustdoc cho TỪNG crate dù có 0 ví dụ (~9 phút/crate khi máy tải, ~2 giờ cho 13 crate).
 # Chỉ chạy lib/bin/tests; riêng crate nào CÓ khối ``` trong doc comment thì vẫn chạy `cargo test --doc` cho crate đó.
@@ -320,7 +323,35 @@ doc_crates() {
     awk '/^\[package\]/{p=1;next} /^\[/{p=0} p && /^name[[:space:]]*=/{gsub(/^name[[:space:]]*=[[:space:]]*"|"[[:space:]]*$/,""); print; exit}' "$d/Cargo.toml"
   done | sort -u
 }
+# macOS (XProtect/syspolicyd) xét mỗi binary MỚI BUILD ở lần chạy đầu: 4–15 s/binary, tải cao 60–100 s; ~190 binary test làm
+# cargo test chậm gấp nhiều lần dù bản thân test chỉ vài phút. Chạy `--list` (không chạy test nào) cho các binary song song trước,
+# để việc xét diễn ra chồng nhau (đo: 4,1 → 1,7 s/binary); cargo test sau đó khởi động ngay. Chỉ làm nóng: lỗi ở đây không làm đỏ lượt.
+# Binary treo quá FONTATLAS_PREWARM_TIMEOUT giây (mặc định 120) bị giết (SIGALRM), ghi cảnh báo, bỏ qua. macOS không có `timeout` nên dùng perl alarm.
+warm_bins() {   # stdin: mỗi dòng một đường dẫn binary
+  tr '\n' '\0' | xargs -0 -n 1 -P "${FONTATLAS_PREWARM_JOBS:-8}" sh -c '
+    perl -e "alarm shift; exec @ARGV; exit 127" "$1" "$2" --list >/dev/null 2>&1
+    [ $? -ne 142 ] || echo "prewarm: CẢNH BÁO — $(basename "$2") quá $1 s, bỏ qua làm nóng binary này"
+  ' prewarm "${FONTATLAS_PREWARM_TIMEOUT:-120}"
+}
+prewarm_test_bins() {
+  [ "$(uname)" = Darwin ] || return 0
+  local t0=$SECONDS t1 list
+  echo "prewarm: build các binary test (tiến độ cargo bên dưới)…"
+  # stderr của cargo (tiến độ, lỗi) đi thẳng vào log bước; stdout là JSON để lấy đường dẫn binary.
+  list="$(env UPDATE_BINDINGS=1 cargo test --workspace --locked --lib --bins --tests --no-run --message-format=json-render-diagnostics \
+    | python3 -c 'import json,sys
+for l in sys.stdin:
+    try: m=json.loads(l)
+    except ValueError: continue
+    if m.get("reason")=="compiler-artifact" and m.get("executable") and m.get("profile",{}).get("test"): print(m["executable"])')" || return 0
+  [ -n "$list" ] || return 0
+  t1=$SECONDS
+  echo "prewarm: build xong sau $((t1 - t0)) s; làm nóng $(printf '%s\n' "$list" | wc -l | tr -d ' ') binary…"
+  printf '%s\n' "$list" | warm_bins
+  echo "prewarm: làm nóng xong sau $((SECONDS - t1)) s"
+}
 rust_tests() {
+  prewarm_test_bins || true
   env UPDATE_BINDINGS=1 cargo test --workspace --locked --lib --bins --tests 2>&1 | python3 "$WT/tools/ci/ts_filter.py" || return 1
   # Kiểm lệch bindings NGAY trong đơn vị cache của cargo-test: bindings chỉ được sinh lại ở bước này, nên "PASS" của cargo-test chỉ được cache khi bindings cũng khớp.
   git -C "$WT" diff --exit-code -- UX/bindings || { echo "bindings-drift: UX/bindings lệch so với bản sinh ra"; return 1; }
@@ -338,7 +369,7 @@ fetch_bundle() {
 }
 
 if [ $MODE = light ]; then
-  for s in cargo-test bindings-drift clippy; do skip "$s" "light: GitHub ci.yml chạy"; done
+  for s in cargo-test bindings-drift clippy; do skip "$s" "light: chỉ chạy ở --full"; done
 elif [ $FRONT = 1 ] && [ $NOTICES = 1 ]; then
   cstep cargo-test "$RUST_KEY" UX/src-tauri rust_tests
   # drift chỉ được SKIP khi cargo-test cũng được lấy từ cache (cùng một đơn vị, xem rust_tests); nếu cargo-test chạy thật thì drift chạy thật.
@@ -365,7 +396,8 @@ else
   build_debug() {
     local try
     for try in 1 2; do
-      cargo tauri build --debug --bundles app || return 1
+      # identifier riêng cho bản debug/QA (không chung WebKit/Logs với bản cài); viết thẳng JSON để ref cũ chưa có tauri.dev.conf.json vẫn build được
+      cargo tauri build --debug --bundles app --config '{"identifier":"com.vietx.fontatlas.dev"}' || return 1
       if fetch_bundle; then echo "$BUNDLE_KEY" > "$WT/$BKEY" && echo "$SHA" > "$WT/$STAMP"; return; fi
       echo "thử build lại (lần $try hỏng ở bước chép bundle)"
     done

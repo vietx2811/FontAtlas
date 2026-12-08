@@ -58,7 +58,7 @@ describe('PairThesePage', () => {
     await screen.findAllByTestId('pair-combo');
     expect(spy).toHaveBeenLastCalledWith(faces(3), expect.objectContaining({ projectVi: true }));
     spy.mockResolvedValueOnce([]);
-    fireEvent.click(screen.getByRole('switch', { name: 'Dự án dùng tiếng Việt' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Cần tiếng Việt' }));
     await screen.findByText('Không có Combo phù hợp');
     expect(spy).toHaveBeenLastCalledWith(faces(3), expect.objectContaining({ projectVi: false }));
   });

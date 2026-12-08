@@ -1,9 +1,7 @@
 name: images
-# Repo công khai: ảnh chụp màn hình/ảnh cá nhân không được commit. Chạy cả với thay đổi chỉ-docs (không có paths-ignore ở đây).
-on:
-  push:
-    branches: [main, 'dev/**', 'int/**']
-  pull_request:
+# CHỈ CHẠY TAY (repo private). Hai phép kiểm này vẫn chạy ở mọi lần push qua hook tools/ci/pre-push.
+# Chạy tay không có BASE: check_images.sh so với điểm tách khỏi origin/dev/mvp.
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -21,7 +19,7 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Ảnh mới phải nằm trong danh sách cho phép
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ''
           HEAD: ${{ github.sha }}
         run: bash tools/ci/check_images.sh "$BASE" "$HEAD"
       - name: Không đường dẫn máy thật trong cây

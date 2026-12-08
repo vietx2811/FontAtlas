@@ -126,7 +126,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   return (
     <div className="fa-gf-page" data-testid="gf-page">
       <header className="fa-gf-head">
-        <h2><Icon name="cloud" size={18} /><span>{t('on.gf')}</span></h2>
+        <h2><Icon name="srcGoogle" size={18} /><span>{t('on.gf')}</span></h2>
         <Tooltip label={t('on.gf.tip', { n: formatNumber(status?.familyCount ?? 0) })}><span className="fa-gf-count" data-testid="gf-count" tabIndex={0}>{pages.total === null ? '…' : filtered ? t('on.count.of', { n: formatNumber(total), total: formatNumber(status?.familyCount ?? total) }) : t('on.count', { n: formatNumber(total) })}</span></Tooltip>
         {status?.offline && <Tooltip label={t('on.offline.tip', { date: status.fetchedAt ? formatDate(status.fetchedAt) : '—' })}><span className="fa-gf-offline" data-testid="gf-offline" tabIndex={0}><Icon name="eject" size={12} />{t('on.offline')}</span></Tooltip>}
         <label className="fa-gf-search"><Icon name="search" size={14} /><input type="search" value={search} placeholder={t('on.search')} aria-label={t('on.search.aria')} data-testid="gf-search" onChange={e => setSearch(e.target.value)} /></label>

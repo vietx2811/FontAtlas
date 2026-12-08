@@ -10,6 +10,7 @@ use tauri::State;
 use tauri::ipc::Channel;
 
 use crate::dto::activation::*;
+use crate::dto::ai_presence::AiPresenceDto;
 use crate::services::ai_control::{AiLogEntryDto, AiLogPageDto, AiShareEntryDto};
 use crate::dto::auto::*;
 use crate::dto::backup::{BackupItemDto, BackupRestoreDto, BackupStatusDto};
@@ -149,6 +150,8 @@ macro_rules! command_list {
             async axis_stats(q: FaceQueryDto) -> Result<Vec<AxisStatsDto>, CmdError>;
             async axis_histogram(q: FaceQueryDto, bins: u32) -> Result<Vec<AxisHistogramDto>, CmdError>;
             async class_facets(q: FaceQueryDto) -> Result<Vec<ClassFacetDto>, CmdError>;
+            async anatomy_facets(q: FaceQueryDto) -> Result<Vec<AnatomyFacetDto>, CmdError>;
+            async filter_facets(q: FaceQueryDto) -> Result<FilterFacetsDto, CmdError>;
             async pair_candidates(face: FaceKeyDto, opts: PairOptsDto) -> Result<Vec<PairCandidateDto>, CmdError>;
             async assess_pair(a: FaceKeyDto, b: FaceKeyDto, opts: PairOptsDto) -> Result<PairCandidateDto, CmdError>;
             async role_fit(face: FaceKeyDto, role: RoleRefDto, project_vi: Option<bool>) -> Result<RoleFitDto, CmdError>;
@@ -174,6 +177,7 @@ macro_rules! command_list {
             async set_source_priority(ids: Vec<i64>) -> Result<Vec<i64>, CmdError>;
             async reveal_location(path: String) -> Result<(), CmdError>;
             async reveal_source(source_id: i64) -> Result<(), CmdError>;
+            async reveal_backups() -> Result<(), CmdError>;
             async language_list(q: FaceQueryDto) -> Result<LangListDto, CmdError>;
             async lang_coverage(face_id: i64, code: String) -> Result<LangCoverageDto, CmdError>;
             async compare_faces(faces: Vec<FaceKeyDto>, opts: CompareOptsDto) -> Result<CompareDto, CmdError>;
@@ -280,6 +284,7 @@ macro_rules! command_list {
             async ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> Result<AiPreviewDto, CmdError>;
             async ai_connect_apply(token: String) -> Result<AiApplyDto, CmdError>;
             async ai_config_snippet() -> Result<String, CmdError>;
+            async ai_presence() -> Result<AiPresenceDto, CmdError>;
             async gf_catalog_status() -> Result<GfCatalogStatusDto, CmdError>;
             async gf_catalog_refresh(force: bool) -> Result<GfCatalogStatusDto, CmdError>;
             async query_families(query: FamilyQueryDto) -> Result<FamilyPageDto, CmdError>;
@@ -570,6 +575,7 @@ cmd!(ai_apps_status() -> Vec<AiAppStatusDto> => |s| ai_connect::ai_apps_status(s
 cmd!(ai_connect_preview(app_id: AiAppIdDto, action: AiActionDto) -> AiPreviewDto => |s| ai_connect::ai_connect_preview(s, app_id, action));
 cmd!(ai_connect_apply(token: String) -> AiApplyDto => |s| ai_connect::ai_connect_apply(s, &token));
 cmd!(ai_config_snippet() -> String => |s| ai_connect::ai_config_snippet(s));
+cmd!(ai_presence() -> AiPresenceDto => |s| Ok(crate::services::ai_presence::snapshot(s)));
 cmd!(disk_free(target: String) -> u64 => |s| system::disk_free(s, &target));
 cmd!(get_ui_state() -> UiStateDto => |s| system::get_ui_state(s));
 cmd!(set_ui_state(state: UiStateDto) -> () => |s| system::set_ui_state(s, &state));
@@ -581,6 +587,8 @@ cmd!(similar_families(face: FaceKeyDto, opts: SimilarOptsDto, q: FaceQueryDto) -
 cmd!(axis_stats(q: FaceQueryDto) -> Vec<AxisStatsDto> => |s| analysis::axis_stats(s, &q));
 cmd!(axis_histogram(q: FaceQueryDto, bins: u32) -> Vec<AxisHistogramDto> => |s| analysis::axis_histograms(s, &q, bins));
 cmd!(class_facets(q: FaceQueryDto) -> Vec<ClassFacetDto> => |s| analysis::class_facets(s, &q));
+cmd!(anatomy_facets(q: FaceQueryDto) -> Vec<AnatomyFacetDto> => |s| analysis::anatomy_facets(s, &q));
+cmd!(filter_facets(q: FaceQueryDto) -> FilterFacetsDto => |s| library::filter_facets(s, &q));
 cmd!(pair_candidates(face: FaceKeyDto, opts: PairOptsDto) -> Vec<PairCandidateDto> => |s| analysis::pair_candidates(s, &face, &opts));
 cmd!(role_fit(face: FaceKeyDto, role: RoleRefDto, project_vi: Option<bool>) -> RoleFitDto => |s| suggest::role_fit(s, &face, &role, project_vi.unwrap_or(false)));
 cmd!(role_fit_faces(role: RoleRefDto, opts: RoleFitListOptsDto) -> RoleFitPageDto => |s| suggest::role_fit_faces(s, &role, &opts));
@@ -593,6 +601,9 @@ cmd!(clear_recent_views() -> u32 => |s| suggest::clear_recent_views(s));
 cmd!(assess_pair(a: FaceKeyDto, b: FaceKeyDto, opts: PairOptsDto) -> PairCandidateDto => |s| analysis::assess_pair(s, &a, &b, &opts));
 cmd!(reveal_location(path: String) -> () => |s| system::reveal_location(s, &path, &|p| {
     tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| e.to_string())
+}));
+cmd!(reveal_backups() -> () => |s| system::reveal_backups(s, &|p| {
+    tauri_plugin_opener::open_path(p, None::<&str>).map_err(|e| e.to_string())
 }));
 cmd!(reveal_source(source_id: i64) -> () => |s| system::reveal_source(s, source_id, &|p| {
     tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| e.to_string())

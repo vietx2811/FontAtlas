@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Api, LangListDto, FaceQuery } from '../../api';
-import { t, useLocale } from '../../i18n';
+import { t, useLocale, formatNumber } from '../../i18n';
 import { useUiStore } from '../../store/ui';
 import { langName } from './langNames';
 import { TermTip } from '../ui/terms';
+import { Icon } from '../sidebar/icons';
+import { Tooltip } from '../ui/Tooltip';
 
 type Level = 'full' | 'near';
 
@@ -18,8 +20,19 @@ export function langRank(i: { code: string; script?: string }): number {
   return 200;
 }
 
+export const SCRIPT_GROUPS: ReadonlyArray<{ id: string; label: string; codes: string[] }> = [
+  { id: 'latin', label: 'Latin', codes: ['Latn'] }, { id: 'cyrillic', label: 'Cyrillic', codes: ['Cyrl'] }, { id: 'greek', label: 'Greek', codes: ['Grek'] },
+  { id: 'arabic', label: 'Arabic', codes: ['Arab'] }, { id: 'hebrew', label: 'Hebrew', codes: ['Hebr'] },
+  { id: 'indic', label: 'Indic', codes: ['Deva', 'Beng', 'Taml', 'Telu', 'Knda', 'Mlym', 'Gujr', 'Guru', 'Orya', 'Sinh'] },
+  { id: 'cjk', label: 'CJK', codes: ['Hans', 'Hant', 'Jpan', 'Kore', 'Hang', 'Hani'] },
+];
+export const scriptGroup = (script: string | undefined): string => SCRIPT_GROUPS.find(g => g.codes.includes(script ?? ''))?.id ?? 'other';
+
+/** Ngôn ngữ bấm một lần là áp (dòng Vietnamese đứng đầu, rộng cả hàng). */
+export const QUICK_LANGS = ['vie', 'eng', 'fra', 'deu', 'pol', 'rus', 'ell'];
+
 /** Chọn ngôn ngữ cần hỗ trợ. Bấm một dòng: bỏ → full → near → bỏ. 2+ ngôn ngữ thì chọn "đủ tất cả" hay "một trong". */
-export function LangPicker({ api, query, refreshKey }: { api: Api; query: FaceQuery; refreshKey?: unknown }): React.JSX.Element {
+export function LangPicker({ api, query, refreshKey, scripts }: { api: Api; query: FaceQuery; refreshKey?: unknown; /** Thêm cột hệ chữ bên trái. */ scripts?: boolean }): React.JSX.Element {
   const langs = useUiStore(s => s.filters.langs);
   const mode = useUiStore(s => s.filters.langMode) ?? 'all';
   const [list, setList] = useState<LangListDto | null>(null);
@@ -43,23 +56,72 @@ export function LangPicker({ api, query, refreshKey }: { api: Api; query: FaceQu
   const locale = useLocale();
   const needle = search.trim().toLowerCase();
   const items = useMemo(() => [...(list?.items ?? [])].sort((a, b) => langRank(a) - langRank(b) || langName(a).localeCompare(langName(b))).filter(i => !needle || [i.nameEn, i.autonym, i.code, langName(i)].some(s => s.toLowerCase().includes(needle))), [list, needle, locale]);
+  const [script, setScript] = useState('latin');
+  const present = new Set((list?.items ?? []).map(i => scriptGroup(i.script)));
+  const groups = [...SCRIPT_GROUPS, { id: 'other', label: t('fgrp.script.other') }].filter(g => present.has(g.id));
+  const current = present.has(script) ? script : groups[0]?.id ?? script;
+  // Đang gõ tìm thì tìm trên mọi hệ chữ.
+  const visible = scripts && !needle ? items.filter(i => scriptGroup(i.script) === current) : items;
+  const selectedIn = (id: string) => (langs ?? []).filter(l => scriptGroup(list?.items.find(i => i.code === l.code)?.script) === id).length;
   // Ngôn ngữ đang chọn nhưng không còn face nào khớp vẫn hiện để bỏ chọn được.
   const ghosts = (langs ?? []).filter(l => !list?.items.some(i => i.code === l.code));
+  // Popover nhóm mở ở danh sách nhanh; đang chọn ngôn ngữ ngoài danh sách đó thì mở luôn danh sách đủ để bỏ được.
+  const [all, setAll] = useState(false);
+  const quick = !!scripts && !all && !(langs ?? []).some(l => !QUICK_LANGS.includes(l.code));
+  const pick = (code: string, level: Level | null) => set([...(langs ?? []).filter(l => l.code !== code), ...(level ? [{ code, level }] : [])]);
+  const incomplete = list && !list.complete && <Tooltip label={t('lang.incomplete', { done: list.ready.done, total: list.ready.total })}><p className="fa-lang-note fa-lang-progress" role="status" tabIndex={0} data-testid="lang-incomplete" aria-label={t('lang.incomplete', { done: list.ready.done, total: list.ready.total })}><Icon name="refresh" size={12} />{formatNumber(list.ready.done)}/{formatNumber(list.ready.total)}</p></Tooltip>;
+  const modeRow = (langs?.length ?? 0) > 1 && (
+    <div className="fa-lang-mode" role="radiogroup" aria-label={t('lang.mode')}>
+      {(['all', 'any'] as const).map(m => <label key={m}><input type="radio" name="fa-lang-mode" checked={mode === m} onChange={() => set(langs ?? [], m)} />{t(m === 'all' ? 'lang.mode.all' : 'lang.mode.any')}</label>)}
+    </div>
+  );
+  const gloss = <p className="fa-lang-gloss"><TermTip term="vi_marks"><span data-term="vi_marks">{t('lang.levels')}</span></TermTip></p>;
+
+  if (quick) {
+    const rows = QUICK_LANGS.flatMap(code => { const i = list?.items.find(x => x.code === code); return i ? [i] : []; });
+    return (
+      <div className="fa-lang" data-testid="lang-picker">
+        {incomplete}
+        <ul className="fa-lang-quick" aria-label={t('lang.quick')}>
+          {rows.map(i => {
+            const level = levelOf(i.code);
+            const lead = i.code === 'vie';
+            return (
+              <li key={i.code} data-lead={lead || undefined} data-level={level ?? 'off'}>
+                <LangRow name={langName(i)} sub={lead && i.autonym !== langName(i) ? i.autonym : undefined} level={level} full={i.full} near={i.near} code={i.code} onClick={() => pick(i.code, level ? null : 'full')} />
+                {lead && <span className="fa-lang-levels" role="group" aria-label={langName(i)}>
+                  {(['full', 'near'] as const).map(l => <Tooltip key={l} label={t(l === 'full' ? 'lang.vie.full.tip' : 'lang.vie.near.tip')}><button type="button" data-testid={`lang-level-${l}`} aria-pressed={level === l} onClick={() => pick(i.code, l)}><span aria-hidden>{l === 'full' ? '● ' : '◐ '}</span>{t(l === 'full' ? 'lang.full' : 'lang.near')}</button></Tooltip>)}
+                </span>}
+              </li>
+            );
+          })}
+        </ul>
+        <button type="button" className="fa-lang-all" data-testid="lang-all" onClick={() => setAll(true)}>{t('lang.all')}</button>
+        {modeRow}
+        {gloss}
+      </div>
+    );
+  }
 
   return (
     <div className="fa-lang" data-testid="lang-picker">
       <input type="search" className="fa-lang-search" placeholder={t('lang.search')} aria-label={t('lang.search')} value={search} onChange={e => setSearch(e.target.value)} />
-      {list && !list.complete && <p className="fa-lang-note" role="status" data-testid="lang-incomplete">{t('lang.incomplete', { done: list.ready.done, total: list.ready.total })}</p>}
+      {incomplete}
+      <div className={scripts ? 'fa-lang-cols' : undefined}>
+      {scripts && (
+        <ul className="fa-lang-scripts" aria-label={t('fgrp.scripts')}>
+          {groups.map(g => <li key={g.id}><button type="button" className="fa-lang-row" data-script={g.id} aria-current={!needle && g.id === current} onClick={() => { setSearch(''); setScript(g.id); }}>
+            <span className="fa-lang-name">{g.label}</span>{selectedIn(g.id) > 0 && <span className="fa-fg-n">{selectedIn(g.id)}</span>}
+          </button></li>)}
+        </ul>
+      )}
       <ul className="fa-lang-list">
         {ghosts.map(g => <li key={g.code}><LangRow name={langName(g)} level={g.level} full={0} near={0} onClick={() => cycle(g.code)} code={g.code} /></li>)}
-        {items.map(i => <li key={i.code}><LangRow name={langName(i)} sub={i.autonym !== langName(i) ? i.autonym : undefined} level={levelOf(i.code)} full={i.full} near={i.near} code={i.code} onClick={() => cycle(i.code)} /></li>)}
+        {visible.map(i => <li key={i.code}><LangRow name={langName(i)} sub={i.autonym !== langName(i) ? i.autonym : undefined} level={levelOf(i.code)} full={i.full} near={i.near} code={i.code} onClick={() => cycle(i.code)} /></li>)}
       </ul>
-      {(langs?.length ?? 0) > 1 && (
-        <div className="fa-lang-mode" role="radiogroup" aria-label={t('lang.mode')}>
-          {(['all', 'any'] as const).map(m => <label key={m}><input type="radio" name="fa-lang-mode" checked={mode === m} onChange={() => set(langs ?? [], m)} />{t(m === 'all' ? 'lang.mode.all' : 'lang.mode.any')}</label>)}
-        </div>
-      )}
-      <p className="fa-lang-gloss"><TermTip term="vi_marks"><span data-term="vi_marks">{t('lang.levels')}</span></TermTip></p>
+      </div>
+      {modeRow}
+      {gloss}
     </div>
   );
 }

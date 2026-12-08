@@ -3,7 +3,7 @@ import type { ACTIVATION_I18N } from '../activation';
 import type { CLOUD_I18N } from '../cloud';
 import type { COMPARE_V2 } from '../compareV2';
 import type { DESK_I18N } from '../desk';
-import type { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4 } from '../filter';
+import type { FILTER_I18N, FILTER_I18N_2, FILTER_I18N_3, FILTER_I18N_4, FILTER_I18N_5 } from '../filter';
 import type { ONBOARDING_I18N } from '../onboarding';
 import type { TERM_GLOSS } from '../terms';
 import type { VIEW_I18N } from '../view';
@@ -25,11 +25,9 @@ import type { FACES_I18N } from '../faces';
 import type { FAMILY_I18N } from '../familyCard';
 
 /** Khoá khai báo trực tiếp trong i18n/index.ts (không thuộc nhóm nào có file riêng). */
-export type MainKey = Exclude<I18nKey, keyof typeof ACTIVATION_I18N | keyof typeof CLOUD_I18N | keyof typeof COMPARE_V2 | keyof typeof DESK_I18N | keyof typeof FILTER_I18N | keyof typeof FILTER_I18N_2 | keyof typeof FILTER_I18N_3 | keyof typeof FILTER_I18N_4 | keyof typeof ONBOARDING_I18N | keyof typeof TERM_GLOSS | keyof typeof VIEW_I18N | keyof typeof SIDEBAR_I18N | keyof typeof FACES_I18N | keyof typeof UI_I18N | keyof typeof DETAIL_I18N | keyof typeof SETTINGS_I18N | keyof typeof ERR_I18N | keyof typeof DUP_I18N | keyof typeof REPLACE_I18N | keyof typeof VFPAIR_I18N | keyof typeof AUTO_I18N | keyof typeof AI_I18N | keyof typeof ONLINE_I18N | keyof typeof LIBUI_I18N | keyof typeof BACKUP_I18N | keyof typeof LIBRARY_I18N | keyof typeof FAMILY_I18N>;
+export type MainKey = Exclude<I18nKey, keyof typeof ACTIVATION_I18N | keyof typeof CLOUD_I18N | keyof typeof COMPARE_V2 | keyof typeof DESK_I18N | keyof typeof FILTER_I18N | keyof typeof FILTER_I18N_2 | keyof typeof FILTER_I18N_3 | keyof typeof FILTER_I18N_5 | keyof typeof FILTER_I18N_4 | keyof typeof ONBOARDING_I18N | keyof typeof TERM_GLOSS | keyof typeof VIEW_I18N | keyof typeof SIDEBAR_I18N | keyof typeof FACES_I18N | keyof typeof UI_I18N | keyof typeof DETAIL_I18N | keyof typeof SETTINGS_I18N | keyof typeof ERR_I18N | keyof typeof DUP_I18N | keyof typeof REPLACE_I18N | keyof typeof VFPAIR_I18N | keyof typeof AUTO_I18N | keyof typeof AI_I18N | keyof typeof ONLINE_I18N | keyof typeof LIBUI_I18N | keyof typeof BACKUP_I18N | keyof typeof LIBRARY_I18N | keyof typeof FAMILY_I18N>;
 
 export const EN_MAIN: Record<MainKey, string> = {
-  'main.byFamily': 'By family',
-  'main.byFamilyTip': 'By family: one card per family, with all its weights',
   'anat.rawValue': 'Raw value: {v}',
   'anat.failed': 'Couldn’t be measured',
   'anat.unmeasured': 'Not measured',
@@ -105,7 +103,6 @@ export const EN_MAIN: Record<MainKey, string> = {
   'topbar.compare.gloss': 'compare side by side',
   'topbar.similar.gloss': 'find similar fonts',
   'topbar.selected': '{n} selected',
-  'topbar.clear': 'Clear selection',
   'topbar.narrow': '{n} fonts selected — {max} or fewer compare more clearly.',
   'topbar.narrow.short': '{max} or fewer works best',
   'topbar.narrow.title': 'Too many selected to compare',
@@ -199,7 +196,7 @@ export const EN_MAIN: Record<MainKey, string> = {
   'lic.unknown': 'Unknown',
   'pair.title': 'Pair these',
   'pair.back': 'Back to Library',
-  'pair.vi': 'Project uses Vietnamese',
+  'pair.vi': 'Needs Vietnamese',
   'pair.loading': 'Finding pairs…',
   'pair.error': 'Couldn’t pair: {msg}',
   'pair.retry': 'Try again',
@@ -207,7 +204,7 @@ export const EN_MAIN: Record<MainKey, string> = {
   'pair.heading': 'Heading',
   'pair.body': 'Body',
   'pair.empty': 'No suitable Combos',
-  'pair.emptyVi': 'Turn off the Vietnamese project setting',
+  'pair.emptyVi': 'Turn off “Needs Vietnamese”',
   'pair.gate.safe': 'Safe',
   'pair.gate.controlled': 'Controlled',
   'pair.gate.experimental': 'Experimental',

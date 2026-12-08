@@ -29,7 +29,7 @@ function skipSummary(skipped: ReadonlyArray<{ path: string; reason: string }>): 
  */
 export async function importPathsIntoTarget(api: Api, paths: string[], target: { kind: 'col' | 'case'; id: number; name: string }, onDone?: () => void): Promise<void> {
   const isCase = target.kind === 'case';
-  const name = isCase ? `Case ${target.name}` : target.name;
+  const name = isCase ? `Pairing ${target.name}` : target.name;
   let progressId = say('info', importProgressText({ phase: 'adding_sources', done: 0, total: paths.length, added: 0, skipped: 0 }, name), { label: t('dnd.imp.cancel'), run: () => void api.importPathsCancel().catch(() => undefined) });
   const update = (p: ImportProgressDto) => {
     const id = useNoticeStore.getState().push({ kind: 'info', text: importProgressText(p, name), action: { label: t('dnd.imp.cancel'), run: () => void api.importPathsCancel().catch(() => undefined) } });

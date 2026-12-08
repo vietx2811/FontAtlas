@@ -1,0 +1,9 @@
+/* Đang chờ kết quả mới: thanh mảnh chạy trên đầu lưới, thẻ cũ mờ nhẹ (vẫn bấm được). */
+[data-pending="true"] { position: relative; }
+.fa-pending { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 5; overflow: hidden; pointer-events: none; background: var(--accent-soft); }
+.fa-fam-grid > .fa-pending { position: sticky; margin-bottom: -2px; }
+.fa-pending::after { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--accent); animation: fa-pending-run .9s ease-in-out infinite; }
+@keyframes fa-pending-run { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.fa-cell, .fa-fam, .fa-fam-slot { transition-property: border-color, box-shadow, opacity; transition-duration: .15s; }
+[data-pending="true"] [role="gridcell"], [data-pending="true"] .fa-fam-slot { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .fa-pending::after { animation: none; width: 100%; } .fa-cell, .fa-fam, .fa-fam-slot { transition: none; } }

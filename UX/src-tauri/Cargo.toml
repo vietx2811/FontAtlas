@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.7.0"
+version = "0.8.1"
 description = "FontAtlas: khám phá, so sánh và ghép cặp font"
 authors = ["you"]
 license = ""
@@ -63,13 +63,16 @@ libc = "0.2"
 objc2 = "0.6"
 block2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSData", "NSError", "NSProcessInfo", "NSString", "NSFileManager", "NSURL"] }
-objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSRunningApplication", "NSImage", "NSVisualEffectView", "NSGlassEffectView", "NSView", "NSWindow", "NSResponder", "NSGraphics"] }
+objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSRunningApplication", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSVisualEffectView", "NSGlassEffectView", "NSView", "NSWindow", "NSResponder", "NSGraphics"] }
 objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "WKWebViewConfiguration", "WKPreferences", "block2", "objc2-app-kit"] }
 
 [dev-dependencies]
 tauri = { version = "2.9.5", features = ["macos-private-api", "test"] }
 tempfile = "3.27"
 tiny_http = "0.12"
+# authorizer: test ghi lại bảng nào truy vấn thẻ họ thật sự đọc
+rusqlite = { version = "=0.31.0", features = ["bundled", "hooks"] }
+skrifa = "=0.48.0"
 
 [workspace]
 members = [".", "crates/fontatlas-core", "crates/fontatlas-store", "crates/fontatlas-embed", "crates/fontatlas-index", "crates/fontatlas-eval", "crates/fontatlas-preview", "crates/fontatlas-activate", "crates/fontatlas-broker", "crates/fontatlas-fontreq", "crates/fontatlas-cep", "crates/fontatlas-indesign", "crates/fontatlas-describe", "crates/fontatlas-gfonts"]
