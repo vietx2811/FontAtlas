@@ -7,7 +7,7 @@ Font Atlas measures every font in your library: x-height, contrast, width, apert
 
 ![Library](docs/readme/library-light.png)
 
-> **Status:** `0.8.0`. Builds are signed ad hoc. Downloads are on the [Releases](https://github.com/vietx2811/FontAtlas-releases/releases) page.
+> **Status:** `0.8.1`. Builds are signed ad hoc. Downloads are on the [Releases](https://github.com/vietx2811/FontAtlas-releases/releases) page.
 
 ---
 
