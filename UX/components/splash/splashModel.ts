@@ -23,10 +23,10 @@ export const sizeForXHeight = (xHeightPx: number, ratio: number): number => xHei
 /** Cỡ chữ của phần serif sao cho x-height bằng phần sans cỡ `sansSize`. */
 export const serifSizeFor = (sansSize: number): number => sizeForXHeight(sansSize * xRatio(SANS), xRatio(SERIF));
 export const capRatio = (f: Pick<WordmarkFont, 'capHeight' | 'upm'>): number => f.capHeight / f.upm;
-/** 'F' đứng cạnh 'A' nên khớp theo chiều cao chữ hoa; theo x-height như chữ thường thì F nhô cao hơn A ~20%. */
+/** 'F' đứng cạnh 'A': mép phẳng trên nét ngang của F trùng đỉnh A (serif nhô lên không tính); theo x-height như chữ thường thì F cao hơn hẳn. */
 export const FINAL_CAP_SIZE = capRatio(SANS) / capRatio(SERIF);
 /** Nét của 'F' mảnh đi vì đặt cỡ nhỏ hơn 'ont': tăng wght để nét vẫn cùng độ đậm. */
-export const FINAL_CAP_WEIGHT = 560;
+export const FINAL_CAP_WEIGHT = 540;
 /** Cỡ (em của --wm) của ký tự `i`. */
 export const charSize = (i: number, { font, locked }: Slot): number => (locked && i === 0 ? FINAL_CAP_SIZE : sizeForXHeight(xRatio(SANS), font.ratio));
 

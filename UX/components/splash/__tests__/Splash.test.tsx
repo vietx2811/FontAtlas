@@ -33,9 +33,9 @@ describe('Splash', () => {
     expect(fams()).toEqual(['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter']);
     const size = (i: number) => parseFloat(chars()[i].style.fontSize);
     expect(size(1)).toBeGreaterThan(size(4)); // 'ont' serif cỡ lớn hơn để cùng x-height
-    // 'F' là chữ hoa: cao đúng bằng 'A' (không theo x-height, nếu không F nhô cao hơn A ~20%).
-    expect(size(0) * (1410 / 2000)).toBeCloseTo(size(4) * (1490 / 2048), 6);
-    expect(chars()[0].style.fontWeight).toBe('560'); // bù nét vì F đặt cỡ nhỏ hơn 'ont'
+    // Mép phẳng trên nét ngang của 'F' (1352, không tính serif nhô tới 1414) trùng đỉnh 'A'.
+    expect(size(0) * (1352 / 2000)).toBeCloseTo(size(4) * (1490 / 2048), 6);
+    expect(chars()[0].style.fontWeight).toBe('540'); // bù nét vì F đặt cỡ nhỏ hơn 'ont'
     expect(size(4)).toBeCloseTo(1, 6);
     expect(chars().every(c => c.getAttribute('data-locked') === 'true')).toBe(true);
   });
