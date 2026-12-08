@@ -63,7 +63,7 @@ Vì sao giới hạn số file: với `debug/deps` gần một triệu mục, l�
 
 ### Lượt tự động hằng tuần (`disk_gc_weekly.sh`)
 
-`bash tools/ci/disk_gc_weekly.sh [--apply] <thư mục chứa target>` dọn đúng ba target `cargo-target-{dev,ci,shared}`: incremental cũ hơn 7 ngày (không áp trần dung lượng), giới hạn 150000 mục, rồi xoá `_trash-*` do gc tạo từ tuần trước (có dấu `.fa-gc-trash`; thư mục làm tay không bị đụng). Bỏ qua khi CI máy chạy hoặc target bị khoá. Log: `~/.fontatlas-ci/gc/weekly.log`.
+`bash tools/ci/disk_gc_weekly.sh [--apply] <thư mục chứa target>` dọn đúng ba target `cargo-target-{dev,ci,shared}`: incremental cũ hơn 7 ngày (không áp trần dung lượng), giới hạn 150000 mục (vượt thì xoá cả `debug` ngay trong lượt, lượt build sau dựng lại), và xoá `_trash-*` do gc tạo còn sót (có dấu `.fa-gc-trash`; thư mục làm tay không bị đụng). Bỏ qua khi CI máy chạy hoặc target bị khoá. Log: `~/.fontatlas-ci/gc/weekly.log`.
 
 Lịch: launchd, Chủ nhật 03:00, mẫu `tools/ci/disk_gc_weekly.plist.in`. Chép hai script vào `~/.fontatlas-ci/bin/` để lịch không phụ thuộc nhánh đang mở; sửa script thì chép lại. Cài hoặc gỡ lịch phải được chủ máy đồng ý.
 

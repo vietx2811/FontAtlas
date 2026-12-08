@@ -12,6 +12,7 @@ ok() { echo "ok   - $1"; }; bad() { echo "FAIL - $1"; fail=1; }
 check() { local d="$1"; shift; if "$@"; then ok "$d"; else bad "$d"; fi; }
 old_ts() { date -v-"$1"d +%Y%m%d%H%M; }
 export FONTATLAS_CI_HOME="$work/ci" FONTATLAS_GC_LOG="$work/gc.log" FONTATLAS_GC_MAX_FILES=10
+unset FONTATLAS_GC_KEEP_DAYS
 
 mk_inc() { local d="$1/debug/incremental/$2"; mkdir -p "$d"; echo x > "$d/blob"; touch -t "$(old_ts "$3")" "$d"; }
 mk_deps() { mkdir -p "$1/debug/deps" "$1/release"; local i; for i in $(seq 1 "$2"); do : > "$1/debug/deps/f$i"; done; echo y > "$1/release/bin"; }
@@ -48,16 +49,16 @@ check "khoá: không đụng incremental của target bị khoá" test -d "$ci/d
 check "khoá: có ghi lý do" grep -q "cargo-target-ci.*khoá" "$work/gc.log"
 kill "$bgpid" 2>/dev/null; wait "$bgpid" 2>/dev/null; bgpid=""
 
-# --- apply (dev đã được chuyển ở lượt trên vì không bị khoá) ---
+# --- apply (dev đã được dọn ở lượt trên vì không bị khoá) ---
+mk_deps "$dev" 12
 bash "$w" --apply "$work" >/dev/null
-moved="$(ls -d "$work"/_trash-cargo-target-dev-2* 2>/dev/null | head -1)"
-check "vượt ngưỡng: debug đã chuyển" test ! -e "$dev/debug"
-check "  _trash mới có dấu của gc" test -f "$moved/.fa-gc-trash"
-check "  chưa xoá ngay trong tuần chuyển" test -f "$moved/deps/f12"
+check "vượt ngưỡng: debug không còn" test ! -e "$dev/debug"
+check "  xoá ngay trong lượt, không để _trash lại" bash -c '! ls -d "$1"/_trash-cargo-target-dev-2* >/dev/null 2>&1' _ "$work"
+check "  log ghi dung lượng đã xoá" grep -q "ĐÃ XOÁ _trash [0-9]* KB, [0-9]* file.*_trash-cargo-target-dev-2" "$work/gc.log"
 check "xoá incremental cũ" test ! -e "$ci/debug/incremental/old"
 check "giữ incremental mới (không áp trần dung lượng)" test -d "$ci/debug/incremental/new"
 check "xoá _trash của gc đã quá hạn" test ! -e "$work/_trash-cargo-target-ci-old"
-check "giữ _trash của gc còn mới" test -d "$work/_trash-cargo-target-ci-fresh"
+check "_trash của gc còn sót cũng được xoá" test ! -e "$work/_trash-cargo-target-ci-fresh"
 check "giữ _trash làm tay (không có dấu)" test -d "$work/_trash-cargo-target-ci-manual"
 check "giữ _trash của target ngoài danh sách" test -d "$work/_trash-cargo-target-other-old"
 check "không đi theo symlink" test -f "$work/precious/.fa-gc-trash"
@@ -66,6 +67,10 @@ check "release còn nguyên" test -f "$ci/release/bin"
 check "log có dung lượng và số file trước/sau" grep -Eq "cargo-target-ci trước: [0-9]+ KB, [0-9]+ file" "$work/gc.log"
 check "  sau" grep -Eq "cargo-target-ci sau: [0-9]+ KB, [0-9]+ file" "$work/gc.log"
 check "log ghi _trash đã xoá" grep -q "ĐÃ XOÁ _trash.*_trash-cargo-target-ci-old" "$work/gc.log"
+
+mk_trash _trash-cargo-target-ci-recent 1
+FONTATLAS_GC_KEEP_DAYS=6 bash "$w" --apply "$work" >/dev/null
+check "KEEP_DAYS=6: giữ _trash còn mới" test -d "$work/_trash-cargo-target-ci-recent"
 
 bash "$w" >/dev/null 2>&1; check "thiếu thư mục gốc thì lỗi (exit 2)" test $? -eq 2
 bash "$w" --apply "$work/khong-co" >/dev/null 2>&1; check "thư mục gốc không tồn tại thì lỗi" test $? -eq 2

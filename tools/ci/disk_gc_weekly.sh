@@ -6,8 +6,8 @@
 # Mặc định DRY-RUN. Phạm vi: <gốc>/cargo-target-{dev,ci,shared} và <gốc>/_trash-cargo-target-{dev,ci,shared}-*.
 # - incremental: chỉ xoá mục cũ hơn FONTATLAS_GC_DAYS ngày (mặc định 7), không xoá theo trần dung lượng.
 # - debug/deps hơn FONTATLAS_GC_MAX_FILES mục (mặc định 150000): chuyển cả debug sang _trash.
-# - _trash: chỉ xoá thư mục có dấu .fa-gc-trash (gc tạo) và dấu cũ hơn FONTATLAS_GC_KEEP_DAYS ngày (mặc định 6,
-#   tức lượt tuần sau). _trash làm tay không có dấu nên không bao giờ bị xoá.
+# - _trash: chỉ xoá thư mục có dấu .fa-gc-trash (gc tạo); mặc định xoá ngay trong lượt, nên phần vượt ngưỡng không
+#   chiếm chỗ. Đặt FONTATLAS_GC_KEEP_DAYS=N để giữ N ngày. _trash làm tay không có dấu nên không bao giờ bị xoá.
 # - CI máy đang chạy: bỏ qua cả lượt phần còn lại. Target đang bị cargo_dev.sh khoá: bỏ qua target đó.
 # Log: FONTATLAS_GC_LOG (mặc định ~/.fontatlas-ci/gc/weekly.log).
 set -u
@@ -18,7 +18,7 @@ root="${1:-}"
 [ -n "$root" ] && [ -d "$root" ] || { echo "disk_gc_weekly: cần thư mục chứa các cargo-target-* (nhận: '$root')" >&2; exit 2; }
 root="$(cd -P -- "$root" && pwd -P)"
 max="${FONTATLAS_GC_MAX_FILES:-150000}"
-keep="${FONTATLAS_GC_KEEP_DAYS:-6}"
+keep="${FONTATLAS_GC_KEEP_DAYS:-0}"
 case "$keep" in ''|*[!0-9]*) echo "disk_gc_weekly: FONTATLAS_GC_KEEP_DAYS phải là số" >&2; exit 2 ;; esac
 ci_home="${FONTATLAS_CI_HOME:-$HOME/.fontatlas-ci}"
 log="${FONTATLAS_GC_LOG:-$ci_home/gc/weekly.log}"
