@@ -47,24 +47,29 @@ describe('FamilyCard', () => {
     expect(screen.queryByTestId('family-license')).toBeNull(); // giấy phép chỉ còn ở panel chi tiết
     expect(screen.queryByTestId('family-review')).toBeNull();
   });
-  it('cùng bề mặt với thẻ kiểu đơn: lớp .fa-fam, cỡ theo lưới, đủ đầu/thân/chân', () => {
+  it('cùng bề mặt với thẻ kiểu đơn: lớp .fa-fam, cỡ theo lưới, đủ đầu (tên + info)/thân', () => {
     render(<FamilyCard card={card()} preview={preview} boxHeight={160} />);
     const el = screen.getByTestId('family-card');
     expect(el.classList.contains('fa-fam')).toBe(true);
     expect(el.style.height).toBe('160px');
     expect(el.querySelector('.fa-fam-head')).not.toBeNull();
     expect(el.querySelector('.fa-fam-preview')).not.toBeNull();
-    expect(el.querySelector('.fa-fam-foot')).not.toBeNull();
+    expect(el.querySelector('.fa-fam-head > .fa-fam-name')).not.toBeNull();
+    expect(el.querySelector('.fa-fam-head > .fa-fam-info')).not.toBeNull();
+    expect(el.querySelector('.fa-fam-foot')).toBeNull(); // không còn chân thẻ
   });
-  it('chân thẻ: tag + class bên trái (một hàng, +n khi dư), nhãn và chấm trạng thái bên phải', async () => {
+  it('dòng info: số kiểu · style · tag + class (một hàng, +n khi dư); dòng tên chỉ có chấm + tên', async () => {
     const names = new Map([[1, 'Brand'], [2, 'Một tag có tên rất dài không xuống dòng'], [3, 'Menu']]);
     render(<FamilyCard card={card({ tagIds: [1, 2, 3] })} preview={preview} tagNames={names} filteredTags={new Set([3])} onToggleActive={() => {}} />);
     const tags = screen.getAllByTestId('card-tag').map(e => e.textContent);
     expect(tags).toEqual(['Menu', 'Brand']); // tag đang lọc lên đầu, tối đa 2 chip
     expect(screen.getByTestId('card-tags-more').textContent).toBe('+2'); // tag dài + class
-    const foot = screen.getByTestId('family-card').querySelector('.fa-fam-foot')!;
+    const info = screen.getByTestId('family-card').querySelector('.fa-fam-info')!;
+    const order = [screen.getByTestId('family-count'), screen.getByTestId('family-style'), screen.getByTestId('card-tags')];
+    expect(order.every(x => info.contains(x))).toBe(true);
+    order.slice(1).forEach((x, i) => expect(order[i].compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
     expect(screen.getByTestId('family-active').closest('.fa-fam-name')!.firstElementChild).toBe(screen.getByTestId('family-active')); // chấm đứng đầu dòng tên
-    expect(foot.contains(screen.getByTestId('family-active'))).toBe(false); // chân thẻ không còn chấm
+    expect(info.contains(screen.getByTestId('family-active'))).toBe(false); // dòng info không có chấm
     fireEvent.click(screen.getByTestId('card-tags-more'));
     expect(screen.getByTestId('card-tags-pop').querySelectorAll('[data-testid="card-tag"]')).toHaveLength(4);
   });
@@ -84,11 +89,21 @@ describe('FamilyCard', () => {
   it('thẻ gọn thấp hơn thẻ thoáng ít nhất 30% ở các cỡ chữ thường dùng', () => {
     for (const size of [24, 30, 36, 48]) expect(cardHeight(bucketFor(size), size, 'compact'), `${size}`).toBeLessThanOrEqual(cardHeight(bucketFor(size), size, 'comfortable') * 0.7);
   });
-  it('lớp thẻ chồng chỉ có ở family ≥ 2 kiểu', () => {
-    const { rerender } = render(<FamilyCard card={card()} preview={preview} />);
-    expect(screen.getByTestId('family-card').dataset.stack).toBe('true');
+  it('lớp xếp chồng theo số kiểu: 1 kiểu không lớp, 2 kiểu một lớp, từ 3 kiểu hai lớp', () => {
+    const el = () => screen.getByTestId('family-card');
+    const { rerender } = render(<FamilyCard card={card({ styleCount: 42 })} preview={preview} />);
+    expect(el().dataset.stack).toBe('2');
+    rerender(<FamilyCard card={card()} preview={preview} />);
+    expect(el().dataset.stack).toBe('2');
+    rerender(<FamilyCard card={card({ styleCount: 2, styles: [style('Regular', 400), style('Bold', 700)] })} preview={preview} />);
+    expect(el().dataset.stack).toBe('1');
     rerender(<FamilyCard card={card({ styleCount: 1, styles: [style('Regular', 400)] })} preview={preview} />);
-    expect(screen.getByTestId('family-card').dataset.stack).toBeUndefined();
+    expect(el().dataset.stack).toBeUndefined();
+  });
+  it('nhãn nguồn là icon góc trên dòng tên, không nằm trong dòng info', () => {
+    render(<FamilyCard card={card({ key: { source: 'google', family: 'Lora' } })} preview={preview} />);
+    expect(screen.getByTestId('family-source').closest('.fa-fam-name')).not.toBeNull();
+    expect(screen.getByTestId('family-source').closest('.fa-fam-info')).toBeNull();
   });
   it('chấm bật/tắt: 3 trạng thái, tooltip có số kiểu đang bật, bấm gọi một lần', async () => {
     const on = (n: number) => card({ styles: [style('Light', 300), style('Regular', 400), style('Bold', 700)].map((x, i) => ({ ...x, availability: i < n ? 'active' as const : 'local' as const })) });

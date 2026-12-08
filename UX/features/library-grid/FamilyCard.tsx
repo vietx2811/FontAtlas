@@ -125,7 +125,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const source = card.key.source;
 
   return (
-    <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-density={compact ? 'compact' : 'comfortable'} data-stack={!single || undefined} data-active={active || undefined} style={{ height: boxHeight }}
+    <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-density={compact ? 'compact' : 'comfortable'} data-stack={single ? undefined : card.styleCount > 2 ? '2' : '1'} data-active={active || undefined} style={{ height: boxHeight }}
       onPointerEnter={warm.start} onPointerMove={scrub.onPointerMove} onPointerLeave={() => { scrub.reset(); warm.stop(); }}
       onFocus={warm.start} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { scrub.reset(); warm.stop(); } }}
       onClick={() => onOpen?.(card)}
@@ -146,6 +146,13 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           </Tooltip>
         ) : <span className="fa-state" aria-hidden="true"><span className="fa-dot" data-scope={active ? 'session' : 'off'} /></span>}
           <Tooltip label={card.family} onlyIfTruncated><b>{card.family}</b></Tooltip>
+          <span className="fa-fam-notes">
+            {fields.includes('langMissing') && card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
+            {mark}
+            {mark === undefined && source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
+          </span>
+        </div>
+        <div className="fa-fam-info">
           {!single && (
             <Tooltip label={t('fam.styles', { n: card.styleCount })}>
               <span className="fa-fam-count" data-testid="family-count">
@@ -154,8 +161,14 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
               </span>
             </Tooltip>
           )}
+          <span className="fa-fam-style" data-testid="family-style" aria-live="polite">{fields.includes('style') ? styleName : null}</span>
+          <CardTagChips tags={fields.includes('tags') ? tags : []} />
+          <span className="fa-fam-right">
+            {fields.includes('license') && <Tooltip label={t('fam.license.tip', { license: card.license })}><span className="fa-fmt" data-testid="family-license" tabIndex={0}>{licenseLabel(card.license)}</span></Tooltip>}
+            {fields.includes('variable') && card.axes.length > 0 && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="family-variable">VAR</span></Tooltip>}
+            {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
+          </span>
         </div>
-        <div className="fa-fam-style" data-testid="family-style" aria-live="polite">{fields.includes('style') ? styleName : null}</div>
       </div>
       {onToggleFavorite && (
         <Tooltip label={t('fam.fav')}>
@@ -178,17 +191,6 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           <button type="button" className="fa-fam-step next" aria-label={t('fam.next')} onClick={stop(() => scrub.step(1))}>›</button>
         </>
       )}
-      <div className="fa-fam-foot">
-        <CardTagChips tags={fields.includes('tags') ? tags : []} />
-        <span className="fa-fam-right">
-          {fields.includes('license') && <Tooltip label={t('fam.license.tip', { license: card.license })}><span className="fa-fmt" data-testid="family-license" tabIndex={0}>{licenseLabel(card.license)}</span></Tooltip>}
-          {fields.includes('variable') && card.axes.length > 0 && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="family-variable">VAR</span></Tooltip>}
-          {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
-          {fields.includes('langMissing') && card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
-          {mark}
-          {mark === undefined && source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
-        </span>
-      </div>
     </div>
   );
 }

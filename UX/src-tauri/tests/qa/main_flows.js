@@ -894,7 +894,37 @@
       if (size) { await win([size[0], size[1]]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - size[0]) > 2; k++) await sleep(250); }
       const total = previews().length, loaded = previews().filter(p => p.dataset.loaded).length;
       await log('family-cards-preview', total > 0 && loaded === total && failed() === 0, { total, loaded, failed: failed() });
+      // Thẻ hai dòng + lớp xếp chồng, ở 1344 và 1000, Gọn và Thoáng: tên một dòng riêng, info dòng dưới, chip không bị bóp, lớp của cột cuối / hàng cuối không bị cắt.
+      const density = async d => { document.querySelector('[data-testid=view-open]')?.click(); (await wait(() => document.querySelector('[data-testid=view-density-' + d + ']'), 5000))?.click(); document.querySelector('[data-testid=view-open]')?.click(); await settle(600); };
+      const cardsNow = () => [...document.querySelectorAll('.fa-fam')];
+      const cardFacts = () => {
+        const cs = cardsNow(), grid = document.querySelector('[data-testid=family-grid]'), g = grid?.getBoundingClientRect();
+        const names = cs.map(c => c.querySelector('.fa-fam-name b'));
+        return { n: cs.length, cut: names.filter(b => b.scrollWidth > b.clientWidth + 1).length,
+          twoLines: cs.every(c => c.querySelector('.fa-fam-info').getBoundingClientRect().top >= c.querySelector('.fa-fam-name').getBoundingClientRect().bottom - 1 && c.querySelector('.fa-fam-preview').getBoundingClientRect().top >= c.querySelector('.fa-fam-info').getBoundingClientRect().bottom - 1),
+          noFoot: !document.querySelector('.fa-fam-foot'), squashed: cs.flatMap(c => [...c.querySelectorAll('.fa-fam-info .fa-fam-tag')]).filter(t => t.offsetTop < 16 && t.clientWidth < 94 && t.scrollWidth > t.clientWidth + 1).length,
+          stacks: cs.map(c => c.dataset.stack ?? '0').join(''), rightClear: g ? Math.round((g.left + grid.clientWidth - Math.max(...cs.map(c => c.getBoundingClientRect().right))) * 10) / 10 : null,
+          height: Math.round(cs[0]?.getBoundingClientRect().height ?? 0) };
+      };
+      for (const w of [1344, 1000]) {
+        await win([w, 756]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250);
+        for (const d of ['compact', 'comfortable']) {
+          await density(d);
+          await wait(() => previews().every(p => p.dataset.loaded || p.querySelector('[data-testid=family-error]')), 10000);
+          const facts = cardFacts();
+          for (const th of ['light', 'dark']) { root.dataset.theme = th; await settle(500); await snap('card-family-' + w + '-' + d + '-' + th); }
+          const grid = document.querySelector('[data-testid=family-grid]'); grid.scrollTop = grid.scrollHeight; await settle(500);
+          const bottomClear = Math.round(grid.getBoundingClientRect().bottom - Math.max(...cardsNow().map(c => c.getBoundingClientRect().bottom))); grid.scrollTop = 0; await settle(300);
+          await log('card-layout-family-' + w + '-' + d, facts.n > 0 && facts.twoLines && facts.noFoot && facts.squashed === 0 && facts.rightClear >= 6 && bottomClear >= 6 && /[12]/.test(facts.stacks), { ...facts, bottomClear });
+        }
+      }
+      await density('compact');
+      if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
+      if (size) { await win([size[0], size[1]]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - size[0]) > 2; k++) await sleep(250); }
       altG(); await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000);
+      await settle(800);
+      for (const th of ['light', 'dark']) { root.dataset.theme = th; await settle(500); await snap('card-face-' + th); }
+      if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
     } catch (e) { await log('khối-lỗi: Lưới Theo họ xem trước', false, String(e && e.stack || e).slice(0, 400)); }
     // Gỡ nguồn: menu chuột phải → hộp xem trước có số liệu khớp remove_source_preview; Huỷ không gỡ gì
     try {
