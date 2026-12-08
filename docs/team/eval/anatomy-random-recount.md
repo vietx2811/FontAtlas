@@ -13,6 +13,8 @@ Gold đợt 1 (seed `20261205`) lấy trước 163/300 họ theo dự đoán c�
 ## Quy tắc Beta
 Beta nếu cả tập có recall < 90% hoặc < 20 mẫu (như cũ), HOẶC phần ngẫu nhiên có recall < 80% hoặc < 20 mẫu. Không giá trị nào được gỡ Beta.
 
+**Đọc nhãn Beta cho đúng:** với lớp hiếm, phần ngẫu nhiên quá ít mẫu, nên đây là Beta do thiếu mẫu, chưa phải bằng chứng bộ dò kém.
+
 | Đặc trưng | Giá trị | Cả tập | Beta cũ | Ngẫu nhiên | Beta mới |
 |---|---|---|---|---|---|
 | `apex_a` | flat | 91/107 | Beta | 14/17 | Beta |
