@@ -476,6 +476,11 @@
     await snap('topbar-actions-2');
     await log('topbar-actions-two', !!pcGroup && actNames.includes('So sánh') && actNames.includes('Ghép cặp') && pcGroup.querySelector('[aria-label="Tìm tương tự"]')?.getAttribute('aria-disabled') === 'true' && actNames.includes('2 chọn'), { actNames, text: pcGroup?.textContent });
 
+    // Đang chọn 2 font thì Side Peek là bảng tóm tắt: chọn lại một font trước khi thử công tắc Active.
+    const solo = async () => { cells()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); await settle(400); };
+    const pair = async () => { await solo(); cells()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })); await settle(400); };
+    await solo();
+
     // ACTIVE (2c): công tắc có nhãn, trạng thái + phạm vi, nút trên thẻ, Top Bar, ⌘⇧A, cả family. Engine CoreText THẬT nhưng chỉ font fixture trong thư mục QA;
     // mọi bước trả về trạng thái "tắt" và cuối cùng kiểm tra không còn font nào bật (phạm vi Persistent chỉ bật thoáng qua rồi đổi lại).
     try {
@@ -516,6 +521,7 @@
       const badge = cOn.querySelector('.fa-lang-badge');
       await log('active-dot-first-and-badge-neutral', firstOf(cOn) === cOn.querySelector('[data-testid=cell-active]') && getComputedStyle(cOn.querySelector('[data-testid=cell-active]')).position === 'absolute' && firstOf(cOff) === powBtn && powBtn.tagName === 'BUTTON' && bgOf(cOn) !== bgOf(cOff) && getComputedStyle(cOn.querySelector('.fa-dot')).boxShadow === 'none' && !cOn.querySelector('.fa-fam-foot [data-testid=cell-active]') && (!badge || getComputedStyle(badge).color !== bgOf(cOn)), { on: bgOf(cOn), off: bgOf(cOff), badge: badge && getComputedStyle(badge).color });
       await log('active-card-controls', pressed(cOn) && !pressed(cOff) && !!dot && !cOff.querySelector('[data-testid=active-dot]') && !!powBtn, { onHasDot: !!dot, offPressed: pressed(cOff), onPressed: pressed(cOn) });
+      await pair();
       powBtn.click();
       st = await waitActive(x => x.length === 2);
       await wait(() => cOff.querySelector('[data-testid=active-dot]'), 8000);
@@ -538,6 +544,7 @@
       st = await waitActive(x => x.length === 0);
       await wait(() => navCount() === '0', 8000);
       await log('active-topbar-multi', noTopBtn && labelOk1 && offOk && onOk && st.length === 0 && navCount() === '0', { noTopBtn, labelOk1, offOk, onOk, afterShortcut: st.length, nav: navCount() });
+      await solo(); await wait(() => document.querySelector('aside.fa-panel [data-testid=family-active]'), 8000);
       // Cả family: nút cạnh StyleDropdown bật mọi kiểu của family (≥ 2 file), bấm lại tắt hết.
       const famBtn = () => document.querySelector('aside.fa-panel [data-testid=family-active]');
       const styleCount = Number((document.querySelector('aside.fa-panel .fa-dd-btn .cnt')?.textContent ?? '').replace(/\D/g, '')) || 0;
@@ -558,6 +565,7 @@
       await log('active-clean', fin.length === 0, { left: fin.map(x => [x.hashHex.slice(0, 8), x.scope]) });
     } catch (e) { await log('khối-lỗi: mọi bước trả về trạng thái tắt và cu', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
 
+    await pair();
     // Compare (⇧C / nút) với 2 font: màn Compare thật, số đo thật, Esc quay lại giữ vùng chọn
     // Pill gỡ/dựng lại theo vùng chọn: tìm lại nút lúc bấm, không dùng phần tử đã giữ từ trước.
     const compareBtn = document.querySelector('.fa-selpill button[aria-label="So sánh"]');
@@ -990,7 +998,8 @@
         const multiStyle = () => fams().find(c => c.dataset.stack) ?? fams()[0];
         const name = multiStyle().getAttribute('aria-label');
         hit(multiStyle()); const view = await wait(() => document.querySelector('[data-testid=peek-view-family]'), 8000);
-        const one = chosen(), stayed = !!document.querySelector('[data-testid=family-grid]'), title = document.querySelector('aside.fa-panel .fa-p-name')?.textContent ?? '';
+        const title = (await wait(() => document.querySelector('aside.fa-panel .fa-p-name')?.textContent, 8000)) || '';
+        const one = chosen(), stayed = !!document.querySelector('[data-testid=family-grid]');
         await snap('select-family-peek');
         view?.click(); const entered = !!(await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000));
         await back();
