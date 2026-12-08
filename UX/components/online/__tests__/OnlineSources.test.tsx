@@ -62,7 +62,8 @@ describe('Google Fonts: cùng thẻ và lưới của Library', () => {
     fireEvent.click(await screen.findByTestId('class-facet-mono'));
     expect(await tipOf(screen.getByTestId('gf-class-note'))).toContain('chưa đo');
     await waitFor(() => expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ sources: ['google'], measured: expect.objectContaining({ classes: ['mono'] }) })));
-    await waitFor(() => expect(screen.getByTestId('gf-count').textContent).toContain(` / ${N()}`));
+    // Chỉ số, không kèm chữ: header hẹp từng đẩy số đếm xuống hai dòng và cắt tên trang.
+    await waitFor(() => expect(screen.getByTestId('gf-count').textContent).toMatch(new RegExp(`^[\\d.,]+ / ${N().replace('.', '\\.')}$`)));
     search('zzzz');
     await screen.findByTestId('gf-empty');
     fireEvent.click(screen.getByText('Xoá bộ lọc'));

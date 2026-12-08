@@ -34,5 +34,9 @@
 .fa-gf-btn:disabled { opacity: .45; }
 .fa-gf-btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
 @media (max-width: 960px) { .fa-gf-quick { width: 248px; } }
+/* Đầu trang: tên + số đếm + số bị loại một dòng, không cắt tên trang (cột tiêu đề rộng hơn Library). */
+.fa-gf-page .fa-topbar.has-groups { grid-template-columns: fit-content(320px) minmax(96px, 1fr) auto auto auto; }
+.fa-gf-page .fa-topbar.has-groups .fa-ttl { max-width: 320px; white-space: nowrap; }
+.fa-gf-page .fa-ttl h1 { flex: none; }
 .fa-gf-excluded { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .fa-class-source { margin: 6px 0 0; display: flex; justify-content: flex-end; }
