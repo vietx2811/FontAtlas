@@ -53,6 +53,18 @@ describe('Top Bar một hàng', () => {
     expect(field().dataset.has).toBe('true');
   });
 
+  it('ô trống mở/thu theo data-open: ⌘F mở kể cả khi sự kiện focus không bắn, Esc thu, đổi cửa sổ không thu', async () => {
+    await mount();
+    const field = () => q('.fa-search')!;
+    expect(field().dataset.open).toBe('false');
+    fireEvent.keyDown(document, { key: 'f', metaKey: true, ctrlKey: true });
+    expect(field().dataset.open).toBe('true');
+    fireEvent.blur(input()); // đổi app: ô vẫn là activeElement
+    expect(field().dataset.open).toBe('true');
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(field().dataset.open).toBe('false');
+  });
+
   it('thiếu chỗ: Xoá tất cả thành ×, bộ lọc ghim vào "» n" và mở được từ đó', async () => {
     layout();
     useFilterBar.setState({ pins: ['format', 'styles'] });
