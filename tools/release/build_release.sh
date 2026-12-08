@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 bash tools/release/third_party_notices.sh --check
 bash tools/release/bump_version.sh --check
+bash tools/release/check_updater_pubkey.sh   # đỏ khi chưa có khoá công khai: bản phát hành sẽ không tự cập nhật được
 . tools/release/remap_env.sh
 fa_remap_env "$ROOT"   # binary phát hành không mang tên người dùng/thư mục máy build
 ( cd UX && npm ci && cargo tauri build --bundles app )

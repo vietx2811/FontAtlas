@@ -50,5 +50,8 @@ export TAURI_SIGNING_PRIVATE_KEY="$(cat "$T/k1")" FONTATLAS_UPDATE_BASE_URL="htt
 check "ký bằng khoá trong biến + feed cục bộ" 'run "$T/o2" && grep -q "\"url\": \"http://127.0.0.1:8123/FontAtlas_9.8.7" "$T/o2/latest.json" && ! grep -qF "$TAURI_SIGNING_PRIVATE_KEY" "$T/log"'
 export TAURI_SIGNING_PRIVATE_KEY="$(cat "$T/k2")"
 check "khoá không khớp pubkey của app: dừng, không để lại latest.json" '! run "$T/o3" && [ ! -e "$T/o3/latest.json" ] && grep -q "không khớp" "$T/log"'
+export TAURI_SIGNING_PRIVATE_KEY="$(cat "$T/k1")" FONTATLAS_UPDATE_PUBKEY=""
+if bash "$HERE/check_updater_pubkey.sh" >/dev/null 2>&1; then echo "skip  pubkey rỗng (tauri.conf.json đã có khoá)"
+else check "không có pubkey: dừng" '! run "$T/o4" && [ ! -e "$T/o4/latest.json" ] && grep -q "pubkey" "$T/log"'; fi
 echo "──"
 if [ "$FAILS" = 0 ]; then echo "PASS test_make_update"; else echo "FAIL test_make_update: $FAILS lỗi"; cat "$T/log"; exit 1; fi

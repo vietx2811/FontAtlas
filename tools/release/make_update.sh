@@ -53,8 +53,8 @@ def key_id(b64_file):  # file minisign mã hoá base64: dòng 2 = base64(thuật
     return base64.b64decode(base64.b64decode(b64_file).decode().splitlines()[1])[2:10]
 
 if not pub:
-    print("CẢNH BÁO: chưa có pubkey trong tauri.conf.json — không đối chiếu được khoá ký")
-elif key_id(pub) != key_id(sig):
+    sys.exit("pubkey của updater đang rỗng (tauri.conf.json plugins.updater.pubkey): app sẽ không nhận bản cập nhật")
+if key_id(pub) != key_id(sig):
     sys.exit("khoá ký không khớp pubkey của app: bản cập nhật sẽ bị app từ chối")
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 feed = {"version": ver, "notes": open(notes, encoding="utf-8").read(), "pub_date": now,
