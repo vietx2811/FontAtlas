@@ -15,6 +15,7 @@ pub mod describe;
 pub mod dup_pick;
 pub mod dup_resolve;
 pub mod family_cards;
+mod card_facts;
 mod card_variation;
 pub mod duplicates;
 pub mod boot;

@@ -15,7 +15,8 @@ measured: boolean,
  */
 category: string | null, 
 /**
- * Class hiệu lực của ta (serif|sans|…); `null` khi `measured = false`. Giao diện hiện `category` làm nhãn tạm kèm "nguồn: Google".
+ * Class hiệu lực của ta (serif|sans|…). `measured = false` ở họ Google = class suy từ `category`, chưa đo;
+ * họ Library chưa đo thì `null`.
  */
 class: string | null, designers: Array<string>, 
 /**
