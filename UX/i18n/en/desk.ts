@@ -191,6 +191,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'pick.profile.label.name': 'Label',
   'pick.profile.numerals': 'Numerals',
   'pick.profile.none': 'Not chosen',
+  'tray.scrollPrev': 'Scroll left', 'tray.scrollNext': 'Scroll right',
   'tray.tabs': 'Font tray', 'tray.tab.added': 'Added', 'tray.tab.smart': 'Smart',
   'tray.tab.added.tip': 'Fonts you added to this Pairing', 'tray.tab.smart.tip': 'Suggested fonts for the selected role (Pairs, Role fit, Similar, Recent)',
   'tray.tick': 'Select to compare fonts', 'tray.untick': 'Deselect', 'tray.compare': 'Compare',

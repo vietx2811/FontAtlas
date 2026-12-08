@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PairingTitle } from './PairingTitle';
+import { CandStrip } from './CandStrip';
 import { applyAutoName, suggestedName } from './pairingName';
 import { newPairing } from './openPairing';
 import { Modal } from '../Modal';
@@ -438,7 +439,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
             </Tooltip>
             {ticked.size > 0 && <button type="button" className="fa-tray-untick" data-testid="tray-untick-all" onClick={() => setTicked(new Map())}>{t('tray.untickAll', { n: ticked.size })}</button>}
           </div>
-          <ul className="fa-desk-cands" role="listbox" aria-label={t('desk.picker')} data-stale={loading && all.length > 0 ? 'true' : undefined}>
+          <CandStrip label={t('desk.picker')} stale={loading && all.length > 0} selected={idx}>
             {cands.map((c, i) => {
               const tq = smart && techniques.length > 0 ? techniqueOfItem(c) : null;
               const head = tq && (i === 0 || techniqueOfItem(cands[i - 1]) !== tq);
@@ -448,7 +449,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
                 pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} ticked={ticked.has(keyStr(c.face))} onTick={() => tickFace(c.face)} onPlace={() => void placeFace(c.face, c.row)} onPin={() => void togglePin(c)} />
               </Fragment>);
             })}
-          </ul>
+          </CandStrip>
           {smart && families.length > SUGGEST_LIMIT && <button type="button" className="fa-tech-more" data-testid="tech-more" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{showAll ? t('tech.less') : t('tech.more', { n: families.length })}</button>}
           <p className="fa-desk-keys">{t('pick.keys')}</p>
           </div>

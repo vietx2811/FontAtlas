@@ -1238,6 +1238,23 @@
         await log('studio-sidebar-' + role, !!desk && !!candsReady && filledNow() && !document.querySelector('.fa-toast'), { roles: roleBtns().map(b => b.dataset.role), width: window.innerWidth, desk: !!desk, candsReady: !!candsReady, filled: !!filledNow(), toasts: [...document.querySelectorAll('.fa-toast')].map(x => x.textContent.slice(0, 60)), frames: await frames() });
         await studioShots(role);
       }
+      // Khay thẻ ở chân Studio: trải theo vùng nội dung, tràn thì cuộn bánh xe tới được thẻ cuối, thẻ cuối nhìn trọn, chân thẻ không bị cắt.
+      for (const w of [1100, 1344]) {
+        await win([w, 756]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250);
+        await settle(500);
+        const picker = document.querySelector('.fa-desk-picker'), ul = picker?.querySelector('ul.fa-desk-cands');
+        const cards = () => [...(ul?.querySelectorAll('[data-testid=desk-cand]') ?? [])];
+        const overflow = !!ul && ul.scrollWidth > ul.clientWidth + 1;
+        if (ul) { ul.scrollLeft = 0; ul.dispatchEvent(new WheelEvent('wheel', { deltaY: 100000, bubbles: true, cancelable: true })); await settle(500); }
+        const u = ul?.getBoundingClientRect(), last = cards().at(-1)?.getBoundingClientRect(), p = picker?.getBoundingClientRect();
+        const lastIn = !!u && !!last && last.left >= u.left - 1 && last.right <= u.right + 1;
+        const bottomClear = u && p && last ? Math.round(Math.min(u.bottom, p.bottom, window.innerHeight) - last.bottom) : null;
+        const sideGap = u && p ? Math.round(u.left - p.left) : null;
+        await snap('studio-tray-' + w);
+        await log('studio-tray-scroll-' + w, lastIn && bottomClear >= 0 && sideGap >= 0 && sideGap <= 56, { overflow, lastIn, bottomClear, sideGap, n: cards().length, scroll: ul && [ul.scrollWidth, ul.clientWidth, Math.round(ul.scrollLeft)], width: window.innerWidth });
+        if (ul) ul.scrollLeft = 0;
+      }
+      await win([1400, 900]); await settle(500);
       // Bản nháp Smart Suggest thật: lý do dưới từng ô.
       document.querySelector('[data-testid=desk-combo-suggest]')?.click();
       const draftSave = await wait(() => document.querySelector('[data-testid=draft-save]:not([aria-disabled=true])'), 25000);

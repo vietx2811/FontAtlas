@@ -305,7 +305,6 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-dock-full .fa-dstrip { margin: 0; }
 /* Khay: một hàng đầu, thẻ không bị cắt chân, "Xem tất cả" luôn thấy. */
 .fa-tray .fa-tray-main { display: flex; flex-flow: row wrap; align-content: stretch; overflow: hidden; padding: 6px 12px; }
-.fa-tray .fa-tray-main > ul.fa-desk-cands { flex: 1 1 100%; min-height: 0; padding: 12px 4px 4px; }
 .fa-tray ul.fa-desk-cands > li { height: calc(100% - 10px); max-height: 168px; }
 .fa-tray .fa-tray-main > .fa-tech-more { flex: none; margin: 0 auto; }
 
@@ -365,8 +364,8 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 /* Thanh trạng thái và khay dùng cùng lưới 920px với trang. */
 .fa-desk-page > .fa-dock-wrap { padding: 0 12px 8px; }
 .fa-desk-body { grid-template-rows: minmax(0, 1fr) 244px; }
-.fa-tray .fa-tray-main { padding: 8px max(8px, calc((100% - 920px) / 2)) 8px max(8px, calc((100% - 920px) / 2)); row-gap: 4px; align-content: flex-start; }
-.fa-tray .fa-tray-main > ul.fa-desk-cands { flex: 0 0 auto; width: 100%; padding: 8px 0 4px; gap: 8px; }
+.fa-tray .fa-tray-main { padding: 8px 12px; row-gap: 4px; align-content: flex-start; }
+.fa-tray ul.fa-desk-cands { flex: 1 1 0; min-width: 0; padding: 8px 0 4px; gap: 8px; scroll-snap-type: none; }
 .fa-tray ul.fa-desk-cands > li:hover, .fa-tray ul.fa-desk-cands > li:focus-within { transform: translateY(-4px); }
 .fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { height: 168px; padding: 28px 12px 20px; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-sum { left: 12px; }
@@ -379,8 +378,16 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 
 /* Trang lấp chiều cao còn lại (không hở giữa thanh thông số và khay). */
 .fa-desk-page > .fa-desk-sheet { flex: 1 1 0; }
-/* Khay cuộn ngang: mờ dần ở mép phải để biết còn thẻ; đệm cuối để thẻ chót không nằm dưới vùng mờ. */
-.fa-tray ul.fa-desk-cands { padding-right: 40px; scroll-padding-right: 40px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+/* Khay cuộn ngang trải hết vùng nội dung: ‹ › khi tràn, mờ mép phải khi còn thẻ, nhãn nhóm dính mép trái; hàng khay cao theo nội dung. */
+.fa-desk-body { grid-template-rows: minmax(0, 1fr) auto; }
+.fa-desk-picker.fa-tray { min-height: 244px; }
+.fa-cstrip { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fa-cstrip[data-more] > ul.fa-desk-cands { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.fa-cstrip-btn { flex: none; width: 24px; height: 48px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--muted); }
+.fa-cstrip-btn:hover { background: var(--chrome-active); color: var(--fg); }
+.fa-cstrip-btn:disabled { opacity: .3; background: none; }
+.fa-cstrip-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fa-tray ul.fa-desk-cands > li.fa-tech-group { position: sticky; left: 0; z-index: 3; align-self: stretch; text-align: center; background: var(--sheet); }
 
 /* Combo nằm trong top bar: bước combo + gợi ý bên trái, hành động của Font List dồn phải. */
 .fa-desk-combobar .fa-desk-actions { margin-left: auto; }
