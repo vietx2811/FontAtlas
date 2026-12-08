@@ -77,6 +77,16 @@ pub fn apply(_on: bool) -> bool {
     false
 }
 
+#[cfg(target_os = "macos")]
+pub fn reduce_transparency() -> bool {
+    objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency()
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn reduce_transparency() -> bool {
+    false
+}
+
 /// QA bản debug: đếm lớp kính và vibrancy trong contentView của cửa sổ chính.
 #[cfg(all(debug_assertions, target_os = "macos"))]
 pub fn probe(resize: Option<(f64, f64)>) -> Option<crate::dto::settings::GlassProbeDto> {

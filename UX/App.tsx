@@ -34,6 +34,7 @@ import { startActivationSync } from './store/activationSync';
 import { useModelStore } from './store/model';
 import { useUiStore } from './store/ui';
 import { hydrateCardFields } from './store/cardFields';
+import { watchReduceTransparency } from './store/reduceTransparency';
 import { t } from './i18n';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
@@ -145,6 +146,7 @@ const App: React.FC = () => {
     const [splash, setSplash] = useState(() => SPLASH_ON && !splashShown);
     // Công tắc Settings → Chung "Hiện splash khi mở app": đang tắt thì đóng ngay (giữa lúc đọc cài đặt splash đã hiện vài khung).
     useEffect(() => { if (splash) void readSplashEnabled(api).then(on => { if (!on) { splashShown = true; setSplash(false); } }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => watchReduceTransparency(api), [api]);
     return (
         <ErrorBoundary>
             {splash && <Splash api={api} hold={devSplash()?.hold} onDone={() => { splashShown = true; setSplash(false); }} />}

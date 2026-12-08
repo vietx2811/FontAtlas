@@ -56,6 +56,7 @@ pub const SYNC_OK: &[&str] = &[
     "preview_info",
     "activation_caps",
     "set_window_glass",
+    "reduce_transparency",
     "glass_probe",
 ];
 
@@ -272,6 +273,7 @@ macro_rules! command_list {
             async clear_preview_cache() -> Result<(), CmdError>;
             sync activation_caps() -> Result<ActivationCapsDto, CmdError>;
             sync set_window_glass(on: bool) -> Result<bool, CmdError>;
+            sync reduce_transparency() -> Result<bool, CmdError>;
             sync glass_probe(resize: Option<Vec<f64>>) -> Result<GlassProbeDto, CmdError>;
             async auto_status() -> Result<AutoStatusDto, CmdError>;
             async auto_set_enabled(on: bool) -> Result<AutoStatusDto, CmdError>;
@@ -1011,6 +1013,12 @@ pub fn activation_caps(state: State<'_, Arc<AppState>>) -> Result<ActivationCaps
 #[tauri::command]
 pub fn set_window_glass(on: bool) -> Result<bool, CmdError> {
     Ok(crate::glass::apply(on))
+}
+
+/// Cài đặt macOS "Reduce transparency" (WKWebView không báo qua CSS); nền tảng khác luôn `false`.
+#[tauri::command]
+pub fn reduce_transparency() -> Result<bool, CmdError> {
+    Ok(crate::glass::reduce_transparency())
 }
 
 /// QA bản debug: đo lớp kính/vibrancy của cửa sổ chính; `resize` = [rộng, cao] logic để đổi cỡ cửa sổ trước khi đo. Bản release không có thân đo (trả `debug_only`).

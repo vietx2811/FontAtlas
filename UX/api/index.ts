@@ -31,6 +31,8 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   setOnboardingStep(step: string | null): Promise<void>;
   /** Bật/tắt kính thật (Liquid Glass) sau webview cho màn hướng dẫn. Trả true khi kính đang hiện; false = không có (giữ vibrancy). */
   setWindowGlass(on: boolean): Promise<boolean>;
+  /** Cài đặt macOS "Reduce transparency": true → mọi bề mặt kính dùng nền đặc. */
+  reduceTransparency(): Promise<boolean>;
   legacyImport(): Promise<LegacyStateDto>;
   legacyRetry(): Promise<LegacyStateDto>;
   // Nguồn và quét

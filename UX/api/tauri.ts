@@ -111,6 +111,7 @@ export function createTauriApi(): Api {
     onboardingState: () => call('onboarding_state'),
     setOnboardingStep: step => none(call('set_onboarding_step', { step })),
     setWindowGlass: on => call('set_window_glass', { on }),
+    reduceTransparency: () => call('reduce_transparency'),
     legacyImport: () => call('legacy_import'),
     legacyRetry: () => call('legacy_retry'),
     // Nguồn, quét
