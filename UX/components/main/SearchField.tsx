@@ -8,7 +8,7 @@ import { clearAllFilters } from '../../store/filterBar';
 import { shortcutText } from '../../platform';
 
 /** Chờ ngắn để gộp các phím gõ liền; đây là lần chờ DUY NHẤT trước khi hỏi backend. */
-export const SEARCH_DEBOUNCE_MS = 50;
+export const SEARCH_DEBOUNCE_MS = 16;
 
 /** `onWarm`: ô vừa được focus, tức sắp tìm. */
 type Props = {

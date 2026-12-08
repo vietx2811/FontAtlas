@@ -14,7 +14,7 @@ describe('SearchField', () => {
   afterEach(() => vi.useRealTimers());
 
   it('debounces typing by one short wait before updating the query', () => {
-    expect(SEARCH_DEBOUNCE_MS).toBe(50);
+    expect(SEARCH_DEBOUNCE_MS).toBe(16);
     render(<SearchField />);
     fireEvent.change(search(), { target: { value: 'pho' } });
     act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1); });
@@ -25,7 +25,7 @@ describe('SearchField', () => {
 
   it('only the last keystroke in a burst reaches the store', () => {
     render(<SearchField />);
-    for (const v of ['r', 'ro', 'rob']) { fireEvent.change(search(), { target: { value: v } }); act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 20); }); }
+    for (const v of ['r', 'ro', 'rob']) { fireEvent.change(search(), { target: { value: v } }); act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 8); }); }
     act(() => { vi.advanceTimersByTime(200); });
     expect(useUiStore.getState().query).toBe('rob');
   });
