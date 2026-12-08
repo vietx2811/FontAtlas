@@ -50,6 +50,10 @@ aiMcpPreviews: boolean,
  */
 onlineSourcesEnabled: boolean, 
 /**
+ * Kiểm bản mới mỗi lần mở app (mặc định bật).
+ */
+updateCheckOnLaunch: boolean, 
+/**
  * Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `library_move`, không qua patch (đây là gốc Library).
  */
 gfManagedDir: string, };

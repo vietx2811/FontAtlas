@@ -72,6 +72,11 @@ pub fn now(state: &AppState) -> Result<BackupItemDto, CmdError> {
     create(state, "manual")
 }
 
+/// Bản sao lưu ngay trước khi cài bản cập nhật (loại `auto`, khôi phục được từ Cài đặt).
+pub fn before_update(state: &AppState) -> Result<BackupItemDto, CmdError> {
+    create(state, "auto")
+}
+
 /// Giữ `KEEP` gói mới nhất của `kind`; KHÔNG BAO GIỜ xoá gói đang chờ khôi phục (lệnh `pending-restore` trỏ vào nó).
 fn prune(state: &AppState, dir: &Path, kind: &str) {
     let pending = organized::pack_restore_pending(state).map(|i| PathBuf::from(i.path));

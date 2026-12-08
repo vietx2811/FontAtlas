@@ -168,6 +168,7 @@ import type { TagDto } from './TagDto';
 import type { TaskEvent } from './TaskEvent';
 import type { TaskListDto } from './TaskListDto';
 import type { UiStateDto } from './UiStateDto';
+import type { UpdateStatusDto } from './UpdateStatusDto';
 import type { VfPolicyDto } from './VfPolicyDto';
 
 /** Tên lệnh snake_case; khoá đối số camelCase; `Channel` nhận sự kiện đẩy. */
@@ -425,6 +426,10 @@ export interface TauriCommandMap {
   gf_update: { args: { family: string }; result: string };
   backup_status: { args: Record<string, never>; result: BackupStatusDto };
   backup_now: { args: Record<string, never>; result: BackupItemDto };
+  update_status: { args: Record<string, never>; result: UpdateStatusDto };
+  update_check: { args: Record<string, never>; result: UpdateStatusDto };
+  update_download: { args: Record<string, never>; result: UpdateStatusDto };
+  update_install: { args: Record<string, never>; result: null };
   backup_restore: { args: { id: string; remap: PathRemapDto[] | null }; result: BackupRestoreDto };
   library_adopt_preview: { args: Record<string, never>; result: AdoptPreviewDto };
   library_adopt_organized: { args: Record<string, never>; result: AdoptResultDto };

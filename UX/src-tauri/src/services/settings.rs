@@ -45,6 +45,7 @@ pub fn get_settings(state: &AppState) -> Result<SettingsDto, CmdError> {
             ai_mcp_files: u.setting(crate::services::ai_control::SETTING_FILES)?.as_deref() == Some("1"),
             ai_mcp_previews: u.setting(crate::services::ai_control::SETTING_PREVIEWS)?.as_deref() != Some("0"),
             online_sources_enabled: u.setting(crate::services::gf::SETTING_ENABLED)?.as_deref() != Some("0"),
+            update_check_on_launch: flag(u, crate::services::update::SETTING_CHECK_ON_LAUNCH, true)?,
             gf_managed_dir: String::new(),
         })
     })
@@ -100,6 +101,7 @@ pub fn set_settings(state: &Arc<AppState>, p: SettingsPatchDto) -> Result<Settin
             (crate::services::ai_control::SETTING_PREVIEWS, p.ai_mcp_previews),
             (crate::services::gf::SETTING_ENABLED, p.online_sources_enabled),
             (crate::services::cloud_download::SETTING_AUTO, p.cloud_auto_download),
+            (crate::services::update::SETTING_CHECK_ON_LAUNCH, p.update_check_on_launch),
         ] {
             if let Some(v) = v {
                 u.set_setting(key, b(v))?;

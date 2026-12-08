@@ -112,6 +112,8 @@ pub struct SettingsDto {
     pub ai_mcp_previews: bool,
     /// "Dùng nguồn trực tuyến" (Google Fonts): tắt = không gọi mạng (mặc định bật).
     pub online_sources_enabled: bool,
+    /// Kiểm bản mới mỗi lần mở app (mặc định bật).
+    pub update_check_on_launch: bool,
     /// Thư mục tải về hiện hành (mặc định trong dữ liệu app). Đổi bằng lệnh `library_move`, không qua patch (đây là gốc Library).
     pub gf_managed_dir: String,
 }
@@ -139,4 +141,5 @@ pub struct SettingsPatchDto {
     pub ai_mcp_files: Option<bool>,
     pub ai_mcp_previews: Option<bool>,
     pub online_sources_enabled: Option<bool>,
+    pub update_check_on_launch: Option<bool>,
 }

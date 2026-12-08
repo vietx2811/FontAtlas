@@ -39,6 +39,12 @@
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: fontatlas-preview: http://fontatlas-preview.localhost; font-src 'self' fontatlas-font: http://fontatlas-font.localhost; connect-src 'self' ws://localhost:3000 http://localhost:3000 ipc: http://ipc.localhost fontatlas-preview: http://fontatlas-preview.localhost"
     }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/vietx2811/FontAtlas-releases/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhCMjA0RUMwMEM4OEUzOTgKUldTWTQ0Z013RTRnaS9NSUswakVqWnpjTDZJMWhNMXZvL2M0cVdGeis4OTNnOFMyL3I0ajVrWlMK"
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [
