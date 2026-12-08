@@ -819,6 +819,9 @@ pub struct AnatomyFacetDto {
     pub trait_id: String,
     /// Đủ mọi mã của đặc trưng (kể cả count 0), `not_applicable` đứng cuối.
     pub values: Vec<AnatomyValueDto>,
-    /// Face không có giá trị: chưa đo, thiếu chữ, hoặc lưng chừng. Không lọc được.
+    /// Face không có giá trị: thiếu chữ, lưng chừng, không đọc được, hoặc mất file nên chưa đo. Không lọc được.
     pub unknown: u32,
+    /// Face trong phạm vi truy vấn còn chờ đo ở phiên bản hiện tại (đúng hàng đợi của job nền; không nằm trong `unknown`).
+    /// Luôn đếm theo face, kể cả `anatomy_group = family`.
+    pub pending: u32,
 }

@@ -545,6 +545,11 @@ pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyF
         let key = fontatlas_index::FaceKey { hash: blake3::Hash::from(key.hash).to_hex().to_string(), index: key.face_index };
         by.insert((id, key), value);
     }
+    let waiting: std::collections::HashSet<fontatlas_index::FaceKey> = state
+        .with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, usize::MAX >> 1)?))?
+        .into_iter()
+        .map(|p| fontatlas_index::FaceKey { hash: blake3::Hash::from(p.key.hash).to_hex().to_string(), index: p.key.face_index })
+        .collect();
     let by_family = q.anatomy_group == AnatomyGroupDto::Family;
     let family_of: std::collections::HashMap<fontatlas_index::FaceKey, String> = if by_family {
         state
@@ -575,7 +580,12 @@ pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyF
         // (family, giá trị) đã đếm; face mode: mỗi face một lần
         let mut seen: std::collections::HashSet<(String, Option<String>)> = Default::default();
         let mut unknown = 0u32;
+        let mut pending = 0u32;
         for k in allowed {
+            if waiting.contains(k) {
+                pending += 1;
+                continue;
+            }
             let value = by.get(&(id.to_string(), k.clone())).and_then(Option::as_deref);
             let slot = value.filter(|v| values.iter().any(|x| x.code == *v));
             if by_family {
@@ -589,7 +599,7 @@ pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyF
                 None => unknown += 1,
             }
         }
-        out.push(AnatomyFacetDto { trait_id: (*id).into(), values, unknown });
+        out.push(AnatomyFacetDto { trait_id: (*id).into(), values, unknown, pending });
     }
     Ok(out)
 }
