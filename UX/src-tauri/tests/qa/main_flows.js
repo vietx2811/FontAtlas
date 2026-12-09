@@ -241,6 +241,27 @@
       }
       document.documentElement.dataset.theme = prevTheme; document.querySelector('button[aria-label="Lưới"]')?.click(); await settle(300);
     } catch (e) { await log('khối-lỗi: topbar cuộn', false, String(e && e.stack || e).slice(0, 400)); }
+    // Chân sidebar: phẳng (sau), dáng cũ (trước, gỡ luật phẳng tại chỗ), và trạng thái hover (ép bằng lớp vì JS không tạo được :hover); light/dark.
+    try {
+      const prevT = document.documentElement.dataset.theme;
+      const foot = document.querySelector('.fa-foot-actions');
+      const btns = [...(foot?.querySelectorAll('.fa-iconbtn') ?? [])];
+      const cs0 = btns[0] && getComputedStyle(btns[0]);
+      await log('foot-buttons-flat', !!cs0 && btns.length >= 2 && cs0.boxShadow === 'none' && cs0.backgroundColor === 'rgba(0, 0, 0, 0)', { n: btns.length, bg: cs0?.backgroundColor, shadow: cs0?.boxShadow });
+      const hov = document.createElement('style'); hov.textContent = '.fa-foot-actions .fa-iconbtn.__qa-h { background: var(--nav-hover) !important; }'; document.head.append(hov);
+      for (const th of ['light', 'dark']) {
+        document.documentElement.dataset.theme = th; await settle(300);
+        await snap('foot-after-' + th);
+        btns[1]?.classList.add('__qa-h'); await settle(150); await snap('foot-hover-' + th); btns[1]?.classList.remove('__qa-h');
+      }
+      hov.remove();
+      const removed = [];
+      for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch { continue; } for (let k = rs.length - 1; k >= 0; k--) if ((rs[k].selectorText || '').includes('.fa-foot-actions .fa-iconbtn')) { removed.push([sh, k, rs[k].cssText]); sh.deleteRule(k); } }
+      foot.style.padding = '0 4px';
+      for (const th of ['light', 'dark']) { document.documentElement.dataset.theme = th; await settle(300); await snap('foot-before-' + th); }
+      foot.style.padding = ''; for (const [sh, k, txt] of removed.reverse()) sh.insertRule(txt, k);
+      document.documentElement.dataset.theme = prevT; await settle(200);
+    } catch (e) { await log('khối-lỗi: chân sidebar', false, String(e && e.stack || e).slice(0, 400)); }
     const roboto = cells().find(c => /Roboto/.test(c.textContent) && !/Italic/.test(c.textContent));
     roboto?.click();
     const panel = await wait(() => document.querySelector('[aria-label="Chi tiết font"]'));
