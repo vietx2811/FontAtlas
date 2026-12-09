@@ -50,16 +50,16 @@ describe('thanh công cụ kính liền + scroll edge', () => {
     } finally { delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight; }
   });
 
-  it('Liquid Glass chuẩn: thanh KHÔNG có nền riêng; scroll edge .soft là lớp mờ tăng dần (mask) ở ::before, không đường kẻ cứng', () => {
+  it('Liquid Glass chuẩn: thanh KHÔNG có nền riêng; scroll edge .hard là lớp mờ phủ đều đúng chiều cao thanh ở ::before (không mask, không kéo dài), hairline chỉ khi cuộn', () => {
     const edge = find('.fa-topbar::before', 'backdrop-filter')!;
     expect(edge.sel).toContain('.dup-h::before');
     expect(edge.body).toContain('var(--edge-blur)');
     expect(edge.body).toContain('var(--edge-dim)');
-    expect(edge.body).toMatch(/mask-image: linear-gradient\(#000[^)]*transparent\)/);
-    expect(edge.body).toContain('bottom: -');
+    expect(edge.body).not.toContain('mask-image');
+    expect(edge.body).toContain('bottom: 0');
     expect(rules.some(r => r.body.includes('var(--material-bar)'))).toBe(false);
     expect(rules.some(r => r.sel.includes('::after') && r.body.includes('backdrop-filter'))).toBe(false);
-    expect(find('.fa-topbar[data-scrolled]', 'border-bottom-color')).toBeUndefined(); // .soft: không hairline
+    expect(find('.fa-topbar[data-scrolled]::before', 'inset 0 -1px 0 var(--glass-line)')).toBeDefined(); // hairline chỉ khi đã cuộn
     expect(find(':root .fa-topbar', 'background: transparent')).toBeDefined();
   });
   it('mỗi nhóm là MỘT viên kính (blur+saturate, viền 1px, specular đỉnh, bóng mềm); mục trong nhóm không có kính riêng', () => {

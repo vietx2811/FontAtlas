@@ -1,9 +1,10 @@
 /* Liquid Glass 0.9.0 (chuẩn Apple): thanh công cụ KHÔNG có nền riêng; nội dung cuộn dưới thanh.
-   Chữ đọc được nhờ scroll edge .soft ở mép trên vùng nội dung: lớp mờ + dim tăng dần (mask) kéo qua hết thanh + ~22px, không đường kẻ cứng.
+   Chữ đọc được nhờ scroll edge .hard ở mép trên vùng nội dung: lớp mờ + dim phủ đều đúng chiều cao thanh, mép dưới dứt khoát; hairline mảnh chỉ hiện khi đã cuộn.
    Lớp này ở ::before: đặt backdrop-filter thẳng trên header thì popover position:fixed bên trong sẽ bị định vị theo header. */
 .fa-topbar, .dup-h { position: relative; z-index: 20; --muted: var(--muted-bar); }
 :root .fa-topbar, :root .dup-h { background: transparent; border-bottom: 1px solid transparent; }
-.fa-topbar::before, .dup-h::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: -22px; z-index: -1; pointer-events: none; background: var(--edge-dim); -webkit-backdrop-filter: var(--edge-blur); backdrop-filter: var(--edge-blur); -webkit-mask-image: linear-gradient(#000 0, #000 62%, transparent); mask-image: linear-gradient(#000 0, #000 62%, transparent); }
+.fa-topbar::before, .dup-h::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; pointer-events: none; background: var(--edge-dim); -webkit-backdrop-filter: var(--edge-blur); backdrop-filter: var(--edge-blur); }
+.fa-topbar[data-scrolled]::before, .dup-h[data-scrolled]::before { box-shadow: inset 0 -1px 0 var(--glass-line); }
 /* Tiêu đề + số đếm nằm trên scroll edge (không trên kính): màu fg, phân cấp bằng cỡ/độ đậm. Muted chỉ còn trong viên. */
 .fa-topbar h1, .dup-h h1 { color: var(--fg); }
 .fa-topbar .fa-cnt { color: var(--fg); font-weight: 400; }
