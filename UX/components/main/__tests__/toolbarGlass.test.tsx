@@ -49,21 +49,22 @@ describe('thanh công cụ kính liền + scroll edge', () => {
     } finally { delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight; }
   });
 
-  it('thanh đủ đặc sau cụm nút: tương phản chữ ≥ 7:1 (fg) và ≥ 3:1 (muted, thành phần UI) ở trường hợp xấu nhất; Reduce Transparency vẫn ra nền đặc', () => {
+  it('thanh đủ đặc sau cụm nút: tương phản chữ ≥ 7:1 (fg) và ≥ 4.5:1 (muted-bar) ở trường hợp xấu nhất; Reduce Transparency vẫn ra nền đặc', () => {
     const idx = read('../../../index.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const alpha = Number(/--material-bar: color-mix\(in srgb, var\(--panel\) (\d+)%, transparent\)/.exec(idx)?.[1]) / 100;
     expect(alpha).toBeGreaterThanOrEqual(0.85);
     const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const mix = (h: string, behind: number) => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * alpha + behind * (1 - alpha)).toString(16).padStart(2, '0')).join('');
     const cr = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-    const themes = { light: { panel: '#FAFAFA', fg: '#2A2A2A', muted: '#71717A' }, dark: { panel: '#1A1A1D', fg: '#FAFAFA', muted: '#A1A1AA' } };
+    const themes = { light: { panel: '#FAFAFA', fg: '#2A2A2A', muted: '#52525B' }, dark: { panel: '#1A1A1D', fg: '#FAFAFA', muted: '#B4B4BC' } };
     // giá trị token phải khớp index.css (đổi token thì test này nhắc cập nhật)
-    expect(idx).toContain('--panel: #1A1A1D'); expect(idx).toContain('--sheet: #FAFAFA'); expect(idx).toContain('--fg: #2A2A2A'); expect(idx).toContain('--muted: #71717A'); expect(idx).toContain('--muted: #A1A1AA');
+    expect(idx).toContain('--panel: #1A1A1D'); expect(idx).toContain('--sheet: #FAFAFA'); expect(idx).toContain('--fg: #2A2A2A'); expect(idx).toContain('--muted: #71717A'); expect(idx).toContain('--muted-bar: #52525B'); expect(idx).toContain('--muted-bar: #B4B4BC');
     for (const [name, c] of Object.entries(themes)) for (const behind of [0, 255]) {
       const bg = mix(c.panel, behind);
       expect(cr(c.fg, bg), `${name} fg trên ${behind}`).toBeGreaterThanOrEqual(7);
-      expect(cr(c.muted, bg), `${name} muted trên ${behind}`).toBeGreaterThanOrEqual(3);
+      expect(cr(c.muted, bg), `${name} muted trên ${behind}`).toBeGreaterThanOrEqual(4.5);
     }
+    expect(find('.fa-topbar, .dup-h', '--muted: var(--muted-bar)')).toBeDefined();
     expect((idx.match(/--material-bar: var\(--panel\)/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
   it('cạnh dưới là scroll edge mềm (mặt nạ chuyển dần), đường kẻ chỉ hiện khi đã cuộn', () => {

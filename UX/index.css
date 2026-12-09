@@ -132,6 +132,7 @@
     --border: #E4E4E7;
     --card-line: var(--border); /* viền thẻ trong lưới; lớp xếp chồng không được đậm hơn nó */
     --muted: #71717A;
+    --muted-bar: #52525B; /* chữ muted TRÊN thanh công cụ kính: đậm hơn để ≥ 4.5:1 ở trường hợp xấu nhất */
     --muted-soft: #F4F4F5;
 
     /* Accent: theo màu nhấn của macOS (System Settings → Appearance → Accent color) */
@@ -223,6 +224,7 @@
     --shadow-pop: 0 8px 24px rgb(0 0 0 / .55);
     --fg: #FAFAFA;
     --muted: #A1A1AA;
+    --muted-bar: #B4B4BC;
     --faint: #85858F;
     --nav-hover: #222226;
     --nav-active: #2D2D32;
@@ -267,6 +269,7 @@
     --shadow-pop: 0 8px 24px rgb(0 0 0 / .55);
         --fg: #FAFAFA;
         --muted: #A1A1AA;
+    --muted-bar: #B4B4BC;
         --faint: #85858F;
         --nav-hover: #222226;
         --nav-active: #2D2D32;

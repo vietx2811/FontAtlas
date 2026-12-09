@@ -1,6 +1,6 @@
 /* Liquid Glass 0.9.0: thanh công cụ là một dải kính liền; ở trang thư viện lưới cuộn xuống DƯỚI nó (scroll edge).
    Lớp mờ đặt ở ::before: đặt thẳng trên header thì popover position:fixed bên trong sẽ bị định vị theo header. */
-.fa-topbar, .dup-h { position: relative; z-index: 20; }
+.fa-topbar, .dup-h { position: relative; z-index: 20; --muted: var(--muted-bar); }
 /* Cạnh dưới: scroll edge mềm (dải mờ chuyển dần xuống nội dung), đường kẻ chỉ hiện khi nội dung đã cuộn dưới thanh. */
 :root .fa-topbar, :root .dup-h { background: transparent; border-bottom: 1px solid transparent; }
 .fa-topbar[data-scrolled], .dup-h[data-scrolled] { border-bottom-color: var(--material-line); }
