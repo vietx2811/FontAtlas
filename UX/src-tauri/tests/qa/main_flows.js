@@ -2329,8 +2329,23 @@
         if (!target) { await log(step, false, { target: false }); return; }
         // Cuộn xong HẲN rồi mới bấm: menu tự đóng khi nhận sự kiện scroll đến muộn.
         target.scrollIntoView({ block: 'nearest' }); await settle(500);
+        // Ghi thứ tự sự kiện quanh lúc mở menu (mốc ms từ lúc chuột phải): menu hiện/biến mất, và các sự kiện làm menu tự đóng.
+        const t0 = performance.now(), evs = [];
+        const mark = n => evs.push([n, Math.round(performance.now() - t0)]);
+        const evNames = ['scroll', 'blur', 'resize', 'pointerdown', 'contextmenu', 'focusout'];
+        const evFn = e => { if (evs.length < 40) mark(e.type + (e.isTrusted ? '' : '*')); };
+        evNames.forEach(n => window.addEventListener(n, evFn, true));
+        let menuUp = false; const mo = new MutationObserver(() => { const up = !!document.querySelector('[role=menu]'); if (up !== menuUp) { menuUp = up; mark(up ? 'menu+' : 'menu-'); } });
+        mo.observe(document.body, { childList: true, subtree: true });
         const taken = rightClick(target); // true = app đã nhận contextmenu (preventDefault)
-        const item = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim().startsWith(word)), 5000);
+        const findItem = () => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim().startsWith(word));
+        const item = await wait(findItem, 5000);
+        const itemMs = item ? Math.round(performance.now() - t0) : null;
+        // Mốc người dùng thật cũng thấy: từ chuột phải tới khi mục có mặt VÀ dùng được (không aria-disabled).
+        const okItem = await wait(() => { const i = findItem(); return i && i.getAttribute('aria-disabled') !== 'true' && !i.disabled ? i : null; }, 5000);
+        const enabledMs = okItem ? Math.round(performance.now() - t0) : null;
+        mo.disconnect(); evNames.forEach(n => window.removeEventListener(n, evFn, true));
+        await log('env-timing', true, { step: step + '-menu', itemMs, enabledMs, evs: evs.slice(0, 12), at: Math.round(Date.now() / 1000) });
         const enabled = !!item && item.getAttribute('aria-disabled') !== 'true' && !item.disabled;
         const items = [...document.querySelectorAll('[role=menuitem]')].map(i => i.textContent.trim()).slice(0, 14);
         item?.click();
@@ -2352,7 +2367,7 @@
           diff = { faces, jobsBefore, jobsAfter, pendingBefore: before.pending, laterSameAsBefore: later.values === before.values, laterPending: later.pending, facesLater: faceDiff(facesBefore, await perFace()) };
         }
         await log(step, clean && enabled && !!toast && !!task && !!after && after.traits > 0 && after.pending === 0 && same,
-          { items: item ? undefined : items, menu: item ? undefined : { taken, connected: target.isConnected, label: target.getAttribute('aria-label'), inert: !!target.closest('[inert]'), open: !!document.querySelector('[role=menu]') }, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same, diff });
+          { items: item ? undefined : items, evs: item ? undefined : evs, menu: item ? undefined : { taken, connected: target.isConnected, label: target.getAttribute('aria-label'), inert: !!target.closest('[inert]'), open: !!document.querySelector('[role=menu]') }, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same, diff });
       };
       press('Escape');
       document.querySelector('[data-nav-id=all]')?.click();
