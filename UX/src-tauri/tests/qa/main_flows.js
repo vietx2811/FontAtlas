@@ -2006,7 +2006,14 @@
         [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^H\d*$/.test(b.textContent.trim()))?.click();
         await wait(() => cells().length > 0 && cells().length < 5, 15000);
         (await wait(() => cells()[0], 10000))?.click();
-        const sw = await wait(() => document.querySelector('aside.fa-panel [data-testid=active-row] [data-testid=active-switch]'), 10000);
+        // Chờ công tắc dùng được (hết aria-disabled: panel đã tải face) như người dùng chờ panel; ghi lúc nó sẵn sàng. Điều kiện đạt không đổi.
+        const tSel = performance.now();
+        const swSel = '[data-testid=active-row] [data-testid=active-switch]';
+        let sw = await wait(() => document.querySelector('aside.fa-panel ' + swSel), 10000);
+        const swEnabled = await wait(() => { const n = document.querySelector('aside.fa-panel ' + swSel); if (n && n.isConnected && n.getAttribute('aria-disabled') !== 'true') { sw = n; return n; } return null; }, 15000);
+        const enabledMs = swEnabled ? Math.round(performance.now() - tSel) : null;
+        const swState = n => n ? { connected: n.isConnected, disabled: n.getAttribute('aria-disabled'), on: n.getAttribute('aria-checked'), avail: n.closest('[data-testid=active-row]')?.getAttribute('data-available') ?? null, status: (document.querySelector('aside.fa-panel [data-testid=active-status]')?.textContent ?? '').trim().slice(0, 80) } : null;
+        const pre = swState(sw);
         const tClick = performance.now();
         sw?.click();
         const dlg = await wait(() => document.querySelector('[role=dialog].fa-conf'), 20000);
@@ -2015,8 +2022,14 @@
         const radios = opts ? [...opts.querySelectorAll('input[type=radio]')] : [];
         const bothR = radios.find(r => /Giữ cả hai|Keep both/.test(r.closest('label')?.textContent ?? ''));
         await log('keep-both-dialog', !!dlg && !!opts && radios.length >= 2 && !!bothR && !bothR.disabled && /Giữ cả hai|Keep both/.test(opts.textContent), { radios: radios.length, both: !!bothR, disabled: bothR?.disabled ?? null, sw: !!sw, swOn: sw?.getAttribute('aria-checked') ?? null, dlg: !!dlg, dlgMs, cells: cells().length, anyDialog: document.querySelector('[role=dialog]')?.getAttribute('aria-label') ?? null, at: Math.round(Date.now() / 1000) });
+        if (!dlg) {
+          // Chẩn đoán (không đổi điều kiện đạt): công tắc bị tắt/thay nút/đã có sẵn do bên khác? Font VF đang ở trạng thái nào?
+          const swNow = document.querySelector('aside.fa-panel [data-testid=active-row] [data-testid=active-switch]');
+          let vfAct = null; try { vfAct = (await actOn()).filter(x => x.hashHex === vfRow.hashHex || x.hashHex === stRow.hashHex).map(x => x.hashHex === vfRow.hashHex ? 'vf' : 'static'); } catch (e) { vfAct = String(e && e.message || e); }
+          await log('keep-both-diag', false, { appBug: !!pre && pre.disabled !== 'true' && pre.connected && pre.avail === null && swEnabled ? 'công tắc đã bật được mà bấm không ra hộp thoại: lỗi app' : 'công tắc chưa dùng được lúc bấm: kịch bản/tải', enabledMs, pre, now: swState(swNow), sameNode: swNow === sw, vfAct, selected: document.querySelectorAll('[aria-selected=true], [data-selected=true]').length, cells: cells().length, panel: !!document.querySelector('aside.fa-panel'), at: Math.round(Date.now() / 1000) });
+        } else await log('env-timing', true, { step: 'keep-both-pre', pre, at: Math.round(Date.now() / 1000) });
         // Ghi cả khi đạt: thời gian từ lúc bấm tới khi có hộp thoại, để so giữa các lượt.
-        await log('env-timing', true, { step: 'keep-both-dialog', dlgMs, at: Math.round(Date.now() / 1000) });
+        await log('env-timing', true, { step: 'keep-both-dialog', enabledMs, dlgMs, at: Math.round(Date.now() / 1000) });
         bothR?.click();
         await wait(() => document.querySelector('[data-testid=vf-both-warning]'), 5000);
         btn('Tiếp tục', dlg)?.click();
