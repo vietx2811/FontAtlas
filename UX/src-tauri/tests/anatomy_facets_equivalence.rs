@@ -114,7 +114,7 @@ fn one_pass_facets_equal_the_per_trait_reference_on_mixed_data() {
     let mut n = 0;
     for entry in std::fs::read_dir(&fx).unwrap().flatten() {
         let p = entry.path();
-        if !p.extension().is_some_and(|x| x == "ttf") {
+        if p.extension().is_none_or(|x| x != "ttf") {
             continue;
         }
         // hai bản chép khác nội dung (thêm byte) = cùng family, khác hash: đủ để thử đếm theo family
