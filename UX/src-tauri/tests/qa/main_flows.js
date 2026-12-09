@@ -2225,7 +2225,7 @@
       const cellsR = () => [...document.querySelectorAll('[role=gridcell][data-face-id]')];
       const fams = () => [...document.querySelectorAll('[data-testid=family-grid] .fa-fam')];
       const press = (k, mods = {}, on = document) => on.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...mods }));
-      const rightClick = el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + 20, clientY: r.top + 10 })); };
+      const rightClick = el => { const r = el.getBoundingClientRect(); return !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + 20, clientY: r.top + 10 })); };
       const toastText = re => [...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent).find(x => re.test(x));
       const anatomy = async q => { const f = await inv('anatomy_facets', { q }); return { traits: f.length, pending: Math.max(0, ...f.map(x => x.pending)), values: JSON.stringify(f.map(x => [x.traitId, x.unknown, x.values])) }; };
       const measured = async q => { let a = null; for (let i = 0; i < 240; i++) { a = await anatomy(q); if (a.traits && a.pending === 0) break; await sleep(250); } return a; };
@@ -2244,8 +2244,9 @@
         // Việc đã xong còn nằm trong khay vài giây: chờ khay trống để không đọc nhầm dòng của bước trước.
         const clean = !!(await wait(() => !document.querySelector('[data-testid=task-button]'), 30000));
         if (!target) { await log(step, false, { target: false }); return; }
-        target.scrollIntoView({ block: 'nearest' });
-        rightClick(target);
+        // Cuộn xong HẲN rồi mới bấm: menu tự đóng khi nhận sự kiện scroll đến muộn.
+        target.scrollIntoView({ block: 'nearest' }); await settle(500);
+        const taken = rightClick(target); // true = app đã nhận contextmenu (preventDefault)
         const item = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim().startsWith(word)), 5000);
         const enabled = !!item && item.getAttribute('aria-disabled') !== 'true' && !item.disabled;
         const items = [...document.querySelectorAll('[role=menuitem]')].map(i => i.textContent.trim()).slice(0, 14);
@@ -2268,7 +2269,7 @@
           diff = { faces, jobsBefore, jobsAfter, pendingBefore: before.pending, laterSameAsBefore: later.values === before.values, laterPending: later.pending, facesLater: faceDiff(facesBefore, await perFace()) };
         }
         await log(step, clean && enabled && !!toast && !!task && !!after && after.traits > 0 && after.pending === 0 && same,
-          { items: item ? undefined : items, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same, diff });
+          { items: item ? undefined : items, menu: item ? undefined : { taken, connected: target.isConnected, label: target.getAttribute('aria-label'), inert: !!target.closest('[inert]'), open: !!document.querySelector('[role=menu]') }, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same, diff });
       };
       press('Escape');
       document.querySelector('[data-nav-id=all]')?.click();
