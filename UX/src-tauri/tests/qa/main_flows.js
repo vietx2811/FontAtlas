@@ -236,7 +236,7 @@
         sc.scrollTop = 420; await settle(500);
         const scrolled = hdrG?.hasAttribute('data-scrolled');
         const cs = getComputedStyle(hdrG); const pb = getComputedStyle(hdrG, '::before');
-        await log('topbar-scroll-edge-' + (lay === 'Lưới' ? 'grid' : 'list'), atTop && (canScroll ? !!scrolled && cs.borderBottomColor !== 'rgba(0, 0, 0, 0)' : true), { atTop, canScroll, scrolled, border: cs.borderBottomColor, bar: pb.backgroundColor, backdrop: pb.backdropFilter || pb.webkitBackdropFilter || 'none', afterMask: getComputedStyle(hdrG, '::after').maskImage || getComputedStyle(hdrG, '::after').webkitMaskImage });
+        await log('topbar-scroll-edge-' + (lay === 'Lưới' ? 'grid' : 'list'), atTop && (canScroll ? !!scrolled && pb.boxShadow !== 'none' && pb.maskImage === 'none' : true), { atTop, canScroll, scrolled, hairline: pb.boxShadow, bar: pb.backgroundColor, backdrop: pb.backdropFilter || pb.webkitBackdropFilter || 'none', afterMask: getComputedStyle(hdrG, '::after').maskImage || getComputedStyle(hdrG, '::after').webkitMaskImage });
         for (const th of ['light', 'dark']) { document.documentElement.dataset.theme = th; await settle(300); await snap('topbar-scrolled-' + (lay === 'Lưới' ? 'grid' : 'list') + '-' + th); }
         sc.scrollTop = 0;
       }
