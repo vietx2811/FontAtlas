@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInboxStore } from '../../../store/inbox';
-import { ago, NotificationBell } from '../NotificationBell';
+import { ago, NotificationBell, tone } from '../NotificationBell';
 
 beforeEach(() => localStorage.clear());
 
@@ -54,5 +54,26 @@ describe('chuông thông báo', () => {
     expect(ago(now - 14 * 60_000, now)).toBe('14 phút');
     expect(ago(now - 3 * 3_600_000, now)).toBe('3 giờ');
     expect(ago(now - 2 * 86_400_000, now)).toBe('2 ngày');
+  });
+
+  it('màu icon theo nghĩa: cập nhật, cần xử lý, xong, trùng', () => {
+    expect(tone({ group: 'action', icon: 'up' })).toBe('accent');
+    expect(tone({ group: 'action', icon: 'info' })).toBe('warn');
+    expect(tone({ group: 'done', icon: 'folder' })).toBe('ok');
+    expect(tone({ group: 'done', icon: 'copy' })).toBe('muted');
+  });
+
+  it('nhóm của mục nằm trên hàng để CSS phân nút nền (cần xử lý) và nút chữ (đã xong); mục đã đọc không có chấm', () => {
+    const store = createInboxStore();
+    store.getState().add({ key: 'd', group: 'done', icon: 'folder', title: 'Quét xong', action: { label: 'Xem', run: () => undefined } });
+    store.getState().add({ key: 'e', group: 'action', icon: 'info', title: 'Lỗi' });
+    render(<NotificationBell store={store} />);
+    fireEvent.click(screen.getByTestId('notif-button'));
+    expect(screen.getAllByTestId('notif-row').map(r => r.getAttribute('data-group'))).toEqual(['action', 'done']);
+    fireEvent.click(screen.getByRole('button', { name: 'Đã đọc hết' }));
+    for (const r of screen.getAllByTestId('notif-row')) {
+      expect(r.hasAttribute('data-unread')).toBe(false);
+      expect(r.querySelector('.fa-nc-dot')).toBeNull();
+    }
   });
 });

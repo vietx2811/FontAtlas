@@ -15,10 +15,17 @@ export function ago(at: number, now: number): string {
   return t('notif.day', { n: Math.floor(min / 1440) });
 }
 
+/** Màu icon theo nghĩa: cập nhật = màu nhấn, cần xử lý = cam đỏ, xong = xanh lá, trùng = xám. */
+export function tone(item: Pick<InboxItem, 'group' | 'icon'>): 'accent' | 'warn' | 'ok' | 'muted' {
+  if (item.icon === 'up') return 'accent';
+  if (item.group === 'action') return 'warn';
+  return item.icon === 'copy' ? 'muted' : 'ok';
+}
+
 function Row({ item, now, onRun, onRemove }: { item: InboxItem; now: number; onRun(): void; onRemove(): void }): React.JSX.Element {
   return (
-    <li className="fa-nc-row" data-unread={!item.read || undefined} data-testid="notif-row">
-      <span className="fa-nc-ico" data-bang={item.group === 'action' && item.icon !== 'up' && item.icon !== 'info' ? true : undefined}><Icon name={item.icon} size={15} /></span>
+    <li className="fa-nc-row" data-group={item.group} data-unread={!item.read || undefined} data-testid="notif-row">
+      <span className="fa-nc-ico" data-tone={tone(item)} data-bang={item.group === 'action' && item.icon !== 'up' && item.icon !== 'info' ? true : undefined}><Icon name={item.icon} size={15} /></span>
       <span className="fa-nc-title">{item.title}</span>
       <span className="fa-nc-when">{ago(item.at, now)}{!item.read && <i className="fa-nc-dot" role="img" aria-label={t('notif.unread')} />}</span>
       <button type="button" className="fa-nc-x" aria-label={t('notif.remove', { title: item.title })} onClick={onRemove}><Icon name="x" size={12} /></button>
