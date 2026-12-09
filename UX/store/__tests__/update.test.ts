@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CmdError } from '../../api';
 import { createMockApi } from '../../api/mock';
 import { useNoticeStore } from '../notices';
+import { useInboxStore } from '../inbox';
 import { resetUpdate, startUpdateSync, updateAndRestart, useUpdateStore } from '../update';
 
 const notices = () => useNoticeStore.getState().notices;
-beforeEach(() => { resetUpdate(); useNoticeStore.setState({ notices: [] }); });
+beforeEach(() => { resetUpdate(); useNoticeStore.setState({ notices: [] }); useInboxStore.setState({ items: [] }); });
 
 describe('update sync', () => {
   it('tells the user once about a new version, with an update-and-restart button that stays until closed', async () => {
@@ -35,6 +36,18 @@ describe('update sync', () => {
       await api.updateCheck().catch(() => undefined);
       expect(notices()).toHaveLength(0);
     }
+  });
+
+  it('puts the new version in the notification center, and drops a stale one once up to date', async () => {
+    const api = createMockApi({ update: { version: '0.9.1' } });
+    await startUpdateSync(api);
+    await api.updateCheck();
+    expect(useInboxStore.getState().items).toMatchObject([{ key: 'update', group: 'action', icon: 'up', action: { label: 'Cập nhật & mở lại' } }]);
+    resetUpdate();
+    const fresh = createMockApi({ update: {} });
+    await startUpdateSync(fresh);
+    await fresh.updateCheck();
+    expect(useInboxStore.getState().items).toEqual([]);
   });
 
   it('downloads, then installs', async () => {

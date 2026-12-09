@@ -4,14 +4,13 @@ import { createPortal } from 'react-dom';
 import type { Api } from '../../api';
 import type { TaskDto } from '../../api/taskTypes';
 import { formatNumber, t, tn, hasKey, type I18nKey } from '../../i18n';
-import { buildRows, shownTasks, summarize, taskTitle, useTaskHubStore, type TaskHubStore, type TaskRow } from '../../store/taskHub';
+import { buildRows, shownTasks, summarize, taskTitle, KIND_ICON, useTaskHubStore, type TaskHubStore, type TaskRow } from '../../store/taskHub';
 import { Tooltip } from '../ui/Tooltip';
 import { useOnlineStore } from '../../store/online';
 import { useReadiness } from '../../store/readiness';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 import './taskTray.css';
 
-const KIND_ICON: Record<TaskDto['kind'], IconName> = { scan: 'folder', analyze: 'sliders', embed: 'similar', cloudDownload: 'cloud', onlineDownload: 'cloud', libraryCopy: 'book', libraryMove: 'book', activation: 'power', resolveDuplicates: 'copy', export: 'download', other: 'more' };
 const kindLabel = (k: TaskDto['kind']): string => t(`task.kind.${k}` as I18nKey);
 
 function Ring({ value }: { value: number | null }): React.JSX.Element {

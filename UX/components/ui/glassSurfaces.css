@@ -1,7 +1,7 @@
 /* Liquid Glass 0.9.0: một chất liệu "regular" cho mọi bề mặt NỔI trên nội dung (toast, menu, hộp thoại, popover).
    Nội dung (thẻ font, danh sách, tấm Cài đặt) không phải kính. Token ở index.css; Reduce Transparency / Increase Contrast đổi thành nền đặc. */
 
-:root :is(.fa-toast, .fa-menu2, .fa-prompt, .fa-modal, .fa-taskpop, .fa-fb-pop, .fa-viewpop, .fa-composer-pop, .fa-aip-pop, .fa-narrow-pop, .fa-cloud-pop, .fa-tray-pop, .fa-zone-pop, .fa-method-pop, .cmp-picker) {
+:root :is(.fa-toast, .fa-menu2, .fa-prompt, .fa-modal, .fa-taskpop, .fa-fb-pop, .fa-viewpop, .fa-composer-pop, .fa-aip-pop, .fa-narrow-pop, .fa-cloud-pop, .fa-tray-pop, .fa-zone-pop, .fa-method-pop, .cmp-picker, .fa-ncpop) {
   background: var(--material); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur);
   border: 1px solid var(--material-line); box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-drop);
 }

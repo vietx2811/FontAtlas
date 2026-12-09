@@ -14,7 +14,7 @@ describe('chất liệu kính cho bề mặt nổi (Liquid Glass 0.9.0)', () => 
     expect(app.indexOf('./components/ui/glassSurfaces.css')).toBeGreaterThan(app.indexOf('./components/ui/glassButtons.css'));
   });
   it('toast, menu, hộp thoại và popover dùng cùng một chất liệu', () => {
-    for (const cls of ['.fa-toast', '.fa-menu2', '.fa-prompt', '.fa-modal', '.fa-taskpop', '.fa-fb-pop', '.fa-viewpop', '.fa-composer-pop', '.fa-aip-pop', '.fa-narrow-pop', '.fa-cloud-pop', '.fa-tray-pop', '.fa-zone-pop', '.fa-method-pop', '.cmp-picker'])
+    for (const cls of ['.fa-toast', '.fa-menu2', '.fa-prompt', '.fa-modal', '.fa-taskpop', '.fa-fb-pop', '.fa-viewpop', '.fa-composer-pop', '.fa-aip-pop', '.fa-narrow-pop', '.fa-cloud-pop', '.fa-tray-pop', '.fa-zone-pop', '.fa-method-pop', '.cmp-picker', '.fa-ncpop'])
       expect(material.sel, cls).toContain(cls);
     expect(material.body).toContain('background: var(--material)');
   });

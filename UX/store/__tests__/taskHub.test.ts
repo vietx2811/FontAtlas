@@ -5,6 +5,7 @@ import { hasKey } from '../../i18n';
 import { buildRows, taskTitle, createTaskHubStore, DONE_LINGER_MS, shownTasks, startTaskHub, summarize } from '../taskHub';
 import { createNoticeStore } from '../notices';
 import { useUiStore } from '../ui';
+import { useInboxStore } from '../inbox';
 
 const task = (id: string, o: Partial<TaskDto> = {}): TaskDto => ({
   id, rev: 1, kind: 'scan', trigger: 'user', titleKey: 'task.kind.scan', titleArgs: {}, done: 0, total: 10, unit: 'items', state: 'running', cancellable: true, startedAt: 1, ...o,
@@ -152,5 +153,26 @@ describe('buildRows / summarize', () => {
     expect(summarize([task('a', { done: 5, total: 10 }), task('b', { done: 0, total: 10 })]).progress).toBeCloseTo(0.25);
     expect(summarize([task('a', { total: null })]).progress).toBeNull();
     expect(summarize([task('a', { done: 3, total: 12 })])).toMatchObject({ single: true, done: 3, total: 12 });
+  });
+});
+
+describe('việc nền xong vào trung tâm thông báo', () => {
+  beforeEach(() => { vi.useFakeTimers(); useInboxStore.setState({ items: [] }); });
+  afterEach(() => vi.useRealTimers());
+
+  it('xong thì thành mục "đã xong"; cùng việc chạy lại thì thay mục cũ; huỷ, bật/tắt font và lượt watcher không đổi gì thì không vào', async () => {
+    const { push } = await setup();
+    const run = (id: string, rev: number, o: Partial<TaskDto>, outcome: 'done' | 'cancelled' = 'done') => {
+      push({ type: 'upsert', task: task(id, { rev, ...o }) });
+      push({ type: 'removed', id, rev: rev + 1, outcome } as TaskEvent);
+    };
+    run('a', 10, {});
+    run('b', 20, {});
+    run('c', 30, { kind: 'export', titleKey: 'task.kind.export' }, 'cancelled');
+    run('d', 40, { kind: 'activation', titleKey: 'task.kind.activation' });
+    run('e', 50, { trigger: 'watcher', done: 0 });
+    const items = useInboxStore.getState().items;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ group: 'done', icon: 'folder', title: 'Quét', read: false });
   });
 });

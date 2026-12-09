@@ -29,6 +29,8 @@ import { AppPickerHost } from './components/desk/AppPicker';
 import { AdoptHost } from './components/library/AdoptHost';
 import { DeriveCopyDialog } from './components/activation/DeriveCopyDialog';
 import { startScanSync } from './store/scan';
+import { watchErrorNotices } from './store/inbox';
+import { useNoticeStore } from './store/notices';
 import { startTaskHub } from './store/taskHub';
 import { startUpdateSync } from './store/update';
 import { startActivationSync } from './store/activationSync';
@@ -100,6 +102,9 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
         startUpdateSync(api).then(s => { if (dead) s(); else stop = s; }).catch(e => console.warn('update sync failed', e));
         return () => { dead = true; stop?.(); };
     }, [api]);
+
+    // Toast lỗi cũng nằm lại trong trung tâm thông báo.
+    useEffect(() => watchErrorNotices(useNoticeStore), []);
 
     useEffect(() => {
         let stop: (() => void) | undefined; let dead = false;

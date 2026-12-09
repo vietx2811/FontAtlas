@@ -5,10 +5,13 @@ import type { Api } from '../api';
 import type { TaskDto, TaskEvent } from '../api/taskTypes';
 import { hasKey, t } from '../i18n';
 import { useNoticeStore, type NoticeStore } from './notices';
+import { useInboxStore } from './inbox';
+import type { IconName } from '../components/sidebar/icons';
 import { useOnlineStore } from './online';
 import { useUiStore } from './ui';
 
 export const DONE_LINGER_MS = 8000;
+export const KIND_ICON: Record<TaskDto['kind'], IconName> = { scan: 'folder', analyze: 'sliders', embed: 'similar', cloudDownload: 'cloud', onlineDownload: 'cloud', libraryCopy: 'book', libraryMove: 'book', activation: 'power', resolveDuplicates: 'copy', export: 'download', other: 'more' };
 /** Hơn từng này dòng cùng loại thì gộp thành một dòng. */
 export const GROUP_OVER = 3;
 
@@ -90,6 +93,11 @@ export async function startTaskHub(api: Api, store: TaskHubStore = useTaskHubSto
       next.done = { ...s.done, [e.id]: prev };
       const timer = setTimeout(() => { timers.delete(timer); store.setState(c => { const { [e.id]: _d, ...left } = c.done; return { done: left }; }); }, DONE_LINGER_MS);
       timers.add(timer);
+      // Bật/tắt font là thao tác trực tiếp, toast đã báo; việc nền khác thì giữ lại để xem sau.
+      if (prev.kind !== 'activation') {
+        const title = taskTitle(prev);
+        useInboxStore.getState().add({ key: `done:${prev.kind}:${title}`, group: 'done', icon: KIND_ICON[prev.kind], title });
+      }
     }
     store.setState(next);
     // Việc của một họ Google Fonts (groupKey `gf:<họ>`) xong/hỏng → trạng thái họ đã đổi: trang Google Fonts và thanh bên nạp lại.

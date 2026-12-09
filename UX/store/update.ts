@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { Api, UpdateStatusDto } from '../api';
 import { hasKey, t } from '../i18n';
 import { useNoticeStore } from './notices';
+import { useInboxStore } from './inbox';
 
 export const useUpdateStore = create<{ status: UpdateStatusDto | null }>()(() => ({ status: null }));
 const KEY = 'update';
@@ -18,8 +19,12 @@ function apply(api: Api, status: UpdateStatusDto): void {
   useUpdateStore.setState({ status });
   if (status.phase === 'available' && status.version && announced !== status.version) {
     announced = status.version;
-    useNoticeStore.getState().push({ kind: 'info', key: KEY, ttlMs: Infinity, text: t('upd.available', { v: status.version }), action: { label: t('upd.restart'), run: () => void updateAndRestart(api) } });
+    const text = t('upd.available', { v: status.version });
+    const action = { label: t('upd.restart'), run: () => void updateAndRestart(api) };
+    useNoticeStore.getState().push({ kind: 'info', key: KEY, ttlMs: Infinity, text, action });
+    useInboxStore.getState().add({ key: KEY, group: 'action', icon: 'up', title: text, action });
   }
+  if (status.phase === 'upToDate') useInboxStore.getState().removeKey(KEY);
 }
 
 /** Nghe sự kiện trước rồi đọc trạng thái: lần kiểm lúc mở app có thể xong trước khi giao diện kịp nghe. */

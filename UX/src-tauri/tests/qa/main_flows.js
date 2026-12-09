@@ -2193,6 +2193,20 @@
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     } catch (e) { await log('khối-lỗi: AI nhận đường dẫn/file', false, String(e && e.stack || e).slice(0, 400)); }
 
+    try { // Trung tâm thông báo: toast lỗi đóng rồi vẫn còn trong chuông, mở ra đọc được.
+      const ns = () => window.__faNotices.getState();
+      const nid = ns().push({ kind: 'error', text: 'QA lỗi giữ lại trong chuông' });
+      ns().dismiss(nid);
+      const bell = document.querySelector('[data-testid=notif-button]');
+      const counted = !!(await wait(() => document.querySelector('[data-testid=notif-count]'), 5000));
+      bell?.click();
+      const pop = await wait(() => document.querySelector('[data-testid=notif-popover]'), 5000);
+      await snap('notification-center');
+      const r = pop?.getBoundingClientRect();
+      await log('notification-center-keeps-error', counted && !!pop && pop.textContent.includes('QA lỗi giữ lại trong chuông') && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, { counted, rect: r && [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
+      bell?.click();
+    } catch (e) { await log('khối-lỗi: trung tâm thông báo', false, String(e && e.stack || e).slice(0, 400)); }
+
     try { // Toast (Sonner): ba thông báo xếp chồng, rê vào xoè ra, cùng việc thì cập nhật tại chỗ.
       const ns = () => window.__faNotices.getState();
       const clear = () => ns().notices.forEach(x => ns().dismiss(x.id));
