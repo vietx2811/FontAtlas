@@ -14,19 +14,22 @@ mod service;
 pub mod render;
 mod text;
 
-pub use cache::{Budgets, CacheKey, Pool, PreviewCache, cache_key, pool_for};
+pub use cache::{Budgets, CacheKey, Pool, PreviewCache, cache_key, cache_key_w, pool_for};
 pub use error::PreviewError;
 pub use http::{CorsPolicy, FONT_SCHEME, PREVIEW_SCHEME, PreviewHttp, handle_font_uri, handle_preview_uri, parse_font_uri, parse_preview_uri};
 pub use service::{FaceLocator, PreviewRequest, PreviewService};
 pub use coverage::{lang_coverage_of, missing_graphemes, missing_set, supported_langs};
 pub use line::{FitBox, GrayLine, LINE_MAX_CHARS, LINE_MAX_HEIGHT, LINE_MAX_PX, LINE_MAX_WIDTH, LINE_MIN_PX, LineOpts, encode_gray_png, render_text};
-pub use render::{MISSING_ALPHA, Rendered, cmap_sample, render_face, render_specimen};
-pub use text::{TextSource, canvas_size, check_px, normalize_text, pick_text};
+pub use render::{MISSING_ALPHA, Rendered, cmap_sample, render_face, render_face_w, render_specimen};
+pub use text::{TextSource, canvas_size, canvas_size_w, check_px, check_w, normalize_text, pick_text};
 
 /// Tăng khi đổi cách vẽ: khoá cache và URL (`r=`) đổi theo.
 pub const RENDERER_VERSION: &str = "preview-0.2.0";
 pub const PX_BUCKETS: [u32; 4] = [32, 48, 64, 96];
 pub const DEFAULT_PX: u32 = 48;
+/// Bậc bề rộng ảnh theo phần mười của 13·px (1x, 1,5x, 2x, 3x). 10 = như cũ; chỉ Danh sách xin bậc lớn hơn.
+pub const W_BUCKETS: [u32; 4] = [10, 15, 20, 30];
+pub const W_DEFAULT: u32 = 10;
 pub const DEFAULT_SAMPLE: &str = "Hamburgefonts Ăn phở";
 pub const LATIN_FALLBACK: &str = "Hamburgefonts";
 pub const MAX_TEXT_CHARS: usize = 64;

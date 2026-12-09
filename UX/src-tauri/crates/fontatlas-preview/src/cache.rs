@@ -3,14 +3,20 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::{DEFAULT_SAMPLE, PreviewError, RENDERER_VERSION, normalize_text};
+use crate::{DEFAULT_SAMPLE, PreviewError, RENDERER_VERSION, W_DEFAULT, normalize_text};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CacheKey(pub [u8; 32]);
 
 /// Khoá = BLAKE3(renderer, hash, face, px, chữ mẫu đã chuẩn hoá NFC).
 pub fn cache_key(hash_hex: &str, face_index: u32, px: u32, text: &str) -> CacheKey {
-    let s = format!("{RENDERER_VERSION}\0{hash_hex}\0{face_index}\0{px}\0{}", normalize_text(text));
+    cache_key_w(hash_hex, face_index, px, W_DEFAULT, text)
+}
+
+/// Như `cache_key` kèm bậc bề rộng. Bậc mặc định KHÔNG vào chuỗi băm nên khoá cũ giữ nguyên (cache cũ vẫn dùng được).
+pub fn cache_key_w(hash_hex: &str, face_index: u32, px: u32, w: u32, text: &str) -> CacheKey {
+    let ws = if w == W_DEFAULT { String::new() } else { format!("\0w{w}") };
+    let s = format!("{RENDERER_VERSION}\0{hash_hex}\0{face_index}\0{px}{ws}\0{}", normalize_text(text));
     CacheKey(*blake3::hash(s.as_bytes()).as_bytes())
 }
 

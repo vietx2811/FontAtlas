@@ -130,3 +130,23 @@ fn render_under_1ms_per_face() {
     eprintln!("render_face: {per:.3} ms/face (đơn luồng)");
     assert!(per <= 1.0, "spec 7.1: ~0,67 ms, ngưỡng 1 ms");
 }
+
+#[test]
+fn width_bucket_widens_canvas_keeps_height_and_ink_in_place() {
+    let f = file(&core_fixture("open_sans.ttf"));
+    let faces = f.faces().unwrap();
+    let base = render_face(&faces[0], "Hamburgefonts " , 48).unwrap();
+    let long = "Hamburgefonts Ăn phở Hamburgefonts Ăn phở Hamburgefonts Ăn phở";
+    let mut last_inked = 0;
+    for w in W_BUCKETS {
+        let r = render_face_w(&faces[0], long, 48, w).unwrap();
+        assert_eq!((r.width, r.height), canvas_size_w(48, w));
+        assert_eq!(r.height, base.height);
+        let (cw, ch, a) = alpha(&r);
+        let right = (0..cw).rev().find(|&x| (0..ch).any(|y| a[(y * cw + x) as usize] > 128)).unwrap();
+        assert!(right > last_inked, "bậc w={w}: chữ phải dài thêm (right {right} <= {last_inked})");
+        last_inked = right;
+        assert!(right < cw, "không tràn canvas");
+    }
+    assert_eq!(render_face_w(&faces[0], "A", 48, 25).unwrap_err().code(), "bad_request");
+}

@@ -89,7 +89,7 @@ fn prewarm_then_clear_preview_cache_empties() {
     let (st, h) = with_roboto(d.path());
     let items: Vec<PreviewItemDto> = [32u32, 48, 64]
         .iter()
-        .map(|px| PreviewItemDto { hash_hex: h.clone(), face_index: 0, px: *px, text: "Hamburg".into(), generation: 0 })
+        .map(|px| PreviewItemDto { hash_hex: h.clone(), face_index: 0, px: *px, w: None, text: "Hamburg".into(), generation: 0 })
         .collect();
     preview::prewarm(&st, &items).unwrap();
     let info = preview::cache_info(&st).unwrap();

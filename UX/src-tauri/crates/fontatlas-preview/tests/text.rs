@@ -71,3 +71,21 @@ fn nothing_fits_is_an_explicit_error() {
     assert_eq!((e.code(), e.http_status()), ("nothing_fits", 422));
     assert_eq!(render::require_fit(3).unwrap(), 3);
 }
+
+#[test]
+fn canvas_size_w_scales_width_only_and_keeps_default() {
+    for px in PX_BUCKETS {
+        assert_eq!(canvas_size_w(px, W_DEFAULT), canvas_size(px));
+        let (_, h0) = canvas_size(px);
+        for w in W_BUCKETS {
+            let (cw, ch) = canvas_size_w(px, w);
+            assert_eq!(ch, h0, "cao không đổi (px {px}, w {w})");
+            assert_eq!(cw, 13 * px * w / 10);
+            // không méo: tỉ lệ ảnh = bậc × tỉ lệ gốc, sai số làm tròn chiều rộng < 0,1%
+            let want = f64::from(13 * px) * f64::from(w) / 10.0 / f64::from(h0);
+            assert!((f64::from(cw) / f64::from(ch) / want - 1.0).abs() < 0.001, "px {px} w {w}");
+        }
+    }
+    assert_eq!(check_w(25).unwrap_err().code(), "bad_request");
+    assert!(W_BUCKETS.iter().all(|&w| check_w(w).is_ok()));
+}

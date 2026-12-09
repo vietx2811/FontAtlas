@@ -11,7 +11,7 @@ use std::{
 use fontatlas_core::FontFile;
 use rayon::prelude::*;
 
-use crate::{PreviewCache, PreviewError, cache_key, check_px, pool_for, render_face};
+use crate::{PreviewCache, PreviewError, W_DEFAULT, cache_key_w, check_px, check_w, pool_for, render_face_w};
 
 /// Tra đường dẫn file theo (hash, face). Plan 6 cài bằng Store.
 pub trait FaceLocator: Send + Sync {
@@ -30,8 +30,15 @@ pub struct PreviewRequest {
     pub hash_hex: String,
     pub face_index: u32,
     pub px: u32,
+    /// Bậc bề rộng (`W_BUCKETS`); thiếu = `W_DEFAULT`.
+    #[serde(default = "default_w")]
+    pub w: u32,
     pub text: String,
     pub generation: Option<u64>,
+}
+
+fn default_w() -> u32 {
+    W_DEFAULT
 }
 
 pub struct PreviewService<L: FaceLocator> {
@@ -86,10 +93,11 @@ impl<L: FaceLocator> PreviewService<L> {
             return Err(PreviewError::StaleGeneration);
         }
         check_px(req.px)?;
+        check_w(req.w)?;
         if req.hash_hex.len() != 64 || !req.hash_hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
             return Err(PreviewError::BadRequest(format!("hash: {}", req.hash_hex)));
         }
-        let key = cache_key(&req.hash_hex, req.face_index, req.px, &req.text);
+        let key = cache_key_w(&req.hash_hex, req.face_index, req.px, req.w, &req.text);
         // Lỗi cache (DB hỏng, mutex poison) → coi như miss.
         let hit = self.cache.lock().ok().and_then(|mut c| match c.get(&key) {
             Ok(v) => v,
@@ -115,9 +123,9 @@ impl<L: FaceLocator> PreviewService<L> {
     fn render_from(&self, file: &FontFile, req: &PreviewRequest) -> Result<Vec<u8>, PreviewError> {
         let faces = file.faces()?;
         let face = faces.iter().find(|f| f.index() == req.face_index).ok_or(PreviewError::NotFound)?;
-        let r = render_face(face, &req.text, req.px)?;
+        let r = render_face_w(face, &req.text, req.px, req.w)?;
         self.renders.fetch_add(1, Ordering::Relaxed);
-        let key = cache_key(&req.hash_hex, req.face_index, req.px, &req.text);
+        let key = cache_key_w(&req.hash_hex, req.face_index, req.px, req.w, &req.text);
         if let Ok(mut c) = self.cache.lock() {
             if let Err(e) = c.put(&key, pool_for(&req.text), &r.png) {
                 eprintln!("preview cache put: {e}");

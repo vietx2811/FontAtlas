@@ -17,7 +17,7 @@ fn svc_with(budgets: Budgets, entries: &[(PathBuf, u32)]) -> (tempfile::TempDir,
 }
 fn svc(entries: &[(PathBuf, u32)]) -> (tempfile::TempDir, PreviewService<MapLocator>) { svc_with(Budgets::DEFAULT, entries) }
 fn req(p: &std::path::Path, i: u32, g: Option<u64>) -> PreviewRequest {
-    PreviewRequest { hash_hex: hash_of(p), face_index: i, px: 48, text: "Ăn phở".into(), generation: g }
+    PreviewRequest { hash_hex: hash_of(p), face_index: i, px: 48, w: 10, text: "Ăn phở".into(), generation: g }
 }
 
 #[test]

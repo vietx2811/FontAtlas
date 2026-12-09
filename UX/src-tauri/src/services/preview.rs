@@ -140,7 +140,7 @@ pub fn prewarm(state: &AppState, items: &[PreviewItemDto]) -> Result<(), CmdErro
     let svc = service(state)?;
     let reqs: Vec<PreviewRequest> = items
         .iter()
-        .map(|i| PreviewRequest { hash_hex: i.hash_hex.clone(), face_index: i.face_index, px: i.px, text: i.text.clone(), generation: Some(i.generation) })
+        .map(|i| PreviewRequest { hash_hex: i.hash_hex.clone(), face_index: i.face_index, px: i.px, w: i.w.unwrap_or(fontatlas_preview::W_DEFAULT), text: i.text.clone(), generation: Some(i.generation) })
         .collect();
     // lỗi từng mục (thế hệ cũ, file mất…) không làm hỏng cả lô: ảnh sẽ báo lỗi riêng khi được xin
     let _ = svc.prewarm(&reqs);

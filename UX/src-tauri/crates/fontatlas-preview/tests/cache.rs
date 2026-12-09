@@ -143,3 +143,11 @@ fn clear_empties_cache_and_totals() {
     c.put(&k(0), Pool::Custom, b"cc").unwrap(); // dùng lại được
     assert_eq!(c.len().unwrap(), 1);
 }
+
+#[test]
+fn width_bucket_is_part_of_the_key_but_default_keeps_old_keys() {
+    let h = "ab".repeat(32);
+    assert_eq!(cache_key_w(&h, 0, 48, W_DEFAULT, "Ăn"), cache_key(&h, 0, 48, "Ăn"));
+    let keys: Vec<_> = W_BUCKETS.iter().map(|&w| cache_key_w(&h, 0, 48, w, "Ăn")).collect();
+    for i in 0..keys.len() { for j in i + 1..keys.len() { assert_ne!(keys[i], keys[j]); } }
+}
