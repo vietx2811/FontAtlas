@@ -28,7 +28,7 @@ use skrifa::{
     outline::{DrawSettings, OutlinePen},
 };
 
-use crate::{CMAP_SAMPLE_CHARS, TextSource, canvas_size, check_px, normalize_text, pick_text};
+use crate::{CMAP_SAMPLE_CHARS, DEFAULT_SAMPLE, DEFAULT_SAMPLE_WIDE, TextSource, W_DEFAULT, canvas_size_w, check_px, check_w, normalize_text_w, pick_text};
 
 /// Font dự phòng để vẽ XÁM ký tự mà face không có: Inter (OFL, đã đóng gói cho UI) — latin, vietnamese, latin-ext.
 mod fallback {
@@ -136,12 +136,22 @@ pub fn cmap_sample(font: &FontRef<'_>) -> String {
 }
 
 pub fn render_face(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> Result<Rendered, PreviewError> {
+    render_face_w(face, text, px, W_DEFAULT)
+}
+
+/// Như `render_face` nhưng canvas rộng theo bậc `wb` (`W_BUCKETS`, phần mười của 13·px); cao không đổi.
+pub fn render_face_w(face: &fontatlas_core::Face<'_>, text: &str, px: u32, wb: u32) -> Result<Rendered, PreviewError> {
     check_px(px)?;
-    let (w, h) = canvas_size(px);
+    check_w(wb)?;
+    let (w, h) = canvas_size_w(px, wb);
     let font = face.font();
     let cmap = font.charmap();
-    let requested = normalize_text(text);
+    let mut requested = normalize_text_w(text, wb);
     let has = |c: char| cmap.map(c).filter(|g| g.to_u32() != 0).is_some();
+    // Chữ mặc định ở bậc rộng: kéo dài để phủ tới mép, nhưng chỉ khi font vẽ được trọn đoạn kéo dài.
+    if wb > W_DEFAULT && requested == DEFAULT_SAMPLE && DEFAULT_SAMPLE_WIDE.chars().filter(|c| !c.is_whitespace()).all(has) {
+        requested = DEFAULT_SAMPLE_WIDE.to_string();
+    }
     // Chữ thiếu ít (≤ nửa số ký tự) mà font dự phòng vẽ được → giữ nguyên chữ yêu cầu, ký tự thiếu vẽ xám.
     let (total, missing): (usize, Vec<char>) = {
         let letters: Vec<char> = requested.chars().filter(|c| !c.is_whitespace()).collect();
@@ -164,7 +174,7 @@ pub fn render_specimen(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> 
     if !(16..=128).contains(&px) {
         return Err(PreviewError::BadSize(px));
     }
-    let (w, h) = ((13 * px).min(1600), canvas_size(px).1);
+    let (w, h) = ((13 * px).min(1600), crate::canvas_size(px).1);
     let font = face.font();
     let cmap = font.charmap();
     // ký tự định dạng / bộ chọn biến thể mà font không có trong cmap: bỏ, không tính là thiếu chữ

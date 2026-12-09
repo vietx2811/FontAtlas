@@ -143,3 +143,28 @@ fn clear_empties_cache_and_totals() {
     c.put(&k(0), Pool::Custom, b"cc").unwrap(); // dùng lại được
     assert_eq!(c.len().unwrap(), 1);
 }
+
+#[test]
+fn width_bucket_is_part_of_the_key_but_default_keeps_old_keys() {
+    let h = "ab".repeat(32);
+    assert_eq!(cache_key_w(&h, 0, 48, W_DEFAULT, "Ăn"), cache_key(&h, 0, 48, "Ăn"));
+    let keys: Vec<_> = W_BUCKETS.iter().map(|&w| cache_key_w(&h, 0, 48, w, "Ăn")).collect();
+    for i in 0..keys.len() { for j in i + 1..keys.len() { assert_ne!(keys[i], keys[j]); } }
+}
+
+#[test]
+fn keys_follow_the_per_bucket_truncation_of_long_text() {
+    let h = "ab".repeat(32);
+    let long: String = "Typography gives language a visible form. Chữ rõ ràng giúp người đọc đi xa hơn. Thêm chữ nữa nhé."
+        .chars().collect();
+    assert!(long.chars().count() > MAX_TEXT_CHARS && long.chars().count() < MAX_TEXT_CHARS_WIDE);
+    let head: String = long.chars().take(MAX_TEXT_CHARS).collect();
+    // 1x cắt ở 64: chữ dài và phần đầu 64 ký tự cho cùng khoá (cùng ảnh)
+    assert_eq!(cache_key_w(&h, 0, 48, 10, &long), cache_key_w(&h, 0, 48, 10, &head));
+    // bậc rộng giữ trọn chữ: hai chữ đó phải KHÁC khoá, và mỗi bậc một khoá
+    for w in [15, 20, 30] {
+        assert_ne!(cache_key_w(&h, 0, 48, w, &long), cache_key_w(&h, 0, 48, w, &head), "w={w}");
+        assert_ne!(cache_key_w(&h, 0, 48, w, &long), cache_key_w(&h, 0, 48, 10, &long), "w={w}");
+    }
+    assert_ne!(cache_key_w(&h, 0, 48, 15, &long), cache_key_w(&h, 0, 48, 30, &long));
+}

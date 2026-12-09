@@ -130,3 +130,65 @@ fn render_under_1ms_per_face() {
     eprintln!("render_face: {per:.3} ms/face (đơn luồng)");
     assert!(per <= 1.0, "spec 7.1: ~0,67 ms, ngưỡng 1 ms");
 }
+
+#[test]
+fn width_bucket_widens_canvas_keeps_height_and_ink_in_place() {
+    let f = file(&core_fixture("open_sans.ttf"));
+    let faces = f.faces().unwrap();
+    let base = render_face(&faces[0], "Hamburgefonts " , 48).unwrap();
+    let long = "Hamburgefonts Ăn phở Hamburgefonts Ăn phở Hamburgefonts Ăn phở";
+    let mut last_inked = 0;
+    for w in W_BUCKETS {
+        let r = render_face_w(&faces[0], long, 48, w).unwrap();
+        assert_eq!((r.width, r.height), canvas_size_w(48, w));
+        assert_eq!(r.height, base.height);
+        let (cw, ch, a) = alpha(&r);
+        let right = (0..cw).rev().find(|&x| (0..ch).any(|y| a[(y * cw + x) as usize] > 128)).unwrap();
+        assert!(right > last_inked, "bậc w={w}: chữ phải dài thêm (right {right} <= {last_inked})");
+        last_inked = right;
+        assert!(right < cw, "không tràn canvas");
+    }
+    assert_eq!(render_face_w(&faces[0], "A", 48, 25).unwrap_err().code(), "bad_request");
+}
+
+#[test]
+fn default_sample_extends_only_when_wide_and_only_for_the_default_text() {
+    let f = file(&core_fixture("open_sans.ttf"));
+    let faces = f.faces().unwrap();
+    let right = |r: &Rendered| {
+        let (cw, ch, a) = alpha(r);
+        (0..cw).rev().find(|&x| (0..ch).any(|y| a[(y * cw + x) as usize] > 128)).unwrap()
+    };
+    let r10 = render_face_w(&faces[0], DEFAULT_SAMPLE, 48, 10).unwrap();
+    assert_eq!(r10.text, DEFAULT_SAMPLE, "bậc 1x giữ chữ mặc định như cũ");
+    assert_eq!(r10.png, render_face(&faces[0], DEFAULT_SAMPLE, 48).unwrap().png);
+    let mut prev = right(&r10);
+    for w in [15, 20, 30] {
+        let r = render_face_w(&faces[0], DEFAULT_SAMPLE, 48, w).unwrap();
+        assert!(r.text.starts_with(DEFAULT_SAMPLE) && r.text.chars().count() > DEFAULT_SAMPLE.chars().count(), "w={w}: chữ kéo dài");
+        let (cw, _) = canvas_size_w(48, w);
+        let x = right(&r);
+        assert!(x > prev, "w={w}: chữ dài hơn bậc trước ({x} <= {prev})");
+        // phủ tới mép: còn trống không quá ~ nửa chiều cao chữ (một glyph rộng nhất) so với mép phải
+        assert!(cw - x < 48 * 2, "w={w}: chữ phải gần mép phải (còn trống {} px)", cw - x);
+        prev = x;
+    }
+    // chữ người gõ không bị kéo dài, kể cả đúng bằng chữ mặc định + khoảng trắng ngoài (đã chuẩn hoá) vẫn là mặc định; chữ khác thì giữ nguyên
+    let typed = render_face_w(&faces[0], "Ăn phở", 48, 30).unwrap();
+    assert_eq!(typed.text, "Ăn phở");
+}
+
+#[test]
+fn long_typed_text_reaches_the_right_edge_at_the_widest_bucket() {
+    let f = file(&core_fixture("open_sans.ttf"));
+    let faces = f.faces().unwrap();
+    let para = "Typography gives language a visible form. Chữ rõ ràng giúp người đọc đi xa hơn.";
+    assert!(para.chars().count() > MAX_TEXT_CHARS);
+    let r = render_face_w(&faces[0], para, 48, 30).unwrap();
+    assert!(r.text.chars().count() > MAX_TEXT_CHARS, "bậc rộng không cắt ở 64 ký tự");
+    let (cw, ch, a) = alpha(&r);
+    let x = (0..cw).rev().find(|&x| (0..ch).any(|y| a[(y * cw + x) as usize] > 128)).unwrap();
+    assert!(cw - x < 48 * 2, "chữ gõ dài phải chạm gần mép phải (còn trống {} px)", cw - x);
+    // bậc 1x vẫn cắt ở 64 ký tự như cũ
+    assert!(render_face_w(&faces[0], para, 48, 10).unwrap().text.chars().count() <= MAX_TEXT_CHARS);
+}

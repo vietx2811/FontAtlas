@@ -21,7 +21,7 @@ fn parses_macos_and_windows_forms() {
     let h = "ab".repeat(32);
     for base in ["fontatlas-preview://localhost/", "http://fontatlas-preview.localhost/"] {
         let r = parse_preview_uri(&format!("{base}{h}_2_64.png?t=%C4%82n%20ph%E1%BB%9F&g=7&r=preview-0.1.0")).unwrap();
-        assert_eq!(r, PreviewRequest { hash_hex: h.clone(), face_index: 2, px: 64, text: "Ăn phở".into(), generation: Some(7) });
+        assert_eq!(r, PreviewRequest { hash_hex: h.clone(), face_index: 2, px: 64, w: 10, text: "Ăn phở".into(), generation: Some(7) });
     }
     let r = parse_preview_uri(&format!("fontatlas-preview://localhost/{h}_0_48.png")).unwrap();
     assert_eq!((r.text.as_str(), r.generation), (DEFAULT_SAMPLE, None));
@@ -137,4 +137,14 @@ fn adobe_cc_font_is_never_read_or_served() {
     assert_eq!(r.status, 404);
     let p = handle_preview_uri(&s, &format!("fontatlas-preview://localhost/{h}_0_48.png?t=Ab"), APP, &CorsPolicy::app());
     assert_eq!(p.status, 404);
+}
+
+#[test]
+fn preview_uri_reads_width_bucket_and_rejects_unknown() {
+    let h = "ab".repeat(32);
+    let mk = |q: &str| format!("fontatlas-preview://localhost/{h}_0_48.png?t=A{q}");
+    assert_eq!(parse_preview_uri(&mk("")).unwrap().w, 10);
+    assert_eq!(parse_preview_uri(&mk("&w=20")).unwrap().w, 20);
+    assert_eq!(parse_preview_uri(&mk("&w=25")).unwrap_err().code(), "bad_request");
+    assert_eq!(parse_preview_uri(&mk("&w=x")).unwrap_err().code(), "bad_request");
 }

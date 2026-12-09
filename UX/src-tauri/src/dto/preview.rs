@@ -19,6 +19,9 @@ pub struct PreviewItemDto {
     pub hash_hex: String,
     pub face_index: u32,
     pub px: u32,
+    /// Bậc bề rộng ảnh (10/15/20/30, phần mười của 13·px); thiếu = 10.
+    #[serde(default)]
+    pub w: Option<u32>,
     pub text: String,
     #[ts(type = "number")]
     pub generation: u64,
