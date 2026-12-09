@@ -16,7 +16,7 @@ import { ReasonBadge } from '../../components/activation/ReasonLine';
 import { useUiStore } from '../../store/ui';
 import { beginFaceDrag } from '../../store/faceDrag';
 import { useCardFields } from '../../store/cardFields';
-import { cssSize, previewBox, type FaceRow, type PxBucket } from './types';
+import { cssSize, previewBox, type FaceRow, type PxBucket, type WBucket } from './types';
 
 export const HOVER_DELAY_MS = 150;
 /** Chiều cao thêm của hàng thông tin thứ 2 (giấy phép, Variable) ở dạng lưới. */
@@ -37,7 +37,7 @@ export const DEFAULT_PREVIEW_MODE: PreviewMode = 'mask';
 export type CellState = 'loading' | 'ready' | 'error' | 'live';
 
 type Props = {
-  row: FaceRow | undefined; url: string | null; px: PxBucket; text: string; selected: boolean;
+  row: FaceRow | undefined; url: string | null; px: PxBucket; w?: WBucket; text: string; selected: boolean;
   mode: PreviewMode; blobs: PreviewBlobs; loader: FontFaceLoader | null; onSelect(row: FaceRow): void;
   /** Gặp 410: thế hệ backend đã đi tiếp → grid lấy lại thế hệ hiện tại. */
   onStale?(): void;
@@ -58,7 +58,7 @@ type Props = {
 };
 export type PickMods = { meta: boolean; shift: boolean };
 
-function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSelect, onStale, fontSize, layout = 'grid', active = false, activeScope, onToggleActive, favorite, onToggleFavorite, boxHeight, index = 0, onPick, onContextMenu, faceTags: tagSource }: Props): React.JSX.Element {
+function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loader, onSelect, onStale, fontSize, layout = 'grid', active = false, activeScope, onToggleActive, favorite, onToggleFavorite, boxHeight, index = 0, onPick, onContextMenu, faceTags: tagSource }: Props): React.JSX.Element {
   useNameClashes();
   const fields = useCardFields(s => s.fields);
   const density = useCardFields(s => s.density);
@@ -67,7 +67,7 @@ function FaceCellImpl({ row, url, px, text, selected, mode, blobs, loader, onSel
   // Màn «Đang bật»: lý do chính trên từng thẻ (icon + tên ngắn + «+N»).
   const reasons = useUiStore(st => (active && st.view === 'active' ? st.activeReasons.get(row?.hashHex ?? '') : undefined));
   const reasonNames = useUiStore(st => (active && st.view === 'active' ? st.activeReasonNames.get(row?.hashHex ?? '') : undefined));
-  const { width: cw, height: ch } = fontSize ? previewBox(px, fontSize) : cssSize(px);
+  const { width: cw, height: ch } = fontSize ? previewBox(px, fontSize, w) : cssSize(px);
   const [state, setState] = useState<Exclude<CellState, 'live'>>('loading');
   const [errCode, setErrCode] = useState('');
   const [shown, setShown] = useState<{ src: string; blob: string } | null>(null);

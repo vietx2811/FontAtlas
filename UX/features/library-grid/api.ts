@@ -1,6 +1,6 @@
 // Hợp đồng IPC (Plan 6 cài bằng Tauri) + mock cho test và harness.
 import type { FamilyGroup } from './groupLayout';
-import { PX_BUCKETS, type FacePage, type FaceQuery, type FaceRow, type PxBucket } from './types';
+import { PX_BUCKETS, type FacePage, type FaceQuery, type FaceRow, type PxBucket, type WBucket } from './types';
 
 export type PreviewInfo = { rendererVersion: string; generation: number; buckets: number[] };
 
@@ -10,7 +10,7 @@ export interface LibraryApi {
   familyGroups?(q: FaceQuery): Promise<FamilyGroup[]>;
   previewInfo(): Promise<PreviewInfo>;
   bumpGeneration(): Promise<number>;
-  previewUrl(row: Pick<FaceRow, 'hashHex' | 'faceIndex'>, o: { text: string; px: PxBucket; generation: number; rendererVersion: string }): string;
+  previewUrl(row: Pick<FaceRow, 'hashHex' | 'faceIndex'>, o: { text: string; px: PxBucket; generation: number; rendererVersion: string; w?: WBucket }): string;
   fontUrl(row: Pick<FaceRow, 'hashHex' | 'faceIndex'>): string | null;
 }
 
@@ -19,13 +19,13 @@ export interface TauriCommandMap {
   query_faces: { args: { q: FaceQuery }; result: FacePage };
   preview_info: { args: Record<string, never>; result: PreviewInfo };
   preview_bump_generation: { args: Record<string, never>; result: number };
-  preview_prewarm: { args: { items: Array<{ hashHex: string; faceIndex: number; px: number; text: string; generation: number }> }; result: null };
+  preview_prewarm: { args: { items: Array<{ hashHex: string; faceIndex: number; px: number; w: number | null; text: string; generation: number }> }; result: null };
 }
 
 /** toUrl: tên file → URL của scheme (Plan 6 dùng convertFileSrc(name, 'fontatlas-preview')). */
 export function makePreviewUrl(toUrl: (fileName: string) => string): LibraryApi['previewUrl'] {
-  return ({ hashHex, faceIndex }, { text, px, generation, rendererVersion }) =>
-    `${toUrl(`${hashHex}_${faceIndex}_${px}.png`)}?t=${encodeURIComponent(text.normalize('NFC').trim())}&g=${generation}&r=${rendererVersion}`;
+  return ({ hashHex, faceIndex }, { text, px, generation, rendererVersion, w }) =>
+    `${toUrl(`${hashHex}_${faceIndex}_${px}.png`)}?t=${encodeURIComponent(text.normalize('NFC').trim())}&g=${generation}&r=${rendererVersion}${w && w !== 10 ? `&w=${w}` : ''}`;
 }
 
 /** Font chỉ phục vụ face 0 (FontFace không chọn được face trong TTC). */

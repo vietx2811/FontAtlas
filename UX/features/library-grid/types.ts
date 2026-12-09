@@ -119,9 +119,19 @@ export function bucketFor(fontSize: number): PxBucket {
  * Hộp ảnh hiển thị: co ảnh bucket về cỡ chữ người dùng chọn, GIỮ NGUYÊN tỉ lệ của PNG (rộng 13·px, cao ⌊7·px/3⌋).
  * Không làm tròn từng chiều để tỉ lệ không lệch; khung chứa sẽ cắt phần tràn chứ không bóp ảnh.
  */
-export function previewBox(px: PxBucket, fontSize: number): { width: number; height: number } {
-  const width = 13 * fontSize;
-  return { width, height: (width * Math.floor((7 * px) / 3)) / (13 * px) };
+export function previewBox(px: PxBucket, fontSize: number, w: WBucket = 10): { width: number; height: number } {
+  const width = (13 * fontSize * w) / 10; // bậc w kéo ảnh rộng thêm w/10 lần (nhiều chữ hơn, cùng cỡ chữ); cao không đổi
+  return { width, height: (13 * fontSize * Math.floor((7 * px) / 3)) / (13 * px) };
+}
+
+/** Bậc bề rộng ảnh Rust (phần mười của 13·px): chỉ Danh sách dùng >10 để chữ mẫu phủ tới mép phải. */
+export const W_BUCKETS = [10, 15, 20, 30] as const;
+export type WBucket = typeof W_BUCKETS[number];
+/** Phần của dòng Danh sách không thuộc chữ mẫu: đệm hai bên + cột thông tin + khoảng cách (css px, ước lượng thiên về dư chỗ). */
+export const LIST_SPEC_CHROME = 330;
+/** Bậc nhỏ nhất mà ảnh hiển thị (13·cỡ chữ·w/10) còn phủ được `specWidth`; trần 30. */
+export function wBucketFor(fontSize: number, specWidth: number): WBucket {
+  return W_BUCKETS.find(w => (13 * fontSize * w) / 10 >= specWidth) ?? 30;
 }
 
 /** Phần cố định của thẻ lưới (bề mặt chung): đầu (dòng tên + dòng info) 50 + lề dưới và đệm 24. */
