@@ -29,8 +29,10 @@
   // MÔI TRƯỜNG: bước cần focus ghi trạng thái cửa sổ trước khi chạy. Chỉ khi cửa sổ app thử mất focus / bị che / đổi cỡ thì bước hỏng được
   // thử lại MỘT lần sau khi kích hoạt lại cửa sổ (báo cáo đếm riêng). Điều kiện kiểm không đổi; thử lại vẫn hỏng là FAIL.
   let blurs = 0, resizes = 0; window.addEventListener('blur', () => blurs++); window.addEventListener('resize', () => resizes++);
-  const winState = async () => { let key = null; try { key = await inv('plugin:window|is_focused', { label: 'main' }); } catch (e) {} const f = await frames(); return { key, vis: f.visibilityState, frames: f.rafIn300ms, w: window.innerWidth, h: window.innerHeight, blurs, resizes, at: Math.round(Date.now() / 1000) }; };
+  const winState = async () => { let key = null; try { key = await inv('plugin:window|is_focused', { label: 'main' }); } catch (e) {} const f = await frames(); return { key, vis: f.visibility, frames: f.rafIn300ms, w: window.innerWidth, h: window.innerHeight, blurs, resizes, at: Math.round(Date.now() / 1000) }; };
   const envReasons = (a, b = a) => { const r = []; if (a.key === false || b.key === false || b.blurs > a.blurs) r.push('mất focus'); if (a.vis !== 'visible' || b.vis !== 'visible' || !a.frames || !b.frames) r.push('cửa sổ bị che (không vẽ khung hình)'); if (b.resizes > a.resizes || a.w !== b.w || a.h !== b.h) r.push('cửa sổ đổi kích thước'); return r; };
+  // Chuột/trackpad THẬT chạm cửa sổ thử trong lúc kéo giả lập sẽ dời đích đang rê (app nghe mọi pointermove): đếm để báo cáo, không đổi điều kiện kiểm.
+  let realMoves = 0; window.addEventListener('pointermove', e => { if (e.isTrusted) realMoves++; }, true);
   const activate = async () => { await inv('plugin:event|emit', { event: 'qa-activate', payload: null }); await sleep(800); };
   // Trước thao tác không lặp lại được (kéo-thả): ghi trạng thái, đang mất focus/bị che thì kích hoạt trước.
   const ensureActive = async step => { const win = await winState(), reasons = envReasons(win); await log('env-focus', true, { step, win, at: win.at }); if (reasons.length) { await activate(); await log('env-activate', true, { step, reasons, at: win.at }); } };
@@ -1437,6 +1439,7 @@
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const dragTo = async target => {
         await ensureActive('drag');
+        const m0 = realMoves;
         target.scrollIntoView({ block: 'nearest' }); // cửa sổ thấp (viewport 700): đích có thể khuất sau .fa-side-foot, thả sẽ hụt
         const cr = cells()[0].getBoundingClientRect(), tr = target.getBoundingClientRect();
         const sx = cr.left + cr.width / 2, sy = cr.top + cr.height / 2, tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
@@ -1445,7 +1448,7 @@
         window.dispatchEvent(ptr('pointermove', tx, ty));
         const layer = await wait(() => document.querySelector('[data-testid=drag-layer]'), 5000);
         const info = { layer: !!layer, count: layer?.querySelector('[data-testid=drag-count]')?.textContent ?? null, over: layer?.dataset.over ?? null };
-        if (info.over !== 'ok') info.at = dropHit(tx, ty, target);
+        if (info.over !== 'ok') { info.at = dropHit(tx, ty, target); info.realMoves = realMoves - m0; info.layerAt = layer?.style.transform ?? null; info.wantAt = [Math.round(tx + 14), Math.round(ty + 14)]; }
         window.dispatchEvent(ptr('pointerup', tx, ty));
         return info;
       };
@@ -1483,6 +1486,7 @@
       const side = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
       const drag = async (cell, target, meta = false) => {
         await ensureActive('drag');
+        const m0 = realMoves;
         const cr = cell.getBoundingClientRect(), tr = target.getBoundingClientRect();
         const sx = cr.left + cr.width / 2, sy = cr.top + cr.height / 2, tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
         cell.dispatchEvent(ptr('pointerdown', sx, sy));
@@ -1490,7 +1494,7 @@
         window.dispatchEvent(ptr('pointermove', tx, ty, { metaKey: meta }));
         const layer = await wait(() => document.querySelector('[data-testid=drag-layer]'), 5000);
         const info = { layer: !!layer, over: layer?.dataset.over ?? null, label: layer?.querySelector('small')?.textContent ?? null };
-        if (info.over !== 'ok') info.at = dropHit(tx, ty, target);
+        if (info.over !== 'ok') { info.at = dropHit(tx, ty, target); info.realMoves = realMoves - m0; info.layerAt = layer?.style.transform ?? null; info.wantAt = [Math.round(tx + 14), Math.round(ty + 14)]; }
         window.dispatchEvent(ptr('pointerup', tx, ty, { metaKey: meta }));
         await wait(() => !document.querySelector('[data-testid=drag-layer]'), 5000);
         return info;
