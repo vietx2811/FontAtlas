@@ -2346,9 +2346,9 @@
         const enabledMs = okItem ? Math.round(performance.now() - t0) : null;
         mo.disconnect(); evNames.forEach(n => window.removeEventListener(n, evFn, true));
         await log('env-timing', true, { step: step + '-menu', itemMs, enabledMs, evs: evs.slice(0, 12), at: Math.round(Date.now() / 1000) });
-        const enabled = !!item && item.getAttribute('aria-disabled') !== 'true' && !item.disabled;
+        const enabled = !!okItem; // đã chờ mục hết aria-disabled (như người dùng chờ menu); không đạt nếu hết hạn vẫn xám
         const items = [...document.querySelectorAll('[role=menuitem]')].map(i => i.textContent.trim()).slice(0, 14);
-        item?.click();
+        (okItem ?? item)?.click();
         const toast = await wait(() => toastText(done), 60000);
         // Việc nền: khay còn giữ việc đã xong; mở ra đọc đúng dòng phân tích lại.
         const btn = await wait(() => document.querySelector('[data-testid=task-button]'), 8000);
