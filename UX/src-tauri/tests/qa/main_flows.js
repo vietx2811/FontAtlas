@@ -1937,12 +1937,16 @@
         await wait(() => cells().length > 0 && cells().length < 5, 15000);
         (await wait(() => cells()[0], 10000))?.click();
         const sw = await wait(() => document.querySelector('aside.fa-panel [data-testid=active-row] [data-testid=active-switch]'), 10000);
+        const tClick = performance.now();
         sw?.click();
         const dlg = await wait(() => document.querySelector('[role=dialog].fa-conf'), 20000);
+        const dlgMs = dlg ? Math.round(performance.now() - tClick) : null;
         const opts = await wait(() => dlg?.querySelector('[data-testid=vf-pair-options]'), 8000);
         const radios = opts ? [...opts.querySelectorAll('input[type=radio]')] : [];
         const bothR = radios.find(r => /Giữ cả hai|Keep both/.test(r.closest('label')?.textContent ?? ''));
-        await log('keep-both-dialog', !!dlg && !!opts && radios.length >= 2 && !!bothR && !bothR.disabled && /Giữ cả hai|Keep both/.test(opts.textContent), { radios: radios.length, both: !!bothR, disabled: bothR?.disabled ?? null });
+        await log('keep-both-dialog', !!dlg && !!opts && radios.length >= 2 && !!bothR && !bothR.disabled && /Giữ cả hai|Keep both/.test(opts.textContent), { radios: radios.length, both: !!bothR, disabled: bothR?.disabled ?? null, sw: !!sw, swOn: sw?.getAttribute('aria-checked') ?? null, dlg: !!dlg, dlgMs, cells: cells().length, anyDialog: document.querySelector('[role=dialog]')?.getAttribute('aria-label') ?? null, at: Math.round(Date.now() / 1000) });
+        // Ghi cả khi đạt: thời gian từ lúc bấm tới khi có hộp thoại, để so giữa các lượt.
+        await log('env-timing', true, { step: 'keep-both-dialog', dlgMs, at: Math.round(Date.now() / 1000) });
         bothR?.click();
         await wait(() => document.querySelector('[data-testid=vf-both-warning]'), 5000);
         btn('Tiếp tục', dlg)?.click();
