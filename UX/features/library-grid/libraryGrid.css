@@ -60,11 +60,11 @@ button.fa-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 .fa-cell[data-layout="list"] { flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 12px; border-radius: 0; border-width: 0 0 1px; background: transparent; padding: 6px 40px 6px 8px; margin: 0; }
 .fa-cell[data-layout="list"][aria-selected="true"] { background: var(--accent-soft); box-shadow: none; }
 .fa-cell[data-layout="list"] .fa-meta { width: 220px; flex: none; margin-right: 60px; }
-/* Dấu ghi chú (đám mây / "!" / sách) nằm giữa dòng, thành cụm ngay sau cụm tên (8px đệm trái + 220px tên + 4px). Không để ở mép trên dòng. */
+/* Dấu ghi chú (đám mây / "!" / sách) nằm giữa dòng, thành cụm ngay sau cụm tên (8px đệm trái + 220px tên + 4px); dấu sách (hay gặp nhất) đứng sát tên, đám mây/! (hiếm) xếp sau. Không để ở mép trên dòng. */
 .fa-cell[data-layout="list"] > .fa-note-cloud, .fa-cell[data-layout="list"] > .fa-note-clash, .fa-cell[data-layout="list"] > .fa-note-lib { top: 50%; margin-top: -8px; }
-.fa-cell[data-layout="list"] > .fa-note-cloud { left: 232px; }
+.fa-cell[data-layout="list"] > .fa-note-cloud { left: 272px; }
 .fa-cell[data-layout="list"] > .fa-note-clash { left: 252px; }
-.fa-cell[data-layout="list"] > .fa-note-lib { left: 272px; }
+.fa-cell[data-layout="list"] > .fa-note-lib { left: 232px; }
 .fa-cell[data-layout="list"] .fa-spec { flex: 1; align-items: flex-start; }
 .fa-dot[data-scope="available"] { background: transparent; box-sizing: border-box; border: 1.5px solid var(--muted); box-shadow: none; }
 .fa-cell[data-layout="list"] .fa-star { top: 50%; margin-top: -12px; }
