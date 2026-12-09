@@ -263,6 +263,27 @@
       foot.style.padding = ''; for (const [sh, k, txt] of removed.reverse()) sh.insertRule(txt, k);
       document.documentElement.dataset.theme = prevT; await settle(200);
     } catch (e) { await log('khối-lỗi: chân sidebar', false, String(e && e.stack || e).slice(0, 400)); }
+    // Probe blur của WKWebView: phần tử thường có backdrop-filter vs ::before (z-index:-1) vs ::before của chính thanh; chụp để nhìn mức mờ.
+    try {
+      document.querySelector('button[aria-label="Danh sách"]')?.click(); await settle(400);
+      const sc = document.querySelector('.fa-main [data-testid=library-grid-scroller], .fa-main .fa-fam-grid'); if (sc) { sc.scrollTop = 300; await settle(300); }
+      const st = document.createElement('style'); st.id = '__bf';
+      st.textContent = `.__bf { position: fixed; top: 150px; width: 300px; height: 110px; z-index: 9999; }
+        .__bf-a { left: 540px; -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); background: rgba(128,128,128,.05); }
+        .__bf-b { left: 860px; background: transparent; } .__bf-b::before { content: ''; position: absolute; inset: 0; z-index: -1; -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); background: rgba(128,128,128,.05); }
+        .__bf-c { left: 1180px; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); background: rgba(128,128,128,.05); }`;
+      document.head.append(st);
+      const mk = c => { const d = document.createElement('div'); d.className = '__bf ' + c; document.body.append(d); return d; };
+      const A = mk('__bf-a'), B = mk('__bf-b'), C = mk('__bf-c');
+      await settle(400);
+      const bf = el => { const c = getComputedStyle(el); return c.backdropFilter || c.webkitBackdropFilter || 'none'; };
+      const hdr = document.querySelector('header.fa-topbar');
+      const info = { elem: bf(A), pseudo: bf(B) === 'none' ? getComputedStyle(B, '::before').backdropFilter || getComputedStyle(B, '::before').webkitBackdropFilter || 'none' : bf(B), elemNoSaturate: bf(C), topbarBefore: getComputedStyle(hdr, '::before').backdropFilter || getComputedStyle(hdr, '::before').webkitBackdropFilter || 'none', supports: CSS.supports('backdrop-filter', 'blur(4px)') + '/' + CSS.supports('-webkit-backdrop-filter', 'blur(4px)'), reduce: document.documentElement.hasAttribute('data-reduce-transparency'), mqReduce: matchMedia('(prefers-reduced-transparency: reduce)').matches };
+      await log('PROBE-backdrop ' + JSON.stringify(info), true);
+      await snap('backdrop-probe');
+      A.remove(); B.remove(); C.remove(); st.remove();
+      if (sc) sc.scrollTop = 0; document.querySelector('button[aria-label="Lưới"]')?.click(); await settle(300);
+    } catch (e) { await log('khối-lỗi: probe backdrop', false, String(e && e.stack || e).slice(0, 400)); }
     const roboto = cells().find(c => /Roboto/.test(c.textContent) && !/Italic/.test(c.textContent));
     roboto?.click();
     const panel = await wait(() => document.querySelector('[aria-label="Chi tiết font"]'));
