@@ -100,27 +100,42 @@ impl Store {
         let tx = self.conn.unchecked_transaction()?;
         let marks = vec!["?"; SHIPPED.len()].join(",");
         let mut cells: HashMap<([u8; 32], u32), [u8; SHIPPED_LEN]> = HashMap::new();
+        let ids = || std::iter::once(version).chain(SHIPPED.iter().map(|(id, _)| *id));
+        // Hai truy vấn thay cho COALESCE(code, reason): hàng có mã chỉ cần cột của chỉ mục (trait_id, code, hash, face_index,
+        // version) nên không phải nhảy vào bảng; chỉ hàng không mã mới tra `reason`.
+        let mut put = |r: &rusqlite::Row<'_>, code_slot: &dyn Fn(usize, Option<&str>) -> u8| -> Result<(), StoreError> {
+            let hash = hash_from_blob(r.get::<_, Vec<u8>>(0)?)?;
+            let key = (hash, r.get::<_, u32>(1)?);
+            let trait_id = r.get_ref(2)?.as_str().unwrap_or("");
+            let Some(t) = SHIPPED.iter().position(|(id, _)| *id == trait_id) else { return Ok(()) };
+            let code = match r.get_ref(3) {
+                Ok(rusqlite::types::ValueRef::Text(v)) => std::str::from_utf8(v).ok(),
+                _ => None,
+            };
+            cells.entry(key).or_insert([SLOT_UNKNOWN; SHIPPED_LEN])[t] = code_slot(t, code);
+            Ok(())
+        };
         {
             let mut st = self.conn.prepare(&format!(
-                "SELECT hash, face_index, trait_id, COALESCE(code, CASE WHEN reason = '{NOT_APPLICABLE}' THEN reason END)
-                 FROM face_traits WHERE traits_version = ? AND trait_id IN ({marks})"
+                "SELECT hash, face_index, trait_id, code FROM face_traits
+                 WHERE traits_version = ? AND trait_id IN ({marks}) AND code IS NOT NULL"
             ))?;
-            let args = std::iter::once(version).chain(SHIPPED.iter().map(|(id, _)| *id));
-            let mut rows = st.query(rusqlite::params_from_iter(args))?;
+            let mut rows = st.query(rusqlite::params_from_iter(ids()))?;
             while let Some(r) = rows.next()? {
-                let hash = hash_from_blob(r.get::<_, Vec<u8>>(0)?)?;
-                let key = (hash, r.get::<_, u32>(1)?);
-                let trait_id = r.get_ref(2)?.as_str().unwrap_or("");
-                let Some(t) = SHIPPED.iter().position(|(id, _)| *id == trait_id) else { continue };
-                let slot = match r.get_ref(3)? {
-                    rusqlite::types::ValueRef::Text(v) => {
-                        let v = std::str::from_utf8(v).unwrap_or("");
-                        let codes = SHIPPED[t].1;
-                        codes.iter().position(|c| *c == v).or((v == NOT_APPLICABLE).then_some(codes.len())).map_or(SLOT_UNKNOWN, |i| i as u8)
-                    }
-                    _ => SLOT_UNKNOWN,
-                };
-                cells.entry(key).or_insert([SLOT_UNKNOWN; SHIPPED_LEN])[t] = slot;
+                put(r, &|t, code| {
+                    let codes = SHIPPED[t].1;
+                    code.and_then(|v| codes.iter().position(|c| *c == v).or((v == NOT_APPLICABLE).then_some(codes.len()))).map_or(SLOT_UNKNOWN, |i| i as u8)
+                })?;
+            }
+        }
+        {
+            let mut st = self.conn.prepare(&format!(
+                "SELECT hash, face_index, trait_id, NULL FROM face_traits
+                 WHERE traits_version = ? AND trait_id IN ({marks}) AND code IS NULL AND reason = '{NOT_APPLICABLE}'"
+            ))?;
+            let mut rows = st.query(rusqlite::params_from_iter(ids()))?;
+            while let Some(r) = rows.next()? {
+                put(r, &|t, _| SHIPPED[t].1.len() as u8)?;
             }
         }
         let pending = self.traits_pending(version, usize::MAX >> 1)?.into_iter().map(|p| (p.key.hash, p.key.face_index)).collect();
