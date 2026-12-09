@@ -31,6 +31,9 @@ pub const DEFAULT_PX: u32 = 48;
 pub const W_BUCKETS: [u32; 4] = [10, 15, 20, 30];
 pub const W_DEFAULT: u32 = 10;
 pub const DEFAULT_SAMPLE: &str = "Hamburgefonts Ăn phở";
+/// Chữ mặc định ở bậc bề rộng > 1x: nối thêm để phủ tới mép phải (không lặp lại đoạn đầu; có dấu tiếng Việt và số).
+/// Chỉ dùng khi font có đủ mọi ký tự; không thì giữ chữ mặc định gốc. Cắt theo glyph ở mép canvas.
+pub const DEFAULT_SAMPLE_WIDE: &str = "Hamburgefonts Ăn phở — Sphinx of black quartz, judge my vow. Quả bưởi chín thơm lừng, nét chữ mềm mại 0123456789";
 pub const LATIN_FALLBACK: &str = "Hamburgefonts";
 pub const MAX_TEXT_CHARS: usize = 64;
 pub const CMAP_SAMPLE_CHARS: usize = 12;
