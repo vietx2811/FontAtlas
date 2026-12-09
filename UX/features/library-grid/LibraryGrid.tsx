@@ -275,7 +275,7 @@ export function LibraryGrid({
     setActiveHead(groups[t].family);
     listRef.current?.scrollToRow({ index: headRows[t], align: 'smart' });
     let tries = 0;
-    const focus = () => { const el = box.current?.querySelector<HTMLElement>(`[data-testid="group-head"][data-family="${CSS.escape(groups[t].family)}"]`); if (el) el.focus(); else if (tries++ < 6) requestAnimationFrame(focus); };
+    const focus = () => { const el = box.current?.querySelector<HTMLElement>(`[data-testid="group-head"][data-family="${CSS.escape(groups[t].family)}"]`); if (el) { el.focus(); el.scrollIntoView?.({ block: 'nearest' }); } else if (tries++ < 6) requestAnimationFrame(focus); };
     requestAnimationFrame(focus);
   }, [groups, headRows, listRef]);
 
@@ -310,7 +310,7 @@ export function LibraryGrid({
     const go = () => {
       const row = paged.rowAt(to);
       const cell = box.current?.querySelector<HTMLElement>(`[role="gridcell"][data-index="${to}"]`);
-      if (row && cell) { onPick(row, to, { meta: false, shift: e.shiftKey }); cell.focus({ preventScroll: true }); }
+      if (row && cell) { onPick(row, to, { meta: false, shift: e.shiftKey }); cell.focus({ preventScroll: true }); cell.scrollIntoView?.({ block: 'nearest' }); }
       else if (tries++ < 30) requestAnimationFrame(go);
     };
     go();

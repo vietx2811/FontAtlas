@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useTopbarHeight } from './useTopbarHeight';
 import type { Api } from '../../api';
 import { useUiStore } from '../../store/ui';
 import { useSelectionStore } from '../../store/selection';
@@ -28,10 +29,12 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
   const showFamilies = useFamilySelection(s => s.cards.size >= 2);
   const showSelection = selectedRows.length >= 2;
   const view = useUiStore(s => s.view);
+  const header = useRef<HTMLElement>(null);
+  useTopbarHeight(header);
   useSources(api); // nguồn dùng cho nhãn "Thư viện" của tóm tắt bộ lọc
   const hasFilters = filterChips(filters, [], view).length > 0;
   return (
-    <header className={`fa-topbar${familyScope ? ' has-family' : ''} has-groups${familyScope || showSelection || showFamilies ? ' has-row' : ''}`}>
+    <header ref={header} className={`fa-topbar${familyScope ? ' has-family' : ''} has-groups${familyScope || showSelection || showFamilies ? ' has-row' : ''}`}>
       <div className="fa-ttl">
         {familyScope && <><Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><Icon name="back" size={14} /><span>{t('main.library')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
         <h1>{familyScope ? familyScope.name : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>

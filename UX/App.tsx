@@ -41,6 +41,7 @@ import { sharedFontLoader } from './features/library-grid/sharedLoader';
 import { t } from './i18n';
 import './components/ui/glassButtons.css';
 import './components/ui/glassSurfaces.css';
+import './components/main/toolbarGlass.css';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
     state = { hasError: false };

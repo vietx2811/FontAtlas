@@ -1,0 +1,18 @@
+/* Liquid Glass 0.9.0: thanh công cụ là một dải kính liền; ở trang thư viện lưới cuộn xuống DƯỚI nó (scroll edge).
+   Lớp mờ đặt ở ::before: đặt thẳng trên header thì popover position:fixed bên trong sẽ bị định vị theo header. */
+.fa-topbar { position: relative; z-index: 20; }
+:root .fa-topbar { background: transparent; border-bottom: 1px solid var(--material-line); }
+.fa-topbar::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--material-bar); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); }
+
+.fa-main > .fa-topbar { position: absolute; top: 0; left: 0; right: 0; }
+.fa-main [data-testid="library-grid-scroller"] { box-sizing: border-box; padding-top: var(--topbar-h, 48px); scroll-padding-top: var(--topbar-h, 48px); }
+.fa-main .fa-fam-grid { box-sizing: border-box; padding-top: var(--topbar-h, 48px); scroll-padding-top: var(--topbar-h, 48px); }
+.fa-main .fa-lib [role="alert"] { margin-top: var(--topbar-h, 48px); }
+.fa-main .fa-lib .fa-pending { top: var(--topbar-h, 48px); }
+
+/* Trong thanh: nút phẳng, không mỗi nút một viền/bóng; từng NHÓM mới nằm trong một viên. */
+:root:root:root .fa-topbar :is(.fa-iconbtn, .fa-fg-btn) { background: transparent; border-color: transparent; box-shadow: none; }
+:root:root:root .fa-topbar :is([data-testid="filter-groups"], .fa-seg, .fa-search[data-open="false"][data-has="false"]) { background: var(--chrome-hover); border: 1px solid var(--material-line); border-radius: 999px; box-shadow: none; }
+:root:root:root .fa-topbar [data-testid="view-open"] { background: var(--chrome-hover); border-color: var(--material-line); }
+:root:root:root .fa-topbar :is(.fa-iconbtn, .fa-fg-btn, .fa-search[data-open="false"][data-has="false"]):hover:not(:disabled):not([aria-disabled="true"]) { background: var(--chrome-active); }
+:root:root:root:root .fa-topbar :is(.fa-iconbtn[aria-pressed="true"], .fa-fg-btn[data-set="true"], .fa-fg-btn[aria-expanded="true"]) { background: var(--accent-soft); color: var(--accent-ink); }
