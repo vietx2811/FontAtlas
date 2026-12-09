@@ -76,7 +76,8 @@ fn db_version(p: &Path) -> Result<u32, StoreError> {
 
 impl Store {
     /// Xuất gói vào `out` (thư mục chưa tồn tại hoặc rỗng). Chỉ đọc DB đang mở; không đụng file nào của người dùng.
-    pub fn export_pack(&self, out: &Path) -> Result<PackManifest, StoreError> {
+    /// `app_version` là phiên bản app (crate này có phiên bản riêng, không dùng được); chỉ để ghi vào manifest.
+    pub fn export_pack(&self, out: &Path, app_version: &str) -> Result<PackManifest, StoreError> {
         if out.exists() && std::fs::read_dir(out)?.next().is_some() {
             return Err(StoreError::Conflict(format!("thư mục gói không rỗng: {}", out.display())));
         }
@@ -106,7 +107,7 @@ impl Store {
         }
         let m = PackManifest {
             format: PACK_FORMAT,
-            app_version: env!("CARGO_PKG_VERSION").into(),
+            app_version: app_version.into(),
             library_schema: db_version(&out.join(LIBRARY_FILE))?,
             user_schema: db_version(&out.join(USER_FILE))?,
             created_at: now_ms(),

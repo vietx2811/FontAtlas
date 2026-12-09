@@ -34,7 +34,8 @@ fn populated() -> (tempfile::TempDir, PathBuf, Store) {
 fn export_then_import_on_a_fresh_data_dir_restores_everything_with_remapped_paths() {
     let (d, fonts, s) = populated();
     let pack = d.path().join("pack");
-    let m = s.export_pack(&pack).unwrap();
+    let m = s.export_pack(&pack, "9.9.9").unwrap();
+    assert_eq!(m.app_version, "9.9.9", "manifest ghi phiên bản app được truyền vào");
     assert_eq!((m.format, m.counts.files, m.counts.embeddings, m.counts.sources), (PACK_FORMAT, 2, 1, 1));
     assert_eq!(m.source_roots, vec![fonts.to_string_lossy().to_string()]);
     assert_eq!(verify_pack(&pack).unwrap(), m);
@@ -68,16 +69,16 @@ fn export_is_a_consistent_read_only_snapshot_and_refuses_a_non_empty_target() {
     let (d, _f, s) = populated();
     let pack = d.path().join("pack");
     let before = count(&s, "SELECT count(*) FROM files");
-    s.export_pack(&pack).unwrap();
+    s.export_pack(&pack, "9.9.9").unwrap();
     assert_eq!(count(&s, "SELECT count(*) FROM files"), before, "xuất không đổi gì");
-    assert!(matches!(s.export_pack(&pack), Err(StoreError::Conflict(_))), "không ghi đè gói có sẵn");
+    assert!(matches!(s.export_pack(&pack, "9.9.9"), Err(StoreError::Conflict(_))), "không ghi đè gói có sẵn");
 }
 
 #[test]
 fn a_corrupted_or_incomplete_pack_is_rejected_before_anything_is_written() {
     let (d, _f, s) = populated();
     let pack = d.path().join("pack");
-    s.export_pack(&pack).unwrap();
+    s.export_pack(&pack, "9.9.9").unwrap();
     drop(s);
     let target = d.path().join("target");
 
@@ -99,7 +100,7 @@ fn a_corrupted_or_incomplete_pack_is_rejected_before_anything_is_written() {
 fn a_newer_pack_is_refused_and_existing_data_is_never_overwritten() {
     let (d, _f, s) = populated();
     let pack = d.path().join("pack");
-    s.export_pack(&pack).unwrap();
+    s.export_pack(&pack, "9.9.9").unwrap();
     let existing = d.path().join("db"); // dữ liệu app đang dùng
     assert!(matches!(import_pack(&pack, &existing, &[]), Err(StoreError::Conflict(_))));
     let user_before = std::fs::read(existing.join("user.db")).unwrap_or_default();
@@ -122,7 +123,7 @@ fn a_newer_pack_is_refused_and_existing_data_is_never_overwritten() {
 fn restore_moves_existing_databases_aside_instead_of_deleting_them() {
     let (d, fonts, s) = populated();
     let pack = d.path().join("pack");
-    s.export_pack(&pack).unwrap();
+    s.export_pack(&pack, "9.9.9").unwrap();
     drop(s);
     // lần mở đầu sau khi cài lại đã tạo DB rỗng
     let fresh = d.path().join("newdb");
@@ -150,7 +151,7 @@ fn pack_carries_family_favorites_and_family_tags() {
     s.set_family_favorite("google", "inter", true).unwrap();
     s.tag_families(tag, "google", &["inter".into()]).unwrap();
     let pack = d.path().join("pack-fam");
-    s.export_pack(&pack).unwrap();
+    s.export_pack(&pack, "9.9.9").unwrap();
     let c = rusqlite::Connection::open(pack.join("user.db")).unwrap();
     let n = |sql: &str| c.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
     assert_eq!(n("SELECT count(*) FROM family_favorites WHERE source='google' AND family_key='inter'"), 1);

@@ -98,6 +98,11 @@ impl UpdateStore {
         *self.restart.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::from(f));
     }
     /// Phiên bản theo cấu hình Tauri của bundle đang chạy.
+    /// Phiên bản app đang chạy (tauri đặt lúc khởi động; mặc định là phiên bản crate app).
+    pub fn current_version(&self) -> String {
+        self.version.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| env!("CARGO_PKG_VERSION").into())
+    }
+
     pub fn set_current_version(&self, v: String) {
         *self.version.write().unwrap_or_else(|e| e.into_inner()) = Some(v);
     }
@@ -112,7 +117,7 @@ impl UpdateStore {
 
     fn snapshot(&self) -> UpdateStatusDto {
         let enabled = self.backend().is_some();
-        let current_version = self.version.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| env!("CARGO_PKG_VERSION").into());
+        let current_version = self.current_version();
         let i = self.lock();
         let c = i.candidate.as_ref();
         UpdateStatusDto {
