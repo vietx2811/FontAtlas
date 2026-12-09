@@ -40,6 +40,7 @@ import { isReady, markLate, markReady, useReadiness, watchFirstScreenFonts } fro
 import { sharedFontLoader } from './features/library-grid/sharedLoader';
 import { t } from './i18n';
 import './components/ui/glassButtons.css';
+import './components/ui/glassSurfaces.css';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
     state = { hasError: false };

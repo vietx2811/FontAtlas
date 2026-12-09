@@ -1,0 +1,23 @@
+/* Liquid Glass 0.9.0: một chất liệu "regular" cho mọi bề mặt NỔI trên nội dung (toast, menu, hộp thoại, popover).
+   Nội dung (thẻ font, danh sách, tấm Cài đặt) không phải kính. Token ở index.css; Reduce Transparency / Increase Contrast đổi thành nền đặc. */
+
+:root :is(.fa-toast, .fa-menu2, .fa-prompt, .fa-modal, .fa-taskpop, .fa-fb-pop, .fa-viewpop, .fa-composer-pop, .fa-aip-pop, .fa-narrow-pop, .fa-cloud-pop, .fa-tray-pop, .fa-zone-pop, .fa-method-pop, .cmp-picker) {
+  background: var(--material); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur);
+  border: 1px solid var(--material-line); box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-drop);
+}
+:root .fa-toast.error { border-color: var(--warn); }
+
+/* Bo đồng tâm: bề mặt lớn bo nhiều, mục bên trong bo 8. */
+:root :is(.fa-menu2, .fa-prompt, .fa-taskpop, .fa-fb-pop, .fa-viewpop, .fa-composer-pop, .fa-aip-pop, .fa-narrow-pop, .fa-cloud-pop, .fa-tray-pop, .fa-zone-pop, .fa-method-pop, .cmp-picker) { border-radius: 13px; }
+:root .fa-toast { border-radius: 16px; }
+:root .fa-modal { border-radius: 20px; }
+:root .fa-menu2 { padding: 5px; }
+:root .fa-mi { border-radius: 8px; }
+
+/* Menu con là con của menu cha: WebKit không mờ xuyên được hai lớp, nên để gần đặc cho chữ dễ đọc. */
+:root .fa-sub.fa-menu2, :root .fa-sub .fa-menu2 { background: var(--float); }
+
+/* Nút trong vùng nội dung bo 8 như macOS; viên tròn chỉ còn ở thanh công cụ và control nổi. */
+:root:root :is(.fa-modal-actions button, .fa-modal-actions button.primary, button.primary, .fa-desk-actions > button, .fa-desk-activate, .fa-desk-openwith, .fa-desk-place, .fa-desk-addrole, .fa-tray-compare, .fa-cstrip-btn, .fa-peek-view, .fa-p-head button.fa-iconbtn) { border-radius: 8px; }
+:root:root :is(.fa-seg-sm, .fa-desk-mode, .fa-pick-src) { border-radius: 9px; }
+:root:root:root :is(.fa-seg-sm, .fa-desk-mode, .fa-pick-src) button { border-radius: 7px; }
