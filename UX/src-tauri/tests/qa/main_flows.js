@@ -885,6 +885,11 @@
       dupBtn().click();
       await wait(() => document.querySelector('.dup [data-testid=dup-group]'), 20000);
       await settle(400); await snap('duplicates-view');
+      try { // thanh kính nổi của Trùng lặp: nội dung bắt đầu dưới thanh, thanh không đè nhóm đầu
+        const dh = document.querySelector('.dup > .dup-h'); const db = document.querySelector('.dup .dup-body'); const g0 = document.querySelector('.dup [data-testid=dup-group]');
+        const hb = dh?.getBoundingClientRect(); const gb = g0?.getBoundingClientRect(); const bs = dh && getComputedStyle(dh);
+        await log('duplicates-glass-bar', !!hb && !!gb && getComputedStyle(dh).position === 'absolute' && gb.top >= hb.bottom - 1 && bs.borderBottomColor === 'rgba(0, 0, 0, 0)', { hdr: hb && [Math.round(hb.top), Math.round(hb.bottom)], group: gb && Math.round(gb.top), border: bs?.borderBottomColor, pad: db && getComputedStyle(db).paddingTop });
+      } catch (e) { await log('khối-lỗi: duplicates-glass-bar', false, String(e && e.stack || e).slice(0, 300)); }
       const dplan = await inv('resolve_preview', { scope: { type: 'all' }, q: dq });
       const cards = [...document.querySelectorAll('[data-testid=dup-group]')];
       const dbtn = [...document.querySelectorAll('.dup button')].map(x => x.textContent.trim());
