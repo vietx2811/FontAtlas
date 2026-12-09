@@ -117,7 +117,7 @@ fn create(state: &AppState, kind: &str) -> Result<BackupItemDto, CmdError> {
     let id = crate::services::dup_resolve::now_ms();
     let out = d.join(id.to_string());
     state.with_store(|s| {
-        s.export_pack(&out)?;
+        s.export_pack(&out, &state.update.current_version())?;
         Ok(())
     })?;
     let _ = std::fs::write(out.join(KIND_FILE), kind);

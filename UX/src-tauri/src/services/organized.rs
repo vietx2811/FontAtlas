@@ -662,7 +662,7 @@ pub fn snapshot_now(state: &AppState) -> Result<String, CmdError> {
     let root = need_root(state)?;
     let dir = root.join(SNAPSHOT_DIR).join(format!("{}", crate::services::dup_resolve::now_ms()));
     state.with_store(|s| {
-        s.export_pack(&dir)?;
+        s.export_pack(&dir, &state.update.current_version())?;
         Ok(())
     })?;
     let all = snapshots(&root);

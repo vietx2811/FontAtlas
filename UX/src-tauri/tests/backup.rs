@@ -52,7 +52,7 @@ fn old_organized_snapshots_are_copied_once_and_the_originals_stay() {
     let root = d.path().join("OrgRoot");
     let snap = root.join("Snapshots/1700000000000");
     st.with_store(|s| {
-        s.export_pack(&snap)?;
+        s.export_pack(&snap, "0.0.0")?;
         Ok(())
     })
     .unwrap();
@@ -85,4 +85,35 @@ fn m7_restoring_the_oldest_auto_backup_never_prunes_the_pack_being_restored() {
     assert!(list.iter().any(|b| b.id == oldest), "gói đang chờ khôi phục còn nguyên");
     assert!(organized::pack_restore_pending(&st).unwrap().path.ends_with(&oldest));
     assert!(std::path::Path::new(&organized::pack_restore_pending(&st).unwrap().path).join(fontatlas_store::MANIFEST_FILE).exists());
+}
+
+/// Manifest ghi phiên bản APP (theo cấu hình Tauri của bundle), không phải phiên bản crate kho.
+#[test]
+fn backup_manifest_records_the_app_version() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let version = |id: &str| {
+        let m = std::fs::read(backup::dir(&st).join(id).join("manifest.json")).unwrap();
+        serde_json::from_slice::<serde_json::Value>(&m).unwrap()["app_version"].as_str().unwrap().to_string()
+    };
+    assert_eq!(version(&backup::now(&st).unwrap().id), env!("CARGO_PKG_VERSION"));
+    st.update.set_current_version("9.9.9".into());
+    std::thread::sleep(Duration::from_millis(5)); // id gói = ms
+    assert_eq!(version(&backup::now(&st).unwrap().id), "9.9.9");
+    std::thread::sleep(Duration::from_millis(5));
+    assert_eq!(version(&backup::before_update(&st).unwrap().id), "9.9.9");
+}
+
+/// Gói tạo trước bản sửa ghi "0.1.0": vẫn đọc và khôi phục được.
+#[test]
+fn packs_written_with_the_old_version_string_still_restore() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    let b = backup::now(&st).unwrap();
+    let path = backup::dir(&st).join(&b.id).join("manifest.json");
+    let mut m: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    m["app_version"] = "0.1.0".into();
+    std::fs::write(&path, serde_json::to_vec(&m).unwrap()).unwrap();
+    assert!(backup::status(&st).unwrap().backups.iter().any(|x| x.id == b.id));
+    assert!(backup::restore(&st, &b.id, &[]).unwrap().restart_required);
 }
