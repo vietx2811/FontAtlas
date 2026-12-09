@@ -2333,7 +2333,8 @@
         const t0 = performance.now(), evs = [];
         const mark = n => evs.push([n, Math.round(performance.now() - t0)]);
         const evNames = ['scroll', 'blur', 'resize', 'pointerdown', 'contextmenu', 'focusout'];
-        const evFn = e => { if (evs.length < 40) mark(e.type + (e.isTrusted ? '' : '*')); };
+        const desc = n => n && n.nodeType === 1 ? (n.tagName.toLowerCase() + (n.dataset?.testid ? '[' + n.dataset.testid + ']' : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ')[0] : '')) : (n === document ? 'document' : String(n && n.nodeName));
+        const evFn = e => { if (evs.length < 40) { mark(e.type + (e.isTrusted ? '' : '*') + (e.type === 'scroll' ? ' ' + desc(e.target) + ' top=' + Math.round(e.target.scrollTop ?? 0) : '')); } };
         evNames.forEach(n => window.addEventListener(n, evFn, true));
         let menuUp = false; const mo = new MutationObserver(() => { const up = !!document.querySelector('[role=menu]'); if (up !== menuUp) { menuUp = up; mark(up ? 'menu+' : 'menu-'); } });
         mo.observe(document.body, { childList: true, subtree: true });
