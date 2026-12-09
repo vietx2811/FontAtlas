@@ -192,3 +192,28 @@ fn long_typed_text_reaches_the_right_edge_at_the_widest_bucket() {
     // bậc 1x vẫn cắt ở 64 ký tự như cũ
     assert!(render_face_w(&faces[0], para, 48, 10).unwrap().text.chars().count() <= MAX_TEXT_CHARS);
 }
+
+#[test]
+fn line_metrics_match_the_drawn_cap_top_and_baseline() {
+    let f = file(&core_fixture("open_sans.ttf"));
+    let faces = f.faces().unwrap();
+    for px in PX_BUCKETS {
+        for w in [10, 30] {
+            let r = render_face_w(&faces[0], "HEH", px, w).unwrap();
+            let m = r.metrics.unwrap();
+            assert_eq!(png_metrics(&r.png), Some(LineMetrics { baseline: (m.baseline * 1e5).round() / 1e5, cap_top: (m.cap_top * 1e5).round() / 1e5 }));
+            assert!(0.0 < m.cap_top && m.cap_top < m.baseline && m.baseline < 1.0, "px {px}: {m:?}");
+            let (cw, ch, a) = alpha(&r);
+            let rows: Vec<u32> = (0..ch).filter(|&y| (0..cw).any(|x| a[(y * cw + x) as usize] > 128)).collect();
+            let (top, bottom) = (*rows.first().unwrap() as f32, *rows.last().unwrap() as f32 + 1.0);
+            let h = ch as f32;
+            assert!((top - m.cap_top * h).abs() <= 1.5, "px {px} w {w}: đỉnh H vẽ ở {top}, số đo {}", m.cap_top * h);
+            assert!((bottom - m.baseline * h).abs() <= 1.5, "px {px} w {w}: chân H vẽ ở {bottom}, số đo {}", m.baseline * h);
+        }
+    }
+    // chữ có dấu chồng làm co k: số đo vẫn bám theo mực thật của H
+    let r = render_face_w(&faces[0], "ỖẪẬ H", 48, 10).unwrap();
+    assert!(r.metrics.unwrap().cap_top > 0.0);
+    // render_specimen không có số đo
+    assert!(render_specimen(&faces[0], "Hamburg", 32).unwrap().metrics.is_none());
+}

@@ -49,6 +49,7 @@ fn scheme(app: &tauri::AppHandle, request: tauri::http::Request<Vec<u8>>, respon
                 cache_control: "no-store",
                 allow_origin: None,
                 vary: "Origin",
+                extra: Vec::new(),
                 body: b"store_unavailable".to_vec(),
             },
         };

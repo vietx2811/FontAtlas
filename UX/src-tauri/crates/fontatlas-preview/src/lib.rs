@@ -20,7 +20,7 @@ pub use http::{CorsPolicy, FONT_SCHEME, PREVIEW_SCHEME, PreviewHttp, handle_font
 pub use service::{FaceLocator, PreviewRequest, PreviewService};
 pub use coverage::{lang_coverage_of, missing_graphemes, missing_set, supported_langs};
 pub use line::{FitBox, GrayLine, LINE_MAX_CHARS, LINE_MAX_HEIGHT, LINE_MAX_PX, LINE_MAX_WIDTH, LINE_MIN_PX, LineOpts, encode_gray_png, render_text};
-pub use render::{MISSING_ALPHA, Rendered, cmap_sample, render_face, render_face_w, render_specimen};
+pub use render::{MISSING_ALPHA, Rendered, cmap_sample, LineMetrics, METRICS_KEY, png_metrics, render_face, render_face_w, render_specimen};
 pub use text::{TextSource, canvas_size, canvas_size_w, check_px, check_w, normalize_text, normalize_text_w, pick_text};
 
 /// Tăng khi đổi cách vẽ: khoá cache và URL (`r=`) đổi theo.

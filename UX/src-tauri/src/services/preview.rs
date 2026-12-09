@@ -91,6 +91,7 @@ fn unavailable() -> PreviewHttp {
         cache_control: "no-store",
         allow_origin: None,
         vary: "Origin",
+        extra: Vec::new(),
         body: b"store_unavailable".to_vec(),
     }
 }
@@ -120,6 +121,9 @@ pub fn to_http(p: PreviewHttp) -> tauri::http::Response<Vec<u8>> {
         .header("Content-Type", p.content_type)
         .header("Cache-Control", p.cache_control)
         .header("Vary", p.vary);
+    for (k, v) in p.extra {
+        b = b.header(k, v);
+    }
     if let Some(o) = p.allow_origin {
         b = b.header("Access-Control-Allow-Origin", o);
     }

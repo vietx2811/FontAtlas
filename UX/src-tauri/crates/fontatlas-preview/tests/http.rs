@@ -148,3 +148,24 @@ fn preview_uri_reads_width_bucket_and_rejects_unknown() {
     assert_eq!(parse_preview_uri(&mk("&w=25")).unwrap_err().code(), "bad_request");
     assert_eq!(parse_preview_uri(&mk("&w=x")).unwrap_err().code(), "bad_request");
 }
+
+#[test]
+fn preview_carries_baseline_and_cap_top_headers_fresh_and_from_cache() {
+    let (_d, s, h) = setup(core_fixture("roboto.ttf"));
+    let uri = format!("fontatlas-preview://localhost/{h}_0_48.png?t=Hamburg&w=20");
+    let get = |u: &str| handle_preview_uri(&s, u, APP, &CorsPolicy::app());
+    let hdr = |r: &PreviewHttp, k: &str| r.extra.iter().find(|(n, _)| *n == k).map(|(_, v)| v.clone());
+    let a = get(&uri);
+    let b = get(&uri); // lần hai trúng cache: số đo vẫn có (nằm trong PNG)
+    assert_eq!(s.render_count(), 1);
+    for r in [&a, &b] {
+        let base: f32 = hdr(r, "X-FA-Baseline").unwrap().parse().unwrap();
+        let cap: f32 = hdr(r, "X-FA-CapTop").unwrap().parse().unwrap();
+        assert!(0.0 < cap && cap < base && base < 1.0, "{cap} {base}");
+        assert_eq!(hdr(r, "Access-Control-Expose-Headers").as_deref(), Some("X-FA-Baseline, X-FA-CapTop"));
+    }
+    assert_eq!(hdr(&a, "X-FA-CapTop"), hdr(&b, "X-FA-CapTop"));
+    // lỗi thì không có header số đo
+    let nf = get(&format!("fontatlas-preview://localhost/{}_0_48.png", "cd".repeat(32)));
+    assert!(nf.extra.is_empty());
+}

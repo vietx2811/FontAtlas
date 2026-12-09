@@ -36,6 +36,8 @@ pub struct PreviewHttp {
     pub cache_control: &'static str,
     pub allow_origin: Option<String>,
     pub vary: &'static str,
+    /// Header thêm (tên, giá trị). Ảnh preview: `X-FA-Baseline`, `X-FA-CapTop` (tỉ lệ 0..1 chiều cao ảnh).
+    pub extra: Vec<(&'static str, String)>,
     pub body: Vec<u8>,
 }
 
@@ -108,6 +110,7 @@ fn ok(content_type: &'static str, body: Vec<u8>, origin: Option<&str>, cors: &Co
         cache_control: "private, max-age=86400",
         allow_origin: cors.allow(origin),
         vary: "Origin",
+        extra: Vec::new(),
         body,
     }
 }
@@ -119,6 +122,7 @@ fn err(e: PreviewError, origin: Option<&str>, cors: &CorsPolicy) -> PreviewHttp 
         cache_control: "no-store",
         allow_origin: cors.allow(origin),
         vary: "Origin",
+        extra: Vec::new(),
         body: e.code().as_bytes().to_vec(),
     }
 }
@@ -130,7 +134,18 @@ pub fn handle_preview_uri<L: FaceLocator>(
     cors: &CorsPolicy,
 ) -> PreviewHttp {
     match parse_preview_uri(uri).and_then(|r| svc.get(&r)) {
-        Ok(png) => ok("image/png", png, origin, cors),
+        Ok(png) => {
+            let m = crate::png_metrics(&png);
+            let mut r = ok("image/png", png, origin, cors);
+            if let Some(m) = m {
+                r.extra = vec![
+                    ("X-FA-Baseline", format!("{:.5}", m.baseline)),
+                    ("X-FA-CapTop", format!("{:.5}", m.cap_top)),
+                    ("Access-Control-Expose-Headers", "X-FA-Baseline, X-FA-CapTop".to_string()),
+                ];
+            }
+            r
+        }
         Err(e) => err(e, origin, cors),
     }
 }

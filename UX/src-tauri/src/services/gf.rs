@@ -1130,6 +1130,7 @@ pub fn serve_preview_font(state: &AppState, uri: &str, origin: Option<&str>) -> 
         cache_control: "private, max-age=86400",
         allow_origin: crate::services::preview::cors().allow(origin),
         vary: "Origin",
+        extra: Vec::new(),
         body: bytes,
     })
 }

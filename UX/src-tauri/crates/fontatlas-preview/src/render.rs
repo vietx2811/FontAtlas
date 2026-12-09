@@ -66,6 +66,62 @@ mod fallback {
 /// Độ đậm (alpha 0–255) của ký tự dự phòng trong mask: FE tô một màu nên chữ thiếu hiện xám ở cả nền sáng lẫn tối.
 pub const MISSING_ALPHA: u8 = 72;
 
+/// Vị trí chữ trong ảnh theo tỉ lệ chiều cao ảnh (0 = mép trên, 1 = mép dưới): đường chân chữ và đỉnh chữ hoa.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LineMetrics {
+    pub baseline: f32,
+    pub cap_top: f32,
+}
+
+/// Từ khoá tEXt mang `LineMetrics` trong PNG (không đổi điểm ảnh): "baseline cap_top", 5 chữ số thập phân.
+pub const METRICS_KEY: &str = "fa-metrics";
+
+/// Đọc `LineMetrics` từ tEXt của PNG do `render_face` tạo; ảnh cũ (cache trước khi có chunk) → None.
+pub fn png_metrics(png: &[u8]) -> Option<LineMetrics> {
+    let mut i = 8; // sau chữ ký PNG
+    while i + 8 <= png.len() {
+        let len = u32::from_be_bytes(png[i..i + 4].try_into().ok()?) as usize;
+        let kind = &png[i + 4..i + 8];
+        if kind == b"IDAT" {
+            return None; // tEXt nằm trước IDAT
+        }
+        let data = png.get(i + 8..i + 8 + len)?;
+        if kind == b"tEXt" {
+            let (key, val) = data.split_at(data.iter().position(|&b| b == 0)?);
+            if key == METRICS_KEY.as_bytes() {
+                let mut it = std::str::from_utf8(&val[1..]).ok()?.split(' ');
+                let (b, c) = (it.next()?.parse().ok()?, it.next()?.parse().ok()?);
+                return Some(LineMetrics { baseline: b, cap_top: c });
+            }
+        }
+        i += 12 + len;
+    }
+    None
+}
+
+/// Đỉnh cao nhất của đường viền glyph (toạ độ font, y lên) — dùng đo chiều cao chữ hoa 'H'.
+struct TopPen(f32);
+impl OutlinePen for TopPen {
+    fn move_to(&mut self, _x: f32, y: f32) { self.0 = self.0.max(y); }
+    fn line_to(&mut self, _x: f32, y: f32) { self.0 = self.0.max(y); }
+    fn quad_to(&mut self, _cx: f32, cy: f32, _x: f32, y: f32) { self.0 = self.0.max(cy).max(y); }
+    fn curve_to(&mut self, _a: f32, ay: f32, _b: f32, by: f32, _x: f32, y: f32) { self.0 = self.0.max(ay).max(by).max(y); }
+    fn close(&mut self) {}
+}
+
+/// Chiều cao chữ hoa ở cỡ `px`: đỉnh glyph 'H'; thiếu 'H' → OS/2 sCapHeight; không có nữa → ascent.
+fn cap_height(font: &FontRef<'_>, px: f32, loc: LocationRef<'_>, ascent: f32, os2_cap: Option<f32>) -> f32 {
+    let size = Size::new(px);
+    let h = font.charmap().map('H').filter(|g| g.to_u32() != 0).and_then(|g| font.outline_glyphs().get(g));
+    if let Some(o) = h {
+        let mut pen = TopPen(f32::MIN);
+        if o.draw(DrawSettings::unhinted(size, loc), &mut pen).is_ok() && pen.0 > 0.0 {
+            return pen.0;
+        }
+    }
+    os2_cap.filter(|&c| c > 0.0).unwrap_or(ascent)
+}
+
 /// Ảnh preview đã mã hoá.
 #[derive(Debug, Clone)]
 pub struct Rendered {
@@ -75,6 +131,8 @@ pub struct Rendered {
     pub source: TextSource,
     pub text: String,
     pub truncated: bool,
+    /// Vị trí chữ (chỉ `render_face`; `render_specimen` = None). Cũng nằm trong tEXt của PNG.
+    pub metrics: Option<LineMetrics>,
 }
 
 #[derive(Clone, Copy)]
@@ -162,11 +220,12 @@ pub fn render_face_w(face: &fontatlas_core::Face<'_>, text: &str, px: u32, wb: u
     if source == TextSource::Nothing {
         return Err(PreviewError::NoOutlines);
     }
-    let (pm, text, truncated) = draw(font, text, px, w, h, true)?;
+    let (pm, text, truncated, lm) = draw(font, text, px, w, h, true)?;
     // GrayscaleAlpha: gray = 0, alpha = độ phủ → FE tô màu bằng mask-image.
     let ga: Vec<u8> = pm.data().chunks_exact(4).flat_map(|p| [0u8, p[3]]).collect();
-    let png = encode(&ga, w, h, png::ColorType::GrayscaleAlpha)?;
-    Ok(Rendered { png, width: w, height: h, source, text, truncated })
+    let meta = format!("{:.5} {:.5}", lm.baseline, lm.cap_top);
+    let png = encode_meta(&ga, w, h, png::ColorType::GrayscaleAlpha, Some((METRICS_KEY, &meta)))?;
+    Ok(Rendered { png, width: w, height: h, source, text, truncated, metrics: Some(lm) })
 }
 
 /// Ảnh mẫu cho người/AI xem trực tiếp: đen trên trắng, đúng chữ được yêu cầu (thiếu ký tự thì lỗi, không thay chữ).
@@ -182,10 +241,10 @@ pub fn render_specimen(face: &fontatlas_core::Face<'_>, text: &str, px: u32) -> 
     if text.trim().is_empty() || text.chars().any(|c| !c.is_whitespace() && cmap.map(c).is_none()) {
         return Err(PreviewError::MissingGlyphs);
     }
-    let (pm, text, truncated) = draw(font, text, px, w, h, false)?;
+    let (pm, text, truncated, _) = draw(font, text, px, w, h, false)?;
     let gray: Vec<u8> = pm.data().chunks_exact(4).map(|p| 255 - p[3]).collect();
     let png = encode(&gray, w, h, png::ColorType::Grayscale)?;
-    Ok(Rendered { png, width: w, height: h, source: TextSource::Requested, text, truncated })
+    Ok(Rendered { png, width: w, height: h, source: TextSource::Requested, text, truncated, metrics: None })
 }
 
 /// Ký tự định dạng (Cf) và bộ chọn biến thể: không có hình.
@@ -195,9 +254,16 @@ pub(crate) fn invisible(c: char) -> bool {
 }
 
 pub(crate) fn encode(data: &[u8], w: u32, h: u32, color: png::ColorType) -> Result<Vec<u8>, PreviewError> {
+    encode_meta(data, w, h, color, None)
+}
+
+fn encode_meta(data: &[u8], w: u32, h: u32, color: png::ColorType, text: Option<(&str, &str)>) -> Result<Vec<u8>, PreviewError> {
     let mut out = Vec::new();
     {
         let mut enc = png::Encoder::new(&mut out, w, h);
+        if let Some((k, v)) = text {
+            enc.add_text_chunk(k.to_string(), v.to_string()).map_err(|e| PreviewError::Encode(e.to_string()))?;
+        }
         enc.set_color(color);
         enc.set_depth(png::BitDepth::Eight);
         enc.set_compression(png::Compression::Fast);
@@ -318,7 +384,7 @@ pub(crate) fn fill(path: Option<&tiny_skia::Path>, w: u32, h: u32, transform: ti
     Ok(pm)
 }
 
-fn draw(font: &FontRef<'_>, text: String, px: u32, w: u32, h: u32, gray: bool) -> Result<(tiny_skia::Pixmap, String, bool), PreviewError> {
+fn draw(font: &FontRef<'_>, text: String, px: u32, w: u32, h: u32, gray: bool) -> Result<(tiny_skia::Pixmap, String, bool, LineMetrics), PreviewError> {
     let hpad = px as f32 / 8.0;
     let vpad = (h as f32 / 28.0).max(2.0);
     let loc = LocationRef::default();
@@ -329,6 +395,8 @@ fn draw(font: &FontRef<'_>, text: String, px: u32, w: u32, h: u32, gray: bool) -
 
     let m = font.metrics(Size::new(px as f32), loc);
     let (k, base) = fit(m.ascent, m.descent, l.rec.top, l.rec.bottom, h, vpad);
+    let cap = cap_height(font, px as f32, loc, m.ascent, m.cap_height);
+    let lm = LineMetrics { baseline: (base / h as f32).clamp(0.0, 1.0), cap_top: ((base - cap * k) / h as f32).clamp(0.0, 1.0) };
     let keep = require_fit(truncate_at(&l.right_edges, k, w, hpad))?;
     let truncated = keep < l.right_edges.len();
 
@@ -341,5 +409,5 @@ fn draw(font: &FontRef<'_>, text: String, px: u32, w: u32, h: u32, gray: bool) -
         paint.anti_alias = true;
         pm.fill_path(&path, &paint, tiny_skia::FillRule::Winding, tiny_skia::Transform::identity(), None);
     }
-    Ok((pm, text, truncated))
+    Ok((pm, text, truncated, lm))
 }
