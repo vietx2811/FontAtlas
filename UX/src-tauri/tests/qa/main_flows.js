@@ -2417,7 +2417,10 @@
             document.querySelector('aside.fa-panel .fa-panel-close')?.click();
             const closed = !!(await wait(() => !document.querySelector('aside.fa-panel .fa-panel-close'), 4000));
             await settle(400);
-            const el = cellsR()[0];
+            // Ô CHƯA TỪNG chọn (chi tiết font chưa nạp) = lần mở panel đầu của font đó; ô 0/giữa/dưới đã dùng ở các bước trên. Không cuộn trước.
+            const csF = cellsR(); const mid = Math.floor(csF.length / 2);
+            const idx = [1, 2, 3, 4, 5, 6].map(i => i + k * 0).filter(i => i < csF.length && i !== mid)[k];
+            const el = csF[idx ?? Math.min(k + 1, csF.length - 1)];
             const t0 = performance.now(), evs = []; const mark = n => evs.push([n, Math.round(performance.now() - t0)]);
             const desc = n => n && n.nodeType === 1 ? (n.tagName.toLowerCase() + (n.dataset?.testid ? '[' + n.dataset.testid + ']' : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ')[0] : '')) : String(n && n.nodeName);
             const evFn = e => { if (evs.length < 30) mark(e.type + (e.type === 'scroll' ? ' ' + desc(e.target) : '')); };
