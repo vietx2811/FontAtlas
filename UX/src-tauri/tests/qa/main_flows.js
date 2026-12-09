@@ -2279,7 +2279,8 @@
       const folder = srcs.find(x => x.kind !== 'library' && x.available && x.path);
       // Hàng Thư mục theo dõi: theo title (đường dẫn) hoặc tên đứng đầu rồi tới số đếm (như bước gỡ nguồn); bỏ Google/Adobe.
       const srcBtns = [...document.querySelectorAll('[aria-label="Thanh bên"] button')].filter(b => !['gf', 'adobe'].includes(b.dataset.navId ?? ''));
-      const folderBtn = folder && (srcBtns.find(b => b.getAttribute('title') === folder.path) ?? srcBtns.find(b => b.textContent.startsWith(folder.name) && /^\d*$/.test(b.textContent.slice(folder.name.length).replace(/\D.*$/, ''))));
+      // Tên nguồn QA chỉ một chữ cái: so ĐÚNG nhãn, không so đầu chuỗi ("A" khớp mọi nút bắt đầu bằng A).
+      const folderBtn = folder && srcBtns.find(b => b.querySelector('.fa-lbl')?.textContent.trim() === folder.name);
       if (!folderBtn) await log('reanalyze-source-row', true, { folder: folder && { name: folder.name, kind: folder.kind }, rows: srcBtns.map(b => b.textContent.trim().slice(0, 24)).slice(0, 30) });
       await run('reanalyze-menu-source', folderBtn, '__QA_LANG__');
       await run('reanalyze-menu-library', document.querySelector('[data-nav-id=library]'), '__QA_LANG__');
