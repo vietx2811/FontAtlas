@@ -2250,8 +2250,10 @@
         press('Escape'); await wait(() => !document.querySelector('[data-testid=task-popover]'), 3000);
         const after = await measured(baseQ);
         const same = !!before && !!after && before.values === after.values;
+        // Số đo đổi sau khi phân tích lại cùng file là điều đáng ngờ: ghi đúng đặc trưng nào đổi.
+        const diff = same || !before || !after ? undefined : (() => { const a = JSON.parse(before.values), b = JSON.parse(after.values); return b.filter((x, i) => JSON.stringify(x) !== JSON.stringify(a[i])).map(x => ({ before: a.find(y => y[0] === x[0]), after: x })).slice(0, 3); })();
         await log(step, clean && enabled && !!toast && !!task && !!after && after.traits > 0 && after.pending === 0 && same,
-          { items: item ? undefined : items, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same });
+          { items: item ? undefined : items, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same, diff });
       };
       press('Escape');
       document.querySelector('[data-nav-id=all]')?.click();
@@ -2264,7 +2266,10 @@
       press('g', { code: 'KeyG', altKey: true }); await wait(() => !fams().length, 10000); await settle(300);
       const srcs = await inv('list_sources', {});
       const folder = srcs.find(x => x.kind !== 'library' && x.available && x.path);
-      const folderBtn = folder && [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => b.getAttribute('title') === folder.path);
+      // Hàng Thư mục theo dõi: theo title (đường dẫn) hoặc tên đứng đầu rồi tới số đếm (như bước gỡ nguồn); bỏ Google/Adobe.
+      const srcBtns = [...document.querySelectorAll('[aria-label="Thanh bên"] button')].filter(b => !['gf', 'adobe'].includes(b.dataset.navId ?? ''));
+      const folderBtn = folder && (srcBtns.find(b => b.getAttribute('title') === folder.path) ?? srcBtns.find(b => b.textContent.startsWith(folder.name) && /^\d*$/.test(b.textContent.slice(folder.name.length).replace(/\D.*$/, ''))));
+      if (!folderBtn) await log('reanalyze-source-row', true, { folder: folder && { name: folder.name, kind: folder.kind }, rows: srcBtns.map(b => b.textContent.trim().slice(0, 24)).slice(0, 30) });
       await run('reanalyze-menu-source', folderBtn, '__QA_LANG__');
       await run('reanalyze-menu-library', document.querySelector('[data-nav-id=library]'), '__QA_LANG__');
       // Cùng lối vào Library ở ngôn ngữ còn lại, rồi trả về ngôn ngữ của lượt QA.
