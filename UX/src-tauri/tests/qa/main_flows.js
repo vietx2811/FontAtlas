@@ -24,7 +24,7 @@
   const frames = () => new Promise(res => { let n = 0, on = true; const f = () => { n++; if (on) rawRaf(f); }; rawRaf(f); setTimeout(() => { on = false; res({ rafIn300ms: n, visibility: document.visibilityState, rafFallbacks }); }, 300); });
   const fontsReady = () => wait(() => document.fonts.status === 'loaded', 8000); // font đã nạp xong trước khi chụp (điều kiện thật)
   // Khi thả không nhận (over != 'ok'): ghi phần tử thật sự nằm dưới con trỏ để biết đích bị che hay khuất.
-  const dropHit = (x, y, target) => { const h = document.elementFromPoint(x, y), r = target.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y), view: [window.innerWidth, window.innerHeight], rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], inTarget: !!h && target.contains(h), hit: h ? `${h.tagName.toLowerCase()}.${String(h.className?.baseVal ?? h.className).trim().split(/\s+/).slice(0, 3).join('.')}` : null, drop: Object.keys(h?.closest('[data-drop-col],[data-drop-case],[data-testid]')?.dataset ?? {}).slice(0, 3) }; };
+  const dropHit = (x, y, target) => { const h = document.elementFromPoint(x, y), r = target.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y), view: [window.innerWidth, window.innerHeight], rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], inTarget: !!h && target.contains(h), hit: h ? `${h.tagName.toLowerCase()}.${String(h.className?.baseVal ?? h.className).trim().split(/\s+/).slice(0, 3).join('.')}` : null, drop: Object.keys(h?.closest('[data-drop-col],[data-drop-case],[data-testid]')?.dataset ?? {}).slice(0, 3), stack: document.elementsFromPoint(x, y).slice(0, 5).map(n => `${n.tagName.toLowerCase()}.${String(n.className?.baseVal ?? n.className).trim().split(/\s+/).slice(0, 2).join('.')}:${getComputedStyle(n).pointerEvents}`), pointer: [Math.round(x), Math.round(y)], lastRealPtr: lastReal, nowMs: Math.round(performance.now()) }; };
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
   // MÔI TRƯỜNG: bước cần focus ghi trạng thái cửa sổ trước khi chạy. Chỉ khi cửa sổ app thử mất focus / bị che / đổi cỡ thì bước hỏng được
   // thử lại MỘT lần sau khi kích hoạt lại cửa sổ (báo cáo đếm riêng). Điều kiện kiểm không đổi; thử lại vẫn hỏng là FAIL.
@@ -32,7 +32,7 @@
   const winState = async () => { let key = null; try { key = await inv('plugin:window|is_focused', { label: 'main' }); } catch (e) {} const f = await frames(); return { key, vis: f.visibility, frames: f.rafIn300ms, w: window.innerWidth, h: window.innerHeight, blurs, resizes, at: Math.round(Date.now() / 1000) }; };
   const envReasons = (a, b = a) => { const r = []; if (a.key === false || b.key === false || b.blurs > a.blurs) r.push('mất focus'); if (a.vis !== 'visible' || b.vis !== 'visible' || !a.frames || !b.frames) r.push('cửa sổ bị che (không vẽ khung hình)'); if (b.resizes > a.resizes || a.w !== b.w || a.h !== b.h) r.push('cửa sổ đổi kích thước'); return r; };
   // Chuột/trackpad THẬT chạm cửa sổ thử trong lúc kéo giả lập sẽ dời đích đang rê (app nghe mọi pointermove): đếm để báo cáo, không đổi điều kiện kiểm.
-  let realMoves = 0; window.addEventListener('pointermove', e => { if (e.isTrusted) realMoves++; }, true);
+  let realMoves = 0, lastReal = null; window.addEventListener('pointermove', e => { if (e.isTrusted) { realMoves++; lastReal = [Math.round(e.clientX), Math.round(e.clientY), Math.round(performance.now())]; } }, true);
   const activate = async () => { await inv('plugin:event|emit', { event: 'qa-activate', payload: null }); await sleep(800); };
   // Trước thao tác không lặp lại được (kéo-thả): ghi trạng thái, đang mất focus/bị che thì kích hoạt trước.
   const ensureActive = async step => { const win = await winState(), reasons = envReasons(win); await log('env-focus', true, { step, win, at: win.at }); if (reasons.length) { await activate(); await log('env-activate', true, { step, reasons, at: win.at }); } };
@@ -2054,7 +2054,7 @@
       if (srcH) { try { await inv('remove_source', { sourceId: srcH.id }); } catch (e) { await log('keep-both-teardown-source', false, String(e && e.message || e)); } }
       await log('keep-both-clean', left === 0, { left });
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    } catch (e) { await log('khối-lỗi: Giữ cả hai G7b', false, String(e && e.stack || e).slice(0, 400)); }
+    } catch (e) { await log('khối-lỗi: Giữ cả hai G7b', false, (e && e.stack) ? String(e.stack).slice(0, 400) : (() => { try { return JSON.stringify(e).slice(0, 400); } catch { return String(e); } })()); }
 
     // LÝ DO BẬT (L5): Desk "Bật tất cả font" → màn "Đang bật" có huy hiệu «Case …» trên thẻ → Desk "Tắt cả Case" → hết lý do Case.
     try {
@@ -2329,11 +2329,27 @@
         if (!target) { await log(step, false, { target: false }); return; }
         // Cuộn xong HẲN rồi mới bấm: menu tự đóng khi nhận sự kiện scroll đến muộn.
         target.scrollIntoView({ block: 'nearest' }); await settle(500);
+        // Ghi thứ tự sự kiện quanh lúc mở menu (mốc ms từ lúc chuột phải): menu hiện/biến mất, và các sự kiện làm menu tự đóng.
+        const t0 = performance.now(), evs = [];
+        const mark = n => evs.push([n, Math.round(performance.now() - t0)]);
+        const evNames = ['scroll', 'blur', 'resize', 'pointerdown', 'contextmenu', 'focusout'];
+        const desc = n => n && n.nodeType === 1 ? (n.tagName.toLowerCase() + (n.dataset?.testid ? '[' + n.dataset.testid + ']' : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ')[0] : '')) : (n === document ? 'document' : String(n && n.nodeName));
+        const evFn = e => { if (evs.length < 40) { mark(e.type + (e.isTrusted ? '' : '*') + (e.type === 'scroll' ? ' ' + desc(e.target) + ' top=' + Math.round(e.target.scrollTop ?? 0) : '')); } };
+        evNames.forEach(n => window.addEventListener(n, evFn, true));
+        let menuUp = false; const mo = new MutationObserver(() => { const up = !!document.querySelector('[role=menu]'); if (up !== menuUp) { menuUp = up; mark(up ? 'menu+' : 'menu-'); } });
+        mo.observe(document.body, { childList: true, subtree: true });
         const taken = rightClick(target); // true = app đã nhận contextmenu (preventDefault)
-        const item = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim().startsWith(word)), 5000);
-        const enabled = !!item && item.getAttribute('aria-disabled') !== 'true' && !item.disabled;
+        const findItem = () => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim().startsWith(word));
+        const item = await wait(findItem, 5000);
+        const itemMs = item ? Math.round(performance.now() - t0) : null;
+        // Mốc người dùng thật cũng thấy: từ chuột phải tới khi mục có mặt VÀ dùng được (không aria-disabled).
+        const okItem = await wait(() => { const i = findItem(); return i && i.getAttribute('aria-disabled') !== 'true' && !i.disabled ? i : null; }, 5000);
+        const enabledMs = okItem ? Math.round(performance.now() - t0) : null;
+        mo.disconnect(); evNames.forEach(n => window.removeEventListener(n, evFn, true));
+        await log('env-timing', true, { step: step + '-menu', itemMs, enabledMs, evs: evs.slice(0, 12), at: Math.round(Date.now() / 1000) });
+        const enabled = !!okItem; // đã chờ mục hết aria-disabled (như người dùng chờ menu); không đạt nếu hết hạn vẫn xám
         const items = [...document.querySelectorAll('[role=menuitem]')].map(i => i.textContent.trim()).slice(0, 14);
-        item?.click();
+        (okItem ?? item)?.click();
         const toast = await wait(() => toastText(done), 60000);
         // Việc nền: khay còn giữ việc đã xong; mở ra đọc đúng dòng phân tích lại.
         const btn = await wait(() => document.querySelector('[data-testid=task-button]'), 8000);
@@ -2352,7 +2368,7 @@
           diff = { faces, jobsBefore, jobsAfter, pendingBefore: before.pending, laterSameAsBefore: later.values === before.values, laterPending: later.pending, facesLater: faceDiff(facesBefore, await perFace()) };
         }
         await log(step, clean && enabled && !!toast && !!task && !!after && after.traits > 0 && after.pending === 0 && same,
-          { items: item ? undefined : items, menu: item ? undefined : { taken, connected: target.isConnected, label: target.getAttribute('aria-label'), inert: !!target.closest('[inert]'), open: !!document.querySelector('[role=menu]') }, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same, diff });
+          { items: item ? undefined : items, evs: item ? undefined : evs, menu: item ? undefined : { taken, connected: target.isConnected, label: target.getAttribute('aria-label'), inert: !!target.closest('[inert]'), open: !!document.querySelector('[role=menu]') }, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same, diff });
       };
       press('Escape');
       document.querySelector('[data-nav-id=all]')?.click();
@@ -2360,6 +2376,73 @@
       if (fams().length) { press('g', { code: 'KeyG', altKey: true }); await wait(() => !fams().length && cellsR().length > 0, 10000); }
       await settle(600);
       await run('reanalyze-menu-font', cellsR()[0], '__QA_LANG__');
+      // Như người dùng: chuột phải vào ô ở mép trên, ở giữa, ở mép dưới khung lưới (KHÔNG cuộn trước); menu phải ở lại ≥ 1 s.
+      // Ghi dòng thời gian + phần tử phát scroll. Không đổi điều kiện đạt của các bước khác.
+      try {
+        const scroller = el => { for (let n = el?.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight + 4) return n; } return null; };
+        const first = cellsR()[0]; const sc = scroller(first);
+        const stay = async (step, pick) => {
+          press('Escape'); await settle(300);
+          const cs = cellsR(); const el = pick(cs, sc);
+          if (!el) { await log(step, false, { target: false, cells: cs.length, scroller: !!sc }); return; }
+          const rect = el.getBoundingClientRect(), box = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+          const t0 = performance.now(), evs = []; const mark = n => evs.push([n, Math.round(performance.now() - t0)]);
+          const desc = n => n && n.nodeType === 1 ? (n.tagName.toLowerCase() + (n.dataset?.testid ? '[' + n.dataset.testid + ']' : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ')[0] : '')) : String(n && n.nodeName);
+          const evNames = ['scroll', 'blur', 'resize', 'pointerdown', 'focusout'];
+          const evFn = e => { if (evs.length < 40) mark(e.type + (e.type === 'scroll' ? ' ' + desc(e.target) + ' top=' + Math.round(e.target.scrollTop ?? 0) : '')); };
+          evNames.forEach(n => window.addEventListener(n, evFn, true));
+          let up = false; const mo = new MutationObserver(() => { const u = !!document.querySelector('[role=menu]'); if (u !== up) { up = u; mark(u ? 'menu+' : 'menu-'); } });
+          mo.observe(document.body, { childList: true, subtree: true });
+          const topBefore = sc?.scrollTop ?? null;
+          const taken = rightClick(el);
+          await wait(() => document.querySelector('[role=menu]'), 3000);
+          await sleep(1000);
+          const stillOpen = !!document.querySelector('[role=menu]');
+          mo.disconnect(); evNames.forEach(n => window.removeEventListener(n, evFn, true));
+          await log(step, stillOpen, { taken, stillOpen, pos: { cellTop: Math.round(rect.top - box.top), cellBottom: Math.round(box.bottom - rect.bottom), h: Math.round(rect.height) }, scrollTop: [topBefore, sc?.scrollTop ?? null], evs: evs.slice(0, 16) });
+          press('Escape'); await settle(300);
+        };
+        if (sc) sc.scrollTop = 0; await settle(400);
+        await stay('menu-stays-top', cs => cs[0]);
+        await stay('menu-stays-middle', cs => cs[Math.floor(cs.length / 2)]);
+        await stay('menu-stays-bottom', (cs, sc2) => { const b = sc2 ? sc2.getBoundingClientRect().bottom : innerHeight; return [...cs].reverse().find(c => c.getBoundingClientRect().top < b - 2) ?? cs[cs.length - 1]; });
+        // Tái hiện tất định lỗi "menu nháy rồi tắt": ĐÓNG panel chi tiết, chuột phải vào ô (panel mở lại do chọn ô), menu phải ở lại ≥ 1 s
+        // và mục «Phân tích lại» bấm được (ra thông báo xong). Lặp 3 lần; một lần menu tự đóng là đỏ.
+        {
+          const doneRe = '__QA_LANG__' === 'en' ? /Re-analyzed \d[\d.,]* files?/ : /Đã phân tích lại \d[\d.,]* file/;
+          const wordF = '__QA_LANG__' === 'en' ? 'Re-analyze' : 'Phân tích lại';
+          const cycles = [];
+          for (let k = 0; k < 3; k++) {
+            press('Escape'); await settle(200);
+            document.querySelector('aside.fa-panel .fa-panel-close')?.click();
+            const closed = !!(await wait(() => !document.querySelector('aside.fa-panel .fa-panel-close'), 4000));
+            await settle(400);
+            // Ô CHƯA TỪNG chọn (chi tiết font chưa nạp) = lần mở panel đầu của font đó; ô 0/giữa/dưới đã dùng ở các bước trên. Không cuộn trước.
+            const csF = cellsR(); const mid = Math.floor(csF.length / 2);
+            const idx = [1, 2, 3, 4, 5, 6].map(i => i + k * 0).filter(i => i < csF.length && i !== mid)[k];
+            const el = csF[idx ?? Math.min(k + 1, csF.length - 1)];
+            const t0 = performance.now(), evs = []; const mark = n => evs.push([n, Math.round(performance.now() - t0)]);
+            const desc = n => n && n.nodeType === 1 ? (n.tagName.toLowerCase() + (n.dataset?.testid ? '[' + n.dataset.testid + ']' : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ')[0] : '')) : String(n && n.nodeName);
+            const evFn = e => { if (evs.length < 30) mark(e.type + (e.type === 'scroll' ? ' ' + desc(e.target) : '')); };
+            ['scroll', 'blur', 'resize'].forEach(n => window.addEventListener(n, evFn, true));
+            let up = false; const mo = new MutationObserver(() => { const u = !!document.querySelector('[role=menu]'); if (u !== up) { up = u; mark(u ? 'menu+' : 'menu-'); } });
+            mo.observe(document.body, { childList: true, subtree: true });
+            if (el) rightClick(el);
+            await wait(() => document.querySelector('[role=menu]'), 3000);
+            await sleep(1000);
+            const open = !!document.querySelector('[role=menu]');
+            const item = open ? [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim().startsWith(wordF)) : null;
+            const usable = !!item && item.getAttribute('aria-disabled') !== 'true';
+            mo.disconnect(); ['scroll', 'blur', 'resize'].forEach(n => window.removeEventListener(n, evFn, true));
+            let toast = null;
+            if (k === 2 && usable) { clear(); item.click(); toast = await wait(() => toastText(doneRe), 60000); }
+            else press('Escape');
+            cycles.push({ closed, open, usable, toast: toast ? 'ok' : (k === 2 ? null : undefined), evs: evs.slice(0, 12) });
+            await settle(300);
+          }
+          await log('menu-fresh-panel', cycles.every(c => c.closed && c.open && c.usable) && !!cycles[2].toast, { cycles });
+        }
+      } catch (e) { await log('menu-stays', false, String(e && e.stack || e).slice(0, 300)); }
       press('g', { code: 'KeyG', altKey: true }); await wait(() => fams().length > 0, 10000); await settle(600);
       await run('reanalyze-menu-family', fams()[0], '__QA_LANG__');
       press('g', { code: 'KeyG', altKey: true }); await wait(() => !fams().length, 10000); await settle(300);
