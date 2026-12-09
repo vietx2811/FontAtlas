@@ -48,6 +48,7 @@ pub mod library_home;
 pub mod library_move;
 pub mod library_ops;
 pub mod model;
+pub mod notify;
 pub mod onboarding;
 pub mod online;
 pub mod organized;

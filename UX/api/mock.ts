@@ -465,6 +465,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       return all.slice(0, Math.min(3, Math.max(1, o.maxCombos ?? 3))).map(([h, b], i) => ({ heading: h, body: b, assessment: comboAssessment(h, b, i), rank: i + 1 }));
     },
     async savePng(png, name) { return downloadBlob(png, name); },
+    async systemNotify() { return false; },
     async duplicateGroups(q = {}) {
       const keep = new Set((await this.queryFaces({ ...q, offset: 0, limit: 1000 })).items.map(keyOf));
       return (await resolveMock.liveGroups()).filter(g => g.faces.some(f => keep.has(keyOf(f.row))));

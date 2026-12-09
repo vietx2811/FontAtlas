@@ -155,6 +155,8 @@ pub fn run() {
         .plugin(log_plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // chỉ lệnh Rust `system_notify` dùng plugin này; webview không được cấp quyền nào của nó (capabilities không đổi)
+        .plugin(tauri_plugin_notification::init())
         // chỉ lệnh Rust của app dùng plugin này; webview không được cấp quyền nào của nó
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {

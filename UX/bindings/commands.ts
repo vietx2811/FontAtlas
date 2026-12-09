@@ -274,6 +274,7 @@ export interface TauriCommandMap {
   clear_recent_views: { args: Record<string, never>; result: number };
   open_third_party_notices: { args: Record<string, never>; result: null };
   save_png: { args: { suggestedName: string; pngBase64: string }; result: string | null };
+  system_notify: { args: { title: string; body: string }; result: boolean };
   duplicate_groups: { args: { q: FaceQueryDto }; result: DuplicateGroupDto[] };
   duplicate_summary: { args: { q: FaceQueryDto }; result: DuplicateSummaryDto };
   resolve_preview: { args: { scope: ResolveScopeDto; q: FaceQueryDto }; result: ResolvePlanDto };

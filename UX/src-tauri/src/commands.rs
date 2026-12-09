@@ -167,6 +167,7 @@ macro_rules! command_list {
             async clear_recent_views() -> Result<u32, CmdError>;
             async open_third_party_notices() -> Result<(), CmdError>;
             async save_png(suggested_name: String, png_base64: String) -> Result<Option<String>, CmdError>;
+            async system_notify(title: String, body: String) -> Result<bool, CmdError>;
             async duplicate_groups(q: FaceQueryDto) -> Result<Vec<DuplicateGroupDto>, CmdError>;
             async duplicate_summary(q: FaceQueryDto) -> Result<DuplicateSummaryDto, CmdError>;
             async resolve_preview(scope: ResolveScopeDto, q: FaceQueryDto) -> Result<ResolvePlanDto, CmdError>;
@@ -414,6 +415,16 @@ pub async fn save_png<R: tauri::Runtime>(app: tauri::AppHandle<R>, suggested_nam
     })
     .await
     .map_err(|e| CmdError::internal(format!("tác vụ nền lỗi: {e}")))?
+}
+
+/// Thông báo macOS cho mục mới của trung tâm thông báo. Chỉ hiện khi cửa sổ chính không ở trước; JS không cần quyền của plugin này.
+#[tauri::command]
+pub async fn system_notify<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: String, body: String) -> Result<bool, CmdError> {
+    use tauri::Manager;
+    use tauri_plugin_notification::NotificationExt;
+    let focused = app.get_webview_window("main").and_then(|w| w.is_focused().ok());
+    let qa = std::env::var_os("FONTATLAS_QA_SCRIPT").is_some();
+    crate::services::notify::notify_with(&title, &body, focused, qa, &|t, b| app.notification().builder().title(t).body(b).show().map_err(|e| e.to_string()))
 }
 
 /// Mở `THIRD-PARTY-NOTICES.txt` (đóng gói trong Resources của app) bằng ứng dụng mặc định; bản dev thì dùng file trong cây nguồn.

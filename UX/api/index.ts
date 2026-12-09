@@ -225,6 +225,8 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   compareFaces(faces: FaceKeyDto[]): Promise<CompareDto>;
   /** Lưu ảnh PNG: backend mở hộp thoại Lưu (lọc .png) và ghi file; trả đường dẫn đã lưu, `null` nếu người dùng huỷ. Mock/trình duyệt: tải xuống. */
   savePng(png: Blob, suggestedName: string): Promise<string | null>;
+  /** Thông báo hệ điều hành (chỉ hiện khi app không ở trước). Trả true nếu đã hiện. */
+  systemNotify(title: string, body: string): Promise<boolean>;
   /** "Pair these": 2–4 font → 1–3 Combo (thử mọi cách gán vai heading/body), xếp hạng, không có điểm số. */
   pairThese(faces: FaceKeyDto[], opts?: PairTheseOpts): Promise<PairComboDto[]>;
   /** Số nhóm trùng theo loại (cùng tệp / phiên bản / định dạng); tôn trọng bộ lọc `q`. */

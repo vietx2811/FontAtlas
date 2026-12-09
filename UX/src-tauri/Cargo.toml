@@ -38,6 +38,8 @@ base64 = "0.22"
 tauri-plugin-dialog = "2"
 tauri-plugin-log = "2"
 tauri-plugin-opener = "2"
+# Thông báo macOS khi app không ở trước. 2.3.3 vì bản mới hơn (2.4+) đòi tauri ≥ 2.10 và kéo cả stack tauri lên; chỉ lệnh Rust của app dùng, webview không được cấp quyền.
+tauri-plugin-notification = "=2.3.3"
 # Tự cập nhật (khoá đúng bản hợp với tauri 2.9.5); tar/flate2 để kiểm gói trước khi cài.
 tauri-plugin-updater = "=2.9.0"
 tar = "0.4"

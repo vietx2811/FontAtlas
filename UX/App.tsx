@@ -29,7 +29,7 @@ import { AppPickerHost } from './components/desk/AppPicker';
 import { AdoptHost } from './components/library/AdoptHost';
 import { DeriveCopyDialog } from './components/activation/DeriveCopyDialog';
 import { startScanSync } from './store/scan';
-import { watchErrorNotices } from './store/inbox';
+import { useInboxStore, watchErrorNotices, watchInboxForSystem } from './store/inbox';
 import { useNoticeStore } from './store/notices';
 import { startTaskHub } from './store/taskHub';
 import { startUpdateSync } from './store/update';
@@ -105,6 +105,8 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
 
     // Toast lỗi cũng nằm lại trong trung tâm thông báo.
     useEffect(() => watchErrorNotices(useNoticeStore), []);
+    // Mục mới cũng báo cho hệ điều hành; Rust chỉ hiện khi app không ở trước.
+    useEffect(() => watchInboxForSystem(useInboxStore, api), [api]);
 
     useEffect(() => {
         let stop: (() => void) | undefined; let dead = false;

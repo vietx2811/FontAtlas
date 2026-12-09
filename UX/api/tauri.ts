@@ -232,6 +232,7 @@ export function createTauriApi(): Api {
       let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       return call('save_png', { suggestedName, pngBase64: btoa(bin) });
     },
+    systemNotify: (title, body) => call('system_notify', { title, body }),
     revealLocation: path => none(call('reveal_location', { path })),
     missingChars: (face, chars) => call('missing_chars', { face, chars }),
     duplicateSummary: (q = {}) => call('duplicate_summary', { q: toFaceQueryDto(q) }),

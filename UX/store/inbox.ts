@@ -2,6 +2,7 @@
 // Lưu cục bộ tối đa INBOX_MAX mục; nút hành động là hàm nên chỉ sống trong phiên.
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import type { IconName } from '../components/sidebar/icons';
+import type { Api } from '../api';
 import type { NoticeStore } from './notices';
 
 export const INBOX_MAX = 50;
@@ -65,4 +66,15 @@ export function watchErrorNotices(notices: NoticeStore, inbox: InboxStore = useI
   };
   take();
   return notices.subscribe(take);
+}
+
+/** Mục mới vào trung tâm thì báo cho hệ điều hành; Rust quyết định có hiện không (chỉ khi app không ở trước). */
+export function watchInboxForSystem(inbox: InboxStore, api: Pick<Api, 'systemNotify'>): () => void {
+  let seen = inbox.getState().items.reduce((m, x) => Math.max(m, x.id), 0);
+  return inbox.subscribe(s => {
+    const fresh = s.items.filter(x => x.id > seen).sort((a, b) => a.id - b.id);
+    if (!fresh.length) return;
+    seen = fresh[fresh.length - 1].id;
+    for (const x of fresh) void api.systemNotify(x.title, x.sub ?? '').catch(() => undefined);
+  });
 }
