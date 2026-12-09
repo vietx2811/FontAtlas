@@ -2054,7 +2054,7 @@
       if (srcH) { try { await inv('remove_source', { sourceId: srcH.id }); } catch (e) { await log('keep-both-teardown-source', false, String(e && e.message || e)); } }
       await log('keep-both-clean', left === 0, { left });
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    } catch (e) { await log('khối-lỗi: Giữ cả hai G7b', false, String(e && e.stack || e).slice(0, 400)); }
+    } catch (e) { await log('khối-lỗi: Giữ cả hai G7b', false, (e && e.stack) ? String(e.stack).slice(0, 400) : (() => { try { return JSON.stringify(e).slice(0, 400); } catch { return String(e); } })()); }
 
     // LÝ DO BẬT (L5): Desk "Bật tất cả font" → màn "Đang bật" có huy hiệu «Case …» trên thẻ → Desk "Tắt cả Case" → hết lý do Case.
     try {
