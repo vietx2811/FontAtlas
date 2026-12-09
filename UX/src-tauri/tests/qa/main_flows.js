@@ -2216,7 +2216,9 @@
       await wait(() => items().every(e => e.dataset.expanded === 'true'), 5000); await settle(600); settleAnims();
       const open = boxes();
       await snap('toast-expanded');
-      await log('toast-expand-on-hover', open[1].top >= open[0].bottom && open[2].top >= open[1].bottom && open.every(r => Math.abs(r.width - open[0].width) < 2), open.map(r => [Math.round(r.top), Math.round(r.width), Math.round(r.height)]));
+      // Toast neo ở đáy nên xoè ngược lên; chỉ cần các thẻ không đè nhau, không phụ thuộc chiều.
+      const byTop = [...open].sort((x, y) => x.top - y.top);
+      await log('toast-expand-on-hover', byTop[1].top >= byTop[0].bottom && byTop[2].top >= byTop[1].bottom && open.every(r => Math.abs(r.width - open[0].width) < 2), open.map(r => [Math.round(r.top), Math.round(r.width), Math.round(r.height)]));
       const job = items().find(e => e.textContent.includes('1/3'));
       ns().push({ kind: 'info', key: 'qa-job', ttlMs: 120000, text: 'QA đang tải 2/3' });
       await wait(() => job.textContent.includes('2/3'), 5000);
