@@ -75,6 +75,35 @@ describe('Menu', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  // Chạy đua khi panel chi tiết mở lần đầu: aside phát scroll (scrollTop=0) ngay sau khi menu chuột phải mở.
+  // Menu chỉ đóng khi phần tử cuộn CHỨA điểm neo (neo thật sự bị dời); cuộn ở vùng khác thì bỏ qua.
+  describe('scroll closes the menu only when the scrolled element contains the anchor', () => {
+    const setup = () => {
+      const onClose = vi.fn();
+      const grid = document.createElement('div'); grid.dataset.testid = 'grid';
+      const cell = document.createElement('button'); grid.appendChild(cell);
+      const panel = document.createElement('aside'); panel.dataset.testid = 'panel';
+      document.body.append(grid, panel);
+      render(<Menu entries={[{ id: 'a', label: 'A' }]} anchor={{ x: 10, y: 10 }} anchorEl={cell} onClose={onClose} />);
+      return { onClose, grid, panel };
+    };
+    it('scroll on an unrelated element (the detail panel) keeps the menu open', () => {
+      const { onClose, panel } = setup();
+      act(() => { fireEvent.scroll(panel); });
+      expect(onClose).not.toHaveBeenCalled();
+    });
+    it('scroll on a container of the anchor (grid, or the page) closes it', () => {
+      const { onClose, grid } = setup();
+      act(() => { fireEvent.scroll(grid); });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    it('scroll on the document closes it too', () => {
+      const { onClose } = setup();
+      act(() => { fireEvent.scroll(document); });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('keyboard-opened menu focuses the first item', () => {
     render(<Menu entries={[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]} anchor={{ x: 0, y: 0 }} onClose={() => {}} focusFirst />);
     expect(document.activeElement).toBe(items()[0]);

@@ -52,7 +52,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
   const openFamily = useFamilySelection(s => s.actions?.open);
   const family1 = familyCards.size === 1 ? [...familyCards.values()][0]! : null;
 
-  useEffect(() => { if (panel.current) panel.current.scrollTop = 0; }, [selectedId, tab, style]);
+  useEffect(() => { if (panel.current && panel.current.scrollTop !== 0) panel.current.scrollTop = 0; }, [selectedId, tab, style]);
   if (multi) return <SelectionPeek />;
   if (!selectedId) return null;
   const shown = detail ? styles.find(s => s.face.hashHex === detail.row.hashHex && s.face.faceIndex === detail.row.faceIndex) : undefined;

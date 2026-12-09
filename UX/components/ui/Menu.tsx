@@ -21,6 +21,8 @@ type Props = {
   focusFirst?: boolean;
   /** Phần tử được trả focus khi đóng. */
   returnFocus?: HTMLElement | null;
+  /** Phần tử mà menu neo vào (ô font, nút…). Bỏ trống: lấy phần tử dưới điểm neo lúc mở. Cuộn chỉ đóng menu khi phần tử cuộn CHỨA nó. */
+  anchorEl?: Element | null;
 };
 
 const EDGE = 8;
@@ -123,7 +125,7 @@ function SubMenu({ parent, onClose, closeAll, depth, focusFirst }: { parent: Men
 }
 
 /** Menu kiểu macOS: portal, mũi tên/Enter/Esc, submenu bằng →/←, đóng khi bấm ngoài hoặc cuộn. */
-export function Menu({ entries, anchor, onClose, label, focusFirst, returnFocus }: Props): React.JSX.Element {
+export function Menu({ entries, anchor, onClose, label, focusFirst, returnFocus, anchorEl }: Props): React.JSX.Element {
   const root = useRef<HTMLDivElement>(null);
   const closed = useRef(false);
   const close = useCallback(() => {
@@ -153,7 +155,16 @@ export function Menu({ entries, anchor, onClose, label, focusFirst, returnFocus 
   useEffect(() => {
     const down = (e: Event) => { if (!root.current?.contains(e.target as Node)) close(); };
     // Cuộn/lăn chuột bên trong menu hoặc submenu (danh sách dài) không đóng menu.
-    const scroll = (e: Event) => { if (!root.current?.contains(e.target as Node)) close(); };
+    // Cuộn ở NƠI KHÁC (vd. panel chi tiết vừa mở tự gán scrollTop=0) không dời neo nên không đóng; không xác định được neo thì đóng như cũ.
+    const hit = anchorEl ?? ('rect' in anchor
+      ? document.elementsFromPoint?.((anchor.rect.left + anchor.rect.right) / 2, (anchor.rect.top + anchor.rect.bottom) / 2)
+      : document.elementsFromPoint?.(anchor.x, anchor.y))?.find?.(n => !root.current?.contains(n)) ?? null;
+    const scroll = (e: Event) => {
+      const t = e.target;
+      if (t instanceof Node && root.current?.contains(t)) return;
+      if (hit?.isConnected && t instanceof Node && !t.contains(hit)) return;
+      close();
+    };
     // Focus có thể đã rời menu (bấm vào vùng không focus được): Esc vẫn đóng được. Esc trong menu đã được List xử lý và chặn nổi bọt.
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc);
@@ -172,7 +183,7 @@ export function Menu({ entries, anchor, onClose, label, focusFirst, returnFocus 
       window.removeEventListener('resize', close);
       window.removeEventListener('blur', close);
     };
-  }, [close]);
+  }, [close, anchor, anchorEl]);
 
   return createPortal(
     <div ref={root} className="fa-menu2-root" style={{ visibility: 'hidden' }} onContextMenu={e => e.preventDefault()}>
