@@ -79,6 +79,16 @@ impl Store {
         Ok(out)
     }
 
+    /// `shipped_trait_values` và toàn bộ `traits_pending` trong MỘT giao dịch đọc: job nền ghi bằng kết nối khác,
+    /// đọc rời thì face vừa ghi (hoặc vừa bị xoá để đo lại) không nằm ở bên nào và bị đếm thành `unknown`.
+    #[allow(clippy::type_complexity)]
+    pub fn trait_snapshot(&self, version: &str) -> Result<(Vec<(FaceKey, String, Option<String>)>, Vec<TraitPending>), StoreError> {
+        let tx = self.conn.unchecked_transaction()?;
+        let out = (self.shipped_trait_values(version)?, self.traits_pending(version, usize::MAX >> 1)?);
+        tx.commit()?;
+        Ok(out)
+    }
+
     /// Khoá family của mọi face (để đếm facet theo family).
     pub fn face_family_keys(&self) -> Result<Vec<(FaceKey, String)>, StoreError> {
         let mut st = self.conn.prepare("SELECT fi.hash, f.face_index, f.family_key FROM faces f JOIN files fi ON fi.file_id = f.file_id")?;

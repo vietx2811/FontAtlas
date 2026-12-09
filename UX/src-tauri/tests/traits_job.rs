@@ -200,3 +200,54 @@ fn anatomy_facets_flag_beta_values_and_count_by_family() {
     let unk = analysis::anatomy_facets(&st, &family(FaceQueryDto::default())).unwrap();
     assert_eq!(unk.iter().find(|f| f.trait_id == "zero_style").unwrap().unknown, 1, "{unk:?}");
 }
+
+/// Job nền ghi bằng kết nối khác trong lúc đếm: mỗi face phải là "chờ đo" HOẶC có giá trị, không bao giờ lọt thành `unknown`.
+#[test]
+fn anatomy_facets_reads_values_and_pending_from_one_snapshot() {
+    use app_lib::dto::library::FaceQueryDto;
+    use fontatlas_core::anatomy2::{SHIPPED, TraitValue};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    // job nền đứng chờ: chỉ luồng ghi của test đụng face_traits
+    st.activity.set_focused(true);
+    st.activity.set_idle_for_test(Some(0.0));
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    for n in ["roboto.ttf", "dancing_script_vf.ttf"] {
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures").join(n), dir.join(n)).unwrap();
+    }
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    let keys: Vec<FaceKey> = st.with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, 10)?)).unwrap().into_iter().map(|p| p.key).collect();
+    assert_eq!(keys.len(), 2);
+    let rows: Vec<TraitValue> = SHIPPED
+        .iter()
+        .map(|(id, codes)| TraitValue { id, code: Some(codes[0]), num: None, quality: fontatlas_core::Quality::Measured, reason: None })
+        .collect();
+    let writer = fontatlas_store::Store::open_library_only(&st.dirs.data).unwrap();
+    for k in &keys {
+        writer.put_face_traits(k, TRAITS_VERSION, &rows).unwrap();
+    }
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let (stop, keys, rows) = (&stop, &keys, &rows);
+        scope.spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                for k in keys {
+                    writer.put_face_traits(k, TRAITS_VERSION, &[]).unwrap();
+                    std::thread::sleep(Duration::from_micros(300));
+                    writer.put_face_traits(k, TRAITS_VERSION, rows).unwrap();
+                    std::thread::sleep(Duration::from_micros(300));
+                }
+            }
+        });
+        let torn = (0..1500).find_map(|i| {
+            let facets = app_lib::services::analysis::anatomy_facets(&st, &FaceQueryDto::default()).unwrap();
+            facets.iter().find(|f| f.unknown != 0 || f.values.iter().map(|v| v.count).sum::<u32>() + f.pending != 2).map(|f| (i, f.trait_id.clone(), f.unknown, f.pending))
+        });
+        stop.store(true, Ordering::Relaxed);
+        assert_eq!(torn, None, "đọc lệch (lượt, đặc trưng, unknown, pending)");
+    });
+}

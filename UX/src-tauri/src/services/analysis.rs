@@ -539,14 +539,14 @@ pub fn class_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<ClassFacet
 /// nên tổng các giá trị có thể lớn hơn số family (family có kiểu khác nhau).
 pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyFacetDto>, CmdError> {
     use crate::dto::library::AnatomyGroupDto;
-    let rows = state.with_store(|s| Ok(s.shipped_trait_values(TRAITS_VERSION)?))?;
+    // một ảnh chụp: job nền đang ghi song song
+    let (rows, queued) = state.with_store(|s| Ok(s.trait_snapshot(TRAITS_VERSION)?))?;
     let mut by: std::collections::HashMap<(String, fontatlas_index::FaceKey), Option<String>> = Default::default();
     for (key, id, value) in rows {
         let key = fontatlas_index::FaceKey { hash: blake3::Hash::from(key.hash).to_hex().to_string(), index: key.face_index };
         by.insert((id, key), value);
     }
-    let waiting: std::collections::HashSet<fontatlas_index::FaceKey> = state
-        .with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, usize::MAX >> 1)?))?
+    let waiting: std::collections::HashSet<fontatlas_index::FaceKey> = queued
         .into_iter()
         .map(|p| fontatlas_index::FaceKey { hash: blake3::Hash::from(p.key.hash).to_hex().to_string(), index: p.key.face_index })
         .collect();
