@@ -2213,6 +2213,66 @@
       bell?.click();
     } catch (e) { await log('khối-lỗi: trung tâm thông báo', false, String(e && e.stack || e).slice(0, 400)); }
 
+    try { // "Phân tích lại": bốn lối vào menu (font, family, nguồn, Library) → việc ở khay nền → thông báo → đặc trưng đo lại xong.
+      const ns = () => window.__faNotices.getState();
+      const clear = () => ns().notices.forEach(x => ns().dismiss(x.id));
+      const cellsR = () => [...document.querySelectorAll('[role=gridcell][data-face-id]')];
+      const fams = () => [...document.querySelectorAll('[data-testid=family-grid] .fa-fam')];
+      const press = (k, mods = {}, on = document) => on.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...mods }));
+      const rightClick = el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + 20, clientY: r.top + 10 })); };
+      const toastText = re => [...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent).find(x => re.test(x));
+      const anatomy = async q => { const f = await inv('anatomy_facets', { q }); return { traits: f.length, pending: Math.max(0, ...f.map(x => x.pending)), values: JSON.stringify(f.map(x => [x.traitId, x.unknown, x.values])) }; };
+      const measured = async q => { let a = null; for (let i = 0; i < 240; i++) { a = await anatomy(q); if (a.traits && a.pending === 0) break; await sleep(250); } return a; };
+      const baseQ = { text: null, vi: null, license: [], variable: null, italic: null, sourceIds: [], favoritesOnly: false, collectionId: null, tagIds: [], includeMissing: false, sort: 'family', descending: false, offset: 0, limit: 5000 };
+      // Đóng mọi thứ đang mở, xoá thông báo và việc đã xong của lượt trước, rồi mở menu trên `target`, bấm "Phân tích lại".
+      const run = async (step, target, lang) => {
+        const word = lang === 'en' ? 'Re-analyze' : 'Phân tích lại';
+        const done = lang === 'en' ? /Re-analyzed \d[\d.,]* files?/ : /Đã phân tích lại \d[\d.,]* file/;
+        clear(); await wait(() => !toastText(done), 8000);
+        const before = await measured(baseQ);
+        // Việc đã xong còn nằm trong khay vài giây: chờ khay trống để không đọc nhầm dòng của bước trước.
+        const clean = !!(await wait(() => !document.querySelector('[data-testid=task-button]'), 30000));
+        if (!target) { await log(step, false, { target: false }); return; }
+        target.scrollIntoView({ block: 'nearest' });
+        rightClick(target);
+        const item = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim().startsWith(word)), 5000);
+        const enabled = !!item && item.getAttribute('aria-disabled') !== 'true' && !item.disabled;
+        const items = [...document.querySelectorAll('[role=menuitem]')].map(i => i.textContent.trim()).slice(0, 14);
+        item?.click();
+        const toast = await wait(() => toastText(done), 60000);
+        // Việc nền: khay còn giữ việc đã xong; mở ra đọc đúng dòng phân tích lại.
+        const btn = await wait(() => document.querySelector('[data-testid=task-button]'), 8000);
+        btn?.click();
+        const row = await wait(() => [...document.querySelectorAll('[data-testid=task-popover] [data-testid=task-row]')].find(r => /Phân tích lại|Re-analy[sz]/.test(r.textContent)), 8000);
+        const task = row ? { kind: row.dataset.kind, state: row.dataset.state, text: row.textContent.trim().slice(0, 80) } : null;
+        press('Escape'); await wait(() => !document.querySelector('[data-testid=task-popover]'), 3000);
+        const after = await measured(baseQ);
+        const same = !!before && !!after && before.values === after.values;
+        await log(step, clean && enabled && !!toast && !!task && !!after && after.traits > 0 && after.pending === 0 && same,
+          { items: item ? undefined : items, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same });
+      };
+      press('Escape');
+      document.querySelector('[data-nav-id=all]')?.click();
+      await wait(() => cellsR().length > 0 || fams().length > 0, 15000);
+      if (fams().length) { press('g', { code: 'KeyG', altKey: true }); await wait(() => !fams().length && cellsR().length > 0, 10000); }
+      await settle(600);
+      await run('reanalyze-menu-font', cellsR()[0], '__QA_LANG__');
+      press('g', { code: 'KeyG', altKey: true }); await wait(() => fams().length > 0, 10000); await settle(600);
+      await run('reanalyze-menu-family', fams()[0], '__QA_LANG__');
+      press('g', { code: 'KeyG', altKey: true }); await wait(() => !fams().length, 10000); await settle(300);
+      const srcs = await inv('list_sources', {});
+      const folder = srcs.find(x => x.kind !== 'library' && x.available && x.path);
+      const folderBtn = folder && [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => b.getAttribute('title') === folder.path);
+      await run('reanalyze-menu-source', folderBtn, '__QA_LANG__');
+      await run('reanalyze-menu-library', document.querySelector('[data-nav-id=library]'), '__QA_LANG__');
+      // Cùng lối vào Library ở ngôn ngữ còn lại, rồi trả về ngôn ngữ của lượt QA.
+      const other = '__QA_LANG__' === 'en' ? 'vi' : 'en';
+      window.__faLocale?.(other); await wait(() => document.documentElement.lang === other, 8000); await settle(500);
+      await run('reanalyze-menu-library-' + other, document.querySelector('[data-nav-id=library]'), other);
+      window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__', 8000);
+      document.querySelector('[data-nav-id=all]')?.click(); clear(); await settle(400);
+    } catch (e) { window.__faLocale?.('__QA_LANG__'); await log('khối-lỗi: Phân tích lại', false, String(e && e.stack || e).slice(0, 400)); }
+
     try { // Toast (Sonner): ba thông báo xếp chồng, rê vào xoè ra, cùng việc thì cập nhật tại chỗ.
       const ns = () => window.__faNotices.getState();
       const clear = () => ns().notices.forEach(x => ns().dismiss(x.id));
