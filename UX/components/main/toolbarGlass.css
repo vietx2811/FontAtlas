@@ -5,7 +5,7 @@
 :root .fa-topbar, :root .dup-h { background: transparent; border-bottom: 1px solid transparent; }
 .fa-topbar[data-scrolled], .dup-h[data-scrolled] { border-bottom-color: var(--material-line); }
 .fa-topbar::before, .dup-h::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--material-bar); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); }
-.fa-topbar::after, .dup-h::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 20px; z-index: -1; pointer-events: none; background: var(--material-bar); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
+.fa-topbar::after, .dup-h::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 28px; z-index: -1; pointer-events: none; background: var(--material-bar); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
 [data-reduce-transparency] .fa-topbar::after, [data-reduce-transparency] .dup-h::after { display: none; }
 
 .fa-main > .fa-topbar { position: absolute; top: 0; left: 0; right: 0; }
