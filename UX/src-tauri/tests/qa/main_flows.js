@@ -472,8 +472,10 @@
     const ticks = await rafTicks(500);
     const m4 = measure('after-raf');
     await log('grid-fits-panel', [m1, m1b, m2, m3, m4].every(m => m.fits && m.colsOk), { rafTicksIn500ms: ticks, m0, m1, m1b, m2, m3, m4 });
-    const barBox = bar?.closest('.fa-selbar')?.getBoundingClientRect(); const gridBox = document.querySelector('[role=grid]')?.getBoundingClientRect(); const hdr = document.querySelector('header.fa-topbar');
-    await log('selection-bar-in-row', !!barBox && !!gridBox && barBox.bottom <= gridBox.top + 1 && !!hdr?.contains(bar) && !!bar.closest('.fa-family-row'), { bar: barBox && [Math.round(barBox.top), Math.round(barBox.bottom)], gridTop: gridBox && Math.round(gridBox.top), header: hdr?.className });
+    const barBox = bar?.closest('.fa-selbar')?.getBoundingClientRect(); const hdr = document.querySelector('header.fa-topbar');
+    // Lưới cuộn dưới thanh công cụ kính: chỗ nội dung bắt đầu = mép trên vùng cuộn + phần đệm, không phải mép trên lưới.
+    const sc0 = document.querySelector('.fa-main [data-testid=library-grid-scroller], .fa-main .fa-fam-grid'); const contentTop = sc0 ? sc0.getBoundingClientRect().top + parseFloat(getComputedStyle(sc0).paddingTop) : null;
+    await log('selection-bar-in-row', !!barBox && contentTop !== null && barBox.bottom <= contentTop + 1 && !!hdr?.contains(bar) && !!bar.closest('.fa-family-row'), { bar: barBox && [Math.round(barBox.top), Math.round(barBox.bottom)], contentTop: contentTop && Math.round(contentTop), header: hdr?.className });
 
     // Pill chọn: 2 font → Pair these · Compare dùng được, Find similar mờ
     const pcGroup = document.querySelector('.fa-selpill[role=group]');
