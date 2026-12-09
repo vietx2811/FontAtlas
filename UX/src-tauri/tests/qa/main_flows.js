@@ -2406,6 +2406,39 @@
         await stay('menu-stays-top', cs => cs[0]);
         await stay('menu-stays-middle', cs => cs[Math.floor(cs.length / 2)]);
         await stay('menu-stays-bottom', (cs, sc2) => { const b = sc2 ? sc2.getBoundingClientRect().bottom : innerHeight; return [...cs].reverse().find(c => c.getBoundingClientRect().top < b - 2) ?? cs[cs.length - 1]; });
+        // Tái hiện tất định lỗi "menu nháy rồi tắt": ĐÓNG panel chi tiết, chuột phải vào ô (panel mở lại do chọn ô), menu phải ở lại ≥ 1 s
+        // và mục «Phân tích lại» bấm được (ra thông báo xong). Lặp 3 lần; một lần menu tự đóng là đỏ.
+        {
+          const doneRe = '__QA_LANG__' === 'en' ? /Re-analyzed \d[\d.,]* files?/ : /Đã phân tích lại \d[\d.,]* file/;
+          const wordF = '__QA_LANG__' === 'en' ? 'Re-analyze' : 'Phân tích lại';
+          const cycles = [];
+          for (let k = 0; k < 3; k++) {
+            press('Escape'); await settle(200);
+            document.querySelector('aside.fa-panel .fa-panel-close')?.click();
+            const closed = !!(await wait(() => !document.querySelector('aside.fa-panel .fa-panel-close'), 4000));
+            await settle(400);
+            const el = cellsR()[0];
+            const t0 = performance.now(), evs = []; const mark = n => evs.push([n, Math.round(performance.now() - t0)]);
+            const desc = n => n && n.nodeType === 1 ? (n.tagName.toLowerCase() + (n.dataset?.testid ? '[' + n.dataset.testid + ']' : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ')[0] : '')) : String(n && n.nodeName);
+            const evFn = e => { if (evs.length < 30) mark(e.type + (e.type === 'scroll' ? ' ' + desc(e.target) : '')); };
+            ['scroll', 'blur', 'resize'].forEach(n => window.addEventListener(n, evFn, true));
+            let up = false; const mo = new MutationObserver(() => { const u = !!document.querySelector('[role=menu]'); if (u !== up) { up = u; mark(u ? 'menu+' : 'menu-'); } });
+            mo.observe(document.body, { childList: true, subtree: true });
+            if (el) rightClick(el);
+            await wait(() => document.querySelector('[role=menu]'), 3000);
+            await sleep(1000);
+            const open = !!document.querySelector('[role=menu]');
+            const item = open ? [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent.trim().startsWith(wordF)) : null;
+            const usable = !!item && item.getAttribute('aria-disabled') !== 'true';
+            mo.disconnect(); ['scroll', 'blur', 'resize'].forEach(n => window.removeEventListener(n, evFn, true));
+            let toast = null;
+            if (k === 2 && usable) { clear(); item.click(); toast = await wait(() => toastText(doneRe), 60000); }
+            else press('Escape');
+            cycles.push({ closed, open, usable, toast: toast ? 'ok' : (k === 2 ? null : undefined), evs: evs.slice(0, 12) });
+            await settle(300);
+          }
+          await log('menu-fresh-panel', cycles.every(c => c.closed && c.open && c.usable) && !!cycles[2].toast, { cycles });
+        }
       } catch (e) { await log('menu-stays', false, String(e && e.stack || e).slice(0, 300)); }
       press('g', { code: 'KeyG', altKey: true }); await wait(() => fams().length > 0, 10000); await settle(600);
       await run('reanalyze-menu-family', fams()[0], '__QA_LANG__');
