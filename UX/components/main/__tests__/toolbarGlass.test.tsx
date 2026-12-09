@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRef } from 'react';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useTopbarHeight } from '../useTopbarHeight';
 
@@ -15,7 +15,7 @@ describe('thanh công cụ kính liền + scroll edge', () => {
   it('nổi trên nội dung ở trang thư viện; lớp mờ nằm ở ::before để popover fixed bên trong không bị lệch', () => {
     expect(find('.fa-main > .fa-topbar', 'position: absolute')).toBeDefined();
     const blur = rules.filter(r => r.body.includes('backdrop-filter'));
-    expect(blur.map(r => r.sel)).toEqual(['.fa-topbar::before']);
+    expect(blur.map(r => r.sel)).toEqual(['.fa-topbar::before, .dup-h::before', '.fa-topbar::after, .dup-h::after']); // chỉ trên pseudo-element, không trên header
     expect(blur[0].body).toContain('var(--material-blur)');
   });
   it('lưới face và lưới family chừa đúng chiều cao thanh, cuộn thì đi xuống dưới thanh', () => {
@@ -46,6 +46,42 @@ describe('thanh công cụ kính liền + scroll edge', () => {
       const main = container.querySelector<HTMLElement>('.fa-main')!;
       expect(main.style.getPropertyValue('--topbar-h')).toBe('77px');
       unmount();
+    } finally { delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight; }
+  });
+
+  it('thanh trong hơn (≈50%) để thấy nội dung qua lớp mờ; Reduce Transparency vẫn ra nền đặc', () => {
+    const idx = read('../../../index.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(idx).toMatch(/--material-bar: color-mix\(in srgb, var\(--panel\) 50%, transparent\)/);
+    expect((idx.match(/--material-bar: var\(--panel\)/g) ?? []).length).toBeGreaterThanOrEqual(3);
+  });
+  it('cạnh dưới là scroll edge mềm (mặt nạ chuyển dần), đường kẻ chỉ hiện khi đã cuộn', () => {
+    const soft = find('.fa-topbar::after', 'mask-image')!;
+    expect(soft.body).toContain('top: 100%');
+    expect(soft.body).toContain('backdrop-filter');
+    expect(find(':root .fa-topbar', 'border-bottom: 1px solid transparent')).toBeDefined();
+    expect(find('.fa-topbar[data-scrolled]', 'border-bottom-color: var(--material-line)')).toBeDefined();
+  });
+  it('trang Google Fonts và Trùng lặp cũng cho nội dung cuộn dưới thanh', () => {
+    expect(find('.fa-gf-page > .fa-topbar', 'position: absolute')).toBeDefined();
+    expect(find('.fa-gf-page .fa-fam-grid', 'padding-top: var(--topbar-h')).toBeDefined();
+    expect(find('.dup > .dup-h', 'position: absolute')).toBeDefined();
+    expect(find('.dup .dup-body', 'padding-top: calc(var(--topbar-h')).toBeDefined();
+    expect(read('../../online/GoogleFontsPage.tsx')).toContain('useTopbarHeight(');
+    expect(read('../../duplicates/DuplicatesPage.tsx')).toContain('useTopbarHeight(');
+  });
+  it('đánh dấu data-scrolled khi một vùng cuộn bên trong đã cuộn xuống, bỏ khi về đầu', () => {
+    const header = createRef<HTMLElement>();
+    const Probe = () => { useTopbarHeight(header); return <main className="fa-main"><header ref={header as React.RefObject<HTMLElement>} /><div data-testid="s" /></main>; };
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() { return 50; } });
+    try {
+      const { container, getByTestId } = render(<Probe />);
+      const h = container.querySelector('header')!;
+      const sc = getByTestId('s');
+      expect(h.hasAttribute('data-scrolled')).toBe(false);
+      sc.scrollTop = 40; act(() => { sc.dispatchEvent(new Event('scroll')); });
+      expect(h.hasAttribute('data-scrolled')).toBe(true);
+      sc.scrollTop = 0; act(() => { sc.dispatchEvent(new Event('scroll')); });
+      expect(h.hasAttribute('data-scrolled')).toBe(false);
     } finally { delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight; }
   });
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Api, PlanItemDto, ResolvePlanDto, ResolveResultDto, ResolveScopeDto } from '../../api';
 import { t } from '../../i18n';
+import { useTopbarHeight } from '../main/useTopbarHeight';
 import { dropTags, toMetadataQuery, useUiStore } from '../../store/ui';
 import { useScanStore } from '../../store/scan';
 import { useNoticeStore } from '../../store/notices';
@@ -25,6 +26,8 @@ const tabName = (x: Tab) => t(`dup.tab.${x}` as 'dup.tab.todo');
  * Tab "Cần xử lý" (máy chắc → "Giải quyết N nhóm an toàn"; máy chưa chắc → "Cần bạn xem"), "Đã giải quyết" (hoàn tác), "Đã bỏ qua".
  */
 export function DuplicatesPage({ api }: { api: Api }): React.JSX.Element {
+  const header = useRef<HTMLElement>(null);
+  useTopbarHeight(header);
   const ui = useUiStore();
   const version = useScanStore(s => s.version);
   const q = useMemo(() => toMetadataQuery({ view: 'all', query: ui.query, viOnly: ui.viOnly, filters: dropTags(ui.filters) }), [ui.query, ui.viOnly, ui.filters]);
@@ -91,7 +94,7 @@ export function DuplicatesPage({ api }: { api: Api }): React.JSX.Element {
 
   return (
     <section className="dup" aria-label={t('dup.title')}>
-      <header className="dup-h">
+      <header ref={header} className="dup-h">
         <h1>{t('dup.title')}</h1>
         <div role="tablist" aria-label={t('dup.tabs')} className="dup-tabs" onKeyDown={onTabKey}>
           {TABS.map(x => <button key={x} id={`dup-tab-${x}`} role="tab" type="button" aria-selected={tab === x} aria-controls="dup-panel" tabIndex={tab === x ? 0 : -1} onClick={() => setTab(x)}>{tabName(x)}{x === 'todo' && plan && items.length > 0 && <span className="dup-total">{items.length}</span>}</button>)}

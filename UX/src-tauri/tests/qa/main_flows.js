@@ -222,6 +222,25 @@
     await wait(() => cells().length >= 10, 120000);
     await wait(() => document.fonts.status === 'loaded', 8000); await settle(300); await snap('library');
     await log('library-cells', cells().length >= 10, { cells: cells().length, header: document.querySelector('header')?.textContent.replace(/\s+/g, ' ').slice(0, 80) });
+    // Topbar kính đã cuộn: nội dung đi dưới thanh, đường kẻ chỉ hiện khi đã cuộn; chụp Lưới + Danh sách, light/dark.
+    try {
+      const prevTheme = document.documentElement.dataset.theme;
+      const hdrG = document.querySelector('header.fa-topbar');
+      const scrollerG = () => document.querySelector('.fa-main [data-testid=library-grid-scroller], .fa-main .fa-fam-grid');
+      for (const lay of ['Lưới', 'Danh sách']) {
+        document.querySelector(`button[aria-label="${lay}"]`)?.click(); await settle(400);
+        const sc = scrollerG(); if (!sc) continue;
+        sc.scrollTop = 0; await settle(200);
+        const atTop = !hdrG?.hasAttribute('data-scrolled');
+        sc.scrollTop = 420; await settle(500);
+        const scrolled = hdrG?.hasAttribute('data-scrolled');
+        const cs = getComputedStyle(hdrG);
+        await log('topbar-scroll-edge-' + (lay === 'Lưới' ? 'grid' : 'list'), atTop && !!scrolled && cs.borderBottomColor !== 'rgba(0, 0, 0, 0)', { atTop, scrolled, border: cs.borderBottomColor, bar: getComputedStyle(hdrG, '::before').backgroundColor });
+        for (const th of ['light', 'dark']) { document.documentElement.dataset.theme = th; await settle(300); await snap('topbar-scrolled-' + (lay === 'Lưới' ? 'grid' : 'list') + '-' + th); }
+        sc.scrollTop = 0;
+      }
+      document.documentElement.dataset.theme = prevTheme; document.querySelector('button[aria-label="Lưới"]')?.click(); await settle(300);
+    } catch (e) { await log('khối-lỗi: topbar cuộn', false, String(e && e.stack || e).slice(0, 400)); }
     const roboto = cells().find(c => /Roboto/.test(c.textContent) && !/Italic/.test(c.textContent));
     roboto?.click();
     const panel = await wait(() => document.querySelector('[aria-label="Chi tiết font"]'));

@@ -1,6 +1,7 @@
 // Google Fonts: cùng thẻ, lưới, View và thanh lọc như Library (lưới luôn theo họ). Trạng thái = icon trên thẻ;
 // tải / bật / gỡ ở menu chuột phải và khung xem nhanh. Xem trước họ chưa tải đi qua hàng đợi mạng (features/library-grid).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTopbarHeight } from '../main/useTopbarHeight';
 import type { Api } from '../../api';
 import type { FamilyCardDto, FamilyKeyDto } from '../../bindings';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
@@ -37,6 +38,8 @@ const SORTS: GfSort[] = ['name', 'dateAdded', 'styleCount'];
 const NO_QUERY = {};
 
 export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
+  const header = useRef<HTMLElement>(null);
+  useTopbarHeight(header);
   const rev = useOnlineStore(s => s.rev);
   const status = useOnlineStore(s => s.status);
   const sample = useUiStore(s => s.sample);
@@ -117,7 +120,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
 
   return (
     <div className="fa-gf-page" data-testid="gf-page">
-      <header className={`fa-topbar has-groups${many ? ' has-row' : ''}`}>
+      <header ref={header} className={`fa-topbar has-groups${many ? ' has-row' : ''}`}>
         <div className="fa-ttl">
           <h1>{t('on.gf')}</h1>
           <Tooltip label={t('on.gf.tip', { n: formatNumber(all) })}><span className="fa-cnt" data-testid="gf-count" tabIndex={0}>{total === null ? '…' : filtered ? t('on.count.of', { n: formatNumber(total), total: formatNumber(all) }) : formatNumber(total)}</span></Tooltip>
