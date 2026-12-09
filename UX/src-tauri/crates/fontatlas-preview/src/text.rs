@@ -1,6 +1,6 @@
 use unicode_normalization::UnicodeNormalization;
 
-use crate::{DEFAULT_SAMPLE, LATIN_FALLBACK, MAX_TEXT_CHARS, PX_BUCKETS, PreviewError, W_BUCKETS, W_DEFAULT};
+use crate::{DEFAULT_SAMPLE, LATIN_FALLBACK, MAX_TEXT_CHARS, MAX_TEXT_CHARS_WIDE, PX_BUCKETS, PreviewError, W_BUCKETS, W_DEFAULT};
 
 /// Nguồn của chữ thực sự được vẽ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -35,10 +35,15 @@ pub fn canvas_size_w(px: u32, w: u32) -> (u32, u32) {
 
 /// NFC → trim → rỗng thì chữ mặc định → cắt tối đa MAX_TEXT_CHARS ký tự.
 pub fn normalize_text(raw: &str) -> String {
+    normalize_text_w(raw, W_DEFAULT)
+}
+
+/// Như `normalize_text`; bậc bề rộng > 1x cho phép tới `MAX_TEXT_CHARS_WIDE` ký tự.
+pub fn normalize_text_w(raw: &str, w: u32) -> String {
     let s: String = raw.nfc().collect();
     let s = s.trim();
     let s = if s.is_empty() { DEFAULT_SAMPLE } else { s };
-    s.chars().take(MAX_TEXT_CHARS).collect()
+    s.chars().take(if w > W_DEFAULT { MAX_TEXT_CHARS_WIDE } else { MAX_TEXT_CHARS }).collect()
 }
 
 /// Chọn chữ vẽ: chữ yêu cầu → chữ Latin dự phòng → mẫu từ cmap → không có gì.

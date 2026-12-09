@@ -177,3 +177,18 @@ fn default_sample_extends_only_when_wide_and_only_for_the_default_text() {
     let typed = render_face_w(&faces[0], "Ăn phở", 48, 30).unwrap();
     assert_eq!(typed.text, "Ăn phở");
 }
+
+#[test]
+fn long_typed_text_reaches_the_right_edge_at_the_widest_bucket() {
+    let f = file(&core_fixture("open_sans.ttf"));
+    let faces = f.faces().unwrap();
+    let para = "Typography gives language a visible form. Chữ rõ ràng giúp người đọc đi xa hơn.";
+    assert!(para.chars().count() > MAX_TEXT_CHARS);
+    let r = render_face_w(&faces[0], para, 48, 30).unwrap();
+    assert!(r.text.chars().count() > MAX_TEXT_CHARS, "bậc rộng không cắt ở 64 ký tự");
+    let (cw, ch, a) = alpha(&r);
+    let x = (0..cw).rev().find(|&x| (0..ch).any(|y| a[(y * cw + x) as usize] > 128)).unwrap();
+    assert!(cw - x < 48 * 2, "chữ gõ dài phải chạm gần mép phải (còn trống {} px)", cw - x);
+    // bậc 1x vẫn cắt ở 64 ký tự như cũ
+    assert!(render_face_w(&faces[0], para, 48, 10).unwrap().text.chars().count() <= MAX_TEXT_CHARS);
+}

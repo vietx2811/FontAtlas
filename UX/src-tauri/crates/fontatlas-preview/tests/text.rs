@@ -89,3 +89,11 @@ fn canvas_size_w_scales_width_only_and_keeps_default() {
     assert_eq!(check_w(25).unwrap_err().code(), "bad_request");
     assert!(W_BUCKETS.iter().all(|&w| check_w(w).is_ok()));
 }
+
+#[test]
+fn wide_buckets_allow_longer_text_but_1x_keeps_the_old_limit() {
+    let long = "ơ".repeat(200);
+    assert_eq!(normalize_text_w(&long, W_DEFAULT).chars().count(), MAX_TEXT_CHARS);
+    assert_eq!(normalize_text_w(&long, 15).chars().count(), MAX_TEXT_CHARS_WIDE);
+    assert_eq!(normalize_text_w("   ", 30), DEFAULT_SAMPLE);
+}

@@ -28,7 +28,7 @@ use skrifa::{
     outline::{DrawSettings, OutlinePen},
 };
 
-use crate::{CMAP_SAMPLE_CHARS, DEFAULT_SAMPLE, DEFAULT_SAMPLE_WIDE, TextSource, W_DEFAULT, canvas_size_w, check_px, check_w, normalize_text, pick_text};
+use crate::{CMAP_SAMPLE_CHARS, DEFAULT_SAMPLE, DEFAULT_SAMPLE_WIDE, TextSource, W_DEFAULT, canvas_size_w, check_px, check_w, normalize_text_w, pick_text};
 
 /// Font dự phòng để vẽ XÁM ký tự mà face không có: Inter (OFL, đã đóng gói cho UI) — latin, vietnamese, latin-ext.
 mod fallback {
@@ -146,7 +146,7 @@ pub fn render_face_w(face: &fontatlas_core::Face<'_>, text: &str, px: u32, wb: u
     let (w, h) = canvas_size_w(px, wb);
     let font = face.font();
     let cmap = font.charmap();
-    let mut requested = normalize_text(text);
+    let mut requested = normalize_text_w(text, wb);
     let has = |c: char| cmap.map(c).filter(|g| g.to_u32() != 0).is_some();
     // Chữ mặc định ở bậc rộng: kéo dài để phủ tới mép, nhưng chỉ khi font vẽ được trọn đoạn kéo dài.
     if wb > W_DEFAULT && requested == DEFAULT_SAMPLE && DEFAULT_SAMPLE_WIDE.chars().filter(|c| !c.is_whitespace()).all(has) {

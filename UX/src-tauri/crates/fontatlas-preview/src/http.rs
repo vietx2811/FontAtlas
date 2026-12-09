@@ -1,7 +1,7 @@
 //! Handler thuần cho custom protocol `fontatlas-preview` và `fontatlas-font`.
 //! Plan 6 nối vào `register_asynchronous_uri_scheme_protocol` (trong spawn_blocking).
 use crate::{
-    DEFAULT_SAMPLE, FaceLocator, PreviewError, PreviewRequest, PreviewService, check_px, normalize_text,
+    DEFAULT_SAMPLE, FaceLocator, PreviewError, PreviewRequest, PreviewService, check_px, normalize_text_w,
 };
 
 pub const PREVIEW_SCHEME: &str = "fontatlas-preview";
@@ -75,7 +75,7 @@ pub fn parse_preview_uri(uri: &str) -> Result<PreviewRequest, PreviewError> {
     let mut w = crate::W_DEFAULT;
     for (k, v) in u.query_pairs() {
         match k.as_ref() {
-            "t" => text = Some(normalize_text(&v)),
+            "t" => text = Some(v.to_string()),
             "g" => generation = Some(v.parse::<u64>().map_err(|_| bad("g"))?),
             "w" => w = crate::check_w(v.parse::<u32>().map_err(|_| bad("w"))?)?,
             _ => {} // r= chỉ để phá cache WebView
@@ -86,7 +86,7 @@ pub fn parse_preview_uri(uri: &str) -> Result<PreviewRequest, PreviewError> {
         face_index,
         px,
         w,
-        text: text.unwrap_or_else(|| DEFAULT_SAMPLE.to_string()),
+        text: normalize_text_w(&text.unwrap_or_else(|| DEFAULT_SAMPLE.to_string()), w),
         generation,
     })
 }

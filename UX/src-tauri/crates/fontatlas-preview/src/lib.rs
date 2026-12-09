@@ -21,7 +21,7 @@ pub use service::{FaceLocator, PreviewRequest, PreviewService};
 pub use coverage::{lang_coverage_of, missing_graphemes, missing_set, supported_langs};
 pub use line::{FitBox, GrayLine, LINE_MAX_CHARS, LINE_MAX_HEIGHT, LINE_MAX_PX, LINE_MAX_WIDTH, LINE_MIN_PX, LineOpts, encode_gray_png, render_text};
 pub use render::{MISSING_ALPHA, Rendered, cmap_sample, render_face, render_face_w, render_specimen};
-pub use text::{TextSource, canvas_size, canvas_size_w, check_px, check_w, normalize_text, pick_text};
+pub use text::{TextSource, canvas_size, canvas_size_w, check_px, check_w, normalize_text, normalize_text_w, pick_text};
 
 /// Tăng khi đổi cách vẽ: khoá cache và URL (`r=`) đổi theo.
 pub const RENDERER_VERSION: &str = "preview-0.2.0";
@@ -36,4 +36,6 @@ pub const DEFAULT_SAMPLE: &str = "Hamburgefonts Ăn phở";
 pub const DEFAULT_SAMPLE_WIDE: &str = "Hamburgefonts Ăn phở — Sphinx of black quartz, judge my vow. Quả bưởi chín thơm lừng, nét chữ mềm mại 0123456789";
 pub const LATIN_FALLBACK: &str = "Hamburgefonts";
 pub const MAX_TEXT_CHARS: usize = 64;
+/// Trần ký tự ở bậc bề rộng > 1x (canvas dài hơn nên chữ dài hơn mới phủ tới mép). Bậc 1x giữ 64.
+pub const MAX_TEXT_CHARS_WIDE: usize = 110;
 pub const CMAP_SAMPLE_CHARS: usize = 12;
