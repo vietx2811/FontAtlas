@@ -151,8 +151,10 @@ export const SAMPLE_BASELINE = 0.56;
 export const LIST_PAD = 18;
 export const LIST_MIN_H = 56;
 /** Dòng Danh sách: cao = dải chữ + padding đều; `shift` dịch ảnh (đang căn giữa khung) để tâm dải chữ trùng tâm dòng, cụm info cũng căn giữa trên trục đó. */
-export function listRowMetrics(px: PxBucket, fontSize: number, w: WBucket = 10): { rowHeight: number; shift: number } {
+export function listRowMetrics(px: PxBucket, fontSize: number, w: WBucket = 10, m?: { baseline: number; capTop: number }): { rowHeight: number; shift: number } {
   const box = previewBox(px, fontSize, w).height;
   const band = (SAMPLE_BASELINE - SAMPLE_CAP_TOP) * box;
-  return { rowHeight: Math.ceil(Math.max(LIST_MIN_H, band + 2 * LIST_PAD)), shift: (0.5 - (SAMPLE_CAP_TOP + SAMPLE_BASELINE) / 2) * box };
+  // Chiều cao dòng luôn theo xấp xỉ (ảo hoá cuộn cần chiều cao cố định theo chỉ số); chỉ phần dịch ảnh dùng số đo thật của từng ảnh.
+  const center = m ? (m.baseline + m.capTop) / 2 : (SAMPLE_CAP_TOP + SAMPLE_BASELINE) / 2;
+  return { rowHeight: Math.ceil(Math.max(LIST_MIN_H, band + 2 * LIST_PAD)), shift: (0.5 - center) * box };
 }

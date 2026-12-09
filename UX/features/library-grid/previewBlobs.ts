@@ -10,14 +10,21 @@ export class PreviewHttpError extends Error {
   }
 }
 
-type Resp = { ok: boolean; status: number; blob(): Promise<Blob>; text(): Promise<string> };
+type Resp = { ok: boolean; status: number; blob(): Promise<Blob>; text(): Promise<string>; headers?: { get(name: string): string | null } };
+/** Số đo thật của ảnh (X-FA-Baseline / X-FA-CapTop): tỉ lệ 0..1 chiều cao ảnh, 0 = mép trên. */
+export type SampleMetrics = { baseline: number; capTop: number };
+/** Đọc header số đo; thiếu hoặc vô lý (ngoài 0..1, đỉnh chữ hoa không nằm trên baseline) → undefined để dùng xấp xỉ. */
+export function parseSampleMetrics(get: ((n: string) => string | null) | undefined): SampleMetrics | undefined {
+  const b = Number(get?.('X-FA-Baseline') ?? NaN); const c = Number(get?.('X-FA-CapTop') ?? NaN);
+  return Number.isFinite(b) && Number.isFinite(c) && c >= 0 && b <= 1 && c < b ? { baseline: b, capTop: c } : undefined;
+}
 export type BlobDeps = {
   fetch(url: string, init: { signal: AbortSignal }): Promise<Resp>;
   createObjectURL(b: Blob): string;
   revokeObjectURL(u: string): void;
 };
 
-type Entry = { refs: number; promise: Promise<string>; blobUrl?: string; ctrl: AbortController; lastRelease: number; cloud: boolean; started: boolean };
+type Entry = { metrics?: SampleMetrics; refs: number; promise: Promise<string>; blobUrl?: string; ctrl: AbortController; lastRelease: number; cloud: boolean; started: boolean };
 type Waiter = { go(): void; fail(e: unknown): void };
 
 const defaultDeps = (): BlobDeps => ({
@@ -60,6 +67,7 @@ export class PreviewBlobs {
           if (this.entries.get(url) === entry) this.entries.delete(url); // lỗi không cache
           throw new PreviewHttpError(res.status, code);
         }
+        entry.metrics = parseSampleMetrics(res.headers ? n => res.headers!.get(n) : undefined);
         const blob = await res.blob();
         if (ctrl.signal.aborted) throw new DOMException('aborted', 'AbortError');
         entry.blobUrl = this.deps.createObjectURL(blob);
@@ -118,6 +126,9 @@ export class PreviewBlobs {
       this.revoked++;
     }
   }
+
+  /** Số đo thật của ảnh đã tải (undefined: ảnh cũ trong cache không có header). */
+  metricsOf(url: string): SampleMetrics | undefined { return this.entries.get(url)?.metrics; }
 
   stats() {
     return { entries: this.entries.size, fetches: this.fetches, revoked: this.revoked };

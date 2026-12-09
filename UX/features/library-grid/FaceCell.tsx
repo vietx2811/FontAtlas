@@ -4,7 +4,7 @@ import './libraryGrid.css';
 import { CardTagChips, faceTags, licenseLabel } from './cardParts';
 import type { FaceTagSource } from './faceTags';
 import type { FontFaceLoader } from './fontFaceLoader';
-import { PreviewHttpError, type PreviewBlobs } from './previewBlobs';
+import { PreviewHttpError, type PreviewBlobs, type SampleMetrics } from './previewBlobs';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { NoteMark } from '../../components/ui/noteMark';
 import { LibMark } from '../../components/library/LibMark';
@@ -70,8 +70,8 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
   const { width: cw, height: ch } = fontSize ? previewBox(px, fontSize, w) : cssSize(px);
   const [state, setState] = useState<Exclude<CellState, 'live'>>('loading');
   const [errCode, setErrCode] = useState('');
-  const [shown, setShown] = useState<{ src: string; blob: string } | null>(null);
-  const shownRef = useRef<{ src: string; blob: string } | null>(null);
+  const [shown, setShown] = useState<{ src: string; blob: string; metrics?: SampleMetrics } | null>(null);
+  const shownRef = useRef<{ src: string; blob: string; metrics?: SampleMetrics } | null>(null);
   const [imgShown, setImgShown] = useState<string | null>(null);
   const [live, setLive] = useState<string | null>(null);
   const hovering = useRef(false);
@@ -100,7 +100,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
         done = true;
         if (!alive) { blobs.release(url); return; }
         const prev = shownRef.current;
-        shownRef.current = { src: url, blob };
+        shownRef.current = { src: url, blob, metrics: blobs.metricsOf(url) };
         setShown(shownRef.current);
         if (prev) blobs.release(prev.src);
         raf = requestAnimationFrame(() => { if (alive) setState('ready'); });
@@ -260,7 +260,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
       </div>
     );
   }
-  const listShift = layout === 'list' && fontSize ? listRowMetrics(px, fontSize, w).shift : 0;
+  const listShift = layout === 'list' && fontSize ? listRowMetrics(px, fontSize, w, shown?.metrics).shift : 0;
   const notes = (
     <>
       {row.onCloudOnly && (state === 'loading'
