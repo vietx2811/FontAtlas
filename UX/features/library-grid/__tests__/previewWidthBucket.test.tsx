@@ -71,3 +71,22 @@ describe('LibraryGrid chọn bậc w theo bề rộng dòng (chỉ Danh sách), 
     expect(ws.at(-1) ?? 10).toBe(10);
   });
 });
+
+describe('bề rộng khung chữ mẫu đo thật', () => {
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+  afterEach(() => { vi.useRealTimers(); });
+  it('dùng clientWidth của .fa-spec khi có (khung 700 ở lưới 2000 → bậc 20 với cỡ 30: 13·30·2=780 ≥ 700)', async () => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return (this as HTMLElement).classList.contains('fa-spec') ? 700 : 0; } });
+    try {
+      const ws: Array<number | undefined> = [];
+      const api = createMockLibraryApi([makeRow(0)]); const orig = api.previewUrl;
+      api.previewUrl = (row, o) => { ws.push(o.w); return orig(row, o); };
+      render(<LibraryGrid api={api} query={{}} width={2000} height={600} blobs={blobs()} fontSize={30} layout="list" />);
+      await settle();
+      await act(async () => { await vi.advanceTimersByTimeAsync(400); }); // debounce 200ms
+      await settle();
+      expect(ws.at(-1)).toBe(20);
+    } finally { if (desc) Object.defineProperty(HTMLElement.prototype, 'clientWidth', desc); else delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth; }
+  });
+});

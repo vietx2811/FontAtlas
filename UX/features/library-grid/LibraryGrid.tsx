@@ -127,7 +127,9 @@ export function LibraryGrid({
   const box = useRef<HTMLDivElement>(null);
   const size = useSize(box, { width, height });
   // Bậc bề rộng ảnh: chỉ Danh sách (chữ mẫu phủ tới mép phải). Lần đầu tính ngay; đổi cỡ cửa sổ thì debounce và chỉ đổi khi sang bậc MỚI.
-  const wTarget: WBucket = fontSize && layout === 'list' ? wBucketFor(fontSize, size.width - LIST_SPEC_CHROME) : 10;
+  // Bề rộng THẬT của khung chữ mẫu (.fa-spec của một dòng đã dựng) nên đổi cột thông tin/đệm không làm lệch; chưa có dòng thì dùng ước lượng.
+  const [specW, setSpecW] = useState(0);
+  const wTarget: WBucket = fontSize && layout === 'list' ? wBucketFor(fontSize, specW > 0 ? specW : size.width - LIST_SPEC_CHROME) : 10;
   const [w, setW] = useState<WBucket>(wTarget);
   useEffect(() => {
     if (wTarget === w) return;
@@ -135,6 +137,11 @@ export function LibraryGrid({
     return () => clearTimeout(t);
   }, [wTarget, w]);
   const { paged, snap } = usePagedFaces(api, query);
+  useLayoutEffect(() => {
+    if (layout !== 'list') { setSpecW(0); return; }
+    const spec = box.current?.querySelector<HTMLElement>('.fa-cell[data-layout="list"] .fa-spec');
+    setSpecW(spec ? Math.round(spec.clientWidth) : 0);
+  }, [layout, size.width, snap.total, snap.version]);
   const late = useLate(snap.pending && snap.total !== null);
   const firstPageIn = snap.total !== null || !!snap.error;
   useEffect(() => { if (firstPageIn) markReady('view'); }, [firstPageIn]);
