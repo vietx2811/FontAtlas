@@ -271,17 +271,20 @@
       st.textContent = `.__bf { position: fixed; top: 150px; width: 300px; height: 110px; z-index: 9999; }
         .__bf-a { left: 540px; -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); background: rgba(128,128,128,.05); }
         .__bf-b { left: 860px; background: transparent; } .__bf-b::before { content: ''; position: absolute; inset: 0; z-index: -1; -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); background: rgba(128,128,128,.05); }
+        .__bf-d { left: 540px; top: 290px; will-change: backdrop-filter; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); background: rgba(128,128,128,.05); }
+        .__bf-e { left: 860px; top: 290px; transform: translateZ(0); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); background: rgba(128,128,128,.05); }
+        .__bf-f { left: 1180px; top: 290px; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); background: rgba(128,128,128,.4); }
         .__bf-c { left: 1180px; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); background: rgba(128,128,128,.05); }`;
       document.head.append(st);
       const mk = c => { const d = document.createElement('div'); d.className = '__bf ' + c; document.body.append(d); return d; };
-      const A = mk('__bf-a'), B = mk('__bf-b'), C = mk('__bf-c');
+      const A = mk('__bf-a'), B = mk('__bf-b'), C = mk('__bf-c'), D = mk('__bf-d'), E = mk('__bf-e'), F = mk('__bf-f');
       await settle(400);
       const bf = el => { const c = getComputedStyle(el); return c.backdropFilter || c.webkitBackdropFilter || 'none'; };
       const hdr = document.querySelector('header.fa-topbar');
-      const info = { elem: bf(A), pseudo: bf(B) === 'none' ? getComputedStyle(B, '::before').backdropFilter || getComputedStyle(B, '::before').webkitBackdropFilter || 'none' : bf(B), elemNoSaturate: bf(C), topbarBefore: getComputedStyle(hdr, '::before').backdropFilter || getComputedStyle(hdr, '::before').webkitBackdropFilter || 'none', supports: CSS.supports('backdrop-filter', 'blur(4px)') + '/' + CSS.supports('-webkit-backdrop-filter', 'blur(4px)'), reduce: document.documentElement.hasAttribute('data-reduce-transparency'), mqReduce: matchMedia('(prefers-reduced-transparency: reduce)').matches };
+      const info = { transparentConf: window.__QA_TRANSPARENT ?? 'n/a', willChange: bf(D), translateZ: bf(E), elem: bf(A), pseudo: bf(B) === 'none' ? getComputedStyle(B, '::before').backdropFilter || getComputedStyle(B, '::before').webkitBackdropFilter || 'none' : bf(B), elemNoSaturate: bf(C), topbarBefore: getComputedStyle(hdr, '::before').backdropFilter || getComputedStyle(hdr, '::before').webkitBackdropFilter || 'none', supports: CSS.supports('backdrop-filter', 'blur(4px)') + '/' + CSS.supports('-webkit-backdrop-filter', 'blur(4px)'), reduce: document.documentElement.hasAttribute('data-reduce-transparency'), mqReduce: matchMedia('(prefers-reduced-transparency: reduce)').matches };
       await log('PROBE-backdrop ' + JSON.stringify(info), true);
       await snap('backdrop-probe');
-      A.remove(); B.remove(); C.remove(); st.remove();
+      A.remove(); B.remove(); C.remove(); D.remove(); E.remove(); F.remove(); st.remove();
       if (sc) sc.scrollTop = 0; document.querySelector('button[aria-label="Lưới"]')?.click(); await settle(300);
     } catch (e) { await log('khối-lỗi: probe backdrop', false, String(e && e.stack || e).slice(0, 400)); }
     const roboto = cells().find(c => /Roboto/.test(c.textContent) && !/Italic/.test(c.textContent));
