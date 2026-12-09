@@ -42,7 +42,11 @@
 .fa-inline-input { margin: 2px 9px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--fg); font-size: 13px; }
 
 .fa-side-foot { padding-block: 6px 2px; }
-.fa-foot-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 40px; padding: 0 4px; }
+.fa-foot-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; height: 40px; padding: 0; }
+/* Sidebar đã là lớp kính: nút chân không thêm nền tròn/viền/bóng (không chồng kính lên kính); nền chỉ hiện khi hover hoặc đang bật. */
+:root:root:root .fa-foot-actions .fa-iconbtn { background: transparent; border-color: transparent; box-shadow: none; }
+:root:root:root .fa-foot-actions .fa-iconbtn:hover:not(:disabled) { background: var(--nav-hover); }
+:root:root:root:root .fa-foot-actions .fa-iconbtn[aria-pressed="true"], :root:root:root:root .fa-foot-actions .fa-iconbtn[aria-expanded="true"] { background: var(--nav-active); color: var(--fg); }
 
 /* Rail 56px: chỉ icon; nhãn vẫn là tên truy cập (aria-label). */
 .fa-side[data-collapsed="true"] :is(.fa-lbl, .fa-n, .fa-kbd, .fa-more, .fa-sec) { display: none; }
