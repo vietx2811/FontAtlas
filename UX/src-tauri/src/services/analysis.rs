@@ -539,35 +539,44 @@ pub fn class_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<ClassFacet
 /// nên tổng các giá trị có thể lớn hơn số family (family có kiểu khác nhau).
 pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyFacetDto>, CmdError> {
     use crate::dto::library::AnatomyGroupDto;
+    use fontatlas_store::SLOT_UNKNOWN;
     // một ảnh chụp: job nền đang ghi song song
-    let (rows, queued) = state.with_store(|s| Ok(s.trait_snapshot(TRAITS_VERSION)?))?;
-    let mut by: std::collections::HashMap<(String, fontatlas_index::FaceKey), Option<String>> = Default::default();
-    for (key, id, value) in rows {
-        let key = fontatlas_index::FaceKey { hash: blake3::Hash::from(key.hash).to_hex().to_string(), index: key.face_index };
-        by.insert((id, key), value);
-    }
-    let waiting: std::collections::HashSet<fontatlas_index::FaceKey> = queued
-        .into_iter()
-        .map(|p| fontatlas_index::FaceKey { hash: blake3::Hash::from(p.key.hash).to_hex().to_string(), index: p.key.face_index })
-        .collect();
+    let snap = state.with_store(|s| Ok(s.trait_snapshot(TRAITS_VERSION)?))?;
     let by_family = q.anatomy_group == AnatomyGroupDto::Family;
-    let family_of: std::collections::HashMap<fontatlas_index::FaceKey, String> = if by_family {
-        state
-            .with_store(|s| Ok(s.face_family_keys()?))?
-            .into_iter()
-            .map(|(k, fam)| (fontatlas_index::FaceKey { hash: blake3::Hash::from(k.hash).to_hex().to_string(), index: k.face_index }, fam))
+    // family → số nguyên; chỉ dựng khi đếm theo family
+    let mut family_id: std::collections::HashMap<([u8; 32], u32), u32> = Default::default();
+    if by_family {
+        let mut ids: std::collections::HashMap<String, u32> = Default::default();
+        for (k, fam) in state.with_store(|s| Ok(s.face_family_keys()?))? {
+            let next = ids.len() as u32;
+            family_id.insert((k.hash, k.face_index), *ids.entry(fam).or_insert(next));
+        }
+    }
+    // mỗi face của một tập khoá: chờ đo? ô giá trị? family? — tra một lần, dùng lại cho cả 15 đặc trưng
+    struct Row<'a> {
+        waiting: bool,
+        cell: Option<&'a [u8; fontatlas_store::SHIPPED_LEN]>,
+        family: Option<u32>,
+    }
+    let resolve = |keys: &std::collections::HashSet<fontatlas_index::FaceKey>| -> Vec<Row<'_>> {
+        keys.iter()
+            .map(|k| {
+                let raw = blake3::Hash::from_hex(&k.hash).ok().map(|h| (*h.as_bytes(), k.index));
+                match raw {
+                    Some(r) => Row { waiting: snap.pending.contains(&r), cell: snap.cells.get(&r), family: family_id.get(&r).copied() },
+                    None => Row { waiting: false, cell: None, family: None },
+                }
+            })
             .collect()
-    } else {
-        Default::default()
     };
-    let all = crate::services::library::matching_keys(state, q)?;
+    let all = resolve(&crate::services::library::matching_keys(state, q)?);
     let mut out = Vec::new();
-    for (id, codes) in SHIPPED {
+    for (t, (id, codes)) in SHIPPED.iter().enumerate() {
         let own;
         let allowed = if q.anatomy.iter().any(|a| a.trait_id == *id) {
             let mut other = q.clone();
             other.anatomy.retain(|a| a.trait_id != *id);
-            own = crate::services::library::matching_keys(state, &other)?;
+            own = resolve(&crate::services::library::matching_keys(state, &other)?);
             &own
         } else {
             &all
@@ -577,26 +586,24 @@ pub fn anatomy_facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<AnatomyF
             .chain([&NOT_APPLICABLE])
             .map(|c| AnatomyValueDto { code: (*c).into(), count: 0, beta: fontatlas_core::anatomy2::is_beta(id, c) })
             .collect();
-        // (family, giá trị) đã đếm; face mode: mỗi face một lần
-        let mut seen: std::collections::HashSet<(String, Option<String>)> = Default::default();
-        let mut unknown = 0u32;
-        let mut pending = 0u32;
-        for k in allowed {
-            if waiting.contains(k) {
+        // (family, ô) đã đếm; face mode: mỗi face một lần
+        let mut seen: std::collections::HashSet<(u32, u8)> = Default::default();
+        let (mut unknown, mut pending) = (0u32, 0u32);
+        for row in allowed {
+            if row.waiting {
                 pending += 1;
                 continue;
             }
-            let value = by.get(&(id.to_string(), k.clone())).and_then(Option::as_deref);
-            let slot = value.filter(|v| values.iter().any(|x| x.code == *v));
+            let slot = row.cell.map_or(SLOT_UNKNOWN, |c| c[t]);
             if by_family {
-                let Some(fam) = family_of.get(k) else { continue };
-                if !seen.insert((fam.clone(), slot.map(str::to_string))) {
+                let Some(fam) = row.family else { continue };
+                if !seen.insert((fam, slot)) {
                     continue;
                 }
             }
-            match slot.and_then(|v| values.iter_mut().find(|x| x.code == v)) {
-                Some(x) => x.count += 1,
-                None => unknown += 1,
+            match values.get_mut(slot as usize) {
+                Some(x) if slot != SLOT_UNKNOWN => x.count += 1,
+                _ => unknown += 1,
             }
         }
         out.push(AnatomyFacetDto { trait_id: (*id).into(), values, unknown, pending });

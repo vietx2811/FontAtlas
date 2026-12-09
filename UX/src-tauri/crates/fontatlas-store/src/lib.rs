@@ -55,7 +55,7 @@ pub use rescan::{FileImportOutcome, MISSING_RETENTION_MS, RebuildReport, SourceR
 pub use query::{AnatomyGroup, ClassAxis, ClassHistogram, DEFAULT_LIMIT, FacePage, FaceQuery, FaceRow, FamilyGroup, FilterFacets, LangFilter, LangHit, MAX_LIMIT, SortKey, TraitFilter, ViFilter, WIDTH_PCT, width_pct_span};
 pub use name_clash::NameClash;
 pub use library::{EnqueueReport, SETTING_LIBRARY_ROOT, LibState, OriginStat, QUEUE_MAX_TRIES, QueueItem, QueueStats, SyncPlan};
-pub use traits::{StoredTrait, TraitPending};
+pub use traits::{SHIPPED_LEN, SLOT_UNKNOWN, StoredTrait, TraitPending, TraitSnapshot};
 pub use langs::{LangCount, LangPending, LangProgress, LangRow};
 pub use open::{BACKUP_DIR, LIBRARY_FILE, OpenReport, Store, USER_FILE};
 pub use overrides::ClassificationOverride;

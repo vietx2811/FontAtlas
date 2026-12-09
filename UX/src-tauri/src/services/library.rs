@@ -400,31 +400,20 @@ pub(crate) fn raw_matches(p: &fontatlas_index::FaceProfile, ranges: &[RawAxisRan
     })
 }
 
-/// Every matching face, using existing Store predicates and paging beyond Store's 1000-row cap.
+/// Every matching face (same Store predicates and scope as `query_faces`), as keys only, in one query.
 /// Used for family ranking/stats; the caller owns family paging, not SQL face paging.
 pub(crate) fn matching_keys(
     state: &AppState,
     q: &FaceQueryDto,
 ) -> Result<std::collections::HashSet<fontatlas_index::FaceKey>, CmdError> {
-    let mut query = q.clone();
-    query.offset = 0;
-    query.limit = 1000;
-    let mut out = std::collections::HashSet::new();
-    loop {
-        let page = query_faces(state, &query)?;
-        let n = page.items.len();
-        for r in page.items {
-            out.insert(fontatlas_index::FaceKey {
-                hash: r.hash_hex,
-                index: r.face_index,
-            });
-        }
-        if n == 0 || u64::from(query.offset) + n as u64 >= page.total {
-            break;
-        }
-        query.offset = query.offset.saturating_add(n as u32);
-    }
-    Ok(out)
+    // cùng bộ lọc và scope với `query_faces`, nhưng chỉ lấy khoá một lượt (không phân trang, không dựng hàng hiển thị)
+    let scope = scope_of(state, q)?;
+    let sq = to_store_query(q);
+    let keys = state.with_store(|s| Ok(s.face_keys_scoped(&sq, scope.as_deref())?))?;
+    Ok(keys
+        .into_iter()
+        .map(|(h, i)| fontatlas_index::FaceKey { hash: blake3::Hash::from(h).to_hex().to_string(), index: i })
+        .collect())
 }
 
 pub fn set_favorite(state: &Arc<AppState>, face: &FaceKeyDto, on: bool) -> Result<(), CmdError> {

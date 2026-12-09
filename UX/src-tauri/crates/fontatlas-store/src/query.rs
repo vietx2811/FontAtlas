@@ -798,6 +798,38 @@ impl Store {
         page
     }
 
+    /// Chỉ khoá (hash, face_index) của MỌI face khớp `q` trong `scope`; cùng `FROM`/`WHERE` với `query_faces_scoped`,
+    /// bỏ sắp xếp, phân trang và các cột hiển thị (đường dẫn, cloud, ngày tạo… tốn nhất khi lấy cả thư viện).
+    pub fn face_keys_scoped(&self, q: &FaceQuery, scope: Option<&[(i64, f32)]>) -> Result<Vec<([u8; 32], u32)>, StoreError> {
+        let scoped = scope.is_some();
+        if let Some(sc) = scope {
+            self.load_scope(sc)?;
+        }
+        let out = self.face_keys_inner(q, scoped);
+        if scoped {
+            let _ = self.conn.execute("DELETE FROM temp.scope", []);
+        }
+        out
+    }
+
+    fn face_keys_inner(&self, q: &FaceQuery, scoped: bool) -> Result<Vec<([u8; 32], u32)>, StoreError> {
+        let from = if scoped {
+            "faces f JOIN files fi ON fi.file_id = f.file_id JOIN temp.scope sc ON sc.face_id = f.face_id"
+        } else {
+            "faces f JOIN files fi ON fi.file_id = f.file_id"
+        };
+        let (w, p) = where_clause(q);
+        let refs: Vec<&dyn ToSql> = p.iter().map(|v| v as &dyn ToSql).collect();
+        let mut st = self.conn.prepare(&format!("SELECT fi.hash, f.face_index FROM {from} WHERE {w}"))?;
+        let rows = st.query_map(refs.as_slice(), |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?)))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (h, i) = r?;
+            out.push((hash_from_blob(h)?, i));
+        }
+        Ok(out)
+    }
+
     fn query_faces_inner(&self, q: &FaceQuery, scoped: bool) -> Result<FacePage, StoreError> {
         let from = format!(
             "{}{}",
