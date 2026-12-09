@@ -34,6 +34,16 @@ describe('Top Bar một hàng', () => {
     order.slice(1).forEach((el, i) => expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
   });
 
+  it('nút mắt và lưới/danh sách cùng một nhóm "Hiển thị" ở mép phải; lưới/danh sách vẫn là segmented', async () => {
+    await mount();
+    const group = q('header.fa-topbar > .fa-display')!;
+    expect(group.getAttribute('role')).toBe('group');
+    expect(group.getAttribute('aria-label')).toBe('Hiển thị');
+    expect(group.querySelector('[data-testid=view-open]')).toBeTruthy();
+    expect(group.querySelector('.fa-seg')?.querySelectorAll('button')).toHaveLength(2);
+    expect(q('header.fa-topbar > .fa-tools-sep')!.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('⌘F và ⌘K đưa con trỏ vào ô tìm; ⌥⌘F vẫn mở nhóm lọc; Esc ở ô trống thì rời ô', async () => {
     await mount();
     for (const key of ['f', 'k']) {

@@ -12,7 +12,9 @@
 
 /* Trong thanh: nút phẳng, không mỗi nút một viền/bóng; từng NHÓM mới nằm trong một viên. */
 :root:root:root .fa-topbar :is(.fa-iconbtn, .fa-fg-btn) { background: transparent; border-color: transparent; box-shadow: none; }
-:root:root:root .fa-topbar :is([data-testid="filter-groups"], .fa-seg, .fa-search[data-open="false"][data-has="false"]) { background: var(--chrome-hover); border: 1px solid var(--material-line); border-radius: 999px; box-shadow: none; }
-:root:root:root .fa-topbar [data-testid="view-open"] { background: var(--chrome-hover); border-color: var(--material-line); }
+:root:root:root .fa-topbar :is([data-testid="filter-groups"], .fa-display, .fa-search[data-open="false"][data-has="false"]) { background: var(--chrome-hover); border: 1px solid var(--material-line); border-radius: 999px; box-shadow: none; }
+/* Nhóm Hiển thị: mắt + lưới/danh sách trong MỘT viên; lưới/danh sách vẫn là segmented nhưng không thêm viên thứ hai. */
+.fa-display { display: flex; align-items: center; gap: 2px; padding: 2px; }
+:root:root:root .fa-topbar .fa-display .fa-seg { background: transparent; border-color: transparent; padding: 0; }
 :root:root:root .fa-topbar :is(.fa-iconbtn, .fa-fg-btn, .fa-search[data-open="false"][data-has="false"]):hover:not(:disabled):not([aria-disabled="true"]) { background: var(--chrome-active); }
-:root:root:root:root .fa-topbar :is(.fa-iconbtn[aria-pressed="true"], .fa-fg-btn[data-set="true"], .fa-fg-btn[aria-expanded="true"]) { background: var(--accent-soft); color: var(--accent-ink); }
+:root:root:root:root .fa-topbar :is(.fa-iconbtn[aria-pressed="true"], .fa-iconbtn[aria-expanded="true"], .fa-fg-btn[data-set="true"], .fa-fg-btn[aria-expanded="true"]) { background: var(--accent-soft); color: var(--accent-ink); }

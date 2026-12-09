@@ -32,6 +32,11 @@ describe('thanh công cụ kính liền + scroll edge', () => {
     expect(find('.fa-topbar :is(.fa-iconbtn, .fa-fg-btn)', 'box-shadow: none')).toBeDefined();
     expect(find('[data-testid="filter-groups"]', 'border-radius: 999px')).toBeDefined();
   });
+  it('nhóm Hiển thị (mắt + lưới/danh sách) là một viên; lưới/danh sách bên trong không thêm viên thứ hai', () => {
+    expect(find('.fa-display', 'border-radius: 999px')).toBeDefined();
+    expect(find('.fa-display .fa-seg', 'border-color: transparent')).toBeDefined();
+    expect(rules.some(r => r.sel.includes('[data-testid="view-open"]') && r.body.includes('border-color: var(--material-line)'))).toBe(false);
+  });
   it('ghi chiều cao thanh vào .fa-main', () => {
     const header = createRef<HTMLElement>();
     const Probe = () => { useTopbarHeight(header); return <main className="fa-main"><header ref={header as React.RefObject<HTMLElement>} /></main>; };

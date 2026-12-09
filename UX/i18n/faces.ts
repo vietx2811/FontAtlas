@@ -53,6 +53,7 @@ export const FACES_I18N = {
   'faces.famTooBig': 'Family có hơn 2.000 kiểu; hãy mở font đại diện.',
   'main.library': 'Thư viện',
   'main.layoutGroup': 'Kiểu hiển thị',
+  'main.displayGroup': 'Hiển thị',
   'main.gridTip': 'Hiện dạng lưới',
   'main.grid': 'Lưới',
   'main.listTip': 'Hiện dạng danh sách',
