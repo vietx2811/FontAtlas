@@ -2376,6 +2376,37 @@
       if (fams().length) { press('g', { code: 'KeyG', altKey: true }); await wait(() => !fams().length && cellsR().length > 0, 10000); }
       await settle(600);
       await run('reanalyze-menu-font', cellsR()[0], '__QA_LANG__');
+      // Như người dùng: chuột phải vào ô ở mép trên, ở giữa, ở mép dưới khung lưới (KHÔNG cuộn trước); menu phải ở lại ≥ 1 s.
+      // Ghi dòng thời gian + phần tử phát scroll. Không đổi điều kiện đạt của các bước khác.
+      try {
+        const scroller = el => { for (let n = el?.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight + 4) return n; } return null; };
+        const first = cellsR()[0]; const sc = scroller(first);
+        const stay = async (step, pick) => {
+          press('Escape'); await settle(300);
+          const cs = cellsR(); const el = pick(cs, sc);
+          if (!el) { await log(step, false, { target: false, cells: cs.length, scroller: !!sc }); return; }
+          const rect = el.getBoundingClientRect(), box = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+          const t0 = performance.now(), evs = []; const mark = n => evs.push([n, Math.round(performance.now() - t0)]);
+          const desc = n => n && n.nodeType === 1 ? (n.tagName.toLowerCase() + (n.dataset?.testid ? '[' + n.dataset.testid + ']' : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ')[0] : '')) : String(n && n.nodeName);
+          const evNames = ['scroll', 'blur', 'resize', 'pointerdown', 'focusout'];
+          const evFn = e => { if (evs.length < 40) mark(e.type + (e.type === 'scroll' ? ' ' + desc(e.target) + ' top=' + Math.round(e.target.scrollTop ?? 0) : '')); };
+          evNames.forEach(n => window.addEventListener(n, evFn, true));
+          let up = false; const mo = new MutationObserver(() => { const u = !!document.querySelector('[role=menu]'); if (u !== up) { up = u; mark(u ? 'menu+' : 'menu-'); } });
+          mo.observe(document.body, { childList: true, subtree: true });
+          const topBefore = sc?.scrollTop ?? null;
+          const taken = rightClick(el);
+          await wait(() => document.querySelector('[role=menu]'), 3000);
+          await sleep(1000);
+          const stillOpen = !!document.querySelector('[role=menu]');
+          mo.disconnect(); evNames.forEach(n => window.removeEventListener(n, evFn, true));
+          await log(step, stillOpen, { taken, stillOpen, pos: { cellTop: Math.round(rect.top - box.top), cellBottom: Math.round(box.bottom - rect.bottom), h: Math.round(rect.height) }, scrollTop: [topBefore, sc?.scrollTop ?? null], evs: evs.slice(0, 16) });
+          press('Escape'); await settle(300);
+        };
+        if (sc) sc.scrollTop = 0; await settle(400);
+        await stay('menu-stays-top', cs => cs[0]);
+        await stay('menu-stays-middle', cs => cs[Math.floor(cs.length / 2)]);
+        await stay('menu-stays-bottom', (cs, sc2) => { const b = sc2 ? sc2.getBoundingClientRect().bottom : innerHeight; return [...cs].reverse().find(c => c.getBoundingClientRect().top < b - 2) ?? cs[cs.length - 1]; });
+      } catch (e) { await log('menu-stays', false, String(e && e.stack || e).slice(0, 300)); }
       press('g', { code: 'KeyG', altKey: true }); await wait(() => fams().length > 0, 10000); await settle(600);
       await run('reanalyze-menu-family', fams()[0], '__QA_LANG__');
       press('g', { code: 'KeyG', altKey: true }); await wait(() => !fams().length, 10000); await settle(300);
