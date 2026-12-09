@@ -2226,12 +2226,17 @@
       const anatomy = async q => { const f = await inv('anatomy_facets', { q }); return { traits: f.length, pending: Math.max(0, ...f.map(x => x.pending)), values: JSON.stringify(f.map(x => [x.traitId, x.unknown, x.values])) }; };
       const measured = async q => { let a = null; for (let i = 0; i < 240; i++) { a = await anatomy(q); if (a.traits && a.pending === 0) break; await sleep(250); } return a; };
       const baseQ = { text: null, vi: null, license: [], variable: null, italic: null, sourceIds: [], favoritesOnly: false, collectionId: null, tagIds: [], includeMissing: false, sort: 'family', descending: false, offset: 0, limit: 5000 };
+      // Số đo của TỪNG face (mã của mỗi đặc trưng), để khi tổng đổi thì chỉ ra đúng file.
+      const perFace = async () => { const m = new Map(); for (const r of (await inv('query_faces', { q: baseQ })).items) { const f = await inv('anatomy_facets', { q: { ...baseQ, faceKeys: [{ hashHex: r.hashHex, faceIndex: r.faceIndex }] } }); m.set(r.hashHex + ':' + r.faceIndex, { file: (r.path ?? r.fullName ?? r.family).split('/').pop(), v: Object.fromEntries(f.map(x => [x.traitId, x.values.filter(v => v.count).map(v => v.code).join('|') || (x.pending ? 'pending' : x.unknown ? 'unknown' : '-')])) }); } return m; };
+      const faceDiff = (a, b) => [...a].flatMap(([k, x]) => { const y = b.get(k); return !y ? [{ file: x.file, gone: true }] : Object.keys({ ...x.v, ...y.v }).filter(t => x.v[t] !== y.v[t]).map(t => ({ file: x.file, trait: t, before: x.v[t], after: y.v[t] })); }).slice(0, 8);
+      const jobs = async () => (await inv('list_tasks', {})).tasks?.map(x => `${x.kind}:${x.titleKey}:${x.state}`) ?? [];
       // Đóng mọi thứ đang mở, xoá thông báo và việc đã xong của lượt trước, rồi mở menu trên `target`, bấm "Phân tích lại".
       const run = async (step, target, lang) => {
         const word = lang === 'en' ? 'Re-analyze' : 'Phân tích lại';
         const done = lang === 'en' ? /Re-analyzed \d[\d.,]* files?/ : /Đã phân tích lại \d[\d.,]* file/;
         clear(); await wait(() => !toastText(done), 8000);
         const before = await measured(baseQ);
+        const facesBefore = await perFace(), jobsBefore = await jobs();
         // Việc đã xong còn nằm trong khay vài giây: chờ khay trống để không đọc nhầm dòng của bước trước.
         const clean = !!(await wait(() => !document.querySelector('[data-testid=task-button]'), 30000));
         if (!target) { await log(step, false, { target: false }); return; }
@@ -2250,8 +2255,14 @@
         press('Escape'); await wait(() => !document.querySelector('[data-testid=task-popover]'), 3000);
         const after = await measured(baseQ);
         const same = !!before && !!after && before.values === after.values;
-        // Số đo đổi sau khi phân tích lại cùng file là điều đáng ngờ: ghi đúng đặc trưng nào đổi.
-        const diff = same || !before || !after ? undefined : (() => { const a = JSON.parse(before.values), b = JSON.parse(after.values); return b.filter((x, i) => JSON.stringify(x) !== JSON.stringify(a[i])).map(x => ({ before: a.find(y => y[0] === x[0]), after: x })).slice(0, 3); })();
+        // Số đo đổi sau khi phân tích lại cùng file là điều đáng ngờ: ghi file, đặc trưng, trước/sau, việc đang chạy; đọc lại sau 5 s để biết đổi thật hay chỉ chưa xong.
+        let diff;
+        if (before && after && !same) {
+          const faces = faceDiff(facesBefore, await perFace()), jobsAfter = await jobs();
+          await sleep(5000);
+          const later = await anatomy(baseQ);
+          diff = { faces, jobsBefore, jobsAfter, pendingBefore: before.pending, laterSameAsBefore: later.values === before.values, laterPending: later.pending, facesLater: faceDiff(facesBefore, await perFace()) };
+        }
         await log(step, clean && enabled && !!toast && !!task && !!after && after.traits > 0 && after.pending === 0 && same,
           { items: item ? undefined : items, clean, enabled, toast: toast?.slice(0, 120) ?? null, task, pending: after?.pending, traits: after?.traits, same, diff });
       };
