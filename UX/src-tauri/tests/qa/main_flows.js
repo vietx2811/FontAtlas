@@ -985,7 +985,9 @@
         const star = () => document.querySelector('[data-testid=family-favorite]');
         const before = favN(), dbBefore = await favTotal();
         const t0 = performance.now(), on = pressStar(star()); await sleep(30); const pressed = star()?.getAttribute('aria-pressed');
-        const counted = !!(await wait(() => favN() > before, 8000)), countMs = Math.round(performance.now() - t0), dbOn = await favTotal(), stayed = !!document.querySelector('[data-testid=family-grid]');
+        const counted = !!(await wait(() => favN() > before, 8000)), countMs = Math.round(performance.now() - t0), stayed = !!document.querySelector('[data-testid=family-grid]');
+        // Số ở thanh bên cộng trước khi ghi xong (starDelta): chờ DB có hạn, vẫn đòi DB phải tăng.
+        let dbOn = await favTotal(); for (let i = 0; i < 32 && dbOn <= dbBefore; i++) { await sleep(250); dbOn = await favTotal(); }
         // Nạp lại từ DB (lưới dựng lại ở mục Yêu thích rồi về Tất cả): dấu sao còn nguyên.
         favNav()?.click();
         const kept = !!(await wait(() => star()?.getAttribute('aria-pressed') === 'true', 10000));
