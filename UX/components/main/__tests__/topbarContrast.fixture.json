@@ -1,0 +1,17 @@
+{
+  "source": "Đo trên ảnh chụp cửa sổ THẬT (screencapture -l, app debug Tauri/WKWebView, 2026-12-09), pixel sau blur; WCAG 2.x; nền = phân vị 85% (sáng) / 15% (tối), chữ = phân vị 1% / 99% của luma trong vùng chữ",
+  "minRatio": 4.5,
+  "edgeDimPct": 30,
+  "edgeBlurPx": 30,
+  "capsulePct": 82,
+  "cases": [
+    { "theme": "light", "scene": "worst: khối đen thuần ngay dưới thanh", "element": "title", "ratio": 6.5 },
+    { "theme": "dark", "scene": "worst: khối trắng thuần ngay dưới thanh", "element": "title", "ratio": 6.1 },
+    { "theme": "light", "scene": "worst: khối đen thuần ngay dưới thanh", "element": "capsule", "ratio": 11.6 },
+    { "theme": "dark", "scene": "worst: khối trắng thuần ngay dưới thanh", "element": "capsule", "ratio": 13.6 },
+    { "theme": "light", "scene": "Danh sách đã cuộn, chữ mẫu đen to dưới thanh", "element": "capsule", "ratio": 11.8 },
+    { "theme": "dark", "scene": "Danh sách đã cuộn", "element": "capsule", "ratio": 13.6 },
+    { "theme": "light", "scene": "Lưới đã cuộn", "element": "title", "ratio": 13.4 },
+    { "theme": "dark", "scene": "Lưới đã cuộn", "element": "title", "ratio": 16.6 }
+  ]
+}

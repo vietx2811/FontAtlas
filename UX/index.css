@@ -111,7 +111,10 @@
     --glass-blur: blur(14px) saturate(180%); --glass-drop: 0 10px 28px rgba(0, 0, 0, .16), 0 2px 6px rgba(0, 0, 0, .08);
     /* Chất liệu "regular" của bề mặt nổi (menu, hộp thoại, toast): đủ đục để chữ đạt AA trên mọi nền. */
     --material: color-mix(in srgb, var(--float) 82%, transparent); --material-blur: blur(24px) saturate(180%); --material-line: var(--glass-line);
-    --material-bar: color-mix(in srgb, var(--panel) 85%, transparent); /* thanh công cụ: gần đặc sau cụm nút để chữ luôn đạt tương phản (worst-case: nội dung đen/trắng thuần phía sau, không tính blur); phần nhìn xuyên nằm ở dải scroll edge bên dưới */
+    /* Thanh công cụ = Liquid Glass chuẩn: KHÔNG có nền riêng. Chữ đọc được nhờ scroll edge .soft (mờ + dim tăng dần ở mép trên nội dung) và viên kính cục bộ cho từng nhóm nút.
+       Các số dưới đây là số đã ĐO trên ảnh cửa sổ thật (components/main/__tests__/topbarContrast.fixture.json); đổi số thì phải đo lại. */
+    --edge-dim: color-mix(in srgb, var(--panel) 30%, transparent); --edge-blur: blur(30px) saturate(180%);
+    --bar-glass-hi: color-mix(in srgb, var(--panel) 82%, transparent); --bar-glass-lo: color-mix(in srgb, var(--panel) 74%, transparent);
     --fg: #2A2A2A;
     --accent-ink: color-mix(in srgb, var(--accent) 78%, #000);
     --on: #3FA66B;
@@ -302,13 +305,13 @@
 }
 
 /* Reduce Transparency: nền đặc. Cờ do app đặt (WKWebView không có media query này); media query cho trình duyệt khác. */
-:root[data-reduce-transparency] { --glass-hi: var(--card); --glass-lo: var(--card); --glass-blur: none; --material: var(--float); --material-bar: var(--panel); --material-blur: none; }
+:root[data-reduce-transparency] { --glass-hi: var(--card); --glass-lo: var(--card); --glass-blur: none; --material: var(--float); --material-blur: none; --edge-dim: color-mix(in srgb, var(--panel) 88%, transparent); --edge-blur: blur(30px); --bar-glass-hi: color-mix(in srgb, var(--panel) 97%, transparent); --bar-glass-lo: color-mix(in srgb, var(--panel) 97%, transparent); }
 @media (prefers-reduced-transparency: reduce) {
-    :root:root { --glass-hi: var(--card); --glass-lo: var(--card); --glass-blur: none; --material: var(--float); --material-bar: var(--panel); --material-blur: none; }
+    :root:root { --glass-hi: var(--card); --glass-lo: var(--card); --glass-blur: none; --material: var(--float); --material-blur: none; --edge-dim: color-mix(in srgb, var(--panel) 88%, transparent); --edge-blur: blur(30px); --bar-glass-hi: color-mix(in srgb, var(--panel) 97%, transparent); --bar-glass-lo: color-mix(in srgb, var(--panel) 97%, transparent); }
 }
 /* Increase Contrast: nền đặc, viền rõ. */
 @media (prefers-contrast: more) {
-    :root:root { --glass-hi: var(--card); --glass-lo: var(--card); --glass-blur: none; --material: var(--float); --material-bar: var(--panel); --material-blur: none; --material-line: color-mix(in srgb, var(--fg) 55%, transparent); --glass-line: color-mix(in srgb, var(--fg) 55%, transparent); }
+    :root:root { --glass-hi: var(--card); --glass-lo: var(--card); --glass-blur: none; --material: var(--float); --material-blur: none; --edge-dim: color-mix(in srgb, var(--panel) 92%, transparent); --edge-blur: blur(30px); --bar-glass-hi: var(--panel); --bar-glass-lo: var(--panel); --material-line: color-mix(in srgb, var(--fg) 55%, transparent); --glass-line: color-mix(in srgb, var(--fg) 55%, transparent); }
 }
 .fa-glass {
     background: linear-gradient(180deg, var(--glass-hi), var(--glass-lo));

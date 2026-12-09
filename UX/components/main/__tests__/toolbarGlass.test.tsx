@@ -15,8 +15,9 @@ describe('thanh công cụ kính liền + scroll edge', () => {
   it('nổi trên nội dung ở trang thư viện; lớp mờ nằm ở ::before để popover fixed bên trong không bị lệch', () => {
     expect(find('.fa-main > .fa-topbar', 'position: absolute')).toBeDefined();
     const blur = rules.filter(r => r.body.includes('backdrop-filter'));
-    expect(blur.map(r => r.sel)).toEqual(['.fa-topbar::before, .dup-h::before', '.fa-topbar::after, .dup-h::after']); // chỉ trên pseudo-element, không trên header
-    expect(blur[0].body).toContain('var(--material-blur)');
+    expect(blur.map(r => r.sel)[0]).toBe('.fa-topbar::before, .dup-h::before'); // lớp mờ chỉ trên pseudo-element, không trên header
+    expect(blur.some(r => /^\.fa-topbar\s*\{|^\.fa-topbar,\s*\.dup-h\s*$/.test(r.sel))).toBe(false);
+    expect(blur[0].body).toContain('var(--edge-blur)');
   });
   it('lưới face và lưới family chừa đúng chiều cao thanh, cuộn thì đi xuống dưới thanh', () => {
     for (const part of ['[data-testid="library-grid-scroller"]', '.fa-fam-grid']) {
@@ -49,30 +50,51 @@ describe('thanh công cụ kính liền + scroll edge', () => {
     } finally { delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight; }
   });
 
-  it('thanh đủ đặc sau cụm nút: tương phản chữ ≥ 7:1 (fg) và ≥ 4.5:1 (muted-bar) ở trường hợp xấu nhất; Reduce Transparency vẫn ra nền đặc', () => {
-    const idx = read('../../../index.css').replace(/\/\*[\s\S]*?\*\//g, '');
-    const alpha = Number(/--material-bar: color-mix\(in srgb, var\(--panel\) (\d+)%, transparent\)/.exec(idx)?.[1]) / 100;
-    expect(alpha).toBeGreaterThanOrEqual(0.85);
-    const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-    const mix = (h: string, behind: number) => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * alpha + behind * (1 - alpha)).toString(16).padStart(2, '0')).join('');
-    const cr = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-    const themes = { light: { panel: '#FAFAFA', fg: '#2A2A2A', muted: '#52525B' }, dark: { panel: '#1A1A1D', fg: '#FAFAFA', muted: '#B4B4BC' } };
-    // giá trị token phải khớp index.css (đổi token thì test này nhắc cập nhật)
-    expect(idx).toContain('--panel: #1A1A1D'); expect(idx).toContain('--sheet: #FAFAFA'); expect(idx).toContain('--fg: #2A2A2A'); expect(idx).toContain('--muted: #71717A'); expect(idx).toContain('--muted-bar: #52525B'); expect(idx).toContain('--muted-bar: #B4B4BC');
-    for (const [name, c] of Object.entries(themes)) for (const behind of [0, 255]) {
-      const bg = mix(c.panel, behind);
-      expect(cr(c.fg, bg), `${name} fg trên ${behind}`).toBeGreaterThanOrEqual(7);
-      expect(cr(c.muted, bg), `${name} muted trên ${behind}`).toBeGreaterThanOrEqual(4.5);
-    }
-    expect(find('.fa-topbar, .dup-h', '--muted: var(--muted-bar)')).toBeDefined();
-    expect((idx.match(/--material-bar: var\(--panel\)/g) ?? []).length).toBeGreaterThanOrEqual(3);
+  it('Liquid Glass chuẩn: thanh KHÔNG có nền riêng; scroll edge .soft là lớp mờ tăng dần (mask) ở ::before, không đường kẻ cứng', () => {
+    const edge = find('.fa-topbar::before', 'backdrop-filter')!;
+    expect(edge.sel).toContain('.dup-h::before');
+    expect(edge.body).toContain('var(--edge-blur)');
+    expect(edge.body).toContain('var(--edge-dim)');
+    expect(edge.body).toMatch(/mask-image: linear-gradient\(#000[^)]*transparent\)/);
+    expect(edge.body).toContain('bottom: -');
+    expect(rules.some(r => r.body.includes('var(--material-bar)'))).toBe(false);
+    expect(rules.some(r => r.sel.includes('::after') && r.body.includes('backdrop-filter'))).toBe(false);
+    expect(find('.fa-topbar[data-scrolled]', 'border-bottom-color')).toBeUndefined(); // .soft: không hairline
+    expect(find(':root .fa-topbar', 'background: transparent')).toBeDefined();
   });
-  it('cạnh dưới là scroll edge mềm (mặt nạ chuyển dần), đường kẻ chỉ hiện khi đã cuộn', () => {
-    const soft = find('.fa-topbar::after', 'mask-image')!;
-    expect(soft.body).toContain('top: 100%');
-    expect(soft.body).toContain('backdrop-filter');
-    expect(find(':root .fa-topbar', 'border-bottom: 1px solid transparent')).toBeDefined();
-    expect(find('.fa-topbar[data-scrolled]', 'border-bottom-color: var(--material-line)')).toBeDefined();
+  it('mỗi nhóm là MỘT viên kính (blur+saturate, viền 1px, specular đỉnh, bóng mềm); mục trong nhóm không có kính riêng', () => {
+    const cap = find('[data-testid="filter-groups"]', 'backdrop-filter')!;
+    for (const part of ['.fa-display', '.fa-search[data-open="false"][data-has="false"]']) expect(cap.sel).toContain(part);
+    expect(cap.body).toContain('var(--bar-glass-hi)'); expect(cap.body).toContain('var(--bar-glass-lo)');
+    expect(cap.body).toContain('var(--glass-blur)'); expect(cap.body).toContain('inset 0 1px 0 var(--glass-shine)');
+    expect(find('.fa-topbar :is(.fa-iconbtn, .fa-fg-btn)', 'backdrop-filter')).toBeUndefined();
+  });
+  it('tiêu đề và số đếm nằm trên scroll edge (không trên kính): màu fg, phân cấp bằng độ đậm', () => {
+    expect(rules.some(r => r.sel.includes('.fa-topbar h1') && r.body.includes('color: var(--fg)'))).toBe(true);
+    expect(rules.some(r => r.sel.includes('.fa-topbar .fa-cnt') && r.body.includes('color: var(--fg)') && r.body.includes('font-weight: 400'))).toBe(true);
+    expect(find('.fa-topbar, .dup-h', '--muted: var(--muted-bar)')).toBeDefined(); // muted chỉ còn trong viên
+  });
+  it('tương phản đo trên pixel thật sau blur ≥ 4.5:1; fixture khớp token CSS và phủ sáng+tối, tiêu đề+viên, trường hợp xấu nhất', () => {
+    const fx = JSON.parse(read('./topbarContrast.fixture.json'));
+    const idx = read('../../../index.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(fx.minRatio).toBeGreaterThanOrEqual(4.5);
+    for (const c of fx.cases) expect(c.ratio, `${c.theme} ${c.element} ${c.scene}`).toBeGreaterThanOrEqual(fx.minRatio);
+    for (const theme of ['light', 'dark']) for (const element of ['title', 'capsule'])
+      expect(fx.cases.some((c: { theme: string; element: string; scene: string }) => c.theme === theme && c.element === element && c.scene.startsWith('worst')), `${theme} ${element} worst`).toBe(true);
+    // fixture chỉ có giá trị khi token trong CSS đúng bằng thứ đã đo
+    expect(idx).toContain(`--edge-dim: color-mix(in srgb, var(--panel) ${fx.edgeDimPct}%, transparent)`);
+    expect(idx).toContain(`--edge-blur: blur(${fx.edgeBlurPx}px) saturate(180%)`);
+    expect(idx).toContain(`--bar-glass-hi: color-mix(in srgb, var(--panel) ${fx.capsulePct}%, transparent)`);
+  });
+  it('Reduce Transparency: vẫn là vật liệu (frost: mờ + dim đậm), viên gần đặc; Increase Contrast: viên đặc + viền rõ', () => {
+    const idx = read('../../../index.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rt = [...idx.matchAll(/:root\[data-reduce-transparency\]\s*\{([^{}]*)\}/g)].map(m => m[1]).join('');
+    expect(rt).toMatch(/--edge-dim: color-mix\(in srgb, var\(--panel\) (8\d|9\d)%/);
+    expect(rt).toContain('--edge-blur: blur(');
+    expect(rt).toMatch(/--bar-glass-hi: color-mix\(in srgb, var\(--panel\) (9[5-9]|100)%/);
+    const ic = /@media \(prefers-contrast: more\)\s*\{([\s\S]*?)\n\}/.exec(idx)?.[1] ?? '';
+    expect(ic).toContain('--bar-glass-hi: var(--panel)'); expect(ic).toContain('--bar-glass-lo: var(--panel)');
+    expect(ic).toContain('--glass-line: color-mix(in srgb, var(--fg) 55%');
   });
   it('trang Google Fonts và Trùng lặp cũng cho nội dung cuộn dưới thanh', () => {
     expect(find('.fa-gf-page > .fa-topbar', 'position: absolute')).toBeDefined();

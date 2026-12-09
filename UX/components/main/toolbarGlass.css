@@ -1,12 +1,12 @@
-/* Liquid Glass 0.9.0: thanh công cụ là một dải kính liền; ở trang thư viện lưới cuộn xuống DƯỚI nó (scroll edge).
-   Lớp mờ đặt ở ::before: đặt thẳng trên header thì popover position:fixed bên trong sẽ bị định vị theo header. */
+/* Liquid Glass 0.9.0 (chuẩn Apple): thanh công cụ KHÔNG có nền riêng; nội dung cuộn dưới thanh.
+   Chữ đọc được nhờ scroll edge .soft ở mép trên vùng nội dung: lớp mờ + dim tăng dần (mask) kéo qua hết thanh + ~22px, không đường kẻ cứng.
+   Lớp này ở ::before: đặt backdrop-filter thẳng trên header thì popover position:fixed bên trong sẽ bị định vị theo header. */
 .fa-topbar, .dup-h { position: relative; z-index: 20; --muted: var(--muted-bar); }
-/* Cạnh dưới: scroll edge mềm (dải mờ chuyển dần xuống nội dung), đường kẻ chỉ hiện khi nội dung đã cuộn dưới thanh. */
 :root .fa-topbar, :root .dup-h { background: transparent; border-bottom: 1px solid transparent; }
-.fa-topbar[data-scrolled], .dup-h[data-scrolled] { border-bottom-color: var(--material-line); }
-.fa-topbar::before, .dup-h::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--material-bar); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); }
-.fa-topbar::after, .dup-h::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 28px; z-index: -1; pointer-events: none; background: var(--material-bar); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur); -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
-[data-reduce-transparency] .fa-topbar::after, [data-reduce-transparency] .dup-h::after { display: none; }
+.fa-topbar::before, .dup-h::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: -22px; z-index: -1; pointer-events: none; background: var(--edge-dim); -webkit-backdrop-filter: var(--edge-blur); backdrop-filter: var(--edge-blur); -webkit-mask-image: linear-gradient(#000 0, #000 62%, transparent); mask-image: linear-gradient(#000 0, #000 62%, transparent); }
+/* Tiêu đề + số đếm nằm trên scroll edge (không trên kính): màu fg, phân cấp bằng cỡ/độ đậm. Muted chỉ còn trong viên. */
+.fa-topbar h1, .dup-h h1 { color: var(--fg); }
+.fa-topbar .fa-cnt { color: var(--fg); font-weight: 400; }
 
 .fa-main > .fa-topbar { position: absolute; top: 0; left: 0; right: 0; }
 .fa-main [data-testid="library-grid-scroller"] { box-sizing: border-box; padding-top: var(--topbar-h, 48px); scroll-padding-top: var(--topbar-h, 48px); }
@@ -16,7 +16,7 @@
 
 /* Trong thanh: nút phẳng, không mỗi nút một viền/bóng; từng NHÓM mới nằm trong một viên. */
 :root:root:root .fa-topbar :is(.fa-iconbtn, .fa-fg-btn) { background: transparent; border-color: transparent; box-shadow: none; }
-:root:root:root .fa-topbar :is([data-testid="filter-groups"], .fa-display, .fa-search[data-open="false"][data-has="false"]) { background: var(--chrome-hover); border: 1px solid var(--material-line); border-radius: 999px; box-shadow: none; }
+:root:root:root .fa-topbar :is([data-testid="filter-groups"], .fa-display, .fa-search[data-open="false"][data-has="false"]) { background: linear-gradient(180deg, var(--bar-glass-hi), var(--bar-glass-lo)); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-line); border-radius: 999px; box-shadow: inset 0 1px 0 var(--glass-shine), 0 4px 12px rgba(0, 0, 0, .10); }
 /* Nhóm Hiển thị: mắt + lưới/danh sách trong MỘT viên; lưới/danh sách vẫn là segmented nhưng không thêm viên thứ hai. */
 .fa-display { display: flex; align-items: center; gap: 2px; padding: 2px; }
 :root:root:root .fa-topbar .fa-display .fa-seg { background: transparent; border-color: transparent; padding: 0; }
