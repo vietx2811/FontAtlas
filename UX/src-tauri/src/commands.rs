@@ -423,7 +423,11 @@ pub async fn system_notify<R: tauri::Runtime>(app: tauri::AppHandle<R>, title: S
     use tauri::Manager;
     use tauri_plugin_notification::NotificationExt;
     let focused = app.get_webview_window("main").and_then(|w| w.is_focused().ok());
+    // QA chỉ có ở bản debug: chuỗi biến môi trường không được nằm trong bản release.
+    #[cfg(debug_assertions)]
     let qa = std::env::var_os("FONTATLAS_QA_SCRIPT").is_some();
+    #[cfg(not(debug_assertions))]
+    let qa = false;
     crate::services::notify::notify_with(&title, &body, focused, qa, &|t, b| app.notification().builder().title(t).body(b).show().map_err(|e| e.to_string()))
 }
 
