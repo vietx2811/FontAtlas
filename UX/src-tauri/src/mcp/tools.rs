@@ -341,7 +341,7 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "find_similar",
-            description: "Fonts that look like the given one, with the traits that match and differ. mode overall (default) is the overall look; structure (similar construction) and details (similar small features) are beta and return one best style per family.",
+            description: "Fonts that look like the given one, with the traits that match and differ. One best style per family, compared on the Regular style. mode overall (default) is the overall look; structure (similar construction) and details (similar small features) are beta. With sameFamily=true and mode overall, styles of the same family can also be returned.",
             schema: object(json!({ "ref": font, "limit": integer, "sameFamily": boolean, "mode": { "type": "string", "enum": ["overall", "structure", "details"] } }), &["ref"]),
             output: returns(&[("method", "string"), ("mode", "string"), ("items", "array")]),
         },
@@ -1195,8 +1195,9 @@ fn find_similar(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     let b = analysis::bundle(&c.r.state)?;
     let ix = IxKey { hash: key.hash_hex.clone(), index: key.face_index };
     let family = b.index.profile(&ix).map(|p| p.family.clone());
-    if mode != SimilarModeDto::Overall {
-        // beta: xếp theo tầng, mỗi family một đại diện; font thiếu số đo dáng rơi về overall (kết quả ghi mode đã dùng)
+    if mode != SimilarModeDto::Overall || !same_family {
+        // 3 tầng, mỗi family một đại diện (structure/details là beta); font thiếu số đo dáng rơi về cách so cũ.
+        // sameFamily + overall giữ đường face-level để còn trả được các kiểu cùng family.
         let q = FaceQueryDto { limit: limit.saturating_add(1).min(100), ..Default::default() };
         let opts = SimilarOptsDto { mode: Some(mode), ..Default::default() };
         let keep = |k: &IxKey| c.ids.contains_key(&(k.hash.clone(), k.index));

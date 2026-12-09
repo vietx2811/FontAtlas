@@ -4,6 +4,6 @@ import type { SimilarModeDto } from "./SimilarModeDto";
 
 export type SimilarFamilyPageDto = { total: number, offset: number, items: Array<SimilarFamilyDto>, 
 /**
- * Cách so đã thật sự dùng: font không đủ số đo dáng thì chế độ Beta rơi về `overall`.
+ * Cách so đã thật sự dùng: font không đủ số đo dáng thì mọi chế độ rơi về cách so cũ, ghi `overall`.
  */
 mode?: SimilarModeDto, };

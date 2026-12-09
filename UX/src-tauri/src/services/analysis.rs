@@ -217,15 +217,21 @@ pub(crate) fn similar_families_where(
         embed_weight: if opts.use_image { None } else { Some(0.0) },
         k: 0,
     };
+    // 3 tầng cho cả `overall` (mặc định) từ 2026-12-08: chấm tự động trên 1.258 họ Google Fonts cho nDCG@10
+    // +0,010 (đang xem Regular) và +0,044 (đang xem Bold), xem docs/team/eval/similar/auto-2026-12-08.md.
+    // Font thiếu số đo dáng (NotComparable) rơi về cách so cũ.
     let tiered = match opts.mode {
         Some(SimilarModeDto::Structure) => Some((SimilarModeDto::Structure, SimilarMode::Structure)),
         Some(SimilarModeDto::Details) => Some((SimilarModeDto::Details, SimilarMode::Details)),
-        // `overall` giữ nguyên cách so cũ cho tới khi đo tự động và chấm mù đều cho thấy 3 tầng lợi hơn
-        _ => None,
+        _ => Some((SimilarModeDto::Overall, SimilarMode::Overall)),
     };
     let tiered = match tiered {
         Some((used, m)) => {
             let mut p = m.params();
+            if m == SimilarMode::Overall {
+                // Trọng số nhóm người dùng chỉnh (nếu có) áp lên tầng 1.
+                p.shape_weights = o.weights;
+            }
             if !opts.use_image {
                 p.embed_weight = 0.0;
             }

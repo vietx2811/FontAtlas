@@ -561,7 +561,7 @@ export function createMockApi(o: MockOptions = {}): Api {
         else groups.set(hit.row.family, { family: hit.row.family, representative: hit, faces: [hit.face], count: 1 });
       }
       const offset = q.offset ?? 0;
-      return { total: groups.size, offset, items: [...groups.values()].slice(offset, offset + (q.limit ?? 12)) };
+      return { total: groups.size, offset, items: [...groups.values()].slice(offset, offset + (q.limit ?? 12)), mode: opts.mode ?? 'overall' };
     },
 
     async getFace(k, _lang): Promise<FaceDetailDto> {
