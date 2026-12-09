@@ -142,3 +142,17 @@ export type CardDensity = 'compact' | 'comfortable';
 export const CARD_COMPACT_CHROME_H = 50;
 export const cardHeight = (px: PxBucket, fontSize: number, density: CardDensity = 'comfortable'): number =>
   density === 'compact' ? Math.ceil(CARD_COMPACT_CHROME_H + fontSize * 1.6) : Math.ceil(CARD_CHROME_H + previewBox(px, fontSize).height + 6);
+
+/** Vị trí dải chữ nhìn thấy trong ảnh preview, theo tỉ lệ chiều cao ảnh: đỉnh chữ hoa (cap-height) và baseline.
+ *  Đo trên ảnh thật: ảnh chừa ascender/descender nên dải này nằm TRÊN tâm hộp ảnh. */
+export const SAMPLE_CAP_TOP = 0.24;
+export const SAMPLE_BASELINE = 0.56;
+/** Padding đều trên/dưới dải chữ mỗi dòng Danh sách (css px) và chiều cao tối thiểu để chứa cụm info hai tầng. */
+export const LIST_PAD = 18;
+export const LIST_MIN_H = 56;
+/** Dòng Danh sách: cao = dải chữ + padding đều; `shift` dịch ảnh (đang căn giữa khung) để tâm dải chữ trùng tâm dòng, cụm info cũng căn giữa trên trục đó. */
+export function listRowMetrics(px: PxBucket, fontSize: number, w: WBucket = 10): { rowHeight: number; shift: number } {
+  const box = previewBox(px, fontSize, w).height;
+  const band = (SAMPLE_BASELINE - SAMPLE_CAP_TOP) * box;
+  return { rowHeight: Math.ceil(Math.max(LIST_MIN_H, band + 2 * LIST_PAD)), shift: (0.5 - (SAMPLE_CAP_TOP + SAMPLE_BASELINE) / 2) * box };
+}

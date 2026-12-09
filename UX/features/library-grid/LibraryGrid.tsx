@@ -12,7 +12,7 @@ import { useFamilyGroups } from './familyGroups';
 import { HEADER_H, buildLayout, faceSpansOf, groupsCover, rowOfFace, type FamilyGroup, type LayoutRow } from './groupLayout';
 import { PreviewBlobs } from './previewBlobs';
 import type { FaceTagSource } from './faceTags';
-import { DEFAULT_SAMPLE, bucketFor, cardHeight, cellMinWidth, cssSize, previewBox, wBucketFor, LIST_SPEC_CHROME, type FaceRow, type GridQuery, type PxBucket, type WBucket } from './types';
+import { DEFAULT_SAMPLE, bucketFor, cardHeight, cellMinWidth, cssSize, previewBox, listRowMetrics, wBucketFor, LIST_SPEC_CHROME, type FaceRow, type GridQuery, type PxBucket, type WBucket } from './types';
 import { t } from '../../i18n';
 
 export { HOVER_DELAY_MS, DEFAULT_PREVIEW_MODE, type CellState, type PickMods, type PreviewMode } from './FaceCell';
@@ -226,7 +226,7 @@ export function LibraryGrid({
   if (fontSize) {
     const dispH = previewBox(px, fontSize, w).height;
     cols = layout === 'list' ? 1 : Math.max(1, Math.floor((size.width - 28) / (cellMinWidth(fontSize) + 8)));
-    boxHeight = layout === 'list' ? Math.ceil(Math.max(48, dispH + 20)) : cardHeight(px, fontSize, density);
+    boxHeight = layout === 'list' ? listRowMetrics(px, fontSize, w).rowHeight : cardHeight(px, fontSize, density);
     rowH = boxHeight + 8;
   } else {
     const { width: cw, height: ch } = cssSize(px);

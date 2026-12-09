@@ -16,7 +16,7 @@ import { ReasonBadge } from '../../components/activation/ReasonLine';
 import { useUiStore } from '../../store/ui';
 import { beginFaceDrag } from '../../store/faceDrag';
 import { useCardFields } from '../../store/cardFields';
-import { cssSize, previewBox, type FaceRow, type PxBucket, type WBucket } from './types';
+import { cssSize, listRowMetrics, previewBox, type FaceRow, type PxBucket, type WBucket } from './types';
 
 export const HOVER_DELAY_MS = 150;
 /** Chiều cao thêm của hàng thông tin thứ 2 (giấy phép, Variable) ở dạng lưới. */
@@ -260,6 +260,19 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
       </div>
     );
   }
+  const listShift = layout === 'list' && fontSize ? listRowMetrics(px, fontSize, w).shift : 0;
+  const notes = (
+    <>
+      {row.onCloudOnly && (state === 'loading'
+        ? <NoteMark kind="info" className="fa-note-cloud" testId="cloud-loading-note" text={t('cloud.loading')} />
+        : state === 'error'
+          ? <NoteMark kind="warn" className="fa-note-cloud" testId="cloud-error-note" text={t(CLOUD_ERR_KEY[errCode] ?? 'cloud.errFailed')} />
+          : <NoteMark kind="info" className="fa-note-cloud" testId="cloud-only-note" text={t('cloud.note')} />)}
+      <ClashNote faceId={row.faceId} className="fa-note-clash" />
+      <LibMark state={row.libraryState} pinned={active || !!favorite} className="fa-note-lib" />
+    </>
+  );
+  const listName = faceLabel({ faceId: row.faceId, family: row.family, subfamily: null });
   return (
     <div
       role="gridcell" tabIndex={0} aria-selected={selected} className="fa-cell" data-layout={layout}
@@ -284,20 +297,14 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
       onPointerLeave={() => { hovering.current = false; if (!selected) stopLive(); }}
     >
       {/* theo trạng thái của ẢNH preview (state), không phải `shownState`: hover mở FontFace sống không được đổi ghi chú */}
-      {row.onCloudOnly && (state === 'loading'
-        ? <NoteMark kind="info" className="fa-note-cloud" testId="cloud-loading-note" text={t('cloud.loading')} />
-        : state === 'error'
-          ? <NoteMark kind="warn" className="fa-note-cloud" testId="cloud-error-note" text={t(CLOUD_ERR_KEY[errCode] ?? 'cloud.errFailed')} />
-          : <NoteMark kind="info" className="fa-note-cloud" testId="cloud-only-note" text={t('cloud.note')} />)}
-      <ClashNote faceId={row.faceId} className="fa-note-clash" />
-      <LibMark state={row.libraryState} pinned={active || !!favorite} className="fa-note-lib" />
+      {layout !== 'list' && notes}
       <Tooltip label={favorite ? t('cell.unfavTip') : t('cell.favTip')}>
         <button type="button" className="fa-star" aria-label={t('cell.favTip')} aria-pressed={!!favorite}
           onClick={e => { e.stopPropagation(); onToggleFavorite?.(row); }} onKeyDown={e => e.stopPropagation()}>
           <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden fill={favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></svg>
         </button>
       </Tooltip>
-      <div className="fa-spec" data-preview-box data-aligned="start" style={{ minHeight: ch }}>
+      <div className="fa-spec" data-preview-box data-aligned={layout === 'list' ? 'middle' : 'start'} style={layout === 'list' ? undefined : { minHeight: ch }}>
         {live ? (
           // Rust vẽ ở px trên canvas 2× → cỡ hiển thị px/2 css px, khớp ảnh preview (plan ghi nhầm px·3/4).
           <span data-live style={{ fontFamily: `"${live}"`, fontSize: fontSize ?? px / 2, lineHeight: `${ch}px`, whiteSpace: 'nowrap' }}>{text}</span>
@@ -305,24 +312,44 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
           <span className="fa-spec-error" style={{ lineHeight: `${ch}px` }}>{t('cell.noPreview')}</span>
         ) : mode === 'mask' ? (
           shown
-            ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")` }} />
+            ? <div data-mask aria-hidden className="fa-preview-mask" style={{ width: cw, height: ch, ['--preview-url' as string]: `url("${shown.blob}")`, ...(listShift ? { transform: `translateY(${listShift.toFixed(1)}px)` } : null) }} />
             : row.onCloudOnly && state === 'loading' && <div data-cloud-skeleton aria-hidden className="fa-cloud-skeleton" style={{ width: Math.min(cw, 160), height: Math.max(10, Math.round(ch * 0.4)) }} />
         ) : (
           url && <img className="fa-preview-img" src={url} width={cw} height={ch} alt=""
             onLoad={() => { setImgShown(url); setState('ready'); }} onError={() => setState('error')} />
         )}
       </div>
-      <div className="fa-meta">
-        {stateDot}
-        <Tooltip label={name} onlyIfTruncated>
-          <span className="fa-name" data-testid="face-name">{name}</span>
-        </Tooltip>
-        {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
-        {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-        {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
-        {extras}
-        <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
-      </div>
+      {layout === 'list' ? (
+        <div className="fa-meta" data-tier="two">
+          <div className="fa-meta-r1">
+            {stateDot}
+            <Tooltip label={name} onlyIfTruncated>
+              <span className="fa-name" data-testid="face-name">{listName}</span>
+            </Tooltip>
+          </div>
+          <div className="fa-meta-r2">
+            {row.subfamily && <span className="fa-sty" data-testid="face-style">{row.subfamily}</span>}
+            {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
+            {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
+            {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+            {extras}
+            <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
+            {notes}
+          </div>
+        </div>
+      ) : (
+        <div className="fa-meta">
+          {stateDot}
+          <Tooltip label={name} onlyIfTruncated>
+            <span className="fa-name" data-testid="face-name">{name}</span>
+          </Tooltip>
+          {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
+          {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
+          {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+          {extras}
+          <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
+        </div>
+      )}
     </div>
   );
 }
