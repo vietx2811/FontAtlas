@@ -1,4 +1,5 @@
 //! `face_traits` (anatomy2). Face chưa có dòng nào ở `traits_version` được coi là chờ đo.
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TraitValue};
@@ -16,6 +17,20 @@ pub struct StoredTrait {
     /// `measured` | `estimated` | `failed`.
     pub quality: String,
     pub reason: Option<String>,
+}
+
+/// Số đặc trưng đã ship = độ dài mảng ô của mỗi face.
+pub const SHIPPED_LEN: usize = SHIPPED.len();
+/// Ô không có giá trị dùng được (thiếu hàng, không mã, mã lạ). Ô có giá trị = chỉ số trong `codes` của đặc trưng,
+/// riêng `not_applicable` = `codes.len()` (cùng thứ tự danh sách giá trị của facet).
+pub const SLOT_UNKNOWN: u8 = u8::MAX;
+
+/// Ảnh chụp nhất quán của `face_traits` đã ship + hàng chờ: mỗi face (hash, face_index) → ô theo thứ tự `SHIPPED`.
+/// Face không có hàng nào không có mặt trong `cells`.
+#[derive(Debug, Default)]
+pub struct TraitSnapshot {
+    pub cells: HashMap<([u8; 32], u32), [u8; SHIPPED_LEN]>,
+    pub pending: HashSet<([u8; 32], u32)>,
 }
 
 #[derive(Debug, Clone)]
@@ -79,14 +94,38 @@ impl Store {
         Ok(out)
     }
 
-    /// `shipped_trait_values` và toàn bộ `traits_pending` trong MỘT giao dịch đọc: job nền ghi bằng kết nối khác,
-    /// đọc rời thì face vừa ghi (hoặc vừa bị xoá để đo lại) không nằm ở bên nào và bị đếm thành `unknown`.
-    #[allow(clippy::type_complexity)]
-    pub fn trait_snapshot(&self, version: &str) -> Result<(Vec<(FaceKey, String, Option<String>)>, Vec<TraitPending>), StoreError> {
+    /// Giá trị đã ship của mọi face VÀ hàng chờ đo, đọc trong MỘT giao dịch đọc: job nền ghi bằng kết nối khác, đọc rời thì
+    /// face vừa ghi (hoặc vừa bị xoá để đo lại) không nằm ở bên nào và bị đếm thành `unknown`.
+    pub fn trait_snapshot(&self, version: &str) -> Result<TraitSnapshot, StoreError> {
         let tx = self.conn.unchecked_transaction()?;
-        let out = (self.shipped_trait_values(version)?, self.traits_pending(version, usize::MAX >> 1)?);
+        let marks = vec!["?"; SHIPPED.len()].join(",");
+        let mut cells: HashMap<([u8; 32], u32), [u8; SHIPPED_LEN]> = HashMap::new();
+        {
+            let mut st = self.conn.prepare(&format!(
+                "SELECT hash, face_index, trait_id, COALESCE(code, CASE WHEN reason = '{NOT_APPLICABLE}' THEN reason END)
+                 FROM face_traits WHERE traits_version = ? AND trait_id IN ({marks})"
+            ))?;
+            let args = std::iter::once(version).chain(SHIPPED.iter().map(|(id, _)| *id));
+            let mut rows = st.query(rusqlite::params_from_iter(args))?;
+            while let Some(r) = rows.next()? {
+                let hash = hash_from_blob(r.get::<_, Vec<u8>>(0)?)?;
+                let key = (hash, r.get::<_, u32>(1)?);
+                let trait_id = r.get_ref(2)?.as_str().unwrap_or("");
+                let Some(t) = SHIPPED.iter().position(|(id, _)| *id == trait_id) else { continue };
+                let slot = match r.get_ref(3)? {
+                    rusqlite::types::ValueRef::Text(v) => {
+                        let v = std::str::from_utf8(v).unwrap_or("");
+                        let codes = SHIPPED[t].1;
+                        codes.iter().position(|c| *c == v).or((v == NOT_APPLICABLE).then_some(codes.len())).map_or(SLOT_UNKNOWN, |i| i as u8)
+                    }
+                    _ => SLOT_UNKNOWN,
+                };
+                cells.entry(key).or_insert([SLOT_UNKNOWN; SHIPPED_LEN])[t] = slot;
+            }
+        }
+        let pending = self.traits_pending(version, usize::MAX >> 1)?.into_iter().map(|p| (p.key.hash, p.key.face_index)).collect();
         tx.commit()?;
-        Ok(out)
+        Ok(TraitSnapshot { cells, pending })
     }
 
     /// Khoá family của mọi face (để đếm facet theo family).
