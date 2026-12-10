@@ -9,7 +9,7 @@ import { roleGloss, roleLabel } from './deskRoles';
 import './pairingTips.css';
 
 const TOTAL = 3;
-/** Phần tử mà mỗi bước trỏ tới; bước 3 lùi về nút Smart Suggest khi chưa có nháp để lưu. */
+/** Phần tử mà mỗi bước trỏ tới; bước 3 lùi về nút Auto Suggest khi chưa có nháp để lưu. */
 const TARGETS: Record<1 | 2 | 3, string[]> = {
   1: ['.fa-tray-main > h2', '[data-testid=desk-preview]'],
   2: ['[data-testid=desk-combo-suggest]'],
@@ -66,7 +66,7 @@ function placeBeside(target: HTMLElement, h: number): Pos {
 const term = (role: string) => <Tooltip label={roleGloss(role)!}><span className="fa-coach-term" tabIndex={0}>{roleLabel(role)}</span></Tooltip>;
 
 /**
- * Coach-mark tuần tự (3 bước) thay khối hướng dẫn cố định: bước 1 trỏ khay chọn font cho Display, bước 2 trỏ Smart Suggest, bước 3 trỏ Lưu combo.
+ * Coach-mark tuần tự (3 bước) thay khối hướng dẫn cố định: bước 1 trỏ khay chọn font cho Display, bước 2 trỏ Auto Suggest, bước 3 trỏ Lưu combo.
  * Tự sang bước sau khi người dùng làm đúng thao tác (đã có font → 2; nháp Smart mở → 3). Tiếp / Bỏ qua / × / Esc; xong hoặc bỏ qua thì nhớ vĩnh viễn.
  */
 export function PairingTips({ api, hasFont, draftOpen }: { api: Api; hasFont: boolean; draftOpen: boolean }): React.JSX.Element | null {

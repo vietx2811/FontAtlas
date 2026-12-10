@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Api } from '../../api';
 import { t } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
@@ -8,8 +8,10 @@ import { Tooltip } from '../ui/Tooltip';
 import { Icon } from '../sidebar/icons';
 
 /** Tên Pairing đang mở trên thanh trên: bấm để đổi tên tại chỗ; kèm nhãn Preview. */
-export function PairingTitle({ api, id, name, onRenamed }: { api: Api; id: number; name: string; onRenamed: (name: string) => void }): React.JSX.Element {
+export function PairingTitle({ api, id, name, onRenamed, renameSignal = 0 }: { api: Api; id: number; name: string; onRenamed: (name: string) => void; renameSignal?: number }): React.JSX.Element {
   const [editing, setEditing] = useState(false);
+  const sig = useRef(renameSignal);
+  useEffect(() => { if (renameSignal !== sig.current) { sig.current = renameSignal; setEditing(true); } }, [renameSignal]);
   const commit = async (raw: string) => {
     setEditing(false);
     const next = raw.trim();
@@ -25,7 +27,7 @@ export function PairingTitle({ api, id, name, onRenamed }: { api: Api; id: numbe
           onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.value = name; e.currentTarget.blur(); } }} />
       ) : (
         <Tooltip label={`${name} · ${t('side.renamePairing')}`}>
-          <button type="button" className="fa-desk-name" data-testid="desk-title" onClick={() => setEditing(true)}><span>{name}</span><Icon name="edit" size={12} /></button>
+          <button type="button" className="fa-desk-name" data-testid="desk-title" onClick={() => setEditing(true)}><span>{name}</span></button>
         </Tooltip>
       )}
       <BetaBadge />

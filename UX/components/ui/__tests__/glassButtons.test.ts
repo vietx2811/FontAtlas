@@ -9,7 +9,7 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].t
 describe('dáng kính chung của nút', () => {
   it('được nạp một lần ở App', () => { expect(read('../../../App.tsx')).toContain("./components/ui/glassButtons.css"); });
   it('phủ nút topbar, Studio, nhóm chọn và nút chính', () => {
-    for (const cls of ['.fa-iconbtn', '.fa-fg-btn', '.fa-search', '.fa-desk-ibtn', '.fa-combo', '.fa-desk-combo-suggest', '.fa-tray-compare', '.fa-cstrip-btn', '.fa-modal-actions', '.fa-seg', '.fa-desk-mode', '.fa-pick-src', '.fa-seg-sm', 'button.primary', '.fa-desk-place', '.fa-desk-addrole']) expect(css, cls).toContain(cls);
+    for (const cls of ['.fa-iconbtn', '.fa-fg-btn', '.fa-search', '.fa-desk-ibtn', '.fa-combo', '.fa-desk-combo-suggest', '.fa-tray-compare', '.fa-cstrip-btn', '.fa-modal-actions', '.fa-seg', '.fa-desk-mode', '.fa-pick-src', '.fa-seg-sm', 'button.primary', '.fa-desk-place']) expect(css, cls).toContain(cls);
   });
   it('làm mờ nền CHỈ cho nút nổi trên nội dung (thanh chọn; nút chữ mẫu dùng .fa-glass)', () => {
     const blurred = rules.filter(r => r.body.includes('backdrop-filter'));

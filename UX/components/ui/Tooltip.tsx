@@ -18,6 +18,8 @@ type Props = {
   /** Chỉ hiện khi nội dung của phần tử thật sự bị cắt (ellipsis). */
   onlyIfTruncated?: boolean;
   delay?: number;
+  /** 'left': hiện bên trái phần tử (thanh công cụ dọc sát mép phải); thiếu chỗ thì quay về trên/dưới. */
+  side?: 'left';
 };
 
 type Handlers = {
@@ -36,7 +38,7 @@ const focusVisible = (el: Element): boolean => {
 };
 
 /** Chú thích nổi cho nút icon, huy hiệu và tên bị cắt. Hover ~450 ms, focus bàn phím hiện ngay, Esc ẩn. */
-export function Tooltip({ label, shortcut, children, disabled, onlyIfTruncated, delay = TOOLTIP_DELAY_MS }: Props): React.JSX.Element {
+export function Tooltip({ label, shortcut, children, disabled, onlyIfTruncated, delay = TOOLTIP_DELAY_MS, side }: Props): React.JSX.Element {
   const id = useId();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLElement | null>(null);
@@ -80,6 +82,13 @@ export function Tooltip({ label, shortcut, children, disabled, onlyIfTruncated, 
     if (!open || !el || !t) return;
     const r = t.getBoundingClientRect();
     const w = el.offsetWidth; const h = el.offsetHeight;
+    const toLeft = side === 'left' && r.left - w - GAP >= EDGE;
+    if (toLeft) {
+      el.style.left = `${Math.round(r.left - w - GAP)}px`;
+      el.style.top = `${Math.round(Math.min(Math.max(EDGE, r.top + r.height / 2 - h / 2), window.innerHeight - h - EDGE))}px`;
+      el.dataset.placement = 'left'; el.style.visibility = 'visible';
+      return;
+    }
     const above = r.top - h - GAP >= EDGE;
     const top = above ? r.top - h - GAP : r.bottom + GAP;
     // Tổ tiên có data-tip-bounds (vd panel chi tiết) thì tooltip không tràn ra ngoài khung đó.
@@ -91,7 +100,7 @@ export function Tooltip({ label, shortcut, children, disabled, onlyIfTruncated, 
     el.style.top = `${Math.round(top)}px`;
     el.dataset.placement = above ? 'top' : 'bottom';
     el.style.visibility = 'visible';
-  }, [open]);
+  }, [open, side]);
 
   // Esc đóng tooltip đang hiện dù focus ở đâu (tooltip mở bằng hover khi focus nằm trên thẻ…). Chặn tại giai đoạn capture để Esc đó KHÔNG
   // lọt tới các phím tắt khác (bỏ chọn, đóng menu): Esc đầu tiên chỉ đóng tooltip.
