@@ -88,3 +88,55 @@ describe('Studio: thanh dọc công cụ + thanh trên gọn (0.9.2)', () => {
     expect(desk.hasAttribute('data-paused')).toBe(true);
   });
 });
+
+describe('Studio: phím tắt thật + ẩn/hiện khay', () => {
+  beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); localStorage.removeItem('fa.desk.trayHidden'); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.removeItem('fa.desk.trayHidden'); });
+
+  it('nút ẩn/hiện khay thu gọn khay, nhớ theo người dùng và mount lại vẫn ẩn', async () => {
+    await mount();
+    const body = () => document.querySelector('.fa-desk-body') as HTMLElement;
+    expect(body().dataset.tray).toBeUndefined();
+    fireEvent.click(screen.getByTestId('desk-panel-toggle')); await settle();
+    expect(body().dataset.tray).toBe('off'); expect(localStorage.getItem('fa.desk.trayHidden')).toBe('1');
+    expect(screen.getByTestId('desk-panel-toggle').getAttribute('aria-label')).toBe(tr('desk.panel.show'));
+    cleanup(); await mount();
+    expect(body().dataset.tray).toBe('off');
+    fireEvent.click(screen.getByTestId('desk-panel-toggle')); await settle();
+    expect(body().dataset.tray).toBeUndefined(); expect(localStorage.getItem('fa.desk.trayHidden')).toBeNull();
+  });
+
+  it('⇧⌘B ẩn/hiện khay, ⇧⌘S bật Auto Suggest, ⌥⌘A bật font của Pairing', async () => {
+    const { api } = await mount();
+    const desk = screen.getByTestId('pairing-desk'); const body = () => document.querySelector('.fa-desk-body') as HTMLElement;
+    fireEvent.keyDown(desk, { key: 'B', code: 'KeyB', metaKey: true, shiftKey: true }); await settle();
+    expect(body().dataset.tray).toBe('off');
+    fireEvent.keyDown(desk, { key: 'b', metaKey: true, shiftKey: true }); await settle();
+    expect(body().dataset.tray).toBeUndefined();
+    fireEvent.keyDown(desk, { key: 'S', code: 'KeyS', metaKey: true, shiftKey: true }); await settle();
+    expect(screen.getByTestId('desk-combo-suggest').getAttribute('aria-pressed')).toBe('true');
+    const spy = vi.spyOn(api, 'activationActivateCase').mockResolvedValue({ report: { items: [] }, skippedMissing: [] } as never);
+    fireEvent.keyDown(desk, { key: 'å', code: 'KeyA', metaKey: true, altKey: true }); await settle();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('phím tắt Studio nằm trong bảng phím tắt, không trùng tổ hợp nào khác', async () => {
+    const { SHORTCUTS } = await import('../../help/shortcuts');
+    const combos = SHORTCUTS.filter(x => x.keys.length).map(x => x.keys.join(''));
+    expect(new Set(combos).size).toBe(combos.length);
+    const key = (id: string) => SHORTCUTS.find(x => x.id === id)!.keys.join('');
+    expect(key('deskSuggest')).toBe('⇧⌘S'); expect(key('deskActivate')).toBe('⌥⌘A'); expect(key('deskPanel')).toBe('⇧⌘B');
+    expect(key('activate')).toBe('⇧⌘A'); // phím kích hoạt của Thư viện giữ nguyên
+  });
+
+  it('tooltip của rail ghi đúng phím', async () => {
+    await mount();
+    for (const [id, keys] of [['desk-combo-suggest', '⇧⌘S'], ['desk-activate-all', '⌥⌘A'], ['desk-panel-toggle', '⇧⌘B']] as const) {
+      const btn = screen.getByTestId(id);
+      fireEvent.focus(btn); fireEvent.pointerEnter(btn); await act(async () => { await new Promise(r => setTimeout(r, 600)); });
+      expect(document.querySelector('.fa-tip kbd')?.textContent, id).toBe(keys);
+      fireEvent.pointerLeave(btn); await settle();
+    }
+  });
+});
+

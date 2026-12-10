@@ -523,3 +523,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
   .fa-desk-name span { max-width: 22ch; }
   .fa-desk-combobar .fa-combo-label { max-width: 13ch; }
 }
+
+/* Ẩn khay font: vùng vai dùng hết chiều cao (nhớ theo người dùng). */
+.fa-desk-body[data-tray="off"] { grid-template-rows: minmax(0, 1fr) 0 !important; }
+.fa-desk-body[data-tray="off"] > .fa-desk-picker { display: none; }
