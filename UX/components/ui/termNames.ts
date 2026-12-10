@@ -13,7 +13,7 @@ export const TERM_NAMES: Record<string, string> = {
   variable_font: 'Variable', static_font: 'Static', font_collection: 'TTC / OTC', opentype: 'OpenType (OTF)', truetype: 'TrueType (TTF)', revision: 'Revision', glyph: 'Glyph',
   ofl: 'OFL', apache: 'Apache', mcp: 'MCP', server: 'Server', cli: 'CLI', config: 'Config file',
   anatomy: 'Anatomy', apex_a: 'A apex', apex_m: 'M apex', apex_v: 'V apex', apex_w: 'W apex', apex_pointed: 'Pointed apex', apex_flat: 'Flat apex', apex_round: 'Round apex',
-  a_storey: 'a storeys', a_storey_single: 'Single-storey a', a_storey_double: 'Double-storey a', g_storey: 'g storeys', g_storey_single: 'Single-storey g', g_storey_double: 'Double-storey g',
+  a_storey: 'a storeys', a_storey_single: 'Single-storey\u00A0a', a_storey_double: 'Double-storey\u00A0a', g_storey: 'g storeys', g_storey_single: 'Single-storey\u00A0g', g_storey_double: 'Double-storey\u00A0g',
   dot_shape: 'i dot', dot_shape_round: 'Round dot', dot_shape_square: 'Square dot', dot_shape_other: 'Other dot', q_tail: 'Q tail', q_tail_outside: 'Tail outside', q_tail_crossing: 'Tail crossing', q_tail_detached: 'Detached tail',
   cap_i_bars: 'Cap I', cap_i_bars_yes: 'I with bars', cap_i_bars_no: 'I without bars', m_legs: 'M legs', m_legs_vertical: 'Vertical legs', m_legs_splayed: 'Splayed legs',
   figures_default: 'Figures', figures_default_lining: 'Lining figures', figures_default_oldstyle: 'Oldstyle figures', zero_style: 'Zero', zero_style_plain: 'Plain zero', zero_style_slashed: 'Slashed zero', zero_style_dotted: 'Dotted zero',
