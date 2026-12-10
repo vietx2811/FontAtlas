@@ -84,7 +84,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
     const on = (e: KeyboardEvent) => {
       if (isSplashOpen() || e.defaultPrevented || e.isComposing || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; // splash còn hiện: phím thuộc về nó
       const el = e.target as HTMLElement | null;
-      const typing = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+      const typing = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.getAttribute('role') === 'radio');
       if (typing || document.querySelector('[role="dialog"], [role="menu"]')) return;
       if (e.key === 'ArrowLeft') q('.fa-onb-back:not(:disabled)')?.click();
       else if (e.key === 'ArrowRight' || (e.key === 'Enter' && (el === document.body || !el))) q('button[data-keynav]:not(:disabled)')?.click();
@@ -139,7 +139,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
 }
 
 type Ctx = { api: Api; state: OnboardingDto; reload(): Promise<OnboardingDto>; next(): Promise<void>; finish(): Promise<void>; stage: HTMLElement | null; pickFolders(): Promise<string[]>; setWorking(busy: boolean): void; setDropping(over: boolean): void };
-const Actions = ({ children }: { children: React.ReactNode }) => <div className="fa-onb-actions">{children}</div>;
+const Actions = ({ children }: { children: React.ReactNode }) => <div className="fa-modal-actions fa-onb-actions">{children}</div>;
 /** `safe`: cho phép phím → / Enter kích hoạt (chỉ nút không có hệ quả pháp lý hay đổi cài đặt). */
 const Primary = ({ safe, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { safe?: boolean }) => <button type="button" className="primary" data-keynav={safe ? '' : undefined} {...p} />;
 
@@ -150,14 +150,18 @@ function O1({ api, next, finish }: Ctx) {
     <>
       <h1>{t('onb.o1.title')}</h1>
       <p>{t('onb.o1.intro')}</p>
-      <fieldset className="fa-onb-field"><legend>{t('onb.o1.lang')}</legend>
-        {([['vi', 'Tiếng Việt'], ['en', 'English']] as const).map(([v, label]) => (
-          <label key={v}><input type="radio" name="lang" checked={lang === v} onChange={() => { chooseLocale(v); void api.setSettings({ uiLang: v }); }} />{label}</label>))}
-      </fieldset>
-      <fieldset className="fa-onb-field"><legend>{t('onb.o1.theme')}</legend>
-        {([['system', t('onb.theme.system')], ['light', t('onb.theme.light')], ['dark', t('onb.theme.dark')]] as const).map(([v, label]) => (
-          <label key={v}><input type="radio" name="theme" checked={theme === v} onChange={() => { setTheme(v); applyTheme(v); }} />{label}</label>))}
-      </fieldset>
+      <div className="fa-onb-group"><span className="fa-onb-label" id="onb-lang">{t('onb.o1.lang')}</span>
+        <div className="fa-seg-sm" role="radiogroup" aria-labelledby="onb-lang">
+          {([['vi', 'Tiếng Việt'], ['en', 'English']] as const).map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={lang === v} onClick={() => { chooseLocale(v); void api.setSettings({ uiLang: v }); }}>{label}</button>))}
+        </div>
+      </div>
+      <div className="fa-onb-group"><span className="fa-onb-label" id="onb-theme">{t('onb.o1.theme')}</span>
+        <div className="fa-seg-sm" role="radiogroup" aria-labelledby="onb-theme">
+          {([['system', t('onb.theme.system')], ['light', t('onb.theme.light')], ['dark', t('onb.theme.dark')]] as const).map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={theme === v} onClick={() => { setTheme(v); applyTheme(v); }}>{label}</button>))}
+        </div>
+      </div>
       <Actions><button type="button" data-skip onClick={() => void finish()}>{t('onb.skip')}</button><Primary safe onClick={() => void next()}>{t('onb.start')}</Primary></Actions>
     </>
   );
@@ -372,10 +376,7 @@ function O6({ api, next }: Ctx) {
     <>
       <h1>{t('onb.o6.title')}</h1>
       <p>{t('onb.o6.intro')} <NoteMark kind="info" inline text={t('onb.o6.credits')} /></p>
-      <ul className="fa-onb-list">
-        {info && <li>{info.faces > 0 ? t('onb.o6.faces', { n: formatNumber(info.faces), mins }) : ''}{t('onb.o6.free', { gb: Math.round(info.free / (1024 * MB)) })}</li>}
-      </ul>
-      {short > 0 && <p role="alert">{t('onb.o6.short', { mb: Math.ceil(short / MB) })}</p>}
+      {short > 0 && <p role="alert">{t('onb.o6.short', { mb: Math.ceil(short / MB) })} {t('onb.o6.free', { gb: Math.round((info?.free ?? 0) / (1024 * MB)) })}</p>}
       {initError && <p role="alert">{t('onb.o6.initFail')}</p>}
       {showDownload && <p role={ui.severity === 'error' ? 'alert' : 'status'}><ModelSpinner ui={ui} />{ui.text ?? (model?.state === 'ready' ? t('onb.o6.ready') : t('onb.o6.off'))}</p>}
       <ModelDetails detail={ui.detail ?? initError ?? undefined} />

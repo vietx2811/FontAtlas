@@ -52,12 +52,17 @@
 .fa-stage-slot { min-width: 0; }
 @keyframes fa-art-in { from { opacity: 0; transform: translateX(18px); } }
 
-.fa-onb-body h1 { margin: 0; font-size: 26px; font-weight: 600; color: var(--onb-fg); }
+.fa-onb-body h1 { margin: 0; font-size: 22px; font-weight: 600; color: var(--onb-fg); }
 .fa-onb-body p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--onb-fg2); }
 .fa-onb-body p[role="alert"] { color: var(--onb-warn); }
 .fa-onb-count { color: var(--onb-fg) !important; font-variant-numeric: tabular-nums; }
 .fa-onb-field { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .fa-onb-field legend { padding: 0; margin-bottom: 4px; font-size: 12px; color: var(--onb-fg2); text-transform: uppercase; letter-spacing: .06em; }
+.fa-onb-group { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.fa-onb-label { font-size: 12px; color: var(--onb-fg2); text-transform: uppercase; letter-spacing: .06em; }
+.fa-onb .fa-seg-sm { display: inline-flex; }
+.fa-onb .fa-seg-sm button { height: 28px; padding: 0 12px; font-size: 13px; color: var(--onb-fg); }
+.fa-onb.fa-onb.fa-onb .fa-seg-sm button[aria-checked="true"] { background: color-mix(in srgb, var(--onb-fg) 14%, transparent); color: var(--onb-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onb-fg) 28%, transparent); }
 .fa-onb-field label { display: flex; align-items: baseline; gap: 8px; }
 .fa-onb-field small { color: var(--onb-fg2); font-size: 12px; margin-left: 4px; }
 .fa-onb-list { margin: 0; padding-left: 0; list-style: none; font-size: 14px; line-height: 1.6; color: var(--onb-fg2); }
@@ -84,9 +89,8 @@
 .fa-onb-suggest button { height: 30px; padding: 0 12px; border-radius: 8px; background: color-mix(in srgb, var(--onb-fg) 9%, transparent); color: var(--onb-fg); font-size: 13px; }
 .fa-onb-preview { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--sheet); }
 .fa-onb-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.fa-onb-actions button { height: 34px; padding: 0 16px; border-radius: 9px; font-size: 14px; background: color-mix(in srgb, var(--onb-fg) 9%, transparent); color: var(--onb-fg); }
-.fa-onb-actions button.primary { background: var(--onb-fg); color: var(--onb-tint); }
-.fa-onb-actions button:disabled { opacity: .45; }
+/* Nút = nút hộp thoại của app (.fa-modal-actions: 32px, bo 8px, 13px, kính); chỉ đổi màu nút chính sang xám. */
+.fa-onb-actions button { color: var(--onb-fg); }
 
 .fa-onb-field label { flex-wrap: wrap; }
 .fa-onb-field small { flex-basis: 100%; margin: 0 0 0 24px; }

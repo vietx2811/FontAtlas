@@ -24,13 +24,10 @@ export function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/** Nền giấy kẻ ô + thước ở mép (không viền khung). `fig` là nhãn bản vẽ (trang trí, ẩn với trình đọc màn hình).
+/** Nền kẻ ô rất mờ, không thước, không chú thích (hình là một phần của app, không phải bản vẽ kỹ thuật). `fig` chỉ còn để nhận dạng trong code.
  *  `h` = chiều cao khung: 320 (ngang, outro) hoặc 480 (vuông, minh hoạ từng bước); nội dung vẽ theo toạ độ 480×320 và được đặt giữa khung. */
-export function Sheet({ fig, h = VB_H, children }: { fig: string; h?: number; children?: ReactNode }): React.JSX.Element {
-  const ticks: React.JSX.Element[] = [];
+export function Sheet({ fig: _fig, h = VB_H, children }: { fig: string; h?: number; children?: ReactNode }): React.JSX.Element {
   const dy = (h - VB_H) / 2;
-  for (let x = 40; x <= 440; x += 20) ticks.push(<line key={`t${x}`} className="bp-tick" x1={x} x2={x} y1={14} y2={x % 100 === 0 ? 22 : 18} />);
-  for (let y = 40; y <= h - 40; y += 20) ticks.push(<line key={`l${y}`} className="bp-tick" x1={14} x2={y % 100 === 0 ? 22 : 18} y1={y} y2={y} />);
   return (
     <g>
       <g aria-hidden>
@@ -41,9 +38,6 @@ export function Sheet({ fig, h = VB_H, children }: { fig: string; h?: number; ch
         <rect x="0" y="0" width={VB_W} height={h} className="bp-paper" />
         <rect x="0" y="0" width={VB_W} height={h} fill="url(#bp-grid-s)" className="bp-grid" />
         <rect x="0" y="0" width={VB_W} height={h} fill="url(#bp-grid-l)" className="bp-grid" />
-        {ticks}
-        <text className="bp-fig" x="34" y={h - 14}>{fig}</text>
-        <text className="bp-fig" x="446" y={h - 14} textAnchor="end">GRID 20 · 1:1</text>
       </g>
       <g transform={dy ? `translate(0 ${dy})` : undefined}>{children}</g>
     </g>
@@ -74,13 +68,15 @@ export function Guide({ y, x1 = 36, x2 = 444, name, at = 0, tone = 'dash' }: { y
 }
 
 /** Nhãn ngắn ngay cạnh vạch: chấm ở điểm cần chỉ, đường dẫn tới nhãn tên thuật ngữ. Rê chuột vào nhãn → TermTip (không có khối giải thích dài trên hình). */
+/** Tên trên hình: cùng kiểu chữ thường với x-height / cap height / baseline (tên đầy đủ vẫn ở tooltip và các tab khác). */
+const LABEL_NAMES: Record<string, string> = { contrast: 'contrast', weight_class: 'weight', vi_marks: 'stacked diacritics' };
 export function Callout({ term, px, py, cx, cy, at = 0 }: { term: string; px: number; py: number; cx: number; cy: number; at?: number }): React.JSX.Element {
   const key = termKey(term);
   return (
     <g className="bp-callout" data-callout={key} style={delay(at)}>
       <path d={`M${px} ${py}L${cx} ${cy}`} className="bp-lead" />
       <circle cx={px} cy={py} r="2.4" className="bp-dot" />
-      <TermTip term={key}><text x={cx + 4} y={cy - 3} className="bp-label" tabIndex={0}>{TERM_NAMES[key] ?? key}</text></TermTip>
+      <TermTip term={key}><text x={cx + 4} y={cy - 3} className="bp-label" tabIndex={0}>{LABEL_NAMES[key] ?? TERM_NAMES[key] ?? key}</text></TermTip>
     </g>
   );
 }
