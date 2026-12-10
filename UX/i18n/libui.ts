@@ -15,7 +15,7 @@ export const LIBUI_I18N = {
   'lib.syncDlg.ok': 'Đồng bộ', 'lib.syncDlg.cancel': 'Huỷ', 'lib.syncDlg.loading': 'Đang tính…',
   'lib.syncDlg.error': 'Không tính được việc đồng bộ',
   'lib.watched.tip': 'Watched Folders (thư mục theo dõi): thư mục của bạn, Font Atlas chỉ đọc và không bao giờ đổi hay xoá gì trong đó. Dùng nút Đồng bộ để chép font vào Library.',
-  'lib.det.label': 'Library', 'lib.det.in': 'Đã có bản chép', 'lib.det.none': 'Chưa có bản chép', 'lib.det.libraryLoc': 'Library', 'lib.det.origLoc': 'Gốc', 'lib.det.missing': 'mất file',
+  'lib.det.label': 'Library', 'lib.det.in': 'Đã có bản chép', 'lib.det.none': 'Chưa có bản chép', 'lib.det.libraryLoc': 'Bản chép', 'lib.det.origLoc': 'Gốc', 'lib.det.missing': 'mất file',
   'lib.dup.mark': 'Library', 'lib.dup.mark.tip': 'Bản Library (Thư viện của Font Atlas): luôn được giữ làm bản chính. Bản trùng ở thư mục theo dõi được coi là đã đồng bộ.',
   'dup.blocked.library_copy': 'là bản Library: giữ làm bản chính, không ẩn hay gỡ',
   // Dấu trên thẻ

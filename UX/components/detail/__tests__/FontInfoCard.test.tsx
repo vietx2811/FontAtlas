@@ -12,12 +12,11 @@ async function detail(over: Partial<FaceDetailDto['metadata']> = {}): Promise<Fa
 }
 
 describe('FontInfoCard', () => {
-  it('shows only Thiết kế and Giấy phép by default', async () => {
+  it('shows only Thiết kế by default; licence and the rest behind the expander', async () => {
     render(<FontInfoCard detail={await detail()} expanded={false} onToggle={() => {}} onReveal={() => {}} />);
     expect(screen.getByText('Thiết kế')).toBeTruthy();
-    expect(screen.getByText('Giấy phép')).toBeTruthy();
-    for (const k of ['Hãng', 'Phiên bản', 'Bản quyền', 'Tệp']) expect(screen.queryByText(k)).toBeNull();
-    expect(screen.getByRole('button', { name: /Hãng · Phiên bản · Bản quyền · Tệp/ }).getAttribute('aria-expanded')).toBe('false');
+    for (const k of ['Giấy phép', 'Hãng', 'Phiên bản', 'Bản quyền', 'Tệp']) expect(screen.queryByText(k)).toBeNull();
+    expect(screen.getByRole('button', { name: /Giấy phép · Hãng · Phiên bản · Bản quyền · Tệp/ }).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('expands to the rest, with the file path in mono and truncated by CSS (full path in tooltip when cut)', async () => {

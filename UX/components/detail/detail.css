@@ -140,3 +140,10 @@
 .fa-panel .fa-p-head, .fa-panel .fa-p-body { transition: opacity .12s ease-out; }
 .fa-panel[data-pending="true"] .fa-p-head, .fa-panel[data-pending="true"] .fa-p-body { opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .fa-panel .fa-p-head, .fa-panel .fa-p-body { transition: none; } }
+
+/* Giấy phép: thông tin phụ — chỉ hiện khi mở rộng; dài thì 3 dòng + mở hộp đọc đầy đủ. */
+.fa-meta-card dd.clamp { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.fa-clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.fa-meta-card .fa-linkbtn { font-size: var(--text-2xs); color: var(--accent, var(--fg)); text-decoration: underline; text-underline-offset: 2px; padding: 0; }
+.fa-license-modal { width: min(640px, 92vw); }
+.fa-license-body { max-height: min(60vh, 480px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: 1.5; padding: 2px 4px 2px 0; }
