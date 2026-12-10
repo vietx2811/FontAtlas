@@ -191,6 +191,8 @@ export function createTauriApi(): Api {
       return { total: page.total, offset: page.offset, items: page.items.map((row, i) => ({ row, score: Math.min(1, Math.max(0, raw.items[i].score)) })) };
     },
     similarFamilies: (face, opts, q = {}) => call('similar_families', { face, opts: similarOpts(opts), q: toFaceQueryDto(q) }),
+    langRecent: () => call('lang_recent'),
+    langRecentPush: code => call('lang_recent_push', { code }),
     languageList: (q = {}) => call('language_list', { q: toFaceQueryDto({ ...q, langs: [] }) }),
     langCoverage: (faceId, code) => call('lang_coverage', { faceId, code }),
     axisStats: (q = {}) => call('axis_stats', { q: toFaceQueryDto(q) }),

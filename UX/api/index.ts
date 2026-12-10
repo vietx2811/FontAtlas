@@ -223,6 +223,9 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   filterFacets(q?: FaceQuery): Promise<FilterFacetsDto>;
   /** Ngôn ngữ (Hyperglot) có ≥ 1 face trong tập lọc, kèm số face `full`/`near`; bỏ điều kiện `langs` của chính q. */
   languageList(q?: FaceQuery): Promise<LangListDto>;
+  /** Ngôn ngữ vừa chọn (mới nhất trước, tối đa 8) lưu ở user.db. */
+  langRecent(): Promise<string[]>;
+  langRecentPush(code: string): Promise<string[]>;
   /** Ký tự thiếu của một face với một ngôn ngữ (≤ 200 + cờ cắt). */
   langCoverage(faceId: number, code: string): Promise<LangCoverageDto>;
   setClassificationOverride(over: ClassificationOverrideDto): Promise<void>;

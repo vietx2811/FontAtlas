@@ -11,7 +11,7 @@ export function gfFilterApi(api: Api, text: string): Api {
     filterFacets: async q => ({ otFeatures: [], colorNo: 0, colorYes: 0, formats: await values(q, 'format') }),
     languageList: async q => {
       const n = (await values(q, 'lang')).find(v => v.value === 'vie')?.count ?? 0;
-      return { dbVersion: '', complete: true, ready: { done: 0, total: 0 }, items: n ? [{ code: 'vie', bcp47: 'vi', nameEn: 'Vietnamese', autonym: 'Tiếng Việt', script: 'Latn', full: n, near: n }] : [] };
+      return { dbVersion: '', complete: true, ready: { done: 0, total: 0 }, items: n ? [{ code: 'vie', bcp47: 'vi', nameEn: 'Vietnamese', autonym: 'Tiếng Việt', script: 'Latn', scriptGroup: 'latin' as const, full: n, near: n }] : [] };
     },
     anatomyFacets: async () => [],
     axisStats: async () => [],

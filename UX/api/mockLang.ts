@@ -1,4 +1,4 @@
-import type { FaceRowDto } from '../bindings';
+import type { FaceRowDto, ScriptGroupDto } from '../bindings';
 import type { LangBadgeDto, LangCoverageDto, LangFilterDto, LangItemDto, LangListDto } from './types';
 import { VI_TOTAL } from './mockAnalysis';
 
@@ -33,10 +33,13 @@ export function badgeOf(row: Row, code = 'vie'): LangBadgeDto | null {
   return { code, bcp47: lang.bcp47, state: lv, have, total: lang.total };
 }
 
+const GROUPS: Record<string, ScriptGroupDto> = { Latn: 'latin', Cyrl: 'cyrillic', Grek: 'greek', Arab: 'arabic', Hebr: 'hebrew', Deva: 'indic', Beng: 'indic', Taml: 'indic', Hans: 'cjk', Hant: 'cjk', Jpan: 'cjk', Kore: 'cjk' };
+const mockScriptGroup = (s: string): ScriptGroupDto => GROUPS[s] ?? 'other';
+
 export function listFor(rows: Row[]): LangListDto {
   const items: LangItemDto[] = MOCK_LANGS.map(l => {
     const lv = rows.map(r => levelOf(r, l.code));
-    return { code: l.code, bcp47: l.bcp47, nameEn: l.nameEn, autonym: l.autonym, script: l.script, full: lv.filter(x => x === 'full').length, near: lv.filter(x => x === 'full' || x === 'near').length };
+    return { code: l.code, bcp47: l.bcp47, nameEn: l.nameEn, autonym: l.autonym, script: l.script, scriptGroup: mockScriptGroup(l.script), full: lv.filter(x => x === 'full').length, near: lv.filter(x => x === 'full' || x === 'near').length };
   }).filter(i => i.near > 0);
   return { dbVersion: 'hg-mock-1', complete: true, ready: { done: rows.length, total: rows.length }, items };
 }

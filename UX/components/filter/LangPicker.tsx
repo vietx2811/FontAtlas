@@ -21,13 +21,11 @@ export function langRank(i: { code: string; script?: string }): number {
   return 200;
 }
 
-export const SCRIPT_GROUPS: ReadonlyArray<{ id: string; label: string; codes: string[] }> = [
-  { id: 'latin', label: 'Latin', codes: ['Latn'] }, { id: 'cyrillic', label: 'Cyrillic', codes: ['Cyrl'] }, { id: 'greek', label: 'Greek', codes: ['Grek'] },
-  { id: 'arabic', label: 'Arabic', codes: ['Arab'] }, { id: 'hebrew', label: 'Hebrew', codes: ['Hebr'] },
-  { id: 'indic', label: 'Indic', codes: ['Deva', 'Beng', 'Taml', 'Telu', 'Knda', 'Mlym', 'Gujr', 'Guru', 'Orya', 'Sinh'] },
-  { id: 'cjk', label: 'CJK', codes: ['Hans', 'Hant', 'Jpan', 'Kore', 'Hang', 'Hani'] },
+/** Nhóm chữ viết do BE cấp (LangItemDto.scriptGroup). */
+export const SCRIPT_GROUPS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'latin', label: 'Latin' }, { id: 'cyrillic', label: 'Cyrillic' }, { id: 'greek', label: 'Greek' }, { id: 'arabic', label: 'Arabic' },
+  { id: 'hebrew', label: 'Hebrew' }, { id: 'indic', label: 'Indic' }, { id: 'cjk', label: 'CJK' },
 ];
-export const scriptGroup = (script: string | undefined): string => SCRIPT_GROUPS.find(g => g.codes.includes(script ?? ''))?.id ?? 'other';
 
 /** Ngôn ngữ bấm một lần là áp (dòng Vietnamese đứng đầu, rộng cả hàng). */
 export const QUICK_LANGS = ['vie', 'eng', 'fra', 'deu', 'pol', 'rus', 'ell'];
@@ -57,15 +55,31 @@ export function LangPicker({ api, query, refreshKey }: { api: Api; query: FaceQu
   const locale = useLocale();
   const needle = search.trim().toLowerCase();
   const items = useMemo(() => [...(list?.items ?? [])].sort((a, b) => langRank(a) - langRank(b) || langName(a).localeCompare(langName(b))).filter(i => !needle || [i.nameEn, i.autonym, i.code, langName(i)].some(s => s.toLowerCase().includes(needle))), [list, needle, locale]);
-  // "Gần đây" (ngôn ngữ vừa chọn) đứng đầu cột trái; có thì mở thẳng vào đó, không thì Latin. Lưu ở setting `lang.recent` (đổi sang lang_recent của BE khi có).
+  // "Gần đây" (ngôn ngữ vừa chọn) đứng đầu cột trái; có thì mở thẳng vào đó, không thì Latin. Lưu ở user.db (lang_recent).
   const [recent, setRecent] = useState<string[]>([]);
   const [recentLoaded, setRecentLoaded] = useState(false);
-  useEffect(() => { let alive = true; api.getSetting(RECENT_KEY).then(v => { if (alive) setRecentLoaded(true); if (alive && v) { try { const a = JSON.parse(v) as unknown; if (Array.isArray(a)) setRecent(a.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX)); } catch { /* bỏ */ } } }, () => { if (alive) setRecentLoaded(true); }); return () => { alive = false; }; }, [api]);
-  const pushRecent = (code: string) => setRecent(prev => { const next = [code, ...prev.filter(c => c !== code)].slice(0, RECENT_MAX); void api.setSetting(RECENT_KEY, JSON.stringify(next)).catch(() => {}); return next; });
+  useEffect(() => {
+    let alive = true;
+    // Một lần: chuyển danh sách cũ ở setting `lang.recent` sang lang_recent rồi xoá setting.
+    void (async () => {
+      try {
+        const old = await api.getSetting(LEGACY_RECENT_KEY);
+        if (old) {
+          const a = JSON.parse(old) as unknown;
+          if (Array.isArray(a)) for (const c of [...a].reverse()) if (typeof c === 'string') await api.langRecentPush(c);
+          await api.setSetting(LEGACY_RECENT_KEY, '');
+        }
+      } catch { /* bỏ qua: danh sách gần đây chỉ là tiện ích */ }
+      const r = await api.langRecent().catch(() => [] as string[]);
+      if (alive) { setRecent(r); setRecentLoaded(true); }
+    })();
+    return () => { alive = false; };
+  }, [api]);
+  const pushRecent = (code: string) => { setRecent(prev => [code, ...prev.filter(c => c !== code)].slice(0, 8)); void api.langRecentPush(code).then(r => setRecent(r), () => undefined); };
   const byCode = new Map((list?.items ?? []).map(i => [i.code, i]));
   const recentItems = recent.flatMap(c => { const i = byCode.get(c); return i ? [i] : []; });
   const [script, setScript] = useState<string | null>(null);
-  const present = new Set((list?.items ?? []).map(i => scriptGroup(i.script)));
+  const present = new Set<string>((list?.items ?? []).map(i => i.scriptGroup));
   const groups: Array<{ id: string; label: string }> = [
     ...(recentItems.length ? [{ id: RECENT_ID, label: t('lang.recent') }] : []),
     ...[...SCRIPT_GROUPS, { id: 'other', label: t('fgrp.script.other') }].filter(g => present.has(g.id)),
@@ -76,8 +90,8 @@ export function LangPicker({ api, query, refreshKey }: { api: Api; query: FaceQu
   const wanted = script ?? first.current;
   const current = wanted && groups.some(g => g.id === wanted) ? wanted : groups.find(g => g.id !== RECENT_ID)?.id ?? 'latin';
   // Đang gõ tìm thì tìm trên mọi hệ chữ.
-  const visible = needle ? items : current === RECENT_ID ? recentItems.filter(i => items.includes(i)) : items.filter(i => scriptGroup(i.script) === current);
-  const selectedIn = (id: string) => id === RECENT_ID ? 0 : (langs ?? []).filter(l => scriptGroup(list?.items.find(i => i.code === l.code)?.script) === id).length;
+  const visible = needle ? items : current === RECENT_ID ? recentItems.filter(i => items.includes(i)) : items.filter(i => i.scriptGroup === current);
+  const selectedIn = (id: string) => id === RECENT_ID ? 0 : (langs ?? []).filter(l => list?.items.find(i => i.code === l.code)?.scriptGroup === id).length;
   // Ngôn ngữ đang chọn nhưng không còn face nào khớp vẫn hiện để bỏ chọn được.
   const ghosts = (langs ?? []).filter(l => !list?.items.some(i => i.code === l.code));
   const incomplete = list && !list.complete && <Tooltip label={t('lang.incomplete', { done: list.ready.done, total: list.ready.total })}><p className="fa-lang-note fa-lang-progress" role="status" tabIndex={0} data-testid="lang-incomplete" aria-label={t('lang.incomplete', { done: list.ready.done, total: list.ready.total })}><Icon name="refresh" size={12} />{formatNumber(list.ready.done)}/{formatNumber(list.ready.total)}</p></Tooltip>;
@@ -121,8 +135,7 @@ export function LangPicker({ api, query, refreshKey }: { api: Api; query: FaceQu
   );
 }
 
-const RECENT_KEY = 'lang.recent';
-const RECENT_MAX = 8;
+const LEGACY_RECENT_KEY = 'lang.recent';
 export const RECENT_ID = 'recent';
 
 /** Chip ngôn ngữ: bấm một lần: bỏ → đủ → gần đủ → bỏ. Số = face khớp. */

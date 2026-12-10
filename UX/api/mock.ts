@@ -86,6 +86,7 @@ import type { DuplicateGroupDto, DuplicateMemberDto, BootStatusDto, EmbedStatusD
 export type MockOptions = { update?: MockUpdateOptions; auto?: MockAutoOptions; ai?: MockAiOptions; aiActivation?: MockAiActivationOptions; online?: MockOnlineOptions; library?: MockLibraryOptions; backup?: MockBackupOptions; latencyMs?: number; tickMs?: number; /** Lần chạy đầu: chưa nguồn, chưa xác nhận giấy phép, chưa onboarding. */ firstRun?: boolean; legacy?: boolean; /** Đã xong hướng dẫn ở bản ≤0.7: chưa thấy bước "Kết nối AI". */ aiStepUnseen?: boolean; initial?: { model?: Partial<ModelStatusDto>; embed?: Partial<EmbedStatusDto> } };
 
 export function createMockApi(o: MockOptions = {}): Api {
+  const mockLangRecent: string[] = [];
   const auto = createMockAuto(o.auto);
   const ai = createMockAi(o.ai);
   const aiAct = createMockAiActivation(o.aiActivation);
@@ -527,6 +528,8 @@ export function createMockApi(o: MockOptions = {}): Api {
     },
     async setClassificationOverride(o) { findRow(o.face); classOver.set(keyOf(o.face), v2Override(o.class, o.subclass)); },
     async clearClassificationOverride(face) { classOver.delete(keyOf(face)); },
+    async langRecent() { return [...mockLangRecent]; },
+    async langRecentPush(code: string) { mockLangRecent.splice(0, mockLangRecent.length, ...[code, ...mockLangRecent.filter(c => c !== code)].slice(0, 8)); return [...mockLangRecent]; },
     async languageList(q = {}) { return listFor((await this.queryFaces({ ...q, langs: [], offset: 0, limit: Infinity })).items); },
     async langCoverage(faceId, code) { const r = rows.find(x => x.faceId === faceId); if (!r) throw new CmdError('not_found', 'face not found'); return coverageFor(r, code); },
     async axisStats(q = {}) {
