@@ -92,6 +92,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'task.nothingToCancel': 'Nothing can be cancelled',
   'task.scan': 'Scan “{source}”',
   'task.reanalyze': 'Re-analyzing {count} files',
+  'task.export': 'Exporting {count} fonts', 'task.error.export': 'Export was interrupted; files already copied are kept.',
   'task.error.reanalyze': 'Re-analysis was interrupted; earlier results are kept.',
   'task.error.scan': 'The scan was interrupted; fonts already scanned are kept.',
   'task.resolveDuplicates': 'Resolving duplicates',

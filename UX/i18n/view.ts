@@ -28,4 +28,5 @@ export const VIEW_I18N = {
   'smenu.delCol.title': 'Xoá Font Set «{name}»?', 'smenu.delCol.body': 'Chỉ xoá Font Set; các font vẫn còn trong thư viện. Font đang bật nhờ Font Set sẽ được tắt; Hoàn tác không bật lại.', 'smenu.delCol.done': 'Đã xoá «{name}»', 'smenu.undo': 'Hoàn tác', 'smenu.delCol.ok': 'Xoá Font Set',
   'smenu.clearRecent.title': 'Xoá lịch sử «Gần đây»?', 'smenu.clearRecent.body': 'Danh sách font đã mở gần đây sẽ trống. Font không bị xoá.', 'smenu.clearRecent.ok': 'Xoá lịch sử',
   'smenu.off.title': 'Tắt {n} font?', 'smenu.off.body': 'Font Atlas sẽ tắt các font đang bật. Chương trình đang dùng font nào có thể phải mở lại.', 'smenu.off.ok': 'Tắt font',
+  'export.done': 'Đã chép {n} file font', 'export.doneSkipped': 'Đã chép {n} file font; bỏ qua {skipped} font (cloud, không có file hoặc Adobe)', 'export.cancelled': 'Đã huỷ; giữ lại {n} file đã chép', 'export.reveal': 'Hiện trong Finder', 'export.fail': 'Không xuất được: {msg}',
 } as const;
