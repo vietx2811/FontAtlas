@@ -167,7 +167,7 @@ function Done(): React.JSX.Element {
       <GlyphArt ch="a" x={100 + glyphWidth('A', 150) + 6} y={238} size={150} at={800} fillAt={1700} />
       <path d={circlePath(388, 104, 34)} className="bp-ring-solid" pathLength={1} style={delay(1600)} />
       <path d="M372 105l11 11 21-23" className="bp-tick-mark" pathLength={1} style={delay(2100)} />
-      <Readout x={440} y={252} to={X_HEIGHT / CAP_HEIGHT} unit="x/H" at={1700} anchor="end" />
+      <Readout x={440} y={252} to={X_HEIGHT / CAP_HEIGHT} unit="x / cap" at={1700} anchor="end" />
       </Sheet>
     </>
   );

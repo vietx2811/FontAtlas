@@ -72,7 +72,7 @@ export const EN_ONBOARDING: Record<keyof typeof ONBOARDING_I18N, string> = {
   'onb.tag.tag': '{n} tags',
   'onb.tag.fonts': '{n} fonts',
   'onb.tag.dl': '~371 MB · ~{mins} min',
-  'onb.tag.mcp': 'MCP · ≤50 / turn',
+  'onb.tag.mcp': 'MCP',
   'onb.o2.title': 'Bring over your old data',
   'onb.o2.intro': 'Found data from the previous version.',
   'onb.o2.counts': '{sources} sources, {favorites} favourites, {collections} Font Sets, {tags} tags.',

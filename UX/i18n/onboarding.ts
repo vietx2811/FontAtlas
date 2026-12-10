@@ -81,7 +81,7 @@ export const ONBOARDING_I18N = {
   'onb.tag.tag': '{n} thẻ',
   'onb.tag.fonts': '{n} font',
   'onb.tag.dl': '~371 MB · ~{mins} phút',
-  'onb.tag.mcp': 'MCP · ≤50 / lượt',
+  'onb.tag.mcp': 'MCP',
   'onb.o2.title': 'Mang dữ liệu cũ sang',
   'onb.o2.intro': 'Tìm thấy dữ liệu từ phiên bản trước.',
   'onb.o2.counts': '{sources} nguồn, {favorites} yêu thích, {collections} Font Set, {tags} thẻ.',

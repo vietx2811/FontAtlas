@@ -62,7 +62,7 @@
 .fa-onb-label { font-size: 12px; color: var(--onb-fg2); text-transform: uppercase; letter-spacing: .06em; }
 .fa-onb .fa-seg-sm { display: inline-flex; }
 .fa-onb .fa-seg-sm button { height: 28px; padding: 0 12px; font-size: 13px; color: var(--onb-fg); }
-.fa-onb.fa-onb.fa-onb .fa-seg-sm button[aria-checked="true"] { background: color-mix(in srgb, var(--onb-fg) 14%, transparent); color: var(--onb-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onb-fg) 28%, transparent); }
+:root:root:root:root:root .fa-onb .fa-seg-sm button[aria-checked="true"] { background: color-mix(in srgb, var(--onb-fg) 14%, transparent); color: var(--onb-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onb-fg) 28%, transparent); }
 .fa-onb-field label { display: flex; align-items: baseline; gap: 8px; }
 .fa-onb-field small { color: var(--onb-fg2); font-size: 12px; margin-left: 4px; }
 .fa-onb-list { margin: 0; padding-left: 0; list-style: none; font-size: 14px; line-height: 1.6; color: var(--onb-fg2); }
