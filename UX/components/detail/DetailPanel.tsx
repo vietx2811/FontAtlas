@@ -38,7 +38,6 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
   const style = useUiStore(s => s.style);
   const tab = useUiStore(s => s.panelTab);
   const infoExpanded = useUiStore(s => s.infoExpanded);
-  const sample = useUiStore(s => s.sample);
   const { setStyle, setPanelTab, toggleInfo } = useUiStore.getState();
   const { detail, styles, error, retry, face, loading } = useFaceDetail(api);
   const flow = useActivationFlow(api);
@@ -92,7 +91,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
         ))}
       </div>
       <div className="fa-p-body" role="tabpanel" data-style={label ?? ''} data-tab={tab}>
-        {tab === 'spec' && <SpecimenTab sample={sample} css={bodyCss} />}
+        {tab === 'spec' && <SpecimenTab css={bodyCss} family={family} weight={chosen?.weight ?? 400} italic={!!chosen?.italic} />}
         {tab === 'vi' && detail && <ViTab detail={detail} css={bodyCss} />}
         {tab === 'anat' && detail && <AnatomyTab detail={detail} family={family} api={api} />}
         {tab === 'sim' && detail && <SimilarTab api={api} detail={detail} />}

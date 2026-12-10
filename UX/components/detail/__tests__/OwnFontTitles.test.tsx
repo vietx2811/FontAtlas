@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { makeFontUrl } from '../../../features/library-grid/api';
@@ -36,7 +36,7 @@ describe('font names rendered in the face itself', () => {
     expect(h.dataset.ownFont).toBe(`fa-${r.hashHex}-0`);
     fireEvent.click(screen.getByRole('button', { name: 'Kiểu chữ' }));
     await settle();
-    const opts = screen.getAllByRole('option');
+    const opts = within(screen.getByRole('listbox')).getAllByRole('option');
     expect(opts.length).toBeGreaterThan(1);
     for (const o of opts) expect((o.querySelector('.lbl') as HTMLElement).dataset.ownFont).toMatch(/^fa-[0-9a-f]{64}-0$/);
   });
