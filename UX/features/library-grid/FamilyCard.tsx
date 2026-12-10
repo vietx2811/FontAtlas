@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FamilyCardDto } from '../../bindings';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { NoteMark } from '../../components/ui/noteMark';
-import { formatNumber, t, useLocale, type I18nKey } from '../../i18n';
+import { formatNumber, t, useLocale } from '../../i18n';
 import { CmdError } from '../../api/types';
 import { defaultStyleIndex, useHoverScrub } from './useHoverScrub';
 import type { PreviewFont, PreviewSource } from './familyPreview';
@@ -12,7 +12,8 @@ import { useCardFields } from '../../store/cardFields';
 import './libraryGrid.css';
 import './familyCard.css';
 import { CardTagChips, cardTags, FAMILY_TAGS_SHOWN, licenseLabel, type CardTag } from './cardParts';
-import { GreyMissing, countMissing } from './missingGlyphs';
+import { GreyMissing } from './missingGlyphs';
+import { ScriptNote } from './ScriptNote';
 import { sampleSetOf } from '../../i18n/sampleSets';
 import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
 
@@ -64,11 +65,6 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const keyId = `${card.key.source}\u0000${card.key.family}`;
   const font = loaded?.key === keyId ? loaded.font : null;
   const error = failed?.key === keyId ? failed.why : null;
-  // Chữ mẫu thuộc một hệ chữ khác (Kirin, Hy Lạp, Ả Rập…) mà font không phủ: dấu "!" xám có tooltip, ký tự thiếu đã xám nhạt (không hiện ô vuông).
-  const sampleSet = sample ? sampleSetOf(sample) : undefined;
-  const scriptNote = font && !error && sampleSet && sampleSet.id !== 'vi' && sampleSet.id !== 'en' && countMissing(sample!, font.family, font.weight ?? 400, font.italic) > 0
-    ? <NoteMark inline kind="warn" testId="sample-missing-note" text={t('card.sampleMissing', { lang: t(`sample.set.${sampleSet.id}` as I18nKey) })} />
-    : null;
 
   const warm = useStylePreload(card, preview, keyId, si);
   const variation = variationOf(coords);
@@ -155,7 +151,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           <Tooltip label={card.family} onlyIfTruncated><b>{card.family}</b></Tooltip>
           <span className="fa-fam-notes">
             {fields.includes('langMissing') && card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
-            {scriptNote}
+            {!error && <ScriptNote text={sample ?? ''} family={font?.family} weight={font?.weight ?? 400} italic={font?.italic} />}
             {mark}
             {mark === undefined && source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
           </span>
@@ -189,7 +185,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         style={{ ...(fontSize ? { fontSize } : {}), ...(font ? fontStyleOf(font) : {}) }}>
         {error
           ? <span className="fa-fam-err" data-testid="family-error">{t(error === 'offline' ? 'fam.offline' : 'fam.noPreview')}</span>
-          : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" dir="auto" lang={sampleSet?.lang} data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
+          : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" dir="auto" lang={sampleSetOf(sample ?? '')?.lang} data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
         {!error && ghost?.key === keyId && <span className="fa-fam-ghost" data-testid="family-ghost" aria-hidden="true" data-text={sample || t('fam.sample')} style={fontStyleOf(ghost.font)} />}
       </div>
       {stops.length > 1 && (

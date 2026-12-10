@@ -1,4 +1,7 @@
 import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
+import { ScriptNote } from './ScriptNote';
+import { GreyMissing } from './missingGlyphs';
+import { sampleSetOf } from '../../i18n/sampleSets';
 import { memo, useEffect, useRef, useState } from 'react';
 import './libraryGrid.css';
 import { CardTagChips, faceTags, licenseLabel } from './cardParts';
@@ -223,7 +226,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
                   : <NoteMark inline kind="info" testId="cloud-only-note" text={t('cloud.note')} />)}
               <ClashNote faceId={row.faceId} inline />
               <LibMark state={row.libraryState} pinned={active || !!favorite} />
-              {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+              {fields.includes('langMissing') && <ScriptNote text={text} family={live} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             </span>
           </div>
           <div className="fa-fam-info">
@@ -245,7 +248,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
         </Tooltip>
         <div className="fa-fam-preview" data-preview-box data-aligned="middle">
           {live ? (
-            <span data-live style={{ fontFamily: `"${live}"`, fontSize: fontSize ?? px / 2, lineHeight: `${ch}px`, whiteSpace: 'nowrap' }}>{text}</span>
+            <span data-live style={{ fontFamily: `"${live}"`, fontSize: fontSize ?? px / 2, lineHeight: `${ch}px`, whiteSpace: 'nowrap', unicodeBidi: 'plaintext' }} dir="auto" lang={sampleSetOf(text)?.lang}><GreyMissing text={text} family={live} /></span>
           ) : state === 'error' ? (
             <span className="fa-spec-error">{t('cell.noPreview')}</span>
           ) : mode === 'mask' ? (
@@ -307,7 +310,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
       <div className="fa-spec" data-preview-box data-aligned={layout === 'list' ? 'middle' : 'start'} style={layout === 'list' ? undefined : { minHeight: ch }}>
         {live ? (
           // Rust vẽ ở px trên canvas 2× → cỡ hiển thị px/2 css px, khớp ảnh preview (plan ghi nhầm px·3/4).
-          <span data-live style={{ fontFamily: `"${live}"`, fontSize: fontSize ?? px / 2, lineHeight: `${ch}px`, whiteSpace: 'nowrap' }}>{text}</span>
+          <span data-live style={{ fontFamily: `"${live}"`, fontSize: fontSize ?? px / 2, lineHeight: `${ch}px`, whiteSpace: 'nowrap', unicodeBidi: 'plaintext' }} dir="auto" lang={sampleSetOf(text)?.lang}><GreyMissing text={text} family={live} /></span>
         ) : state === 'error' ? (
           <span className="fa-spec-error" style={{ lineHeight: `${ch}px` }}>{t('cell.noPreview')}</span>
         ) : mode === 'mask' ? (
@@ -331,7 +334,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
             {row.subfamily && <span className="fa-sty" data-testid="face-style">{row.subfamily}</span>}
             {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
             {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-            {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+            {fields.includes('langMissing') && <ScriptNote text={text} family={live} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             {extras}
             <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
             {notes}
@@ -345,7 +348,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
           </Tooltip>
           {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
           {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-          {fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+          {fields.includes('langMissing') && <ScriptNote text={text} family={live} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
           {extras}
           <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
         </div>
