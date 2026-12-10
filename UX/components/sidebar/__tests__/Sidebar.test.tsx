@@ -510,13 +510,25 @@ describe('Sidebar', () => {
       expect(prevented).toBe(false); // không chặn: menu hệ thống vẫn như cũ
       expect(screen.queryByRole('menu')).toBeNull();
     });
-    it('tag: Lọc theo thẻ này sets the tag', async () => {
+    it('tag: Hiện font có thẻ này sets the tag', async () => {
       const { api } = await mount();
       const t = await api.createTag('serif');
       useUiStore.getState().bumpLibrary(false); await settle();
       fireEvent.contextMenu(await screen.findByRole('button', { name: 'serif' })); await settle();
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Lọc theo thẻ này' })); await settle();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Hiện font có thẻ này' })); await settle();
       expect(useUiStore.getState().filters.tagIds).toEqual([t.id]);
+    });
+    it('tag: the menu toggles the filter like clicking the chip, and the label follows', async () => {
+      const { api } = await mount();
+      const tg = await api.createTag('serif');
+      useUiStore.getState().bumpLibrary(false); await settle();
+      const chip = await screen.findByRole('button', { name: 'serif' });
+      fireEvent.contextMenu(chip); await settle();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Hiện font có thẻ này' })); await settle();
+      expect(useUiStore.getState().filters.tagIds).toEqual([tg.id]);
+      fireEvent.contextMenu(chip); await settle();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Bỏ lọc thẻ' })); await settle();
+      expect(useUiStore.getState().filters.tagIds ?? []).toEqual([]);
     });
   });
 
@@ -611,7 +623,7 @@ describe('Sidebar', () => {
       await openMenu('serif');
       const items = screen.getAllByRole('menuitem').map(i => i.textContent ?? '');
       expect(items).toHaveLength(3);
-      expect(items[0]).toMatch(/Lọc theo thẻ này/); expect(items[1]).toMatch(/Đổi tên.*F2/); expect(items[2]).toMatch(/Xoá thẻ…/);
+      expect(items[0]).toMatch(/Hiện font có thẻ này/); expect(items[1]).toMatch(/Đổi tên.*F2/); expect(items[2]).toMatch(/Xoá thẻ…/);
       fireEvent.click(screen.getByRole('menuitem', { name: /Đổi tên/ })); await settle();
       const box = screen.getByTestId('tag-rename') as HTMLInputElement;
       expect(box.value).toBe('serif');
@@ -666,7 +678,7 @@ describe('Sidebar', () => {
       const sysName = (await api.systemTagCatalog())[0].tags[0].name;
       await api.createTag(sysName); useUiStore.getState().bumpLibrary(false); await settle();
       await openMenu(sysName);
-      expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual([expect.stringMatching(/Lọc theo thẻ này/)]);
+      expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual([expect.stringMatching(/Hiện font có thẻ này/)]);
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); await settle();
       const chip = screen.getByRole('button', { name: sysName });
       chip.focus(); fireEvent.keyDown(chip, { key: 'F2' }); await settle();
