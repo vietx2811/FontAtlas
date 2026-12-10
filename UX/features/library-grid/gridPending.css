@@ -1,0 +1,11 @@
+/* Đang chờ kết quả mới: KHÔNG còn thanh chạy. Kết quả cũ mờ nhẹ (vẫn bấm được) rồi hiện lại mượt khi kết quả mới về; ô chưa có dữ liệu là skeleton nhấp nháy (ui/skeleton.css). */
+@import '../../components/ui/skeleton.css';
+[data-pending="true"] { position: relative; }
+.fa-cell, .fa-fam, .fa-fam-slot { transition-property: border-color, box-shadow, opacity; transition-duration: .15s; }
+[data-pending="true"] [role="gridcell"], [data-pending="true"] .fa-fam-slot { opacity: .6; }
+/* Skeleton: không viền, nhạt hơn thẻ thật ở cả sáng và tối (.fa-skel lo phần màu và nhịp). */
+.fa-cell-skeleton.fa-skel { border-color: transparent; border-radius: var(--radius-md, 10px); background: color-mix(in srgb, var(--fg) 9%, var(--card)); }
+@media (prefers-reduced-motion: reduce) { .fa-cell, .fa-fam, .fa-fam-slot { transition: none; } }
+
+/* Chỉ cho trình đọc màn hình: thay vai trò của thanh tiến trình cũ. */
+.fa-grid-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

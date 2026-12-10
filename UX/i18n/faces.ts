@@ -84,6 +84,7 @@ export const FACES_I18N = {
   'cell.favTip': 'Yêu thích',
   'cell.noPreview': 'Không có preview',
   'cell.format': 'Định dạng file {format}',
+  'grid.loading': 'Đang tải…',
   'grid.previewFail': 'Không tải được preview: {msg}',
   'grid.retry': 'Thử lại',
   'grid.loadFail': 'Lỗi tải thư viện: {msg}',

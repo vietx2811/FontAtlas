@@ -11,7 +11,8 @@ import { FamilyCard } from '../../features/library-grid/FamilyCard';
 import { markReady } from '../../store/readiness';
 import { defaultStyleIndex } from '../../features/library-grid/useHoverScrub';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
-import { PendingBar, useLate } from '../../features/library-grid/PendingBar';
+import { useLate } from '../../features/library-grid/useLate';
+import '../../features/library-grid/gridPending.css';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
 import { t, tn } from '../../i18n';
 import { fileFormat } from '../../features/library-grid/FaceCell';
@@ -447,7 +448,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     <div ref={box} className="fa-fam-grid" data-testid="family-grid" data-pending={late || undefined} aria-busy={late || undefined} style={{ width: width ?? '100%', height: height ?? '100%', overflowY: 'auto' }}
       onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
 >
-      <PendingBar on={late} />
+      <span className="fa-grid-status" role="status" aria-live="polite" data-testid="grid-status">{late ? t('grid.loading') : ''}</span>
       {cards && total === 0 && emptyState}
       {total > 0 && (
         <div style={{ position: 'relative', height: rows * ROW_H + bottomInset + GAP }}>
@@ -455,7 +456,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
             <div key={r} className="fa-fam-row" style={{ top: r * ROW_H + GAP / 2, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
               {Array.from({ length: cols }, (_, i) => r * cols + i).filter(i => i < total).map(i => {
                 const c = cards![i];
-                if (!c) return <div key={`s${i}`} className="fa-cell fa-cell-skeleton" style={{ height: boxHeight }} aria-hidden />;
+                if (!c) return <div key={`s${i}`} className="fa-cell fa-cell-skeleton fa-skel" data-testid="grid-skeleton" style={{ height: boxHeight, '--k': i % cols } as React.CSSProperties} aria-hidden />;
                 return (
                   <div key={familyId(c.key)} className="fa-fam-slot" data-selected={selected.has(familyId(c.key)) || undefined} data-testid="family-slot"
                     data-index={i} aria-current={selected.has(familyId(c.key)) || undefined}
