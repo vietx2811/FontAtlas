@@ -9,10 +9,11 @@ import { SimilarHeader } from '../SimilarHeader';
 
 const rows = mockRows();
 const src = { hashHex: rows[0].hashHex, faceIndex: rows[0].faceIndex };
+const srcRow = rows[0];
 const others = rows.slice(1, 6);
 const ui0 = useUiStore.getState();
 const pick = (n: number) => act(() => useSelectionStore.getState().replace(others.slice(0, n), n ? { key: rowKey(others[0]), index: 0 } : null));
-const openSim = () => act(() => useUiStore.getState().openSimilar({ face: src, name: 'Roboto', style: 'Medium', faces: others.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })), scores: {} }));
+const openSim = () => act(() => useUiStore.getState().openSimilar({ face: src, row: srcRow, name: 'Roboto', style: 'Medium', faces: others.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })), scores: {} }));
 beforeEach(() => { useUiStore.setState(ui0, true); useSelectionStore.getState().clear(); });
 
 describe('Similar view: the source font', () => {
@@ -21,7 +22,8 @@ describe('Similar view: the source font', () => {
     render(<SimilarHeader api={createMockApi()} />);
     const card = screen.getByTestId('similar-source-card');
     expect(card.textContent).toContain('Roboto');
-    expect(card.textContent).toContain('Medium');
+    expect(screen.getByTestId('similar-header').textContent).toContain('Medium');
+    expect(screen.getByTestId('similar-header').contains(card)).toBe(true); // một dải duy nhất: tiêu đề bên trái, thẻ Gốc nhỏ bên phải
     expect(screen.getByTestId('source-badge-card').textContent).toBe('Gốc');
     // toolbar filters never touch it: it is not part of the grid query at all
     act(() => useUiStore.getState().setFilters({ italic: true }));
@@ -38,6 +40,20 @@ describe('Similar view: the source font', () => {
     fireEvent.click(screen.getByRole('button', { name: 'So sánh' }));
     const cmp = useUiStore.getState().compare!;
     expect(cmp.map(faceKey)).toEqual([src, ...others.slice(0, 3)].map(faceKey));
+  });
+
+  it('1b) the source card is selectable like a normal card; selecting it does not add the source twice', () => {
+    openSim();
+    render(<><SimilarHeader api={createMockApi()} /><SelectionPill /></>);
+    fireEvent.click(screen.getByTestId('similar-source-card'));
+    expect(useSelectionStore.getState().rows.has(rowKey(srcRow))).toBe(true);
+    fireEvent.click(screen.getByTestId('similar-source-card'), { metaKey: true });
+    expect(useSelectionStore.getState().rows.size).toBe(0);
+    fireEvent.click(screen.getByTestId('similar-source-card'));
+    act(() => useSelectionStore.getState().add([others[0]]));
+    expect(screen.queryByTestId('selection-src')).toBeNull(); // đã gồm gốc
+    fireEvent.click(screen.getByRole('button', { name: 'So sánh' }));
+    expect(useUiStore.getState().compare!.map(faceKey)).toEqual([srcRow, others[0]].map(faceKey));
   });
 
   it('2b) the chip turns the automatic source off and on', () => {

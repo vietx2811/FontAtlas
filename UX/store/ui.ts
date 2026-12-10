@@ -1,4 +1,5 @@
 // UI state của app (Plan 6b §3). Lọc không chạy ở client: view/tag/query/viOnly → GridQuery → query_faces.
+import type { FaceRow } from '../features/library-grid/types';
 import { defaultSample, isDefaultSample } from '../i18n/sample';
 import { subscribeLocale } from '../i18n/locale';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
@@ -35,7 +36,7 @@ export type FamilyScope = { name: string; faces: FaceKeyDto[] };
  * `scores` theo `faceKey` (0..1) cho huy hiệu %; `back` là ảnh chụp view trước để "Quay lại" trả đúng bộ lọc và vị trí cuộn.
  */
 export type SimilarScope = {
-  face: FaceKeyDto; name: string; style?: string | null; /** Mặc định true: Compare/Pair ở thanh đáy tự thêm font gốc vào đầu bộ chọn; tắt được bằng chip. */ includeSource?: boolean; faces: FaceKeyDto[]; scores: Record<string, number>;
+  face: FaceKeyDto; /** Hàng đầy đủ của font gốc: có thì thẻ Gốc chọn được và có menu. */ row?: FaceRow; name: string; style?: string | null; /** Mặc định true: Compare/Pair ở thanh đáy tự thêm font gốc vào đầu bộ chọn; tắt được bằng chip. */ includeSource?: boolean; faces: FaceKeyDto[]; scores: Record<string, number>;
   back: { view: View; query: string; viOnly: boolean; filters: LibraryFilters; familyScope: FamilyScope | null; sort: SortPrefs; scrollTop: number };
 };
 

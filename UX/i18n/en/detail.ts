@@ -45,6 +45,7 @@ export const EN_DETAIL: Record<keyof typeof DETAIL_I18N, string> = {
   'sim.srcChip': 'Source: {name}',
   'sim.srcChipOnTip': 'The source font “{name}” is added first when you Compare / Pair. Click to turn off.',
   'sim.srcChipOffTip': 'The source font “{name}” is not added. Click to add it back.',
+  'sim.srcCardAria': 'Source font card “{name}”: click to select',
   'sim.sourceBadge': 'Source',
   'sim.sourceTip': 'Source font: the fonts below are matched against this one',
   'sim.allBack': 'Back',

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FaceRow } from '../../../features/library-grid/types';
 import { useShallow } from 'zustand/react/shallow';
 import type { Api, FaceDetailDto, FaceKeyDto, SimilarSource, SimilarFamilyPageDto } from '../../../api';
 import { useModelStore, useModelUi, type ModelStore } from '../../../store/model';
@@ -127,7 +128,7 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
       }
       if (!live.current || scopeRef.current !== openingScope) return;
       if (!faces.length) { setAllError(t('sim.none')); return; }
-      state.openSimilar({ face: { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }, name: detail.row.family, style: detail.row.subfamily, faces, scores }, gridScrollTop());
+      state.openSimilar({ face: { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }, row: detail.row as unknown as FaceRow, name: detail.row.family, style: detail.row.subfamily, faces, scores }, gridScrollTop());
     } catch (e) { if (live.current) setAllError(t('sim.allFail', { msg: e instanceof Error ? e.message : String(e) })); }
     finally { if (live.current) setAllBusy(false); }
   };
