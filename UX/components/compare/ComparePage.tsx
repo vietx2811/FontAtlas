@@ -1,4 +1,8 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useFaceActions } from '../faces/FaceActions';
+import { useCardSet, type CardSet } from '../faces/useCardSet';
+import type { MenuEntry } from '../ui/Menu';
+import type { FaceRow } from '../../features/library-grid/types';
 import type { Api, FaceKeyDto } from '../../api';
 import { COMPARE_METRICS, type CompareDto, type CompareFace } from '../../api/compare';
 import { hasKey, t, type I18nKey, tn } from '../../i18n';
@@ -47,12 +51,12 @@ const GroupHead = ({ k, cols, collapsed, onToggle }: { k: GroupKey; cols: number
   </Row>
 );
 
-function ColHead({ face, base, pinned, canRemove, overlay }: { face: CompareFace; base: boolean; pinned: boolean; canRemove: boolean; overlay: { on: boolean; full: boolean } | null }): React.JSX.Element {
+function ColHead({ face, base, pinned, canRemove, overlay, card }: { face: CompareFace; base: boolean; pinned: boolean; canRemove: boolean; overlay: { on: boolean; full: boolean } | null; card?: ReturnType<CardSet['item']> }): React.JSX.Element {
   useNameClashes();
   const id = keyOf(face.face);
   const name = faceLabel(face.row);
   return (
-    <div role="columnheader" className={`ch${base ? ' base' : ''}${pinned ? ' pinned' : ''}`} title={name} data-pinned={pinned}>
+    <div role="columnheader" className={`ch${base ? ' base' : ''}${pinned ? ' pinned' : ''}`} title={name} data-pinned={pinned} tabIndex={card ? 0 : undefined} {...card}>
       <div className="t">{base && <Icon name="anchor" size={13} />}<span>{vfDisplayName(face.row.family, clashRoleOf(face.row.faceId))}<ClashNote faceId={face.row.faceId} inline /></span>
         <span className="act">
           {overlay && (
@@ -202,6 +206,27 @@ export function ComparePage({ api, faces }: { api: Api; faces: FaceKeyDto[] }): 
     } finally { setExporting(false); }
   };
 
+  // Chọn nhiều cột (⌘/⇧-click ở đầu cột, ⌘A, Esc) + menu chung của font; mục riêng: ghim / bỏ khỏi Compare.
+  const faceActions = useFaceActions();
+  const shownRows = useMemo(() => {
+    const pinList = session?.pinned ?? [];
+    const list = data?.faces ?? [];
+    const order = (f: CompareFace) => { const i = pinList.indexOf(keyOf(f.face)); return i < 0 ? pinList.length + list.indexOf(f) : i; };
+    return [...list].sort((a, b) => order(a) - order(b)).map(f => f.row as unknown as FaceRow);
+  }, [data, session?.pinned]);
+  const cards = useCardSet(shownRows, faceActions, targets => {
+    const ui = useUiStore.getState();
+    const ids = targets.map(r => keyOf(r));
+    const pinnedNow = session?.pinned ?? [];
+    const allPinned = ids.every(i => pinnedNow.includes(i));
+    const left = (session?.faces.length ?? 0) - ids.length;
+    const out: MenuEntry[] = [
+      { id: 'cmp-pin', label: t(allPinned ? 'compare.unpin' : 'compare.pin'), onSelect: () => { for (const i of ids) if (pinnedNow.includes(i) === allPinned) ui.toggleComparePin(i); } },
+      { id: 'cmp-remove', label: t('ctx.removeFromCompare', { n: ids.length }), disabled: left < COMPARE_MIN, reason: t('compare.remove.min', { n: COMPARE_MIN }), onSelect: () => { for (const i of ids) useUiStore.getState().removeCompareFace(i); cards.clear(); } },
+    ];
+    return out;
+  });
+
   const header = (
     <div className="cmp-h">
       <Tooltip label={t('compare.back')} shortcut="Esc"><button type="button" className="cmp-back" aria-label={t('compare.back')} onClick={close}><Icon name="back" size={14} /></button></Tooltip>
@@ -242,11 +267,11 @@ export function ComparePage({ api, faces }: { api: Api; faces: FaceKeyDto[] }): 
       {data.failed.length > 0 && <div role="alert" className="cmp-state warn">{tn('compare.skipped', { n: data.failed.length, reason: data.failed.map(x => x.reason).join('; ') })}</div>}
       <div className="cmp-body">
         {overlay && <OverlayPanel api={api} base={base} selected={data.faces.filter(f => overlayIds.includes(keyOf(f.face)))} scale={scale} />}
-        <div className="cmp-tbl" role="table" aria-label={t('compare.title')} style={{ ['--n' as string]: shown.length }}>
+        <div className="cmp-tbl" role="table" aria-label={t('compare.title')} style={{ ['--n' as string]: shown.length }} {...cards.list}>
           {data.faces.map(f => <FamilyTap key={keyOf(f.face)} api={api} face={f} into={families.current} />)}
           <Row group>
             <div className="rh" role="columnheader" />
-            {shown.map(f => <ColHead key={keyOf(f.face)} face={f} base={f === base} pinned={pins.includes(keyOf(f.face))} canRemove={shown.length > COMPARE_MIN} overlay={overlay ? { on: overlayIds.includes(keyOf(f.face)), full: overlayIds.length >= OVERLAY_MAX } : null} />)}
+            {shown.map((f, ci) => <ColHead key={keyOf(f.face)} card={cards.item(ci)} face={f} base={f === base} pinned={pins.includes(keyOf(f.face))} canRemove={shown.length > COMPARE_MIN} overlay={overlay ? { on: overlayIds.includes(keyOf(f.face)), full: overlayIds.length >= OVERLAY_MAX } : null} />)}
             <div role="columnheader" className="addh">
               <Tooltip label={full ? t('compare.add.full', { n: COMPARE_MAX }) : t('compare.add.tip')}>
                 <button type="button" className="cmp-add" aria-label={t('compare.add')} aria-disabled={full ? 'true' : undefined} aria-haspopup="dialog" aria-expanded={picker !== null}

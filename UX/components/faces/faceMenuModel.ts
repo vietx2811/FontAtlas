@@ -40,6 +40,8 @@ export type FaceMenuCtx = {
   cases?: readonly { id: number; name: string; faceCount: number }[] | null;
   tags: readonly TagDto[] | null;
   actions: FaceMenuActions;
+  /** Mục riêng của nơi mở menu (vd. "Đặt vào vai" ở Pairing Studio): chèn lên đầu, cách phần chung bằng một đường kẻ. */
+  extra?: readonly MenuEntry[];
 };
 
 export const faceName = (r: Pick<FaceRow, 'family' | 'subfamily'>): string => `${r.family}${r.subfamily ? ` ${r.subfamily}` : ''}`;
@@ -65,6 +67,7 @@ export function buildFaceMenu(rows: readonly FaceRow[], ctx: FaceMenuCtx): MenuE
   const n = rows.length;
   const one = n === 1 ? rows[0] : null;
   const out: MenuEntry[] = [];
+  if (ctx.extra?.length) out.push(...ctx.extra, { type: 'sep', id: 'sep-extra' });
 
   if (one) {
     out.push(

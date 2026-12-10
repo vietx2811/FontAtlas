@@ -12,6 +12,7 @@ import { blockedText, formatBytes, reasonText, reviewText, warnText } from './du
 import { dateText, revisionText, splitPath, tailDepth } from './duplicatesFormat';
 import { Specimen } from './Specimen';
 import { useSeen } from './useInView';
+import { useFaceActions } from '../faces/FaceActions';
 
 const FORMAT_TERM: Record<string, string> = { otf: 'opentype', ttf: 'truetype', ttc: 'font_collection', otc: 'font_collection' };
 const KNOWN_KINDS = ['same_file', 'versions', 'formats'];
@@ -50,8 +51,19 @@ function Details({ api, m, showVersion }: { api: Api; m: PlanMemberDto; showVers
 }
 
 function Side({ api, m, role, active, onKeep, note, canKeep, depth }: { api: Api; m: PlanMemberDto; role: 'keep' | 'hide'; active: boolean; onKeep?: () => void; note?: React.ReactNode; canKeep: boolean; depth: number }): React.JSX.Element {
+  const faceActions = useFaceActions();
+  /** Chuột phải một bên của cặp trùng: menu chung của font (mở, Similar, kích hoạt, Reveal…); hàng font nạp lúc mở. */
+  const openMenu = (at: { x: number; y: number }, keyboard: boolean, el: HTMLElement) => {
+    if (!faceActions) return;
+    api.queryFaces({ faceKeys: [{ hashHex: m.face.hashHex, faceIndex: m.face.faceIndex }], offset: 0, limit: 1 }).then(
+      p => { if (p.items[0]) faceActions.openMenu([p.items[0]], at, { keyboard, returnFocus: el }); },
+      () => undefined,
+    );
+  };
   return (
-    <div className={`dup-side ${role}`} data-testid={`dup-side-${role}`}>
+    <div className={`dup-side ${role}`} data-testid={`dup-side-${role}`}
+      onContextMenu={faceActions ? e => { e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, false, e.currentTarget); } : undefined}
+      onKeyDown={faceActions ? e => { if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); openMenu({ x: r.left + 8, y: r.bottom }, true, e.currentTarget); } : undefined}>
       <div className="dup-side-h">
         <span className={`dup-role ${role}`}>{role === 'keep' ? t('dup.keep') : t('dup.hideLabel')}</span>
         <Tooltip label={m.path} onlyIfTruncated><b className="dup-name">{memberName(m)}</b></Tooltip>

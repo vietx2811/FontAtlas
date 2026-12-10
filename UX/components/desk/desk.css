@@ -486,3 +486,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-trying { display: inline-flex; align-items: center; align-self: center; gap: 10px; max-width: 100%; margin: 0 auto 6px; padding: 3px 4px 3px 12px; border: 1px dashed var(--accent); border-radius: var(--radius-md); font-size: var(--text-xs); color: var(--muted); }
 .fa-trying b { color: var(--fg); font-weight: 600; }
 .fa-trying button { height: 22px; padding: 0 8px; border-radius: 4px; color: var(--fg); background: var(--chrome-active); }
+
+/* Chọn nhiều trong khay và ở vai (⌘/⇧-click): viền accent. */
+.fa-desk-cands li[data-ticked] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fa-desk-roleitem[data-multi] { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-md); }
