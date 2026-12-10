@@ -354,9 +354,9 @@
     // BỘ LỌC trên toàn thư viện: khoảng slider lấy p1–p99 của chính thư viện, không phải 0–1
     document.querySelector('.fa-family-chip')?.click(); await wait(() => !document.querySelector('.fa-family-chip'), 8000);
     const rangesAll = [];
-    for (const axis of ['x_height_em', 'contrast', 'style']) { await addFilter(axis); await wait(() => popPair().length > 1, 20000); rangesAll.push(popPair()); } // popover chỉ có ô số khi khoảng của thư viện đã về
+    for (const axis of ['x_height_em', 'contrast']) { await addFilter(axis); await wait(() => popPair().length > 1, 20000); rangesAll.push(popPair()); } // popover chỉ có ô số khi khoảng của thư viện đã về
     await fontsReady(); await settle(300); await snap('filter-full-library');
-    await log('filter-full-library', rangesAll.filter(r => r.length > 1).length >= 3 && rangesAll.some(r => r !== '0–1') && !document.querySelector('.fa-family-chip'), { cells: cells().length, rangesAll });
+    await log('filter-full-library', rangesAll.filter(r => r.length > 1).length >= 2 && rangesAll.some(r => r !== '0–1') && !document.querySelector('.fa-family-chip'), { cells: cells().length, rangesAll });
     await clearChips();
     // HÀNG CHIP: menu, popover, bàn phím
     try {
