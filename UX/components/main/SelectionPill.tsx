@@ -127,7 +127,7 @@ export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | 
       </div>
       {scope && (
         <Tooltip label={t(withSrc ? 'sim.srcChipOnTip' : 'sim.srcChipOffTip', { name: scope.name })}>
-          <button type="button" className="fa-srcchip" data-testid="source-chip" aria-pressed={withSrc} onClick={() => setSource(!withSrc)}>{withSrc ? '+ ' : ''}{t('sim.srcChip', { name: scope.name })}</button>
+          <button type="button" className="fa-srcchip" data-testid="source-chip" aria-label={t('sim.srcChip', { name: scope.name })} aria-pressed={withSrc} onClick={() => setSource(!withSrc)}>{withSrc ? '+ ' : ''}{t('sim.srcChipLabel')}<span className="fa-srcchip-name">: {scope.name}</span></button>
         </Tooltip>
       )}
       {eff > COMPARE_MAX && <NarrowTag n={eff} max={COMPARE_MAX} onNarrow={narrow} />}

@@ -41,6 +41,7 @@ export const EN_DETAIL: Record<keyof typeof DETAIL_I18N, string> = {
   'sim.cmpSourceShort': 'Compare with source',
   'sim.selectedSrc': '{n} selected, plus the source font',
   'sim.srcPlus': '+ source',
+  'sim.srcChipLabel': 'Source',
   'sim.srcChip': 'Source: {name}',
   'sim.srcChipOnTip': 'The source font “{name}” is added first when you Compare / Pair. Click to turn off.',
   'sim.srcChipOffTip': 'The source font “{name}” is not added. Click to add it back.',

@@ -40,6 +40,7 @@ export const DETAIL_I18N = {
   'sim.cmpSourceShort': 'So sánh với gốc',
   'sim.selectedSrc': '{n} chọn, cộng font gốc',
   'sim.srcPlus': '+ gốc',
+  'sim.srcChipLabel': 'Gốc',
   'sim.srcChip': 'Gốc: {name}',
   'sim.srcChipOnTip': 'Font gốc «{name}» sẽ được thêm vào đầu khi So sánh / Ghép cặp. Bấm để tắt.',
   'sim.srcChipOffTip': 'Không thêm font gốc «{name}». Bấm để thêm lại.',

@@ -45,6 +45,7 @@ describe('Similar view: the source font', () => {
     render(<SelectionPill />); pick(2);
     const chip = screen.getByTestId('source-chip');
     expect(chip.textContent).toBe('+ Gốc: Roboto');
+    expect(chip.getAttribute('aria-label')).toBe('Gốc: Roboto');
     fireEvent.click(chip);
     expect(chip.getAttribute('aria-pressed')).toBe('false');
     expect(screen.queryByTestId('selection-src')).toBeNull();
