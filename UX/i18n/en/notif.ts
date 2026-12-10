@@ -8,6 +8,8 @@ export const NOTIF_EN: Record<keyof typeof NOTIF_I18N, string> = {
   'notif.action': 'Needs attention · {n}',
   'notif.done': 'Done',
   'notif.readAll': 'Mark all read',
+  'notif.clearAll': 'Clear all',
+  'notif.nothingUnread': 'Nothing unread',
   'notif.clearDone': 'Clear done',
   'notif.remove': 'Dismiss notification: {title}',
   'notif.now': 'just now',

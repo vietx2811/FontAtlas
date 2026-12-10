@@ -20,7 +20,7 @@ export const DESK_I18N = {
   'strip.tryHint': 'Bấm một thẻ gợi ý để đặt font vào vai', 'strip.viOk': 'Đủ tiếng Việt', 'strip.viMissing': 'Thiếu {n} ký tự VI', 'strip.viRing': 'Tiếng Việt: {ok}/{total} ký tự', 'strip.glyphsRow': 'Glyphs', 'strip.varTip': 'Trục Variable: {axes}', 'strip.varMore': '+{n} trục nữa',
   'combo.new': 'Combo mới', 'combo.duplicate': 'Nhân bản Combo', 'combo.rename': 'Đổi tên Combo', 'combo.makeMain': 'Đặt làm Combo chính', 'combo.isMain': 'Đã là Combo chính',
   'combo.delete': 'Xoá Combo', 'combo.lastOne': 'Pairing cần ít nhất một Combo', 'combo.prev': 'Combo trước', 'combo.next': 'Combo sau', 'combo.save': 'Lưu',
-  'cc.moveLeft':'Đưa sang trái','cc.moveRight':'Đưa sang phải','cc.saveList':'Lưu thành Font List','cc.savedList':'Đã lưu Font List «{name}»',
+  'cc.moveLeft':'Đưa sang trái','cc.moveRight':'Đưa sang phải','cc.saveList':'Lưu thành Font Set','cc.savedList':'Đã lưu Font Set «{name}»',
   'cc.open':'Mở trong Pairing','cc.useThis':'Dùng combo này','cc.specimen':'Specimen','cc.relations':'Quan hệ giữa các giọng','cc.noRelations':'Cần ít nhất hai font khác nhau','cc.vi':'VI thấp nhất','cc.fonts':'Số font','cc.partial':'{n} vai thiếu font: số liệu chỉ tính phần còn lại',
   'cc.reason.missing_font':'font không còn trong thư viện','cc.reason.not_analyzed':'chưa phân tích','cc.reason.unavailable':'không đánh giá được',
   'desk.mode.pairing':'Pair','desk.mode.combos':'So sánh Combo','desk.mode.tip':'Chuyển giữa chọn font và so sánh các Combo của Pairing',

@@ -83,7 +83,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
         void Promise.all([ui, fields]).then(() => { if (!dead) markReady('ui'); });
         return () => { dead = true; stop?.(); };
     }, [api]);
-    // Màn khôi phục lại không phải lưới font (Font Lists, nguồn online, Trùng lặp…): không có "trang đầu" để chờ.
+    // Màn khôi phục lại không phải lưới font (Font Sets, nguồn online, Trùng lặp…): không có "trang đầu" để chờ.
     const noGrid = lists || online === 'gf' || online === 'adobe' || dups || !!(compare || pairThese || desk || studio);
     useEffect(() => { if (noGrid) markReady('view'); }, [noGrid]);
     useEffect(() => {

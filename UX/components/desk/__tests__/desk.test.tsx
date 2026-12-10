@@ -799,7 +799,7 @@ describe('Compare Combo (slice 4)', () => {
     return { api, res, c2 };
   }
 
-  it('một cột cho mỗi Combo theo thứ tự trong dropdown, đánh dấu Combo đang mở; đổi thứ tự và lưu thành Font List', async () => {
+  it('một cột cho mỗi Combo theo thứ tự trong dropdown, đánh dấu Combo đang mở; đổi thứ tự và lưu thành Font Set', async () => {
     const { api, c2 } = await twoCombos();
     fireEvent.click(screen.getByTestId('mode-combos')); await settle();
     const cols = screen.getAllByTestId('cc-col');

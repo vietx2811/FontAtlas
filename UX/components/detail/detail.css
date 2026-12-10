@@ -154,7 +154,14 @@
 
 /* Tab Preview: chữ mẫu gõ được. Khung cao cố định để đổi ngôn ngữ không làm panel nhảy (nội dung dài hơn thì cuộn trong khung). */
 .fa-peek-tools { display: flex; align-items: center; gap: 8px; }
-.fa-peek-lang { flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--fg); font-size: var(--text-xs); }
+/* Danh sách ngôn ngữ gọn kiểu nút thanh công cụ; cách xa "Khôi phục mẫu". */
+.fa-peek-tools { gap: 14px; }
+.fa-peek-lang { flex: 0 1 auto; min-width: 0; max-width: 60%; height: 28px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--fg); font-size: var(--text-xs); }
+.fa-peek-lang:hover, .fa-peek-lang[aria-expanded="true"] { border-color: var(--accent); }
+.fa-peek-lang .cur { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-peek-lang .chev { flex: none; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-2px) rotate(45deg); }
+.fa-peek-tools .fa-note { margin-inline-start: -6px; }
+.fa-peek-reset { margin-inline-start: auto; }
 .fa-peek-reset { flex: none; height: 28px; padding: 0 10px; border-radius: var(--radius-sm); font-size: var(--text-xs); color: var(--accent-ink); }
 .fa-peek-reset:hover:not(:disabled) { background: var(--chrome-active); }
 .fa-peek-reset:disabled { opacity: .4; cursor: default; }

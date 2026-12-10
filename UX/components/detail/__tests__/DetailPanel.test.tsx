@@ -184,7 +184,7 @@ describe('DetailPanel', () => {
       expect(screen.getByRole('switch', { name: 'Active' }).getAttribute('aria-checked')).toBe('false');
     });
 
-    it('turning off a font held by a Font List asks first, then forces', async () => {
+    it('turning off a font held by a Font Set asks first, then forces', async () => {
       const api = createMockApi();
       const r = await select(api, 'Inter', 'Regular');
       const col = await api.createCollection('Menu', null);
@@ -197,7 +197,7 @@ describe('DetailPanel', () => {
       expect(sw.getAttribute('aria-checked')).toBe('true');
       await act(async () => { fireEvent.click(sw); });
       await settle();
-      const dlg = screen.getByRole('dialog', { name: /đang được giữ bởi 1 Font List/ });
+      const dlg = screen.getByRole('dialog', { name: /đang được giữ bởi 1 Font Set/ });
       await act(async () => { fireEvent.click(within(dlg).getByRole('button', { name: 'Tắt luôn' })); });
       await settle();
       expect(screen.getByRole('switch', { name: 'Active' }).getAttribute('aria-checked')).toBe('false');

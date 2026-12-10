@@ -1,6 +1,6 @@
 /** Chuỗi cho Activation dễ thấy (công tắc Active, trạng thái, phạm vi, Top Bar, family). "Active" là thuật ngữ, giữ tiếng Anh; gloss ở term.activate.gloss. */
 export const ACTIVATION_I18N = {
-  'act.why.s.manual': 'Thủ công', 'act.why.s.case': 'Pairing {name}', 'act.why.s.collection': 'Font List {name}', 'act.why.s.app': 'App {app}', 'act.why.s.auto': 'Tự bật',
+  'act.why.s.manual': 'Thủ công', 'act.why.s.case': 'Pairing {name}', 'act.why.s.collection': 'Font Set {name}', 'act.why.s.app': 'App {app}', 'act.why.s.auto': 'Tự bật',
   'act.why.manual': 'Bật thủ công', 'act.why.case': 'Bật cả Pairing «{name}»', 'act.why.collection': 'Từ «{name}»', 'act.why.caseApp': 'Mở cùng {app} · Pairing «{name}»', 'act.why.auto': 'Tự bật cho {app}', 'act.why.anApp': 'app đã gắn', 'act.why.all': 'Tất cả {n} lý do đang bật',
   'act.busy':'{n} font đang bận, sẽ thử lại', 'act.busy.cleared':'Đã xong: không còn font nào bận.', 'act.busy.retry':'Thử lại',
   'act.label': 'Active', 'act.switch.on': 'Tắt Active cho font này', 'act.switch.off': 'Bật Active cho font này',
@@ -27,15 +27,15 @@ export const ACTIVATION_I18N = {
   'act.msg.scope_unsettled': 'Font chưa đăng ký ổn định nên chưa đổi được phạm vi bật. Hãy tắt rồi bật lại.',
   'act.msg.missing': 'Không tìm thấy file (ổ ngoài đã rút hoặc file đã chuyển).', 'act.msg.icloud': 'File đang ở iCloud, chưa tải về máy.',
   'act.msg.busy': 'Font đang được xử lý, hãy thử lại sau giây lát.',
-  'act.rec.collection_deleted': 'vì Font List đã bị xoá', 'act.rec.left_collection': 'vì đã rời khỏi Font List', 'act.rec.no_reason': 'vì không còn lý do kích hoạt',
+  'act.rec.collection_deleted': 'vì Font Set đã bị xoá', 'act.rec.left_collection': 'vì đã rời khỏi Font Set', 'act.rec.no_reason': 'vì không còn lý do kích hoạt',
   'act.rec.auto': 'Đã tự tắt {n} font {cause}.', 'act.rec.autoUnknown': 'Đã tự tắt {n} font ({cause}).',
   'act.rec.autoFailed': 'Không gỡ được kích hoạt {n} font (hệ điều hành từ chối); font vẫn đang bật.',
   'act.rec.rereg': 'Đã kích hoạt lại {n} font.', 'act.rec.missing': '{n} font không tìm thấy file.', 'act.rec.icloud': '{n} font còn ở iCloud, chưa tải về máy.',
-  'act.held.title': 'Font này đang được giữ bởi {n} Font List', 'act.held.body': 'Tắt luôn sẽ gỡ nó khỏi cả các Font List đang kích hoạt. Font vẫn nằm trong Font List, chỉ không còn được bật.',
+  'act.held.title': 'Font này đang được giữ bởi {n} Font Set', 'act.held.body': 'Tắt luôn sẽ gỡ nó khỏi cả các Font Set đang kích hoạt. Font vẫn nằm trong Font Set, chỉ không còn được bật.',
   'act.held.cancel': 'Huỷ', 'act.held.go': 'Tắt luôn',
   'sel.group': 'Hành động cho các font đã chọn', 'sel.count': '{n} đã chọn',
   'sel.fav': 'Yêu thích', 'sel.unfav': 'Bỏ yêu thích', 'sel.fav.tip': 'Thêm các font đã chọn vào Yêu thích', 'sel.unfav.tip': 'Bỏ yêu thích các font đã chọn',
-  'sel.project': 'Thêm vào Font List', 'sel.project.tip': 'Thêm vào một Font List có sẵn hoặc tạo Font List mới',
+  'sel.project': 'Thêm vào Font Set', 'sel.project.tip': 'Thêm vào một Font Set có sẵn hoặc tạo Font Set mới',
   'sel.activate': 'Kích hoạt', 'sel.deactivate': 'Tắt kích hoạt', 'sel.activate.tip': 'Kích hoạt các font đã chọn trong hệ thống',
   'sel.deactivate.tip': 'Tắt kích hoạt các font đã chọn', 'sel.missing.tip': 'File không còn trên máy', 'sel.clear': 'Bỏ chọn',
 } as const;

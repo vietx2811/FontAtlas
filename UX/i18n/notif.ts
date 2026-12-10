@@ -7,6 +7,8 @@ export const NOTIF_I18N = {
   'notif.action': 'Cần xử lý · {n}',
   'notif.done': 'Đã xong',
   'notif.readAll': 'Đã đọc hết',
+  'notif.clearAll': 'Xoá hết thông báo',
+  'notif.nothingUnread': 'Không có thông báo chưa đọc',
   'notif.clearDone': 'Xoá mục đã xong',
   'notif.remove': 'Bỏ thông báo: {title}',
   'notif.now': 'vừa xong',

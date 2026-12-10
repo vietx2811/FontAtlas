@@ -174,4 +174,17 @@ describe('TaskTray', () => {
     expect(pop.parentElement).toBe(document.body);
     expect(pop.className).toContain('fixed');
   });
+
+  it('menu chuột phải: "Huỷ tất cả" huỷ mọi việc huỷ được; xám khi không còn việc nào', () => {
+    const api = createMockApi(); const cancel = vi.spyOn(api, 'taskCancel').mockResolvedValue(undefined as never);
+    const store = createTaskHubStore();
+    render(<TaskTray api={api} store={store} />);
+    put(store, task('a'), task('b'), task('c', { cancellable: false }));
+    fireEvent.contextMenu(screen.getByTestId('task-button'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Huỷ tất cả' }));
+    expect(cancel.mock.calls.map(c => c[0]).sort()).toEqual(['a', 'b']);
+    put(store, task('c', { cancellable: false }));
+    fireEvent.contextMenu(screen.getByTestId('task-button'));
+    expect(screen.getByRole('menuitem', { name: 'Huỷ tất cả' }).getAttribute('aria-disabled')).toBe('true');
+  });
 });

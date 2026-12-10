@@ -18,7 +18,7 @@ import './fontlists.css';
 const SHOWN = 6;
 type Row = { list: CollectionDto; faces: FaceRowDto[] };
 
-/** Font Lists (view riêng ở Sidebar, SPEC pairing-v2 §7): mỗi danh sách một hàng — tên, vài font vẽ bằng chính nó, bật/tắt cả danh sách. */
+/** Font Sets (view riêng ở Sidebar, SPEC pairing-v2 §7): mỗi danh sách một hàng — tên, vài font vẽ bằng chính nó, bật/tắt cả danh sách. */
 export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
   const rev = useUiStore(s => s.libraryRev);
   const activation = useActivationFlow(api);

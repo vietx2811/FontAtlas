@@ -34,6 +34,7 @@ import './sidebar.css';
 import { Tooltip } from '../ui/Tooltip';
 import { Menu, type MenuAnchor } from '../ui/Menu';
 import { Modal } from '../Modal';
+import { TagColourDialog, useTagColours } from './TagColour';
 import { CONFIRM_ACTIVATE_FROM, CONFIRM_DEACTIVATE_FROM, CONFIRM_REANALYZE_FROM, buildSidebarMenu, type SidebarMenuKind } from './sidebarMenu';
 import { NoteMark } from '../ui/noteMark';
 import { SyncDialog, libErr } from '../library/SyncDialog';
@@ -50,7 +51,7 @@ import { useActivationFlow } from '../activation/useActivationFlow';
 type Props = { api: Api; pickFolder?: () => Promise<string | null>; onOpenSettings?: () => void };
 type Counts = { all: number | null; star: number | null; dups: number | null };
 type Nested = { newPath: string; existing: SourceDto; nesting: Nesting };
-type Ctx = { kind: SidebarMenuKind; id: number | null; name: string; anchor: MenuAnchor; el: HTMLElement; keyboard: boolean; colActive?: number };
+type Ctx = { kind: SidebarMenuKind; id: number | null; name: string; anchor: MenuAnchor; el: HTMLElement; keyboard: boolean; colActive?: number; srcActive?: number; favActive?: number };
 type Confirm = { title: string; body: string; ok: string; run(): Promise<void> | void };
 type Notice = { text: string; error?: boolean; action?: { label: string; run(): void } };
 /** Thông báo của thanh bên đi qua toast chung: một chỗ duy nhất (khoá `side`), lỗi ở lại tới khi đóng. */
@@ -137,6 +138,8 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const activation = useActivationFlow(api);
   const [removingSrc, setRemovingSrc] = useState<SourceDto | null>(null);
   const [syncing, setSyncing] = useState<SourceDto | null>(null);
+  const [colouring, setColouring] = useState<TagDto | null>(null);
+  const [tagColours, setTagColour] = useTagColours(api);
   const [choosing, setChoosing] = useState<string | null>(null);
   const library = sources.find(s => s.kind === 'library');
   const watched = sources.filter(s => s.kind !== 'library');
@@ -328,12 +331,13 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const at = (e: { x: number; y: number; keyboard: boolean; el: HTMLElement }): MenuAnchor => (e.keyboard ? { rect: e.el.getBoundingClientRect() } : { x: e.x, y: e.y });
   const openCtx = (kind: SidebarMenuKind, id: number | null, name: string) => (e: { x: number; y: number; keyboard: boolean; el: HTMLElement }) => {
     setCtx({ kind, id, name, anchor: at(e), el: e.el, keyboard: e.keyboard });
-    // Dự án: đếm font ĐANG BẬT (không phải số font trong dự án) cho nhãn, ngưỡng xác nhận và trạng thái của "Tắt tất cả".
-    if (kind === 'collection' && id !== null) {
-      void api.queryFaces({ collectionId: id, limit: 20000 }).then(p => {
+    // Font Set / nguồn / Yêu thích: đếm font ĐANG BẬT (không phải số font) cho nhãn, ngưỡng xác nhận và trạng thái của "Tắt tất cả".
+    const q = kind === 'collection' && id !== null ? { collectionId: id } : kind === 'source' && id !== null ? { sourceIds: [id] } : kind === 'favorites' ? { favoritesOnly: true } : null;
+    if (q) {
+      void api.queryFaces({ ...q, limit: 20000 }).then(p => {
         const on = useUiStore.getState().active;
         const n = new Set(p.items.filter(r => on.has(r.hashHex)).map(r => r.hashHex)).size;
-        setCtx(cur => (cur && cur.kind === 'collection' && cur.id === id ? { ...cur, colActive: n } : cur));
+        setCtx(cur => (cur && cur.kind === kind && cur.id === id ? { ...cur, [kind === 'collection' ? 'colActive' : kind === 'source' ? 'srcActive' : 'favActive']: n } : cur));
       }, () => undefined);
     }
   };
@@ -357,6 +361,35 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     const go = () => attempt(false);
     if (n >= CONFIRM_DEACTIVATE_FROM) setConfirm({ title: tn('smenu.off.title', { n }), body: t('smenu.off.body'), ok: t('smenu.off.ok'), run: go }); else void go();
   };
+  /** Bật hàng loạt các font của một truy vấn (nguồn / thẻ / Yêu thích): hỏi xác nhận khi quá nhiều, đi qua đúng luồng bật thường. */
+  const activateQuery = async (q: Parameters<Api['queryFaces']>[0]) => {
+    try {
+      const p = await api.queryFaces({ ...q, limit: 20000 });
+      const n = new Set(p.items.map(r => r.hashHex)).size;
+      if (n === 0) return;
+      const go = () => void activation.toggle(p.items, true);
+      if (n > CONFIRM_ACTIVATE_FROM) setConfirm({ title: t('act.all.title', { n }), body: t('act.all.body'), ok: t('act.all.ok'), run: go }); else go();
+    } catch (e) { warn(e); }
+  };
+  const deactivateQuery = (q: Parameters<Api['queryFaces']>[0], n: number) => deactivate(n, async () => api.activationDeactivate((await api.queryFaces({ ...q, limit: 20000 })).items));
+  const duplicateCollection = async (col: CollectionDto) => {
+    try {
+      const p = await api.queryFaces({ collectionId: col.id, limit: 20000 });
+      const nc = await api.createCollection(t('smenu.copyName', { name: col.name }), col.color);
+      if (p.items.length) await api.addToCollection(nc.id, p.items);
+      await refresh();
+      useNoticeStore.getState().push({ kind: 'info', text: t('smenu.dup.done', { name: nc.name }) });
+    } catch (e) { warn(e); }
+  };
+  /** Xoá Pairing: xác nhận, rồi toast Hoàn tác 10 giây (restoreCase). */
+  const removeCase = async (id: number, name: string) => {
+    try {
+      await api.deleteCase(id); await refresh();
+      const key = `del-case-${id}`;
+      useNoticeStore.getState().dismissKey(key);
+      useNoticeStore.getState().push({ kind: 'info', key, ttlMs: 10000, text: t('smenu.delPairing.done', { name }), action: { label: t('smenu.undo'), run: () => { void api.restoreCase(id).then(() => refresh()).catch(warn); } } });
+    } catch (e) { warn(e); }
+  };
   const menuEntries = (c: Ctx) => {
     const col = c.kind === 'collection' ? cols.find(x => x.id === c.id) : undefined;
     const src = c.kind === 'source' || c.kind === 'library' ? sources.find(x => x.id === c.id) : undefined;
@@ -367,7 +400,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       openWithApp: () => { if (c.kind === 'case' && c.id !== null) useAppPickerStore.getState().open(c.id, c.name); },
       sourceAvailable: src?.available, sourceLoose: src?.kind === 'loose', hasPath: !!src?.path, scanning: scanningNow,
       reveal: () => { if (src) api.revealSource(src.id).catch(warn); },
-      sourceAvailableForRead: src?.available, reanalyze: () => { if (!src) return; const go = () => void runReanalyzeSource(api, src.id); if (c.kind === 'library' && src.faceCount >= CONFIRM_REANALYZE_FROM) setConfirm({ title: tn('smenu.reanalyze.title', { n: src.faceCount }), body: t('smenu.reanalyze.body'), ok: t('smenu.reanalyze.ok'), run: go }); else go(); },
+      sourceAvailableForRead: src?.available, reanalyze: () => { if (!src) return; const go = () => void runReanalyzeSource(api, src.id); if (src.faceCount >= CONFIRM_REANALYZE_FROM) setConfirm({ title: tn('smenu.reanalyze.title', { n: src.faceCount }), body: t('smenu.reanalyze.body'), ok: t('smenu.reanalyze.ok'), run: go }); else go(); },
       rescan: () => { if (src) api.rescanSources([src.id]).catch(warn); },
       cloudSource: !!src && (!!src.cloudProvider || notDownloadedOf(src, cloud) > 0), cloudLeft: src ? notDownloadedOf(src, cloud) : 0, downloading: !!src && src.id in dlRuns,
       downloadCloud: () => { if (src) void downloadSourceToMac(api, src); },
@@ -383,6 +416,19 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       deleteTag: tg && isSystemTag(tg.name) ? undefined : () => { if (tg) setConfirm({ title: t('smenu.delTag.title', { name: tg.name }), body: t('smenu.delTag.body', { n: tg.faceCount }), ok: t('smenu.delTag.ok'), run: () => removeTag(tg).catch(warn) }); },
       recentCount, clearRecent: () => setConfirm({ title: t('smenu.clearRecent.title'), body: t('smenu.clearRecent.body'), ok: t('smenu.clearRecent.ok'), run: () => useUiStore.getState().clearRecent() }),
       activeCount, closeSession: () => useUiStore.getState().closeCompareSession(),
+      srcSize: src?.faceCount, srcActive: c.srcActive,
+      activateSource: () => { if (src) void activateQuery({ sourceIds: [src.id] }); },
+      deactivateSource: () => { if (src) deactivateQuery({ sourceIds: [src.id] }, c.srcActive ?? 0); },
+      syncToLibrary: library && src && src.id !== library.id && src.kind !== 'loose' ? () => setSyncing(src) : undefined, syncCount: src?.notInLibrary ?? 0,
+      duplicate: col ? () => void duplicateCollection(col) : undefined,
+      activateCase: () => { if (c.kind === 'case' && c.id !== null) void activation.activateCase(c.id); },
+      caseSize: cases.find(x => x.id === c.id)?.faceCount,
+      deleteCase: () => { if (c.kind === 'case' && c.id !== null) { const id = c.id; setConfirm({ title: t('smenu.delPairing.title', { name: c.name }), body: t('smenu.delPairing.body'), ok: t('smenu.delPairing.ok'), run: () => removeCase(id, c.name) }); } },
+      tagSize: tg?.faceCount, activateTagged: () => { if (tg) void activateQuery({ tagIds: [tg.id] }); },
+      changeColour: tg ? () => setColouring(tg) : undefined,
+      favSize: counts.star === null ? undefined : Math.max(0, counts.star + starDelta),
+      activateFavorites: () => void activateQuery({ favoritesOnly: true }),
+      deactivateFavorites: () => deactivateQuery({ favoritesOnly: true }, c.favActive ?? 0),
     });
   };
 
@@ -412,7 +458,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
           <span className="fa-cloudrow-slot" style={{ right: `calc(${String(counts.all ?? '').length}ch + 16px)` }}><CloudChip api={api} view="all" /></span>
         </div>
-        <NavItem icon="star" label={t('side.favorites')} navId="star" count={counts.star === null ? null : Math.max(0, counts.star + starDelta)} current={cur('star')} onClick={() => setView('star')} />
+        <NavItem icon="star" label={t('side.favorites')} navId="star" count={counts.star === null ? null : Math.max(0, counts.star + starDelta)} current={cur('star')} onClick={() => setView('star')} onContextMenu={openCtx('favorites', null, t('side.favorites'))} context={ctx?.kind === 'favorites'} />
         <NavItem icon="clock" label={t('side.recent')} current={cur('recent')} onClick={() => setView('recent')} onContextMenu={openCtx('recent', null, t('side.recent'))} context={ctx?.kind === 'recent'} />
         <NavItem icon="power" label={t('side.active')} count={activeCount} current={cur('active')} onClick={() => setView('active')} onContextMenu={openCtx('active', null, t('side.active'))} context={ctx?.kind === 'active'} drop={{ kind: 'active', id: 0, name: t('side.active'), here: false }} />
         {(counts.dups === null || counts.dups > 0 || cur('dups')) && <NavItem icon="copy" label={t('dup.title')} count={counts.dups ?? '…'} current={cur('dups')} onClick={() => setView('dups')} />}
@@ -427,7 +473,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           </div>
         )}
 
-        {/* Pairing Studio là nhóm riêng, ngang hàng Font Lists; các Pairing nằm ngay dưới mục này. */}
+        {/* Pairing Studio là nhóm riêng, ngang hàng Font Sets; các Pairing nằm ngay dưới mục này. */}
         <div className="fa-studio-group" data-testid="studio-group">
         <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
           onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }}
@@ -499,7 +545,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTagRename(t.id, true); } }}
                   onBlur={e => void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'blur')} />
               : (
-              <button key={t.id} data-tag-id={t.id} data-drop-tag={isSystemTag(t.name) ? undefined : t.id} data-drop-name={t.name} data-drop-over={tagOver(t.id)} data-drop-armed={dragging && !isSystemTag(t.name) ? 'true' : undefined} type="button" className="fa-tag" aria-pressed={tag === String(t.id)} data-context={ctx?.kind === 'tag' && ctx.id === t.id ? 'true' : undefined}
+              <button key={t.id} data-tag-id={t.id} data-drop-tag={isSystemTag(t.name) ? undefined : t.id} data-drop-name={t.name} data-drop-over={tagOver(t.id)} data-drop-armed={dragging && !isSystemTag(t.name) ? 'true' : undefined} type="button" className="fa-tag" style={tagColours[String(t.id)] ? ({ '--tag-c': tagColours[String(t.id)] } as React.CSSProperties) : undefined} data-coloured={tagColours[String(t.id)] ? 'true' : undefined} aria-pressed={tag === String(t.id)} data-context={ctx?.kind === 'tag' && ctx.id === t.id ? 'true' : undefined}
                 onContextMenu={e => { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); }}
                 onKeyDown={e => { if (e.key === 'F2' && !isSystemTag(t.name)) { e.preventDefault(); setRenamingTag(t.id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: 0, y: 0, keyboard: true, el: e.currentTarget }); } }} onClick={() => setTag(tag === String(t.id) ? null : String(t.id))}>{t.name}</button>
             ))}
@@ -530,6 +576,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
         void refresh();
       }} />}
     {ctx && <Menu entries={menuEntries(ctx)} anchor={ctx.anchor} label={t('smenu.menuOf', { name: ctx.name })} focusFirst={ctx.keyboard} returnFocus={ctx.el} onClose={() => setCtx(null)} />}
+    {colouring && <TagColourDialog tag={colouring} current={tagColours[String(colouring.id)]} onPick={c => setTagColour(colouring.id, c)} onClose={() => setColouring(null)} />}
     {confirm && (
       <Modal title={confirm.title} onClose={() => setConfirm(null)}>
         <p>{confirm.body}</p>

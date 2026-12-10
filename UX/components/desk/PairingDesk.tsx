@@ -274,7 +274,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       useNoticeStore.getState().push({ kind: 'info', text: t(pinned ? 'pick.unpin.done' : 'pick.pin.done', { font: nameOf(c.row) }) });
     } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('pick.fail.pin', { msg: e instanceof Error ? e.message : String(e) }) }); }
   };
-  /** "Lưu thành Font List": một danh sách mới gồm các font của Combo (Font List không liên kết ngược với Pairing). */
+  /** "Lưu thành Font Set": một danh sách mới gồm các font của Combo (Font Set không liên kết ngược với Pairing). */
   const saveAsList = async (c: ComboDto) => {
     const seen = new Map(c.slots.filter(x => !x.missing).map(x => [`${x.key.hashHex}:${x.key.faceIndex}`, x.key]));
     const name = `${data?.name ?? ''} · ${c.name ?? `${t('combo.label')} ${c.idx}`}`.slice(0, 80);

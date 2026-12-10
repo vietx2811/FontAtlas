@@ -43,8 +43,8 @@ describe('reconcileNotices', () => {
   it('names the cause of each automatic deactivation', () => {
     const n = reconcileNotices(rep({ autoDeactivated: [item('collection_deleted'), item('left_collection'), item('no_reason')] }));
     const all = n.map(x => x.text).join('\n');
-    expect(all).toMatch(/Font List đã bị xoá/);
-    expect(all).toMatch(/rời khỏi Font List/);
+    expect(all).toMatch(/Font Set đã bị xoá/);
+    expect(all).toMatch(/rời khỏi Font Set/);
     expect(all).toMatch(/không còn lý do kích hoạt/);
     expect(n.every(x => x.kind === 'info')).toBe(true);
   });

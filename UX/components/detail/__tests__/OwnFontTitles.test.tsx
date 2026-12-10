@@ -41,6 +41,18 @@ describe('font names rendered in the face itself', () => {
     for (const o of opts) expect((o.querySelector('.lbl') as HTMLElement).dataset.ownFont).toMatch(/^fa-[0-9a-f]{64}-0$/);
   });
 
+  it('the Preview tab (heading, paragraph, waterfall) is set in the selected face, same family as the heading', async () => {
+    const api = mockApi();
+    const r = (await api.queryFaces({ text: 'Public Sans', limit: 100 })).items.find(x => x.subfamily === 'Regular')!;
+    useUiStore.setState({ panelTab: 'spec' });
+    render(<DetailPanel api={api} />);
+    act(() => useUiStore.getState().select(faceKey(r)));
+    await settle();
+    const own = `fa-${r.hashHex}-0`;
+    expect(screen.getByRole('heading', { level: 2 }).style.fontFamily).toContain(own);
+    for (const id of ['specimen-big', 'specimen-para']) expect(screen.getByTestId(id).style.fontFamily).toContain(own);
+    expect((screen.getAllByTestId('waterfall-row')[0].closest('.fa-waterfall') as HTMLElement).style.fontFamily).toContain(own);
+  });
   it('Similar results title each family with its representative face and open a one-font menu on right-click', async () => {
     const api = mockApi();
     const base = (await api.queryFaces({ text: 'Roboto', limit: 1 })).items[0];
