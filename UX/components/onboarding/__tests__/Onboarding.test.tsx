@@ -28,6 +28,7 @@ async function mount(opts: Parameters<typeof createMockApi>[0] = { firstRun: tru
 }
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
+const READING = /^(Đang đọc font|Đã đọc xong font)$/;
 describe('Onboarding', () => {
   // useModelStore là singleton: tiến độ/trạng thái tải của test trước còn đang chạy sẽ rò sang test sau (showDownload=true → mất nút "Không dùng") → dọn trước mỗi test.
   beforeEach(async () => {
@@ -39,10 +40,10 @@ describe('Onboarding', () => {
 
   it('choosing English at O1 switches the title and numbers at once, and saves uiLang', async () => {
     const { api } = await mount();
-    expect(heading()).toBe('Chào mừng đến với Font Atlas');
+    expect(heading()).toBe('Font Atlas');
     await act(async () => { fireEvent.click(screen.getByRole('radio', { name: 'English' })); });
     await settle();
-    expect(heading()).toBe('Welcome to Font Atlas');
+    expect(heading()).toBe('Font Atlas');
     expect((await api.getSettings()).uiLang).toBe('en');
     await click('Get started');
     expect(heading()).not.toMatch(/[ăâđêôơư]/i);
@@ -50,32 +51,43 @@ describe('Onboarding', () => {
 
   it('walks the whole first run and saves every step', async () => {
     const { api, onDone, step } = await mount();
-    expect(heading()).toBe('Chào mừng đến với Font Atlas');
+    expect(heading()).toBe('Font Atlas');
     expect(screen.getByRole('group', { name: /Bước 1/ })).toBeTruthy();
     await click('Bắt đầu');
-    expect(heading()).toBe('Thư mục font');
+    expect(heading()).toBe('Nguồn font');
     expect(step).toHaveBeenLastCalledWith('o3'); // không có dữ liệu cũ → bỏ qua O2
     expect((screen.getByRole('button', { name: 'Tiếp tục' }) as HTMLButtonElement).disabled).toBe(true);
     await click(/Thêm thư mục/);
     expect(screen.getByText('~/FontsDemo')).toBeTruthy();
     expect((await api.listSources()).some(s => s.path === '/Users/me/FontsDemo')).toBe(true);
     await click('Tiếp tục');
-    expect(heading()).toBe('Đang quét thư viện');
-    await click('Tiếp tục');
-    expect(heading()).toBe('Giấy phép và trách nhiệm');
+    expect(heading()).toMatch(READING);
     await click('Đã hiểu');
     expect((await api.getSettings()).licenseNoticeAck).toBe(true);
-    expect(heading()).toBe('Phân tích hình ảnh (tuỳ chọn)');
+    expect(heading()).toBe('So khớp bằng mắt (tuỳ chọn)');
     await click('Để sau');
-    expect(heading()).toBe('Kích hoạt font cho app thiết kế');
+    expect(heading()).toBe('Kích hoạt font');
     await click('Để sau');
-    expect(heading()).toBe('Kết nối AI');
+    expect(heading()).toBe('Kết nối AI (tuỳ chọn)');
     expect(step).toHaveBeenLastCalledWith('o8');
     await click('Để sau');
-    expect(heading()).toBe('Xong');
+    expect(heading()).toBe('Sẵn sàng');
     await click('Vào thư viện'); await click('Bắt đầu');
     expect(step).toHaveBeenLastCalledWith('done');
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('Font sources: a Google Fonts switch turns on the Online Source (nothing is downloaded)', async () => {
+    const { api } = await mount({ firstRun: true });
+    await click('Bắt đầu');
+    expect(heading()).toBe('Nguồn font');
+    const sw = await screen.findByRole('switch', { name: 'Google Fonts' });
+    await vi.waitFor(() => expect((sw as HTMLButtonElement).disabled).toBe(false));
+    const before = (await api.getSettings()).onlineSourcesEnabled;
+    fireEvent.click(sw);
+    await settle();
+    expect((await api.getSettings()).onlineSourcesEnabled).toBe(!before);
+    expect(sw.getAttribute('aria-checked')).toBe(String(!before));
   });
 
   it('resumes where it stopped', async () => {
@@ -83,7 +95,7 @@ describe('Onboarding', () => {
     await api.setOnboardingStep('o5');
     render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
-    expect(heading()).toBe('Giấy phép và trách nhiệm');
+    expect(heading()).toMatch(READING);
   });
 
   it('"Bỏ qua hướng dẫn" ends it at once (marked done, not forever pending)', async () => {
@@ -98,7 +110,7 @@ describe('Onboarding', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'English' }));
     await settle();
     expect((await api.getSettings()).uiLang).toBe('en');
-    expect(heading()).toBe('Welcome to Font Atlas');
+    expect(heading()).toBe('Font Atlas');
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
     fireEvent.click(screen.getByRole('radio', { name: 'Match system' }));
@@ -108,15 +120,15 @@ describe('Onboarding', () => {
   it('O2 shows what was found in the old version and imports it on request', async () => {
     const { api } = await mount({ firstRun: true, legacy: true });
     await click('Bắt đầu');
-    expect(heading()).toBe('Dữ liệu từ phiên bản trước');
-    expect(screen.getByText(/2 nguồn · 17 yêu thích · 3 collection · 9 thẻ/)).toBeTruthy();
+    expect(heading()).toBe('Mang dữ liệu cũ sang');
+    expect(screen.getByText(/2 nguồn, 17 yêu thích, 3 Font Set, 9 thẻ/)).toBeTruthy();
     const spy = vi.spyOn(api, 'legacyImport');
     await click('Chuyển dữ liệu');
     expect(spy).toHaveBeenCalled();
     expect(screen.getByText(/Đã chuyển/)).toBeTruthy();
   });
 
-  it('O5 cannot be skipped: no "Để sau", but you can go back', async () => {
+  it('O4 (licence merged into reading fonts) cannot be skipped: no "Để sau", but you can go back', async () => {
     const api = createMockApi({ firstRun: true });
     await api.setOnboardingStep('o5');
     render(<Onboarding api={api} onDone={() => {}} />);
@@ -124,7 +136,7 @@ describe('Onboarding', () => {
     expect(screen.queryByRole('button', { name: 'Để sau' })).toBeNull();
     expect(screen.getByText(/Font và số đo ở lại trên máy/)).toBeTruthy();
     await click('Quay lại');
-    expect(heading()).toBe('Thư mục font');
+    expect(heading()).toBe('Nguồn font');
   });
 
   it('O6: disk space check, "Không dùng" turns analysis off, "Tải ngay" shows progress until the user continues', async () => {
@@ -144,10 +156,10 @@ describe('Onboarding', () => {
     await click('Tải ngay');
     expect((await api2.getSettings()).embedEnabled).toBe(true);
     expect(dl).toHaveBeenCalled();
-    expect(heading()).toBe('Phân tích hình ảnh (tuỳ chọn)');
+    expect(heading()).toBe('So khớp bằng mắt (tuỳ chọn)');
     expect(screen.getByText(/Đang tải model/)).toBeTruthy();
     await click('Tiếp tục');
-    expect(heading()).toBe('Kích hoạt font cho app thiết kế');
+    expect(heading()).toBe('Kích hoạt font');
   });
 
   it('O6 "Không dùng" sets embedEnabled=false', async () => {
@@ -165,7 +177,7 @@ describe('Onboarding', () => {
     });
     await click('Không dùng');
     await waitFor(async () => expect((await api.getSettings()).embedEnabled).toBe(false));
-    await waitFor(() => expect(heading()).toBe('Kích hoạt font cho app thiết kế'));
+    await waitFor(() => expect(heading()).toBe('Kích hoạt font'));
   });
 
   it('O6 exposes checking and collapsed technical errors with cancellation resume', { timeout: 120_000 }, async () => {
@@ -202,7 +214,7 @@ describe('Onboarding', () => {
     expect((screen.getByRole('radio', { name: /Tắt các font đã kích hoạt/ }) as HTMLInputElement).checked).toBe(true);
     await click('Bật kích hoạt font');
     expect(keep).toHaveBeenLastCalledWith(false);
-    expect(heading()).toBe('Kết nối AI');
+    expect(heading()).toBe('Kết nối AI (tuỳ chọn)');
   });
 
   it('O7 "keep active" maps to activation_set_keep(true); the real activation is never triggered here', async () => {
@@ -243,14 +255,14 @@ describe('Onboarding', () => {
     render(<Onboarding api={api} pickFolders={async () => ['/Users/me/Thiết kế/Khách hàng A', '/Volumes/Font/Thư viện chữ Việt rất dài']} onDone={() => {}} />);
     await settle();
     await click('Bắt đầu');
-    expect(heading()).toBe('Thư mục font');
+    expect(heading()).toBe('Nguồn font');
     expect((screen.getByRole('button', { name: 'Tiếp tục' }) as HTMLButtonElement).disabled).toBe(false);
     const before = (await api.listSources()).length;
     await click(/Thêm thư mục/);
     expect((await api.listSources()).length).toBe(before + 2);
     expect(screen.getByText('/Volumes/Font/Thư viện chữ Việt rất dài')).toBeTruthy();
     await click('Tiếp tục');
-    expect(heading()).toBe('Đang quét thư viện');
+    expect(heading()).toMatch(READING);
   });
 
   it('cancel is quiet; duplicate and containing sources keep the originals and continue the batch', async () => {
@@ -340,7 +352,7 @@ describe('Onboarding', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Thêm thư mục/ })); await vi.advanceTimersByTimeAsync(10); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' })); await vi.advanceTimersByTimeAsync(10); });
-    expect(heading()).toBe('Đang quét thư viện');
+    expect(heading()).toMatch(READING);
     await act(async () => { await vi.advanceTimersByTimeAsync(600); });
     expect(screen.getByTestId('scan-summary').textContent).toMatch(/Đã tìm 200 file · đã phân tích 195 font · 3 file có vấn đề/);
     expect(screen.getByRole('img', { name: 'Đã quét xong' })).toBeTruthy(); // xong → vòng tròn xanh
@@ -359,7 +371,7 @@ describe('Onboarding', () => {
     it('no intro of its own: the guide opens straight on step 1 (the splash belongs to the app)', async () => {
       await startFresh();
       expect(screen.queryByTestId('onb-intro')).toBeNull();
-      expect(heading()).toBe('Chào mừng đến với Font Atlas');
+      expect(heading()).toBe('Font Atlas');
     });
 
     it('"Vào thư viện" saves the step, then goes straight in: no closing animation', async () => {
@@ -435,10 +447,10 @@ describe('Onboarding', () => {
       await mount();
       await act(async () => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
       await settle();
-      expect(heading()).toBe('Thư mục font');
+      expect(heading()).toBe('Nguồn font');
       await act(async () => { fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); });
       await settle();
-      expect(heading()).toBe('Chào mừng đến với Font Atlas');
+      expect(heading()).toBe('Font Atlas');
       cleanupAll();
       const api2 = createMockApi({ firstRun: true });
       await api2.setOnboardingStep('o5');
@@ -446,7 +458,7 @@ describe('Onboarding', () => {
       await settle();
       await act(async () => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); fireEvent.keyDown(document.body, { key: 'Enter' }); });
       await settle();
-      expect(heading()).toBe('Giấy phép và trách nhiệm');
+      expect(heading()).toMatch(READING);
       expect((await api2.getSettings()).licenseNoticeAck).toBe(false);
     });
 
@@ -456,11 +468,11 @@ describe('Onboarding', () => {
       await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); fireEvent.keyDown(document.body, { key: 'Enter' }); fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
       await settle();
       expect(onDone).not.toHaveBeenCalled();
-      expect(heading()).toBe('Chào mừng đến với Font Atlas');
+      expect(heading()).toBe('Font Atlas');
       setSplashOpen(false);
       await act(async () => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
       await settle();
-      expect(heading()).toBe('Thư mục font');
+      expect(heading()).toBe('Nguồn font');
     });
 
     it('describes its keys for screen readers (aria-describedby)', async () => {
@@ -474,7 +486,7 @@ describe('Onboarding', () => {
       const radio = screen.getByRole('radio', { name: 'English' });
       radio.focus();
       await act(async () => { fireEvent.keyDown(radio, { key: 'ArrowRight' }); });
-      expect(heading()).toBe('Chào mừng đến với Font Atlas');
+      expect(heading()).toBe('Font Atlas');
       await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
       await settle();
       expect(onDone).toHaveBeenCalledTimes(1);
@@ -493,7 +505,7 @@ describe('bước thư mục: ghi chú Library', () => {
     await mount();
     await click(/Tiếp tục|Bắt đầu|Continue/);
     await settle();
-    if (heading() !== 'Thư mục font') await click(/Tiếp tục|Continue/);
+    if (heading() !== 'Nguồn font') await click(/Tiếp tục|Continue/);
     await settle();
     const note = await screen.findByTestId('onb-library-note');
     expect(note.textContent).toContain('Font kéo vào được chép vào Library · thư mục bạn thêm sẽ được theo dõi');
@@ -515,7 +527,7 @@ describe('bước thư mục: ghi chú Library', () => {
     await settle();
     await click(/Tiếp tục|Bắt đầu|Continue/);
     await settle();
-    if (heading() !== 'Thư mục font') await click(/Tiếp tục|Continue/);
+    if (heading() !== 'Nguồn font') await click(/Tiếp tục|Continue/);
     await settle();
     await screen.findByTestId('onb-library-note');
     expect(screen.queryByText('/Users/me/Library-QA')).toBeNull();

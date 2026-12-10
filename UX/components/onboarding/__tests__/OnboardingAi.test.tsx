@@ -27,7 +27,7 @@ describe('Onboarding o8: Connect AI', () => {
 
   it('an upgrader sees o8 alone, it is marked seen at once, "Later" leaves', async () => {
     const { api, onDone } = await mount();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Kết nối AI');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Kết nối AI (tuỳ chọn)');
     expect(screen.queryByRole('group', { name: /Bước/ })).toBeNull();
     expect(needsOnboarding(await api.onboardingState())).toBe(false);
     await click(screen.getByRole('button', { name: 'Để sau' }));
@@ -81,7 +81,7 @@ describe('Onboarding o8: Connect AI', () => {
   it('has English strings', async () => {
     setLocale('en');
     await mount();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Connect AI');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Connect AI (optional)');
     expect(screen.getByRole('button', { name: 'Find AI apps' })).toBeTruthy();
   });
 });

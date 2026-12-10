@@ -16,6 +16,7 @@ import { isSplashOpen } from '../splash/splashState';
 import { pickFoldersWithDialog, useDropPaths, type DropAt } from '../sidebar/useDropPaths';
 import './onboarding.css';
 import { useModelStore, useModelUi } from '../../store/model';
+import { useOnlineStore } from '../../store/online';
 import { ModelDetails, ModelSpinner } from '../model/ModelFeedback';
 import { NoteMark } from '../ui/noteMark';
 import { Tooltip } from '../ui/Tooltip';
@@ -63,7 +64,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
       if (!alive) return;
       setState(s);
       const dev = import.meta.env.DEV ? new URLSearchParams(location.hash.replace(/^#/, '')).get('ob') : null; // chỉ cho QA
-      setStep(dev && (['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8', 'end'] as string[]).includes(dev) ? (dev as Step) : startStep(s));
+      setStep(dev && (['o1', 'o2', 'o3', 'o4', 'o6', 'o7', 'o8', 'end'] as string[]).includes(dev) ? (dev as Step) : startStep(s));
       // Người nâng cấp chỉ thấy o8 một lần: đánh dấu ngay khi hiện (thoát app giữa chừng cũng không hiện lại).
       if (!dev && isAiStepOnly(s)) void api.setOnboardingStep(DONE).catch(() => undefined);
     }).catch(e => { if (alive) setLoadError(String(e)); });
@@ -121,7 +122,6 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
             {step === 'o2' && <O2 {...ctx} />}
             {step === 'o3' && <O3 {...ctx} />}
             {step === 'o4' && <O4 {...ctx} />}
-            {step === 'o5' && <O5 {...ctx} />}
             {step === 'o6' && <O6 {...ctx} />}
             {step === 'o7' && <O7 {...ctx} />}
             {step === 'o8' && <O8 {...ctx} />}
@@ -197,6 +197,24 @@ function sourceError(error: unknown, path?: string): string {
     if (error.code === 'io') return t('onb.src.io', { msg: error.message });
   }
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Bật Nguồn trực tuyến Google Fonts (không tải gì cho tới khi người dùng mở trang đó). Ẩn nếu bản chạy chưa hỗ trợ. */
+function GoogleFontsToggle({ api }: { api: Api }) {
+  const status = useOnlineStore(s => s.status);
+  const supported = useOnlineStore(s => s.supported);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { void useOnlineStore.getState().load(api); }, [api]);
+  if (supported === false) return null;
+  const on = !!status?.enabled;
+  return (
+    <div className="fa-onb-gf" data-testid="onb-gf">
+      <span className="fa-onb-gf-text"><strong>{t('onb.o3.gf')}</strong><small>{t('onb.o3.gfNote')}</small></span>
+      <button type="button" role="switch" className="fa-switch" aria-checked={on} aria-label={t('onb.o3.gf')} disabled={status === null}
+        onClick={() => { setErr(null); void useOnlineStore.getState().setEnabled(api, !on).catch(e => setErr(t('onb.o3.gfFail', { msg: String(e instanceof Error ? e.message : e) }))); }} />
+      {err && <p className="fa-onb-feedback" role="alert">{err}</p>}
+    </div>
+  );
 }
 
 function O3({ api, reload, next, pickFolders, setWorking, setDropping }: Ctx) {
@@ -290,6 +308,7 @@ function O3({ api, reload, next, pickFolders, setWorking, setDropping }: Ctx) {
       {loadError && <div className="fa-onb-feedback" role="alert">{t('onb.o3.loadFail', { msg: loadError })} <button type="button" disabled={busy || loading} onClick={() => void load()}>{t('onb.retry')}</button></div>}
       {messages.length > 0 && <ul className="fa-onb-feedback" role="alert">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {busy && <p role="status">{t('onb.o3.updating')}</p>}
+      <GoogleFontsToggle api={api} />
       <div className="fa-onb-suggest">
         <button type="button" disabled={busy || loading || !!loadError} onClick={() => void add()}>{t('onb.o3.add')}</button>
         <button type="button" disabled={busy || loading || !!loadError} onClick={() => void add(['/Library/Fonts'])}>{t('onb.o3.system')}</button>
@@ -301,7 +320,7 @@ function O3({ api, reload, next, pickFolders, setWorking, setDropping }: Ctx) {
   );
 }
 
-function O4({ api, next, stage }: Ctx) {
+function O4({ api, reload, next, stage }: Ctx) {
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const [st, setSt] = useState<{ scanning: boolean; progress: number | null; done: boolean }>({ scanning: false, progress: null, done: false });
   const [seen, setSeen] = useState(0); const [written, setWritten] = useState(0);
@@ -324,18 +343,10 @@ function O4({ api, next, stage }: Ctx) {
       {stage && createPortal(<ScanBlocks seed={seed} scanning={st.scanning} progress={st.progress} done={st.done} seen={written} />, stage)}
       <h1>{st.done ? t('onb.o4.done') : t('onb.o4.running')}</h1>
       <p className="sr-only" data-testid="scan-summary" aria-live="polite">{text}</p>
+      <p>{t('onb.o4.body')}</p>
       {!st.done && <p className="fa-onb-note">{t('onb.o4.note')}</p>}
-      <Actions><Primary safe onClick={() => void next()}>{t('onb.continue')}</Primary></Actions>
-    </>
-  );
-}
-
-function O5({ api, reload, next }: Ctx) {
-  return (
-    <>
-      <h1>{t('onb.o5.title')}</h1>
-      <p>{t('onb.o5.body')}</p>
-      <Actions><Primary onClick={async () => { await api.setSettings({ licenseNoticeAck: true }); await reload(); await next(); }}>{t('onb.o5.ack')}</Primary></Actions>
+      {/* Giấy phép gộp vào đây: chỉ nút này xác nhận (phím tắt không bao giờ xác nhận thay). */}
+      <Actions><Primary onClick={async () => { await api.setSettings({ licenseNoticeAck: true }); await reload(); await next(); }}>{t('onb.o4.ack')}</Primary></Actions>
     </>
   );
 }
@@ -360,9 +371,8 @@ function O6({ api, next }: Ctx) {
   return (
     <>
       <h1>{t('onb.o6.title')}</h1>
-      <p>{t('onb.o6.intro')}</p>
+      <p>{t('onb.o6.intro')} <NoteMark kind="info" inline text={t('onb.o6.credits')} /></p>
       <ul className="fa-onb-list">
-        <li>{t('onb.o6.size')}</li>
         {info && <li>{info.faces > 0 ? t('onb.o6.faces', { n: formatNumber(info.faces), mins }) : ''}{t('onb.o6.free', { gb: Math.round(info.free / (1024 * MB)) })}</li>}
       </ul>
       {short > 0 && <p role="alert">{t('onb.o6.short', { mb: Math.ceil(short / MB) })}</p>}

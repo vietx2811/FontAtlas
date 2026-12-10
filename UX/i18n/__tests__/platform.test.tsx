@@ -112,7 +112,7 @@ describe('platform text', () => {
     expect(t('dup.pv.trash')).toBe('Move to Recycle Bin');
     expect(t('err.permission_denied')).toBe('Windows didn’t allow access to this folder.');
     expect(t('dup.d.active')).toBe('Active on this PC');
-    expect(t('onb.o5.body')).toContain('stay on this PC');
+    expect(t('onb.o4.body')).toContain('stay on this PC');
     expect(t('faces.finderFail', { msg: 'x' })).toBe('Couldn’t open File Explorer: x');
     setLocale('vi');
     expect(t('faces.reveal')).toBe('Hiện trong Explorer');

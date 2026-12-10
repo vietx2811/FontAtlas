@@ -1,7 +1,8 @@
 // Luật của onboarding (UX 03 §2): ai thấy, bước nào hiện, đi tới/lui đâu. Thuần, không phụ thuộc giao diện.
 import type { OnboardingDto } from '../api';
 
-export const STEPS = ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8', 'end'] as const;
+// Bước Giấy phép (o5 cũ) đã gộp vào o4 "Đang đọc font"; id còn lại giữ nguyên để chấm bước và bản đang dở vẫn hợp lệ.
+export const STEPS = ['o1', 'o2', 'o3', 'o4', 'o6', 'o7', 'o8', 'end'] as const;
 export type Step = typeof STEPS[number];
 /** Giá trị `onboarding_step` khi đã xong hoặc đã bỏ qua hướng dẫn (6a lưu null và "" như nhau nên cần dấu riêng). */
 export const DONE = 'done';
@@ -17,12 +18,12 @@ export const isFirstRun = (s: OnboardingDto): boolean => s.step === null && !s.l
 /** Người đã xong (hoặc bỏ qua) hướng dẫn ở bản ≤0.7: chỉ thấy riêng bước "Kết nối AI" (o8), một lần. */
 export const isAiStepOnly = (s: OnboardingDto): boolean => !s.aiStepSeen && (s.step === DONE || (s.step === null && s.licenseNoticeAck));
 export const needsOnboarding = (s: OnboardingDto): boolean => (s.step !== null && s.step !== DONE) || isFirstRun(s) || isAiStepOnly(s);
-export const startStep = (s: OnboardingDto): Step => isAiStepOnly(s) ? 'o8' : (STEPS as readonly string[]).includes(s.step ?? '') ? (s.step as Step) : 'o1';
+export const startStep = (s: OnboardingDto): Step => isAiStepOnly(s) ? 'o8' : s.step === 'o5' ? 'o4' : (STEPS as readonly string[]).includes(s.step ?? '') ? (s.step as Step) : 'o1';
 
 export function visibleSteps(s: OnboardingDto): Step[] {
   if (isAiStepOnly(s)) return ['o8'];
   const legacyPending = s.legacy.found && !s.legacy.imported && !s.legacy.resolved;
-  return STEPS.filter(step => (step === 'o2' ? legacyPending : step === 'o4' ? s.hasSources : true));
+  return STEPS.filter(step => (step === 'o2' ? legacyPending : true));
 }
 export function nextStep(cur: Step, s: OnboardingDto): Step | null {
   const list = STEPS.filter(x => x === cur || visibleSteps(s).includes(x));

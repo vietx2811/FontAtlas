@@ -6,7 +6,7 @@ import type { Step } from '../../store/onboarding';
 import { CAP_HEIGHT, GLYPHS, UPM, X_HEIGHT } from './glyphOutlines';
 import { Callout, Dimension, GlyphArt, Guide, Readout, Sheet, VB_SQ, VB_W, circlePath, delay, glyphWidth } from './blueprint';
 
-export const ILLUSTRATED_STEPS = ['o1', 'o2', 'o3', 'o5', 'o6', 'o7', 'o8', 'end'] as const;
+export const ILLUSTRATED_STEPS = ['o1', 'o2', 'o3', 'o6', 'o7', 'o8', 'end'] as const;
 type S = typeof ILLUSTRATED_STEPS[number];
 
 export type ArtData = { legacy?: { sources: number; favorites: number; collections: number; tags: number }; sourceCounts?: number[]; fonts?: number; mins?: number };
@@ -82,24 +82,6 @@ function Tray({ data }: { data?: ArtData }): React.JSX.Element {
       })}
       <path d="M240 36V84M232 76L240 84L248 76" className="bp-flow" pathLength={1} style={delay(300)} />
       {data?.fonts !== undefined && <text x="76" y="116" className="bp-tag bp-dim" style={delay(1600)}>{t('onb.tag.fonts', { n: formatNumber(data.fonts) })}</text>}
-      </Sheet>
-    </>
-  );
-}
-
-function Seal(): React.JSX.Element {
-  const size = 104; const w = glyphWidth('ự', size);
-  return (
-    <>
-      <Sheet fig="FIG.05 · SPECIMEN LABEL" h={VB_SQ}>
-      <rect x="120" y="44" width="240" height="236" rx="8" className="bp-card" style={delay(100)} />
-      <circle cx="240" cy="132" r="62" className="bp-ring spin" />
-      <path d={circlePath(240, 132, 52)} className="bp-ring-solid" pathLength={1} style={delay(300)} />
-      <GlyphArt ch="ự" x={240 - w / 2} y={156} size={size} at={600} fillAt={1500} />
-      {[[150, 224, 180], [150, 240, 130], [150, 256, 156]].map(([x, y, wd], i) => (
-        <rect key={y} x={x} y={y} width={wd} height="6" rx="3" className="bp-bar" style={delay(1600 + i * 200)} />
-      ))}
-      <path d="M278 262c8-14 14-14 18-2s10 8 22-6" className="bp-sign" pathLength={1} style={delay(2200)} />
       </Sheet>
     </>
   );
@@ -191,7 +173,7 @@ function Done(): React.JSX.Element {
   );
 }
 
-const ART: Record<S, (p: { data?: ArtData }) => React.JSX.Element> = { o1: Welcome, o2: Legacy, o3: Tray, o5: Seal, o6: Embedding, o7: Activate, o8: Connect, end: Done };
+const ART: Record<S, (p: { data?: ArtData }) => React.JSX.Element> = { o1: Welcome, o2: Legacy, o3: Tray, o6: Embedding, o7: Activate, o8: Connect, end: Done };
 
 /** Khung hình (stage) của một bước. `slotRef` chỉ dùng ở o4: nơi ScanBlocks gắn hình quét vào. */
 export function Illustration({ step, slotRef, data }: { step: Step | S; slotRef?: (el: HTMLDivElement | null) => void; data?: ArtData }): React.JSX.Element | null {
