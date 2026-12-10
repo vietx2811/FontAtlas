@@ -186,7 +186,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const filterTagIds = filters.tagIds;
   const faceTags = useMemo(() => createFaceTagSource(api, new Set(filterTagIds ?? [])), [api, filterTagIds, libraryRev, contentRev]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={wrap} className="fa-lib" style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: width ?? '100%', height: height ?? '100%' }}>
+    <div ref={wrap} className="fa-lib" data-similar={similarScope ? '' : undefined} style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: width ?? '100%', height: height ?? '100%' }}>
       {similarScope && <SimilarHeader api={api} />}
       <div className="fa-lib-body" style={{ flex: 1, minHeight: 0 }}>
       {byFamily
