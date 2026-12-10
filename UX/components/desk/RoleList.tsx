@@ -14,6 +14,8 @@ import { SUGGESTED_ROLES, presetKey, roleGloss, roleLabel } from './deskRoles';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
 import { Icon } from '../sidebar/icons';
+import { useFaceActions } from '../faces/FaceActions';
+import type { MenuEntry } from '../ui/Menu';
 
 const nameOf = (r: { faceId: number; family: string; subfamily: string | null } | null): string => (r ? faceLabel(r) : '—');
 const say = (kind: 'info' | 'error', text: string, action?: { label: string; run(): void }) => void useNoticeStore.getState().push({ kind, text, action });
@@ -47,6 +49,10 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
   const [draft, setDraft] = useState('');
   const busy = useRef(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const faceActions = useFaceActions();
+  /** Vai đang được chọn nhiều (⌘-click bật tắt, ⇧-click dải theo thứ tự hiển thị). Chỉ vai có font mới thành đích của menu. */
+  const [multi, setMulti] = useState<ComboRoleDto[]>([]);
+  const multiAnchor = useRef<ComboRoleDto | null>(null);
   useEffect(() => {
     if (!menuFor) return;
     const out = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.fa-desk-roleitem[data-menu]')) setMenuFor(null); };
@@ -62,6 +68,49 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
   const suggestions = SUGGESTED_ROLES.filter(r => !have.has(r));
   const slotOf = (r: ComboRoleDto) => combo.slots.find(s => s.role === r);
   const inStore = (r: ComboRoleDto) => stored.includes(r);
+  /** true = click đã dùng cho chọn nhiều (có ⌘/Ctrl/⇧); click thường xoá vùng chọn nhiều rồi chọn vai như cũ. */
+  const modClick = (r: ComboRoleDto, e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): boolean => {
+    if (e.shiftKey && multiAnchor.current && roles.includes(multiAnchor.current)) {
+      const a = roles.indexOf(multiAnchor.current); const b = roles.indexOf(r);
+      const range = roles.slice(Math.min(a, b), Math.max(a, b) + 1);
+      setMulti(m => ((e.metaKey || e.ctrlKey) ? [...new Set([...m, ...range])] : range));
+      return true;
+    }
+    if (e.metaKey || e.ctrlKey || e.shiftKey) {
+      multiAnchor.current = r;
+      setMulti(m => (m.includes(r) ? m.filter(x => x !== r) : [...m, r]));
+      return true;
+    }
+    multiAnchor.current = r; setMulti([]);
+    return false;
+  };
+  const clearSlots = async (list: readonly ComboRoleDto[]) => {
+    const before = list.map(x => ({ r: x, face: slotOf(x)?.key ?? null }));
+    try {
+      let c = combo;
+      for (const x of list) c = await api.setComboSlot(combo.id, x, null);
+      onCombo(c);
+      say('info', t('ctx.removedFromPairing', { n: list.length }), { label: t('role.undo'), run: () => void (async () => { let u = c; for (const b of before) if (b.face) u = await api.setComboSlot(combo.id, b.r, b.face); onCombo(u); })().catch(() => undefined) });
+    } catch (e) { say('error', errText(e, '')); }
+  };
+  const swapSlots = async (a: ComboRoleDto, b: ComboRoleDto) => {
+    const fa = slotOf(a)?.key ?? null; const fb = slotOf(b)?.key ?? null;
+    try { await api.setComboSlot(combo.id, a, fb); onCombo(await api.setComboSlot(combo.id, b, fa)); say('info', t('ctx.swapped', { a: roleLabel(a), b: roleLabel(b) })); }
+    catch (e) { say('error', errText(e, '')); }
+  };
+  /** Chuột phải vai: vai đã trong vùng chọn → cả vùng; chưa → chọn riêng vai đó (như Finder). Vai trống không có menu. */
+  const openRoleMenu = (r: ComboRoleDto, at: { x: number; y: number }, keyboard: boolean, el: HTMLElement) => {
+    if (!faceActions) return;
+    const base = multi.includes(r) ? multi : [r];
+    if (!multi.includes(r)) { setMulti([r]); multiAnchor.current = r; }
+    const targets = roles.filter(x => base.includes(x) && slotOf(x) && !slotOf(x)!.missing);
+    if (!targets.length) return;
+    const extra: MenuEntry[] = [
+      { id: 'rm-slot', label: t('ctx.removeFromPairing', { n: targets.length }), onSelect: () => void clearSlots(targets) },
+      ...(targets.length === 2 ? [{ id: 'swap-roles', label: t('ctx.swapRoles', { a: roleLabel(targets[0]), b: roleLabel(targets[1]) }), onSelect: () => void swapSlots(targets[0], targets[1]) }] : []),
+    ];
+    faceActions.openMenu(targets.map(x => slotOf(x)!.row as unknown as FaceRow), at, { keyboard, returnFocus: el, extra });
+  };
 
   const run = async (name: string, f: () => Promise<void>): Promise<boolean> => {
     if (busy.current) return false;
@@ -146,21 +195,28 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
   };
 
   return (
-    <ul ref={listRef} className={renderBody ? 'fa-zones' : undefined}>
+    <ul ref={listRef} className={renderBody ? 'fa-zones' : undefined}
+      onKeyDown={e => {
+        if (e.target instanceof HTMLElement && e.target.closest('input, textarea')) return;
+        if (e.key === 'Escape' && multi.length) { e.preventDefault(); e.stopPropagation(); setMulti([]); }
+        else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); setMulti(roles.filter(x => slotOf(x) && !slotOf(x)!.missing)); }
+      }}>
       {roles.map(r => {
         const s = slotOf(r); const i = stored.indexOf(r); const gloss = roleGloss(r);
         return (
           <li key={r} className="fa-desk-roleitem" data-reorder-index={i >= 0 ? i : undefined} data-insert={ins !== null && i >= 0 ? (ins === i ? 'before' : ins === stored.length && i === stored.length - 1 ? 'after' : undefined) : undefined} data-drop-role={r} data-drop-name={roleLabel(r)} data-testid={renderBody ? 'desk-prev-role' : undefined} data-role={r} data-selected={renderBody && selected && r === role ? 'true' : undefined} data-empty={renderBody && emptyRoles?.has(r) ? 'true' : undefined} data-menu={menuFor === r ? 'open' : undefined}
             onKeyDown={e => { if (menuFor === r && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMenuFor(null); e.currentTarget.querySelector<HTMLElement>('[data-testid=role-more]')?.focus(); } }} data-drop-here={drag?.fromRole === r ? 'true' : undefined}
             data-drop-armed={drag ? 'true' : undefined} data-drop-over={drag?.over?.kind === 'role' && drag.over.role === r ? (drag.over.valid ? 'ok' : 'no') : undefined}
-            onClick={renderBody ? e => { if (!(e.target as HTMLElement).closest('button, input, .fa-zone-tag')) onSelect(r); } : undefined}>
+            data-multi={multi.includes(r) || undefined}
+            onContextMenu={faceActions && s && !s.missing ? e => { e.preventDefault(); openRoleMenu(r, { x: e.clientX, y: e.clientY }, false, e.currentTarget); } : undefined}
+            onClick={renderBody ? e => { if (!(e.target as HTMLElement).closest('button, input, .fa-zone-tag')) { if (!modClick(r, e)) onSelect(r); } } : undefined}>
             <ZoneTag on={!!renderBody}>
             {renaming !== r && inStore(r) && <Tooltip label={t('role.grip')}><span className="fa-desk-rolegrip" data-testid="role-grip" aria-hidden onPointerDown={e => beginGrip(e, r)}>⠿</span></Tooltip>}
             {renaming === r
               ? <input className="fa-desk-roleinput" data-testid="role-rename" aria-label={t('role.rename', { role: roleLabel(r) })} autoFocus defaultValue={roleLabel(r)} maxLength={40}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void rename(r, e.currentTarget.value); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setRenaming(null); } }}
                   onBlur={e => { if (renaming === r) void rename(r, e.currentTarget.value); }} />
-              : <button type="button" className="fa-desk-role" data-testid="desk-role" data-role={r} aria-pressed={selected && r === role} onClick={() => onSelect(r)}
+              : <button type="button" className="fa-desk-role" data-testid="desk-role" data-role={r} aria-pressed={selected && r === role} onClick={e => { if (!modClick(r, e)) onSelect(r); }}
                   onPointerDown={s && !s.missing ? e => beginFaceDrag(e, s.row as unknown as FaceRow, { solo: true, fromRole: r, ownButton: true }) : undefined}
                   onKeyDown={e => { if (e.key === 'F2') { e.preventDefault(); if (inStore(r)) setRenaming(r); } }}>
                   {gloss

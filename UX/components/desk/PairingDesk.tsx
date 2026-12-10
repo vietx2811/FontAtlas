@@ -356,7 +356,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     if (!root.current?.contains(tgt) || tgt.closest('input, textarea, select, [contenteditable]')) return;
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && picking && onList) { e.preventDefault(); setTicked(selectAllOf(cands, candKey)); tickAnchor.current = 0; }
-    else if (e.key === 'Escape' && picking && ticked.size > 0 && !draftCtl.draft && !trying) { e.preventDefault(); setTicked(new Map()); tickAnchor.current = null; }
+    else if (e.key === 'Escape' && picking && ticked.size > 0 && !draftCtl.draft) { e.preventDefault(); setTicked(new Map()); tickAnchor.current = null; }
     else if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else if (trying) setTried(null); else leave(); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
     else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
