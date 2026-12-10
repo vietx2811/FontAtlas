@@ -64,7 +64,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
   const fmt = detail ? [detail.classification ?? '', `${detail.row.isVariable ? 'Variable ' : ''}${FORMAT[detail.file.outline] ?? ''}`.trim(), tn('det.glyphs', { n: formatNumber(detail.file.numGlyphs) })].filter(Boolean).join(' · ') : '';
 
   return (
-    <aside ref={panel} className="fa-panel" aria-label={t('det.panel')}>
+    <aside ref={panel} className="fa-panel" data-tip-bounds aria-label={t('det.panel')}>
       {error ? (
         <div role="alert" className="fa-panel-error">{t('det.readFail', { msg: error })} <button type="button" onClick={retry}>{t('det.retry')}</button></div>
       ) : (

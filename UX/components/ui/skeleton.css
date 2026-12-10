@@ -1,0 +1,4 @@
+/* Một ngôn ngữ "đang tải" cho cả app: khối trống đổi màu nhẹ (surface-2 ↔ đậm hơn một chút), lệch nhịp theo --k (cột/ô) thành làn sóng. */
+.fa-skel { background: color-mix(in srgb, var(--fg) 10%, transparent); border-radius: 6px; animation: fa-skel-pulse 1.4s ease-in-out infinite; animation-delay: calc(var(--k, 0) * 90ms); }
+@keyframes fa-skel-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fa-skel { animation: none; opacity: .8; } }

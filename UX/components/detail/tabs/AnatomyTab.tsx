@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react';
 import type { Api, AxisReadingDto, FaceDetailDto } from '../../../api';
-import { AnatomyTraits } from './AnatomyTraits';
+import { TraitCell, TraitSkeleton, useFaceAnatomy } from './AnatomyTraits';
+import { ANATOMY_GROUPS, LEGACY_OF, OTHER_GROUP } from './anatomyGroups';
+import './anatomyTraits.css';
 import { t } from '../../../i18n';
 import { useGuides } from '../../ui/inkLines';
 import { AxisIcon } from './axisIcons';
-import { TermTip, termKey } from '../../ui/terms';
+import { TermTip, termKey, termName } from '../../ui/terms';
 
 import { AXIS_META, numberText, unitText } from './measurements';
 import { Tooltip } from '../../ui/Tooltip';
@@ -77,6 +79,38 @@ export const hxgStyle = (family: string | null): CSSProperties => ({
   fontFamily: family ? `"${family}"` : undefined, fontWeight: 'normal', fontStyle: 'normal', fontSynthesis: 'none', fontVariationSettings: 'normal', opacity: family ? 1 : 0.3,
 });
 
+/** 6 nhóm, mỗi nhóm một lưới: số đo (pipeline cũ) và hình dạng (anatomy2) cùng chỗ. a/g storeys chỉ hiện MỘT nguồn: anatomy2 khi đã có, chưa có thì số đo cũ. */
+function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): React.JSX.Element {
+  const data = useFaceAnatomy(api, { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex });
+  const known = new Set(ANATOMY_GROUPS.flatMap(g => g.axes));
+  const strays = detail.axes.filter(a => !known.has(a.key));
+  const groups = strays.length ? [...ANATOMY_GROUPS, { ...OTHER_GROUP, axes: strays.map(a => a.key) }] : ANATOMY_GROUPS;
+  const state = (id: string) => data?.traits.find(x => x.traitId === id);
+  const hasV2 = (id: string) => { const x = state(id); return !!x && x.state !== 'pending'; };
+  return (
+    <div className="fa-groups" data-testid="anat-groups">
+      {data?.measuring && <p className="fa-groups-wait" role="status" data-testid="traits-measuring"><span className="fa-groups-spin" aria-hidden="true" />{t('anat.traits.measuring')}</p>}
+      {groups.map(g => {
+        const axes = detail.axes.filter(a => g.axes.includes(a.key) && !(LEGACY_OF[a.key] && hasV2(LEGACY_OF[a.key])));
+        let k = 0;
+        const traits = data ? g.traits.flatMap(id => {
+          const x = state(id);
+          if (!x) return [];
+          if (x.state === 'pending') return axes.some(a => LEGACY_OF[a.key] === id) ? [] : [<TraitSkeleton key={id} traitId={id} k={k++} />];
+          return [<TraitCell key={id} x={x} />];
+        }) : [];
+        if (!axes.length && !traits.length) return null;
+        return (
+          <section className="fa-group" key={g.id} data-testid={`group-${g.id}`} data-group={g.id} aria-label={termName(g.term)}>
+            <h3 className="fa-group-h"><TermTip term={g.term}><span tabIndex={0}>{termName(g.term)}</span></TermTip></h3>
+            <ul className="fa-group-grid">{axes.map(a => <AxisRow key={a.key} a={a} />)}{traits}</ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export function AnatomyTab({ detail, family, api }: { detail: FaceDetailDto; family: string | null; api?: Api }): React.JSX.Element {
   const SIZE = 100; const BASE = 112;
   const analyzer = { cap: axisEm(detail.axes, 'cap_height_em'), x: axisEm(detail.axes, 'x_height_em') };
@@ -97,8 +131,7 @@ export function AnatomyTab({ detail, family, api }: { detail: FaceDetailDto; fam
       {g.status === 'unavailable' && <NoteMark testId="guides-note" text={t('anat.guides.unavailable')} kind="info" />}
       {g.status === 'mismatch' && <NoteMark testId="guides-note" text={`${t('anat.guides.mismatch')} — ${t('anat.guides.mismatchTip', { capA: f3(g.analyzer.cap), xA: f3(g.analyzer.x), capI: f3(g.ink.cap), xI: f3(g.ink.x) })}`} />}
       </div>
-      <ul className="fa-axes">{detail.axes.map(a => <AxisRow key={a.key} a={a} />)}</ul>
-      {api && <AnatomyTraits api={api} face={{ hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }} />}
+      <AnatomyGroups detail={detail} api={api} />
     </>
   );
 }

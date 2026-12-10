@@ -13,6 +13,7 @@ async function detail(): Promise<FaceDetailDto> {
 const ax = (key: string, value: number | null, quality: AxisReadingDto['quality'] = 'measured'): AxisReadingDto => ({ key, value, rawValue: value, unit: key.endsWith("_em") ? "em" : "ratio", quality, reason: null, method: null, percentile: null });
 
 /** Chữ của hàng + nhãn các NoteMark trong hàng (chi tiết phụ nằm trong tooltip). */
+const rowOf = (key: string) => screen.getAllByTestId('axis-row').find(r => r.getAttribute('data-axis') === key)!;
 const full = (el: Element): string => `${el.textContent} ${[...el.querySelectorAll('.fa-note')].map(n => n.getAttribute('aria-label')).join(' ')}`;
 
 describe('guideLinesFrom', () => {
@@ -64,15 +65,14 @@ describe('AnatomyTab', () => {
     d.axes = [ax('slant_deg', -12), {...ax('x_height_em', .523, 'estimated'), percentile: .94}, ax('spacing', null, 'failed')];
     d.axes[0].unit = 'deg'; d.axes[2].reason = 'no_latin_lowercase';
     render(<AnatomyTab detail={d} family="X" />);
-    const rows = screen.getAllByTestId('axis-row');
-    expect(full(rows[0])).toContain('-12');
-    expect(full(rows[0])).toContain('°');
-    expect(full(rows[1])).toContain('0,523');
-    expect(full(rows[1])).toContain('em');
-    expect(full(rows[1])).toContain('Ước lượng');
-    expect(full(rows[1])).toContain('P94');
-    expect(full(rows[2])).toContain('Không đo được');
-    expect(full(rows[2])).toContain('chữ thường Latin');
+    expect(full(rowOf('slant_deg'))).toContain('-12');
+    expect(full(rowOf('slant_deg'))).toContain('°');
+    expect(full(rowOf('x_height_em'))).toContain('0,523');
+    expect(full(rowOf('x_height_em'))).toContain('em');
+    expect(full(rowOf('x_height_em'))).toContain('Ước lượng');
+    expect(full(rowOf('x_height_em'))).toContain('P94');
+    expect(full(rowOf('spacing'))).toContain('Không đo được');
+    expect(full(rowOf('spacing'))).toContain('chữ thường Latin');
   });
 
   it('says "not applicable" instead of a failed measurement when the trait has no meaning for the face', async () => {
@@ -88,12 +88,11 @@ describe('AnatomyTab', () => {
     const d = await detail();
     d.axes = [{...ax('serif_foot', 1.8), value: 'serif'}, {...ax('stem', .2), unit: 'cap_height_ratio'}, ax('slant_deg', 0), ax('unknown', null)];
     render(<AnatomyTab detail={d} family="X" />);
-    const rows = screen.getAllByTestId('axis-row');
-    expect(full(rows[0])).toContain('1,8');
-    expect(full(rows[0])).toContain('có chân');
-    expect(full(rows[1])).toContain('× cap-height');
-    expect(rows[2].querySelector('.fa-axis-value')!.textContent).toContain('0');
-    expect(full(rows[3])).toContain('Chưa đo');
+    expect(full(rowOf('serif_foot'))).toContain('1,8');
+    expect(full(rowOf('serif_foot'))).toContain('có chân');
+    expect(full(rowOf('stem'))).toContain('× cap-height');
+    expect(rowOf('slant_deg').querySelector('.fa-axis-value')!.textContent).toContain('0');
+    expect(full(rowOf('unknown'))).toContain('Chưa đo');
   });
 
   it('categorical axes read as words (a một/hai tầng), without a track', async () => {
@@ -107,11 +106,10 @@ describe('AnatomyTab', () => {
     const d = await detail();
     d.axes = [{...ax('contrast', 1), percentile: 0}, {...ax('width', 2, 'estimated'), percentile: 1}, {...ax('spacing', .2), percentile: null}];
     render(<AnatomyTab detail={d} family="X" />);
-    const rows = screen.getAllByTestId('axis-row');
-    expect(full(rows[0])).toContain('P0');
-    expect(full(rows[1])).toContain('P100');
-    expect(full(rows[1])).toContain('Ước lượng');
-    expect(full(rows[2])).not.toMatch(/P[0-9]/);
+    expect(full(rowOf('contrast'))).toContain('P0');
+    expect(full(rowOf('width'))).toContain('P100');
+    expect(full(rowOf('width'))).toContain('Ước lượng');
+    expect(full(rowOf('spacing'))).not.toMatch(/P[0-9]/);
   });
 
   it('never uses the pairing symbols ●◐◆○ or any score', async () => {

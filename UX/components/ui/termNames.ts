@@ -19,6 +19,7 @@ export const TERM_NAMES: Record<string, string> = {
   figures_default: 'Figures', figures_default_lining: 'Lining figures', figures_default_oldstyle: 'Oldstyle figures', zero_style: 'Zero', zero_style_plain: 'Plain zero', zero_style_slashed: 'Slashed zero', zero_style_dotted: 'Dotted zero',
   one_flag: 'Figure 1', one_flag_flag: '1 with flag', one_flag_flag_foot: '1 with flag and foot', one_flag_bare: 'Bare 1', four_top: 'Figure 4', four_top_open: 'Open 4', four_top_closed: 'Closed 4',
   seven_bar: 'Figure 7', seven_bar_yes: 'Barred 7', seven_bar_no: '7 without bar',
+  grp_proportions: 'Proportions', grp_stroke: 'Stroke & contrast', grp_counters: 'Counters & terminals', grp_structure: 'Letter structure', grp_apexes: 'Apexes', grp_figures: 'Figures', grp_other: 'Other',
   auto_activation: 'Auto-activation', beta: 'Beta', postscript_name: 'PostScript name',
   'class.slab': 'Slab',
   'class.handwriting': 'Handwriting',

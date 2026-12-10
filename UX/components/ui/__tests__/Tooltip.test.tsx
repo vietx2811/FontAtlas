@@ -22,6 +22,18 @@ describe('Tooltip', () => {
     expect(tip()).toBeNull();
   });
 
+  it('stays inside the nearest data-tip-bounds ancestor (the detail panel), not just the window', async () => {
+    vi.stubGlobal('innerWidth', 1280);
+    render(<div data-testid="box" data-tip-bounds><Tooltip label="Tooltip rộng"><button type="button">x</button></Tooltip></div>);
+    const rect = (l: number, w: number) => ({ left: l, right: l + w, top: 300, bottom: 320, width: w, height: 20, x: l, y: 300, toJSON: () => ({}) }) as DOMRect;
+    screen.getByTestId('box').getBoundingClientRect = () => rect(940, 340);
+    const btn = screen.getByRole('button'); btn.getBoundingClientRect = () => rect(950, 20); // sát mép trái panel
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(250);
+    fireEvent.pointerEnter(btn); await advance(TOOLTIP_DELAY_MS + 10);
+    expect(parseInt((tip() as HTMLElement).style.left, 10)).toBeGreaterThanOrEqual(948); // panel.left + EDGE, không tràn sang lưới bên trái
+    vi.restoreAllMocks(); vi.unstubAllGlobals();
+  });
+
   it('a pointer that leaves before the delay never shows it', async () => {
     render(<Tooltip label="X"><button type="button">x</button></Tooltip>);
     const btn = screen.getByRole('button');

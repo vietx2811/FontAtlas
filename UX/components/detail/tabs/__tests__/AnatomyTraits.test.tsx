@@ -1,50 +1,68 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Api } from '../../../../api';
+import { createMockApi } from '../../../../api/mock';
+import type { Api, AxisReadingDto, FaceDetailDto } from '../../../../api';
 import type { FaceAnatomyDto } from '../../../../api/anatomyTypes';
-import { AnatomyTraits } from '../AnatomyTraits';
+import { AnatomyTab } from '../AnatomyTab';
 
-const face = { hashHex: 'ab', faceIndex: 0 };
-const api = (r: FaceAnatomyDto | Error): Api => ({ faceAnatomy: vi.fn(async () => { if (r instanceof Error) throw r; return r; }) }) as unknown as Api;
 const T = (traitId: string, code: string | null, state: FaceAnatomyDto['traits'][number]['state'] = 'measured', beta = false) => ({ traitId, code, state, beta });
+const ax = (key: string, value: number | string | null, extra: Partial<AxisReadingDto> = {}): AxisReadingDto => ({ key, value, rawValue: typeof value === 'number' ? value : null, unit: key.endsWith('_em') ? 'em' : 'ratio', quality: 'measured', reason: null, method: null, percentile: null, ...extra });
 
-describe('AnatomyTraits', () => {
-  it('shows one cell per measured trait with the English term as the short label', async () => {
-    render(<AnatomyTraits api={api({ measuring: false, traits: [T('a_storey', 'double'), T('zero_style', 'slashed')] })} face={face} />);
-    const cell = await screen.findByTestId('trait-a_storey');
-    expect(cell).toHaveAttribute('data-state', 'measured');
-    expect(within(cell).getByTestId('trait-code').textContent).toMatch(/double/i);
-    expect(screen.getByTestId('trait-zero_style')).toHaveAttribute('data-code', 'slashed');
+async function mount(r: FaceAnatomyDto | Error | null, axes?: AxisReadingDto[]) {
+  const mock = createMockApi();
+  const row = (await mock.queryFaces({})).items[0];
+  const d: FaceDetailDto = await mock.getFace({ hashHex: row.hashHex, faceIndex: row.faceIndex }, 'vi');
+  if (axes) d.axes = axes;
+  const faceAnatomy = vi.fn(async () => { if (r instanceof Error || r === null) throw r ?? new Error('x'); return r; });
+  const api = { faceAnatomy } as unknown as Api;
+  const view = render(<AnatomyTab detail={d} family="X" api={api} />);
+  return { ...view, faceAnatomy };
+}
+const groupIds = () => screen.getAllByTestId(/^group-/).map(g => g.getAttribute('data-group'));
+
+describe('Anatomy tab groups', () => {
+  it('has named groups, each a grid, in the agreed order (empty groups are not shown)', async () => {
+    await mount({ measuring: false, traits: [T('a_storey', 'double'), T('apex_a', 'flat'), T('zero_style', 'slashed')] }, [ax('x_height_em', .5), ax('stem', .1), ax('counter', .3)]);
+    await screen.findByTestId('trait-a_storey');
+    expect(groupIds()).toEqual(['proportions', 'stroke', 'counters', 'structure', 'apexes', 'figures']);
+    for (const g of screen.getAllByTestId(/^group-/)) expect(g.querySelector('ul.fa-group-grid')).not.toBeNull();
+    expect(screen.getByTestId('group-proportions').querySelectorAll('[data-testid="axis-row"]')).toHaveLength(1);
   });
-  it('marks beta traits with the grey note-mark', async () => {
-    render(<AnatomyTraits api={api({ measuring: false, traits: [T('q_tail', 'outside', 'measured', true), T('m_legs', 'vertical')] })} face={face} />);
+  it('puts numeric cells and shape cells of one group in the same grid', async () => {
+    await mount({ measuring: false, traits: [T('q_tail', 'outside'), T('m_legs', 'vertical')] }, [ax('x_height_em', .5)]);
+    const g = await screen.findByTestId('group-structure');
+    expect(within(g).getByTestId('trait-q_tail').closest('ul')).toBe(within(g).getByTestId('trait-m_legs').closest('ul'));
+  });
+  it('shows a/g storeys from ONE source: anatomy2 when the face has it, the old measurement otherwise', async () => {
+    const old = [{ ...ax('a_storeys', 1), value: '1' }, { ...ax('g_storeys', 2), value: '2' }];
+    await mount({ measuring: false, traits: [T('a_storey', 'double'), T('g_storey', null, 'pending')] }, old);
+    await screen.findByTestId('trait-a_storey');
+    expect(screen.queryAllByTestId('axis-row').filter(r => r.getAttribute('data-axis') === 'a_storeys')).toHaveLength(0); // anatomy2 có → ẩn số đo cũ
+    expect(screen.getAllByTestId('axis-row').some(r => r.getAttribute('data-axis') === 'g_storeys')).toBe(true); // g chưa có anatomy2 → giữ số đo cũ
+    expect(screen.queryAllByTestId('trait-g_storey')).toHaveLength(0); // và không thêm ô chờ trùng
+  });
+  it('keeps the old a/g rows when the face has no anatomy2 at all (call failed)', async () => {
+    await mount(null, [{ ...ax('a_storeys', 1), value: '1' }]);
+    await waitFor(() => expect(screen.getAllByTestId('axis-row')).toHaveLength(1));
+    expect(screen.queryByTestId('traits-measuring')).toBeNull();
+  });
+  it('shape cells: glyph + EN term, beta "!" only on measured, unreadable / N/A grey with a note', async () => {
+    await mount({ measuring: false, traits: [T('q_tail', 'outside', 'measured', true), T('m_legs', 'vertical'), T('dot_shape', null, 'unreadable'), T('cap_i_bars', null, 'not_applicable')] }, []);
     const beta = await screen.findByTestId('trait-q_tail');
+    expect(within(beta).getByTestId('trait-code').textContent).toMatch(/outside/i);
     expect(beta.querySelector('.fa-note')).not.toBeNull();
     expect(screen.getByTestId('trait-m_legs').querySelector('.fa-note')).toBeNull();
+    for (const id of ['dot_shape', 'cap_i_bars']) { const c = screen.getByTestId(`trait-${id}`); expect(c.querySelector('.fa-note')).not.toBeNull(); expect(c.querySelector('svg')).toBeNull(); }
   });
-  it('renders unreadable and not-applicable as grey cells with a note, not as an empty glyph', async () => {
-    render(<AnatomyTraits api={api({ measuring: false, traits: [T('g_storey', null, 'unreadable'), T('one_flag', null, 'not_applicable')] })} face={face} />);
-    const u = await screen.findByTestId('trait-g_storey');
-    expect(u).toHaveAttribute('data-state', 'unreadable');
-    expect(u.querySelector('.fa-note')).not.toBeNull();
-    expect(screen.getByTestId('trait-one_flag')).toHaveAttribute('data-state', 'not_applicable');
-  });
-  it('shows a re-measuring state with a spinner while the face is not measured yet, not an empty section', async () => {
-    render(<AnatomyTraits api={api({ measuring: true, traits: [T('a_storey', null, 'pending')] })} face={face} />);
+  it('measuring: one spinner line + pulsing skeleton cells, no repeated "waiting" text', async () => {
+    const { container } = await mount({ measuring: true, traits: [T('apex_a', null, 'pending'), T('apex_m', null, 'pending'), T('zero_style', null, 'pending')] }, [ax('x_height_em', .5)]);
     const w = await screen.findByTestId('traits-measuring');
     expect(w).toHaveAttribute('role', 'status');
-    expect(w.querySelector('.fa-traits-spin')).not.toBeNull();
-    expect(screen.getByTestId('trait-a_storey')).toHaveAttribute('data-state', 'pending');
-  });
-  it('asks again for another face', async () => {
-    const a = api({ measuring: false, traits: [T('a_storey', 'single')] });
-    const { rerender } = render(<AnatomyTraits api={a} face={face} />);
-    await screen.findByTestId('trait-a_storey');
-    rerender(<AnatomyTraits api={a} face={{ hashHex: 'cd', faceIndex: 1 }} />);
-    await waitFor(() => expect(a.faceAnatomy).toHaveBeenCalledTimes(2));
-  });
-  it('renders nothing when the backend call fails (no fake data)', async () => {
-    const { container } = render(<AnatomyTraits api={api(new Error('x'))} face={face} />);
-    await waitFor(() => expect(container.querySelector('[data-testid="anat-traits"]')).toBeNull());
+    expect(w.querySelector('.fa-groups-spin')).not.toBeNull();
+    const cells = container.querySelectorAll('.fa-trait-skel');
+    expect(cells.length).toBe(3);
+    for (const c of cells) expect(c.querySelectorAll('.fa-skel').length).toBe(2);
+    expect(container.textContent).not.toMatch(/Chờ đo|Waiting/);
+    expect([...cells].map(c => (c as HTMLElement).style.getPropertyValue('--k'))).toContain('1'); // lệch nhịp theo ô
   });
 });
