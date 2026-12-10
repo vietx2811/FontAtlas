@@ -28,7 +28,7 @@ export const rerollBlocks = (prev: Block[], seed: number, tick: number): Block[]
   return next;
 };
 
-const CELL_W = 108; const CELL_H = 80; const GAP = 18; const X0 = 68; const Y0 = 56;
+const CELL_W = 108; const CELL_H = 80; const GAP = 28; const X0 = 68; const Y0 = 56;
 type Props = { seed: number; scanning: boolean; progress: number | null; done: boolean; count?: number; seen?: number };
 
 /** Bước quét: khay mẫu 3×3 chữ Inter vẽ nét, tia quét chạy ngang, số đo nhảy theo từng ô; xong thì vòng tick. */
@@ -85,10 +85,10 @@ export function ScanBlocks({ seed, scanning, progress, done, count = 9, seen = 0
           const gx = x + CELL_W / 2 - (cur.adv * s) / 2; const base = y + CELL_H - 28; const gw = cur.adv * s;
           return (
             <g aria-hidden data-testid="scan-measure" key={`m${i}${blocks[i].char}`} className="bp-dim">
-              <path d={`M${gx} ${base + 5}v4h${gw}v-4`} className="bp-dimline" />
-              <text x={gx + gw / 2} y={base + 21} textAnchor="middle" className="bp-read">{formatDecimal(cur.adv / UPM, 3)} em</text>
+              {/* Số đo nằm NGOÀI ô (dưới ô, trong khe giữa hai hàng): không đè lên chữ. */}
+              <path d={`M${gx} ${y + CELL_H + 3}v3h${gw}v-3`} className="bp-dimline" />
               <path d={`M${gx + gw + 6} ${base - cur.top * s}h4v${(cur.top - cur.bottom) * s}h-4`} className="bp-dimline" />
-              <text x={gx + gw + 14} y={base - ((cur.top + cur.bottom) * s) / 2 + 3} className="bp-read">{formatDecimal((cur.top - cur.bottom) / UPM, 3)}</text>
+              <text x={x + CELL_W / 2} y={y + CELL_H + 18} textAnchor="middle" className="bp-read">{formatDecimal(cur.adv / UPM, 3)} × {formatDecimal((cur.top - cur.bottom) / UPM, 3)} em</text>
             </g>
           );
         })()}
