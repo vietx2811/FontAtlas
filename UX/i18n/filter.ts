@@ -30,6 +30,7 @@ export const FILTER_I18N_4 = {
 } as const;
 
 export const FILTER_I18N_5 = {
+  'slider.edit': 'Nhập số cho {name}',
   'fgrp.category': 'Phân loại', 'fgrp.properties': 'Thuộc tính', 'fgrp.anatomy': 'Giải phẫu', 'fgrp.language': 'Ngôn ngữ', 'fgrp.more': 'Thêm',
   'fgrp.bar': 'Nhóm bộ lọc', 'fgrp.all': 'Bộ lọc', 'fgrp.morePins': 'Thêm {n} bộ lọc đã ghim', 'fgrp.pins': 'Bộ lọc đã ghim', 'fgrp.reset': 'Đặt lại', 'fgrp.active': 'Đang lọc', 'lang.all': 'Mọi ngôn ngữ…', 'lang.quick': 'Ngôn ngữ hay dùng', 'fgrp.toastReset': 'Đã đặt lại nhóm “{label}”',
   'fgrp.pin': 'Ghim {name} lên thanh lọc', 'fgrp.unpin': 'Bỏ ghim {name}', 'fgrp.pinHint': 'Kéo để đổi thứ tự (hoặc ⌥← / ⌥→)',

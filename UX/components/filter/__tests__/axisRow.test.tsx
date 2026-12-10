@@ -87,6 +87,8 @@ describe('AxisRow', () => {
   it('number inputs commit on Enter; the full range means "no filter"', () => {
     const onChange = vi.fn();
     render(<AxisRow axis="stem" min={0} max={1} step={0.01} value={null} onChange={onChange} />);
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0); // mặc định chỉ một dòng đọc số
+    fireEvent.click(screen.getByTestId('axis-edit'));
     const [lo, hi] = screen.getAllByRole('textbox') as HTMLInputElement[];
     fireEvent.change(lo, { target: { value: '0,2' } }); fireEvent.keyDown(lo, { key: 'Enter' });
     expect(onChange).toHaveBeenLastCalledWith([0.2, 1]);

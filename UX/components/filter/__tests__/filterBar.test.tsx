@@ -118,7 +118,7 @@ describe('filter group bar', () => {
     expect(document.querySelector('input')).toBeNull();
     expect(screen.getByRole('status').getAttribute('aria-label')).toMatch(/khoảng của thư viện/);
     await settle();
-    expect(document.querySelectorAll('input').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('input[type=range], [data-testid=axis-edit]').length).toBeGreaterThan(0);
   });
 
   it('the match count is announced only while filtering and only after it stops changing', async () => {
@@ -166,7 +166,8 @@ describe('filter editors', () => {
   it('typing numbers into a measured axis writes rawAxisRanges; the full range removes it', async () => {
     await axis('stem');
     expect(document.querySelector('.fa-axrow-head')?.textContent).not.toMatch(/measured/);
-    const [lo, hi] = document.querySelectorAll<HTMLInputElement>('input');
+    fireEvent.click(screen.getByTestId('axis-edit'));
+    const [lo, hi] = document.querySelectorAll<HTMLInputElement>('input[type=text]');
     const a = Number(lo.value.replace(',', '.')); const b = Number(hi.value.replace(',', '.'));
     fireEvent.change(lo, { target: { value: String((a + b) / 2).replace('.', ',') } }); fireEvent.keyDown(lo, { key: 'Enter' });
     expect(filters().rawAxisRanges?.[0].axis).toBe('stem');

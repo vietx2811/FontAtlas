@@ -44,6 +44,7 @@ export function AxisRow({ axis, label, tip, plain, min, max, step, ticks, fullMi
   const seed = (r: Range): [string, string] => [String(Number(r[0].toFixed(digits))), String(Number(r[1].toFixed(digits)))];
   const [draft, setDraft] = useState<[string, string]>(() => seed(shown));
   const [bad, setBad] = useState(false);
+  const [editing, setEditing] = useState(false);
   useEffect(() => { setDraft(seed(shown)); setBad(false); }, [shown[0], shown[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = label ?? termName(axis);
   const commit = () => {
@@ -70,9 +71,12 @@ export function AxisRow({ axis, label, tip, plain, min, max, step, ticks, fullMi
         ? <p className="fa-axrow-empty">—</p>
         : <>
           <RangeSlider min={min} max={max} step={step} ticks={ticks} value={value} label={name} format={fmt} onChange={r => onChange(fromSlider(r))} onReset={() => onChange(null)}>{children}</RangeSlider>
-          {plain ? <div className="fa-axrow-nums" data-plain><span className="fa-axrow-words">{fmt(shown[0])} – {fmt(shown[1])}</span></div> : <div className="fa-axrow-nums">
+          {plain ? <div className="fa-axrow-nums" data-plain><span className="fa-axrow-words">{fmt(shown[0])} – {fmt(shown[1])}</span></div> : !editing ? (
+            // Mặc định chỉ một dòng đọc số; bấm mới hiện hai ô nhập (thanh trượt đã đủ cho phần lớn việc).
+            <div className="fa-axrow-nums" data-plain><button type="button" className="fa-axrow-edit" data-testid="axis-edit" aria-label={t('slider.edit', { name })} onClick={() => setEditing(true)}>{fmt(shown[0])} – {fmt(shown[1])}</button></div>
+          ) : <div className="fa-axrow-nums">
             {[0, 1].map(i => (
-              <input key={i} type="text" inputMode="decimal" aria-label={`${name} ${t(i === 0 ? 'slider.min' : 'slider.max')}`} aria-invalid={bad} value={draft[i]}
+              <input key={i} autoFocus={i === 0} type="text" inputMode="decimal" aria-label={`${name} ${t(i === 0 ? 'slider.min' : 'slider.max')}`} aria-invalid={bad} value={draft[i]}
                 onChange={e => setDraft(d => (i === 0 ? [e.target.value, d[1]] : [d[0], e.target.value]))}
                 onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} />
             ))}

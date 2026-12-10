@@ -77,6 +77,7 @@ export const EN_FILTER_4: Record<keyof typeof FILTER_I18N_4, string> = {
 };
 
 export const EN_FILTER_5: Record<keyof typeof FILTER_I18N_5, string> = {
+  'slider.edit': 'Type values for {name}',
   'fgrp.category': 'Category', 'fgrp.properties': 'Properties', 'fgrp.anatomy': 'Anatomy', 'fgrp.language': 'Language', 'fgrp.more': 'More',
   'fgrp.bar': 'Filter groups', 'fgrp.all': 'Filters', 'fgrp.morePins': '{n} more pinned filters', 'fgrp.pins': 'Pinned filters', 'fgrp.reset': 'Reset', 'fgrp.active': 'Active filters', 'lang.all': 'All languages…', 'lang.quick': 'Common languages', 'fgrp.toastReset': 'Reset the “{label}” group',
   'fgrp.pin': 'Pin {name} to the filter bar', 'fgrp.unpin': 'Unpin {name}', 'fgrp.pinHint': 'Drag to reorder (or ⌥← / ⌥→)',
