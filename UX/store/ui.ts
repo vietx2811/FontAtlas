@@ -35,7 +35,7 @@ export type FamilyScope = { name: string; faces: FaceKeyDto[] };
  * `scores` theo `faceKey` (0..1) cho huy hiệu %; `back` là ảnh chụp view trước để "Quay lại" trả đúng bộ lọc và vị trí cuộn.
  */
 export type SimilarScope = {
-  face: FaceKeyDto; name: string; style?: string | null; faces: FaceKeyDto[]; scores: Record<string, number>;
+  face: FaceKeyDto; name: string; style?: string | null; /** Mặc định true: Compare/Pair ở thanh đáy tự thêm font gốc vào đầu bộ chọn; tắt được bằng chip. */ includeSource?: boolean; faces: FaceKeyDto[]; scores: Record<string, number>;
   back: { view: View; query: string; viOnly: boolean; filters: LibraryFilters; familyScope: FamilyScope | null; sort: SortPrefs; scrollTop: number };
 };
 
@@ -103,6 +103,7 @@ export interface UiActions {
   openFamily(scope: FamilyScope): void;
   openSimilar(scope: Omit<SimilarScope, 'back'>, scrollTop?: number): void;
   closeSimilar(): void;
+  setSimilarSource(on: boolean): void;
   setView(v: View): void;
   setTag(t: string | null): void;
   setQuery(q: string): void;
@@ -236,6 +237,7 @@ export function createUiStore(): UiStore {
 
     setFilters: filters => set({ filters, viOnly: filters.vi === 'full' }),
     openSimilar: (scope, scrollTop = 0) => set(s => ({ similarScope: { ...scope, back: { view: s.view, query: s.query, viOnly: s.viOnly, filters: s.filters, familyScope: s.familyScope, sort: s.sort, scrollTop } }, familyScope: null, view: 'all', query: '', selectedId: null, style: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
+    setSimilarSource: on => set(s => (s.similarScope ? { similarScope: { ...s.similarScope, includeSource: on } } : {})),
     closeSimilar: () => set(s => (s.similarScope ? { ...s.similarScope.back, similarScope: null, selectedId: null } : {})),
     openFamily: familyScope => set(s => ({ ...swapFilters(s, 'all'), similarScope: null, filters: dropTags(s.view === 'gf' ? s.parkedFilters : s.filters), familyScope, view: 'all', query: '', selectedId: null, style: null, panelTab: 'spec', settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
     setView: v => set(s => ({ ...swapFilters(s, v), view: v, familyScope: null, similarScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),

@@ -1,6 +1,6 @@
 import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
 import { ScriptNote } from './ScriptNote';
-import { SimilarScore } from './SimilarScore';
+import { CompareWithSource, SimilarScore } from './SimilarScore';
 import { GreyMissing } from './missingGlyphs';
 import { sampleSetOf } from '../../i18n/sampleSets';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -241,7 +241,9 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
             </span>
           </div>
         </div>
-        <Tooltip label={favorite ? t('cell.unfavTip') : t('cell.favTip')}>
+        <CompareWithSource row={row} />
+        <CompareWithSource row={row} />
+      <Tooltip label={favorite ? t('cell.unfavTip') : t('cell.favTip')}>
           <button type="button" className="fa-star" aria-label={t('cell.favTip')} aria-pressed={!!favorite}
             onClick={e => { e.stopPropagation(); onToggleFavorite?.(row); }} onKeyDown={e => e.stopPropagation()}>
             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden fill={favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></svg>

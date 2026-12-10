@@ -16,8 +16,10 @@ export function SimilarHeader({ api }: { api: Api }): React.JSX.Element | null {
   const scope = useUiStore(s => s.similarScope);
   const closeSimilar = useUiStore(s => s.closeSimilar);
   const { count } = useViewSummary(api);
+  const sample = useUiStore(s => s.sample);
   if (!scope) return null;
   return (
+    <>
     <div className="fa-sim-head" data-testid="similar-header" role="region" aria-label={t('sim.allTitle', { name: scope.name })}>
       <Tooltip label={t('sim.allBackTip')}>
         <button type="button" className="fa-family-chip" data-testid="similar-back" aria-label={t('sim.allBackAria')} onClick={() => { const top = scope.back.scrollTop; closeSimilar(); restoreGridScroll(top); }}>
@@ -32,5 +34,15 @@ export function SimilarHeader({ api }: { api: Api }): React.JSX.Element | null {
       </h2>
       {count !== null && <span className="fa-cnt" data-testid="similar-count">{count}</span>}
     </div>
+    {/* Font gốc luôn ghim ở đầu (không bị phân trang hay bộ lọc thanh công cụ loại): thẻ "Gốc" cùng một mẫu chữ với lưới. */}
+    <div className="fa-sim-src" data-testid="similar-source-card">
+      <div className="fa-sim-src-top">
+        <FaceTitle as="b" api={api} face={scope.face} className="fa-sim-src-name">{scope.name}</FaceTitle>
+        {scope.style ? <span className="fa-sim-src-style">{scope.style}</span> : null}
+        <Tooltip label={t('sim.sourceTip')}><span className="fa-sim-src-badge" data-testid="source-badge-card" tabIndex={0}>{t('sim.sourceBadge')}</span></Tooltip>
+      </div>
+      <FaceTitle as="div" api={api} face={scope.face} className="fa-sim-src-sample">{sample.trim() || scope.name}</FaceTitle>
+    </div>
+    </>
   );
 }

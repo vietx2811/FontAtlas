@@ -5,7 +5,7 @@ import { useActivationFlow } from '../activation/useActivationFlow';
 import { NarrowTag } from './NarrowTag';
 import { useNoticeStore } from '../../store/notices';
 import { rowKey, useSelectionStore } from '../../store/selection';
-import { useUiStore, type PanelTab } from '../../store/ui';
+import { faceKey, useUiStore, type PanelTab } from '../../store/ui';
 import { Icon, type IconName } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
 import './selectionPill.css';
@@ -22,7 +22,15 @@ function openOn(first: Row, tab: PanelTab): void {
   ui.select(rowKey(first));
   ui.setPanelTab(tab);
 }
-const currentRows = () => [...useSelectionStore.getState().rows.values()];
+/** Ở view "Giống với …" (chip bật): font gốc luôn đứng đầu bộ chọn; ngoài view đó không thêm gì. */
+export function withSource<R extends Row>(rows: readonly R[]): Row[] {
+  const sc = useUiStore.getState().similarScope;
+  if (!sc || sc.includeSource === false) return [...rows];
+  const sk = faceKey(sc.face);
+  return [sc.face, ...rows.filter(r => faceKey(r) !== sk)];
+}
+const rawRows = () => [...useSelectionStore.getState().rows.values()];
+const currentRows = () => withSource(rawRows());
 /** Dùng chung cho pill, phím tắt và menu chuột phải. */
 export function pairRows(rows: readonly Row[]): void {
   if (!rows.length) return;
@@ -37,7 +45,7 @@ export function compareRows(rows: readonly Row[]): void {
 }
 const doPair = (): void => pairRows(currentRows());
 const doCompare = (): void => compareRows(currentRows());
-const doSimilar = (): void => { const r = currentRows(); if (r.length === 1) openOn(r[0], 'sim'); };
+const doSimilar = (): void => { const r = rawRows(); if (r.length === 1) openOn(r[0], 'sim'); };
 /** Phím tắt chỉ chạy khi không có lớp phủ/hộp thoại/menu, không gõ chữ, không đang IME hay giữ phím. */
 export function shortcutBlocked(e: KeyboardEvent): boolean {
   if (useUiStore.getState().compare || useUiStore.getState().pairThese) return true; // đang ở màn Compare/Pair these: ⇧P/⇧C không đổi thư viện ẩn
@@ -80,6 +88,10 @@ export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | 
   const selected = useSelectionStore(s => s.rows);
   const rows = useMemo(() => [...selected.values()], [selected]);
   const n = rows.length;
+  const scope = useUiStore(s => s.similarScope);
+  const setSource = useUiStore(s => s.setSimilarSource);
+  const withSrc = !!scope && scope.includeSource !== false;
+  const eff = withSrc ? n + (rows.some(r => faceKey(r) === faceKey(scope!.face)) ? 0 : 1) : n; // số font thật sự đi vào Compare/Pair
   const narrow = () => {
     const keep = rows.slice(0, COMPARE_MAX);
     const anchor = useSelectionStore.getState().anchor;
@@ -91,11 +103,11 @@ export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | 
     const on = (e: KeyboardEvent) => {
       if (!e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || shortcutBlocked(e)) return;
       const k = e.key.toLowerCase();
-      if (k === 'p') { e.preventDefault(); doPair(); } else if (k === 'c' && n >= 2) { e.preventDefault(); doCompare(); }
+      if (k === 'p') { e.preventDefault(); doPair(); } else if (k === 'c' && currentRows().length >= 2) { e.preventDefault(); doCompare(); }
     };
     document.addEventListener('keydown', on);
     return () => document.removeEventListener('keydown', on);
-  }, [n]);
+  }, [n, scope]);
 
   if (n === 0) return null;
   const btn = (icon: IconName, key: 'pair' | 'pairThese' | 'compare' | 'similar', kbd: string | null, off: boolean, run: () => void, tone?: 'primary' | 'soft') => (
@@ -105,15 +117,20 @@ export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | 
   );
   return (
     <div className="fa-selpill" role="group" aria-label={t('topbar.group')}>
-      <button type="button" className="fa-selpill-n" aria-label={t('topbar.selected', { n })}><Icon name="check" size={14} /><b>{n}</b></button>
+      <button type="button" className="fa-selpill-n" aria-label={withSrc ? t('sim.selectedSrc', { n }) : t('topbar.selected', { n })}><Icon name="check" size={14} /><b>{n}</b>{withSrc && <small className="fa-selpill-src" data-testid="selection-src">{t('sim.srcPlus')}</small>}</button>
       <div className="fa-selpill-acts">
         <div>
-          {btn('pair', n === 1 ? 'pair' : 'pairThese', '⇧P', false, doPair, 'primary')}
-          {btn('compare', 'compare', '⇧C', n < 2, doCompare, 'soft')}
+          {btn('pair', eff === 1 ? 'pair' : 'pairThese', '⇧P', false, doPair, 'primary')}
+          {btn('compare', 'compare', '⇧C', eff < 2, doCompare, 'soft')}
           {btn('similar', 'similar', null, n !== 1, doSimilar)}
         </div>
       </div>
-      {n > COMPARE_MAX && <NarrowTag n={n} max={COMPARE_MAX} onNarrow={narrow} />}
+      {scope && (
+        <Tooltip label={t(withSrc ? 'sim.srcChipOnTip' : 'sim.srcChipOffTip', { name: scope.name })}>
+          <button type="button" className="fa-srcchip" data-testid="source-chip" aria-pressed={withSrc} onClick={() => setSource(!withSrc)}>{withSrc ? '+ ' : ''}{t('sim.srcChip', { name: scope.name })}</button>
+        </Tooltip>
+      )}
+      {eff > COMPARE_MAX && <NarrowTag n={eff} max={COMPARE_MAX} onNarrow={narrow} />}
       {api && <ActivationShortcut api={api} rows={rows} />}
     </div>
   );

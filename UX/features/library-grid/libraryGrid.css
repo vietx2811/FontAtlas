@@ -92,3 +92,7 @@ button.fa-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 /* Điểm giống trên thẻ ở view "Giống với …": viên nhỏ, nền chìm, số đều chiều rộng. */
 .fa-score { display: inline-flex; align-items: center; height: 16px; padding: 0 6px; margin-left: 5px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: var(--text-2xs); font-weight: 600; font-variant-numeric: tabular-nums; vertical-align: middle; }
 .fa-score:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.fa-cmpsrc { right: 50px; color: var(--accent-ink); }
+.fa-cell:hover .fa-cmpsrc, .fa-cmpsrc:focus-visible { opacity: 1; }
+.fa-cmpsrc:hover { background: var(--accent-soft); }
