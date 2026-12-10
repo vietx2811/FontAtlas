@@ -23,6 +23,10 @@ describe('hợp đồng FaceRow với store', () => {
     expect(() => parseFaceRow({ ...row, faceIndex: '0' })).toThrow(/faceIndex/);
     expect(() => parseFaceRow({ ...row, family: null })).toThrow(/family/);
     expect(() => parseFaceRow({ ...row, newField: 1 })).toThrow(/unexpected key newField/);
+    // similar_faces gắn `similarity`, get/query gắn `scripts` (cả hai tuỳ chọn)
+    expect(() => parseFaceRow({ ...row, similarity: 0.9, scripts: ['Latn'] })).not.toThrow();
+    expect(() => parseFaceRow({ ...row, similarity: 'x' })).toThrow(/similarity/);
+    expect(() => parseFaceRow({ ...row, scripts: [1] })).toThrow(/scripts/);
   });
 });
 

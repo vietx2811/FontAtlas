@@ -86,8 +86,9 @@ export function parseFaceRow(x: unknown, path = ''): FaceRow {
   }
   if ('libraryState' in o && o.libraryState !== 'in' && o.libraryState !== 'copying' && o.libraryState !== 'none') throw new ContractError(`${path}libraryState: expected in|copying|none`);
   for (const k of Object.keys(o)) {
-    if (!(k in ROW_SCHEMA) && k !== 'libraryState' && k !== 'scripts') throw new ContractError(`${path}unexpected key ${k}`);
+    if (!(k in ROW_SCHEMA) && k !== 'libraryState' && k !== 'scripts' && k !== 'similarity') throw new ContractError(`${path}unexpected key ${k}`);
   }
+  if ('similarity' in o && typeof o.similarity !== 'number') throw new ContractError(`${path}similarity: expected number`); // similar_faces: điểm 0–1, api/tauri.ts đọc lại từ bản thô
   if ('scripts' in o && !(Array.isArray(o.scripts) && o.scripts.every(s => typeof s === 'string'))) throw new ContractError(`${path}scripts: expected string[]`);
   return o as FaceRow;
 }

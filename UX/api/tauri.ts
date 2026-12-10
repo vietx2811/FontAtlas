@@ -187,7 +187,7 @@ export function createTauriApi(): Api {
     // CHỜ 02: lệnh `similar_faces` chưa vào bindings nên gọi thẳng `invoke`; khi có thì đổi sang `call`.
     similarFaces: async (face, opts, q = {}) => {
       const raw = await call('similar_faces', { face, opts: similarOpts(opts), q: toFaceQueryDto(q) });
-      const page = parseFacePage(raw); // parseFaceRow bỏ `similarity`: lấy lại theo chỉ số từ bản thô
+      const page = parseFacePage(raw); // parseFaceRow chấp nhận (không giữ) `similarity`: lấy điểm theo chỉ số từ bản thô
       return { total: page.total, offset: page.offset, items: page.items.map((row, i) => ({ row, score: Math.min(1, Math.max(0, raw.items[i]?.similarity ?? 0)) })) };
     },
     similarFamilies: (face, opts, q = {}) => call('similar_families', { face, opts: similarOpts(opts), q: toFaceQueryDto(q) }),
