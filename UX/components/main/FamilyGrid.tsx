@@ -448,6 +448,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     <div ref={box} className="fa-fam-grid" data-testid="family-grid" data-pending={late || undefined} aria-busy={late || undefined} style={{ width: width ?? '100%', height: height ?? '100%', overflowY: 'auto' }}
       onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
 >
+      <span className="fa-grid-status" role="status" aria-live="polite" data-testid="grid-status">{late ? t('grid.loading') : ''}</span>
       {cards && total === 0 && emptyState}
       {total > 0 && (
         <div style={{ position: 'relative', height: rows * ROW_H + bottomInset + GAP }}>

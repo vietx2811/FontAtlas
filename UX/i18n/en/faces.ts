@@ -85,6 +85,7 @@ export const EN_FACES: Record<keyof typeof FACES_I18N, string> = {
   'cell.favTip': 'Favorite',
   'cell.noPreview': 'No preview',
   'cell.format': 'File format {format}',
+  'grid.loading': 'Loading…',
   'grid.previewFail': 'Couldn’t load the preview: {msg}',
   'grid.retry': 'Try again',
   'grid.loadFail': 'Couldn’t load the library: {msg}',

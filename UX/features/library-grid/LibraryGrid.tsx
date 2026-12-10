@@ -334,6 +334,7 @@ export function LibraryGrid({
 
   return (
     <div ref={box} onKeyDown={onArrow} role="grid" data-layout={layout} data-grouped={glayout ? 'true' : undefined} data-pending={late || undefined} aria-busy={late || undefined} aria-rowcount={rowCount} aria-colcount={cols} style={{ width: width ?? '100%', height: height ?? '100%' }}>
+      <span className="fa-grid-status" role="status" aria-live="polite" data-testid="grid-status">{late ? t('grid.loading') : ''}</span>
       {previewError && (
         <div role="alert">
           {t('grid.previewFail', { msg: previewError })}{' '}

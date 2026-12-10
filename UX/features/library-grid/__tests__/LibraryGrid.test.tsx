@@ -270,6 +270,8 @@ describe('loading look: no running bar, dim + pulsing skeletons', () => {
     expect(grid).toHaveAttribute('data-pending', 'true');
     expect(grid).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByTestId('grid-status')).toHaveTextContent('Đang tải'); // trình đọc màn hình: status ẩn thị giác thay thanh cũ
+    expect(screen.getByTestId('grid-status')).toHaveAttribute('aria-live', 'polite');
     expect(document.querySelector('.fa-pending')).toBeNull();
     expect(cells().length).toBeGreaterThan(0); // thẻ cũ vẫn còn, không thay bằng skeleton
     release();
@@ -288,6 +290,7 @@ describe('loading look: no running bar, dim + pulsing skeletons', () => {
     const grid = screen.getByRole('grid');
     expect(grid).not.toHaveAttribute('data-pending');
     expect(grid).not.toHaveAttribute('aria-busy');
+    expect(screen.getByTestId('grid-status').textContent).toBe('');
     expect(document.querySelectorAll('[data-testid="grid-skeleton"]').length).toBe(0);
     expect(cells().length).toBe(before);
   });
