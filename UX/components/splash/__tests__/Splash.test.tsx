@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Splash } from '../Splash';
 import { isSplashOpen, readSplashEnabled, writeSplashEnabled } from '../splashState';
 import { createMockApi } from '../../../api/mock';
-import { EXIT_MS, SPLASH_MS } from '../splashModel';
+import { EXIT_MS, EXIT_QUICK_MS, FADE_MS, MORPH_LOCK_MS, SPLASH_MS } from '../splashModel';
+const SKIP_WAIT = MORPH_LOCK_MS + EXIT_QUICK_MS + FADE_MS + 30; // khoá chữ + chuỗi nét viền nhanh + mờ nền
 
 function motion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: reduced && q.includes('prefers-reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -43,9 +44,13 @@ describe('Splash', () => {
   it('khi bắt đầu tan, mọi chữ đã ở font cuối dù nhịp đảo bị chậm', async () => {
     render(<Splash onDone={() => {}} durationMs={300} />);
     await advance(320);
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
     const final = ['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter'];
+    expect(fams()).toEqual(final); // chốt font cuối TRƯỚC khi ra nét viền
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBeNull();
+    await advance(MORPH_LOCK_MS + 20);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
     expect(fams()).toEqual(final);
+    expect(document.querySelectorAll('.fa-wm-ghost')).toHaveLength(0); // chuỗi nét viền: không còn lớp ghost nào (không chữ đôi)
     await advance(300); // nhịp đảo không được chạy tiếp lúc đang tan
     expect(fams()).toEqual(final);
     expect(chars().every(c => c.getAttribute('data-locked') === 'true')).toBe(true);
@@ -72,26 +77,52 @@ describe('Splash', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('skipping does not wait for the outline sequence: short fade only, also in the middle of it', async () => {
+  it('skipping still ends with the per-letter outline, only a shorter sequence (also in the middle of it)', async () => {
     const onDone = vi.fn(); render(<Splash onDone={onDone} />);
-    await advance(SPLASH_MS + 100);
+    await advance(500);
     fireEvent.pointerDown(document.body);
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('fade');
-    await advance(240);
+    await advance(MORPH_LOCK_MS + 10);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
+    expect(parseFloat(screen.getByTestId('splash').style.getPropertyValue('--exit-ms'))).toBeLessThan(EXIT_MS);
+    await advance(EXIT_QUICK_MS + FADE_MS + 20);
     expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('skip during the shuffle locks every letter to the final font before the outline starts, and stops shuffling', async () => {
+    render(<Splash onDone={() => {}} />);
+    await advance(200);
+    fireEvent.pointerDown(document.body);
+    const final = ['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter'];
+    expect(fams()).toEqual(final);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBeNull();
+    await advance(MORPH_LOCK_MS + 10);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
+    await advance(400);
+    expect(fams()).toEqual(final);
+  });
+
+  it('a font switch keeps the old font as a fading ghost layer (morph), gooey filter only while shuffling', async () => {
+    const { container } = render(<Splash onDone={() => {}} />);
+    expect(container.querySelector('.fa-wm-ghost')).toBeNull();
+    await advance(150);
+    expect(container.querySelector('.fa-wm-ghost')).not.toBeNull();
+    expect(screen.getByTestId('splash').getAttribute('data-morph')).toBe('on');
+    expect(container.querySelector('.fa-wm')!.textContent).toBe('FontAtlas'); // ghost vẽ bằng CSS, không nhân đôi chữ
+    await advance(SPLASH_MS + 200);
+    expect(screen.getByTestId('splash').getAttribute('data-morph')).toBeNull();
   });
 
   it('any key, or a click, skips it', async () => {
     const a = vi.fn(); const { unmount } = render(<Splash onDone={a} />);
     await advance(100);
     fireEvent.keyDown(document.body, { key: 'x' });
-    await advance(300);
+    await advance(SKIP_WAIT);
     expect(a).toHaveBeenCalledTimes(1);
     unmount();
     const b = vi.fn(); render(<Splash onDone={b} />);
     await advance(100);
     fireEvent.pointerDown(document.body);
-    await advance(300);
+    await advance(SKIP_WAIT);
     expect(b).toHaveBeenCalledTimes(1);
   });
 
@@ -165,7 +196,7 @@ describe('Splash', () => {
     document.body.dispatchEvent(enter); // trong 220 ms mờ dần vẫn bị nuốt
     expect(below).not.toHaveBeenCalled();
     expect(esc.defaultPrevented && enter.defaultPrevented).toBe(true);
-    await advance(300);
+    await advance(SKIP_WAIT);
     expect(onDone).toHaveBeenCalledTimes(1);
     document.removeEventListener('keydown', below);
   });
@@ -177,7 +208,7 @@ describe('Splash', () => {
     const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     document.dispatchEvent(esc);
     expect(esc.defaultPrevented).toBe(true);
-    await advance(300);
+    await advance(SKIP_WAIT);
     expect(onDone).toHaveBeenCalledTimes(1);
     document.removeEventListener('keydown', early);
   });
@@ -216,5 +247,17 @@ describe('splash setting', () => {
     await writeSplashEnabled(api, true);
     expect(await readSplashEnabled(api)).toBe(true);
     expect(await readSplashEnabled({ getSetting: async () => { throw new Error('x'); } })).toBe(true);
+  });
+});
+
+describe('splash.css', () => {
+  it('bề rộng nét viền đặt TĨNH trên chữ đang thoát (WKWebView bỏ qua bề rộng trong keyframes); keyframes chỉ đổi màu', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const css = readFileSync(resolve(__dirname, '../splash.css'), 'utf8');
+    const kf = css.slice(css.indexOf('@keyframes sp-letter-out'), css.indexOf('@media (prefers-reduced-motion'));
+    expect(css).toMatch(/\[data-exit="outline"\] \.fa-wm > span \{ -webkit-text-stroke-width: 2px; \}/);
+    expect(kf).not.toMatch(/text-stroke-width|-webkit-text-stroke:/);
+    expect(kf).toMatch(/-webkit-text-stroke-color:/);
   });
 });

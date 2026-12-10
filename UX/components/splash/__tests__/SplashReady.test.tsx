@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Splash } from '../Splash';
-import { EXIT_MS, FADE_MS, GIVE_UP_MS, SLOW_MS, SPLASH_MS } from '../splashModel';
+import { EXIT_MS, EXIT_QUICK_MS, FADE_MS, GIVE_UP_MS, MORPH_LOCK_MS, SLOW_MS, SPLASH_MS } from '../splashModel';
 
 function motion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: reduced && q.includes('prefers-reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -61,7 +61,7 @@ describe('Splash waits for the app', () => {
     render(<Splash onDone={onDone} onLate={onLate} ready={false} />);
     await advance(GIVE_UP_MS - 100);
     expect(onLate).not.toHaveBeenCalled();
-    await advance(200 + FADE_MS);
+    await advance(200 + MORPH_LOCK_MS + EXIT_QUICK_MS + FADE_MS);
     expect(onLate).toHaveBeenCalledTimes(1);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -75,8 +75,9 @@ describe('Splash waits for the app', () => {
     expect(el().getAttribute('data-exit')).toBeNull();
     expect(onDone).not.toHaveBeenCalled();
     rerender(<Splash onDone={onDone} ready />);
-    expect(el().getAttribute('data-exit')).toBe('fade');
-    await advance(FADE_MS + 20);
+    await advance(MORPH_LOCK_MS + 10);
+    expect(el().getAttribute('data-exit')).toBe('outline'); // bỏ qua vẫn là nét viền, chuỗi ngắn
+    await advance(EXIT_QUICK_MS + FADE_MS + 20);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 

@@ -5,14 +5,29 @@
 .fa-splash[data-exit="outline"] { transition-delay: var(--exit-ms); pointer-events: auto; }
 .fa-splash[data-exit="outline"] .fa-wm > span { animation: sp-letter-out var(--exit-letter) ease-in both; animation-delay: calc(var(--i) * var(--exit-stagger)); }
 .fa-splash[data-exit="outline"] .fa-splash-hint { opacity: 0; }
+/* Chuỗi nét viền: lớp ghost của morph phải biến mất hẳn, không để chữ đôi chồng lên nét viền. */
+.fa-splash[data-exit="outline"] .fa-wm-ghost { display: none; }
 .fa-splash-stage { position: relative; width: min(92vw, 920px); height: calc(var(--wm) * 1.7); display: grid; place-items: center; }
 .fa-wm { display: flex; align-items: baseline; justify-content: center; font-size: var(--wm); line-height: 1; white-space: nowrap; letter-spacing: 0; font-kerning: normal; paint-order: stroke fill; }
-.fa-wm > span { display: inline; }
+/* Mỗi ký tự = lưới 1 ô: lớp mới (b) ở trong luồng, lớp cũ (i, ghost) chồng lên cùng baseline, rộng 0 để không đẩy bố cục. */
+.fa-wm > span { display: inline-grid; align-items: baseline; justify-items: start; }
+.fa-wm > span > b { grid-area: 1 / 1; font: inherit; }
+.fa-wm-ghost { grid-area: 1 / 1; width: 0; overflow: visible; white-space: nowrap; font-style: normal; pointer-events: none; }
+.fa-wm-ghost::before { content: attr(data-ch); }
+.fa-wm-new { animation: sp-morph-in var(--morph-ms, 120ms) linear both; }
+.fa-wm-ghost { animation: sp-morph-out var(--morph-ms, 120ms) linear both; }
+@keyframes sp-morph-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sp-morph-out { from { opacity: 1; } to { opacity: 0; } }
+/* Gooey chỉ khi đang đảo; vào chuỗi nét viền / frame cuối thì tắt để nét viền và chữ cuối sắc nét. */
+.fa-splash[data-morph="on"] .fa-wm { filter: url(#sp-goo); }
 .fa-splash-hint { position: absolute; bottom: 28px; margin: 0; font: 500 11px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); opacity: .8; }
 /* Nét vẽ trước, ruột (màu nền) đè lên: chỉ còn nửa ngoài của nét 2px = 1px, và các đường chồng bên trong glyph không lộ. */
+/* WKWebView bỏ qua MỌI bề rộng nét viền đặt trong keyframes (shorthand, longhand hay WAAPI; đo bằng probe trên bản debug), chỉ nhận giá trị tĩnh và màu.
+   Nên bề rộng đặt tĩnh trên chữ đang thoát; keyframes chỉ đổi màu ruột + màu nét (đầu chuỗi nét cùng màu chữ nên không lộ). */
+.fa-splash[data-exit="outline"] .fa-wm > span { -webkit-text-stroke-width: 2px; }
 @keyframes sp-letter-out {
-  0% { color: var(--sp-ink); -webkit-text-stroke: 0 var(--sp-ink); opacity: 1; }
-  35%, 65% { color: var(--sheet); -webkit-text-stroke: 2px var(--sp-line); opacity: 1; }
-  100% { color: var(--sheet); -webkit-text-stroke: 2px var(--sp-line); opacity: 0; }
+  0% { color: var(--sp-ink); -webkit-text-stroke-color: var(--sp-ink); opacity: 1; }
+  35%, 65% { color: var(--sheet); -webkit-text-stroke-color: var(--sp-line); opacity: 1; }
+  100% { color: var(--sheet); -webkit-text-stroke-color: var(--sp-line); opacity: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .fa-splash { transition: opacity .22s ease; } .fa-splash .fa-wm > span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fa-splash { transition: opacity .22s ease; } .fa-splash .fa-wm > span { animation: none; } .fa-wm-ghost { display: none; } .fa-wm-new { animation: none; } .fa-splash[data-morph="on"] .fa-wm { filter: none; } }
