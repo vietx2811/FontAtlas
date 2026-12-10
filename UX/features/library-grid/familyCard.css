@@ -93,3 +93,6 @@
 .fa-miss { color: var(--muted); opacity: .5; }
 /* Chữ mẫu Ả Rập / Do Thái: chữ tự quyết hướng, canh theo hướng đó nhưng vẫn giữa thẻ. */
 .fa-fam-sample { unicode-bidi: plaintext; }
+/* Ở view "Giống với …": nút "So sánh với gốc" nằm cạnh ngôi sao ở góc dưới phải thẻ. */
+.fa-fam .fa-cmpsrc { right: 32px; color: var(--accent-ink); }
+.fa-fam:hover .fa-cmpsrc, .fa-fam:focus-within .fa-cmpsrc { opacity: 1; }
