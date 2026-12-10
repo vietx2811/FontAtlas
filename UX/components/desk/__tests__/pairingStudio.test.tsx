@@ -38,4 +38,18 @@ describe('Pairing Studio', () => {
     act(() => useUiStore.getState().setView('all'));
     expect(useUiStore.getState().desk).toBeNull();
   });
+  it('Esc thoát Studio (như màn Pairing); Esc của bộ gõ hoặc khi đang gõ ô nhập thì không', async () => {
+    const api = createMockApi();
+    for (const c of await api.listCases()) await api.deleteCase(c.id);
+    act(() => useUiStore.getState().openStudio());
+    render(<PairingStudioEmpty api={api} />); await settle();
+    const input = document.createElement('input'); document.body.appendChild(input); input.focus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(useUiStore.getState().studio).toBe(true);
+    input.remove();
+    fireEvent.keyDown(document.body, { key: 'Escape', isComposing: true });
+    expect(useUiStore.getState().studio).toBe(true);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(useUiStore.getState().studio).toBe(false);
+  });
 });

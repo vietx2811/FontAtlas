@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Api } from '../../api';
 import { t } from '../../i18n';
 import { useUiStore } from '../../store/ui';
@@ -12,6 +12,17 @@ import './desk.css';
 export function PairingStudioEmpty({ api }: { api: Api }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Esc thoát Studio như màn Pairing (không cướp Esc của ô nhập, hộp thoại hay bộ gõ).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role=dialog]'))) return;
+      e.preventDefault(); useUiStore.getState().closeDesk();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   const create = async (starter?: ComboSuggestionDto) => {
     setBusy(true); setError(null);
     try {
