@@ -121,8 +121,8 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
     const openingScope = scope;
     try {
       const faces: FaceKeyDto[] = []; const scores: Record<string, number> = {};
-      for (let offset = 0; faces.length < 2000; offset += 200) {
-        const p = await api.similarFaces(detail.row, { useImage: imageReady }, { offset, limit: 200 });
+      for (let offset = 0; faces.length < 2000; offset += 100) { // be tối đa 100 hàng mỗi trang
+        const p = await api.similarFaces(detail.row, { useImage: imageReady }, { offset, limit: 100 });
         for (const it of p.items) { const k: FaceKeyDto = { hashHex: it.row.hashHex, faceIndex: it.row.faceIndex }; if (!(faceKey(k) in scores)) { faces.push(k); scores[faceKey(k)] = it.score; } }
         if (!p.items.length || offset + p.items.length >= p.total) break;
       }

@@ -186,9 +186,9 @@ export function createTauriApi(): Api {
     similar: (face, opts) => call('similar', { face, opts: similarOpts(opts) }),
     // CHỜ 02: lệnh `similar_faces` chưa vào bindings nên gọi thẳng `invoke`; khi có thì đổi sang `call`.
     similarFaces: async (face, opts, q = {}) => {
-      const raw = await invoke<{ total: number; offset: number; items: { row: unknown; score: number }[] }>('similar_faces', { face, opts: similarOpts(opts), q: toFaceQueryDto(q) });
-      const page = parseFacePage({ total: raw.total, offset: raw.offset, items: raw.items.map(i => i.row) });
-      return { total: page.total, offset: page.offset, items: page.items.map((row, i) => ({ row, score: Math.min(1, Math.max(0, raw.items[i].score)) })) };
+      const raw = await call('similar_faces', { face, opts: similarOpts(opts), q: toFaceQueryDto(q) });
+      const page = parseFacePage(raw); // parseFaceRow bỏ `similarity`: lấy lại theo chỉ số từ bản thô
+      return { total: page.total, offset: page.offset, items: page.items.map((row, i) => ({ row, score: Math.min(1, Math.max(0, raw.items[i]?.similarity ?? 0)) })) };
     },
     similarFamilies: (face, opts, q = {}) => call('similar_families', { face, opts: similarOpts(opts), q: toFaceQueryDto(q) }),
     langRecent: () => call('lang_recent'),
