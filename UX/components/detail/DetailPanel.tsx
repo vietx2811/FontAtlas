@@ -64,7 +64,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
   const fmt = detail ? [detail.classification ?? '', `${detail.row.isVariable ? 'Variable ' : ''}${FORMAT[detail.file.outline] ?? ''}`.trim(), tn('det.glyphs', { n: formatNumber(detail.file.numGlyphs) })].filter(Boolean).join(' · ') : '';
 
   return (
-    <aside ref={panel} className="fa-panel" aria-label={t('det.panel')}>
+    <aside ref={panel} className="fa-panel" data-tip-bounds aria-label={t('det.panel')}>
       {error ? (
         <div role="alert" className="fa-panel-error">{t('det.readFail', { msg: error })} <button type="button" onClick={retry}>{t('det.retry')}</button></div>
       ) : (
@@ -93,7 +93,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
       <div className="fa-p-body" role="tabpanel" data-style={label ?? ''} data-tab={tab}>
         {tab === 'spec' && <SpecimenTab sample={sample} css={bodyCss} />}
         {tab === 'vi' && detail && <ViTab detail={detail} css={bodyCss} />}
-        {tab === 'anat' && detail && <AnatomyTab detail={detail} family={family} />}
+        {tab === 'anat' && detail && <AnatomyTab detail={detail} family={family} api={api} />}
         {tab === 'sim' && detail && <SimilarTab api={api} detail={detail} />}
         {tab === 'pair' && detail && <PairTab api={api} detail={detail} css={bodyCss} />}
       </div>

@@ -82,7 +82,11 @@ export function Tooltip({ label, shortcut, children, disabled, onlyIfTruncated, 
     const w = el.offsetWidth; const h = el.offsetHeight;
     const above = r.top - h - GAP >= EDGE;
     const top = above ? r.top - h - GAP : r.bottom + GAP;
-    const left = Math.min(Math.max(EDGE, r.left + r.width / 2 - w / 2), Math.max(EDGE, window.innerWidth - w - EDGE));
+    // Tổ tiên có data-tip-bounds (vd panel chi tiết) thì tooltip không tràn ra ngoài khung đó.
+    const b = t.closest('[data-tip-bounds]')?.getBoundingClientRect();
+    const lo = Math.max(EDGE, b ? b.left + EDGE : 0);
+    const hi = Math.min(window.innerWidth - w - EDGE, b ? b.right - w - EDGE : Infinity);
+    const left = Math.min(Math.max(lo, r.left + r.width / 2 - w / 2), Math.max(lo, hi));
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(top)}px`;
     el.dataset.placement = above ? 'top' : 'bottom';

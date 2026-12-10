@@ -575,6 +575,23 @@ export function createMockApi(o: MockOptions = {}): Api {
       return { total: groups.size, offset, items: [...groups.values()].slice(offset, offset + (q.limit ?? 12)) };
     },
 
+    async faceAnatomy(k) {
+      // Mock: mã suy ra từ hash (ổn định theo face); face lẻ faceId mô phỏng "chưa đo lại", vài đặc trưng không đọc được / N/A.
+      const row = findRow(k);
+      const hash = (str: string) => [...str].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+      const pending = row.faceId % 7 === 5;
+      const traits = ANATOMY_ORDER.map(traitId => {
+        const h = hash(`${traitId}:${row.family}:${row.faceId}`) % 13;
+        const codes = anatomyCodes(traitId);
+        const beta = traitId.startsWith('apex_') ? !(traitId === 'apex_m' && h % 3 === 1) : traitId === 'q_tail' || traitId === 'a_storey';
+        if (pending) return { traitId, code: null, state: 'pending' as const, beta };
+        if (h === 12) return { traitId, code: null, state: 'unreadable' as const, beta };
+        if (h === 11) return { traitId, code: null, state: 'not_applicable' as const, beta };
+        return { traitId, code: codes[h % codes.length]!, state: 'measured' as const, beta };
+      });
+      return { measuring: pending, traits };
+    },
+
     async getFace(k, _lang): Promise<FaceDetailDto> {
       const row = findRow(k);
       return ok({
