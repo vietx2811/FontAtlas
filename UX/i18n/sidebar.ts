@@ -27,7 +27,7 @@ export const SIDEBAR_I18N = {
   'tip.help': 'Trợ giúp ghép font', 'tip.replay': 'Xem lại hướng dẫn ghép font',
   'studio.create': 'Tạo Pairing',
   'guide.title': 'Ghép cặp font trong 3 bước', 'guide.step1': 'Chọn font cho', 'guide.step2': 'gợi ý font cho', 'guide.step3': 'để giữ cặp đã chọn',
-  'guide.smart.tip': 'Smart Suggest: gợi ý cả bộ font theo vai, kèm lý do ghép', 'guide.combo.tip': 'Combo: một phương án ghép trong Pairing',
+  'guide.smart.tip': 'Auto Suggest (gợi ý tự động): gợi ý cả bộ font theo vai, kèm lý do ghép', 'guide.combo.tip': 'Combo: một phương án ghép trong Pairing',
   'guide.pick': 'Chọn font', 'guide.drag': 'hoặc kéo font từ khay bên dưới thả vào ô vai', 'guide.starters': 'Cặp khởi đầu từ thư viện của bạn',
   'guide.use': 'Dùng cặp này', 'guide.sample': 'Chữ nền đọc thử: ấ ề ữ 0123', 'guide.more': 'Thêm font để có thêm gợi ý', 'guide.none': 'Thư viện chưa đủ font để dựng cặp mẫu. Thêm vài font rồi quay lại.',
   'fl.all': 'Tổng quan Font Set',

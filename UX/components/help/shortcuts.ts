@@ -14,6 +14,9 @@ export const SHORTCUTS: readonly ShortcutItem[] = [
   { id: 'pair', keys: ['⇧', 'P'], title: 'tips.pair', desc: 'tips.pair.d', where: 'main/SelectionPill.tsx' },
   { id: 'compare', keys: ['⇧', 'C'], title: 'tips.compare', desc: 'tips.compare.d', where: 'main/SelectionPill.tsx' },
   { id: 'desk', keys: ['[', ']'], title: 'tips.desk', desc: 'tips.desk.d', where: 'desk/PairingDesk.tsx' },
+  { id: 'deskSuggest', keys: ['⇧', '⌘', 'S'], title: 'tips.deskSuggest', desc: 'tips.deskSuggest.d', where: 'desk/PairingDesk.tsx' },
+  { id: 'deskActivate', keys: ['⌥', '⌘', 'A'], title: 'tips.deskActivate', desc: 'tips.deskActivate.d', where: 'desk/PairingDesk.tsx' },
+  { id: 'deskPanel', keys: ['⇧', '⌘', 'B'], title: 'tips.deskPanel', desc: 'tips.deskPanel.d', where: 'desk/PairingDesk.tsx' },
   { id: 'auto', keys: [], title: 'tips.auto', desc: 'tips.auto.d', where: 'settings/AutoActivation.tsx', openSettings: 'auto' },
   { id: 'settings', keys: ['⌘', ','], title: 'tips.settings', desc: 'tips.settings.d', where: 'settings/SettingsShortcut.tsx' },
 ];

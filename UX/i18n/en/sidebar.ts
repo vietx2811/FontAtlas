@@ -28,7 +28,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'tip.help': 'Pairing help', 'tip.replay': 'Replay the pairing guide',
   'studio.create': 'Create Pairing',
   'guide.title': 'Pair fonts in 3 steps', 'guide.step1': 'Pick a font for', 'guide.step2': 'suggests a font for', 'guide.step3': 'to keep the pair you chose',
-  'guide.smart.tip': 'Smart Suggest: suggests a font for every role, with the pairing reasons', 'guide.combo.tip': 'Combo: one pairing option inside a Pairing',
+  'guide.smart.tip': 'Auto Suggest: suggests a font for every role, with the pairing reasons', 'guide.combo.tip': 'Combo: one pairing option inside a Pairing',
   'guide.pick': 'Choose a font', 'guide.drag': 'or drag a font from the tray below onto a role', 'guide.starters': 'Starter pairs from your library',
   'guide.use': 'Use this pair', 'guide.sample': 'Running text sample: Ag 0123', 'guide.more': 'Add fonts to get more pairs', 'guide.none': 'Not enough fonts in your library for starter pairs yet. Add a few and come back.',
   'fl.all': 'Font Set overview',

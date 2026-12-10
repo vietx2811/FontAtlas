@@ -18,7 +18,7 @@ async function mount() {
   return { api, res, slots };
 }
 
-describe('Smart Suggest = nháp combo trong Edit', () => {
+describe('Auto Suggest = nháp combo trong Edit', () => {
   beforeEach(() => { usePairingTips.setState({ loaded: true, done: true }); useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 

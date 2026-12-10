@@ -41,6 +41,7 @@ import { FontCompare } from './FontCompare';
 import { SpecDock } from './SpecDock';
 import { applyTemplate, type TemplateId } from './roleTemplates';
 import { RolePreview } from './RolePreview';
+import { useTrayHidden } from './trayPref';
 import './desk.css';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
@@ -90,6 +91,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const root = useRef<HTMLDivElement>(null);
   const activation = useActivationFlow(api);
   const [dockOpen, setDockOpen] = useState(false);
+  const [trayHidden, setTrayHidden] = useTrayHidden();
   const [confirmAll, setConfirmAll] = useState(false);
   const [activating, setActivating] = useState(false);
   /** Sau «Tắt cả Case»: số font vẫn bật vì lý do khác (0 = không báo). */
@@ -315,7 +317,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   useEffect(() => { root.current?.focus(); }, []);
   // Nút vừa bị vô hiệu (‹ ở Combo 1, Xoá…) làm focus rơi về body: đưa về Desk để phím tắt còn sống.
   useEffect(() => {
-    if (confirmDel) return; // hộp xác nhận đang giữ focus: không cướp
+    if (confirmDel || confirmCase) return; // hộp xác nhận đang giữ focus: không cướp
     const a = document.activeElement as HTMLElement | null;
     if (!a || a === document.body || !root.current?.contains(a) || (a as HTMLButtonElement).disabled) root.current?.focus();
   }, [desk.comboId, mode, confirmDel]);
@@ -348,12 +350,18 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   };
   const toTrayCompare = () => { if (trayFaces.length >= COMPARE_MIN) openCompare(trayFaces); };
   const toCompare = () => { if (!compareReason) openCompare(cmpFaces); };
+  const toggleSuggest = () => { setMode('pairing'); if (draftCtl.draft) draftCtl.close(); else void draftCtl.generate(); };
+  const activateAllNow = () => { if (!data || activating || data.faces.length === 0) return; if (data.faces.length > CONFIRM_ACTIVATE_FROM) setConfirmAll(true); else void runActivateAll(); };
   const onKey = (e: React.KeyboardEvent) => {
     const picking = mode === 'pairing' && !draftCtl.draft; // khi chọn Combo, phím của danh sách ứng viên (1–5, V, P, ↑↓…) không chạy ngầm
     if (confirmDel) return; // hộp xác nhận mở: không phím tắt nào của Desk chạy
     const tgt = e.target as HTMLElement;
     // Sự kiện nổi bọt từ portal (menu, hộp đổi tên) hoặc từ ô nhập không thuộc phím tắt của Desk.
     if (!root.current?.contains(tgt) || tgt.closest('input, textarea, select, [contenteditable]')) return;
+    const mod = (e.metaKey || e.ctrlKey) && !(e.metaKey && e.ctrlKey); const k = e.key.toLowerCase();
+    if (mod && e.shiftKey && !e.altKey && k === 's' && combo) { e.preventDefault(); toggleSuggest(); return; }
+    if (mod && e.altKey && !e.shiftKey && (k === 'a' || e.code === 'KeyA') && combo) { e.preventDefault(); activateAllNow(); return; }
+    if (mod && e.shiftKey && !e.altKey && k === 'b') { e.preventDefault(); setTrayHidden(h => !h); return; }
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && picking && onList) { e.preventDefault(); setTicked(selectAllOf(cands, candKey)); tickAnchor.current = 0; }
     else if (e.key === 'Escape' && picking && ticked.size > 0 && !draftCtl.draft) { e.preventDefault(); setTicked(new Map()); tickAnchor.current = null; }
@@ -385,43 +393,75 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const pinnedRoles = (combo && pins[combo.id]) || [];
   const togglePinRole = (r: ComboRoleDto) => { if (combo) setPins(p => { const cur = p[combo.id] ?? []; return { ...p, [combo.id]: cur.includes(r) ? cur.filter(x => x !== r) : [...cur, r] }; }); };
   const [helpAnchor, setHelpAnchor] = useState<MenuAnchor | null>(null);
+  // Vòng sáng Auto Suggest dừng khi cửa sổ mất focus hoặc bị ẩn (tiết kiệm CPU).
+  useEffect(() => {
+    const set = (paused: boolean) => root.current?.toggleAttribute('data-paused', paused);
+    const onVis = () => set(document.hidden);
+    const onBlur = () => set(true); const onFocus = () => set(document.hidden);
+    set(document.hidden || !document.hasFocus());
+    window.addEventListener('focus', onFocus); window.addEventListener('blur', onBlur); document.addEventListener('visibilitychange', onVis);
+    return () => { window.removeEventListener('focus', onFocus); window.removeEventListener('blur', onBlur); document.removeEventListener('visibilitychange', onVis); };
+  }, []);
   const comboBar = data && combo ? (
         <div className="fa-desk-combobar" data-testid="desk-combobar">
           <ComboStepper data={data} combo={combo} ops={comboOps} />
-          <button type="button" className="fa-desk-combo-suggest" data-testid="desk-combo-suggest" aria-pressed={!!draftCtl.draft} data-busy={draftCtl.draft?.loading || undefined} onClick={() => { setMode('pairing'); if (draftCtl.draft) draftCtl.close(); else void draftCtl.generate(); }}><Icon name="spark" size={14} />{t('cs.smart')}</button>
-          <span className="fa-desk-actions" onClick={e => e.stopPropagation()}>
-        <Tooltip label={t('desk.newPairing')}><button type="button" data-testid="desk-new-pairing" aria-label={t('desk.newPairing')} onClick={() => void newPairing(api)}><Icon name="plus" size={16} /></button></Tooltip>
-        <Tooltip label={t('tip.help')}><button type="button" className="fa-desk-help" data-testid="desk-help" aria-label={t('tip.help')} aria-haspopup="menu" aria-expanded={!!helpAnchor} onClick={e => { const rect = e.currentTarget.getBoundingClientRect(); setHelpAnchor(a => (a ? null : { rect })); }}><Icon name="help" size={16} /></button></Tooltip>
-        {data && <Tooltip label={t('case.openWith.tip')}><button type="button" className="fa-desk-openwith" data-testid="desk-open-with" aria-label={t('case.openWith')} onClick={() => useAppPickerStore.getState().open(desk.caseId, data.name)}><Icon name="appwin" size={16} /></button></Tooltip>}
-        {data && (
-          <Tooltip label={t('desk.activateAll.tip')}>
-            <button type="button" className="fa-desk-activate" data-testid="desk-activate-all" aria-label={t('desk.activateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
-              onClick={() => { if (activating || data.faces.length === 0) return; if (data.faces.length > CONFIRM_ACTIVATE_FROM) setConfirmAll(true); else void runActivateAll(); }}><Icon name="power" size={16} /></button>
-          </Tooltip>
-        )}
-        {data && (
-          <Tooltip label={t('desk.deactivateAll.tip')}>
-            <button type="button" className="fa-desk-activate" data-testid="desk-deactivate-all" aria-label={t('desk.deactivateAll')} aria-disabled={activating || data.faces.length === 0 || undefined}
-              onClick={() => { if (activating || data.faces.length === 0) return; setKeptOther(0); void runDeactivateAll(); }}><Icon name="minus" size={16} /></button>
-          </Tooltip>
-        )}
-        {keptOther > 0 && <NoteMark kind="info" testId="desk-kept-other" text={tn('desk.deactivateAll.kept', { n: keptOther })} />}
-          </span>
         </div>) : null;
+  const [moreAnchor, setMoreAnchor] = useState<MenuAnchor | null>(null);
+  const [renameSig, setRenameSig] = useState(0);
+  const [confirmCase, setConfirmCase] = useState(false);
+  const removeThisCase = async () => {
+    setConfirmCase(false);
+    if (!data) return;
+    const { id, name } = data;
+    try {
+      await api.deleteCase(id); useUiStore.getState().bumpLibrary(false); leave();
+      const key = `del-case-${id}`;
+      useNoticeStore.getState().dismissKey(key);
+      useNoticeStore.getState().push({ kind: 'info', key, ttlMs: 10000, text: t('smenu.delPairing.done', { name }), action: { label: t('smenu.undo'), run: () => { void api.restoreCase(id).then(() => useUiStore.getState().bumpLibrary(false)).catch(fail); } } });
+    } catch (e) { fail(e); }
+  };
+  const rb = (id: string, label: string, icon: React.ComponentProps<typeof Icon>['name'], onClick: (e: React.MouseEvent<HTMLButtonElement>) => void, extra: Record<string, unknown> = {}, shortcut?: string) => (
+    <Tooltip label={label} side="left" shortcut={shortcut}><button type="button" data-testid={id} aria-label={label} onClick={onClick} {...extra}><Icon name={icon} size={16} /></button></Tooltip>
+  );
+  const rail = data && combo ? (
+    <nav className="fa-desk-rail" data-testid="desk-rail" aria-label={t('desk.rail')}>
+      <Tooltip label={t('cs.smart.tip')} side="left" shortcut="⇧⌘S">
+        <button type="button" className="fa-desk-combo-suggest" data-testid="desk-combo-suggest" aria-label={t('cs.smart')} aria-pressed={!!draftCtl.draft} data-busy={draftCtl.draft?.loading || undefined}
+          onClick={toggleSuggest}><span className="fa-ai-ring" aria-hidden="true" /><Icon name="spark" size={16} /></button>
+      </Tooltip>
+      <hr />
+      {rb('desk-new-combo', t('combo.new'), 'plus', () => comboOps.create())}
+      {rb('desk-dup-combo', t('combo.duplicate'), 'copy', () => comboOps.duplicate())}
+      <hr />
+      <span className="fa-desk-rail-grp" onClick={e => e.stopPropagation()}>
+        {rb('desk-activate-all', t('desk.activateAll'), 'power', activateAllNow, { className: 'fa-desk-activate', 'aria-disabled': activating || data.faces.length === 0 || undefined }, '⌥⌘A')}
+        {rb('desk-deactivate-all', t('desk.deactivateAll'), 'minus', () => { if (activating || data.faces.length === 0) return; setKeptOther(0); void runDeactivateAll(); }, { className: 'fa-desk-activate', 'aria-disabled': activating || data.faces.length === 0 || undefined })}
+        {keptOther > 0 && <NoteMark kind="info" testId="desk-kept-other" text={tn('desk.deactivateAll.kept', { n: keptOther })} />}
+      </span>
+      <hr />
+      {rb('desk-panel-toggle', t(trayHidden ? 'desk.panel.show' : 'desk.panel.hide'), 'panel', () => setTrayHidden(h => !h), { 'aria-pressed': trayHidden }, '⇧⌘B')}
+      <hr />
+      {rb('desk-open-with', t('case.openWith'), 'appwin', () => useAppPickerStore.getState().open(desk.caseId, data.name), { className: 'fa-desk-openwith' })}
+      <span className="fa-desk-rail-grow" />
+      {rb('desk-help', t('tip.help'), 'help', e => { const rect = e.currentTarget.getBoundingClientRect(); setHelpAnchor(a => (a ? null : { rect })); }, { className: 'fa-desk-help', 'aria-haspopup': 'menu', 'aria-expanded': !!helpAnchor })}
+      {rb('desk-more', t('desk.more'), 'more', e => { const rect = e.currentTarget.getBoundingClientRect(); setMoreAnchor(a => (a ? null : { rect })); }, { 'aria-haspopup': 'menu', 'aria-expanded': !!moreAnchor })}
+    </nav>) : null;
   return (
     <div ref={root} className="fa-desk" data-testid="pairing-desk" tabIndex={-1} onKeyDown={onKey}>
       {combo && <PairingTips api={api} hasFont={combo.slots.some(sl => !sl.missing)} draftOpen={!!draftCtl.draft} />}
       {helpAnchor && <Menu anchor={helpAnchor} label={t('tip.help')} onClose={() => setHelpAnchor(null)} entries={[{ id: 'replay', label: t('tip.replay'), onSelect: () => { setHelpAnchor(null); usePairingTips.getState().replay(api); } }]} />}
       <header className="fa-desk-head">
         <Tooltip label={t('desk.backTip')} shortcut="Esc"><button type="button" className="fa-desk-ibtn" data-testid="desk-back" aria-label={t('desk.back')} onClick={leave}><Icon name="back" size={16} /></button></Tooltip>
+        {data && <PairingTitle key={data.id} api={api} id={data.id} name={data.name} renameSignal={renameSig} onRenamed={name => setData(d => (d ? { ...d, name } : d))} />}
         <span className="fa-desk-mode" role="group" aria-label={t('desk.mode.tip')}>
-          <Tooltip label={t('desk.mode.edit.tip')}><button type="button" data-testid="mode-pairing" aria-label={t('desk.mode.edit')} aria-pressed={mode === 'pairing'} onClick={() => setMode('pairing')}><Icon name="edit" size={15} /></button></Tooltip>
-          <Tooltip label={t('desk.mode.compare.tip')}><button type="button" data-testid="mode-combos" aria-label={t('desk.mode.combos')} aria-pressed={mode === 'combos'} onClick={() => setMode('combos')}><Icon name="compare" size={15} /></button></Tooltip>
+          <Tooltip label={t('desk.mode.edit.tip')}><button type="button" data-testid="mode-pairing" aria-label={t('desk.mode.edit')} aria-pressed={mode === 'pairing'} onClick={() => setMode('pairing')}><Icon name="edit" size={15} /><span>{t('desk.case')}</span></button></Tooltip>
+          <Tooltip label={t('desk.mode.compare.tip')}><button type="button" data-testid="mode-combos" aria-label={t('desk.mode.combos')} aria-pressed={mode === 'combos'} onClick={() => setMode('combos')}><Icon name="compare" size={15} /><span>{t('desk.mode.cmpShort')}</span></button></Tooltip>
         </span>
-        {data && <PairingTitle key={data.id} api={api} id={data.id} name={data.name} onRenamed={name => setData(d => (d ? { ...d, name } : d))} />}
         {comboBar}
       </header>
       {error && <p role="alert" className="fa-desk-err">{t('desk.loadFail', { msg: error })}</p>}
+      <div className="fa-desk-main">
+      <div className="fa-desk-content">
       {mode === 'fonts' && data && combo ? (
         <FontCompare key={`${combo.id}:${role}`} api={api} role={role}
           base={current && !current.missing ? { face: current.key, row: current.row } : null}
@@ -431,7 +471,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       ) : mode === 'combos' && data && combo ? (
         <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} edits={edits} onMove={ids => { void api.reorderCombos(desk.caseId, ids).then(async () => { await refreshCase(); }).catch(fail); }} onSaveList={c => void saveAsList(c)} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
-      <div className="fa-desk-body">
+      <div className="fa-desk-body" data-tray={trayHidden ? 'off' : undefined}>
         <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')} data-tab={trayTab}>
           <VerticalTabs tab={trayTab} onTab={onTray} counts={{ added: pinnedKeys.size, smart: trayTab === 'smart' && !loading ? cands.length : undefined }} />
           <div className="fa-tray-main" role="tabpanel" aria-labelledby={`tray-tab-${trayTab}`}>
@@ -494,6 +534,24 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <SpecDock api={api} inUse={current && !current.missing ? current.row : null} open={dockOpen} onOpen={setDockOpen} />
         </section>
       </div>
+      )}
+      </div>
+      {rail}
+      </div>
+      {moreAnchor && <Menu anchor={moreAnchor} label={t('desk.more')} onClose={() => setMoreAnchor(null)} entries={[
+        { id: 'rename', label: t('side.renamePairing'), icon: <Icon name="edit" size={15} />, onSelect: () => { setMoreAnchor(null); setRenameSig(n => n + 1); } },
+        { id: 'new', label: t('desk.newPairing'), icon: <Icon name="plus" size={15} />, onSelect: () => { setMoreAnchor(null); void newPairing(api); } },
+        { type: 'sep', id: 'sep-del' },
+        { id: 'del', label: t('smenu.delPairing.ok'), danger: true, onSelect: () => { setMoreAnchor(null); setConfirmCase(true); } },
+      ]} />}
+      {confirmCase && data && (
+        <Modal title={t('smenu.delPairing.title', { name: data.name })} onClose={() => setConfirmCase(false)}>
+          <p>{t('smenu.delPairing.body')}</p>
+          <div className="fa-modal-actions">
+            <button type="button" data-testid="case-delete-cancel" onClick={() => setConfirmCase(false)}>{t('combo.cancel')}</button>
+            <button type="button" className="primary" data-testid="case-delete-confirm" onClick={() => void removeThisCase()}>{t('smenu.delPairing.ok')}</button>
+          </div>
+        </Modal>
       )}
       {confirmAll && data && (
         <Modal title={t('act.all.title', { n: data.faces.length })} onClose={() => setConfirmAll(false)}>

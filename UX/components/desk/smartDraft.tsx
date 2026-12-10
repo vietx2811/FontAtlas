@@ -31,7 +31,7 @@ export function draftRoles(combo: ComboDto): RoleRefDto[] {
 
 export type Draft = { list: ComboSuggestionDto[]; i: number; loading: boolean; error: string | null };
 
-/** Smart Suggest = nháp combo ngay trong Edit (SPEC §8–9): xem trên trang, ‹ › giữa các gợi ý, Lưu hoặc Bỏ. */
+/** Auto Suggest = nháp combo ngay trong Edit (SPEC §8–9): xem trên trang, ‹ › giữa các gợi ý, Lưu hoặc Bỏ. */
 export function useSmartDraft({ api, data, combo, pinned, refresh, go }: { api: Api; data: CaseDto | null; combo: ComboDto | undefined; pinned: readonly string[]; refresh(): Promise<CaseDto>; go(id: number): void }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const seed = useRef(0);
