@@ -126,7 +126,7 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
       }
       if (!live.current || scopeRef.current !== openingScope) return;
       if (!faces.length) { setAllError(t('sim.none')); return; }
-      state.openSimilar({ face: { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }, name: detail.row.family, faces, scores }, gridScrollTop());
+      state.openSimilar({ face: { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }, name: detail.row.family, style: detail.row.subfamily, faces, scores }, gridScrollTop());
     } catch (e) { if (live.current) setAllError(t('sim.allFail', { msg: e instanceof Error ? e.message : String(e) })); }
     finally { if (live.current) setAllBusy(false); }
   };
