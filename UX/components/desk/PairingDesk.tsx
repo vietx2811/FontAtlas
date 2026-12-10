@@ -341,8 +341,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     const taken = !!one && (same(current?.key, one.face) || !!one.row.missing);
     const allPinned = r.targets.every(c => pinnedKeys.has(keyStr(c.face)));
     const extra: MenuEntry[] = [
-      ...(one ? [{ id: 'place', label: t('ctx.placeInRole', { role: roleName(role) }), disabled: taken, reason: t('ctx.placeBlocked'), onSelect: () => void placeFace(one.face, one.row) }] : []),
-      { id: 'pin', label: t(allPinned ? 'pick.unpin' : 'pick.pin'), onSelect: () => { for (const c of r.targets) if (pinnedKeys.has(keyStr(c.face)) === allPinned) void togglePin(c); } },
+      ...(one ? [{ id: 'place', icon: <Icon name="plus" size={15} />, label: t('ctx.placeInRole', { role: roleName(role) }), disabled: taken, reason: t('ctx.placeBlocked'), onSelect: () => void placeFace(one.face, one.row) }] : []),
+      { id: 'pin', icon: <Icon name="pin" size={15} />, label: t(allPinned ? 'pick.unpin' : 'pick.pin'), onSelect: () => { for (const c of r.targets) if (pinnedKeys.has(keyStr(c.face)) === allPinned) void togglePin(c); } },
     ];
     faceActions.openMenu(r.targets.map(c => c.row as unknown as FaceRow), at, { keyboard, returnFocus: el, extra });
   };
