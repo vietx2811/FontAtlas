@@ -4,7 +4,14 @@ import { useSyncExternalStore } from 'react';
 let open = false;
 const subs = new Set<() => void>();
 export const isSplashOpen = (): boolean => open;
-export function setSplashOpen(v: boolean): void { if (open !== v) { open = v; subs.forEach(f => f()); } }
+const later: Array<() => void> = [];
+export function setSplashOpen(v: boolean): void {
+  if (open === v) return;
+  open = v; subs.forEach(f => f());
+  if (!v) later.splice(0).forEach(f => f());
+}
+/** Chạy `fn` khi splash không còn hiện (ngay nếu đã đóng). Thông báo không đè lên splash/onboarding. */
+export function afterSplash(fn: () => void): void { if (open) later.push(fn); else fn(); }
 export const useSplashOpen = (): boolean => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => open, () => false);
 
 /** Công tắc Settings → Chung "Hiện splash khi mở app" (mặc định bật). Lưu ở khoá chung `ui.splash` ("off" = tắt), không cần đổi backend. */
