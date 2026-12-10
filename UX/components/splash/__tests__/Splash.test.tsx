@@ -249,3 +249,16 @@ describe('splash setting', () => {
     expect(await readSplashEnabled({ getSetting: async () => { throw new Error('x'); } })).toBe(true);
   });
 });
+
+describe('splash.css', () => {
+  it('keyframes ra nét viền dùng longhand text-stroke-width/color (WebKit không nội suy shorthand: bề rộng kẹt 0px)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const css = readFileSync(resolve(__dirname, '../splash.css'), 'utf8');
+    const kf = css.slice(css.indexOf('@keyframes sp-letter-out'), css.indexOf('@media (prefers-reduced-motion'));
+    expect(kf).toMatch(/-webkit-text-stroke-width:\s*0px/);
+    expect(kf).toMatch(/-webkit-text-stroke-width:\s*2px/);
+    expect(kf).toMatch(/-webkit-text-stroke-color:/);
+    expect(kf).not.toMatch(/-webkit-text-stroke:/);
+  });
+});

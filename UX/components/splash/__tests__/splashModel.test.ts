@@ -114,6 +114,6 @@ describe('khung nét viền', () => {
     expect(css).toMatch(/\.fa-wm \{[^}]*paint-order: stroke fill/);
     const kf = css.slice(css.indexOf('@keyframes sp-letter-out'), css.indexOf('@media (prefers-reduced-motion'));
     expect(kf).not.toContain('transparent');
-    expect(kf).toMatch(/color: var\(--sheet\); -webkit-text-stroke: 2px var\(--sp-line\)/);
+    expect(kf).toMatch(/color: var\(--sheet\); -webkit-text-stroke-width: 2px; -webkit-text-stroke-color: var\(--sp-line\)/);
   });
 });
