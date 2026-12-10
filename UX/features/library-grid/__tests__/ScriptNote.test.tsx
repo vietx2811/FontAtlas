@@ -1,0 +1,40 @@
+import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SAMPLE_SETS } from '../../../i18n/sampleSets';
+import { ScriptNote } from '../ScriptNote';
+
+// Font "Cover" chỉ có a-z; mọi ký tự khác rơi về dự phòng.
+function stubCanvas(): void {
+  let font = '';
+  const ctx = { set font(v: string) { font = v; }, measureText: (ch: string) => ({ width: font.includes('"Cover"') && /[a-z]/.test(ch) ? 7 : font.includes('monospace') ? 10 : 12 }) };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+}
+const ru = SAMPLE_SETS.find(s => s.id === 'ru')!;
+const ar = SAMPLE_SETS.find(s => s.id === 'ar')!;
+
+describe('ScriptNote', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('shows a grey "!" with the language name when the font lacks the sample script', () => {
+    stubCanvas();
+    render(<ScriptNote text={ru.line} family="Cover" />);
+    const n = screen.getByTestId('sample-missing-note');
+    expect(n.textContent).toBe('!');
+    expect(n.getAttribute('aria-label')).toBe('Font này thiếu ký tự của chữ mẫu Kirin (Nga)');
+  });
+  it('names Arabic with its direction', () => {
+    stubCanvas();
+    render(<ScriptNote text={ar.para} family="Cover" />);
+    expect(screen.getByTestId('sample-missing-note').getAttribute('aria-label')).toContain('Ả Rập');
+  });
+  it('shows nothing for a font that covers it, for English/Vietnamese samples, user-typed text or no font', () => {
+    stubCanvas();
+    render(<>
+      <ScriptNote text="abc xyz" family="Cover" />
+      <ScriptNote text={SAMPLE_SETS[0].line} family="Cover" />
+      <ScriptNote text={SAMPLE_SETS[1].line} family="Cover" />
+      <ScriptNote text="Привет" family="Cover" />
+      <ScriptNote text={ru.line} family={null} />
+    </>);
+    expect(screen.queryByTestId('sample-missing-note')).toBeNull();
+  });
+});

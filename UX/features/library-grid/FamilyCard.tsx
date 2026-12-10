@@ -13,6 +13,8 @@ import './libraryGrid.css';
 import './familyCard.css';
 import { CardTagChips, cardTags, FAMILY_TAGS_SHOWN, licenseLabel, type CardTag } from './cardParts';
 import { GreyMissing } from './missingGlyphs';
+import { ScriptNote } from './ScriptNote';
+import { sampleSetOf } from '../../i18n/sampleSets';
 import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
 
 export { cardTags, FAMILY_TAGS_SHOWN, type CardTag };
@@ -149,6 +151,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           <Tooltip label={card.family} onlyIfTruncated><b>{card.family}</b></Tooltip>
           <span className="fa-fam-notes">
             {fields.includes('langMissing') && card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
+            {!error && <ScriptNote text={sample ?? ''} family={font?.family} weight={font?.weight ?? 400} italic={font?.italic} />}
             {mark}
             {mark === undefined && source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
           </span>
@@ -182,7 +185,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         style={{ ...(fontSize ? { fontSize } : {}), ...(font ? fontStyleOf(font) : {}) }}>
         {error
           ? <span className="fa-fam-err" data-testid="family-error">{t(error === 'offline' ? 'fam.offline' : 'fam.noPreview')}</span>
-          : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
+          : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" dir="auto" lang={sampleSetOf(sample ?? '')?.lang} data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
         {!error && ghost?.key === keyId && <span className="fa-fam-ghost" data-testid="family-ghost" aria-hidden="true" data-text={sample || t('fam.sample')} style={fontStyleOf(ghost.font)} />}
       </div>
       {stops.length > 1 && (

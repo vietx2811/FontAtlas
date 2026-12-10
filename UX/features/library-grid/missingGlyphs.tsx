@@ -18,6 +18,14 @@ export function hasGlyph(family: string, ch: string, weight = 400, italic = fals
   cache.set(key, ok); return ok;
 }
 
+/** Số ký tự (khác nhau) của văn bản mà font không có glyph. */
+export function countMissing(text: string, family: string | null, weight = 400, italic = false): number {
+  if (!family) return 0;
+  let n = 0;
+  for (const ch of new Set(text)) if (!hasGlyph(family, ch, weight, italic)) n++;
+  return n;
+}
+
 /** Văn bản mẫu: ký tự font không có hiện xám nhạt (class `fa-miss`), không đổi bố cục. */
 export function GreyMissing({ text, family, weight, italic }: { text: string; family: string | null; weight?: number; italic?: boolean }): React.JSX.Element {
   if (!family) return <>{text}</>;

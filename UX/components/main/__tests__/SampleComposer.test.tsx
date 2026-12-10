@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SAMPLE_PRESETS } from '../../../i18n/sample';
 import { useUiStore } from '../../../store/ui';
-import { SAMPLE_KEY, SampleComposer } from '../SampleComposer';
+import { SAMPLE_SETS } from '../../../i18n/sampleSets';
+import { SAMPLE_KEY, SAMPLE_SET_KEY, SampleComposer } from '../SampleComposer';
 
 const initial = useUiStore.getState();
 const openPop = () => fireEvent.click(screen.getByTestId('sample-open'));
@@ -62,5 +63,47 @@ describe('SampleComposer', () => {
     openPop();
     act(() => { fireEvent.pointerDown(screen.getByText('outside')); });
     expect(screen.queryByTestId('sample-pop')).toBeNull();
+  });
+
+  it('the language dropdown lists all 12 sample sets and switches the sample to that set', () => {
+    render(<SampleComposer />);
+    const sel = screen.getByTestId('sample-lang') as HTMLSelectElement;
+    expect(sel.getAttribute('aria-label')).toBe('Ngôn ngữ chữ mẫu');
+    expect(sel.options.length).toBe(12);
+    for (const set of SAMPLE_SETS) {
+      fireEvent.change(sel, { target: { value: set.id } });
+      expect(useUiStore.getState().sample).toBe(set.line);
+      expect(sel.value).toBe(set.id);
+    }
+  });
+
+  it('Arabic shows right-to-left; the specimen line and paragraph buttons fill the field', () => {
+    render(<SampleComposer />);
+    fireEvent.change(screen.getByTestId('sample-lang'), { target: { value: 'ar' } });
+    openPop();
+    const ar = SAMPLE_SETS.find(s => s.id === 'ar')!;
+    expect(textbox().getAttribute('dir')).toBe('auto');
+    expect(screen.getByTestId('sample-set-line').querySelector('small')!.getAttribute('dir')).toBe('rtl');
+    fireEvent.click(screen.getByTestId('sample-set-para'));
+    expect(useUiStore.getState().sample).toBe(ar.para);
+    expect(screen.getByTestId('sample-set-para').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('remembers the last language choice and shows it next time', () => {
+    const { unmount } = render(<SampleComposer />);
+    fireEvent.change(screen.getByTestId('sample-lang'), { target: { value: 'ko' } });
+    expect(localStorage.getItem(SAMPLE_SET_KEY)).toBe('ko');
+    unmount();
+    useUiStore.setState({ sample: 'chữ tự gõ' });
+    render(<SampleComposer />);
+    expect((screen.getByTestId('sample-lang') as HTMLSelectElement).value).toBe('ko');
+  });
+
+  it('the bar stays expanded while the popover is open', () => {
+    const { container } = render(<SampleComposer />);
+    const bar = container.querySelector('.fa-composer-bar')!;
+    expect(bar.hasAttribute('data-open')).toBe(false);
+    openPop();
+    expect(bar.hasAttribute('data-open')).toBe(true);
   });
 });

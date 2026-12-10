@@ -91,3 +91,5 @@
 
 /* Ký tự mẫu mà font không có: xám nhạt (rơi về font dự phòng) */
 .fa-miss { color: var(--muted); opacity: .5; }
+/* Chữ mẫu Ả Rập / Do Thái: chữ tự quyết hướng, canh theo hướng đó nhưng vẫn giữa thẻ. */
+.fa-fam-sample { unicode-bidi: plaintext; }
