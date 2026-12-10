@@ -122,3 +122,41 @@ fn a_bad_key_is_rejected() {
     let bad = FaceKeyDto { hash_hex: "zz".into(), face_index: 0 };
     assert_eq!(reanalyze::reanalyze_faces(&st, &[bad]).unwrap_err().code, "invalid_arg");
 }
+
+fn builds(st: &AppState) -> u64 {
+    st.rebuild.builds.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+#[test]
+fn reanalyzing_one_face_does_not_rebuild_the_index_unless_its_data_changed_and_only_forgets_that_file() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    st.langs.request_stop(); // luồng nền đứng im: chỉ xem phần đụng tới
+    let (_, a) = loose(&st, d.path(), "roboto.ttf");
+    let (_, b) = loose(&st, d.path(), "bebas_neue.ttf");
+    let (ka, kb) = (fontatlas_store::FaceKey::from_hex(&a.hash_hex, a.face_index).unwrap(), fontatlas_store::FaceKey::from_hex(&b.hash_hex, b.face_index).unwrap());
+    let w = fontatlas_store::Store::open_library_only(&st.dirs.data).unwrap();
+    let row = [fontatlas_core::anatomy2::TraitValue { id: "a_storey", code: Some("single"), num: None, quality: fontatlas_core::Quality::Measured, reason: None }];
+    for k in [&ka, &kb] {
+        w.put_face_traits(k, fontatlas_core::anatomy2::TRAITS_VERSION, &row).unwrap();
+    }
+    let rows = |hex: &str| sql(&st, &format!("SELECT count(*) FROM face_traits WHERE lower(hex(hash)) = '{hex}'"));
+    let tr_b = rows(&b.hash_hex);
+    assert!(rows(&a.hash_hex) > 0 && tr_b > 0);
+
+    // cùng file, cùng kết quả: không dựng lại chỉ mục
+    let before = builds(&st);
+    let r = reanalyze::reanalyze_faces(&st, std::slice::from_ref(&a)).unwrap();
+    assert_eq!(r.files, 1);
+    app_lib::index_bundle::wait_rebuilt(&st, Duration::from_secs(30));
+    assert_eq!(builds(&st), before, "đọc lại 1 face giống hệt không được dựng lại cả chỉ mục");
+    assert_eq!(rows(&b.hash_hex), tr_b, "face khác giữ nguyên số đo");
+    assert_eq!(rows(&a.hash_hex), 0, "chỉ face được phân tích lại bị đo lại");
+
+    // dữ liệu chỉ mục đọc đã đổi: dựng lại đúng một lần
+    exec(&st, SPOIL);
+    reanalyze::reanalyze_faces(&st, std::slice::from_ref(&a)).unwrap();
+    app_lib::index_bundle::wait_rebuilt(&st, Duration::from_secs(30));
+    assert_eq!(builds(&st), before + 1);
+    assert_eq!(sql(&st, SPOILED), 1, "face còn lại không bị đụng");
+}

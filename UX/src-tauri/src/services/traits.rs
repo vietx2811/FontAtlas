@@ -12,6 +12,9 @@ use crate::services::anatomy::{Job, Phase, Why};
 use crate::services::langs::Pass;
 use crate::state::AppState;
 
+/// Nghỉ giữa hai face khi người dùng đang dùng app.
+const IN_USE_PAUSE_MS: u64 = 5;
+
 /// Đo một face; font hỏng/không đọc được trả danh sách rỗng.
 fn measure(path: &std::path::Path, face_index: u32) -> Vec<TraitValue> {
     let Ok(report) = fontatlas_core::analyze_path(path) else { return Vec::new() };
@@ -30,11 +33,16 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let total = store.traits_progress(TRAITS_VERSION).map_or(0, |(_, t)| t);
     let mut job = (!pending.is_empty()).then(|| Job::new(state, Phase::Traits, pending.len(), total));
     for p in pending {
-        // nhường: đang quét, hoặc người dùng đang thao tác trong app
+        // nhường: đang quét, hoặc người dùng bấm Tạm dừng. KHÔNG nhường vì app đang được dùng: chỉ hạ QoS (như lượt ngôn ngữ)
+        // và chậm lại một chút (xem cuối vòng), nếu không số đo không bao giờ chạy khi người dùng mở app.
         let give_up = || state.langs.stopping() || state.langs.has_signal();
-        while (state.scans.is_busy() || state.activity.in_use()) && !give_up() {
+        loop {
+            let user = job.as_ref().is_some_and(|j| j.user_paused());
+            if !(state.scans.is_busy() || user) || give_up() {
+                break;
+            }
             if let Some(j) = job.as_mut() {
-                j.wait(Some(if state.activity.in_use() { Why::InUse } else { Why::Scan }));
+                j.wait(Some(if user { Why::User } else { Why::Scan }));
             }
             std::thread::sleep(Duration::from_millis(250));
         }
@@ -64,7 +72,8 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
         } else {
             pass.skipped += 1;
         }
-        std::thread::sleep(Duration::from_millis(1));
+        // đang dùng app: nghỉ thêm để chiếm ≲ nửa một lõi (QoS utility đã nhường phần lớn)
+        std::thread::sleep(Duration::from_millis(if state.activity.in_use() { IN_USE_PAUSE_MS } else { 1 }));
     }
     pass
 }

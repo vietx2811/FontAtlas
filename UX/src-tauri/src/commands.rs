@@ -238,7 +238,7 @@ macro_rules! command_list {
             async embed_subscribe(on_event: Channel<EmbedEvent>, subscriber: Option<String>) -> Result<(), CmdError>;
             async embed_failures() -> Result<Vec<EmbedFailureDto>, CmdError>;
             async anatomy_status() -> Result<AnatomyStatusDto, CmdError>;
-            async get_face_traits(face: FaceKeyDto) -> Result<FaceTraitsDto, CmdError>;
+            async face_anatomy(face: FaceKeyDto) -> Result<FaceAnatomyDto, CmdError>;
             async queue_pause_all() -> Result<(), CmdError>;
             async queue_resume_all() -> Result<(), CmdError>;
             async activation_state() -> Result<Vec<ActivationStateDto>, CmdError>;
@@ -747,7 +747,7 @@ cmd!(embed_resume() -> () => |s| {
 });
 cmd!(embed_failures() -> Vec<EmbedFailureDto> => |s| embed::embed_failures(s));
 cmd!(anatomy_status() -> AnatomyStatusDto => |s| anatomy::status(s));
-cmd!(get_face_traits(face: FaceKeyDto) -> FaceTraitsDto => |s| anatomy::face_traits(s, &face));
+cmd!(face_anatomy(face: FaceKeyDto) -> FaceAnatomyDto => |s| anatomy::face_anatomy(s, &face));
 cmd!(queue_pause_all() -> () => |s| {
     embed::pause_all(s);
     Ok(())

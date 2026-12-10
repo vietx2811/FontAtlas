@@ -3,4 +3,4 @@
 /**
  * Job nền đang ở giai đoạn nào. `Langs` chạy trước, `Traits` sau; hai `Paused*` là `Traits` đang nhường.
  */
-export type AnatomyPhaseDto = "idle" | "langs" | "traits" | "paused_in_use" | "paused_scan";
+export type AnatomyPhaseDto = "idle" | "langs" | "traits" | "paused_in_use" | "paused_scan" | "paused_user";

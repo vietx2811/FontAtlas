@@ -383,13 +383,12 @@ fn language_pass_keeps_running_while_app_is_in_use() {
     }
 }
 
-/// Font mới thêm phải có ngôn ngữ ngay, kể cả khi job đo giải phẫu đang đứng chờ (app đang được dùng).
+/// Font mới thêm phải có ngôn ngữ ngay, kể cả khi job đo giải phẫu đang đứng chờ (người dùng bấm Tạm dừng trên khay).
 #[test]
 fn new_font_gets_languages_while_trait_job_is_waiting() {
     let td = tempfile::tempdir().unwrap();
     let st = state(td.path());
-    st.activity.set_focused(true);
-    st.activity.set_idle_for_test(Some(0.0));
+    app_lib::services::anatomy::set_user_paused_for_test(&st, true);
     let version = fontatlas_core::langdata::langdb().version().to_string();
     let add = |dir: &str, font: &str| {
         let d = td.path().join(dir);

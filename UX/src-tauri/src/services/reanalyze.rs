@@ -68,6 +68,8 @@ fn run(state: &Arc<AppState>, targets: &[ReanalyzeTarget], trigger: ScanTrigger,
         .cancellable(Arc::new(move || flag.store(true, Ordering::SeqCst)));
     let task = state.tasks.begin(None, spec, TaskState::Running);
     let mut written: Vec<[u8; 32]> = Vec::new();
+    // chỉ mục tìm kiếm chỉ cần dựng lại khi dữ liệu nó đọc thật sự đổi (đọc lại cùng file thường cho kết quả y hệt)
+    let mut index_stale = false;
     let mut done = 0u64;
     let result = (|| -> Result<(), CmdError> {
         for chunk in targets.chunks(CHUNK) {
@@ -84,7 +86,9 @@ fn run(state: &Arc<AppState>, targets: &[ReanalyzeTarget], trigger: ScanTrigger,
             for ((hash, _), (_, res)) in picked.iter().zip(fontatlas_core::analyze_paths(&paths)) {
                 match res {
                     Ok(r) if r.hash_hex == FaceKey { hash: *hash, face_index: 0 }.hash_hex() => {
+                        let before = store.analysis_fingerprint(hash)?;
                         report.faces += store.rewrite_analysis(hash, Ok(&r))? as u32;
+                        index_stale |= store.analysis_fingerprint(hash)? != before;
                         report.files += 1;
                         written.push(*hash);
                     }
@@ -115,7 +119,9 @@ fn run(state: &Arc<AppState>, targets: &[ReanalyzeTarget], trigger: ScanTrigger,
         crate::services::boot::mark_analyzer_seen_if_current(state);
         state.langs.bump();
         crate::services::langs::ensure_started(state);
-        crate::index_bundle::request_rebuild(state, crate::index_bundle::RebuildWhy::ScanIdle);
+        if index_stale {
+            crate::index_bundle::request_rebuild(state, crate::index_bundle::RebuildWhy::ScanIdle);
+        }
     }
     result.map(|()| report)
 }

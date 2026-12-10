@@ -110,6 +110,20 @@ impl Store {
         Ok(n)
     }
 
+    /// Dữ liệu mà chỉ mục tìm kiếm đọc từ bản phân tích mới nhất của một file: (face_index, metadata, vietnamese, anatomy).
+    /// So trước/sau khi phân tích lại để biết có cần dựng lại chỉ mục hay không.
+    pub fn analysis_fingerprint(&self, hash: &[u8; 32]) -> Result<Vec<(u32, String, String, String)>, StoreError> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT a.face_index, a.metadata_json, a.vietnamese_json, a.anatomy_json FROM analyses a
+             WHERE a.hash = ?1 AND a.source = 'local'
+               AND a.rowid = (SELECT a2.rowid FROM analyses a2 WHERE a2.hash = a.hash AND a2.face_index = a.face_index AND a2.source = 'local'
+                              ORDER BY a2.analyzed_at DESC, a2.rowid DESC LIMIT 1)
+             ORDER BY a.face_index",
+        )?;
+        let rows = st.query_map([&hash[..]], |r| Ok((r.get::<_, i64>(0)? as u32, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     /// Bỏ dấu "đã đo" của đặc trưng giải phẫu và độ phủ ngôn ngữ: luồng nền sẽ đo lại các file này.
     pub fn forget_derived(&self, hashes: &[[u8; 32]]) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;

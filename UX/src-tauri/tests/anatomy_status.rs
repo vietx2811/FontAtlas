@@ -99,27 +99,77 @@ fn face_traits_reads_pending_ready_unreadable_and_rejects_a_bad_hash() {
 }
 
 #[test]
-fn background_job_shows_langs_then_pauses_in_use_on_the_tray_then_finishes_clean() {
+fn using_the_app_does_not_stop_the_job_but_the_tray_pause_button_does() {
     let d = tempfile::tempdir().unwrap();
     let st = state(d.path());
-    // người dùng đang dùng app: lượt đo đặc trưng phải nhường và HIỆN ra
+    // người dùng đang dùng app: job vẫn chạy (chỉ hạ QoS), không bao giờ ở trạng thái nhường vì "đang dùng"
     st.activity.set_focused(true);
     st.activity.set_idle_for_test(Some(0.0));
     langs::ensure_started(&st);
-    until("nhường vì đang dùng", || anatomy::status(&st).unwrap().phase == AnatomyPhaseDto::PausedInUse);
-    let s = anatomy::status(&st).unwrap();
-    assert!(s.pending > 0 && s.total >= s.pending, "{s:?}");
-    let tasks = st.tasks.list().tasks;
-    let t = tasks.iter().find(|t| t.title_key == "task.anatomy.traits").expect("việc trên khay");
-    assert_eq!(t.state, TaskState::Paused);
-    assert_eq!(t.total, Some(s.total));
-    assert_eq!(serde_json::to_value(&t.title_args).unwrap()["why"], "inUse");
-    assert!(!t.cancellable);
+    let t = Instant::now();
+    loop {
+        let s = anatomy::status(&st).unwrap();
+        assert!(!matches!(s.phase, AnatomyPhaseDto::PausedInUse | AnatomyPhaseDto::PausedScan), "{s:?}");
+        if s.phase == AnatomyPhaseDto::Idle && st.tasks.list().tasks.is_empty() {
+            break;
+        }
+        assert!(t.elapsed() < Duration::from_secs(60), "job không chạy khi đang dùng app: {s:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(st.with_store(|s| Ok(s.traits_progress(TRAITS_VERSION)?)).unwrap().0, 0);
 
-    // nhàn rỗi: tiếp tục, đo xong, khay trống, trạng thái Idle
-    st.activity.set_idle_for_test(Some(1000.0));
+    // Tạm dừng trên khay: đo lại mọi face, việc hiện đúng hợp đồng FE
+    st.with_store(|s| {
+        s.conn().execute_batch("DELETE FROM face_traits;").unwrap();
+        Ok(())
+    })
+    .unwrap();
+    langs::ensure_started(&st);
+    until("việc hiện trên khay", || st.tasks.list().tasks.iter().any(|t| t.title_key == "task.anatomy"));
+    let id = st.tasks.list().tasks.iter().find(|t| t.title_key == "task.anatomy").unwrap().id.clone();
+    assert!(st.tasks.pause(&id), "việc phải tạm dừng được");
+    until("đang nhường vì người dùng bấm", || st.tasks.list().tasks.iter().any(|t| t.title_key == "task.anatomy" && t.state == TaskState::Paused));
+    let t = st.tasks.list().tasks.into_iter().find(|t| t.title_key == "task.anatomy").unwrap();
+    assert_eq!(serde_json::to_value(&t.title_args).unwrap()["why"], "user");
+    assert_eq!(t.pausable, Some(true));
+    assert_eq!(t.total, Some(anatomy::status(&st).unwrap().total));
+    assert_eq!(anatomy::status(&st).unwrap().phase, AnatomyPhaseDto::PausedUser);
+
+    assert!(st.tasks.resume(&id));
     until("xong", || anatomy::status(&st).unwrap().phase == AnatomyPhaseDto::Idle && st.tasks.list().tasks.is_empty());
-    let s = anatomy::status(&st).unwrap();
-    assert_eq!(s.pending, 0);
-    assert!(s.total >= 3);
+}
+
+#[test]
+fn face_anatomy_covers_every_shipped_trait_in_each_state() {
+    let d = tempfile::tempdir().unwrap();
+    let st = state(d.path());
+    st.activity.set_focused(true);
+    st.activity.set_idle_for_test(Some(0.0));
+    st.langs.request_stop(); // job nền đứng im: test tự ghi face_traits
+    let keys: Vec<fontatlas_store::FaceKey> = st.with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, 100)?)).unwrap().into_iter().map(|p| p.key).collect();
+    let dto = |k: &fontatlas_store::FaceKey| FaceKeyDto { hash_hex: blake3::Hash::from(k.hash).to_hex().to_string(), face_index: k.face_index };
+    let a = anatomy::face_anatomy(&st, &dto(&keys[0])).unwrap();
+    assert!(a.measuring);
+    assert_eq!(a.traits.len(), SHIPPED.len());
+    assert!(a.traits.iter().all(|t| t.state == AnatomyTraitStateDto::Pending && t.code.is_none()));
+
+    let w = fontatlas_store::Store::open_library_only(&st.dirs.data).unwrap();
+    let vals = [
+        TraitValue { id: "a_storey", code: Some("double"), num: None, quality: Quality::Measured, reason: None },
+        TraitValue { id: "zero_style", code: None, num: None, quality: Quality::Measured, reason: Some(NOT_APPLICABLE) },
+        TraitValue { id: "g_storey", code: None, num: None, quality: Quality::Estimated, reason: Some("ambiguous") },
+    ];
+    w.put_face_traits(&keys[0], TRAITS_VERSION, &vals).unwrap();
+    let a = anatomy::face_anatomy(&st, &dto(&keys[0])).unwrap();
+    assert!(!a.measuring);
+    assert_eq!(a.traits.iter().map(|t| t.trait_id.as_str()).collect::<Vec<_>>(), SHIPPED.iter().map(|(i, _)| *i).collect::<Vec<_>>());
+    let get = |id: &str| a.traits.iter().find(|t| t.trait_id == id).unwrap();
+    assert_eq!((get("a_storey").state, get("a_storey").code.as_deref()), (AnatomyTraitStateDto::Measured, Some("double")));
+    assert_eq!((get("zero_style").state, get("zero_style").code.as_deref()), (AnatomyTraitStateDto::NotApplicable, None));
+    assert_eq!(get("g_storey").state, AnatomyTraitStateDto::Unreadable);
+    assert_eq!(get("apex_a").state, AnatomyTraitStateDto::Unreadable, "ô không có hàng");
+
+    w.put_face_traits(&keys[1], TRAITS_VERSION, &[TraitValue { id: "unreadable", code: None, num: None, quality: Quality::Estimated, reason: Some(NOT_APPLICABLE) }]).unwrap();
+    let u = anatomy::face_anatomy(&st, &dto(&keys[1])).unwrap();
+    assert!(!u.measuring && u.traits.len() == SHIPPED.len() && u.traits.iter().all(|t| t.state == AnatomyTraitStateDto::Unreadable));
 }

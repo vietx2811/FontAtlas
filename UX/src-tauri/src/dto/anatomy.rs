@@ -17,6 +17,8 @@ pub enum AnatomyPhaseDto {
     PausedInUse,
     /// Đang nhường vì đang quét nguồn.
     PausedScan,
+    /// Người dùng bấm Tạm dừng trên khay.
+    PausedUser,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -68,4 +70,35 @@ pub struct FaceTraitsDto {
     pub state: FaceTraitsStateDto,
     /// Rỗng khi `state` ≠ `ready`.
     pub traits: Vec<FaceTraitDto>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, rename_all = "snake_case")]
+pub enum AnatomyTraitStateDto {
+    Measured,
+    Unreadable,
+    NotApplicable,
+    Pending,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AnatomyTraitDto {
+    pub trait_id: String,
+    pub code: Option<String>,
+    pub state: AnatomyTraitStateDto,
+    /// Giá trị còn thử nghiệm.
+    pub beta: bool,
+}
+
+/// Mục "Giải phẫu" của chi tiết face: đủ mọi đặc trưng đã ship, theo thứ tự bảng.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FaceAnatomyDto {
+    /// Face chưa tới lượt đo (job nền sẽ đo).
+    pub measuring: bool,
+    pub traits: Vec<AnatomyTraitDto>,
 }
