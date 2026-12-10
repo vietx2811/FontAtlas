@@ -23,7 +23,7 @@ describe('BootGate', { timeout: 15000 }, () => {
     render(<BootGate api={api}>{app}</BootGate>);
     const h1 = await screen.findByRole('heading', { level: 1 }, { timeout: 8000 });
     expect(screen.queryByTestId('app')).toBeNull();
-    expect(h1.textContent).toBe('Xong');
+    expect(h1.textContent).toBe('Sẵn sàng');
     // Onboarding có thể render lại (reload trạng thái) khi máy bận, làm nút đã tìm bị tách khỏi DOM.
     // Luôn bấm nút hiện tại cho tới khi vào thư viện; finish() là idempotent.
     await waitFor(() => {
