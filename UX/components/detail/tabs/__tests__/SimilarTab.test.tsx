@@ -208,4 +208,25 @@ describe('SimilarTab', () => {
       expect(screen.queryByTestId('image-strip')).toBeNull();
     });
   });
+
+  it('Xem tất cả fetches every similar face once, opens the grid scope in score order and keeps the way back', async () => {
+    const api = createMockApi();
+    const d = await detail();
+    const spy = vi.spyOn(api, 'similarFaces');
+    render(<SimilarTab api={api} detail={d} />);
+    await screen.findAllByTestId('similar-hit');
+    fireEvent.click(screen.getByTestId('similar-show-all'));
+    await waitFor(() => expect(useUiStore.getState().similarScope).not.toBeNull());
+    const sc = useUiStore.getState().similarScope!;
+    expect(spy).toHaveBeenCalled();
+    expect(sc.name).toBe(d.row.family);
+    expect(sc.faces.length).toBeGreaterThan(6);
+    expect(new Set(sc.faces.map(faceKey)).size).toBe(sc.faces.length);
+    const scores = sc.faces.map(f => sc.scores[faceKey(f)]);
+    expect(scores.every(x => x >= 0 && x <= 1)).toBe(true);
+    expect([...scores].sort((a, b) => b - a)).toEqual(scores);
+    expect(sc.back.view).toBe('all');
+    useUiStore.getState().closeSimilar();
+    expect(useUiStore.getState().similarScope).toBeNull();
+  });
 });

@@ -560,6 +560,14 @@ export function createMockApi(o: MockOptions = {}): Api {
       await klass('width');
       return out;
     },
+    async similarFaces(face, opts = {}, q = {}) {
+      const row = findRow(face);
+      const { items } = await this.queryFaces({ ...q, offset: 0, limit: 1000 });
+      const candidates = items.filter(r => (!opts.viOnly || r.viMissing === 0) && (!opts.sourceIds?.length || opts.sourceIds.includes(sourceOf(r))));
+      const ranked = similarFor(row, candidates, candidates.length).map((h, i) => ({ row: h.row, score: Math.max(0.35, 0.97 - i * 0.012) }));
+      const offset = q.offset ?? 0;
+      return { total: ranked.length, offset, items: ranked.slice(offset, offset + (q.limit ?? 60)) };
+    },
     async similarFamilies(face, opts = {}, q = {}) {
       const row = findRow(face);
       const { items } = await this.queryFaces({ ...q, offset: 0, limit: 1000 });
