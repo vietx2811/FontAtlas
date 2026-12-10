@@ -36,6 +36,7 @@ export const EN_DETAIL: Record<keyof typeof DETAIL_I18N, string> = {
   'sim.none': 'No similar families match your filters and the data so far',
   'sim.viewAll': 'View the whole library',
   'sim.allTitle': 'Similar to {name}',
+  'sim.allLead': 'Similar to',
   'sim.allBack': 'Back',
   'sim.allBackAria': 'Back to the previous view',
   'sim.allBackTip': 'Back to the previous view, keeping its filters and scroll position',

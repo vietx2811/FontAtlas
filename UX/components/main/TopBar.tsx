@@ -15,14 +15,11 @@ import { filterChips, useSources } from './FilterChips';
 import { Tooltip } from '../ui/Tooltip';
 import { ViewOptions } from './ViewOptions';
 import { t } from '../../i18n';
-import { restoreGridScroll } from '../../store/gridScroll';
 import { FilterGroups } from '../filter/FilterGroups';
 
 export function TopBar({ api }: { api: Api }): React.JSX.Element {
   const { title, count } = useViewSummary(api);
   const familyScope = useUiStore(s => s.familyScope);
-  const similarScope = useUiStore(s => s.similarScope);
-  const closeSimilar = useUiStore(s => s.closeSimilar);
   const filters = useUiStore(s => s.filters);
   const setView = useUiStore(s => s.setView);
   const layout = useUiStore(s => s.layout);
@@ -39,9 +36,8 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
   return (
     <header ref={header} className={`fa-topbar${familyScope ? ' has-family' : ''} has-groups${familyScope || showSelection || showFamilies ? ' has-row' : ''}`}>
       <div className="fa-ttl">
-        {similarScope && <><Tooltip label={t('sim.allBackTip')}><button type="button" className="fa-family-chip" data-testid="similar-back" aria-label={t('sim.allBackAria')} onClick={() => { const top = similarScope.back.scrollTop; closeSimilar(); restoreGridScroll(top); }}><Icon name="back" size={14} /><span>{t('sim.allBack')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
-        {!similarScope && familyScope && <><Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><Icon name="back" size={14} /><span>{t('main.library')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
-        <h1>{similarScope ? title : familyScope ? familyScope.name : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
+        {familyScope && <><Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><Icon name="back" size={14} /><span>{t('main.library')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
+        <h1>{familyScope ? familyScope.name : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
       {/* Cụm tìm + lọc nằm bên phải, tách khỏi điều hướng bên trái. */}
       <div className="fa-tools">
         <SearchField onWarm={() => {

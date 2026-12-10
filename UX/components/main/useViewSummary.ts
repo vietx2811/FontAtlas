@@ -33,7 +33,7 @@ export function useViewSummary(api: Api): { title: string; count: number | null 
     let alive = true;
     const q = toGridQuery({ view, query, viOnly, recentViews, active, filters, familyScope, similarScope });
     Promise.all([titleOf(api, view), api.queryFaces({ ...q, limit: 1 }).then(p => p.total)])
-      .then(([title, count]) => { if (alive) setOut({ title: similarScope ? t('sim.allTitle', { name: similarScope.name }) : familyScope?.name ?? title, count }); })
+      .then(([title, count]) => { if (alive) setOut({ title: familyScope?.name ?? title, count }); })
       .catch(() => { if (alive) setOut(o => ({ ...o, count: null })); });
     return () => { alive = false; };
   }, [api, view, query, viOnly, recentViews, active, scanVersion, memberRev, filters, familyScope, similarScope, locale]);

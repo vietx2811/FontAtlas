@@ -35,7 +35,7 @@ export type FamilyScope = { name: string; faces: FaceKeyDto[] };
  * `scores` theo `faceKey` (0..1) cho huy hiệu %; `back` là ảnh chụp view trước để "Quay lại" trả đúng bộ lọc và vị trí cuộn.
  */
 export type SimilarScope = {
-  face: FaceKeyDto; name: string; faces: FaceKeyDto[]; scores: Record<string, number>;
+  face: FaceKeyDto; name: string; style?: string | null; faces: FaceKeyDto[]; scores: Record<string, number>;
   back: { view: View; query: string; viOnly: boolean; filters: LibraryFilters; familyScope: FamilyScope | null; sort: SortPrefs; scrollTop: number };
 };
 

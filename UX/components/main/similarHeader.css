@@ -1,0 +1,11 @@
+/* Dải tiêu đề view "Giống với …": một hàng dính trên lưới; tên font gốc là thông tin chính nên được chừa chỗ, không bị bóp vào thanh công cụ. */
+.fa-sim-head { position: relative; z-index: 5; margin-top: var(--topbar-h, 48px); flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; box-sizing: border-box; border-bottom: 1px solid var(--border); background: var(--bg); }
+.fa-sim-head-sep { flex: none; width: 1px; height: 20px; background: var(--border); }
+.fa-sim-head-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-width: 0; margin: 0; font-size: var(--text-md, 15px); font-weight: 400; color: var(--fg); }
+.fa-sim-head-lead { color: var(--muted); font-size: var(--text-sm); }
+.fa-sim-head-name { font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.fa-sim-head-name.fa-own-font { font-weight: 400; }
+.fa-sim-head-style { color: var(--muted); font-size: var(--text-sm); }
+.fa-sim-head .fa-cnt { margin-left: auto; flex: none; }
+/* Dải nằm dưới thanh công cụ nổi nên lưới không cần chừa chỗ cho thanh công cụ nữa (đã chừa bằng margin của dải). */
+.fa-main .fa-lib[data-similar] [data-testid="library-grid-scroller"], .fa-main .fa-lib[data-similar] .fa-fam-grid { padding-top: 0; scroll-padding-top: 0; }

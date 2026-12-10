@@ -35,6 +35,7 @@ export const DETAIL_I18N = {
   'sim.none': 'Không có family tương tự khớp bộ lọc và dữ liệu hiện có',
   'sim.viewAll': 'Xem toàn thư viện',
   'sim.allTitle': 'Giống với {name}',
+  'sim.allLead': 'Giống với',
   'sim.allBack': 'Quay lại',
   'sim.allBackAria': 'Quay lại view trước',
   'sim.allBackTip': 'Quay lại view trước, giữ nguyên bộ lọc và vị trí cuộn',
