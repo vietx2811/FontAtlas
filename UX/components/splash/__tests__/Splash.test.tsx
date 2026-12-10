@@ -251,14 +251,13 @@ describe('splash setting', () => {
 });
 
 describe('splash.css', () => {
-  it('keyframes ra nét viền dùng longhand text-stroke-width/color (WebKit không nội suy shorthand: bề rộng kẹt 0px)', async () => {
+  it('bề rộng nét viền đặt TĨNH trên chữ đang thoát (WKWebView bỏ qua bề rộng trong keyframes); keyframes chỉ đổi màu', async () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     const css = readFileSync(resolve(__dirname, '../splash.css'), 'utf8');
     const kf = css.slice(css.indexOf('@keyframes sp-letter-out'), css.indexOf('@media (prefers-reduced-motion'));
-    expect(kf).toMatch(/-webkit-text-stroke-width:\s*0px/);
-    expect(kf).toMatch(/-webkit-text-stroke-width:\s*2px/);
+    expect(css).toMatch(/\[data-exit="outline"\] \.fa-wm > span \{ -webkit-text-stroke-width: 2px; \}/);
+    expect(kf).not.toMatch(/text-stroke-width|-webkit-text-stroke:/);
     expect(kf).toMatch(/-webkit-text-stroke-color:/);
-    expect(kf).not.toMatch(/-webkit-text-stroke:/);
   });
 });
