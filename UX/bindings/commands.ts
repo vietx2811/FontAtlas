@@ -64,6 +64,8 @@ import type { DuplicateSummaryDto } from './DuplicateSummaryDto';
 import type { EmbedEvent } from './EmbedEvent';
 import type { EmbedFailureDto } from './EmbedFailureDto';
 import type { EmbedStatusDto } from './EmbedStatusDto';
+import type { ExportOptsDto } from './ExportOptsDto';
+import type { ExportResultDto } from './ExportResultDto';
 import type { FaceAnatomyDto } from './FaceAnatomyDto';
 import type { FaceDetailDto } from './FaceDetailDto';
 import type { FaceKeyDto } from './FaceKeyDto';
@@ -292,6 +294,8 @@ export interface TauriCommandMap {
   reveal_location: { args: { path: string }; result: null };
   reveal_source: { args: { sourceId: number }; result: null };
   reveal_backups: { args: Record<string, never>; result: null };
+  duplicate_case: { args: { caseId: number; name: string }; result: CaseDto };
+  export_faces_to_folder: { args: { faces: FaceKeyDto[]; dest: string; opts: ExportOptsDto }; result: ExportResultDto };
   language_list: { args: { q: FaceQueryDto }; result: LangListDto };
   lang_recent: { args: Record<string, never>; result: string[] };
   lang_recent_push: { args: { code: string }; result: string[] };

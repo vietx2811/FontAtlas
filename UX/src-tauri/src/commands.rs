@@ -19,6 +19,7 @@ use crate::dto::analysis::*;
 use crate::dto::anatomy::*;
 use crate::dto::cases::*;
 use crate::dto::dup_resolve::*;
+use crate::dto::export::*;
 use crate::dto::family_cards::*;
 use crate::dto::events::{ActivationEvent, BootEvent, EmbedEvent, ModelEvent, ScanEvent};
 use crate::dto::tasks::{TaskEvent, TaskListDto};
@@ -184,6 +185,8 @@ macro_rules! command_list {
             async reveal_location(path: String) -> Result<(), CmdError>;
             async reveal_source(source_id: i64) -> Result<(), CmdError>;
             async reveal_backups() -> Result<(), CmdError>;
+            async duplicate_case(case_id: i64, name: String) -> Result<CaseDto, CmdError>;
+            async export_faces_to_folder(faces: Vec<FaceKeyDto>, dest: String, opts: ExportOptsDto) -> Result<ExportResultDto, CmdError>;
             async language_list(q: FaceQueryDto) -> Result<LangListDto, CmdError>;
             async lang_recent() -> Result<Vec<String>, CmdError>;
             async lang_recent_push(code: String) -> Result<Vec<String>, CmdError>;
@@ -681,6 +684,8 @@ cmd!(import_paths_cancel() -> bool => |s| Ok(crate::services::import::cancel_imp
 cmd!(source_download_cancel(source_id: i64) -> bool => |s| Ok(cloud_download::cancel_download(s, source_id)));
 cmd!(lang_recent() -> Vec<String> => |s| langs::lang_recent(s));
 cmd!(lang_recent_push(code: String) -> Vec<String> => |s| langs::lang_recent_push(s, &code));
+cmd!(duplicate_case(case_id: i64, name: String) -> CaseDto => |s| cases::duplicate_case(s, case_id, &name));
+cmd!(export_faces_to_folder(faces: Vec<FaceKeyDto>, dest: String, opts: ExportOptsDto) -> ExportResultDto => |s| crate::services::export_faces::export_faces_to_folder(s, &faces, &dest, &opts));
 cmd!(language_list(q: FaceQueryDto) -> LangListDto => |s| langs::language_list(s, &q));
 cmd!(lang_coverage(face_id: i64, code: String) -> LangCoverageDto => |s| langs::lang_coverage(s, face_id, &code));
 cmd!(duplicate_groups(q: FaceQueryDto) -> Vec<DuplicateGroupDto> => |s| duplicates::duplicate_groups(s, &q));

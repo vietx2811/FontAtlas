@@ -6,6 +6,7 @@ pub mod gf;
 pub mod activation;
 pub mod analysis;
 pub mod anatomy;
+pub mod export;
 pub mod auto;
 pub mod cases;
 pub mod dup_resolve;

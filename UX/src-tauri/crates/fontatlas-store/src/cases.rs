@@ -222,6 +222,46 @@ impl Store {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// Nhân bản một Case chưa xoá thành Case mới tên `name`: brief, settings, chữ mẫu, font, mọi Combo cùng vai/slot (chính/ghi chú/template
+    /// giữ nguyên). `view_state` đặt lại rỗng (nó giữ id Combo của Case gốc). Một giao dịch; Case mới thành Case vừa mở.
+    pub fn duplicate_case(&mut self, src: i64, name: &str) -> Result<i64, StoreError> {
+        let name = clean_name(name, "Pairing")?;
+        self.case(src)?;
+        let tx = Atomic::begin(&self.conn)?;
+        let now = now_ms();
+        tx.execute(
+            "INSERT INTO u.cases(name,brief,settings,samples,created_at,updated_at,opened_at)
+             SELECT ?2,brief,settings,samples,?3,?3,?3 FROM u.cases WHERE id = ?1",
+            params![src, name, now],
+        )?;
+        let new = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT INTO u.case_faces(case_id,hash,face_index,origin,note,added_at)
+             SELECT ?2,hash,face_index,origin,note,added_at FROM u.case_faces WHERE case_id = ?1",
+            params![src, new],
+        )?;
+        type ComboCopy = (i64, i64, String, i64, Option<String>, Option<String>);
+        let old: Vec<ComboCopy> = {
+            let mut st = tx.prepare("SELECT id, idx, name, is_main, note, template FROM u.combos WHERE case_id = ?1 ORDER BY idx")?;
+            st.query_map([src], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?.collect::<rusqlite::Result<_>>()?
+        };
+        for (old_id, idx, cname, is_main, note, template) in old {
+            tx.execute(
+                "INSERT INTO u.combos(case_id,idx,name,is_main,note,template,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?7)",
+                params![new, idx, cname, is_main, note, template, now],
+            )?;
+            let cid = tx.last_insert_rowid();
+            tx.execute(
+                "INSERT INTO u.combo_slots(combo_id,role,ord,hash,face_index,note,style)
+                 SELECT ?2,role,ord,hash,face_index,note,style FROM u.combo_slots WHERE combo_id = ?1",
+                params![old_id, cid],
+            )?;
+        }
+        tx.commit()?;
+        self.bump_opened(new)?;
+        Ok(new)
+    }
+
     /// Case chưa bị xoá. `touch` = đánh dấu vừa mở (`opened_at`).
     pub fn case(&self, id: i64) -> Result<CaseRow, StoreError> {
         self.case_any(id).and_then(|c| match c.deleted_at {

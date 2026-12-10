@@ -235,7 +235,24 @@ pub struct FaceRow {
     /// `lang_computed && lang_hit.is_none()` = đã tính, dưới near.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub lang_computed: bool,
+    /// Mã ISO 15924 của chữ viết font phủ đủ để vẽ chữ mẫu (xem `SCRIPT_PROBES`); `None` = chưa tính độ phủ ngôn ngữ.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scripts: Option<Vec<String>>,
 }
+
+/// Chữ viết → (ngôn ngữ đại diện trong langdata, mức tối thiểu). Chữ cái: `full`; CJK (hàng nghìn chữ): `near`.
+pub const SCRIPT_PROBES: &[(&str, &str, &str)] = &[
+    ("Latn", "eng", "full"),
+    ("Cyrl", "rus", "full"),
+    ("Grek", "ell", "full"),
+    ("Arab", "arb", "full"),
+    ("Hebr", "heb", "full"),
+    ("Deva", "hin", "full"),
+    ("Thai", "tha", "full"),
+    ("Jpan", "jpn", "near"),
+    ("Hans", "cmn", "near"),
+    ("Hang", "kor", "near"),
+];
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -909,6 +926,7 @@ impl Store {
                     file_created_source: r.get(23)?,
                     lang_hit: None,
                     lang_computed: false,
+                    scripts: None,
                 },
             ))
         })?;
@@ -939,6 +957,63 @@ impl Store {
             }
             items.push(fr);
         }
+        self.fill_scripts(&mut items)?;
         Ok(FacePage { total: total.max(0) as u64, offset: q.offset, items })
     }
 }
+
+impl Store {
+    /// Điền `FaceRow::scripts` cho cả trang bằng MỘT truy vấn (không N+1): chữ viết nào đạt mức `SCRIPT_PROBES`.
+    fn fill_scripts(&self, items: &mut [FaceRow]) -> Result<(), StoreError> {
+        use std::collections::HashMap;
+        if items.is_empty() {
+            return Ok(());
+        }
+        let mut hashes: Vec<Vec<u8>> = Vec::new();
+        for it in items.iter() {
+            if let Ok(k) = crate::FaceKey::from_hex(&it.hash_hex, 0) {
+                if !hashes.iter().any(|h| h[..] == k.hash[..]) {
+                    hashes.push(k.hash.to_vec());
+                }
+            }
+        }
+        if hashes.is_empty() {
+            return Ok(());
+        }
+        let marks = vec!["?"; hashes.len()].join(",");
+        let langs: Vec<&str> = SCRIPT_PROBES.iter().map(|p| p.1).collect();
+        let lmarks = vec!["?"; langs.len()].join(",");
+        // face đã tính (face_lang_state) + các hàng đại diện đạt ≥ near
+        let sql = format!(
+            "SELECT s.hash, s.face_index, l.lang, l.level FROM face_lang_state s
+             LEFT JOIN face_langs l ON l.hash = s.hash AND l.face_index = s.face_index AND l.lang IN ({lmarks})
+             WHERE s.hash IN ({marks})"
+        );
+        let mut params: Vec<rusqlite::types::Value> = langs.iter().map(|l| (*l).to_string().into()).collect();
+        params.extend(hashes.into_iter().map(Into::into));
+        let mut st = self.conn.prepare(&sql)?;
+        let mut got: HashMap<(String, u32), Vec<(String, String)>> = HashMap::new();
+        let rows = st.query_map(rusqlite::params_from_iter(params), |r| {
+            Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, Option<String>>(3)?))
+        })?;
+        for r in rows {
+            let (h, fi, lang, level) = r?;
+            let e = got.entry((hex_of(&hash_from_blob(h)?), fi)).or_default();
+            if let (Some(l), Some(v)) = (lang, level) {
+                e.push((l, v));
+            }
+        }
+        for it in items.iter_mut() {
+            let Some(have) = got.get(&(it.hash_hex.clone(), it.face_index)) else { continue };
+            it.scripts = Some(
+                SCRIPT_PROBES
+                    .iter()
+                    .filter(|(_, lang, min)| have.iter().any(|(l, v)| l == lang && (v == "full" || *min == "near")))
+                    .map(|p| p.0.to_string())
+                    .collect(),
+            );
+        }
+        Ok(())
+    }
+}
+

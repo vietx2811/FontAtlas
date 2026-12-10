@@ -11,6 +11,7 @@ pub mod adobe_watch;
 pub mod instances;
 pub mod analysis;
 pub mod anatomy;
+pub mod export_faces;
 pub mod derived;
 pub mod describe;
 pub mod dup_pick;
