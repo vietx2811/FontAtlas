@@ -133,14 +133,14 @@ scenario_ui() {
   stop_apps; sleep 1
 }
 scenario_skip() {
-  local dir="$APPS/skip" data="$QA/data-skip" app
+  local dir="$APPS/skip" data="$QA/data-skip" app http0; http0="$(wc -l < "$QA/http.log" | tr -d ' ')"  # tải gói ở ca khác (ui) không tính
   mkdir -p "$dir" "$data"; app="$dir/Font Atlas.app"; ditto "$QA/old/Font Atlas.app" "$app"
   codesign --force --deep --sign - --preserve-metadata=entitlements "$app" 2>/dev/null
   launch_phase skip1 "$data" "$app" good; stop_apps; sleep 2   # toast → Xem → Bỏ qua
   launch_phase skip2 "$data" "$app" good; stop_apps; sleep 2   # mở lại: không toast cho bản đã bỏ qua
   launch_phase skip3 "$data" "$app" newer; stop_apps; sleep 1  # feed bản mới hơn: toast hiện lại
   check "skip: bundle không đổi (không cài)" '[ "$(version_of "$app")" = "$OLD" ] && [ "$(leftovers "$dir")" = 0 ]'
-  check "skip: không tải gói nào" '! grep -q "FontAtlas_${NEW}_aarch64.app.tar.gz" "$QA/http.log"'
+  check "skip: không tải gói nào" '! tail -n +$((http0 + 1)) "$QA/http.log" | grep -q "FontAtlas_${NEW}_aarch64.app.tar.gz"'
 }
 for c in $CASES; do case "$c" in badsig|busy|good) scenario "$c" ;; ui) scenario_ui ;; skip) scenario_skip ;; *) echo "ca không biết: $c"; FAILS=$((FAILS + 1)) ;; esac; done
 echo "log và dữ liệu: $QA"
