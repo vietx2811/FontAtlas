@@ -44,6 +44,7 @@ export const DETAIL_I18N = {
   'sim.srcChip': 'Gốc: {name}',
   'sim.srcChipOnTip': 'Font gốc «{name}» sẽ được thêm vào đầu khi So sánh / Ghép cặp. Bấm để tắt.',
   'sim.srcChipOffTip': 'Không thêm font gốc «{name}». Bấm để thêm lại.',
+  'sim.srcCardAria': 'Thẻ font gốc «{name}»: bấm để chọn',
   'sim.sourceBadge': 'Gốc',
   'sim.sourceTip': 'Font gốc: các font bên dưới được so với font này',
   'sim.allBack': 'Quay lại',

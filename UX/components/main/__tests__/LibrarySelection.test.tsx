@@ -289,7 +289,7 @@ describe('Library multi-select', () => {
       click(c[0]); click(c[1], { metaKey: true });
       fireEvent.contextMenu(c[3], { clientX: 40, clientY: 40 });
       expect(selected()).toEqual([cells()[3]]);
-      expect(items()).toEqual(expect.arrayContaining(['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font List›', 'Gắn thẻ›', 'Kích hoạt', 'Hiện trong Finder', 'Sao chép tên']));
+      expect(items()).toEqual(expect.arrayContaining(['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font Set›', 'Gắn thẻ›', 'Kích hoạt', 'Hiện trong Finder', 'Sao chép tên']));
     });
 
     it('right-click inside the selection keeps it and offers the batch menu', async () => {
@@ -352,9 +352,9 @@ describe('Library multi-select', () => {
       const keys = [...useSelectionStore.getState().rows.keys()].sort();
       fireEvent.contextMenu(c[0]);
       await settle();
-      const parent = item('Thêm vào Font List');
+      const parent = item('Thêm vào Font Set');
       fireEvent.keyDown(parent, { key: 'ArrowRight' });
-      fireEvent.click(item('Font List mới…'));
+      fireEvent.click(item('Font Set mới…'));
       const input = await screen.findByRole('textbox', { name: 'Tên Font List' });
       fireEvent.change(input, { target: { value: 'Menu quán' } });
       await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
@@ -376,7 +376,7 @@ describe('Library multi-select', () => {
       const c = cells();
       click(c[0]); click(c[1], { metaKey: true });
       fireEvent.contextMenu(c[0]); await settle();
-      fireEvent.keyDown(item('Thêm vào Font List'), { key: 'ArrowRight' });
+      fireEvent.keyDown(item('Thêm vào Font Set'), { key: 'ArrowRight' });
       await act(async () => { fireEvent.click(item(/Có sẵn/)); });
       expect(add).toHaveBeenCalledWith(col.id, expect.arrayContaining([expect.objectContaining({ faceIndex: 0 })]));
       expect(add.mock.calls[0][1]).toHaveLength(2);
@@ -433,7 +433,7 @@ describe('Library multi-select', () => {
       click(c[0]); click(c[1], { metaKey: true });
       fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /Thêm vào Font List/ }));
       await settle();
-      expect(items()).toEqual(expect.arrayContaining(['Một0', 'Font List mới…']));
+      expect(items()).toEqual(expect.arrayContaining(['Một0', 'Font Set mới…']));
     });
   });
 });

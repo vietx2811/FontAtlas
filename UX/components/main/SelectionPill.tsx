@@ -91,7 +91,8 @@ export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | 
   const scope = useUiStore(s => s.similarScope);
   const setSource = useUiStore(s => s.setSimilarSource);
   const withSrc = !!scope && scope.includeSource !== false;
-  const eff = withSrc ? n + (rows.some(r => faceKey(r) === faceKey(scope!.face)) ? 0 : 1) : n; // số font thật sự đi vào Compare/Pair
+  const srcIn = !!scope && rows.some(r => faceKey(r) === faceKey(scope.face)); // đã tự chọn thẻ Gốc: không cộng thêm lần nữa
+  const eff = withSrc ? n + (srcIn ? 0 : 1) : n; // số font thật sự đi vào Compare/Pair
   const narrow = () => {
     const keep = rows.slice(0, COMPARE_MAX);
     const anchor = useSelectionStore.getState().anchor;
@@ -117,7 +118,7 @@ export function SelectionPill({ api }: { api?: Api } = {}): React.JSX.Element | 
   );
   return (
     <div className="fa-selpill" role="group" aria-label={t('topbar.group')}>
-      <button type="button" className="fa-selpill-n" aria-label={withSrc ? t('sim.selectedSrc', { n }) : t('topbar.selected', { n })}><Icon name="check" size={14} /><b>{n}</b>{withSrc && <small className="fa-selpill-src" data-testid="selection-src">{t('sim.srcPlus')}</small>}</button>
+      <button type="button" className="fa-selpill-n" aria-label={withSrc && !srcIn ? t('sim.selectedSrc', { n }) : t('topbar.selected', { n })}><Icon name="check" size={14} /><b>{n}</b>{withSrc && !srcIn && <small className="fa-selpill-src" data-testid="selection-src">{t('sim.srcPlus')}</small>}</button>
       <div className="fa-selpill-acts">
         <div>
           {btn('pair', eff === 1 ? 'pair' : 'pairThese', '⇧P', false, doPair, 'primary')}

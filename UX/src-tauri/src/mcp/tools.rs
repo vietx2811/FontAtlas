@@ -227,7 +227,7 @@ pub fn specs() -> Vec<Spec> {
                     "vietnamese": { "type": "string", "enum": ["full", "supported"] },
                     "license": { "type": "array", "items": { "type": "string" }, "description": "ofl, apache, other, unknown." },
                     "italic": boolean, "variable": boolean, "favorite": boolean, "active": boolean, "cloudOnly": boolean,
-                    "tagId": integer, "fontListId": integer,
+                    "tagId": integer, "fontSetId": integer,
                     "sort": { "type": "string", "enum": ["auto", "family", "weight", "added", "released", "file_created"] },
                     "measures": measures_schema(),
                     "anatomy": anatomy_schema(),
@@ -387,7 +387,7 @@ pub fn specs() -> Vec<Spec> {
             schema: object(json!({}), &[]),
             output: returns(&[("duplicateGroups", "integer"), ("missingFiles", "integer"), ("nameClashes", "array"), ("problems", "integer")]),
         },
-        Spec { name: "list_font_lists", description: "Font Lists (only when sharing Pairings and Font Lists is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
+        Spec { name: "list_font_sets", description: "Font Sets, the user's saved groups of fonts (only when sharing Pairings and Font Sets is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec { name: "list_tags", description: "Tags (only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec { name: "list_pairings", description: "Pairings (client or project font sets; only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec {
@@ -406,7 +406,7 @@ pub fn canonical(name: &str, args: &Map<String, Value>) -> (String, Map<String, 
     let name = match name {
         "list_cases" => "list_pairings",
         "get_case" => "get_pairing",
-        "list_collections" => "list_font_lists",
+        "list_collections" | "list_font_lists" => "list_font_sets",
         n => n,
     };
     let mut args = args.clone();
@@ -417,7 +417,8 @@ pub fn canonical(name: &str, args: &Map<String, Value>) -> (String, Map<String, 
             args.insert(to.to_string(), v);
         }
     };
-    rename(&mut args, "collectionId", "fontListId");
+    rename(&mut args, "collectionId", "fontSetId");
+    rename(&mut args, "fontListId", "fontSetId");
     if name == "get_pairing" {
         rename(&mut args, "caseId", "pairingId");
         rename(&mut args, "id", "pairingId");
@@ -644,7 +645,7 @@ fn slice<T>(all: Vec<T>, limit: u32, offset: u32) -> Vec<T> {
 
 /// Bộ lọc dùng chung của `search_fonts` và `list_facets` (không gồm phân trang/sắp xếp theo trang): trả truy vấn + tập face được giao (nếu có).
 fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>), ToolError> {
-    let (tag, collection) = (a.parsed::<i64>("tagId")?, a.parsed::<i64>("fontListId")?);
+    let (tag, collection) = (a.parsed::<i64>("tagId")?, a.parsed::<i64>("fontSetId")?);
     if tag.is_some() || collection.is_some() {
         c.require_sharing()?;
     }
@@ -1786,7 +1787,7 @@ fn render_specimen(c: &Ctx, a: &Args, client: &str) -> Result<Value, ToolError> 
 
 pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> Result<Value, ToolError> {
     // công tắc chia sẻ kiểm trước khi dựng ngữ cảnh: tool bị tắt không đọc gì thêm
-    if matches!(name, "list_font_lists" | "list_tags" | "list_pairings" | "get_pairing" | "list_sources") && !r.share_cases {
+    if matches!(name, "list_font_sets" | "list_tags" | "list_pairings" | "get_pairing" | "list_sources") && !r.share_cases {
         return Err(ToolError::new("ai_cases_disabled"));
     }
     let c = Ctx::new(r)?;
@@ -1812,7 +1813,7 @@ pub fn call(r: &Ready, name: &str, args: &Map<String, Value>, client: &str) -> R
         "compare_fonts" => compare_fonts(&c, &a),
         "list_active_fonts" => list_active_fonts(&c, &a),
         "get_library_health" => get_library_health(&c),
-        "list_font_lists" => list_collections(&c, &a),
+        "list_font_sets" => list_collections(&c, &a),
         "list_tags" => list_tags(&c, &a),
         "list_pairings" => list_cases(&c, &a),
         "get_pairing" => get_pairing(&c, &a),

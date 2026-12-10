@@ -106,8 +106,8 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
     const targets = roles.filter(x => base.includes(x) && slotOf(x) && !slotOf(x)!.missing);
     if (!targets.length) return;
     const extra: MenuEntry[] = [
-      { id: 'rm-slot', label: t('ctx.removeFromPairing', { n: targets.length }), onSelect: () => void clearSlots(targets) },
-      ...(targets.length === 2 ? [{ id: 'swap-roles', label: t('ctx.swapRoles', { a: roleLabel(targets[0]), b: roleLabel(targets[1]) }), onSelect: () => void swapSlots(targets[0], targets[1]) }] : []),
+      { id: 'rm-slot', icon: <Icon name="minus" size={15} />, label: t('ctx.removeFromPairing', { n: targets.length }), onSelect: () => void clearSlots(targets) },
+      ...(targets.length === 2 ? [{ id: 'swap-roles', icon: <Icon name="refresh" size={15} />, label: t('ctx.swapRoles', { a: roleLabel(targets[0]), b: roleLabel(targets[1]) }), onSelect: () => void swapSlots(targets[0], targets[1]) }] : []),
     ];
     faceActions.openMenu(targets.map(x => slotOf(x)!.row as unknown as FaceRow), at, { keyboard, returnFocus: el, extra });
   };

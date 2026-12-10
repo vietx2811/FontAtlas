@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FaceRow } from '../../../features/library-grid/types';
 import { useShallow } from 'zustand/react/shallow';
 import type { Api, FaceDetailDto, FaceKeyDto, SimilarSource, SimilarFamilyPageDto } from '../../../api';
 import { useModelStore, useModelUi, type ModelStore } from '../../../store/model';
@@ -120,14 +121,14 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
     const openingScope = scope;
     try {
       const faces: FaceKeyDto[] = []; const scores: Record<string, number> = {};
-      for (let offset = 0; faces.length < 2000; offset += 200) {
-        const p = await api.similarFaces(detail.row, { useImage: imageReady }, { offset, limit: 200 });
+      for (let offset = 0; faces.length < 2000; offset += 100) { // be tối đa 100 hàng mỗi trang
+        const p = await api.similarFaces(detail.row, { useImage: imageReady }, { offset, limit: 100 });
         for (const it of p.items) { const k: FaceKeyDto = { hashHex: it.row.hashHex, faceIndex: it.row.faceIndex }; if (!(faceKey(k) in scores)) { faces.push(k); scores[faceKey(k)] = it.score; } }
         if (!p.items.length || offset + p.items.length >= p.total) break;
       }
       if (!live.current || scopeRef.current !== openingScope) return;
       if (!faces.length) { setAllError(t('sim.none')); return; }
-      state.openSimilar({ face: { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }, name: detail.row.family, style: detail.row.subfamily, faces, scores }, gridScrollTop());
+      state.openSimilar({ face: { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }, row: detail.row as unknown as FaceRow, name: detail.row.family, style: detail.row.subfamily, faces, scores }, gridScrollTop());
     } catch (e) { if (live.current) setAllError(t('sim.allFail', { msg: e instanceof Error ? e.message : String(e) })); }
     finally { if (live.current) setAllBusy(false); }
   };

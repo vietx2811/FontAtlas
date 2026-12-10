@@ -221,8 +221,8 @@ export function ComparePage({ api, faces }: { api: Api; faces: FaceKeyDto[] }): 
     const allPinned = ids.every(i => pinnedNow.includes(i));
     const left = (session?.faces.length ?? 0) - ids.length;
     const out: MenuEntry[] = [
-      { id: 'cmp-pin', label: t(allPinned ? 'compare.unpin' : 'compare.pin'), onSelect: () => { for (const i of ids) if (pinnedNow.includes(i) === allPinned) ui.toggleComparePin(i); } },
-      { id: 'cmp-remove', label: t('ctx.removeFromCompare', { n: ids.length }), disabled: left < COMPARE_MIN, reason: t('compare.remove.min', { n: COMPARE_MIN }), onSelect: () => { for (const i of ids) useUiStore.getState().removeCompareFace(i); cards.clear(); } },
+      { id: 'cmp-pin', icon: <Icon name="pin" size={15} />, label: t(allPinned ? 'compare.unpin' : 'compare.pin'), onSelect: () => { for (const i of ids) if (pinnedNow.includes(i) === allPinned) ui.toggleComparePin(i); } },
+      { id: 'cmp-remove', icon: <Icon name="minus" size={15} />, label: t('ctx.removeFromCompare', { n: ids.length }), disabled: left < COMPARE_MIN, reason: t('compare.remove.min', { n: COMPARE_MIN }), onSelect: () => { for (const i of ids) useUiStore.getState().removeCompareFace(i); cards.clear(); } },
     ];
     return out;
   });
