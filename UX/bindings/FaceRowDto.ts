@@ -37,4 +37,8 @@ langBadge: LangBadgeDto | null,
 /**
  * Bản Library của font (điền ở truy vấn lưới; thiếu = chưa biết).
  */
-libraryState?: LibraryStateDto, };
+libraryState?: LibraryStateDto, 
+/**
+ * Độ giống 0–1 (1 = giống nhất, = 1 − khoảng cách đã kẹp). Chỉ có trong kết quả `similar_faces`.
+ */
+similarity?: number, };

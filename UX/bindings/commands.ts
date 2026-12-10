@@ -258,6 +258,7 @@ export interface TauriCommandMap {
   detect_font_managers: { args: Record<string, never>; result: FontManagerDto[] };
   get_face: { args: { face: FaceKeyDto; lang: LangDto }; result: FaceDetailDto };
   similar: { args: { face: FaceKeyDto; opts: SimilarOptsDto }; result: SimilarHitDto[] };
+  similar_faces: { args: { face: FaceKeyDto; opts: SimilarOptsDto; q: FaceQueryDto }; result: FacePageDto };
   similar_families: { args: { face: FaceKeyDto; opts: SimilarOptsDto; q: FaceQueryDto }; result: SimilarFamilyPageDto };
   axis_stats: { args: { q: FaceQueryDto }; result: AxisStatsDto[] };
   axis_histogram: { args: { q: FaceQueryDto; bins: number }; result: AxisHistogramDto[] };
@@ -292,6 +293,8 @@ export interface TauriCommandMap {
   reveal_source: { args: { sourceId: number }; result: null };
   reveal_backups: { args: Record<string, never>; result: null };
   language_list: { args: { q: FaceQueryDto }; result: LangListDto };
+  lang_recent: { args: Record<string, never>; result: string[] };
+  lang_recent_push: { args: { code: string }; result: string[] };
   lang_coverage: { args: { faceId: number; code: string }; result: LangCoverageDto };
   compare_faces: { args: { faces: FaceKeyDto[]; opts: CompareOptsDto }; result: CompareDto };
   pair_these: { args: { faces: FaceKeyDto[]; opts: PairTheseOptsDto }; result: PairComboDto[] };

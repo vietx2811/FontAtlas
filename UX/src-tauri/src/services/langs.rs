@@ -312,6 +312,50 @@ pub(crate) fn lang_filters(q: &FaceQueryDto) -> (Vec<fontatlas_store::LangFilter
 /// Cache `language_list` hết hạn sau từng này giây (phòng thay đổi không qua `bump`).
 const LIST_TTL: Duration = Duration::from_secs(30);
 
+/// Nhóm hiển thị của tên script trong langdata (Hyperglot). Tên lạ → `Other`; test bắt buộc phủ mọi script có trong dữ liệu.
+pub fn script_group(script: &str) -> ScriptGroupDto {
+    match script {
+        "Latin" => ScriptGroupDto::Latin,
+        "Cyrillic" => ScriptGroupDto::Cyrillic,
+        "Greek" => ScriptGroupDto::Greek,
+        "Arabic" | "Syriac" | "Thaana" => ScriptGroupDto::Arabic,
+        "Hebrew" => ScriptGroupDto::Hebrew,
+        "Devanagari" | "Bengali" | "Gujarati" | "Gurmukhi" | "Kannada" | "Malayalam" | "Oriya" | "Sinhala" | "Tamil"
+        | "Telugu" => ScriptGroupDto::Indic,
+        "Chinese" | "Kanji" | "Hanja" | "Hiragana" | "Katakana" | "Hangul" => ScriptGroupDto::Cjk,
+        _ => ScriptGroupDto::Other,
+    }
+}
+
+/// Số ngôn ngữ gần đây tối đa.
+pub const RECENT_MAX: usize = 8;
+
+/// Ngôn ngữ vừa chọn gần đây (mới nhất trước, tối đa 8), chỉ mã còn có trong langdb.
+pub fn lang_recent(state: &AppState) -> Result<Vec<String>, CmdError> {
+    let raw = state.with_user(|u| Ok(u.setting(crate::services::keys::LANG_RECENT)?))?;
+    let db = langdb();
+    let mut out: Vec<String> = Vec::new();
+    for c in raw.unwrap_or_default().split(',').filter(|c| !c.is_empty()) {
+        if db.get(c).is_some() && !out.iter().any(|x| x == c) && out.len() < RECENT_MAX {
+            out.push(c.to_string());
+        }
+    }
+    Ok(out)
+}
+
+/// Ghi nhận một ngôn ngữ vừa chọn: lên đầu danh sách, bỏ trùng, cắt còn 8. Mã không có trong langdb bị từ chối.
+pub fn lang_recent_push(state: &AppState, code: &str) -> Result<Vec<String>, CmdError> {
+    if langdb().get(code).is_none() {
+        return Err(CmdError::invalid_arg(format!("không có ngôn ngữ `{code}`")));
+    }
+    let mut v = lang_recent(state)?;
+    v.retain(|c| c != code);
+    v.insert(0, code.to_string());
+    v.truncate(RECENT_MAX);
+    state.with_user(|u| Ok(u.set_setting(crate::services::keys::LANG_RECENT, &v.join(","))?))?;
+    Ok(v)
+}
+
 pub fn language_list(state: &AppState, q: &FaceQueryDto) -> Result<LangListDto, CmdError> {
     // khoá cache: truy vấn đã bỏ phần không ảnh hưởng tới tập (ngôn ngữ, sắp xếp, phân trang)
     let mut norm = q.clone();
@@ -357,6 +401,7 @@ pub fn language_list(state: &AppState, q: &FaceQueryDto) -> Result<LangListDto, 
                 name_en: e.name_en.clone(),
                 autonym: e.autonym.clone(),
                 script: e.script.clone(),
+                script_group: script_group(&e.script),
                 full: c.full,
                 near: c.near,
             })

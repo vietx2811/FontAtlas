@@ -191,22 +191,7 @@ pub(crate) fn similar_families_where(
     let b = bundle(state)?;
     let key = ix_of(&b, face)?;
     let allowed = crate::services::library::matching_keys(state, q)?;
-    // A Latin source font should not be matched to CJK/Indic families by their Latin subset
-    // (real system fonts: Avenir Next -> Hiragino, Sangam MN). Non-Latin sources keep all.
-    let latin_source = !b.meta.get(&key).is_some_and(|m| m.non_latin_primary);
-    let filter = |p: &FaceProfile| {
-        allowed.contains(&p.key)
-            && keep(&p.key)
-            && (!latin_source || !b.meta.get(&p.key).is_some_and(|m| m.non_latin_primary))
-            && (!opts.vi_only || b.meta.get(&p.key).is_some_and(|m| m.vi_supported))
-            && (opts.source_ids.is_empty()
-                || b.meta
-                    .get(&p.key)
-                    .is_some_and(|m| m.source_ids.iter().any(|s| opts.source_ids.contains(s))))
-            && opts
-                .weight_range
-                .is_none_or(|[lo, hi]| p.weight_class.is_some_and(|w| w >= lo && w <= hi))
-    };
+    let filter = ranked_filter(&b, &key, opts, &allowed, keep);
     let o = SimilarOptions {
         weights: GroupWeights {
             proportion: opts.weights.proportion,
@@ -282,6 +267,77 @@ pub(crate) fn similar_families_where(
         offset: q.offset,
         items,
     })
+}
+
+/// Bộ lọc ứng viên chung của `similar_families` và `similar_faces`: nằm trong tập `q`, qua `keep`, đúng bộ lọc `opts`.
+fn ranked_filter<'a>(
+    b: &'a IndexBundle,
+    key: &IxKey,
+    opts: &'a SimilarOptsDto,
+    allowed: &'a std::collections::HashSet<IxKey>,
+    keep: &'a dyn Fn(&IxKey) -> bool,
+) -> impl Fn(&FaceProfile) -> bool + 'a {
+    // A Latin source font should not be matched to CJK/Indic families by their Latin subset
+    // (real system fonts: Avenir Next -> Hiragino, Sangam MN). Non-Latin sources keep all.
+    let latin_source = !b.meta.get(key).is_some_and(|m| m.non_latin_primary);
+    move |p: &FaceProfile| {
+        allowed.contains(&p.key)
+            && keep(&p.key)
+            && (!latin_source || !b.meta.get(&p.key).is_some_and(|m| m.non_latin_primary))
+            && (!opts.vi_only || b.meta.get(&p.key).is_some_and(|m| m.vi_supported))
+            && (opts.source_ids.is_empty()
+                || b.meta
+                    .get(&p.key)
+                    .is_some_and(|m| m.source_ids.iter().any(|s| opts.source_ids.contains(s))))
+            && opts
+                .weight_range
+                .is_none_or(|[lo, hi]| p.weight_class.is_some_and(|w| w >= lo && w <= hi))
+    }
+}
+
+/// "Show all": mọi face tương tự một face, hàng giống `query_faces`, xếp theo điểm giảm dần, phân trang `q.offset`/`q.limit`
+/// (≤ 100, mặc định 12) và lọc theo `q` như `query_faces`. Face nguồn bị LOẠI (không có hạng 0). Mỗi hàng có `similarity`
+/// (0–1). Không có chế độ 3 tầng ở mức face: `opts.mode` bị bỏ qua, xếp theo `opts.weights`/`useImage`.
+pub fn similar_faces(
+    state: &AppState,
+    face: &FaceKeyDto,
+    opts: &SimilarOptsDto,
+    q: &FaceQueryDto,
+) -> Result<FacePageDto, CmdError> {
+    if opts.weight_range.is_some_and(|[lo, hi]| lo > hi) {
+        return Err(CmdError::invalid_arg("weightRange đảo ngược"));
+    }
+    let b = bundle(state)?;
+    let key = ix_of(&b, face)?;
+    let allowed = crate::services::library::matching_keys(state, q)?;
+    let keep = |_: &IxKey| true;
+    let base = ranked_filter(&b, &key, opts, &allowed, &keep);
+    // như `similar_families`: font hệ thống ẩn (".Aqua Kana") không bao giờ được gợi ý
+    let filter = |p: &FaceProfile| !is_hidden_family(&p.family) && base(p);
+    let o = SimilarOptions {
+        weights: GroupWeights {
+            proportion: opts.weights.proportion,
+            weight: opts.weights.weight,
+            structure: opts.weights.structure,
+            detail: opts.weights.detail,
+        },
+        embed_weight: if opts.use_image { None } else { Some(0.0) },
+        k: b.len(),
+    };
+    let hits = match b.index.similar_with(&key, &o, &filter) {
+        Ok(h) => h,
+        Err(IndexError::NotComparable(_)) if opts.use_image && b.index.has_image(&key) => {
+            b.index.similar_image_only(&key, b.len(), &filter)?
+        }
+        Err(e) => return Err(e.into()),
+    };
+    let ranked: Vec<(i64, f32, f32)> = hits
+        .iter()
+        .filter_map(|h| Some((b.meta.get(&h.key)?.face_id, h.distance)))
+        .enumerate()
+        .map(|(i, (id, d))| (id, (hits.len() - i) as f32, (1.0 - d).clamp(0.0, 1.0)))
+        .collect();
+    crate::services::library::query_faces_ranked(state, q, &ranked)
 }
 
 /// Family names starting with '.' are macOS-private system fonts.

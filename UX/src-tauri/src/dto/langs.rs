@@ -68,6 +68,21 @@ pub struct LangReadyDto {
     pub total: u64,
 }
 
+/// Nhóm chữ viết để gom danh sách ngôn ngữ (bộ lọc ngôn ngữ): Latin, Cyrillic, Greek, Arabic, Hebrew, Indic, CJK, còn lại.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, rename_all = "snake_case")]
+pub enum ScriptGroupDto {
+    Latin,
+    Cyrillic,
+    Greek,
+    Arabic,
+    Hebrew,
+    Indic,
+    Cjk,
+    Other,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -77,6 +92,8 @@ pub struct LangItemDto {
     pub name_en: String,
     pub autonym: String,
     pub script: String,
+    /// Nhóm của `script` (giao diện gom ngôn ngữ theo nhóm này).
+    pub script_group: ScriptGroupDto,
     /// Số face đủ 100% (trong tập lọc hiện tại, bỏ điều kiện `langs`; chỉ face đã tính).
     pub full: u32,
     /// Số face đạt ít nhất `near` (gồm cả `full`).

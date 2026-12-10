@@ -498,3 +498,45 @@ fn vie_is_near_not_full_when_precomposed_letters_are_missing() {
     assert_eq!(langs::run_backfill(&st), 0, "không đọc lại file");
     check();
 }
+
+#[test]
+fn every_script_in_langdata_has_a_group_and_the_big_ones_are_not_other() {
+    use fontatlas_core::langdata::langdb;
+    let mut seen = std::collections::BTreeSet::new();
+    for e in langdb().entries() {
+        seen.insert(e.script.clone());
+    }
+    assert!(seen.len() > 40, "dữ liệu script bất thường: {}", seen.len());
+    let other: Vec<_> = seen.iter().filter(|s| langs::script_group(s) == ScriptGroupDto::Other).collect();
+    // `Other` chỉ là script hiếm/cổ; mọi script thuộc 7 nhóm đầu phải được map tường minh
+    for s in ["Latin", "Cyrillic", "Greek", "Arabic", "Hebrew", "Devanagari", "Tamil", "Chinese", "Hangul", "Kanji"] {
+        assert!(seen.contains(s), "{s} không còn trong langdata: sửa test");
+        assert_ne!(langs::script_group(s), ScriptGroupDto::Other, "{s}");
+    }
+    assert_eq!(langs::script_group("Latin"), ScriptGroupDto::Latin);
+    assert_eq!(langs::script_group("Hiragana"), ScriptGroupDto::Cjk);
+    assert_eq!(langs::script_group("Bengali"), ScriptGroupDto::Indic);
+    assert_eq!(langs::script_group("Linear B"), ScriptGroupDto::Other);
+    // báo script mới xuất hiện ở `Other` để người bảo trì cân nhắc (không fail)
+    eprintln!("script ở nhóm Other: {other:?}");
+}
+
+#[test]
+fn recent_languages_keep_eight_newest_first_without_duplicates_and_reject_unknown() {
+    let t = tempfile::tempdir().unwrap();
+    let st = state(t.path());
+    assert!(langs::lang_recent(&st).unwrap().is_empty());
+    for c in ["vie", "fra", "deu", "spa", "ita", "por", "pol", "nld", "swe", "dan"] {
+        langs::lang_recent_push(&st, c).unwrap();
+    }
+    let r = langs::lang_recent(&st).unwrap();
+    assert_eq!(r.len(), 8);
+    assert_eq!(r[0], "dan");
+    assert!(!r.contains(&"vie".to_string()));
+    let r = langs::lang_recent_push(&st, "deu").unwrap();
+    assert_eq!(r[0], "deu");
+    assert_eq!(r.iter().filter(|c| *c == "deu").count(), 1);
+    assert_eq!(r.len(), 8);
+    assert!(langs::lang_recent_push(&st, "zzz-nope").is_err());
+    assert_eq!(langs::lang_recent(&st).unwrap(), r);
+}

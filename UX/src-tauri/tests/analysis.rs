@@ -908,3 +908,39 @@ fn overall_ranking_matches_the_order_recorded_before_similar_modes() {
         }
     }
 }
+
+#[test]
+fn similar_faces_pages_in_score_order_excludes_source_and_follows_the_query() {
+    let d = tempfile::tempdir().unwrap();
+    let st = lib6(d.path());
+    let face = key(&find(&st, "Roboto"));
+    let opts = SimilarOptsDto::default();
+    let all = analysis::similar_faces(&st, &face, &opts, &FaceQueryDto { limit: 100, ..Default::default() }).unwrap();
+    assert!(all.total >= 2, "total {}", all.total);
+    assert_eq!(all.items.len() as u64, all.total);
+    // face nguồn bị loại (không có hạng 0)
+    assert!(all.items.iter().all(|r| !(r.hash_hex == face.hash_hex && r.face_index == face.face_index)));
+    // điểm 0–1, giảm dần theo thứ tự trả về
+    let sims: Vec<f32> = all.items.iter().map(|r| r.similarity.expect("có similarity")).collect();
+    assert!(sims.iter().all(|s| (0.0..=1.0).contains(s)));
+    assert!(sims.windows(2).all(|w| w[0] >= w[1]), "{sims:?}");
+    // phân trang từng hàng ra đúng thứ tự cũ, total không đổi
+    let mut paged = Vec::new();
+    for off in 0..all.total as u32 {
+        let p = analysis::similar_faces(&st, &face, &opts, &FaceQueryDto { offset: off, limit: 1, ..Default::default() }).unwrap();
+        assert_eq!(p.total, all.total);
+        paged.extend(p.items);
+    }
+    let ids = |v: &[FaceRowDto]| v.iter().map(|r| r.face_id).collect::<Vec<_>>();
+    assert_eq!(ids(&paged), ids(&all.items));
+    // lọc theo q: chỉ face trong collection
+    let fav = library::create_collection(&st, "One", None).unwrap();
+    let target = FaceKeyDto { hash_hex: all.items[1].hash_hex.clone(), face_index: all.items[1].face_index };
+    library::add_to_collection(&st, fav.id, std::slice::from_ref(&target)).unwrap();
+    let only = analysis::similar_faces(&st, &face, &opts, &FaceQueryDto { collection_id: Some(fav.id), ..Default::default() }).unwrap();
+    assert_eq!(only.total, 1);
+    assert_eq!(only.items[0].face_id, all.items[1].face_id);
+    // weightRange đảo ngược bị từ chối
+    let bad = SimilarOptsDto { weight_range: Some([900, 100]), ..Default::default() };
+    assert!(analysis::similar_faces(&st, &face, &bad, &FaceQueryDto::default()).is_err());
+}

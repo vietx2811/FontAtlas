@@ -150,6 +150,7 @@ macro_rules! command_list {
             async detect_font_managers() -> Result<Vec<FontManagerDto>, CmdError>;
             async get_face(face: FaceKeyDto, lang: LangDto) -> Result<FaceDetailDto, CmdError>;
             async similar(face: FaceKeyDto, opts: SimilarOptsDto) -> Result<Vec<SimilarHitDto>, CmdError>;
+            async similar_faces(face: FaceKeyDto, opts: SimilarOptsDto, q: FaceQueryDto) -> Result<FacePageDto, CmdError>;
             async similar_families(face: FaceKeyDto, opts: SimilarOptsDto, q: FaceQueryDto) -> Result<SimilarFamilyPageDto, CmdError>;
             async axis_stats(q: FaceQueryDto) -> Result<Vec<AxisStatsDto>, CmdError>;
             async axis_histogram(q: FaceQueryDto, bins: u32) -> Result<Vec<AxisHistogramDto>, CmdError>;
@@ -184,6 +185,8 @@ macro_rules! command_list {
             async reveal_source(source_id: i64) -> Result<(), CmdError>;
             async reveal_backups() -> Result<(), CmdError>;
             async language_list(q: FaceQueryDto) -> Result<LangListDto, CmdError>;
+            async lang_recent() -> Result<Vec<String>, CmdError>;
+            async lang_recent_push(code: String) -> Result<Vec<String>, CmdError>;
             async lang_coverage(face_id: i64, code: String) -> Result<LangCoverageDto, CmdError>;
             async compare_faces(faces: Vec<FaceKeyDto>, opts: CompareOptsDto) -> Result<CompareDto, CmdError>;
             async pair_these(faces: Vec<FaceKeyDto>, opts: PairTheseOptsDto) -> Result<Vec<PairComboDto>, CmdError>;
@@ -615,6 +618,7 @@ cmd!(get_setting(key: String) -> Option<String> => |s| system::get_setting(s, &k
 cmd!(set_setting(key: String, value: String) -> () => |s| system::set_setting(s, &key, &value));
 cmd!(get_face(face: FaceKeyDto, lang: LangDto) -> FaceDetailDto => |s| analysis::get_face(s, &face, lang));
 cmd!(similar(face: FaceKeyDto, opts: SimilarOptsDto) -> Vec<SimilarHitDto> => |s| analysis::similar(s, &face, &opts));
+cmd!(similar_faces(face: FaceKeyDto, opts: SimilarOptsDto, q: FaceQueryDto) -> FacePageDto => |s| analysis::similar_faces(s, &face, &opts, &q));
 cmd!(similar_families(face: FaceKeyDto, opts: SimilarOptsDto, q: FaceQueryDto) -> SimilarFamilyPageDto => |s| analysis::similar_families(s, &face, &opts, &q));
 cmd!(axis_stats(q: FaceQueryDto) -> Vec<AxisStatsDto> => |s| analysis::axis_stats(s, &q));
 cmd!(axis_histogram(q: FaceQueryDto, bins: u32) -> Vec<AxisHistogramDto> => |s| analysis::axis_histograms(s, &q, bins));
@@ -675,6 +679,8 @@ cmd!(pack_restore_pending() -> Option<PackInfoDto> => |s| Ok(crate::services::or
 cmd!(pack_restore_cancel() -> bool => |s| Ok(crate::services::organized::pack_restore_cancel(s)));
 cmd!(import_paths_cancel() -> bool => |s| Ok(crate::services::import::cancel_import(s)));
 cmd!(source_download_cancel(source_id: i64) -> bool => |s| Ok(cloud_download::cancel_download(s, source_id)));
+cmd!(lang_recent() -> Vec<String> => |s| langs::lang_recent(s));
+cmd!(lang_recent_push(code: String) -> Vec<String> => |s| langs::lang_recent_push(s, &code));
 cmd!(language_list(q: FaceQueryDto) -> LangListDto => |s| langs::language_list(s, &q));
 cmd!(lang_coverage(face_id: i64, code: String) -> LangCoverageDto => |s| langs::lang_coverage(s, face_id, &code));
 cmd!(duplicate_groups(q: FaceQueryDto) -> Vec<DuplicateGroupDto> => |s| duplicates::duplicate_groups(s, &q));
