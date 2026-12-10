@@ -23,7 +23,7 @@ APPS="$(mktemp -d "$HOME/Applications/QA-FontAtlas-XXXXXX")"; APPS="$(cd "$APPS"
 BUILT="$TARGET/debug/bundle/macos/Font Atlas.app"
 SERVER=""
 # Chỉ dừng tiến trình có file chạy nằm trong thư mục tạm của chính lượt này (app mở lại mang PID khác).
-stop_apps() { local p; for p in $(pgrep -f "^$APPS/" || true); do kill "$p" 2>/dev/null || true; done; }
+stop_apps() { local p i; for p in $(pgrep -f "^$APPS/" || true); do kill "$p" 2>/dev/null || true; done; for i in $(seq 1 20); do pgrep -f "^$APPS/" >/dev/null || return 0; sleep 1; done; for p in $(pgrep -f "^$APPS/" || true); do kill -9 "$p" 2>/dev/null || true; done; sleep 1; }  # chờ app thật sự thoát: app còn sống thì lần mở kế chỉ đánh thức nó
 LOCK="${FONTATLAS_QA_LOCK:-/tmp/fontatlas-native-qa.lock}"
 finish() { stop_apps; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -f "$QA"/key-*; rm -rf "$APPS"; [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"; true; }
 trap finish EXIT

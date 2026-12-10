@@ -42,6 +42,8 @@
       await log(doneStep, true); return;
     }
     await log('start-old-version', st0 && st0.currentVersion === OLD, st0);
+    let traceOn = true, lastTr = '';
+    (async () => { while (traceOn) { const st = (() => { try { return window.__faNotices?.getState().notices.map(n => n.key + ':' + String(n.text).slice(0, 30)).join('|'); } catch (e) { return 'n/a'; } })(); const k = JSON.stringify([splashUp(), onbUp(), !!document.querySelector('.fa-lib'), [...document.querySelectorAll('[data-sonner-toast]')].length, st]); if (k !== lastTr) { lastTr = k; await log('trace', true, { splash: splashUp(), onb: onbUp(), lib: !!document.querySelector('.fa-lib'), toasts: [...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent.slice(0, 40)), store: st }); } await sleep(300); } })();
     if (first) {
       // Bản mới đã báo cho backend nhưng splash/onboarding còn hiện: CHƯA được có toast.
       
