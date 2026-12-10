@@ -13,6 +13,7 @@ type State = { detail: FaceDetailDto | null; styles: FamilyStyleDto[]; error: st
 export function useFaceDetail(api: Api): State & { retry(): void; face: FaceKeyDto | null } {
   const selectedId = useUiStore(s => s.selectedId);
   const style = useUiStore(s => s.style);
+  const contentRev = useUiStore(s => s.contentRev); // phân tích lại xong → đọc lại chi tiết tại chỗ
   const [state, setState] = useState<State>({ detail: null, styles: [], error: null, loading: false });
   const [attempt, setAttempt] = useState(0);
   const [family, setFamily] = useState<{ id: string; family: string; styles: FamilyStyleDto[] } | null>(null);
@@ -28,7 +29,7 @@ export function useFaceDetail(api: Api): State & { retry(): void; face: FaceKeyD
       if (alive) setFamily({ id: selectedId, family: d.row.family, styles });
     })().catch(e => { if (alive) setState(s => ({ ...s, error: e?.message ?? String(e), loading: false })); });
     return () => { alive = false; };
-  }, [api, selectedId, attempt]);
+  }, [api, selectedId, attempt, contentRev]);
 
   // Bước 2: face của kiểu đang chọn (mặc định: chính face được chọn).
   const picked = family && family.id === selectedId ? family.styles.find(s => styleLabel(s) === style) : undefined;

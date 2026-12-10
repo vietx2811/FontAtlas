@@ -19,13 +19,35 @@ describe('reanalyze', () => {
     expect(reanalyzeSummary(rep({ files: 0, failed: 1 })).kind).toBe('error');
   });
 
-  it('sends each face once, reports, and reloads the grid when something changed', async () => {
+  it('sends each face once and reports', async () => {
     const reanalyzeFaces = vi.fn().mockResolvedValue(rep());
-    const before = useUiStore.getState().gridRev;
     await runReanalyze({ reanalyzeFaces } as unknown as Api, [key(1), key(2), key(1)]);
     expect(reanalyzeFaces).toHaveBeenCalledWith([key(1), key(2)]);
-    expect(useUiStore.getState().gridRev).toBe(before + 1);
     expect(useNoticeStore.getState().notices.map(n => n.text)).toEqual(['Đã phân tích lại 2 file']);
+  });
+
+  it('re-analyzing faces refreshes in place: no grid remount, no libraryRev bump', async () => {
+    const reanalyzeFaces = vi.fn().mockResolvedValue(rep({ files: 1, faces: 1 }));
+    const b = useUiStore.getState();
+    await runReanalyze({ reanalyzeFaces } as unknown as Api, [key(1)]);
+    const a = useUiStore.getState();
+    expect(a.gridRev).toBe(b.gridRev);
+    expect(a.libraryRev).toBe(b.libraryRev);
+    expect(a.contentRev).toBe(b.contentRev + 1);
+  });
+
+  it('falls back to the full reload when a file changed on disk', async () => {
+    const reanalyzeFaces = vi.fn().mockResolvedValue(rep({ changed: 1 }));
+    const before = useUiStore.getState().gridRev;
+    await runReanalyze({ reanalyzeFaces } as unknown as Api, [key(1)]);
+    expect(useUiStore.getState().gridRev).toBe(before + 1);
+  });
+
+  it('does not touch the library when nothing was analyzed', async () => {
+    const reanalyzeFaces = vi.fn().mockResolvedValue(rep({ files: 0, failed: 0 }));
+    const b = useUiStore.getState();
+    await runReanalyze({ reanalyzeFaces } as unknown as Api, [key(1)]);
+    expect(useUiStore.getState()).toMatchObject({ gridRev: b.gridRev, libraryRev: b.libraryRev, contentRev: b.contentRev });
   });
 
   it('does nothing without faces; reports a failed call', async () => {
@@ -42,8 +64,10 @@ describe('reanalyze', () => {
       .mockResolvedValueOnce({ total: 3, items: [key(1), key(2)] })
       .mockResolvedValueOnce({ total: 3, items: [key(3)] });
     const reanalyzeFaces = vi.fn().mockResolvedValue(rep({ files: 3 }));
+    const gridBefore = useUiStore.getState().gridRev;
     await runReanalyzeSource({ queryFaces, reanalyzeFaces } as unknown as Api, 7);
     expect(queryFaces.mock.calls.map(c => [c[0].sourceIds, c[0].offset])).toEqual([[[7], 0], [[7], 2]]);
     expect(reanalyzeFaces).toHaveBeenCalledWith([key(1), key(2), key(3)]);
+    expect(useUiStore.getState().gridRev).toBe(gridBefore + 1); // cả nguồn: nạp lại đầy đủ
   });
 });

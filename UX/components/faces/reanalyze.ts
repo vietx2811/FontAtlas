@@ -1,4 +1,4 @@
-// "Phân tích lại": gọi backend (tiến độ hiện ở khay việc nền), báo tóm tắt, nạp lại lưới.
+// "Phân tích lại": gọi backend (tiến độ hiện ở khay việc nền), báo tóm tắt, làm tươi đúng các thẻ bị ảnh hưởng (tại chỗ, giữ cuộn và lựa chọn).
 import type { Api, FaceKeyDto } from '../../api';
 import type { ReanalyzeReportDto } from '../../bindings';
 import { formatNumber, t, tn } from '../../i18n';
@@ -22,14 +22,18 @@ export function reanalyzeSummary(r: ReanalyzeReportDto): { kind: 'info' | 'error
   return { kind: r.files === 0 && r.failed > 0 ? 'error' : 'info', text: parts.join(' · ') };
 }
 
-export async function runReanalyze(api: Api, faces: readonly FaceKeyDto[]): Promise<void> {
+/** `full`: nạp lại cả lưới + thư viện (cả nguồn). Mặc định chỉ làm tươi tại chỗ (contentRev); file đổi nội dung (changed > 0) cũng nạp đầy đủ vì phải quét lại. */
+export async function runReanalyze(api: Api, faces: readonly FaceKeyDto[], opts: { full?: boolean } = {}): Promise<void> {
   const unique = [...new Map(faces.map(f => [`${f.hashHex}:${f.faceIndex}`, { hashHex: f.hashHex, faceIndex: f.faceIndex }])).values()];
   if (!unique.length) return;
   try {
     const report = await api.reanalyzeFaces(unique);
     const s = reanalyzeSummary(report);
     say(s.kind, s.text);
-    if (report.files + report.failed > 0) useUiStore.getState().bumpLibrary(true);
+    if (report.files + report.failed > 0) {
+      if (opts.full || report.changed > 0) useUiStore.getState().bumpLibrary(true);
+      else useUiStore.getState().bumpContent();
+    }
   } catch (e) { fail(e); }
 }
 
@@ -43,5 +47,5 @@ export async function runReanalyzeSource(api: Api, sourceId: number): Promise<vo
       if (!page.items.length || faces.length >= page.total) break;
     }
   } catch (e) { fail(e); return; }
-  await runReanalyze(api, faces);
+  await runReanalyze(api, faces, { full: true });
 }
