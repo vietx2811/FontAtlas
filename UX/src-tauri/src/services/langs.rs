@@ -11,6 +11,7 @@ use fontatlas_store::{FaceQuery, LangRow, Store};
 use crate::dto::langs::*;
 use crate::dto::library::FaceQueryDto;
 use crate::error::CmdError;
+use crate::services::anatomy::{Job, Phase};
 use crate::state::AppState;
 
 pub const DEFAULT_BADGE_LANG: &str = "vie";
@@ -54,6 +55,8 @@ pub struct LangSupervisor {
     /// Tăng mỗi khi dữ liệu ngôn ngữ hoặc thư viện đổi: khoá của cache `language_list`.
     epoch: AtomicU64,
     cache: Mutex<Option<ListCache>>,
+    /// Pha và việc trên khay của job giải phẫu (độ phủ ngôn ngữ rồi đo đặc trưng).
+    pub(crate) anatomy: crate::services::anatomy::Tracker,
 }
 
 struct ListCache {
@@ -211,6 +214,8 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let Ok(pending) = store.lang_pending(&version, usize::MAX >> 1) else { return Pass::default() };
     let mut pass = Pass::default();
     let _low = crate::services::activity::LowPriority::enter();
+    let total = store.lang_progress(&version).map_or(0, |p| p.total);
+    let mut job = (!pending.is_empty()).then(|| Job::new(state, Phase::Langs, pending.len(), total));
     for p in pending {
         if state.langs.stop.load(Ordering::SeqCst) {
             return pass;
@@ -232,6 +237,9 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
         };
         if store.put_face_langs(&p.key, &version, &rows).is_ok() {
             pass.done += 1;
+            if let Some(j) = job.as_mut() {
+                j.progress(pass.done);
+            }
             if pass.done % 100 == 0 {
                 state.langs.bump(); // tiến độ hiện ra dần trong lúc lượt còn chạy
             }

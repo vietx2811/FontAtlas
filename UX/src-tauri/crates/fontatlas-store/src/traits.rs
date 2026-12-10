@@ -58,6 +58,21 @@ impl Store {
         Ok(out)
     }
 
+    /// (còn chờ đo, tổng) face còn file trên đĩa. Hai phép đếm, không nạp đường dẫn: dùng cho chỉ báo tiến độ.
+    pub fn traits_progress(&self, version: &str) -> Result<(u64, u64), StoreError> {
+        const LIVE: &str = "EXISTS (SELECT 1 FROM file_locations l WHERE l.file_id = f.file_id AND l.missing = 0)";
+        let total: i64 = self.conn.query_row(&format!("SELECT count(*) FROM faces f WHERE {LIVE}"), [], |r| r.get(0))?;
+        let pending: i64 = self.conn.query_row(
+            &format!(
+                "SELECT count(*) FROM faces f JOIN files fi ON fi.file_id = f.file_id
+                 WHERE {LIVE} AND NOT EXISTS (SELECT 1 FROM face_traits t WHERE t.hash = fi.hash AND t.face_index = f.face_index AND t.traits_version = ?1)"
+            ),
+            [version],
+            |r| r.get(0),
+        )?;
+        Ok((pending.clamp(0, total.max(0)) as u64, total.max(0) as u64))
+    }
+
     /// Thay toàn bộ đặc trưng của một face ở `version`.
     pub fn put_face_traits(&self, key: &FaceKey, version: &str, traits: &[TraitValue]) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;

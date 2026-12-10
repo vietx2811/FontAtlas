@@ -5,6 +5,7 @@ pub mod backup;
 pub mod gf;
 pub mod activation;
 pub mod analysis;
+pub mod anatomy;
 pub mod auto;
 pub mod cases;
 pub mod dup_resolve;

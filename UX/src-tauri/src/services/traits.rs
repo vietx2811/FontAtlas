@@ -8,6 +8,7 @@ use fontatlas_core::{FontFile, pairing};
 use fontatlas_store::{Store, is_adobe_cc_path};
 
 use crate::services::activity::LowPriority;
+use crate::services::anatomy::{Job, Phase, Why};
 use crate::services::langs::Pass;
 use crate::state::AppState;
 
@@ -26,11 +27,19 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let _low = LowPriority::enter();
     let Ok(store) = Store::open_library_only(&state.dirs.data) else { return pass };
     let Ok(pending) = store.traits_pending(TRAITS_VERSION, usize::MAX >> 1) else { return pass };
+    let total = store.traits_progress(TRAITS_VERSION).map_or(0, |(_, t)| t);
+    let mut job = (!pending.is_empty()).then(|| Job::new(state, Phase::Traits, pending.len(), total));
     for p in pending {
         // nhường: đang quét, hoặc người dùng đang thao tác trong app
         let give_up = || state.langs.stopping() || state.langs.has_signal();
         while (state.scans.is_busy() || state.activity.in_use()) && !give_up() {
+            if let Some(j) = job.as_mut() {
+                j.wait(Some(if state.activity.in_use() { Why::InUse } else { Why::Scan }));
+            }
             std::thread::sleep(Duration::from_millis(250));
+        }
+        if let Some(j) = job.as_mut() {
+            j.wait(None);
         }
         // font mới cần ngôn ngữ (ưu tiên hơn): trả luồng, lượt sau đo tiếp phần còn chờ
         if give_up() {
@@ -49,6 +58,9 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
         }
         if store.put_face_traits(&p.key, TRAITS_VERSION, &values).is_ok() {
             pass.done += 1;
+            if let Some(j) = job.as_mut() {
+                j.progress(pass.done);
+            }
         } else {
             pass.skipped += 1;
         }

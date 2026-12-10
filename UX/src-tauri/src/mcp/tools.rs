@@ -1009,15 +1009,16 @@ fn facet_cells(c: &Ctx, a: &Args, dims: &[&str]) -> Result<Value, ToolError> {
 
 /// Giá trị các đặc trưng giải phẫu đã ship của một font: `{trait: {code, beta, quality}}`; đặc trưng chưa đo/thất bại/mã ngoài bảng thì bỏ.
 fn anatomy_of(c: &Ctx, key: &FaceKeyDto) -> Result<Value, ToolError> {
-    use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION, is_beta};
-    let Ok(hash) = blake3::Hash::from_hex(&key.hash_hex) else { return Ok(Value::Null) };
-    let fk = fontatlas_store::FaceKey { hash: *hash.as_bytes(), face_index: key.face_index };
-    let stored = c.r.state.with_store(|s| Ok(s.face_traits(&fk, TRAITS_VERSION)?))?;
+    // cùng nguồn với lệnh Tauri `get_face_traits`
+    let t = match crate::services::anatomy::face_traits(&c.r.state, key) {
+        Ok(t) => t,
+        Err(e) if e.code == "invalid_arg" => return Ok(Value::Null),
+        Err(e) => return Err(e.into()),
+    };
     let mut out = Map::new();
-    for (id, codes) in SHIPPED {
-        let Some(t) = stored.iter().find(|t| t.id == *id && t.quality != "failed") else { continue };
-        let Some(code) = t.code.as_deref().filter(|x| codes.contains(x) || *x == NOT_APPLICABLE) else { continue };
-        out.insert(id.to_string(), json!({ "code": code, "beta": is_beta(id, code), "quality": t.quality }));
+    for x in t.traits.iter().filter(|x| x.quality != "failed") {
+        let Some(code) = x.code.as_deref() else { continue };
+        out.insert(x.id.clone(), json!({ "code": code, "beta": x.is_beta, "quality": x.quality }));
     }
     Ok(if out.is_empty() { Value::Null } else { Value::Object(out) })
 }

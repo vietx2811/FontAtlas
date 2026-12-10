@@ -16,6 +16,7 @@ use crate::dto::auto::*;
 use crate::dto::backup::{BackupItemDto, BackupRestoreDto, BackupStatusDto};
 use crate::services::library_adopt::{AdoptPreviewDto, AdoptResultDto};
 use crate::dto::analysis::*;
+use crate::dto::anatomy::*;
 use crate::dto::cases::*;
 use crate::dto::dup_resolve::*;
 use crate::dto::family_cards::*;
@@ -37,7 +38,7 @@ use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPrev
 use crate::services::{
     ai_connect, gf, online,
     ai_control, app_sets, family_cards,
-    activation, analysis, auto, backup, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_adopt, library_copy, library_move, library_ops, model, onboarding, pairs,
+    activation, analysis, anatomy, auto, backup, boot, brief, cases, cloud_download, compare, describe, dup_resolve, duplicates, embed, langs, library, library_adopt, library_copy, library_move, library_ops, model, onboarding, pairs,
     preview,
     settings, sources, suggest, suggest_pair, system, update,
 };
@@ -236,6 +237,8 @@ macro_rules! command_list {
             async embed_resume() -> Result<(), CmdError>;
             async embed_subscribe(on_event: Channel<EmbedEvent>, subscriber: Option<String>) -> Result<(), CmdError>;
             async embed_failures() -> Result<Vec<EmbedFailureDto>, CmdError>;
+            async anatomy_status() -> Result<AnatomyStatusDto, CmdError>;
+            async get_face_traits(face: FaceKeyDto) -> Result<FaceTraitsDto, CmdError>;
             async queue_pause_all() -> Result<(), CmdError>;
             async queue_resume_all() -> Result<(), CmdError>;
             async activation_state() -> Result<Vec<ActivationStateDto>, CmdError>;
@@ -743,6 +746,8 @@ cmd!(embed_resume() -> () => |s| {
     Ok(())
 });
 cmd!(embed_failures() -> Vec<EmbedFailureDto> => |s| embed::embed_failures(s));
+cmd!(anatomy_status() -> AnatomyStatusDto => |s| anatomy::status(s));
+cmd!(get_face_traits(face: FaceKeyDto) -> FaceTraitsDto => |s| anatomy::face_traits(s, &face));
 cmd!(queue_pause_all() -> () => |s| {
     embed::pause_all(s);
     Ok(())
