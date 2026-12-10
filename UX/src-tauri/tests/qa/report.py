@@ -55,7 +55,7 @@ if front and os.path.exists(front):
     locked = sum(r.endswith("\tloginwindow") for r in rows)
     if locked:
         print("ENV: màn hình khoá trong lượt QA (%d/%d lần ghi) — WebView không vẽ khung hình, bước cần toast/focus có thể đỏ" % (locked, len(rows)))
-if "done" not in seen:
+if not any(x == "done" or x.startswith("done-") for x in seen):  # done-<ca>: các pha của update_e2e.sh
     print("FAIL    ?s done (script không chạy tới bước cuối — QA dừng sớm, app treo hoặc hết 15 phút)")
     fail += 1
 if env is not None and fail:

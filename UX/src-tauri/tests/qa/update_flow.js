@@ -7,9 +7,91 @@
   const log = async (step, ok, detail) => inv('set_setting', { key: 'ui.qa.u' + Date.now() + Math.random().toString(36).slice(2, 6), value: JSON.stringify({ step, ok, detail }) });
   const status = () => inv('update_status');
   const settle = async () => { let s; for (let i = 0; i < 600; i++) { s = await status(); if (!['checking', 'downloading', 'installing'].includes(s.phase)) return s; await sleep(200); } return s; };
+
+  // ===== Luồng QUA GIAO DIỆN (0.9.2): toast → Xem → lớp phủ ghi chú → Cài đặt / Bỏ qua. Chạy với dữ liệu tạm, feed 127.0.0.1, khoá ký thử. =====
+  // MODE: ui = onboarding → toast → Xem → ghi chú vi/en → Cài đặt (sao lưu→tải→cài→mở lại, ghi %, rồi sau mở lại không còn toast);
+  //       skip1 = toast → Xem → Bỏ qua (toast/overlay tắt, khoá ui.update.skipped = bản đó); skip2 = mở lại cùng dữ liệu: KHÔNG toast cho bản đó;
+  //       skip3 = mở lại với feed bản mới hơn (__NEWER__): toast hiện lại.
+  const NEWER = '__NEWER__';
+  const doneStep = 'done-' + MODE;
+  const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
+  const toastFor = v => [...document.querySelectorAll('[data-sonner-toast]')].find(e => e.textContent.includes('Font Atlas') && e.textContent.includes(v));
+  const anyUpdateToast = () => [...document.querySelectorAll('[data-sonner-toast]')].find(e => /Font Atlas \d+\.\d+\.\d+/.test(e.textContent));
+  const splashUp = () => !!document.querySelector('[data-testid=splash]');
+  const onbUp = () => !!document.querySelector('.fa-onb');
+  const finishOnboarding = async () => {
+    const order = ['Đã hiểu', 'Không dùng', 'Bỏ qua', 'Tiếp tục', 'Bắt đầu', 'Vào thư viện'];
+    for (let i = 0; i < 90; i++) {
+      if (document.querySelector('.fa-lib') && !onbUp() && !document.querySelector('[role=dialog]')) return true;
+      for (const tx of order) { const b = [...document.querySelectorAll('.fa-onb button, [role=dialog] button')].find(x => x.textContent.trim() === tx && !x.disabled); if (b) { b.click(); break; } }
+      await sleep(700);
+    }
+    return false;
+  };
+  const uiFlow = async () => {
+    window.__faLocale && await wait(() => window.__faLocale, 20000); window.__faLocale?.('vi'); await sleep(300);
+    const V = MODE === 'skip3' ? NEWER : NEW;
+    const first = MODE === 'ui' || MODE === 'skip1';
+    const st0 = await (async () => { for (let i = 0; i < 150; i++) { try { return await status(); } catch (e) { await sleep(200); } } return null; })();
+    // Đang cài bản mới (sau khi mở lại): không còn gì để báo.
+    if (st0 && st0.currentVersion === NEW && MODE === 'ui') {
+      await wait(() => document.querySelector('.fa-lib'), 60000); await sleep(6000);
+      await log('relaunched-new-version', true, st0);
+      await log('no-toast-after-update', !anyUpdateToast(), { toasts: [...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent.slice(0, 80)) });
+      await log(doneStep, true); return;
+    }
+    await log('start-old-version', st0 && st0.currentVersion === OLD, st0);
+    if (first) {
+      // Bản mới đã báo cho backend nhưng splash/onboarding còn hiện: CHƯA được có toast.
+      
+      let avail = null; for (let i = 0; i < 100 && !(avail && avail.phase === 'available'); i++) { avail = await status(); await sleep(200); }
+      const blocked = splashUp() || onbUp();
+      await log('toast-waits-splash-and-onboarding', avail.phase === 'available' && (!blocked || !anyUpdateToast()), { phase: avail.phase, version: avail.version, splash: splashUp(), onboarding: onbUp(), toastWhileBlocked: !!anyUpdateToast() });
+      const ok = await finishOnboarding();
+      await log('onboarding-finished', ok, { lib: !!document.querySelector('.fa-lib') });
+    } else { await wait(() => document.querySelector('.fa-lib'), 60000); }
+    await wait(() => !splashUp(), 25000);
+    if (MODE === 'skip2') {
+      // Cùng dữ liệu, cùng feed: backend vẫn thấy bản đó, nhưng giao diện phải im lặng (đã Bỏ qua).
+      let s2 = null; for (let i = 0; i < 100 && !(s2 && s2.phase === 'available'); i++) { s2 = await status(); await sleep(200); }
+      await sleep(8000);
+      const skipped = await inv('get_setting', { key: 'ui.update.skipped' });
+      await log('skipped-version-no-toast-after-restart', s2.phase === 'available' && s2.version === NEW && skipped === NEW && !anyUpdateToast(), { s2, skipped, toasts: [...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent.slice(0, 80)) });
+      await log(doneStep, true); return;
+    }
+    const toast = await wait(() => toastFor(V), 40000);
+    await log(MODE === 'skip3' ? 'newer-version-toast-returns' : 'update-toast-after-splash', !!toast && !splashUp() && !onbUp(), { toast: toast ? toast.textContent.slice(0, 80) : null, splash: splashUp(), onboarding: onbUp(), skipped: await inv('get_setting', { key: 'ui.update.skipped' }) });
+    if (!toast) { await log(doneStep, false); return; }
+    if (MODE === 'skip3') { await log(doneStep, true); return; }
+    const view = [...toast.querySelectorAll('button')].find(b => b.textContent.trim() === 'Xem');
+    view?.click();
+    const notesEl = await wait(() => document.querySelector('[data-testid=update-notes]'), 8000);
+    const dlg = () => document.querySelector('[role=dialog]');
+    const vi = notesEl?.textContent ?? '';
+    await log('overlay-notes-vi', !!notesEl && vi.includes('QA-VI-MARK') && !vi.includes('QA-EN-MARK') && (dlg()?.textContent ?? '').includes(V), { notes: vi.slice(0, 160), title: dlg()?.querySelector('h1,h2,h3,[class*=title]')?.textContent ?? null });
+    window.__faLocale?.('en'); await sleep(600);
+    const en = document.querySelector('[data-testid=update-notes]')?.textContent ?? '';
+    await log('overlay-notes-en', en.includes('QA-EN-MARK') && !en.includes('QA-VI-MARK'), { notes: en.slice(0, 160) });
+    window.__faLocale?.('vi'); await sleep(400);
+    if (MODE === 'skip1') {
+      document.querySelector('[data-testid=update-skip]')?.click();
+      await wait(() => !document.querySelector('[data-testid=update-notes]') && !toastFor(V), 8000);
+      const sk = await inv('get_setting', { key: 'ui.update.skipped' });
+      await log('skip-closes-overlay-and-toast-saves-version', !document.querySelector('[data-testid=update-notes]') && !toastFor(V) && sk === NEW, { skipped: sk });
+      await log(doneStep, true); return;
+    }
+    // ui: Cài đặt chạy luồng thật (sao lưu → tải → cài → mở lại). Ghi mọi thay đổi pha / chữ tiến độ / % TRƯỚC khi app mở lại.
+    let last = '', stop = false; const seen = new Set(), pcts = new Set(), texts = new Set();
+    const poller = (async () => { while (!stop) { try { const x = await status(); seen.add(x.phase); if (x.totalBytes) pcts.add(Math.round(x.downloadedBytes * 100 / x.totalBytes)); const tx = document.querySelector('.fa-upd-progress')?.textContent ?? ''; if (tx) texts.add(tx.slice(0, 70)); const key = x.phase + '|' + tx; if (key !== last) { last = key; await log('install-progress', true, { phase: x.phase, pct: x.totalBytes ? Math.round(x.downloadedBytes * 100 / x.totalBytes) : null, text: tx.slice(0, 70) }); } } catch (e) {} await sleep(25); } })();
+    document.querySelector('[data-testid=update-install]')?.click();
+    await log('install-clicked', true, null);
+    await sleep(40000); stop = true; await poller;
+    await log('install-restarts-app', false, { seen: [...seen], pcts: [...pcts], texts: [...texts], s: await status() }); await log(doneStep, false);
+  };
   const attempt = async c => { try { await inv(c); return null; } catch (e) { return e && e.code ? e.code : String(e && e.message || e); } };
   try {
     let s = null; for (let i = 0; i < 150 && !s; i++) { try { s = await status(); } catch (e) { await sleep(200); } }
+    if (['ui', 'skip1', 'skip2', 'skip3'].includes(MODE)) { await uiFlow(); return; }
     if (s.currentVersion === NEW) { await log('relaunched-new-version', MODE === 'good', s); await log('done', true); return; }
     await log('start-old-version', s.currentVersion === OLD && s.phase !== 'disabled', s);
     s = await settle(); // lần kiểm tự động lúc mở app có thể đang chạy
