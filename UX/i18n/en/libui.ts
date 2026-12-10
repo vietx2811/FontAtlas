@@ -15,7 +15,7 @@ export const LIBUI_EN: Record<keyof typeof LIBUI_I18N, string> = {
   'lib.syncDlg.ok': 'Sync', 'lib.syncDlg.cancel': 'Cancel', 'lib.syncDlg.loading': 'Calculating…',
   'lib.syncDlg.error': 'Could not work out the sync',
   'lib.watched.tip': 'Watched Folders: your own folders. Font Atlas only reads them and never changes or deletes anything inside. Use Sync to copy fonts into the Library.',
-  'lib.det.label': 'Library', 'lib.det.in': 'Copied', 'lib.det.none': 'Not copied yet', 'lib.det.libraryLoc': 'Copy', 'lib.det.origLoc': 'Original', 'lib.det.missing': 'file missing',
+  'lib.det.label': 'Library', 'lib.det.in': 'Copied', 'lib.det.none': 'Not copied yet', 'lib.det.libraryLoc': 'Library location', 'lib.det.origLoc': 'Original', 'lib.det.missing': 'file missing',
   'lib.dup.mark': 'Library', 'lib.dup.mark.tip': 'The Library copy (Font Atlas’s own store) is always kept as the main one. A duplicate in a watched folder counts as synced.',
   'dup.blocked.library_copy': 'is the Library copy: kept as the main one, never hidden or removed',
   'lib.mark.none': 'Not in Library', 'lib.mark.none.tip': 'This font only exists in its original folder. Activating or favouriting it copies it into the Library.',

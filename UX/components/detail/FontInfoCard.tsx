@@ -15,32 +15,34 @@ export function FontInfoCard({ detail, expanded, onToggle, onReveal }: Props): R
   const [licOpen, setLicOpen] = useState(false);
   if (!detail) return null;
   const m = detail.metadata;
-  const base: Array<[string, string | null, string?]> = [[t('info.designer'), clean(m.designer)]];
-  const more: Array<[string, string | null, string?]> = [
-    [t('info.license'), paras(m.license), 'long'], [t('info.manufacturer'), clean(m.manufacturer)], [t('info.version'), clean(m.version)], [t('info.copyright'), paras(m.copyright), 'soft long'], [t('info.file'), clean(detail.file.path), 'mono'],
+  type Row = { id: string; label: string; value: string | null; cls?: string };
+  const base: Row[] = [{ id: 'designer', label: t('info.designer'), value: clean(m.designer) }];
+  const more: Row[] = [
+    { id: 'license', label: t('info.license'), value: paras(m.license), cls: 'long' }, { id: 'manufacturer', label: t('info.manufacturer'), value: clean(m.manufacturer) },
+    { id: 'version', label: t('info.version'), value: clean(m.version) }, { id: 'copyright', label: t('info.copyright'), value: paras(m.copyright), cls: 'soft long' }, { id: 'file', label: t('info.file'), value: clean(detail.file.path), cls: 'mono' },
   ];
-  // Library: gọn một dòng (Đã có / Chưa có); mở rộng thì liệt kê từng vị trí (Library · đường dẫn). Thiếu `locations` = BE chưa có Library.
+  // Library: gọn một dòng (Đã có / Chưa có); mở rộng thì liệt kê từng vị trí bản chép. Thiếu `locations` = BE chưa có Library.
+  // Mỗi hàng có id ổn định làm key (KHÔNG dùng nhãn: hai hàng cùng nhãn từng làm React giữ hàng cũ).
   const locs = detail.locations;
   if (locs) {
-    base.push([t('lib.det.label'), locs.some(l => l.isLibrary) ? t('lib.det.in') : t('lib.det.none')]);
+    base.push({ id: 'lib', label: t('lib.det.label'), value: locs.some(l => l.isLibrary) ? t('lib.det.in') : t('lib.det.none') });
     // Vị trí gốc đã có ở dòng "Tệp"; chỉ thêm bản Library (không lặp đường dẫn).
-    for (const l of locs) if (l.isLibrary) more.push([t('lib.det.libraryLoc'), `${l.path}${l.missing ? ` · ${t('lib.det.missing')}` : ''}`, 'mono-lib']);
+    for (const l of locs) if (l.isLibrary) more.push({ id: `libLoc:${l.path}`, label: t('lib.det.libraryLoc'), value: `${l.path}${l.missing ? ` · ${t('lib.det.missing')}` : ''}`, cls: 'mono-lib' });
   }
-  const hasMore = more.some(([, v]) => v);
-  const seen = new Set<string>();
-  const rows = [...base, ...(expanded ? more : [])].filter(([k, v]) => { if (!v || seen.has(`${k}\u0000${v}`)) return false; seen.add(`${k}\u0000${v}`); return true; });
+  const hasMore = more.some(r => r.value);
+  const rows = [...base, ...(expanded ? more : [])].filter(r => r.value);
   return (
     <dl className="fa-meta-card">
-      {rows.map(([k, v, cls]) => (
-        <div key={`${k}\u0000${v}`}>
-          <dt>{k}</dt>
-          {k === t('info.license') && isLong(v!) ? (
+      {rows.map(({ id, label, value: v, cls }) => (
+        <div key={id} data-row={id}>
+          <dt>{label}</dt>
+          {id === 'license' && isLong(v!) ? (
             <dd className="long clamp">
               <span className="fa-clamp3" data-testid="license-text">{v}</span>
               <button type="button" className="fa-linkbtn" data-testid="license-full" onClick={() => setLicOpen(true)}>{t('info.licenseFull')}</button>
             </dd>
           ) : <Tooltip label={v!} onlyIfTruncated><dd className={cls} onContextMenu={cls === 'mono' ? e => { e.preventDefault(); setMenu(true); } : undefined}>{v}</dd></Tooltip>}
-          {k === t('info.file') && menu && (
+          {id === 'file' && menu && (
             <div role="menu" className="fa-ctx" onMouseLeave={() => setMenu(false)}>
               <button role="menuitem" type="button" onClick={() => { setMenu(false); onReveal(); }}>{t('info.reveal')}</button>
             </div>
