@@ -41,4 +41,9 @@ libraryState?: LibraryStateDto,
 /**
  * Độ giống 0–1 (1 = giống nhất, = 1 − khoảng cách đã kẹp). Chỉ có trong kết quả `similar_faces`.
  */
-similarity?: number, };
+similarity?: number, 
+/**
+ * Chữ viết (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà font phủ đủ để vẽ chữ mẫu:
+ * chữ cái cần `full` theo Hyperglot, CJK cần `near` (≥90%). Thiếu trường = chưa tính độ phủ ngôn ngữ (đừng báo thiếu).
+ */
+scripts?: Array<string>, };

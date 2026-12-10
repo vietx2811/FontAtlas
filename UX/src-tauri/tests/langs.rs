@@ -540,3 +540,22 @@ fn recent_languages_keep_eight_newest_first_without_duplicates_and_reject_unknow
     assert!(langs::lang_recent_push(&st, "zzz-nope").is_err());
     assert_eq!(langs::lang_recent(&st).unwrap(), r);
 }
+
+#[test]
+fn rows_carry_scripts_the_face_fully_covers_once_langs_are_computed() {
+    let t = tempfile::tempdir().unwrap();
+    let st = state(t.path());
+    settle(&st);
+    let page = library::query_faces(&st, &FaceQueryDto { limit: 100, ..Default::default() }).unwrap();
+    assert!(!page.items.is_empty());
+    for r in &page.items {
+        let s = r.scripts.as_ref().unwrap_or_else(|| panic!("{} chưa có scripts sau khi tính xong", r.family));
+        assert!(s.contains(&"Latn".to_string()), "{}: {s:?}", r.family);
+        // font Latin/Cyrillic/Greek trong fixture không có chữ Ả Rập, Devanagari, Thái, CJK (Open Sans có Hebrew nên không kiểm)
+        for no in ["Arab", "Deva", "Thai", "Jpan", "Hans", "Hang"] {
+            assert!(!s.contains(&no.to_string()), "{}: {no}", r.family);
+        }
+    }
+    let has = |f: &str, sc: &str| page.items.iter().find(|r| r.family.contains(f)).and_then(|r| r.scripts.as_ref()).is_some_and(|s| s.iter().any(|x| x == sc));
+    assert!(has("Roboto", "Cyrl") && has("Roboto", "Grek"));
+}

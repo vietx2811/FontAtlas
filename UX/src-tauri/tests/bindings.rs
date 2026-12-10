@@ -116,6 +116,7 @@ fn row(id: i64, h: u8, family: &str, sub: &str, w: u16, italic: bool) -> FaceRow
         lang_badge: Some(LangBadgeDto { code: "vie".into(), bcp47: "vie".into(), state: LangBadgeStateDto::Full, have: 186, total: 186 }),
         library_state: None,
         similarity: None,
+        scripts: None,
         license_class: "ofl".into(),
         path: Some(format!(
             "/Users/u/Fonts/{}-{sub}.ttf",

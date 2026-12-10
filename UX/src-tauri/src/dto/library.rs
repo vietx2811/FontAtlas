@@ -303,6 +303,11 @@ pub struct FaceRowDto {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub similarity: Option<f32>,
+    /// Chữ viết (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà font phủ đủ để vẽ chữ mẫu:
+    /// chữ cái cần `full` theo Hyperglot, CJK cần `near` (≥90%). Thiếu trường = chưa tính độ phủ ngôn ngữ (đừng báo thiếu).
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scripts: Option<Vec<String>>,
 }
 
 impl From<FaceRow> for FaceRowDto {
@@ -336,6 +341,7 @@ impl From<FaceRow> for FaceRowDto {
             lang_badge,
             library_state: None,
             similarity: None,
+            scripts: r.scripts,
         }
     }
 }
