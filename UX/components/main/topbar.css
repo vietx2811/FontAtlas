@@ -34,8 +34,8 @@
 .fa-search-ico { display: inline-grid; flex: none; place-items: center; }
 .fa-topbar.has-groups .fa-search[data-has="false"]:not([data-open="true"]) { width: auto; min-width: 30px; height: 26px; padding: 0 8px; gap: 5px; justify-content: center; background: transparent; border-color: transparent; cursor: pointer; }
 .fa-topbar.has-groups .fa-search[data-has="false"]:not([data-open="true"]) .fa-search-label { display: inline; color: var(--fg); font-size: var(--text-xs); white-space: nowrap; }
-.fa-topbar.has-groups .fa-tools[data-compact] .fa-search[data-has="false"]:not([data-open="true"]) { width: 30px; padding: 0; gap: 0; }
-.fa-topbar.has-groups .fa-tools[data-compact] .fa-search[data-has="false"]:not([data-open="true"]) .fa-search-label { position: absolute; visibility: hidden; pointer-events: none; }
+.fa-topbar.has-groups .fa-tools:is([data-compact], [data-squeeze]) .fa-search[data-has="false"]:not([data-open="true"]) { width: 30px; padding: 0; gap: 0; }
+.fa-topbar.has-groups .fa-tools:is([data-compact], [data-squeeze]) .fa-search[data-has="false"]:not([data-open="true"]) .fa-search-label { position: absolute; visibility: hidden; pointer-events: none; }
 .fa-topbar.has-groups .fa-search[data-has="false"]:not([data-open="true"]):hover { background: var(--chrome-active); }
 .fa-topbar.has-groups .fa-search[data-has="false"]:not([data-open="true"]) :is(input, .fa-kbd) { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; overflow: hidden; }
 .fa-family-row { grid-column: 1 / -1; flex-basis: 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; animation: fa-row-in .12s ease-out both; }

@@ -17,10 +17,11 @@ describe('tràn thanh lọc: Xoá tất cả → ×, rồi bộ lọc ghim → "
     expect(at(330, { pins: [], clear: 0 })).toEqual({ clearIcon: false, iconOnly: false, hiddenPins: 0, merged: false });
     expect(at(320, { pins: [], clear: 0 })).toEqual({ clearIcon: false, iconOnly: false, hiddenPins: 0, merged: true });
   });
-  it('có dạng chỉ icon: dùng nó trước khi giấu bộ lọc ghim; chỗ dôi của nhãn ô tìm được tính', () => {
+  it('có dạng chỉ icon: chỉ dùng khi giấu hết bộ lọc ghim mà nhãn vẫn không vừa; chỗ dôi của nhãn ô tìm được tính', () => {
     const compact = [34, 34, 34, 34];
-    expect(at(520, { compact })).toEqual({ clearIcon: true, iconOnly: true, hiddenPins: 0, merged: false });
-    expect(at(300, { compact, compactBonus: 40 })).toEqual({ clearIcon: true, iconOnly: true, hiddenPins: 1, merged: false });
+    expect(at(520, { compact })).toEqual({ clearIcon: true, iconOnly: false, hiddenPins: 1, merged: false }); // còn nhãn, giấu 1 ghim
+    expect(at(450, { compact })).toEqual({ clearIcon: true, iconOnly: false, hiddenPins: 2, merged: false });
+    expect(at(330, { compact })).toEqual({ clearIcon: true, iconOnly: true, hiddenPins: 1, merged: false });
     expect(at(100, { compact })).toEqual({ clearIcon: true, iconOnly: true, hiddenPins: 2, merged: true });
   });
 });

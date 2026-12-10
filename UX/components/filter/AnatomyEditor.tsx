@@ -4,6 +4,7 @@ import { formatNumber, t, tn } from '../../i18n';
 import { useUiStore } from '../../store/ui';
 import { useScanStore } from '../../store/scan';
 import { TermTip, termName } from '../ui/terms';
+import { NoteMark } from '../ui/noteMark';
 import { ANATOMY_ORDER, AnatomyGlyph, anatomyCodes, anatomyTerm } from './anatomyTraits';
 import { HISTOGRAM_DEBOUNCE_MS } from './useAxisHistograms';
 import './anatomyEditor.css';
@@ -58,8 +59,13 @@ export function AnatomyEditor({ api, query }: { api: Api; query: Parameters<Api[
     const { anatomy: _, ...rest } = filters;
     useUiStore.getState().setFilters(anatomy.length ? { ...rest, anatomy } : rest);
   };
+  // Beta: phần lớn giá trị là beta thì MỘT dấu ở tiêu đề panel; ô lẻ chỉ có dấu riêng khi khác số đông (không beta giữa đám beta thì không đánh dấu).
+  const all = facets.flatMap(f => f.values);
+  const anyBeta = all.some(v => v.beta);
+  const mostlyBeta = all.length > 0 && all.filter(v => v.beta).length * 2 > all.length;
   return (
     <div className="fa-anat" role="group" aria-label={termName('anatomy')} data-testid="anatomy-editor">
+      {anyBeta && <p className="fa-anat-betahead" data-testid="anat-beta-head"><NoteMark kind="info" inline text={t('anat.beta.panel')} />{t('anat.beta.label')}</p>}
       {failed && <p className="fa-fb-err" role="alert">{t('adv.error', { msg: '' })}</p>}
       {left > 0 && <p className="fa-anat-wait" role="status" data-testid="anat-measuring">{stalled ? tn('anat.stalled', { n: formatNumber(left) }) : t('anat.measuring', { n: formatNumber(left) })}</p>}
       {ANATOMY_ORDER.map(trait => {
@@ -82,7 +88,7 @@ export function AnatomyEditor({ api, query }: { api: Api; query: Parameters<Api[
                       onClick={() => { if (n > 0 || pressed) set(trait, code, !pressed); }}>
                       <AnatomyGlyph trait={trait} code={code} />
                       <span className="fa-anat-n">{unmeasured ? '…' : formatNumber(n)}</span>
-                      {v?.beta && <i className="fa-anat-beta" aria-hidden="true">β</i>}
+                      {v?.beta && !mostlyBeta && <i className="fa-anat-beta" aria-hidden="true">β</i>}
                     </button>
                   </TermTip>
                 );

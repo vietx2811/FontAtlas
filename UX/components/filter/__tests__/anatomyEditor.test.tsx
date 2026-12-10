@@ -37,6 +37,20 @@ describe('AnatomyEditor', () => {
   });
 });
 
+describe('AnatomyEditor: dấu Beta', () => {
+  beforeEach(() => useUiStore.getState().setFilters({}));
+  it('luôn có MỘT dấu Beta ở đầu panel; β trên ô chỉ khi beta là ngoại lệ', async () => {
+    const api = createMockApi();
+    const f = await api.anatomyFacets({});
+    const betaShare = f.flatMap(x => x.values).filter(v => v.beta).length / f.flatMap(x => x.values).length;
+    render(<AnatomyEditor api={api} query={{}} />);
+    await waitFor(() => expect(screen.getByTestId('anat-apex_a-flat').getAttribute('aria-label')).toMatch(/\d/));
+    await waitFor(() => expect(document.querySelector('[data-testid=anat-beta-head], .fa-anat-beta')).not.toBeNull());
+    if (betaShare > 0.5) { expect(screen.getByTestId('anat-beta-head')).toBeTruthy(); expect(document.querySelectorAll('.fa-anat-beta')).toHaveLength(0); }
+    else { expect(screen.getByTestId('anat-beta-head')).toBeTruthy(); expect(document.querySelectorAll('.fa-anat-beta').length).toBeGreaterThan(0); }
+  });
+});
+
 describe('AnatomyEditor: đặc trưng mới và đang đo lại', () => {
   beforeEach(() => useUiStore.getState().setFilters({}));
   const facet = (traitId: string, codes: string[], count: number, unknown: number, pending = 0): AnatomyFacetDto =>

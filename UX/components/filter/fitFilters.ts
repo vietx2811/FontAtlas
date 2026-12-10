@@ -23,11 +23,16 @@ export function fitFilters(i: FitInput): Fit {
   if (need(i.clear, 0) <= i.available) return FULL_FIT;
   const clearIcon = i.clear > 0;
   const small = clearIcon ? i.clearIcon : 0;
-  if (need(small, 0) <= i.available) return { clearIcon, iconOnly: false, hiddenPins: 0, merged: false };
-  // Nhóm thu còn icon trước, rồi mới đẩy bộ lọc ghim vào "» n".
+  // Mọi dạng thu gọn đều kéo theo ô tìm chỉ còn icon (nhãn "Tìm" ẩn) → có thêm `compactBonus` chỗ.
+  const bonus = i.compactBonus ?? 0;
+  if (need(small, 0) <= i.available + bonus) return { clearIcon, iconOnly: false, hiddenPins: 0, merged: false };
+  // Giữ NHÃN của nhóm (người dùng cần biết nút là gì): giấu bộ lọc ghim vào "» n" trước; chỉ khi hết đường mới thu nhóm còn icon.
+  for (let hidden = 0; hidden <= i.pins.length; hidden += 1) {
+    if (need(small, hidden) <= i.available + bonus) return { clearIcon, iconOnly: false, hiddenPins: hidden, merged: false };
+  }
   const groups = i.compact ?? i.groups;
   const iconOnly = !!i.compact;
-  const room = i.available + (i.compact ? i.compactBonus ?? 0 : 0);
+  const room = i.available + bonus;
   for (let hidden = 0; hidden <= i.pins.length; hidden += 1) {
     if (need(small, hidden, groups) <= room) return { clearIcon, iconOnly, hiddenPins: hidden, merged: false };
   }

@@ -137,6 +137,8 @@ export const TERM_GLOSS = {
   'term.apex_pointed.gloss': 'Pointed apex: đỉnh nhọn, hai nét chéo gặp nhau thành một điểm (vượt hẳn đường cap/baseline một chút).',
   'term.apex_flat.gloss': 'Flat apex: đỉnh cắt phẳng, có một đoạn ngang nhỏ ở đỉnh (A, M) hoặc ở đáy (V, W).',
   'term.apex_round.gloss': 'Round apex: đỉnh bo tròn, các nét chéo nối nhau bằng một cung.',
+  'anat.beta.label': 'Beta',
+  'anat.beta.panel': 'Beta: phần lớn lớp nhận diện ở đây còn dưới 90% chính xác trên bộ kiểm tra, kết quả chỉ để tham khảo.',
   'anat.beta.note': 'Beta: nhận diện lớp này còn dưới 90% chính xác trên bộ kiểm tra, kết quả chỉ để tham khảo.',
   'anat.measuring': 'Đang đo lại: còn {n} kiểu, số sẽ hiện dần.',
   'anat.traits.title': 'Đặc điểm',

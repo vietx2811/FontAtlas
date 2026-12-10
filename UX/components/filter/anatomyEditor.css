@@ -14,3 +14,5 @@
 .fa-anat-n { font-size: var(--text-2xs, 11px); font-variant-numeric: tabular-nums; color: var(--muted); }
 .fa-anat-chip[aria-pressed="true"] .fa-anat-n { color: inherit; }
 .fa-anat-beta { position: absolute; top: -5px; right: -4px; min-width: 12px; padding: 0 2px; border-radius: 6px; background: var(--card); border: 1px solid var(--border); color: var(--muted); font: 600 8px/11px var(--font-ui); font-style: normal; text-align: center; }
+
+.fa-anat-betahead { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; font-size: var(--text-2xs); color: var(--muted); }

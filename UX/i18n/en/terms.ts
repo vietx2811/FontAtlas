@@ -133,6 +133,8 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'term.apex_pointed.gloss': 'Pointed apex: a sharp tip, the two diagonals meet in a single point.',
   'term.apex_flat.gloss': 'Flat apex: the tip is cut flat, with a short horizontal edge at the top (A, M) or the bottom (V, W).',
   'term.apex_round.gloss': 'Round apex: the tip is rounded, the diagonals join through a curve.',
+  'anat.beta.label': 'Beta',
+  'anat.beta.panel': 'Beta: most classes here are under 90% accurate on the test set; treat results as a guide.',
   'anat.beta.note': 'Beta: detection of this class is under 90% accurate on the test set; treat results as a guide.',
   'anat.measuring': 'Re-measuring: {n} styles left, counts will fill in.',
   'anat.traits.title': 'Traits',

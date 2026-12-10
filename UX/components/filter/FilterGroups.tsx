@@ -69,7 +69,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const [menu, setMenu] = useState(false);
   // `.fa-tools` = ô tìm + thanh lọc canh phải; đo theo khung đó, vì bề rộng của chính thanh co theo nội dung (đo nó thì đã thu là kẹt).
   const host = () => { const p = bar.current?.parentElement; return p?.classList.contains('fa-tools') ? p : null; };
-  useLayoutEffect(() => { const h = host(); if (h) { if (fit.iconOnly) h.dataset.compact = 'true'; else delete h.dataset.compact; } }, [fit.iconOnly]);
+  useLayoutEffect(() => { const h = host(); if (h) { if (fit.iconOnly) h.dataset.compact = 'true'; else delete h.dataset.compact; if (fit.iconOnly || fit.clearIcon || fit.hiddenPins > 0 || fit.merged) h.dataset.squeeze = 'true'; else delete h.dataset.squeeze; } }, [fit.iconOnly, fit.clearIcon, fit.hiddenPins, fit.merged]);
   const measure = () => {
     const el = bar.current;
     if (!el) return;
@@ -77,10 +77,11 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
     const frame = host();
     const search = frame?.querySelector<HTMLElement>('.fa-search') ?? null;
     const compactNow = !!frame?.dataset.compact;
+    const squeezeNow = !!frame?.dataset.squeeze;
     // Nhãn "Tìm" chỉ có chỗ khi ô tìm đang thu; ở dạng icon nó ẩn nhưng vẫn đo được.
     const label = search && search.dataset.has === 'false' && search.dataset.open !== 'true' ? search.querySelector<HTMLElement>('.fa-search-label')?.offsetWidth ?? 0 : 0;
     const bonus = label ? label + GAP : 0;
-    const available = frame && frame.clientWidth > 0 ? frame.clientWidth - CAPSULE_PAD - (search ? search.offsetWidth + (compactNow ? bonus : 0) + GAP : 0) : el.clientWidth;
+    const available = frame && frame.clientWidth > 0 ? frame.clientWidth - CAPSULE_PAD - (search ? search.offsetWidth + (squeezeNow ? bonus : 0) + GAP : 0) : el.clientWidth;
     const labelW = (g: GroupId) => { const w = width(`[data-group="${g}"] .fa-fg-label`); return w ? w + LABEL_GAP : 0; };
     const full = GROUPS.map(g => width(`[data-group="${g}"]`) + (compactNow ? labelW(g) : 0));
     const clear = el.querySelector<HTMLElement>('.fa-fg-clear');

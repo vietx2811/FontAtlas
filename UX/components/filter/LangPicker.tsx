@@ -6,6 +6,7 @@ import { langName } from './langNames';
 import { TermTip } from '../ui/terms';
 import { Icon } from '../sidebar/icons';
 import { Tooltip } from '../ui/Tooltip';
+import { NoteMark } from '../ui/noteMark';
 
 type Level = 'full' | 'near';
 
@@ -85,7 +86,8 @@ export function LangPicker({ api, query, refreshKey }: { api: Api; query: FaceQu
       {(['all', 'any'] as const).map(m => <label key={m}><input type="radio" name="fa-lang-mode" checked={mode === m} onChange={() => set(langs ?? [], m)} />{t(m === 'all' ? 'lang.mode.all' : 'lang.mode.any')}</label>)}
     </div>
   );
-  const gloss = <p className="fa-lang-gloss"><TermTip term="vi_marks"><span data-term="vi_marks">{t('lang.levels')}</span></TermTip></p>;
+  // Chú giải mức nằm trong tooltip của dấu "i" cạnh hàng Việt, không còn dải chữ riêng.
+  const gloss = null;
   const pick = (code: string, level: Level | null) => set([...(langs ?? []).filter(l => l.code !== code), ...(level ? [{ code, level }] : [])]);
   const click = (code: string) => { if (levelOf(code) === null) pushRecent(code); cycle(code); };
 
@@ -106,8 +108,11 @@ export function LangPicker({ api, query, refreshKey }: { api: Api; query: FaceQu
         </ul>
       </div>
       {byCode.has('vie') && (
+        <div className="fa-lang-vierow">
         <div className="fa-lang-levels" role="group" aria-label={langName(byCode.get('vie')!)}>
           {(['full', 'near'] as const).map(l => <Tooltip key={l} label={t(l === 'full' ? 'lang.vie.full.tip' : 'lang.vie.near.tip')}><button type="button" data-testid={`lang-level-${l}`} aria-pressed={levelOf('vie') === l} onClick={() => { if (levelOf('vie') === null) pushRecent('vie'); pick('vie', l); }}><span aria-hidden>{l === 'full' ? '● ' : '◐ '}</span>{t('lang.vie.level', { level: t(l === 'full' ? 'lang.full' : 'lang.near') })}</button></Tooltip>)}
+        </div>
+        <TermTip term="vi_marks"><NoteMark kind="info" inline text={t('lang.levels')} testId="lang-legend" /></TermTip>
         </div>
       )}
       {modeRow}
