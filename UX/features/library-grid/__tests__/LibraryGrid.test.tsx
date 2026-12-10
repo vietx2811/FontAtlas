@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockLibraryApi, makeRow, type MockApi } from '../api';
 import { FontFaceLoader } from '../fontFaceLoader';
 import { HOVER_DELAY_MS, LibraryGrid, type LibraryGridProps } from '../LibraryGrid';
+import { PENDING_AFTER_MS } from '../useLate';
 import { PreviewBlobs, type BlobDeps } from '../previewBlobs';
 
 const rows = Array.from({ length: 5000 }, (_, i) => makeRow(i));
@@ -249,5 +250,65 @@ describe('LibraryGrid', () => {
     render(<LibraryGrid api={api} query={{}} width={1300} height={800} loader={stubLoader()} blobs={b} />);
     await settle();
     expect(screen.getByRole('alert')).toHaveTextContent('Lỗi tải thư viện: db hỏng');
+  });
+});
+
+describe('loading look: no running bar, dim + pulsing skeletons', () => {
+  it('a new query dims the old results (still clickable) after the threshold, with no progress bar element', async () => {
+    const api = createMockLibraryApi(rows);
+    const q = api.queryFaces.bind(api); let release: () => void = () => {};
+    const gate = new Promise<void>(r => { release = r; });
+    let slow = false;
+    (api as { queryFaces: typeof api.queryFaces }).queryFaces = async (...a) => { if (slow) await gate; return q(...a); };
+    const loader = stubLoader(); const { b } = blobs();
+    const r = render(ui(api, {}, { loader, b })); await settle();
+    slow = true;
+    vi.useFakeTimers();
+    r.rerender(ui(api, { query: { text: 'a' } }, { loader, b }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(PENDING_AFTER_MS + 20); });
+    const grid = screen.getByRole('grid');
+    expect(grid).toHaveAttribute('data-pending', 'true');
+    expect(grid).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(document.querySelector('.fa-pending')).toBeNull();
+    expect(cells().length).toBeGreaterThan(0); // thẻ cũ vẫn còn, không thay bằng skeleton
+    release();
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+  });
+
+  it('a silent content refresh (refreshKey, e.g. re-analysing one face) never dims or skeletons the grid', async () => {
+    vi.useFakeTimers();
+    const api = createMockLibraryApi(rows);
+    const loader = stubLoader(); const { b } = blobs();
+    const r = render(ui(api, { refreshKey: 0 }, { loader, b }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    const before = cells().length;
+    r.rerender(ui(api, { refreshKey: 1 }, { loader, b }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(PENDING_AFTER_MS * 3); });
+    const grid = screen.getByRole('grid');
+    expect(grid).not.toHaveAttribute('data-pending');
+    expect(grid).not.toHaveAttribute('aria-busy');
+    expect(document.querySelectorAll('[data-testid="grid-skeleton"]').length).toBe(0);
+    expect(cells().length).toBe(before);
+  });
+
+  it('empty cells are skeletons that pulse (fa-skel), staggered by --k', async () => {
+    const api = createMockLibraryApi(rows);
+    (api as { queryFaces: typeof api.queryFaces }).queryFaces = () => new Promise(() => {});
+    const loader = stubLoader(); const { b } = blobs();
+    render(ui(api, {}, { loader, b }));
+    await act(async () => { await Promise.resolve(); });
+    const sk = [...document.querySelectorAll<HTMLElement>('[data-testid="grid-skeleton"]')];
+    // trước khi có total chưa dựng ô nào; nếu dựng thì phải là skeleton có xung
+    for (const s of sk) { expect(s.className).toContain('fa-skel'); expect(s.style.getPropertyValue('--k')).not.toBe(''); }
+  });
+
+  it('the stylesheet pulses skeletons softly, dims at .6 and is static under reduced motion', () => {
+    const sk = readFileSync(resolve(__dirname, '../../../components/ui/skeleton.css'), 'utf8');
+    expect(sk).toMatch(/\.fa-skel\s*{[^}]*animation:\s*fa-skel-pulse 1\.4s ease-in-out infinite/);
+    expect(sk).toMatch(/prefers-reduced-motion: reduce\)\s*{\s*\.fa-skel\s*{\s*animation:\s*none/);
+    const g = readFileSync(resolve(__dirname, '../gridPending.css'), 'utf8');
+    expect(g).toMatch(/\[data-pending="true"\] \[role="gridcell"\][^}]*opacity:\s*\.6/);
+    expect(g).not.toMatch(/pending-run|\.fa-pending/);
   });
 });

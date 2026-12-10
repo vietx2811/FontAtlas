@@ -6,7 +6,8 @@ import type { LibraryApi } from './api';
 import { DEFAULT_PREVIEW_MODE, FaceCell, type PickMods, type PreviewMode } from './FaceCell';
 import { FontFaceLoader, ScrollVelocity, browserLoaderDeps } from './fontFaceLoader';
 import { usePagedFaces, type PagedFaces } from './pagedFaces';
-import { PendingBar, useLate } from './PendingBar';
+import { useLate } from './useLate';
+import './gridPending.css';
 import { GroupHeader } from './GroupHeader';
 import { useFamilyGroups } from './familyGroups';
 import { HEADER_H, buildLayout, faceSpansOf, groupsCover, rowOfFace, type FamilyGroup, type LayoutRow } from './groupLayout';
@@ -333,7 +334,6 @@ export function LibraryGrid({
 
   return (
     <div ref={box} onKeyDown={onArrow} role="grid" data-layout={layout} data-grouped={glayout ? 'true' : undefined} data-pending={late || undefined} aria-busy={late || undefined} aria-rowcount={rowCount} aria-colcount={cols} style={{ width: width ?? '100%', height: height ?? '100%' }}>
-      <PendingBar on={late} />
       {previewError && (
         <div role="alert">
           {t('grid.previewFail', { msg: previewError })}{' '}

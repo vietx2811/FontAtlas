@@ -147,7 +147,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
   useEffect(() => () => stopLive(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!row) {
-    return <div role="gridcell" data-state="loading" data-layout={layout} className="fa-cell fa-cell-skeleton" style={{ height: boxHeight }} />;
+    return <div role="gridcell" data-state="loading" data-layout={layout} className="fa-cell fa-cell-skeleton fa-skel" data-testid="grid-skeleton" style={{ height: boxHeight, '--k': (index ?? 0) % 6 } as React.CSSProperties} />;
   }
 
   const shownState: CellState = live ? 'live' : state;

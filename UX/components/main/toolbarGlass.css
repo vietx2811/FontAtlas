@@ -13,7 +13,6 @@
 .fa-main [data-testid="library-grid-scroller"] { box-sizing: border-box; padding-top: var(--topbar-h, 48px); scroll-padding-top: var(--topbar-h, 48px); }
 .fa-main .fa-fam-grid { box-sizing: border-box; padding-top: var(--topbar-h, 48px); scroll-padding-top: var(--topbar-h, 48px); }
 .fa-main .fa-lib [role="alert"] { margin-top: var(--topbar-h, 48px); }
-.fa-main .fa-lib .fa-pending { top: var(--topbar-h, 48px); }
 
 /* Trong thanh: nút phẳng, không mỗi nút một viền/bóng; từng NHÓM mới nằm trong một viên. */
 :root:root:root .fa-topbar :is(.fa-iconbtn, .fa-fg-btn) { background: transparent; border-color: transparent; box-shadow: none; }
