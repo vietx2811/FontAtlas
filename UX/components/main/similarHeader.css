@@ -11,7 +11,7 @@
 .fa-main .fa-lib[data-similar] [data-testid="library-grid-scroller"], .fa-main .fa-lib[data-similar] .fa-fam-grid { padding-top: 0; scroll-padding-top: 0; }
 
 /* Thẻ Gốc ghim: nền nhạt + viền accent để tách khỏi thẻ kết quả; không dài hết bề ngang (cùng cỡ một cột của lưới). */
-.fa-sim-src { position: relative; z-index: 4; flex: none; box-sizing: border-box; width: min(440px, calc(100% - 28px)); margin: 10px 14px 0; padding: 8px 12px 6px; border: 1.5px solid var(--accent); border-radius: var(--radius-md); background: var(--accent-soft); color: var(--fg); }
+.fa-sim-src { position: relative; z-index: 4; flex: none; box-sizing: border-box; width: min(440px, calc(100% - 28px)); margin: 10px 14px 0; padding: 8px 12px 6px; border: 1.5px solid var(--accent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 5%, var(--card, transparent)); color: var(--fg); }
 .fa-sim-src-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .fa-sim-src-name { font-size: var(--text-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fa-sim-src-style { color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
