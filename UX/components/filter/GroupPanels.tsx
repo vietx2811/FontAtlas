@@ -15,7 +15,7 @@ import { typeLabel, typeTerm, type GroupId } from './filterTypes';
 /** Mục đã có chỗ riêng trong Properties; phần còn lại nằm ở "Số đo khác". */
 const SHOWN_AXES = ['weight_class', 'width_class', 'x_height_em', 'contrast'];
 /** Mục tự vẽ tên (AxisRow, AnatomyEditor) thì không lặp tiêu đề. */
-const SELF_TITLED = ['weight_class', 'width_class', 'x_height_em', 'contrast'];
+const SELF_TITLED = ['weight_class', 'width_class', 'x_height_em', 'contrast', 'lang', 'anatomy'];
 
 export function Section({ api, id }: { api: Api; id: string }): React.JSX.Element {
   const pinned = useFilterBar(s => s.pins.includes(id));
