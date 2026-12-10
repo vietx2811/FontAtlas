@@ -179,6 +179,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'ctx.removedFromPairing': 'Removed {n} font(s) from the Pairing',
   'ctx.swapRoles': 'Swap roles “{a}” ↔ “{b}”',
   'ctx.swapped': 'Swapped roles “{a}” ↔ “{b}”',
+  'ctx.removeFromCompare': 'Remove from Compare ({n})',
   'ctx.placeInRole': 'Place in role “{role}”',
   'ctx.placeBlocked': 'This font is already in the Pairing or its file is missing.',
   'pick.unpin': 'Unpin',

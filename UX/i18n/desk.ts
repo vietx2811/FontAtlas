@@ -81,6 +81,7 @@ export const DESK_I18N = {
   'ctx.removedFromPairing': 'Đã gỡ {n} font khỏi Pairing',
   'ctx.swapRoles': 'Đổi vai «{a}» ↔ «{b}»',
   'ctx.swapped': 'Đã đổi vai «{a}» ↔ «{b}»',
+  'ctx.removeFromCompare': 'Bỏ khỏi Compare ({n})',
   'ctx.placeInRole': 'Đặt vào vai «{role}»',
   'ctx.placeBlocked': 'Font này đã ở trong Pairing hoặc không có file.',
   'pick.unpin': 'Bỏ ghim',

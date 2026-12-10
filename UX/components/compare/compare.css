@@ -125,3 +125,6 @@
 /* J: ô specimen phủ hết chiều cao hàng (không lộ dải nền thẻ ở đáy) */
 .cmp-tbl .row > div:has(> .cmp-page) { display: flex; flex-direction: column; }
 .cmp-tbl .row > div > .cmp-page { flex: 1 0 auto; }
+
+.cmp .ch[data-ticked] { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-sm, 6px); }
+.cmp .ch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

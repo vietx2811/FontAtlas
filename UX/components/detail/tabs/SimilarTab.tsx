@@ -6,7 +6,8 @@ import { useScanStore } from '../../../store/scan';
 import { faceKey, toMetadataQuery, useUiStore } from '../../../store/ui';
 import { ModelDetails, ModelSpinner } from '../../model/ModelFeedback';
 import { ZeroState } from '../../zero/ZeroState';
-import { faceMenuProps, useFaceActions } from '../../faces/FaceActions';
+import { useFaceActions } from '../../faces/FaceActions';
+import { useCardSet } from '../../faces/useCardSet';
 import { FaceTitle } from '../../ui/FaceTitle';
 import { Tooltip } from '../../ui/Tooltip';
 import { AXIS_META } from './AnatomyTab';
@@ -131,6 +132,7 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
     finally { if (live.current) setAllBusy(false); }
   };
   const open = (id: string) => { state.select(id); state.setPanelTab('spec'); };
+  const cards = useCardSet(useMemo(() => page?.items.map(g => g.representative.row) ?? [], [page]), faceActions);
   return <>
     <ImageStrip api={api} store={store} />
     {familyError && <p role="alert" className="fa-soon">{familyError}</p>}
@@ -140,10 +142,10 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
       : !page?.items.length ? <ZeroState compact glyph="ơ" text={t('sim.none')} action={{ id: 'clear', label: t('sim.viewAll') }} onAction={() => { state.setView('all'); state.setQuery(''); state.setViOnly(false); state.setFilters({}); }} />
       : <>
         <p className="fa-soon">{t('sim.summary', { n: formatNumber(page.total) })}</p>
-        <ul className="fa-sim">{page.items.map(group => {
+        <ul className="fa-sim" {...cards.list}>{page.items.map((group, gi) => {
           const h = group.representative;
           const tooLarge = group.faces.length > 2000 || group.count > 2000;
-          return <li key={group.family} data-testid="similar-hit" className="fa-sim-hit" {...faceMenuProps(faceActions, [h.row])}>
+          return <li key={group.family} data-testid="similar-hit" className="fa-sim-hit" tabIndex={0} {...cards.item(gi)}>
             <FaceTitle as="strong" api={api} face={h.row} className="fa-sim-name">{group.family}</FaceTitle>
             <Tooltip label={SOURCE_TIP[h.source]}><span className="fa-badge" data-testid="source-badge">{SOURCE_BADGE[h.source]}</span></Tooltip>
             <p className="fa-sim-style">{h.row.subfamily ?? t('sim.repStyle')} · {tn('sim.styles', { n: formatNumber(group.count) })}</p>
