@@ -44,16 +44,19 @@ function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, onPause, undoab
   const frac = row.total && row.total > 0 ? Math.min(1, row.done / row.total) : null;
   const paused = row.state === 'paused';
   const text = row.finished ? t('task.done') : paused ? t('task.paused') : row.state === 'queued' && row.done === 0 ? t('task.queued') : row.total === null && row.done === 0 ? t('task.unknownTotal') : progressText({ done: row.done, total: row.total, unit: first.unit });
+  // Việc nền anatomy tự nhường (không có nút tạm dừng): lý do nằm trong titleArgs.why = inUse | scan.
+  const why = paused && first.titleKey.startsWith('task.anatomy.') ? first.titleArgs.why : null;
+  const pausedWhy = why === 'inUse' || why === 'scan' ? t(`task.anatomy.paused.${why}`) : null;
   const kindTip = first.trigger === 'watcher' ? t('task.watcherHint') : hasKey(`task.kindTip.${row.kind}`) ? t(`task.kindTip.${row.kind}` as I18nKey) : kindLabel(row.kind);
   const cancelLabel = grouped ? t('task.cancelAll') : t('task.cancel');
   return (
     <li className="fa-task-row" data-testid="task-row" data-kind={row.kind} data-state={row.state}>
       <Tooltip label={kindTip}><span className="fa-task-kind"><Icon name={row.finished ? 'check' : KIND_ICON[row.kind]} size={15} /></span></Tooltip>
       <span className="fa-task-name" title={title}>{grouped ? `${kindLabel(row.kind)} · ${title}` : title}</span>
-      <span className="fa-task-num" data-testid="task-num">{text}</span>
+      {pausedWhy ? <Tooltip label={pausedWhy}><span className="fa-task-num" data-testid="task-num" tabIndex={0}>{text}</span></Tooltip> : <span className="fa-task-num" data-testid="task-num">{text}</span>}
       {undoFamily && <Tooltip label={t('on.job.fromGf.tip', { family: undoFamily })}><button type="button" className="fa-task-undo" data-testid="task-undo" aria-label={t('on.undo.tip', { family: undoFamily })} onClick={() => onUndo(undoFamily)}>{t('on.undo')}</button></Tooltip>}
       {!row.finished && row.pausable && !confirming && row.state !== 'cancelling' && (
-        <Tooltip label={paused ? (first.titleKey === 'task.anatomy' ? t('task.anatomy.paused') : t('task.paused.tip')) : t('task.pause')}><button type="button" className="fa-task-x" data-testid={paused ? 'task-resume' : 'task-pause'} aria-label={`${paused ? t('task.resume') : t('task.pause')}: ${title}`} onClick={() => onPause(paused)}><Icon name={paused ? 'play' : 'pause'} size={13} /></button></Tooltip>
+        <Tooltip label={paused ? t('task.paused.tip') : t('task.pause')}><button type="button" className="fa-task-x" data-testid={paused ? 'task-resume' : 'task-pause'} aria-label={`${paused ? t('task.resume') : t('task.pause')}: ${title}`} onClick={() => onPause(paused)}><Icon name={paused ? 'play' : 'pause'} size={13} /></button></Tooltip>
       )}
       {!row.finished && row.cancellable && !confirming && (
         row.state === 'cancelling'

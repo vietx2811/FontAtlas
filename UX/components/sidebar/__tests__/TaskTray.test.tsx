@@ -29,17 +29,20 @@ describe('TaskTray', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('đo lại giải phẫu: tên việc + x/y; đang nhường khi dùng app thì hiện "Tạm dừng" và tooltip giải thích', async () => {
+  it('đo lại giải phẫu: hai giai đoạn (ngôn ngữ → giải phẫu), nhường theo why=inUse|scan có tooltip, không có nút tạm dừng/huỷ', async () => {
     const store = createTaskHubStore();
     render(<TaskTray api={createMockApi()} store={store} />);
-    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy', done: 120, total: 480, pausable: true }));
+    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy.langs', done: 10, total: 480, cancellable: false }));
     fireEvent.click(screen.getByTestId('task-button'));
+    expect(screen.getByTestId('task-row').textContent).toContain('Đo lại ngôn ngữ hỗ trợ');
+    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy.traits', done: 120, total: 480, cancellable: false }));
     expect(screen.getByTestId('task-row').textContent).toContain('Đo lại giải phẫu chữ');
     expect(screen.getByTestId('task-num').textContent).toBe('120/480');
-    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy', done: 120, total: 480, pausable: true, state: 'paused' }));
+    expect(screen.queryByTestId('task-pause')).toBeNull(); expect(screen.queryByTestId('task-cancel')).toBeNull();
+    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy.traits', titleArgs: { why: 'scan' }, done: 120, total: 480, state: 'paused', cancellable: false }));
     expect(screen.getByTestId('task-num').textContent).toBe('Tạm dừng');
-    await act(async () => { screen.getByTestId('task-resume').focus(); });
-    expect((await screen.findByRole('tooltip')).textContent).toContain('Tạm nhường khi bạn đang dùng app');
+    await act(async () => { screen.getByTestId('task-num').focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toContain('lượt quét font');
   });
 
   it('một việc: nút có tên truy cập + "3/12"; mở popover, Esc đóng và trả focus', () => {

@@ -64,7 +64,7 @@ describe('Anatomy tab groups', () => {
     expect(w).toHaveAttribute('role', 'status');
     expect(w.querySelector('.fa-groups-spin')).not.toBeNull();
     const cells = container.querySelectorAll('.fa-trait-skel');
-    expect(cells.length).toBe(3);
+    expect(cells.length).toBeGreaterThanOrEqual(3); // 02: face chưa đo → mọi ô của các nhóm là skeleton
     for (const c of cells) expect(c.querySelectorAll('.fa-skel').length).toBe(2);
     expect(container.textContent).not.toMatch(/Chờ đo|Waiting/);
     expect([...cells].map(c => (c as HTMLElement).style.getPropertyValue('--k'))).toContain('1'); // lệch nhịp theo ô

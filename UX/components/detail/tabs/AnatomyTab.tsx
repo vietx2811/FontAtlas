@@ -108,7 +108,8 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
         const groupBeta = live.length >= 2 && live.every(x => x.beta);
         let k = 0;
         const traits = data ? g.traits.flatMap(id => {
-          const x = state(id);
+          // 02: face chưa đo thì traits rỗng + measuring → skeleton cho mọi ô của nhóm.
+          const x = state(id) ?? (data.measuring ? { traitId: id, code: null, state: 'pending' as const, beta: false } : undefined);
           if (!x) return [];
           if (x.state === 'pending') return inGroup.some(a => LEGACY_OF[a.key] === id) ? [] : [<TraitSkeleton key={id} traitId={id} k={k++} />];
           return [<TraitCell key={id} x={x} quiet={groupBeta} />];
