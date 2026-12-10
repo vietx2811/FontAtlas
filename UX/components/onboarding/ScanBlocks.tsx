@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { t, formatDecimal } from '../../i18n';
+import { t, formatDecimal, formatNumber } from '../../i18n';
 import { GLYPHS, UPM } from './glyphOutlines';
 import { Sheet, circlePath, delay, usePrefersReducedMotion } from './blueprint';
 import './scanBlocks.css';
@@ -28,11 +28,11 @@ export const rerollBlocks = (prev: Block[], seed: number, tick: number): Block[]
   return next;
 };
 
-const CELL_W = 112; const CELL_H = 62; const GAP = 12; const X0 = 68; const Y0 = 56;
-type Props = { seed: number; scanning: boolean; progress: number | null; done: boolean; count?: number };
+const CELL_W = 108; const CELL_H = 80; const GAP = 18; const X0 = 68; const Y0 = 56;
+type Props = { seed: number; scanning: boolean; progress: number | null; done: boolean; count?: number; seen?: number };
 
 /** Bước quét: khay mẫu 3×3 chữ Inter vẽ nét, tia quét chạy ngang, số đo nhảy theo từng ô; xong thì vòng tick. */
-export function ScanBlocks({ seed, scanning, progress, done, count = 9 }: Props): React.JSX.Element {
+export function ScanBlocks({ seed, scanning, progress, done, count = 9, seen = 0 }: Props): React.JSX.Element {
   const reduced = usePrefersReducedMotion();
   const [blocks, setBlocks] = useState<Block[]>(() => pickBlocks(seed, count));
   const [fading, setFading] = useState<ReadonlySet<number>>(new Set());
@@ -70,7 +70,7 @@ export function ScanBlocks({ seed, scanning, progress, done, count = 9 }: Props)
             <g key={i} data-testid="scan-block" data-char={b.char} data-fade={fading.has(i)} data-focus={live && i === focus} aria-hidden>
               <rect x={x} y={y} width={CELL_W} height={CELL_H} rx="4" className="bp-well" />
               <path d={`M${x + 6} ${y + 6}h8M${x + 6} ${y + 6}v8M${x + CELL_W - 6} ${y + CELL_H - 6}h-8M${x + CELL_W - 6} ${y + CELL_H - 6}v-8`} className="bp-corner small" />
-              <g transform={`translate(${x + CELL_W / 2 - (g.adv * s) / 2} ${y + CELL_H - 12}) scale(${s})`} className="bp-cell-glyph">
+              <g transform={`translate(${x + CELL_W / 2 - (g.adv * s) / 2} ${y + CELL_H - 28}) scale(${s})`} className="bp-cell-glyph">
                 <path d={g.d} className="bp-solid on" />
                 <path d={g.d} className="bp-outline on" strokeWidth={1.2 / s} />
               </g>
@@ -78,7 +78,21 @@ export function ScanBlocks({ seed, scanning, progress, done, count = 9 }: Props)
           );
         })}
         <rect x={X0 - 4} y={Y0 - 8} width="26" height={3 * CELL_H + 2 * GAP + 16} className="bp-beam scan" style={{ ...delay(0), ['--travel' as string]: `${3 * (CELL_W + GAP) - 18}px` }} />
-        <text x={X0} y="288" className="bp-read" aria-hidden>{blocks[Math.min(focus, blocks.length - 1)].char}  adv {formatDecimal(cur.adv / UPM, 3)} em · h {formatDecimal((cur.top - cur.bottom) / UPM, 3)} em</text>
+        {/* Số đo gắn thẳng vào ô đang đo: ngoặc bề rộng (advance) dưới chữ, thước chiều cao ở mép ô. */}
+        {(() => {
+          const i = Math.min(focus, blocks.length - 1);
+          const x = X0 + (i % 3) * (CELL_W + GAP); const y = Y0 + Math.floor(i / 3) * (CELL_H + GAP);
+          const gx = x + CELL_W / 2 - (cur.adv * s) / 2; const base = y + CELL_H - 28; const gw = cur.adv * s;
+          return (
+            <g aria-hidden data-testid="scan-measure" key={`m${i}${blocks[i].char}`} className="bp-dim">
+              <path d={`M${gx} ${base + 5}v4h${gw}v-4`} className="bp-dimline" />
+              <text x={gx + gw / 2} y={base + 21} textAnchor="middle" className="bp-read">{formatDecimal(cur.adv / UPM, 3)} em</text>
+              <path d={`M${gx + gw + 6} ${base - cur.top * s}h4v${(cur.top - cur.bottom) * s}h-4`} className="bp-dimline" />
+              <text x={gx + gw + 14} y={base - ((cur.top + cur.bottom) * s) / 2 + 3} className="bp-read">{formatDecimal((cur.top - cur.bottom) / UPM, 3)}</text>
+            </g>
+          );
+        })()}
+        <text x="446" y="40" textAnchor="end" className="bp-read" aria-hidden>{t('onb.tag.fonts', { n: formatNumber(seen) })}</text>
         </Sheet>
       </svg>
       {done ? (

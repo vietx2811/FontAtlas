@@ -3,15 +3,15 @@
 .fa-onb {
   /* Token riêng cho mảng kính: tint + chữ phụ + cảnh báo được chọn để đạt >= 4.5:1 kể cả khi nền sau cửa sổ là đen hoặc trắng tuyền (xem onboardingContrast.test). */
   --onb-tint: #FAFAFA; --onb-tint-alpha: 78%;
-  --onb-fg: #2A2A2A; --onb-fg2: #3F3F46; --onb-warn: #7C2D12; --onb-link: #0B3C8F;
+  --onb-fg: #2A2A2A; --onb-fg2: #3F3F46; --onb-warn: #7C2D12; --onb-link: #3F3F46;
   --onb-edge: rgba(255, 255, 255, .55);
   position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); grid-template-rows: minmax(0, 1fr); color: var(--onb-fg); overflow: hidden;
 }
 :root[data-theme="dark"] .fa-onb, .dark .fa-onb {
-  --onb-tint: #0A0A0B; --onb-fg: #FAFAFA; --onb-fg2: #D4D4D8; --onb-warn: #FDBA74; --onb-link: #9CC4FF; --onb-edge: rgba(255, 255, 255, .16);
+  --onb-tint: #0A0A0B; --onb-fg: #FAFAFA; --onb-fg2: #D4D4D8; --onb-warn: #FDBA74; --onb-link: #D4D4D8; --onb-edge: rgba(255, 255, 255, .16);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .fa-onb { --onb-tint: #0A0A0B; --onb-fg: #FAFAFA; --onb-fg2: #D4D4D8; --onb-warn: #FDBA74; --onb-link: #9CC4FF; --onb-edge: rgba(255, 255, 255, .16); }
+  :root:not([data-theme="light"]) .fa-onb { --onb-tint: #0A0A0B; --onb-fg: #FAFAFA; --onb-fg2: #D4D4D8; --onb-warn: #FDBA74; --onb-link: #D4D4D8; --onb-edge: rgba(255, 255, 255, .16); }
 }
 /* Ngoài app native (trình duyệt, test, mock) không có kính phía sau: nền đặc của theme. */
 .fa-onb[data-native="false"] { background: var(--sheet); }
@@ -29,7 +29,7 @@
 .fa-onb-dots { display: flex; gap: 8px; align-items: center; height: 14px; }
 .fa-onb-dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--onb-fg2) 38%, transparent); transition: background .2s; }
 .fa-onb-dots i[data-on="true"] { background: var(--onb-fg2); }
-.fa-onb-dots i[data-now="true"] { background: var(--accent-ink); }
+.fa-onb-dots i[data-now="true"] { background: var(--onb-fg); }
 @media (prefers-reduced-motion: reduce) { .fa-onb-dots i { transition: none; } }
 /* Cả cột trái cuộn: thân không bị ép co (canh giữa mà co thì cắt mất đầu). */
 .fa-onb-body { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; max-width: 460px; width: 100%; padding: clamp(16px, 4vh, 40px) 0 clamp(24px, 6vh, 64px); }
@@ -46,7 +46,7 @@
   background-size: calc(var(--cell) * 5) calc(var(--cell) * 5), calc(var(--cell) * 5) calc(var(--cell) * 5), var(--cell) var(--cell), var(--cell) var(--cell);
   background-position: var(--ox) var(--oy);
 }
-.fa-onb-art::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 28px; z-index: 2; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / .16), transparent); }
+.fa-onb-art::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 28px; z-index: 2; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / .05), transparent); }
 .fa-stage { margin: 0; position: relative; z-index: 1; width: min(100cqw, 100cqh); min-width: 0; animation: fa-art-in .5s var(--bp-ease) both; }
 .fa-stage[data-step="o4"] { width: min(100cqw, calc(100cqh - 56px)); }
 .fa-stage-slot { min-width: 0; }
@@ -71,7 +71,7 @@
 .fa-onb-sources .path { display: block; min-width: 0; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--onb-fg2); }
 .fa-onb-sources button { flex: none; padding: 6px 8px; border-radius: var(--radius-sm); color: var(--onb-fg2); }
 .fa-onb button:disabled, .fa-onb button[aria-disabled="true"] { opacity: .45; cursor: default; }
-.fa-onb button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fa-onb button:focus-visible { outline: 2px solid color-mix(in srgb, var(--onb-fg) 60%, transparent); outline-offset: 2px; }
 .fa-onb button:hover:not(:disabled) { filter: brightness(.96); }
 .fa-onb-feedback { margin: 0; padding: 8px 12px; list-style: none; border: 1px solid color-mix(in srgb, var(--onb-warn) 45%, transparent); border-radius: var(--radius-md); color: var(--onb-warn); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .fa-onb-feedback li + li { margin-top: 8px; }
@@ -80,12 +80,12 @@
 .fa-onb-sources .empty { color: var(--onb-fg2); }
 .fa-onb-suggest { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .fa-onb-drophint { color: var(--onb-fg2); font-size: 12px; }
-.fa-onb-left[data-drop="true"] { outline: 2px dashed var(--accent); outline-offset: -10px; }
+.fa-onb-left[data-drop="true"] { outline: 2px dashed color-mix(in srgb, var(--onb-fg) 60%, transparent); outline-offset: -10px; }
 .fa-onb-suggest button { height: 30px; padding: 0 12px; border-radius: 8px; background: color-mix(in srgb, var(--onb-fg) 9%, transparent); color: var(--onb-fg); font-size: 13px; }
 .fa-onb-preview { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--sheet); }
 .fa-onb-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .fa-onb-actions button { height: 34px; padding: 0 16px; border-radius: 9px; font-size: 14px; background: color-mix(in srgb, var(--onb-fg) 9%, transparent); color: var(--onb-fg); }
-.fa-onb-actions button.primary { background: var(--accent-ink); color: #fff; }
+.fa-onb-actions button.primary { background: var(--onb-fg); color: var(--onb-tint); }
 .fa-onb-actions button:disabled { opacity: .45; }
 
 .fa-onb-field label { flex-wrap: wrap; }
@@ -98,10 +98,10 @@
 
 .fa-onb-field label { cursor: pointer; align-items: flex-start; line-height: 20px; }
 .fa-onb-field input[type="radio"] { appearance: none; -webkit-appearance: none; flex: none; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--onb-fg2); border-radius: 50%; display: inline-grid; place-content: center; transform: translateY(2px); align-self: flex-start; background: var(--sheet); cursor: pointer; }
-.fa-onb-field input[type="radio"]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-ink); transform: scale(0); transition: transform .12s; }
-.fa-onb-field input[type="radio"]:checked { border-color: var(--accent-ink); }
+.fa-onb-field input[type="radio"]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--onb-fg); transform: scale(0); transition: transform .12s; }
+.fa-onb-field input[type="radio"]:checked { border-color: var(--onb-fg); }
 .fa-onb-field input[type="radio"]:checked::before { transform: scale(1); }
-.fa-onb-field input[type="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fa-onb-field input[type="radio"]:focus-visible { outline: 2px solid color-mix(in srgb, var(--onb-fg) 60%, transparent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .fa-onb-field input[type="radio"]::before { transition: none; } }
 
 /* o8: mảng trái hẹp hơn Cài đặt nên nút của mỗi app xuống dòng riêng. */
@@ -112,3 +112,9 @@
 .fa-onb-ai summary { cursor: pointer; font-size: 13px; padding: 6px 0; color: var(--onb-fg2); }
 /* tiêu đề công tắc có dấu "!" ở góc phải trên */
 .fa-note-title { position: relative; display: inline-block; padding-right: 18px; }
+
+.fa-onb-link, .fa-onb a { color: var(--onb-link); text-decoration: underline; }
+.fa-onb .fa-switch[aria-checked="true"] { background: var(--onb-fg); }
+.fa-onb .fa-switch[aria-checked="true"] .fa-switch-knob, .fa-onb .fa-switch[aria-checked="true"] i { background: var(--onb-tint); }
+/* Nút chính xám: thắng quy tắc glass toàn cục (nền accent) bằng độ đặc hiệu cao hơn. */
+.fa-onb.fa-onb .fa-onb-actions button.primary { background: var(--onb-fg); color: var(--onb-tint); border-color: var(--onb-fg); box-shadow: none; }

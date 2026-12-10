@@ -122,7 +122,7 @@ describe('Onboarding', () => {
     render(<Onboarding api={api} onDone={() => {}} />);
     await settle();
     expect(screen.queryByRole('button', { name: 'Để sau' })).toBeNull();
-    expect(screen.getByText(/Dữ liệu không rời khỏi máy/)).toBeTruthy();
+    expect(screen.getByText(/Font và số đo ở lại trên máy/)).toBeTruthy();
     await click('Quay lại');
     expect(heading()).toBe('Thư mục font');
   });
@@ -140,7 +140,7 @@ describe('Onboarding', () => {
     const dl = vi.spyOn(api2, 'modelDownload');
     render(<Onboarding api={api2} onDone={() => {}} />);
     await settle();
-    expect(screen.getByText(/371 MB/)).toBeTruthy();
+    expect(screen.getAllByText(/371 MB/).length).toBeGreaterThan(0);
     await click('Tải ngay');
     expect((await api2.getSettings()).embedEnabled).toBe(true);
     expect(dl).toHaveBeenCalled();

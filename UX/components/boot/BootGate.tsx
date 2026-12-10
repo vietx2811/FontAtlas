@@ -29,7 +29,7 @@ export function BootGate({ api, children }: { api: Api; children: React.ReactNod
       // Backend đã sẵn sàng: đọc lại ngôn ngữ đã lưu (lần vẽ đầu có thể đã dùng ngôn ngữ hệ thống). Không ghi đè lựa chọn vừa làm trong phiên.
       void api.getSettings().then(s => { if (alive && !hasChosenThisSession()) initLocale(s.uiLang); }, () => {}).finally(() => markReady('settings'));
       const ob = await api.onboardingState();
-      if (alive) setGate(needsOnboarding(ob) ? { kind: 'onboarding' } : { kind: 'ready' });
+      if (alive) setGate(needsOnboarding(ob) || (import.meta.env.DEV && /[#&]ob=/.test(location.hash)) ? { kind: 'onboarding' } : { kind: 'ready' });
     };
     (async () => {
       off = await api.bootSubscribe(e => {

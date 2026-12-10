@@ -25,3 +25,10 @@ it('dark media-query block repeats the explicit dark tokens', () => {
   const m = css.match(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) \.fa-onb \{([^}]*)\}/)![1];
   for (const n of ['--onb-tint', '--onb-fg', '--onb-fg2', '--onb-warn', '--onb-link']) expect(m).toContain(`${n}: ${tok(dark, n)}`);
 });
+
+it('onboarding is grey only: no accent token anywhere in its CSS or markup', () => {
+  for (const f of ['onboarding.css', 'blueprint.css', 'scanBlocks.css', 'Onboarding.tsx', 'Illustrations.tsx', 'ScanBlocks.tsx', 'blueprint.tsx']) {
+    const src = readFileSync(`components/onboarding/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(src, f).not.toMatch(/var\(--accent(-ink|-soft)?\)|--accent[- ]|#(0b3c8f|9cc4ff)/i);
+  }
+});

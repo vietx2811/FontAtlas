@@ -8,7 +8,7 @@ import '../settings/settings.css';
 import { CmdError } from '../../api';
 import { DONE, estimateAnalysisMinutes, isAiStepOnly, nextStep, prevStep, startStep, visibleSteps, type Step } from '../../store/onboarding';
 import { applyTheme, type ThemeMode } from '../../theme';
-import { Illustration } from './Illustrations';
+import { Illustration, type ArtData } from './Illustrations';
 import { ScanBlocks } from './ScanBlocks';
 import { shortPath } from './shortPath';
 import { chooseLocale, formatNumber, t, useLocale } from '../../i18n';
@@ -43,6 +43,18 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
     return () => { alive = false; if (isMac()) void api.setWindowGlass(false).catch(() => undefined); };
   }, [api]);
   const native = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && isMac(); // vibrancy/kính chỉ có trên macOS
+  // Số liệu vẽ thẳng vào minh hoạ (o2 dữ liệu cũ, o3 số font mỗi nguồn, o6 số phút phân tích).
+  const [sourceFaces, setSourceFaces] = useState<number[]>([]);
+  useEffect(() => {
+    if (step !== 'o3' && step !== 'o6') return;
+    let alive = true;
+    const load = () => api.listSources().then(s => { if (alive) setSourceFaces(s.map(x => x.faceCount)); }, () => undefined);
+    void load();
+    const timer = step === 'o3' ? setInterval(() => void load(), 3000) : undefined;
+    return () => { alive = false; if (timer) clearInterval(timer); };
+  }, [api, step]);
+  const fonts = sourceFaces.reduce((a, b) => a + b, 0);
+  const art: ArtData = { legacy: state?.legacy.preview ?? undefined, sourceCounts: sourceFaces.filter(n => n > 0).slice(0, 6), fonts: sourceFaces.length ? fonts : undefined, mins: estimateAnalysisMinutes(fonts) };
   const reload = useCallback(async () => { const s = await api.onboardingState(); setState(s); return s; }, [api]);
 
   useEffect(() => {
@@ -120,7 +132,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
       {/* Mảng phải: minh hoạ phủ kín, đổi theo bước (key = bước → vào cảnh mới có chuyển cảnh nhẹ). */}
       <div className="fa-onb-art">
         <div className="fa-onb-art-bg" aria-hidden />
-        <Illustration key={step} step={step} slotRef={setStage} />
+        <Illustration key={step} step={step} slotRef={setStage} data={art} />
       </div>
     </div>
   );
@@ -309,7 +321,7 @@ function O4({ api, next, stage }: Ctx) {
   const text = stats.finished ? t('onb.o4.summaryDone', { seen: stats.seen, analyzed: stats.analyzed, failed: stats.failed }) : t('onb.o4.summary', { seen, written });
   return (
     <>
-      {stage && createPortal(<ScanBlocks seed={seed} scanning={st.scanning} progress={st.progress} done={st.done} />, stage)}
+      {stage && createPortal(<ScanBlocks seed={seed} scanning={st.scanning} progress={st.progress} done={st.done} seen={written} />, stage)}
       <h1>{st.done ? t('onb.o4.done') : t('onb.o4.running')}</h1>
       <p className="sr-only" data-testid="scan-summary" aria-live="polite">{text}</p>
       {!st.done && <p className="fa-onb-note">{t('onb.o4.note')}</p>}
@@ -382,7 +394,7 @@ function O7({ api, state, next }: Ctx) {
         <label><input type="radio" name="keep" checked={keep} onChange={() => setKeep(true)} />{t('onb.o7.exitKeep')} <small>{t('onb.o7.exitKeepNote')}</small></label>
       </fieldset>
       {managers.length > 0 && (
-        <p className="fa-onb-warn">{t('onb.o7.warn', { names: managers.map(m => m.name).join(', ') })}</p>)}
+        <p className="fa-onb-warn"><NoteMark kind="warn" inline text={t('onb.o7.warn', { names: managers.map(m => m.name).join(', ') })} /> {t('onb.o7.warn', { names: managers.map(m => m.name).join(', ') })}</p>)}
       <Actions><button type="button" onClick={() => void next()}>{t('onb.later')}</button><Primary onClick={async () => { await api.activationSetKeep(keep); await next(); }}>{t('onb.o7.enable')}</Primary></Actions>
     </>
   );
