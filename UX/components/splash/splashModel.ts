@@ -16,6 +16,14 @@ export const GIVE_UP_MS = 20000;
 export const EXIT_STAGGER_MS = 45;
 export const EXIT_LETTER_MS = 300;
 export const EXIT_MS = EXIT_STAGGER_MS * 8 + EXIT_LETTER_MS;
+/** Bỏ qua / chờ quá lâu: vẫn từng chữ ra nét viền rồi mất, chỉ rút ngắn nhịp. */
+export const EXIT_QUICK_STAGGER_MS = 14;
+export const EXIT_QUICK_LETTER_MS = 170;
+export const EXIT_QUICK_MS = EXIT_QUICK_STAGGER_MS * 8 + EXIT_QUICK_LETTER_MS;
+/** Chữ nào còn đang đảo mà bị chốt font cuối (bỏ qua, máy bận): chờ từng này để nó kịp morph xong rồi mới ra nét viền. */
+export const MORPH_LOCK_MS = 160;
+/** Morph giữa hai font của một ký tự kéo dài bằng đúng độ trễ của nhịp đó (nhịp nhanh nhất vẫn nhìn ra), không dài quá. */
+export const morphMs = (tickDelay: number): number => Math.max(40, Math.min(tickDelay, 260));
 export const FADE_MS = 220;
 export const REDUCED_HOLD_MS = 900;
 export const MAX_USER_FONTS = 14;
