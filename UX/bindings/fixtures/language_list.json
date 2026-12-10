@@ -9,7 +9,8 @@
       "full": 31,
       "nameEn": "Vietnamese",
       "near": 36,
-      "script": "Latin"
+      "script": "Latin",
+      "scriptGroup": "latin"
     }
   ],
   "ready": {

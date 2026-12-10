@@ -301,6 +301,7 @@ export type { ScanProgressDto } from './ScanProgressDto';
 export type { ScanStatusDto } from './ScanStatusDto';
 export type { ScanTrigger } from './ScanTrigger';
 export type { ScopeDto } from './ScopeDto';
+export type { ScriptGroupDto } from './ScriptGroupDto';
 export type { SettingsDto } from './SettingsDto';
 export type { SettingsPatchDto } from './SettingsPatchDto';
 export type { SimilarFamilyDto } from './SimilarFamilyDto';

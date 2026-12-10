@@ -299,6 +299,10 @@ pub struct FaceRowDto {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub library_state: Option<crate::dto::library_home::LibraryStateDto>,
+    /// Độ giống 0–1 (1 = giống nhất, = 1 − khoảng cách đã kẹp). Chỉ có trong kết quả `similar_faces`.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub similarity: Option<f32>,
 }
 
 impl From<FaceRow> for FaceRowDto {
@@ -331,6 +335,7 @@ impl From<FaceRow> for FaceRowDto {
             file_created_source: r.file_created_source,
             lang_badge,
             library_state: None,
+            similarity: None,
         }
     }
 }

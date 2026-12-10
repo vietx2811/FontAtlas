@@ -166,10 +166,15 @@ pub(crate) fn query_faces_within(state: &AppState, q: &FaceQueryDto, within: Opt
         }
     }
     let sq = to_store_query(q);
-    let badge = sq.badge_lang.clone().unwrap_or_default();
     let page = state.with_store(|s| Ok(s.query_faces_scoped(&sq, scope.as_deref())?))?;
+    Ok(page_dto(state, &sq, page))
+}
+
+/// Trang hàng → DTO (huy hiệu ngôn ngữ, trạng thái Library); dùng chung cho `query_faces` và `similar_faces`.
+fn page_dto(state: &AppState, sq: &FaceQuery, page: fontatlas_store::FacePage) -> FacePageDto {
+    let badge = sq.badge_lang.clone().unwrap_or_default();
     let lib_states = library_states_of(state, page.items.iter().map(|r| r.hash_hex.as_str()));
-    Ok(FacePageDto {
+    FacePageDto {
         total: page.total,
         offset: page.offset,
         items: page
@@ -184,7 +189,24 @@ pub(crate) fn query_faces_within(state: &AppState, q: &FaceQueryDto, within: Opt
                 d
             })
             .collect(),
-    })
+    }
+}
+
+/// Trang theo hạng cho trước: `ranked` = (face_id, điểm xếp thứ tự giảm dần, độ giống 0–1). Giữ đúng thứ tự `ranked`,
+/// phân trang theo `q.offset`/`q.limit` (≤ 100, mặc định 12); `FaceRowDto.similarity` được điền.
+pub(crate) fn query_faces_ranked(state: &AppState, q: &FaceQueryDto, ranked: &[(i64, f32, f32)]) -> Result<FacePageDto, CmdError> {
+    let scope: Vec<(i64, f32)> = ranked.iter().map(|r| (r.0, r.1)).collect();
+    let mut sq = to_store_query(q);
+    sq.sort = fontatlas_store::SortKey::Match;
+    sq.descending = false;
+    sq.limit = if q.limit == 0 { 12 } else { q.limit.min(100) };
+    let page = state.with_store(|s| Ok(s.query_faces_scoped(&sq, Some(&scope))?))?;
+    let sim: std::collections::HashMap<i64, f32> = ranked.iter().map(|r| (r.0, r.2)).collect();
+    let mut dto = page_dto(state, &sq, page);
+    for d in &mut dto.items {
+        d.similarity = sim.get(&d.face_id).copied();
+    }
+    Ok(dto)
 }
 
 /// Các nhóm family của truy vấn (cùng bộ lọc/scope với `query_faces`), theo đúng thứ tự `query_faces` với `groupByFamily`.

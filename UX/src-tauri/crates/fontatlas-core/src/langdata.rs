@@ -169,6 +169,10 @@ impl LangEntry {
 }
 
 impl LangDb {
+    /// Mọi ngôn ngữ trong dữ liệu (thứ tự file).
+    pub fn entries(&self) -> &[LangEntry] {
+        &self.entries
+    }
     pub fn get(&self, id: &str) -> Option<&LangEntry> {
         self.index.get(id).map(|&i| &self.entries[i])
     }
