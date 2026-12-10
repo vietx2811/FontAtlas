@@ -38,12 +38,16 @@ describe('Anatomy tab groups', () => {
     await mount({ measuring: false, traits: [T('a_storey', 'double'), T('g_storey', null, 'pending')] }, old);
     await screen.findByTestId('trait-a_storey');
     expect(screen.queryAllByTestId('axis-row').filter(r => r.getAttribute('data-axis') === 'a_storeys')).toHaveLength(0); // anatomy2 có → ẩn số đo cũ
-    expect(screen.getAllByTestId('axis-row').some(r => r.getAttribute('data-axis') === 'g_storeys')).toBe(true); // g chưa có anatomy2 → giữ số đo cũ
-    expect(screen.queryAllByTestId('trait-g_storey')).toHaveLength(0); // và không thêm ô chờ trùng
+    expect(screen.queryAllByTestId('axis-row').some(r => r.getAttribute('data-axis') === 'g_storeys')).toBe(false); // g chưa có anatomy2 → số đo cũ, nhưng vẽ cùng glyph + thuật ngữ như ô hình dạng
+    const g = screen.getAllByTestId('trait-g_storey'); // đúng MỘT ô (không thêm ô chờ trùng)
+    expect(g).toHaveLength(1);
+    expect(g[0]).toHaveAttribute('data-code', 'double'); expect(g[0].querySelector('svg')).not.toBeNull();
   });
-  it('keeps the old a/g rows when the face has no anatomy2 at all (call failed)', async () => {
+  it('shows the old a/g value as a glyph cell when the face has no anatomy2 at all (call failed)', async () => {
     await mount(null, [{ ...ax('a_storeys', 1), value: '1' }]);
-    await waitFor(() => expect(screen.getAllByTestId('axis-row')).toHaveLength(1));
+    const c = await screen.findByTestId('trait-a_storey');
+    expect(c).toHaveAttribute('data-code', 'single');
+    expect(screen.queryAllByTestId('axis-row')).toHaveLength(0);
     expect(screen.queryByTestId('traits-measuring')).toBeNull();
   });
   it('shape cells: glyph + EN term, beta "!" only on measured, unreadable / N/A grey with a note', async () => {

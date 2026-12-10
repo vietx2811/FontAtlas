@@ -32,10 +32,10 @@ export function useFaceAnatomy(api: Api | undefined, face: FaceKeyDto): FaceAnat
 }
 
 /** Ô hình dạng: glyph + thuật ngữ EN (chính), tên đặc trưng (phụ, xám). */
-export function TraitCell({ x }: { x: FaceTraitDto }): React.JSX.Element {
+export function TraitCell({ x, quiet = false }: { x: FaceTraitDto; quiet?: boolean }): React.JSX.Element {
   const live = x.state === 'measured' && x.code !== null;
   const term = live ? anatomyTerm(x.traitId, x.code!) : x.traitId;
-  const note = x.state === 'unreadable' ? t('anat.traits.unreadable') : x.state === 'not_applicable' ? t('anat.traits.na') : x.beta && live ? t('anat.beta.note') : '';
+  const note = x.state === 'unreadable' ? t('anat.traits.unreadable') : x.state === 'not_applicable' ? t('anat.traits.na') : x.beta && live && !quiet ? t('anat.beta.note') : '';
   return (
     <li className="fa-trait fa-note-host" data-testid={`trait-${x.traitId}`} data-state={x.state} data-code={x.code ?? undefined} data-beta={x.beta || undefined}>
       <TermTip term={term}>

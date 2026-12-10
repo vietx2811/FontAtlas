@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Api, AxisReadingDto, FaceDetailDto } from '../../../api';
+import type { FaceTraitDto } from '../../../api/anatomyTypes';
 import { TraitCell, TraitSkeleton, useFaceAnatomy } from './AnatomyTraits';
 import { ANATOMY_GROUPS, LEGACY_OF, OTHER_GROUP } from './anatomyGroups';
 import './anatomyTraits.css';
@@ -38,7 +39,7 @@ export function glyphLines(axes: AxisReadingDto[], size: number, baseline: numbe
 }
 const lineLabel = (id: 'cap' | 'x' | 'baseline'): string => (id === 'baseline' ? t('anat.line.base') : id);
 
-function AxisRow({ a }: { a: AxisReadingDto }): React.JSX.Element {
+function AxisRow({ a, quiet = false }: { a: AxisReadingDto; quiet?: boolean }): React.JSX.Element {
   const meta = AXIS_META[a.key] ?? { label: a.key };
   const failed = a.quality === 'failed';
   const na = failed && a.reason === 'not_applicable'; // không phải lỗi đo: đặc trưng vô nghĩa với kiểu chữ này
@@ -48,10 +49,12 @@ function AxisRow({ a }: { a: AxisReadingDto }): React.JSX.Element {
   const missing = !numeric && !category;
   const noRaw = a.key === 'serif_foot' && !numeric && !failed;
   const pct = !failed && !missing && a.percentile !== null ? `P${Math.round(a.percentile * 100)} · ${percentileWord(a.percentile)}` : null;
+  // "!" chỉ cho ô có vấn đề riêng (không đo được, không áp dụng, thiếu dữ liệu, không có số gốc, ước lượng khác cả nhóm). Phân vị/phân loại nằm trong tooltip khi rê, không phải dấu "!".
   const noteText = failed ? reasonText(a.reason ?? '') ?? a.reason ?? t('anat.reasonUnknown')
-    : [missing ? t('anat.noData') : noRaw ? t('anat.noRaw') : estimated ? t('anat.estimated') : category && numeric ? category : null, pct && `${pct} (${t('anat.percentileTip')})`].filter(Boolean).join(' · ');
+    : missing ? t('anat.noData') : noRaw ? t('anat.noRaw') : estimated && !quiet ? t('anat.estimated') : '';
+  const tipText = [a.method, a.rawValue === null ? null : t('anat.rawValue', { v: a.rawValue }), category && numeric ? category : null, pct && `${pct} (${t('anat.percentileTip')})`].filter(Boolean).join(' · ');
   return (
-    <Tooltip label={[a.method, a.rawValue === null ? null : t('anat.rawValue', { v: a.rawValue })].filter(Boolean).join(' · ')}>
+    <Tooltip label={tipText}>
     <li className="fa-axis" data-testid="axis-row" data-axis={a.key} data-quality={a.quality}>
       <span className="fa-axis-ico"><AxisIcon name={a.key} /></span>
       <TermTip term={a.key}><span className="fa-axis-name" data-term={termKey(a.key)}>{meta.label}</span></TermTip>
@@ -79,6 +82,9 @@ export const hxgStyle = (family: string | null): CSSProperties => ({
   fontFamily: family ? `"${family}"` : undefined, fontWeight: 'normal', fontStyle: 'normal', fontSynthesis: 'none', fontVariationSettings: 'normal', opacity: family ? 1 : 0.3,
 });
 
+/** Mã glyph của a/g storeys cũ: 1 → single, 2 → double; không đọc được thì giữ ô số đo cũ. */
+const legacyCode = (a: AxisReadingDto): 'single' | 'double' | null => (a.quality === 'failed' ? null : String(a.value) === '1' ? 'single' : String(a.value) === '2' ? 'double' : null);
+
 /** 6 nhóm, mỗi nhóm một lưới: số đo (pipeline cũ) và hình dạng (anatomy2) cùng chỗ. a/g storeys chỉ hiện MỘT nguồn: anatomy2 khi đã có, chưa có thì số đo cũ. */
 function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): React.JSX.Element {
   const data = useFaceAnatomy(api, { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex });
@@ -91,19 +97,28 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
     <div className="fa-groups" data-testid="anat-groups">
       {data?.measuring && <p className="fa-groups-wait" role="status" data-testid="traits-measuring"><span className="fa-groups-spin" aria-hidden="true" />{t('anat.traits.measuring')}</p>}
       {groups.map(g => {
-        const axes = detail.axes.filter(a => g.axes.includes(a.key) && !(LEGACY_OF[a.key] && hasV2(LEGACY_OF[a.key])));
+        const inGroup = detail.axes.filter(a => g.axes.includes(a.key) && !(LEGACY_OF[a.key] && hasV2(LEGACY_OF[a.key])));
+        // a/g storeys cũ (đo được 1/2) vẽ cùng glyph + thuật ngữ như ô anatomy2, để nhóm Letter structure đồng nhất.
+        const legacyCells = inGroup.flatMap(a => { const c = LEGACY_OF[a.key] && legacyCode(a); return c ? [<TraitCell key={`l-${a.key}`} x={{ traitId: LEGACY_OF[a.key], code: c, state: 'measured', beta: false }} />] : []; });
+        const axes = inGroup.filter(a => !(LEGACY_OF[a.key] && legacyCode(a)));
+        // Cả nhóm ước lượng / beta thì chỉ một "!" ở tiêu đề nhóm; ô lệch khỏi nhóm giữ "!" riêng.
+        const nums = axes.filter(a => a.quality !== 'failed');
+        const groupEstimated = nums.length >= 2 && nums.every(a => a.quality === 'estimated');
+        const live = data ? g.traits.map(state).filter((x): x is FaceTraitDto => !!x && x.state === 'measured') : [];
+        const groupBeta = live.length >= 2 && live.every(x => x.beta);
         let k = 0;
         const traits = data ? g.traits.flatMap(id => {
           const x = state(id);
           if (!x) return [];
-          if (x.state === 'pending') return axes.some(a => LEGACY_OF[a.key] === id) ? [] : [<TraitSkeleton key={id} traitId={id} k={k++} />];
-          return [<TraitCell key={id} x={x} />];
+          if (x.state === 'pending') return inGroup.some(a => LEGACY_OF[a.key] === id) ? [] : [<TraitSkeleton key={id} traitId={id} k={k++} />];
+          return [<TraitCell key={id} x={x} quiet={groupBeta} />];
         }) : [];
-        if (!axes.length && !traits.length) return null;
+        if (!axes.length && !traits.length && !legacyCells.length) return null;
         return (
           <section className="fa-group" key={g.id} data-testid={`group-${g.id}`} data-group={g.id} aria-label={termName(g.term)}>
-            <h3 className="fa-group-h"><TermTip term={g.term}><span tabIndex={0}>{termName(g.term)}</span></TermTip></h3>
-            <ul className="fa-group-grid">{axes.map(a => <AxisRow key={a.key} a={a} />)}{traits}</ul>
+            <h3 className="fa-group-h"><TermTip term={g.term}><span tabIndex={0}>{termName(g.term)}</span></TermTip>
+              {(groupEstimated || groupBeta) && <NoteMark inline kind="info" testId={`group-note-${g.id}`} text={groupBeta ? t('anat.beta.note') : t('anat.estimated')} />}</h3>
+            <ul className="fa-group-grid">{legacyCells}{axes.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} />)}{traits}</ul>
           </section>
         );
       })}
