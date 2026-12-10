@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
-type Props = { title: string; onClose(): void; children: React.ReactNode; className?: string };
+type Props = { title: string; onClose(): void; children: React.ReactNode; className?: string; /** Bộ chọn phần tử nhận tiêu điểm lúc mở (mặc định: ô nhập hoặc nút đầu tiên). */ initialFocus?: string };
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 /** Các Modal đang mở (cái cuối là trên cùng): chỉ cái trên cùng nhận Esc và Tab. */
@@ -12,7 +12,7 @@ const stack: symbol[] = [];
  * về phần tử đã có trước khi mở. Nền chỉ đóng hộp khi bấm trọn (nhấn VÀ nhả) trên nền, không phải khi kéo chuột từ trong hộp ra ngoài.
  * Kiểu `fa-modal*` nằm trong sidebar.css.
  */
-export function Modal({ title, onClose, children, className }: Props): React.JSX.Element {
+export function Modal({ title, onClose, children, className, initialFocus }: Props): React.JSX.Element {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose); closeRef.current = onClose;
@@ -21,7 +21,7 @@ export function Modal({ title, onClose, children, className }: Props): React.JSX
     const me = Symbol('modal');
     stack.push(me);
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const first = box.current?.querySelector<HTMLElement>('input:not(:disabled), button');
+    const first = (initialFocus ? box.current?.querySelector<HTMLElement>(initialFocus) : null) ?? box.current?.querySelector<HTMLElement>('input:not(:disabled), button');
     (first ?? box.current)?.focus();
     const on = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== me) return;

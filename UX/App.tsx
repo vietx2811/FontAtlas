@@ -23,6 +23,7 @@ import { Splash } from './components/splash/Splash';
 import { readSplashEnabled } from './components/splash/splashState';
 import { AiActivationToasts } from './components/settings/AiActivationToasts';
 import { NoticeStack } from './components/NoticeStack';
+import { UpdateOverlay } from './components/update/UpdateOverlay';
 import { FaceActionsProvider } from './components/faces/FaceActions';
 import { ActivationDialogHost } from './components/activation/ActivationDialogHost';
 import { AppPickerHost } from './components/desk/AppPicker';
@@ -149,6 +150,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
                 <SettingsOverlay api={api} onRerunOnboarding={() => location.reload()} />
             </div>
         </WindowShell>
+        <UpdateOverlay api={api} />
         <ActivationDialogHost api={api} />
         <AppPickerHost api={api} />
         <AdoptHost api={api} />
