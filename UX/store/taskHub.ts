@@ -66,7 +66,8 @@ export function summarize(running: TaskDto[]): { count: number; progress: number
 
 /** Tên hiển thị của việc: khoá BE gửi (titleKey) nếu app có bản dịch, không thì tên loại việc. */
 export const taskTitle = (x: Pick<TaskDto, 'titleKey' | 'titleArgs' | 'kind'>): string =>
-  hasKey(x.titleKey) ? t(x.titleKey, x.titleArgs) : hasKey(`task.kind.${x.kind}`) ? t(`task.kind.${x.kind}` as never) : x.kind;
+  x.titleKey === 'task.anatomy' && (x.titleArgs.phase === 'langs' || x.titleArgs.phase === 'traits') ? t(`task.anatomy.${x.titleArgs.phase}` as never) // 02: một việc, pha trong titleArgs.phase
+  : hasKey(x.titleKey) ? t(x.titleKey, x.titleArgs) : hasKey(`task.kind.${x.kind}`) ? t(`task.kind.${x.kind}` as never) : x.kind;
 
 /**
  * Nối với BE: subscribe TRƯỚC rồi list (đệm sự kiện tới lúc list về), bỏ sự kiện có rev ≤ rev đã có.

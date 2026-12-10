@@ -29,20 +29,24 @@ describe('TaskTray', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('đo lại giải phẫu: hai giai đoạn (ngôn ngữ → giải phẫu), nhường theo why=inUse|scan có tooltip, không có nút tạm dừng/huỷ', async () => {
+  it('đo lại giải phẫu: MỘT việc, pha trong titleArgs.phase (langs không tạm dừng được; traits có nút), nhường why=user|scan có tooltip', async () => {
     const store = createTaskHubStore();
     render(<TaskTray api={createMockApi()} store={store} />);
-    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy.langs', done: 10, total: 480, cancellable: false }));
+    const an = (o: Partial<TaskDto>) => task('an', { kind: 'analyze', titleKey: 'task.anatomy', cancellable: false, done: 120, total: 480, ...o });
+    put(store, an({ titleArgs: { phase: 'langs' }, pausable: false }));
     fireEvent.click(screen.getByTestId('task-button'));
     expect(screen.getByTestId('task-row').textContent).toContain('Đo lại ngôn ngữ hỗ trợ');
-    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy.traits', done: 120, total: 480, cancellable: false }));
+    expect(screen.queryByTestId('task-pause')).toBeNull(); expect(screen.queryByTestId('task-cancel')).toBeNull();
+    put(store, an({ titleArgs: { phase: 'traits' }, pausable: true }));
     expect(screen.getByTestId('task-row').textContent).toContain('Đo lại giải phẫu chữ');
     expect(screen.getByTestId('task-num').textContent).toBe('120/480');
-    expect(screen.queryByTestId('task-pause')).toBeNull(); expect(screen.queryByTestId('task-cancel')).toBeNull();
-    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy.traits', titleArgs: { why: 'scan' }, done: 120, total: 480, state: 'paused', cancellable: false }));
+    expect(screen.getByTestId('task-pause')).toBeTruthy();
+    put(store, an({ titleArgs: { phase: 'traits', why: 'scan' }, pausable: true, state: 'paused' }));
     expect(screen.getByTestId('task-num').textContent).toBe('Tạm dừng');
     await act(async () => { screen.getByTestId('task-num').focus(); });
     expect((await screen.findByRole('tooltip')).textContent).toContain('lượt quét font');
+    put(store, an({ titleArgs: { phase: 'traits', why: 'user' }, pausable: true, state: 'paused' }));
+    expect(screen.getByTestId('task-resume')).toBeTruthy();
   });
 
   it('một việc: nút có tên truy cập + "3/12"; mở popover, Esc đóng và trả focus', () => {

@@ -44,9 +44,9 @@ function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, onPause, undoab
   const frac = row.total && row.total > 0 ? Math.min(1, row.done / row.total) : null;
   const paused = row.state === 'paused';
   const text = row.finished ? t('task.done') : paused ? t('task.paused') : row.state === 'queued' && row.done === 0 ? t('task.queued') : row.total === null && row.done === 0 ? t('task.unknownTotal') : progressText({ done: row.done, total: row.total, unit: first.unit });
-  // Việc nền anatomy tự nhường (không có nút tạm dừng): lý do nằm trong titleArgs.why = inUse | scan.
-  const why = paused && first.titleKey.startsWith('task.anatomy.') ? first.titleArgs.why : null;
-  const pausedWhy = why === 'inUse' || why === 'scan' ? t(`task.anatomy.paused.${why}`) : null;
+  // Việc nền anatomy: pha traits tạm dừng được; đang nhường vì người dùng bấm (why=user) hay vì lượt quét (why=scan).
+  const why = paused && first.titleKey === 'task.anatomy' ? first.titleArgs.why : null;
+  const pausedWhy = why === 'user' || why === 'scan' ? t(`task.anatomy.paused.${why}`) : null;
   const kindTip = first.trigger === 'watcher' ? t('task.watcherHint') : hasKey(`task.kindTip.${row.kind}`) ? t(`task.kindTip.${row.kind}` as I18nKey) : kindLabel(row.kind);
   const cancelLabel = grouped ? t('task.cancelAll') : t('task.cancel');
   return (
