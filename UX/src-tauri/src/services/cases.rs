@@ -128,6 +128,12 @@ pub fn create_case(state: &AppState, name: Option<&str>, brief: Option<&BriefDto
     load(state, id)
 }
 
+/// Nhân bản Pairing (font, Combo + vai, brief, cài đặt, chữ mẫu) thành Pairing mới tên `name` (FE dịch "X (bản sao)").
+pub fn duplicate_case(state: &AppState, id: i64, name: &str) -> Result<CaseDto, CmdError> {
+    let new = state.with_user(|u| Ok(u.duplicate_case(id, name)?))?;
+    load(state, new)
+}
+
 pub fn list_cases(state: &AppState, include_deleted: bool) -> Result<Vec<CaseSummaryDto>, CmdError> {
     state.with_user(|u| {
         Ok(u.cases(include_deleted)?

@@ -294,6 +294,7 @@ export interface TauriCommandMap {
   reveal_location: { args: { path: string }; result: null };
   reveal_source: { args: { sourceId: number }; result: null };
   reveal_backups: { args: Record<string, never>; result: null };
+  duplicate_case: { args: { caseId: number; name: string }; result: CaseDto };
   export_faces_to_folder: { args: { faces: FaceKeyDto[]; dest: string; opts: ExportOptsDto }; result: ExportResultDto };
   language_list: { args: { q: FaceQueryDto }; result: LangListDto };
   lang_recent: { args: Record<string, never>; result: string[] };

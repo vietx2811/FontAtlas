@@ -583,3 +583,45 @@ fn pairing_v2_template_and_samples_persist_and_merge() {
     assert!(cases::update_case(&st, c.id, &set(&[(" ", Some("x"))])).is_err());
     assert_eq!(cases::get_case(&st, c.id).unwrap().samples.len(), 2);
 }
+
+#[test]
+fn duplicate_case_copies_roles_combos_brief_settings_and_is_independent() {
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    let playfair = key_of(&st, "playfair");
+    let sans = key_of(&st, "open sans");
+    let src = cases::create_case(&st, Some("Poster"), Some(&BriefDto { uses: vec![BriefUseDto::Poster], ..Default::default() }), Some(&CaseSettingsDto { vi: false, mode: Some(PairingLevelDto::Controlled) })).unwrap();
+    let m1 = cases::create_combo(&st, src.id, None, None).unwrap();
+    cases::set_combo_slot(&st, m1.id, "heading".to_string(), Some(&playfair), Some("neo"), Some(&serde_json::json!({"weight": 700}))).unwrap();
+    cases::set_combo_slot(&st, m1.id, "body".to_string(), Some(&sans), None, None).unwrap();
+    cases::add_combo_role(&st, m1.id, "caption").unwrap(); // vai rỗng giữ chỗ
+    let m2 = cases::create_combo(&st, src.id, Some("Lạnh"), Some(m1.id)).unwrap();
+    cases::update_case(&st, src.id, &CasePatchDto { view_state: Some(serde_json::json!({"pinned": [m2.id]})), ..Default::default() }).unwrap();
+    let before = cases::get_case(&st, src.id).unwrap();
+
+    let dup = cases::duplicate_case(&st, src.id, "Poster (bản sao)").unwrap();
+    assert_ne!(dup.id, src.id);
+    assert_eq!(dup.name, "Poster (bản sao)");
+    assert_eq!(dup.brief, before.brief);
+    assert_eq!(dup.settings, before.settings);
+    assert_eq!(dup.view_state, serde_json::json!({}), "view_state giữ id Combo cũ nên đặt lại");
+    assert_eq!(dup.faces.len(), before.faces.len());
+    assert_eq!(dup.combos.len(), 2);
+    for (a, b) in dup.combos.iter().zip(&before.combos) {
+        assert_ne!(a.id, b.id);
+        assert_eq!((&a.name, a.is_main), (&b.name, b.is_main));
+        assert_eq!(a.slots.len(), b.slots.len());
+        let roles = |c: &ComboDto| c.slots.iter().map(|s| (s.role.clone(), s.key.clone(), s.note.clone(), s.style.clone())).collect::<Vec<_>>();
+        assert_eq!(roles(a), roles(b));
+        assert_eq!(a.roles, b.roles, "cả vai rỗng giữ chỗ và thứ tự");
+    }
+    // độc lập: sửa bản sao không đổi bản gốc
+    cases::set_combo_slot(&st, dup.combos[0].id, "heading".to_string(), Some(&sans), None, None).unwrap();
+    assert_eq!(cases::get_case(&st, src.id).unwrap().combos[0].slots, before.combos[0].slots);
+    // Case vừa nhân bản là Case vừa mở; Case xoá hoặc không có thì lỗi; tên rỗng lỗi
+    assert_eq!(cases::list_cases(&st, false).unwrap().len(), 2);
+    cases::delete_case(&st, src.id).unwrap();
+    assert!(cases::duplicate_case(&st, src.id, "x").is_err());
+    assert_eq!(cases::duplicate_case(&st, 9999, "x").unwrap_err().code, "not_found");
+    assert_eq!(cases::duplicate_case(&st, dup.id, " ").unwrap_err().code, "invalid_arg");
+}
