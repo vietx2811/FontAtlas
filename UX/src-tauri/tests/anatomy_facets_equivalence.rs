@@ -106,8 +106,7 @@ fn one_pass_facets_equal_the_per_trait_reference_on_mixed_data() {
     let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
     boot::run_boot(&st);
     // job nền đứng chờ: chỉ test ghi face_traits
-    st.activity.set_focused(true);
-    st.activity.set_idle_for_test(Some(0.0));
+    app_lib::services::anatomy::set_user_paused_for_test(&st, true); // job nền đứng chờ: test tự ghi face_traits
     let dir = d.path().join("Fonts");
     std::fs::create_dir_all(&dir).unwrap();
     let fx = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures");

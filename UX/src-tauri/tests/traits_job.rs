@@ -38,11 +38,11 @@ fn scan_then_background_job_fills_face_traits_and_gates_scripts() {
 }
 
 #[test]
-fn job_pauses_while_app_is_in_use_and_resumes_when_idle() {
+fn job_keeps_running_while_app_is_in_use_and_only_waits_when_paused_by_the_user() {
     let d = tempfile::tempdir().unwrap();
     let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
     boot::run_boot(&st);
-    // cửa sổ đang focus và vừa có thao tác
+    // cửa sổ đang focus và vừa có thao tác: job vẫn chạy (chỉ hạ QoS, nghỉ thêm mỗi face)
     st.activity.set_focused(true);
     st.activity.set_idle_for_test(Some(0.0));
     let dir = d.path().join("Fonts");
@@ -50,11 +50,20 @@ fn job_pauses_while_app_is_in_use_and_resumes_when_idle() {
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures/roboto.ttf"), dir.join("roboto.ttf")).unwrap();
     sources::add_source(&st, dir.to_str().unwrap()).unwrap();
     assert!(st.scans.wait_idle(Duration::from_secs(120)));
-    std::thread::sleep(Duration::from_secs(3));
     let pending = || st.with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, 1)?)).unwrap().len();
-    assert_eq!(pending(), 1, "job phải chờ khi app đang được dùng");
-    // người dùng ngừng thao tác
-    st.activity.set_idle_for_test(Some(60.0));
+    let t = Instant::now();
+    while pending() != 0 {
+        assert!(t.elapsed() < Duration::from_secs(60), "job phải chạy dù app đang được dùng");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // người dùng bấm Tạm dừng: font mới không được đo cho tới khi tiếp tục
+    app_lib::services::anatomy::set_user_paused_for_test(&st, true);
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures/open_sans.ttf"), dir.join("open_sans.ttf")).unwrap();
+    sources::rescan_sources(&st, None).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(120)));
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(pending(), 1, "đã tạm dừng thì job phải chờ");
+    app_lib::services::anatomy::set_user_paused_for_test(&st, false);
     let t = Instant::now();
     while pending() != 0 {
         assert!(t.elapsed() < Duration::from_secs(60), "job không chạy lại");
@@ -211,8 +220,7 @@ fn anatomy_facets_reads_values_and_pending_from_one_snapshot() {
     let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
     boot::run_boot(&st);
     // job nền đứng chờ: chỉ luồng ghi của test đụng face_traits
-    st.activity.set_focused(true);
-    st.activity.set_idle_for_test(Some(0.0));
+    app_lib::services::anatomy::set_user_paused_for_test(&st, true);
     let dir = d.path().join("Fonts");
     std::fs::create_dir_all(&dir).unwrap();
     for n in ["roboto.ttf", "dancing_script_vf.ttf"] {

@@ -76,8 +76,7 @@ fn shipped_traits_keep_table_order_flag_beta_and_drop_foreign_codes() {
 fn face_traits_reads_pending_ready_unreadable_and_rejects_a_bad_hash() {
     let d = tempfile::tempdir().unwrap();
     let st = state(d.path());
-    st.activity.set_focused(true);
-    st.activity.set_idle_for_test(Some(0.0)); // job nền đứng chờ: test tự ghi face_traits
+    app_lib::services::anatomy::set_user_paused_for_test(&st, true); // job nền đứng chờ: test tự ghi face_traits
     let keys: Vec<fontatlas_store::FaceKey> = st.with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, 100)?)).unwrap().into_iter().map(|p| p.key).collect();
     assert!(keys.len() >= 3);
     let dto = |k: &fontatlas_store::FaceKey| FaceKeyDto { hash_hex: blake3::Hash::from(k.hash).to_hex().to_string(), face_index: k.face_index };
