@@ -23,6 +23,7 @@
     const order = ['Đã hiểu', 'Không dùng', 'Bỏ qua', 'Tiếp tục', 'Bắt đầu', 'Vào thư viện'];
     for (let i = 0; i < 90; i++) {
       if (document.querySelector('.fa-lib') && !onbUp() && !document.querySelector('[role=dialog]')) return true;
+      const sk = document.querySelector('.fa-onb [data-skip]'); if (sk && !sk.disabled) { sk.click(); await sleep(900); continue; } // "Bỏ qua hướng dẫn": thoát onboarding thẳng
       for (const tx of order) { const b = [...document.querySelectorAll('.fa-onb button, [role=dialog] button')].find(x => x.textContent.trim() === tx && !x.disabled); if (b) { b.click(); break; } }
       await sleep(700);
     }
