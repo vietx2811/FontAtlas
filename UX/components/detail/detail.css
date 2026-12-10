@@ -34,7 +34,8 @@
 .fa-meta-card > div { display: grid; grid-template-columns: 74px minmax(0,1fr); gap: 10px; padding: 7px 10px; align-items: baseline; }
 .fa-meta-card > div + div { border-top: 1px solid var(--border); }
 .fa-meta-card dt { font-size: var(--text-2xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.fa-meta-card dd { margin: 0; min-width: 0; font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.fa-meta-card dd { margin: 0; min-width: 0; font-size: var(--text-xs); line-height: 1.45; overflow-wrap: anywhere; color: color-mix(in srgb, var(--fg) 72%, var(--muted)); }
+.fa-meta-card dd.long { white-space: pre-line; }
 .fa-meta-card dd.soft { color: var(--muted); font-size: var(--text-xs); }
 .fa-meta-card dd.mono, .fa-meta-card dd.mono-lib { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: var(--text-2xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fa-meta-card .meta-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-top: 1px solid var(--border); font-size: var(--text-xs); color: var(--muted); }
@@ -134,3 +135,8 @@
 .fa-class-menu .auto { border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-sm) var(--radius-sm); margin-top: 4px; color: var(--accent-ink); }
 
 .fa-hxg-host { position: relative; }
+
+/* Đổi face (Next): giữ nội dung cũ, làm mờ nhẹ từng vùng tới khi nội dung mới tới (cùng ngôn ngữ với lưới). */
+.fa-panel .fa-p-head, .fa-panel .fa-p-body { transition: opacity .12s ease-out; }
+.fa-panel[data-pending="true"] .fa-p-head, .fa-panel[data-pending="true"] .fa-p-body { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .fa-panel .fa-p-head, .fa-panel .fa-p-body { transition: none; } }

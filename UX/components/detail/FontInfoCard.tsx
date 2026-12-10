@@ -5,14 +5,16 @@ import { t } from '../../i18n';
 
 type Props = { detail: FaceDetailDto | null; expanded: boolean; onToggle(): void; onReveal(): void };
 const clean = (v: string | null | undefined): string | null => (v && v.trim() ? v.trim() : null);
+/** Giữ ngắt đoạn của văn bản dài (giấy phép): chuẩn hoá \r\n, dồn ≥3 dòng trống về 2. */
+const paras = (v: string | null | undefined): string | null => { const c = clean(v); return c ? c.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n') : null; };
 
 export function FontInfoCard({ detail, expanded, onToggle, onReveal }: Props): React.JSX.Element | null {
   const [menu, setMenu] = useState(false);
   if (!detail) return null;
   const m = detail.metadata;
-  const base: Array<[string, string | null, string?]> = [[t('info.designer'), clean(m.designer)], [t('info.license'), clean(m.license)]];
+  const base: Array<[string, string | null, string?]> = [[t('info.designer'), clean(m.designer)], [t('info.license'), paras(m.license), 'long']];
   const more: Array<[string, string | null, string?]> = [
-    [t('info.manufacturer'), clean(m.manufacturer)], [t('info.version'), clean(m.version)], [t('info.copyright'), clean(m.copyright), 'soft'], [t('info.file'), clean(detail.file.path), 'mono'],
+    [t('info.manufacturer'), clean(m.manufacturer)], [t('info.version'), clean(m.version)], [t('info.copyright'), paras(m.copyright), 'soft long'], [t('info.file'), clean(detail.file.path), 'mono'],
   ];
   // Library: gọn một dòng (Đã có / Chưa có); mở rộng thì liệt kê từng vị trí (Library · đường dẫn). Thiếu `locations` = BE chưa có Library.
   const locs = detail.locations;
@@ -22,11 +24,12 @@ export function FontInfoCard({ detail, expanded, onToggle, onReveal }: Props): R
     for (const l of locs) if (l.isLibrary) more.push([t('lib.det.libraryLoc'), `${l.path}${l.missing ? ` · ${t('lib.det.missing')}` : ''}`, 'mono-lib']);
   }
   const hasMore = more.some(([, v]) => v);
-  const rows = [...base, ...(expanded ? more : [])].filter(([, v]) => v);
+  const seen = new Set<string>();
+  const rows = [...base, ...(expanded ? more : [])].filter(([k, v]) => { if (!v || seen.has(`${k}\u0000${v}`)) return false; seen.add(`${k}\u0000${v}`); return true; });
   return (
     <dl className="fa-meta-card">
       {rows.map(([k, v, cls]) => (
-        <div key={k}>
+        <div key={`${k}\u0000${v}`}>
           <dt>{k}</dt>
           <Tooltip label={v!} onlyIfTruncated><dd className={cls} onContextMenu={cls === 'mono' ? e => { e.preventDefault(); setMenu(true); } : undefined}>{v}</dd></Tooltip>
           {k === t('info.file') && menu && (

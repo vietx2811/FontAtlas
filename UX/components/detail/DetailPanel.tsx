@@ -40,7 +40,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
   const infoExpanded = useUiStore(s => s.infoExpanded);
   const sample = useUiStore(s => s.sample);
   const { setStyle, setPanelTab, toggleInfo } = useUiStore.getState();
-  const { detail, styles, error, retry, face } = useFaceDetail(api);
+  const { detail, styles, error, retry, face, loading } = useFaceDetail(api);
   const flow = useActivationFlow(api);
   const active = useUiStore(s => s.active);
   const available = useUiStore(s => s.available);
@@ -52,7 +52,8 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
   const openFamily = useFamilySelection(s => s.actions?.open);
   const family1 = familyCards.size === 1 ? [...familyCards.values()][0]! : null;
 
-  useEffect(() => { if (panel.current && panel.current.scrollTop !== 0) panel.current.scrollTop = 0; }, [selectedId, tab, style]);
+  // Chỉ đổi TAB mới về đầu; đổi face (Next) hay kiểu giữ nguyên vị trí cuộn, nội dung đổi tại chỗ.
+  useEffect(() => { if (panel.current && panel.current.scrollTop !== 0) panel.current.scrollTop = 0; }, [tab]);
   if (multi) return <SelectionPeek />;
   if (!selectedId) return null;
   const shown = detail ? styles.find(s => s.face.hashHex === detail.row.hashHex && s.face.faceIndex === detail.row.faceIndex) : undefined;
@@ -64,7 +65,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
   const fmt = detail ? [detail.classification ?? '', `${detail.row.isVariable ? 'Variable ' : ''}${FORMAT[detail.file.outline] ?? ''}`.trim(), tn('det.glyphs', { n: formatNumber(detail.file.numGlyphs) })].filter(Boolean).join(' · ') : '';
 
   return (
-    <aside ref={panel} className="fa-panel" data-tip-bounds aria-label={t('det.panel')}>
+    <aside ref={panel} className="fa-panel" data-tip-bounds data-pending={loading && !!detail ? 'true' : undefined} aria-label={t('det.panel')}>
       {error ? (
         <div role="alert" className="fa-panel-error">{t('det.readFail', { msg: error })} <button type="button" onClick={retry}>{t('det.retry')}</button></div>
       ) : (
