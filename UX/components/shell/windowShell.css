@@ -1,6 +1,10 @@
 /* Khung cửa sổ: trang trong suốt để hiệu ứng sidebar của macOS (windowEffects) lộ ra;
    vùng nội dung (sheet) có nền đặc. */
 html, body, #root { background: transparent; height: 100%; }
+/* Cuộn ngang bằng con lăn/trackpad tới cuối không được làm cả khung app nhún (đàn hồi của WKWebView):
+   trang không tự cuộn, và mọi vùng cuộn ngang không chuyền hay nảy ở trục X. Cuộn dọc trong danh sách giữ nguyên. */
+html, body, #root { overflow: hidden; overscroll-behavior: none; }
+* { overscroll-behavior-x: none; }
 
 .fa-shell {
   display: grid;
