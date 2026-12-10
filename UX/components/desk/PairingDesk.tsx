@@ -23,7 +23,9 @@ import { useDeskDrop } from './useDeskDrop';
 import { beginFaceDrag } from '../../store/faceDrag';
 import type { FaceRow } from '../../features/library-grid/types';
 import { PairingTips } from './PairingTips';
-import { Menu, type MenuAnchor } from '../ui/Menu';
+import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
+import { useFaceActions } from '../faces/FaceActions';
+import { menuTargets, pickNext, selectAllOf, type PickEvent } from '../faces/listSelection';
 import { usePairingTips } from '../../store/pairingTips';
 import { PickerBar, SourceTabs } from './PickerBar';
 import { MethodPicker } from './MethodPicker';
@@ -321,9 +323,29 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const cmpFaces = picked ? (current && !current.missing && !inUseSame ? [current.key, picked.face] : [picked.face]) : [];
   const compareReason = cmpFaces.length < 2 ? t('desk.compareNeed') : null;
   // So sánh font (khay): font đã tick; chưa tick = toàn bộ danh sách đang hiện. Tick giữ khi đổi tab; tick/bỏ tick không đổi "đang thử".
-  const [ticked, setTicked] = useState<Map<string, FaceKeyDto>>(() => new Map());
-  const tickFace = (f: FaceKeyDto) => setTicked(m => { const n = new Map(m); const k = keyStr(f); if (n.has(k)) n.delete(k); else n.set(k, f); return n; });
-  const trayFaces: FaceKeyDto[] = ticked.size ? [...ticked.values()] : cands.map(c => c.face);
+  const [ticked, setTicked] = useState<Map<string, PickItem>>(() => new Map());
+  const tickAnchor = useRef<number | null>(null);
+  const candKey = (c: PickItem) => keyStr(c.face);
+  /** Chọn nhiều trong khay: ô tick = bật tắt; ⌘/Ctrl-click = bật tắt, ⇧-click = dải (click thường vẫn là ĐẶT vào vai). */
+  const pickCard = (i: number, e: PickEvent) => { const r = pickNext(cands, candKey, ticked, tickAnchor.current, i, e); tickAnchor.current = r.anchor; setTicked(r.sel); };
+  const tickFace = (i: number) => pickCard(i, { metaKey: true, ctrlKey: false, shiftKey: false });
+  const faceActions = useFaceActions();
+  const trayFaces: FaceKeyDto[] = ticked.size ? [...ticked.values()].map(c => c.face) : cands.map(c => c.face);
+  /** Chuột phải thẻ khay: thẻ đã tick → cả vùng tick; chưa tick → chọn riêng nó (như Finder). Mục riêng: Đặt vào vai, Ghim. */
+  const openCardMenu = (i: number, at: MenuAnchor, keyboard: boolean, el: HTMLElement) => {
+    if (!faceActions) return;
+    const r = menuTargets(cands, candKey, ticked, i);
+    if (!r.targets.length) return;
+    if (r.sel) { setTicked(r.sel); tickAnchor.current = i; }
+    const one = r.targets.length === 1 ? r.targets[0] : null;
+    const taken = !!one && (same(current?.key, one.face) || !!one.row.missing);
+    const allPinned = r.targets.every(c => pinnedKeys.has(keyStr(c.face)));
+    const extra: MenuEntry[] = [
+      ...(one ? [{ id: 'place', label: t('ctx.placeInRole', { role: roleName(role) }), disabled: taken, reason: t('ctx.placeBlocked'), onSelect: () => void placeFace(one.face, one.row) }] : []),
+      { id: 'pin', label: t(allPinned ? 'pick.unpin' : 'pick.pin'), onSelect: () => { for (const c of r.targets) if (pinnedKeys.has(keyStr(c.face)) === allPinned) void togglePin(c); } },
+    ];
+    faceActions.openMenu(r.targets.map(c => c.row as unknown as FaceRow), at, { keyboard, returnFocus: el, extra });
+  };
   const toTrayCompare = () => { if (trayFaces.length >= COMPARE_MIN) openCompare(trayFaces); };
   const toCompare = () => { if (!compareReason) openCompare(cmpFaces); };
   const onKey = (e: React.KeyboardEvent) => {
@@ -333,7 +355,9 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     // Sự kiện nổi bọt từ portal (menu, hộp đổi tên) hoặc từ ô nhập không thuộc phím tắt của Desk.
     if (!root.current?.contains(tgt) || tgt.closest('input, textarea, select, [contenteditable]')) return;
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
-    if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else if (trying) setTried(null); else leave(); }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && picking && onList) { e.preventDefault(); setTicked(selectAllOf(cands, candKey)); tickAnchor.current = 0; }
+    else if (e.key === 'Escape' && picking && ticked.size > 0 && !draftCtl.draft && !trying) { e.preventDefault(); setTicked(new Map()); tickAnchor.current = null; }
+    else if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else if (trying) setTried(null); else leave(); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
     else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
     else if (e.key === 'Enter' && onList && !tgt.closest('button') && !e.repeat && picking && picked && !inUseSame) { e.preventDefault(); void place(); }
@@ -446,7 +470,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
               return (<Fragment key={`${c.face.hashHex}:${c.face.faceIndex}`}>
               {head && <li role="presentation" className="fa-tech-group" data-testid="tech-group">{tq === 'other' ? t('tech.other') : <Tooltip label={t(`tech.${tq}.tip`)}><span tabIndex={0}>{t(`style.${tq}`)}</span></Tooltip>}</li>}
               <FontCard api={api} item={c} selected={i === idx} source={source} viOnly={viOnly} inUse={same(current?.key, c.face) || !!c.alts?.some(a => a.row.fullName === c.row.fullName && same(current?.key, a.face))}
-                pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} ticked={ticked.has(keyStr(c.face))} onTick={() => tickFace(c.face)} onPlace={() => void placeFace(c.face, c.row)} onPin={() => void togglePin(c)} />
+                pinned={pinnedKeys.has(keyStr(c.face))} roleName={roleName(role)} ticked={ticked.has(keyStr(c.face))} onTick={() => tickFace(i)} onPlace={() => void placeFace(c.face, c.row)} onPin={() => void togglePin(c)}
+                onSelect={e => pickCard(i, e)} onMenu={faceActions ? (at, keyboard, el) => openCardMenu(i, at, keyboard, el) : undefined} />
               </Fragment>);
             })}
           </CandStrip>

@@ -30,7 +30,7 @@ export function CardSample({ api, row, onClick, onEdit }: { api: Api; row: FaceR
   }
   return (
     <span className="fa-desk-cand-sample" data-testid="cand-sample" title={t('desk.sampleEdit')}
-      onClick={e => { e.stopPropagation(); onClick(e.detail || 1); }}
+      onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; /* chọn nhiều: để thẻ xử lý */ e.stopPropagation(); onClick(e.detail || 1); }}
       onDoubleClick={e => { e.stopPropagation(); onEdit(); setDraft(sample); }}>
       <FaceTitle api={api} face={row} className="fa-desk-cand-prev" data-testid="cand-preview">{sample ? cardSample(sample) : faceLabel(row)}</FaceTitle>
     </span>

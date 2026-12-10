@@ -175,6 +175,8 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'pick.viOnly': 'Needs Vietnamese',
   'pick.clear': 'Clear filters',
   'pick.pin': 'Pin',
+  'ctx.placeInRole': 'Place in role “{role}”',
+  'ctx.placeBlocked': 'This font is already in the Pairing or its file is missing.',
   'pick.unpin': 'Unpin',
   'pick.place': 'Place',
   'pick.inUse': 'In use',

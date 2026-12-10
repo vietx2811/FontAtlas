@@ -8,7 +8,7 @@ import { useNoticeStore } from '../../store/notices';
 import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore, useStarDelta } from '../../store/selection';
 import { faceKey, useUiStore } from '../../store/ui';
 import { useActivationFlow } from '../activation/useActivationFlow';
-import { Menu, type MenuAnchor } from '../ui/Menu';
+import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 import { NamePrompt } from '../ui/NamePrompt';
 import { compareRows, pairRows } from '../main/SelectionPill';
 import { buildFaceMenu, faceName, projectEntries, type FaceMenuActions } from './faceMenuModel';
@@ -18,7 +18,7 @@ import { t, formatNumber, tn } from '../../i18n';
 import { CopyConfirmDialog } from '../library/CopyConfirmDialog';
 import { libErr } from '../library/SyncDialog';
 
-export type OpenOpts = { keyboard?: boolean; returnFocus?: HTMLElement | null };
+export type OpenOpts = { keyboard?: boolean; returnFocus?: HTMLElement | null; /** Mục riêng của nơi gọi, đặt trên đầu menu. */ extra?: readonly MenuEntry[] };
 export interface FaceActionsApi {
   /** Menu ngữ cảnh đầy đủ cho 1 hoặc nhiều font. */
   openMenu(rows: readonly FaceRow[], at: MenuAnchor, opts?: OpenOpts): void;
@@ -198,7 +198,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
   const entries = menu && (() => {
     const ctx = {
       view: useUiStore.getState().view, isFavorite, isActive: (r: FaceRow) => active.has(r.hashHex),
-      collections: data?.cols ?? null, cases: data?.cases ?? null, tags: data?.tags ?? null, actions,
+      collections: data?.cols ?? null, cases: data?.cases ?? null, tags: data?.tags ?? null, actions, extra: menu.opts.extra,
     };
     return menu.kind === 'projects' ? projectEntries(menu.rows, ctx) : buildFaceMenu(menu.rows, ctx);
   })();

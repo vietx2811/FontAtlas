@@ -21,9 +21,11 @@ const whyFull = (c: PickItem): string => {
 };
 
 /** Thẻ font trong khay: bấm bất cứ đâu = đặt vào vai đang chọn, kéo = thả lên vai khác, ghim, tick để so sánh. */
-export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, ticked, onTick, onPlace, onPin }: {
+export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, ticked, onTick, onPlace, onPin, onSelect, onMenu }: {
   api: Api; item: PickItem; selected: boolean; source: PickSource; viOnly: boolean; inUse: boolean; pinned: boolean; roleName: string; ticked: boolean; onTick(): void;
   onPlace(): void; onPin(): void;
+  /** ⌘/Ctrl/⇧-click: chọn nhiều (click thường vẫn là đặt vào vai). */ onSelect?(e: React.MouseEvent): void;
+  /** Chuột phải / phím Menu: mở menu ngữ cảnh. */ onMenu?(at: { x: number; y: number }, keyboard: boolean, el: HTMLElement): void;
 }): React.JSX.Element {
   const c = item; const unavailable = c.row.missing;
   const weakVi = !!c.viMissing && viOnly && c.fit === 'weak' && source === 'pair'; // nhãn Yếu có tooltip lý do thay cho dấu "!"
@@ -35,7 +37,11 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
   const place = () => latest.current();
   return (
     <li role="option" aria-selected={selected} data-testid="desk-cand" data-card="font" aria-label={inUse || unavailable ? undefined : `${faceLabel(c.row)} — ${t('desk.candAdd', { role: roleName })}`}
-      onPointerDown={e => beginFaceDrag(e, c.row as unknown as FaceRow, { solo: true })} onClick={() => { if (!inUse && !unavailable) place(); }}>
+      onPointerDown={e => { if (!(e.metaKey || e.ctrlKey || e.shiftKey)) beginFaceDrag(e, c.row as unknown as FaceRow, { solo: true }); }}
+      onClick={e => { if (onSelect && (e.metaKey || e.ctrlKey || e.shiftKey)) { onSelect(e); return; } if (!inUse && !unavailable) place(); }}
+      onContextMenu={onMenu ? e => { e.preventDefault(); onMenu({ x: e.clientX, y: e.clientY }, false, e.currentTarget); } : undefined}
+      onKeyDown={onMenu ? e => { if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); onMenu({ x: r.left + 8, y: r.bottom }, true, e.currentTarget); } : undefined}
+      data-ticked={ticked || undefined}>
       <Tooltip label={ticked ? t('tray.untick') : t('tray.tick')}>
         <button type="button" role="checkbox" aria-checked={ticked} className="fa-desk-cand-tick" data-testid="desk-cand-tick" aria-label={ticked ? t('tray.untick') : t('tray.tick')}
           onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onTick(); }} onDoubleClick={e => e.stopPropagation()}>{ticked && <Icon name="check" size={12} />}</button>

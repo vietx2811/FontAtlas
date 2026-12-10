@@ -77,6 +77,8 @@ export const DESK_I18N = {
   'pick.viOnly': 'Cần tiếng Việt',
   'pick.clear': 'Xoá lọc',
   'pick.pin': 'Ghim',
+  'ctx.placeInRole': 'Đặt vào vai «{role}»',
+  'ctx.placeBlocked': 'Font này đã ở trong Pairing hoặc không có file.',
   'pick.unpin': 'Bỏ ghim',
   'pick.place': 'Đặt',
   'pick.inUse': 'Đang dùng',
