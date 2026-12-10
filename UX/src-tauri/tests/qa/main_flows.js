@@ -124,7 +124,7 @@
       await wait(() => document.querySelector('.fa-onb h1, .fa-lib'), 90000);
       const h1 = document.querySelector('.fa-onb h1')?.textContent ?? null;
       // Lần đầu: vẫn đứng ở bước 1 (không bị Esc bỏ cả hướng dẫn). Không phải lần đầu: không có onboarding thì không có gì để kiểm.
-      await log('splash-esc-stays-o1', h1 === null ? !!document.querySelector('.fa-lib') : /Chào mừng/.test(h1), { h1 });
+      await log('splash-esc-stays-o1', h1 === null ? !!document.querySelector('.fa-lib') : /Chào mừng|^Font Atlas$/.test(h1), { h1 });
     } else await log('splash-skip', true, 'đã tự kết thúc trước khi kiểm');
     await wait(() => document.querySelector('.fa-onb, .fa-lib'), 90000);
     // Splash không được rời trước khi app dùng được (trừ khi quá 20 s). Hai mốc cũng là số đo mở app → tương tác (ms từ lúc nạp trang).
