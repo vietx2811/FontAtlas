@@ -354,7 +354,7 @@
     // BỘ LỌC trên toàn thư viện: khoảng slider lấy p1–p99 của chính thư viện, không phải 0–1
     document.querySelector('.fa-family-chip')?.click(); await wait(() => !document.querySelector('.fa-family-chip'), 8000);
     const rangesAll = [];
-    for (const axis of ['x_height_em', 'contrast', 'stem']) { await addFilter(axis); await wait(() => popPair().length > 1, 20000); rangesAll.push(popPair()); } // popover chỉ có ô số khi khoảng của thư viện đã về
+    for (const axis of ['x_height_em', 'contrast', 'style']) { await addFilter(axis); await wait(() => popPair().length > 1, 20000); rangesAll.push(popPair()); } // popover chỉ có ô số khi khoảng của thư viện đã về
     await fontsReady(); await settle(300); await snap('filter-full-library');
     await log('filter-full-library', rangesAll.filter(r => r.length > 1).length >= 3 && rangesAll.some(r => r !== '0–1') && !document.querySelector('.fa-family-chip'), { cells: cells().length, rangesAll });
     await clearChips();
@@ -798,13 +798,13 @@
     const menu = await wait(() => document.querySelector('[role=menu]'), 3000);
     await settle(100); await snap('context-menu');
     const labels = [...document.querySelectorAll('[role=menuitem]')].map(i => i.textContent);
-    await log('context-menu-open', !!menu && labels.some(l => /^Thêm vào Font List/.test(l)) && !!bar && document.querySelector('[data-testid=selection-count]')?.textContent === '2 đã chọn', { labels, header: menu?.textContent.slice(0, 30) });
-    const addProj = [...document.querySelectorAll('[role=menuitem]')].find(i => /^Thêm vào Font List/.test(i.textContent));
+    await log('context-menu-open', !!menu && labels.some(l => /^Thêm vào Font Set/.test(l)) && !!bar && document.querySelector('[data-testid=selection-count]')?.textContent === '2 đã chọn', { labels, header: menu?.textContent.slice(0, 30) });
+    const addProj = [...document.querySelectorAll('[role=menuitem]')].find(i => /^Thêm vào Font Set/.test(i.textContent));
     addProj?.click();
-    const newProj = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent === 'Font List mới…'), 3000);
+    const newProj = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(i => i.textContent === 'Font Set mới…'), 3000);
     await settle(100); await snap('context-submenu');
     newProj?.click();
-    const nameInput = await wait(() => document.querySelector('input[aria-label="Tên Font List"]'), 3000);
+    const nameInput = await wait(() => document.querySelector('input[aria-label="Tên Font Set"]'), 3000);
     await settle(100); await snap('new-project-prompt');
     if (nameInput) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(nameInput, 'QA hai font');
@@ -1283,7 +1283,7 @@
       {
         // Bố cục theo ngữ cảnh: thanh Combo nằm trên danh sách vai và thấy ngay; xem trước có đủ mọi vai của Combo.
         const bar = document.querySelector('[data-testid=desk-combobar]'); const r0 = document.querySelector('[data-testid=desk-role]');
-        const above = !!bar && !!r0 && !!(bar.compareDocumentPosition(r0) & Node.DOCUMENT_POSITION_FOLLOWING) && bar.offsetParent !== null && !!bar.querySelector('[data-testid=desk-combo-suggest]');
+        const above = !!bar && !!r0 && !!(bar.compareDocumentPosition(r0) & Node.DOCUMENT_POSITION_FOLLOWING) && bar.offsetParent !== null && !!document.querySelector('[data-testid=desk-rail] [data-testid=desk-combo-suggest]'); // Auto Suggest nằm ở thanh bên phải (rail) từ 0.9.2
         const listed = [...document.querySelectorAll('[data-testid=desk-role]')].map(x => x.dataset.role).join('|');
         const previewed = [...document.querySelectorAll('[data-testid=desk-prev-role]')].map(x => x.dataset.role).join('|');
         await log('desk-combobar-above-roles', above, { above });
@@ -1336,7 +1336,7 @@
         await log('desk-compare-combos', ccCols === 2 && document.querySelectorAll('[data-testid=cc-col][data-base]').length === 1 && document.querySelectorAll('[data-testid=cc-rel]').length === 2, { ccCols });
         for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('font-desk-compare-combos-' + th); }
         document.querySelector('[data-testid=cc-save-list]')?.click();
-        await log('desk-compare-save-list', !!(await wait(() => [...document.querySelectorAll('.fa-toast')].some(x => /Font List/.test(x.textContent)), 8000)), {});
+        await log('desk-compare-save-list', !!(await wait(() => [...document.querySelectorAll('.fa-toast')].some(x => /Font Set/.test(x.textContent)), 8000)), {});
         // Nút So sánh Font nằm ở khay, chỉ có trong chế độ Edit: rời Compare trước.
         document.querySelector('[data-testid=mode-pairing]')?.click();
         (await wait(() => document.querySelector('[data-testid=mode-fonts]'), 10000))?.click();
@@ -1930,11 +1930,11 @@
         await log('topbar-search-shortcut-' + w, opened && collapsed && o.oneRow && o.inside && o.barFits, { opened, collapsed, focus, ...o });
       }
       await clearChips();
-      // Popover Properties: khối Anatomy không được tràn mép phải ở cả hai cỡ.
+      // Popover Giải phẫu (nhóm riêng): khối chip không được tràn mép phải ở cả hai cỡ.
       for (const w of [1344, 1000]) {
         await win([w, 756]);
-        q('[data-group=properties]').click();
-        const chips = await wait(() => { const c = [...document.querySelectorAll('[data-testid=group-popover] .fa-anat-chip')]; return c.length === 38 ? c : null; }, 8000);
+        q('[data-group=anatomy]').click(); // Giải phẫu là nhóm riêng từ 0.9.2 (không còn trong Properties)
+        const chips = await wait(() => { const c = [...document.querySelectorAll('[data-testid=group-popover] .fa-anat-chip')]; return c.length >= 30 ? c : null; }, 8000);
         await settle(600);
         const p = document.querySelector('[data-testid=group-popover]'); const right = p?.getBoundingClientRect().right ?? 0;
         const over = chips ? Math.round(Math.max(...chips.map(c => c.getBoundingClientRect().right)) - right) : null;
