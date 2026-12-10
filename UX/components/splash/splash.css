@@ -5,6 +5,8 @@
 .fa-splash[data-exit="outline"] { transition-delay: var(--exit-ms); pointer-events: auto; }
 .fa-splash[data-exit="outline"] .fa-wm > span { animation: sp-letter-out var(--exit-letter) ease-in both; animation-delay: calc(var(--i) * var(--exit-stagger)); }
 .fa-splash[data-exit="outline"] .fa-splash-hint { opacity: 0; }
+/* Chuỗi nét viền: lớp ghost của morph phải biến mất hẳn, không để chữ đôi chồng lên nét viền. */
+.fa-splash[data-exit="outline"] .fa-wm-ghost { display: none; }
 .fa-splash-stage { position: relative; width: min(92vw, 920px); height: calc(var(--wm) * 1.7); display: grid; place-items: center; }
 .fa-wm { display: flex; align-items: baseline; justify-content: center; font-size: var(--wm); line-height: 1; white-space: nowrap; letter-spacing: 0; font-kerning: normal; paint-order: stroke fill; }
 /* Mỗi ký tự = lưới 1 ô: lớp mới (b) ở trong luồng, lớp cũ (i, ghost) chồng lên cùng baseline, rộng 0 để không đẩy bố cục. */

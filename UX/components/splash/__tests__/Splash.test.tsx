@@ -50,6 +50,7 @@ describe('Splash', () => {
     await advance(MORPH_LOCK_MS + 20);
     expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
     expect(fams()).toEqual(final);
+    expect(document.querySelectorAll('.fa-wm-ghost')).toHaveLength(0); // chuỗi nét viền: không còn lớp ghost nào (không chữ đôi)
     await advance(300); // nhịp đảo không được chạy tiếp lúc đang tan
     expect(fams()).toEqual(final);
     expect(chars().every(c => c.getAttribute('data-locked') === 'true')).toBe(true);

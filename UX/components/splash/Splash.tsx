@@ -209,7 +209,7 @@ export function Splash({ api, onDone, durationMs = SPLASH_MS, rand = Math.random
             const g = ghosts[i];
             return <span key={i} data-testid="splash-char" data-family={font.family} data-locked={slots[i].locked} data-part={i < SERIF_PART.length ? 'serif' : 'sans'}
               style={{ '--i': i, fontFamily: `"${font.family}", var(--font-ui)`, fontWeight: font.weight, fontSize: `${size}em` } as React.CSSProperties}>
-              {g && <i key={`g${g.n}`} className="fa-wm-ghost" aria-hidden data-ch={ch} style={{ fontFamily: `"${g.font.family}", var(--font-ui)`, fontWeight: g.font.weight, fontSize: `${g.size / size}em` }} />}
+              {g && !exit && <i key={`g${g.n}`} className="fa-wm-ghost" aria-hidden data-ch={ch} style={{ fontFamily: `"${g.font.family}", var(--font-ui)`, fontWeight: g.font.weight, fontSize: `${g.size / size}em` }} />}
               <b key={`n${g?.n ?? 0}`} className={g ? 'fa-wm-new' : undefined}>{ch}</b>
             </span>;
           })}
