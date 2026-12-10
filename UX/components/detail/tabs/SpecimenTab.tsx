@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { t, type I18nKey } from '../../../i18n';
-import { SAMPLE_SETS, sampleSetById, type SampleSetId } from '../../../i18n/sampleSets';
+import { SAMPLE_SETS } from '../../../i18n/sampleSets';
 import { peekSet, usePeekSample } from '../../../store/peekSample';
 import { countMissing } from '../../../features/library-grid/missingGlyphs';
+import { Menu, type MenuAnchor } from '../../ui/Menu';
 import { NoteMark } from '../../ui/noteMark';
 import { Tooltip } from '../../ui/Tooltip';
 
@@ -16,6 +17,8 @@ type Props = { css: CSSProperties; /** Tên family đã nạp, để biết font
 export function SpecimenTab({ css, family = null, weight = 400, italic = false }: Props): React.JSX.Element {
   const { setId, line, para, setSet, setLine, setPara, reset } = usePeekSample();
   const set = peekSet(setId);
+  const btn = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const shownLine = line ?? set.line;
   const shownPara = para ?? set.para;
   const edited = line !== null || para !== null;
@@ -23,9 +26,13 @@ export function SpecimenTab({ css, family = null, weight = 400, italic = false }
   return (
     <>
       <div className="fa-peek-tools">
-        <select className="fa-peek-lang" data-testid="peek-lang" value={setId} aria-label={t('sample.lang')} onChange={e => { const next = sampleSetById(e.target.value); if (next) setSet(next.id as SampleSetId); }}>
-          {SAMPLE_SETS.map(o => <option key={o.id} value={o.id}>{t(`sample.set.${o.id}` as I18nKey)}</option>)}
-        </select>
+        <button ref={btn} type="button" className="fa-peek-lang" data-testid="peek-lang" data-set={setId} aria-label={t('sample.lang')} aria-haspopup="menu" aria-expanded={!!menu}
+          onClick={() => setMenu(menu ? null : { rect: btn.current!.getBoundingClientRect() })}
+          onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setMenu({ rect: btn.current!.getBoundingClientRect() }); } }}>
+          <span className="cur">{t(`sample.set.${set.id}` as I18nKey)}</span><span className="chev" aria-hidden />
+        </button>
+        {menu && <Menu anchor={menu} anchorEl={btn.current} label={t('sample.lang')} focusFirst returnFocus={btn.current} onClose={() => setMenu(null)}
+          entries={SAMPLE_SETS.map(o => ({ id: o.id, label: t(`sample.set.${o.id}` as I18nKey), checked: o.id === setId, onSelect: () => setSet(o.id) }))} />}
         {missing && <NoteMark inline kind="warn" testId="peek-missing-note" text={t('card.sampleMissing', { lang: t(`sample.set.${set.id}` as I18nKey) })} />}
         <Tooltip label={t('peek.resetTip')}>
           <button type="button" className="fa-peek-reset" data-testid="peek-reset" disabled={!edited} onClick={reset}>{t('peek.reset')}</button>

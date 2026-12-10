@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as glyphs from '../../../../features/library-grid/missingGlyphs';
 import { SAMPLE_SETS } from '../../../../i18n/sampleSets';
-import { setLocale } from '../../../../i18n';
+import { setLocale, t, type I18nKey } from '../../../../i18n';
 import { useUiStore } from '../../../../store/ui';
 import { PEEK_KEY, resetPeekSample, usePeekSample } from '../../../../store/peekSample';
 import { SpecimenTab, WATERFALL_SIZES } from '../SpecimenTab';
@@ -11,7 +11,7 @@ const css = { fontFamily: 'X', fontWeight: 700, fontStyle: 'italic' } as const;
 const big = () => screen.getByTestId('specimen-big') as HTMLTextAreaElement;
 const para = () => screen.getByTestId('specimen-para') as HTMLTextAreaElement;
 const en = SAMPLE_SETS.find(s => s.id === 'en')!;
-const pick = (id: string) => fireEvent.change(screen.getByTestId('peek-lang'), { target: { value: id } });
+const pick = (id: string) => { fireEvent.click(screen.getByTestId('peek-lang')); fireEvent.click(screen.getByRole('menuitem', { name: t(`sample.set.${id}` as I18nKey) })); };
 
 beforeEach(() => { setLocale('vi'); localStorage.clear(); resetPeekSample(); });
 
@@ -21,13 +21,15 @@ describe('SpecimenTab (Preview tab of the side peek)', () => {
     render(<SpecimenTab css={css} />);
     expect(big().value).toBe(en.line);
     expect(para().value).toBe(en.para);
-    expect((screen.getByTestId('peek-lang') as HTMLSelectElement).value).toBe('en');
+    expect(screen.getByTestId('peek-lang').getAttribute('data-set')).toBe('en');
     expect(useUiStore.getState().sample).toBe('Bún chả'); // không đụng chữ mẫu của lưới
   });
 
   it('lists every sample set and shows the waterfall with the current line', () => {
     render(<SpecimenTab css={css} />);
-    expect([...(screen.getByTestId('peek-lang') as HTMLSelectElement).options].map(o => o.value)).toEqual(SAMPLE_SETS.map(s => s.id));
+    fireEvent.click(screen.getByTestId('peek-lang'));
+    expect(screen.getAllByRole('menuitem').map(m => (m.textContent ?? '').replace(/^✓/, ''))).toEqual(SAMPLE_SETS.map(o => t(`sample.set.${o.id}` as I18nKey)));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     const rows = screen.getAllByTestId('waterfall-row');
     expect(rows.map(r => r.getAttribute('data-size'))).toEqual(WATERFALL_SIZES.map(String));
     expect(rows[0].textContent).toContain(en.line);
@@ -117,5 +119,29 @@ describe('SpecimenTab (Preview tab of the side peek)', () => {
     setLocale('en');
     render(<SpecimenTab css={css} />);
     expect(screen.getAllByTestId('peek-reset').at(-1)!.textContent).toBe('Reset sample');
+  });
+
+  it('the dropdown is a compact button with short names (no "(right-to-left)"), marks the current set and closes on pick', () => {
+    render(<SpecimenTab css={css} />);
+    const btn = screen.getByTestId('peek-lang');
+    expect(btn.tagName).toBe('BUTTON');
+    expect(btn.textContent).toBe('Tiếng Anh');
+    fireEvent.click(btn);
+    const names = screen.getAllByRole('menuitem').map(m => (m.textContent ?? '').replace(/^✓/, ''));
+    expect(screen.getAllByRole('menuitem')[0].textContent).toMatch(/^✓/); // bộ hiện tại có dấu ✓
+    expect(names.some(n => /phải sang trái|right-to-left/i.test(n))).toBe(false);
+    expect(names.filter(n => n.length > 22)).toEqual([]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ả Rập' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByTestId('peek-lang').textContent).toBe('Ả Rập');
+  });
+
+  it('every text block uses the face\'s own font-family (a textarea does not inherit it, so it is set inline)', () => {
+    const own = { fontFamily: '"fa-abc-0", var(--font-ui)', fontWeight: 400 } as const;
+    render(<SpecimenTab css={own} />);
+    for (const id of ['specimen-big', 'specimen-para']) expect((screen.getByTestId(id) as HTMLElement).style.fontFamily).toContain('fa-abc-0');
+    expect((screen.getAllByTestId('waterfall-row')[0].closest('.fa-waterfall') as HTMLElement).style.fontFamily).toContain('fa-abc-0');
+    const css = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../../detail.css'), 'utf8') as string;
+    expect(css).not.toMatch(/textarea\.fa-peek-field[^}]*font-family/); // CSS không được ghi đè font của face
   });
 });
