@@ -53,7 +53,7 @@ function Row({ row, confirming, onAsk, onCancel, onKeep, onUndo, onPause, undoab
       <span className="fa-task-num" data-testid="task-num">{text}</span>
       {undoFamily && <Tooltip label={t('on.job.fromGf.tip', { family: undoFamily })}><button type="button" className="fa-task-undo" data-testid="task-undo" aria-label={t('on.undo.tip', { family: undoFamily })} onClick={() => onUndo(undoFamily)}>{t('on.undo')}</button></Tooltip>}
       {!row.finished && row.pausable && !confirming && row.state !== 'cancelling' && (
-        <Tooltip label={paused ? t('task.paused.tip') : t('task.pause')}><button type="button" className="fa-task-x" data-testid={paused ? 'task-resume' : 'task-pause'} aria-label={`${paused ? t('task.resume') : t('task.pause')}: ${title}`} onClick={() => onPause(paused)}><Icon name={paused ? 'play' : 'pause'} size={13} /></button></Tooltip>
+        <Tooltip label={paused ? (first.titleKey === 'task.anatomy' ? t('task.anatomy.paused') : t('task.paused.tip')) : t('task.pause')}><button type="button" className="fa-task-x" data-testid={paused ? 'task-resume' : 'task-pause'} aria-label={`${paused ? t('task.resume') : t('task.pause')}: ${title}`} onClick={() => onPause(paused)}><Icon name={paused ? 'play' : 'pause'} size={13} /></button></Tooltip>
       )}
       {!row.finished && row.cancellable && !confirming && (
         row.state === 'cancelling'

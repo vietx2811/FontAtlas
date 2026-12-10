@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { AxisReadingDto, FaceDetailDto } from '../../../api';
+import type { Api, AxisReadingDto, FaceDetailDto } from '../../../api';
+import { AnatomyTraits } from './AnatomyTraits';
 import { t } from '../../../i18n';
 import { useGuides } from '../../ui/inkLines';
 import { AxisIcon } from './axisIcons';
@@ -76,7 +77,7 @@ export const hxgStyle = (family: string | null): CSSProperties => ({
   fontFamily: family ? `"${family}"` : undefined, fontWeight: 'normal', fontStyle: 'normal', fontSynthesis: 'none', fontVariationSettings: 'normal', opacity: family ? 1 : 0.3,
 });
 
-export function AnatomyTab({ detail, family }: { detail: FaceDetailDto; family: string | null }): React.JSX.Element {
+export function AnatomyTab({ detail, family, api }: { detail: FaceDetailDto; family: string | null; api?: Api }): React.JSX.Element {
   const SIZE = 100; const BASE = 112;
   const analyzer = { cap: axisEm(detail.axes, 'cap_height_em'), x: axisEm(detail.axes, 'x_height_em') };
   const g = useGuides(family, analyzer, detail.row.faceIndex);
@@ -97,6 +98,7 @@ export function AnatomyTab({ detail, family }: { detail: FaceDetailDto; family: 
       {g.status === 'mismatch' && <NoteMark testId="guides-note" text={`${t('anat.guides.mismatch')} — ${t('anat.guides.mismatchTip', { capA: f3(g.analyzer.cap), xA: f3(g.analyzer.x), capI: f3(g.ink.cap), xI: f3(g.ink.x) })}`} />}
       </div>
       <ul className="fa-axes">{detail.axes.map(a => <AxisRow key={a.key} a={a} />)}</ul>
+      {api && <AnatomyTraits api={api} face={{ hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }} />}
     </>
   );
 }

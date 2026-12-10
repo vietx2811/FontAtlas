@@ -29,6 +29,19 @@ describe('TaskTray', () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it('đo lại giải phẫu: tên việc + x/y; đang nhường khi dùng app thì hiện "Tạm dừng" và tooltip giải thích', async () => {
+    const store = createTaskHubStore();
+    render(<TaskTray api={createMockApi()} store={store} />);
+    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy', done: 120, total: 480, pausable: true }));
+    fireEvent.click(screen.getByTestId('task-button'));
+    expect(screen.getByTestId('task-row').textContent).toContain('Đo lại giải phẫu chữ');
+    expect(screen.getByTestId('task-num').textContent).toBe('120/480');
+    put(store, task('an', { kind: 'analyze', titleKey: 'task.anatomy', done: 120, total: 480, pausable: true, state: 'paused' }));
+    expect(screen.getByTestId('task-num').textContent).toBe('Tạm dừng');
+    await act(async () => { screen.getByTestId('task-resume').focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Tạm nhường khi bạn đang dùng app');
+  });
+
   it('một việc: nút có tên truy cập + "3/12"; mở popover, Esc đóng và trả focus', () => {
     const store = createTaskHubStore();
     render(<TaskTray api={createMockApi()} store={store} />);

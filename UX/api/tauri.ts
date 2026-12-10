@@ -1,4 +1,5 @@
 // Cài đặt thật của Api: invoke + Channel của Tauri, kiểu từ UX/bindings (ts-rs). Tên lệnh và khoá đối số do TauriCommandMap kiểm lúc biên dịch.
+import type { FaceAnatomyDto } from './anatomyTypes';
 import { COMPARE_MAX, COMPARE_MIN } from './compare';
 import { fromWire } from './compareWire';
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core';
@@ -182,6 +183,8 @@ export function createTauriApi(): Api {
     setUiState: state => none(call('set_ui_state', { state })),
     // Phân tích
     getFace: (face, lang) => call('get_face', { face, lang }),
+    // CHỜ bindings của 02 (int/091): chưa có trong TauriCommandMap nên gọi invoke trực tiếp; đổi sang call() khi bindings về.
+    faceAnatomy: async face => { try { return await invoke<FaceAnatomyDto>('face_anatomy', { face }); } catch (e) { throw toCmdError(e); } },
     similar: (face, opts) => call('similar', { face, opts: similarOpts(opts) }),
     similarFamilies: (face, opts, q = {}) => call('similar_families', { face, opts: similarOpts(opts), q: toFaceQueryDto(q) }),
     languageList: (q = {}) => call('language_list', { q: toFaceQueryDto({ ...q, langs: [] }) }),
