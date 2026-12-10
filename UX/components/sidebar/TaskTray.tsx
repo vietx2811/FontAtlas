@@ -5,6 +5,7 @@ import type { Api } from '../../api';
 import type { TaskDto } from '../../api/taskTypes';
 import { formatNumber, t, tn, hasKey, type I18nKey } from '../../i18n';
 import { buildRows, shownTasks, summarize, taskTitle, KIND_ICON, useTaskHubStore, type TaskHubStore, type TaskRow } from '../../store/taskHub';
+import { Menu, type MenuAnchor } from '../ui/Menu';
 import { Tooltip } from '../ui/Tooltip';
 import { useOnlineStore } from '../../store/online';
 import { useReadiness } from '../../store/readiness';
@@ -86,6 +87,7 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   const finished = useMemo(() => Object.values(doneMap), [doneMap]);
   const rows = useMemo(() => buildRows(running, finished), [running, finished]);
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   // Họ vừa tự tải + bật mà còn hoàn tác được (gf_auto_recent, hỏi lại khi có việc tự tải vừa xong).
   const [undoable, setUndoable] = useState<ReadonlySet<string>>(new Set());
@@ -118,6 +120,8 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   const label = running.length === 0 ? t('task.title') : sum.count === 1 ? t('task.btnOne') : tn('task.btn', { n: sum.count });
   const head = running.length === 1 ? taskTitle(running[0]) : kindLabel(running[0]?.kind ?? 'other');
   const num = running.length === 0 ? '' : sum.single && sum.total !== null ? progressText({ done: sum.done, total: sum.total, unit: running[0].unit }) : sum.count > 1 ? formatNumber(sum.count) : '';
+  const cancellable = running.filter(x => x.cancellable && x.state !== 'cancelling');
+  const cancelEvery = () => { cancellable.forEach(x => { void api.taskCancel(x.id).catch(() => undefined); }); };
   const cancel = (r: TaskRow) => { setConfirming(null); r.tasks.filter(x => x.cancellable && x.state !== 'cancelling').forEach(x => { void api.taskCancel(x.id).catch(() => undefined); }); };
 
   const popover = (
@@ -131,11 +135,12 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   return (
     <div className="fa-taskwrap">
       <Tooltip label={`${label} · ${head}`} disabled={open}>
-        <button ref={btn} type="button" className="fa-iconbtn fa-taskbtn" data-testid="task-button" aria-label={label} aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={() => { if (!open) { const r = btn.current?.getBoundingClientRect(); const col = !!btn.current?.closest('.fa-side[data-collapsed="true"]'); setFixedAt(col && r ? { left: r.right + 6, bottom: Math.max(8, window.innerHeight - r.bottom) } : null); } setOpen(o => !o); }}>
+        <button ref={btn} type="button" className="fa-iconbtn fa-taskbtn" data-testid="task-button" onContextMenu={e => { e.preventDefault(); setOpen(false); setMenu({ x: e.clientX, y: e.clientY }); }} onKeyDown={e => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); setOpen(false); setMenu({ rect: e.currentTarget.getBoundingClientRect() }); } }} aria-label={label} aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={() => { if (!open) { const r = btn.current?.getBoundingClientRect(); const col = !!btn.current?.closest('.fa-side[data-collapsed="true"]'); setFixedAt(col && r ? { left: r.right + 6, bottom: Math.max(8, window.innerHeight - r.bottom) } : null); } setOpen(o => !o); }}>
           {running.length === 0 ? <Icon name="check" size={16} /> : <Ring value={sum.progress} />}
           {num && <span className="fa-task-count" data-testid="task-count">{num}</span>}
         </button>
       </Tooltip>
+      {menu && <Menu anchor={menu} label={t('task.title')} focusFirst returnFocus={btn.current} onClose={() => setMenu(null)} entries={[{ id: 'cancelAll', label: t('task.cancelAll'), disabled: cancellable.length === 0, reason: t('task.nothingToCancel'), onSelect: cancelEvery }]} />}
       {open && (fixedAt ? createPortal(popover, document.body) : popover)}
     </div>
   );

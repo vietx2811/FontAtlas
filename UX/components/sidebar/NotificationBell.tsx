@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../i18n';
 import { useInboxStore, type InboxItem, type InboxStore } from '../../store/inbox';
+import { Menu, type MenuAnchor } from '../ui/Menu';
 import { Tooltip } from '../ui/Tooltip';
 import { Icon } from './icons';
 import './notificationBell.css';
@@ -58,6 +59,7 @@ export function NotificationBell({ store = useInboxStore }: { store?: InboxStore
     return () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('keydown', onKey, true); };
   }, [open]);
 
+  const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const toggle = () => {
     if (!open) { const r = btn.current?.getBoundingClientRect(); if (r) setAt({ left: 8, bottom: Math.max(8, window.innerHeight - r.top + 6) }); }
     setOpen(o => !o);
@@ -71,10 +73,16 @@ export function NotificationBell({ store = useInboxStore }: { store?: InboxStore
   return (
     <div className="fa-nc">
       <Tooltip label={label} disabled={open}>
-        <button ref={btn} type="button" className="fa-iconbtn" data-testid="notif-button" aria-label={label} aria-haspopup="dialog" aria-expanded={open} aria-controls={id} onClick={toggle}>
+        <button ref={btn} type="button" className="fa-iconbtn" data-testid="notif-button" aria-label={label} aria-haspopup="dialog" aria-expanded={open} aria-controls={id} onClick={toggle}
+          onContextMenu={e => { e.preventDefault(); setOpen(false); setMenu({ x: e.clientX, y: e.clientY }); }}
+          onKeyDown={e => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); setOpen(false); setMenu({ rect: e.currentTarget.getBoundingClientRect() }); } }}>
           <Icon name="bell" size={16} />
         </button>
       </Tooltip>
+      {menu && <Menu anchor={menu} label={t('notif.title')} focusFirst returnFocus={btn.current} onClose={() => setMenu(null)} entries={[
+        { id: 'readAll', label: t('notif.readAll'), disabled: unread === 0, reason: t('notif.nothingUnread'), onSelect: () => store.getState().markAllRead() },
+        { id: 'clearAll', label: t('notif.clearAll'), disabled: items.length === 0, reason: t('notif.empty'), onSelect: () => store.getState().clearAll() },
+      ]} />}
       {unread > 0 && <span className="fa-nc-count" data-testid="notif-count" aria-hidden>{unread}</span>}
       {/* Sidebar thu gọn có overflow:hidden → vẽ ra ngoài bằng portal. */}
       {open && createPortal(

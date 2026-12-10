@@ -21,7 +21,7 @@ export type InboxItem = {
   action?: { label: string; run(): void };
 };
 export type InboxEntry = Omit<InboxItem, 'id' | 'at' | 'read'>;
-type State = { items: InboxItem[]; add(e: InboxEntry): void; markRead(id: number): void; markAllRead(): void; remove(id: number): void; removeKey(key: string): void; clearDone(): void };
+type State = { items: InboxItem[]; add(e: InboxEntry): void; markRead(id: number): void; markAllRead(): void; remove(id: number): void; removeKey(key: string): void; clearDone(): void; clearAll(): void };
 export type InboxStore = UseBoundStore<StoreApi<State>>;
 
 function load(): InboxItem[] {
@@ -48,6 +48,7 @@ export function createInboxStore(): InboxStore {
       remove: id => put(get().items.filter(x => x.id !== id)),
       removeKey: key => { if (get().items.some(x => x.key === key)) put(get().items.filter(x => x.key !== key)); },
       clearDone: () => put(get().items.filter(x => x.group !== 'done')),
+      clearAll: () => { if (get().items.length) put([]); },
     };
   });
   return store;

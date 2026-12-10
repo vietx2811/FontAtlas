@@ -88,6 +88,7 @@ export const SIDEBAR_I18N = {
   'task.watcherHint': 'Tự động: thư mục có thay đổi.',
   'task.unknownTotal': 'Đang đếm…',
   'task.cancelAll': 'Huỷ tất cả',
+  'task.nothingToCancel': 'Không có việc nào huỷ được',
   'task.scan': 'Quét «{source}»',
   'task.reanalyze': 'Phân tích lại {count} file',
   'task.error.reanalyze': 'Phân tích lại bị gián đoạn; kết quả cũ vẫn giữ nguyên.',

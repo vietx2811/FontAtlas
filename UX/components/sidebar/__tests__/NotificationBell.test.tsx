@@ -76,4 +76,21 @@ describe('chuông thông báo', () => {
       expect(r.querySelector('.fa-nc-dot')).toBeNull();
     }
   });
+
+  it('menu chuột phải: Đã đọc hết (xám khi không có gì chưa đọc) và Xoá hết thông báo', () => {
+    const store = createInboxStore();
+    render(<NotificationBell store={store} />);
+    fireEvent.contextMenu(screen.getByTestId('notif-button'));
+    expect(screen.getByRole('menuitem', { name: 'Đã đọc hết' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('menuitem', { name: 'Xoá hết thông báo' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    store.getState().add({ key: 'a', group: 'done', icon: 'folder', title: 'Một' });
+    store.getState().add({ key: 'b', group: 'action', icon: 'info', title: 'Hai' });
+    fireEvent.contextMenu(screen.getByTestId('notif-button'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Đã đọc hết' }));
+    expect(store.getState().items.every(x => x.read)).toBe(true);
+    fireEvent.contextMenu(screen.getByTestId('notif-button'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá hết thông báo' }));
+    expect(store.getState().items).toEqual([]);
+  });
 });

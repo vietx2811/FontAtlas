@@ -89,6 +89,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'task.watcherHint': 'Automatic: a folder changed.',
   'task.unknownTotal': 'Counting…',
   'task.cancelAll': 'Cancel all',
+  'task.nothingToCancel': 'Nothing can be cancelled',
   'task.scan': 'Scan “{source}”',
   'task.reanalyze': 'Re-analyzing {count} files',
   'task.error.reanalyze': 'Re-analysis was interrupted; earlier results are kept.',

@@ -622,8 +622,8 @@ describe('Sidebar', () => {
       const { api, a } = await seed();
       await openMenu('serif');
       const items = screen.getAllByRole('menuitem').map(i => i.textContent ?? '');
-      expect(items).toHaveLength(3);
-      expect(items[0]).toMatch(/Hiện font có thẻ này/); expect(items[1]).toMatch(/Đổi tên.*F2/); expect(items[2]).toMatch(/Xoá thẻ…/);
+      expect(items).toHaveLength(5);
+      expect(items[0]).toMatch(/Hiện font có thẻ này/); expect(items[1]).toMatch(/Đổi tên.*F2/); expect(items[2]).toMatch(/Đổi màu…/); expect(items[3]).toMatch(/Bật tất cả font có thẻ này/); expect(items[4]).toMatch(/Xoá thẻ…/);
       fireEvent.click(screen.getByRole('menuitem', { name: /Đổi tên/ })); await settle();
       const box = screen.getByTestId('tag-rename') as HTMLInputElement;
       expect(box.value).toBe('serif');
@@ -678,7 +678,7 @@ describe('Sidebar', () => {
       const sysName = (await api.systemTagCatalog())[0].tags[0].name;
       await api.createTag(sysName); useUiStore.getState().bumpLibrary(false); await settle();
       await openMenu(sysName);
-      expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual([expect.stringMatching(/Hiện font có thẻ này/)]);
+      expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual([expect.stringMatching(/Hiện font có thẻ này/), expect.stringMatching(/Bật tất cả font có thẻ này/)]);
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); await settle();
       const chip = screen.getByRole('button', { name: sysName });
       chip.focus(); fireEvent.keyDown(chip, { key: 'F2' }); await settle();

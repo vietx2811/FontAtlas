@@ -74,3 +74,45 @@ describe('small menu fixes', () => {
     expect(item('compare', {}, 'close').danger).toBeFalsy();
   });
 });
+
+const shape = (kind: Parameters<typeof buildSidebarMenu>[0], c: Partial<SidebarMenuCtx> = {}) => buildSidebarMenu(kind, ctx(c)).map(e => ('label' in e ? e.id : '|')).join(' ');
+
+describe('menu order: open → edit → act → reveal → destructive last, with separators', () => {
+  it('Font Set', () => {
+    expect(shape('collection', { duplicate() {}, exportFonts() {} })).toBe('open | rename duplicate | activate deactivate | export | delete');
+    expect(shape('collection')).toBe('open | rename | activate deactivate | delete'); // Nhân bản / Xuất chỉ hiện khi có cách làm thật
+    expect(item('collection', { duplicate() {} }, 'duplicate').label).toBe('Nhân bản');
+    expect(item('collection', { exportFonts() {}, colSize: 0 }, 'export').disabled).toBe(true);
+  });
+  it('Pairing', () => {
+    expect(shape('case', { duplicate() {} })).toBe('open | rename duplicate | activate openWith | delete');
+    expect(item('case', {}, 'delete').danger).toBe(true);
+    expect(item('case', {}, 'delete').label).toBe('Xoá Pairing…');
+    expect(item('case', { caseSize: 0 }, 'activate').disabled).toBe(true);
+  });
+  it('Watched folder', () => {
+    const c = { cloudSource: true, syncToLibrary() {}, syncCount: 2, sourceAvailable: true, sourceAvailableForRead: true, hasPath: true };
+    expect(shape('source', c)).toBe('open | activate deactivate | reveal rescan reanalyze download sync | remove');
+    expect(item('source', c, 'reanalyze').label).toBe('Phân tích lại…');
+    expect(item('source', { ...c, syncCount: 0 }, 'sync').disabled).toBe(true);
+    expect(item('source', { ...c, sourceAvailable: false }, 'sync').reason).toBe('Không đồng bộ được: nguồn chưa kết nối');
+    expect(shape('source', { sourceAvailable: true })).not.toContain('sync');
+  });
+  it('Tag: system tags have no Rename / Colour / Delete', () => {
+    expect(shape('tag', { renameTag() {}, deleteTag() {}, changeColour() {} })).toBe('filter | rename colour activate | delete');
+    expect(shape('tag')).toBe('filter | activate');
+    expect(item('tag', { tagSize: 4 }, 'activate').label).toBe('Bật tất cả font có thẻ này (4)');
+    expect(item('tag', { tagSize: 0 }, 'activate').disabled).toBe(true);
+  });
+  it('Favorites and Active', () => {
+    expect(shape('favorites', { activateFavorites() {}, deactivateFavorites() {} })).toBe('open activate deactivate');
+    expect(shape('active')).toBe('open | off');
+  });
+  it('English labels follow the same order', () => {
+    setLocale('en');
+    expect(item('collection', { duplicate() {} }, 'duplicate').label).toBe('Duplicate');
+    expect(item('case', {}, 'delete').label).toBe('Delete Pairing…');
+    expect(item('source', { syncToLibrary() {} }, 'sync').label).toBe('Sync to Library');
+    expect(item('tag', {}, 'activate').label).toBe('Activate all fonts with this tag');
+  });
+});
