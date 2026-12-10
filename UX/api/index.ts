@@ -1,5 +1,6 @@
 // Mọi lệnh backend đi qua một interface; tên phương thức = tên lệnh 6a (camelCase).
 // Cài đặt thật: api/tauri.ts (invoke + Channel). Cài đặt giả: api/mock.ts (dev không có Tauri, Vitest).
+import type { SimilarFacePage } from './types';
 import type { FaceAnatomyDto } from './anatomyTypes';
 import type { AiPresenceDto, UpdateStatusDto } from '../bindings';
 export type { UpdateStatusDto } from '../bindings';
@@ -154,6 +155,8 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   faceAnatomy(face: FaceKeyDto): Promise<FaceAnatomyDto>;
   similar(face: FaceKeyDto, opts?: SimilarQuery): Promise<SimilarHitDto[]>;
   similarFamilies(face: FaceKeyDto, opts?: SimilarQuery, q?: FaceQuery): Promise<SimilarFamilyPageDto>;
+  /** Các FACE giống (không gộp family), có điểm; phân trang theo `q.offset/limit`, xếp giống nhất trước. Lỗi lệnh: như `similarFamilies`. */
+  similarFaces(face: FaceKeyDto, opts?: SimilarQuery, q?: FaceQuery): Promise<SimilarFacePage>;
   /** R3: các nhóm family của truy vấn, đúng thứ tự `queryFaces({ ...q, groupByFamily: true })`: `[start, start+count)` là offset của nhóm. */
   familyGroups(q?: FaceQuery): Promise<FamilyGroupDto[]>;
   axisStats(q?: FaceQuery): Promise<AxisStatsDto[]>;

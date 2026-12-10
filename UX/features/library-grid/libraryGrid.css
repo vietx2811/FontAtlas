@@ -88,3 +88,7 @@ button.fa-state:focus-visible { outline: 2px solid var(--accent); outline-offset
 .fa-lib-body > * { animation: fa-lib-in .18s ease-out; }
 @keyframes fa-lib-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fa-lib-body > * { animation: none; } }
+
+/* Điểm giống trên thẻ ở view "Giống với …": viên nhỏ, nền chìm, số đều chiều rộng. */
+.fa-score { display: inline-flex; align-items: center; height: 16px; padding: 0 6px; margin-left: 5px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-size: var(--text-2xs); font-weight: 600; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.fa-score:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

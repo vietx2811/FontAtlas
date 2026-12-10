@@ -40,6 +40,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   useGroupShortcut();
   const filters = useUiStore(s => s.filters);
   const familyScope = useUiStore(s => s.familyScope);
+  const similarScope = useUiStore(s => s.similarScope);
   const view = useUiStore(s => s.view);
   const tag = useUiStore(s => { const id = singleTagId(s.filters); return id === null ? null : String(id); });
   const query = useUiStore(s => s.query);
@@ -65,7 +66,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const actions = useFaceActions();
   const wrap = useRef<HTMLDivElement>(null);
   // Đổi giữa lưới face và lưới họ: vùng chọn của chế độ kia không còn nhìn thấy → bỏ (lưới họ giữ vùng chọn riêng, mất khi gỡ).
-  const byFamily = layout === 'grid' && groupPref && !familyScope;
+  const byFamily = layout === 'grid' && groupPref && !familyScope && !similarScope;
   const wasByFamily = useRef(byFamily);
   useEffect(() => {
     if (wasByFamily.current === byFamily) return;
@@ -104,11 +105,11 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const inRecent = view === 'recent';
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const frozenRecents = useMemo(() => recentViews, [inRecent]);
-  const gridQueryRaw = useMemo(() => toGridQuery({ view, query, viOnly, recentViews: frozenRecents, active, filters, familyScope, sort, layout }), [view, query, viOnly, frozenRecents, active, filters, familyScope, sort, layout]);
+  const gridQueryRaw = useMemo(() => toGridQuery({ view, query, viOnly, recentViews: frozenRecents, active, filters, familyScope, similarScope, sort, layout }), [view, query, viOnly, frozenRecents, active, filters, familyScope, similarScope, sort, layout]);
   // So theo nội dung: `active` (Map) đổi tham chiếu mỗi lần nạp lại kích hoạt nhưng không đổi thành viên → không đổi truy vấn.
   const gridQuery = useStableByContent(gridQueryRaw);
   // Vùng chọn gắn với view/truy vấn; "Gần đây"/"Đang bật" đổi thành viên khi bấm chọn nên không tính vào khoá.
-  const scopeKey = useMemo(() => JSON.stringify([view, query, viOnly, filters, familyScope?.name ?? null, locked ? null : gridQuery.sort ? [gridQuery.sort, gridQuery.descending ?? false] : null]), [view, query, viOnly, filters, familyScope, locked, gridQuery.sort, gridQuery.descending]);
+  const scopeKey = useMemo(() => JSON.stringify([view, query, viOnly, filters, familyScope?.name ?? null, similarScope?.name ?? null, locked ? null : gridQuery.sort ? [gridQuery.sort, gridQuery.descending ?? false] : null]), [view, query, viOnly, filters, familyScope, similarScope, locked, gridQuery.sort, gridQuery.descending]);
   const hiddenRanges = useRef<Ranges>([]);
   const onHiddenRanges = useCallback((r: Ranges) => { hiddenRanges.current = r; }, []);
   // Nhóm Family thu gọn nằm ở store (sống qua lần dựng lại sau quét); truy vấn khác → mở hết.
@@ -154,7 +155,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
     return () => { off(); cancelFaceDrag(); };
   }, [api, actions]);
 
-  const filtered = !!(filters.variable != null || filters.italic != null || filters.rawAxisRanges?.length || familyScope);
+  const filtered = !!(filters.variable != null || filters.italic != null || filters.rawAxisRanges?.length || familyScope || similarScope);
   const empty: Empty = libraryEmpty({ view, tag, query, viOnly, sources, scanning, access, cloud, filtered, familyName: familyScope?.name });
   // Font trên đám mây ở "Tất cả" / Library: đã có font khác → dải nhỏ; chưa có font nào → chính trạng thái trống nói, đang tải thì thay nút bằng tiến độ.
   const aggregate = view === 'all' || sources.some(x => x.kind === 'library' && view === `src:${x.id}`);

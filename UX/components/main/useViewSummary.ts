@@ -17,6 +17,7 @@ async function titleOf(api: Api, view: View): Promise<string> {
 export function useViewSummary(api: Api): { title: string; count: number | null } {
   const filters = useUiStore(s => s.filters);
   const familyScope = useUiStore(s => s.familyScope);
+  const similarScope = useUiStore(s => s.similarScope);
   const view = useUiStore(s => s.view);
   const query = useUiStore(s => s.query);
   const viOnly = useUiStore(s => s.viOnly);
@@ -30,11 +31,11 @@ export function useViewSummary(api: Api): { title: string; count: number | null 
 
   useEffect(() => {
     let alive = true;
-    const q = toGridQuery({ view, query, viOnly, recentViews, active, filters, familyScope });
+    const q = toGridQuery({ view, query, viOnly, recentViews, active, filters, familyScope, similarScope });
     Promise.all([titleOf(api, view), api.queryFaces({ ...q, limit: 1 }).then(p => p.total)])
-      .then(([title, count]) => { if (alive) setOut({ title: familyScope?.name ?? title, count }); })
+      .then(([title, count]) => { if (alive) setOut({ title: similarScope ? t('sim.allTitle', { name: similarScope.name }) : familyScope?.name ?? title, count }); })
       .catch(() => { if (alive) setOut(o => ({ ...o, count: null })); });
     return () => { alive = false; };
-  }, [api, view, query, viOnly, recentViews, active, scanVersion, memberRev, filters, familyScope, locale]);
+  }, [api, view, query, viOnly, recentViews, active, scanVersion, memberRev, filters, familyScope, similarScope, locale]);
   return out;
 }

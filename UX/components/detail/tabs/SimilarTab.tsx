@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { Api, FaceDetailDto, SimilarSource, SimilarFamilyPageDto } from '../../../api';
+import type { Api, FaceDetailDto, FaceKeyDto, SimilarSource, SimilarFamilyPageDto } from '../../../api';
 import { useModelStore, useModelUi, type ModelStore } from '../../../store/model';
 import { useScanStore } from '../../../store/scan';
 import { faceKey, toMetadataQuery, useUiStore } from '../../../store/ui';
@@ -11,6 +11,7 @@ import { FaceTitle } from '../../ui/FaceTitle';
 import { Tooltip } from '../../ui/Tooltip';
 import { AXIS_META } from './AnatomyTab';
 import { t, formatNumber, tn } from '../../../i18n';
+import { gridScrollTop } from '../../../store/gridScroll';
 
 // Getter: chuỗi theo ngôn ngữ hiện tại tại thời điểm đọc.
 export const SOURCE_BADGE: Record<SimilarSource, string> = { get axes() { return t('sim.badge.axes'); }, get axes_and_image() { return t('sim.badge.both'); }, get image() { return t('sim.badge.image'); } };
@@ -55,7 +56,7 @@ function ImageStrip({ api, store }: { api: Api; store: ModelStore }): React.JSX.
 const PAGE_SIZE = 6;
 
 export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; detail: FaceDetailDto; store?: ModelStore }): React.JSX.Element {
-  const state = useUiStore(useShallow(s => ({ view: s.view, query: s.query, viOnly: s.viOnly, filters: s.filters, select: s.select, setPanelTab: s.setPanelTab, openFamily: s.openFamily, setView: s.setView, setQuery: s.setQuery, setViOnly: s.setViOnly, setFilters: s.setFilters })));
+  const state = useUiStore(useShallow(s => ({ view: s.view, query: s.query, viOnly: s.viOnly, filters: s.filters, select: s.select, setPanelTab: s.setPanelTab, openFamily: s.openFamily, openSimilar: s.openSimilar, setView: s.setView, setQuery: s.setQuery, setViOnly: s.setViOnly, setFilters: s.setFilters })));
   const scanVersion = useScanStore(s => s.version);
   const faceActions = useFaceActions();
   const queryKey = JSON.stringify(toMetadataQuery(state));
@@ -109,6 +110,26 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
     } catch (e) { if (live.current && scopeRef.current === openingScope) setFamilyError(e instanceof Error ? e.message : String(e)); }
     finally { familyLock.current = false; if (live.current) setOpeningFamily(null); }
   };
+  const [allBusy, setAllBusy] = useState(false);
+  const [allError, setAllError] = useState<string | null>(null);
+  /** "Xem tất cả": lấy toàn bộ face giống (phân trang như queryFaces, tối đa 2000) rồi mở thành view riêng của lưới chính. */
+  const showAll = async () => {
+    if (allBusy) return;
+    setAllBusy(true); setAllError(null);
+    const openingScope = scope;
+    try {
+      const faces: FaceKeyDto[] = []; const scores: Record<string, number> = {};
+      for (let offset = 0; faces.length < 2000; offset += 200) {
+        const p = await api.similarFaces(detail.row, { useImage: imageReady }, { offset, limit: 200 });
+        for (const it of p.items) { const k: FaceKeyDto = { hashHex: it.row.hashHex, faceIndex: it.row.faceIndex }; if (!(faceKey(k) in scores)) { faces.push(k); scores[faceKey(k)] = it.score; } }
+        if (!p.items.length || offset + p.items.length >= p.total) break;
+      }
+      if (!live.current || scopeRef.current !== openingScope) return;
+      if (!faces.length) { setAllError(t('sim.none')); return; }
+      state.openSimilar({ face: { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }, name: detail.row.family, faces, scores }, gridScrollTop());
+    } catch (e) { if (live.current) setAllError(t('sim.allFail', { msg: e instanceof Error ? e.message : String(e) })); }
+    finally { if (live.current) setAllBusy(false); }
+  };
   const open = (id: string) => { state.select(id); state.setPanelTab('spec'); };
   return <>
     <ImageStrip api={api} store={store} />
@@ -131,6 +152,8 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
             {tooLarge && <p className="fa-sim-why">{t('sim.tooLarge')}</p>}
           </li>;
         })}</ul>
+        <div className="fa-sim-all"><Tooltip label={t('sim.showAllTip')}><button type="button" data-testid="similar-show-all" aria-busy={allBusy || undefined} disabled={allBusy} onClick={() => void showAll()}>{allBusy ? t('sim.allLoading') : t('sim.showAll')}</button></Tooltip></div>
+        {allError && <p role="alert" className="fa-soon">{allError}</p>}
         <nav className="fa-pair-nav" aria-label={t('sim.pageNav')}>
           <button type="button" aria-label={t('sim.prevPage')} disabled={page.offset === 0} onClick={() => go(Math.max(0, page.offset - PAGE_SIZE))}>‹</button>
           <span>{page.offset + 1}–{page.offset + page.items.length} / {page.total}</span>

@@ -51,3 +51,10 @@ export type { CompareDto, CompareFace, CompareMetric, CompareMetricKey } from '.
 export type { PairComboDto } from '../bindings/PairComboDto';
 export type PairTheseOpts = { projectVi?: boolean; maxCombos?: number };
 export type { DuplicateGroupDto, DuplicateKindDto, DuplicateMemberDto, DuplicateSummaryDto, IgnoredGroupDto, PlanItemDto, PlanMemberDto, ResolveActionDto, ResolveFailureDto, ResolveItemDto, ResolveModeDto, ResolvePlanDto, ResolveReasonDto, ResolveRequestDto, ResolveResultDto, ResolveScopeDto, ResolutionDto, TrashEligibilityDto } from '../bindings';
+
+/**
+ * "Xem tất cả" font giống (0.9.2): một hàng + điểm giống 0..1 (hiện thành huy hiệu %). Hình dạng CHỜ lệnh `similar_faces` của 02
+ * (phân trang như `queryFaces`, `q` mang cả bộ lọc thanh công cụ); đến khi có thì mock dựng theo hình này.
+ */
+export type SimilarFaceDto = { row: FaceRow; score: number };
+export type SimilarFacePage = { total: number; offset: number; items: SimilarFaceDto[] };
