@@ -2,7 +2,7 @@ import { CmdError, type Api } from '../../api';
 import { t } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
 
-/** Xoá một Font List (backend tắt font trước) kèm toast Hoàn tác thật. Dùng chung cho thanh bên và trang Font Lists. */
+/** Xoá một Font Set (backend tắt font trước) kèm toast Hoàn tác thật. Dùng chung cho thanh bên và trang Font Sets. */
 export async function deleteFontList(api: Api, list: { id: number; name: string }, o: { deleted(): unknown; restored(): unknown; fail(message: string): void }): Promise<void> {
   const say = (e: unknown) => o.fail(e instanceof CmdError && e.code === 'undo_expired' ? t('err.undo_expired') : t('side.opFail', { msg: (e as Error)?.message ?? String(e) }));
   try {

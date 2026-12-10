@@ -10,7 +10,7 @@ import { setLocale } from '../../../i18n';
 const last = () => useNoticeStore.getState().notices.at(-1)!;
 const settle = async () => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
 
-describe('G8: nhập file từ Finder vào Font List/Pairing', () => {
+describe('G8: nhập file từ Finder vào Font Set/Pairing', () => {
   beforeEach(() => useNoticeStore.setState({ notices: [] }));
 
   it('báo tiến độ có nút Huỷ, rồi số font mới + lý do bỏ qua; Hoàn tác gỡ đúng phần vừa thêm', async () => {
@@ -65,7 +65,7 @@ describe('G8: nhập file từ Finder vào Font List/Pairing', () => {
     await importPathsIntoTarget(api, ['/x'], { kind: 'case', id: 9, name: 'Menu' }); expect(last().text).toMatch(/«Pairing Menu» không còn/);
   });
 
-  it('đích Finder sáng lên khi rê trên Font List/Pairing và tắt khi rời', () => {
+  it('đích Finder sáng lên khi rê trên Font Set/Pairing và tắt khi rời', () => {
     document.body.innerHTML = '<div id="d" data-drop-col="7" data-drop-name="Menu" data-drop-here="true"></div><div id="a" data-drop-active="0"></div>';
     const el = (id: string) => document.getElementById(id);
     let cur: Element | null = el('d'); (document as unknown as { elementFromPoint: unknown }).elementFromPoint = () => cur;

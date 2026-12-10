@@ -427,7 +427,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           </div>
         )}
 
-        {/* Pairing Studio là nhóm riêng, ngang hàng Font Lists; các Pairing nằm ngay dưới mục này. */}
+        {/* Pairing Studio là nhóm riêng, ngang hàng Font Sets; các Pairing nằm ngay dưới mục này. */}
         <div className="fa-studio-group" data-testid="studio-group">
         <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
           onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }}

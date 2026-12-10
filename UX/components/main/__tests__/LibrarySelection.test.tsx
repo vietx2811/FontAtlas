@@ -289,7 +289,7 @@ describe('Library multi-select', () => {
       click(c[0]); click(c[1], { metaKey: true });
       fireEvent.contextMenu(c[3], { clientX: 40, clientY: 40 });
       expect(selected()).toEqual([cells()[3]]);
-      expect(items()).toEqual(expect.arrayContaining(['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font List›', 'Gắn thẻ›', 'Kích hoạt', 'Hiện trong Finder', 'Sao chép tên']));
+      expect(items()).toEqual(expect.arrayContaining(['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font Set›', 'Gắn thẻ›', 'Kích hoạt', 'Hiện trong Finder', 'Sao chép tên']));
     });
 
     it('right-click inside the selection keeps it and offers the batch menu', async () => {
@@ -343,7 +343,7 @@ describe('Library multi-select', () => {
       expect(item('Bỏ yêu thích')).toBeInTheDocument();
     });
 
-    it('Thêm vào Font List ▸ Font List mới… creates a Font List holding both fonts', async () => {
+    it('Thêm vào Font Set ▸ Font Set mới… creates a Font Set holding both fonts', async () => {
       const api = await mount();
       const create = vi.spyOn(api, 'createCollection');
       const add = vi.spyOn(api, 'addToCollection');
@@ -352,10 +352,10 @@ describe('Library multi-select', () => {
       const keys = [...useSelectionStore.getState().rows.keys()].sort();
       fireEvent.contextMenu(c[0]);
       await settle();
-      const parent = item('Thêm vào Font List');
+      const parent = item('Thêm vào Font Set');
       fireEvent.keyDown(parent, { key: 'ArrowRight' });
-      fireEvent.click(item('Font List mới…'));
-      const input = await screen.findByRole('textbox', { name: 'Tên Font List' });
+      fireEvent.click(item('Font Set mới…'));
+      const input = await screen.findByRole('textbox', { name: 'Tên Font Set' });
       fireEvent.change(input, { target: { value: 'Menu quán' } });
       await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
       await settle();
@@ -368,7 +368,7 @@ describe('Library multi-select', () => {
       expect(useUiStore.getState().libraryRev).toBeGreaterThan(0); // thanh bên nạp lại danh sách dự án
     });
 
-    it('adds to an existing Font List and tags the selection', async () => {
+    it('adds to an existing Font Set and tags the selection', async () => {
       const api = await mount();
       const col = await api.createCollection('Có sẵn', null);
       const tag = await api.createTag('Serif');
@@ -376,7 +376,7 @@ describe('Library multi-select', () => {
       const c = cells();
       click(c[0]); click(c[1], { metaKey: true });
       fireEvent.contextMenu(c[0]); await settle();
-      fireEvent.keyDown(item('Thêm vào Font List'), { key: 'ArrowRight' });
+      fireEvent.keyDown(item('Thêm vào Font Set'), { key: 'ArrowRight' });
       await act(async () => { fireEvent.click(item(/Có sẵn/)); });
       expect(add).toHaveBeenCalledWith(col.id, expect.arrayContaining([expect.objectContaining({ faceIndex: 0 })]));
       expect(add.mock.calls[0][1]).toHaveLength(2);
@@ -426,25 +426,25 @@ describe('Library multi-select', () => {
       expect(selected()).toHaveLength(0);
     });
 
-    it('selection bar opens the Font List list under its button', async () => {
+    it('selection bar opens the Font Set list under its button', async () => {
       const api = await mount();
       await api.createCollection('Một', null);
       const c = cells();
       click(c[0]); click(c[1], { metaKey: true });
-      fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /Thêm vào Font List/ }));
+      fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /Thêm vào Font Set/ }));
       await settle();
-      expect(items()).toEqual(expect.arrayContaining(['Một0', 'Font List mới…']));
+      expect(items()).toEqual(expect.arrayContaining(['Một0', 'Font Set mới…']));
     });
   });
 });
 
-describe('Library: thêm vào Font List (G1)', () => {
+describe('Library: thêm vào Font Set (G1)', () => {
   beforeEach(() => {
     useUiStore.setState(initial, true); useSelectionStore.getState().clear(); useFavoriteStore.setState({ overrides: new Map() }); useNoticeStore.setState({ notices: [] });
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('⌥⌘P mở danh sách Font List cho font đang chọn, Enter thêm vào Font List đó; không có vùng chọn thì không làm gì', async () => {
+  it('⌥⌘P mở danh sách Font Set cho font đang chọn, Enter thêm vào Font Set đó; không có vùng chọn thì không làm gì', async () => {
     const api = createMockApi(); const col = await api.createCollection('Menu', null);
     await mount(api);
     fireEvent.keyDown(window, { key: 'π', code: 'KeyP', altKey: true, metaKey: true }); await settle();
@@ -457,7 +457,7 @@ describe('Library: thêm vào Font List (G1)', () => {
     expect(useNoticeStore.getState().notices.some(n => /Đã thêm/.test(n.text))).toBe(true);
   });
 
-  it('kéo thẻ rồi thả lên mục Font List (đích data-drop-col) thêm font vào Font List và báo có Hoàn tác', async () => {
+  it('kéo thẻ rồi thả lên mục Font Set (đích data-drop-col) thêm font vào Font Set và báo có Hoàn tác', async () => {
     const api = createMockApi(); const col = await api.createCollection('Poster', null);
     await mount(api);
     const drop = document.createElement('div'); drop.dataset.dropCol = String(col.id); drop.dataset.dropName = 'Poster'; document.body.appendChild(drop);
@@ -494,7 +494,7 @@ describe('Library: thêm vào Font List (G1)', () => {
     drop.remove();
   });
 
-  it('kéo từ Font List A sang B: mặc định thêm (A giữ nguyên); giữ ⌘ thì chuyển (A mất font), Hoàn tác đưa về A', async () => {
+  it('kéo từ Font Set A sang B: mặc định thêm (A giữ nguyên); giữ ⌘ thì chuyển (A mất font), Hoàn tác đưa về A', async () => {
     const api = createMockApi(); const a = await api.createCollection('A', null); const b = await api.createCollection('B', null);
     const first = (await api.queryFaces({ limit: 1 })).items[0]; await api.addToCollection(a.id, [{ hashHex: first.hashHex, faceIndex: first.faceIndex }]);
     useUiStore.setState({ view: `col:${a.id}` });

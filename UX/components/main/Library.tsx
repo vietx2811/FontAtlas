@@ -74,7 +74,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
     wasByFamily.current = byFamily;
     useSelectionStore.getState().clear(); useUiStore.setState({ selectedId: null });
   }, [byFamily]);
-  // View mà thành viên đổi theo thao tác (tag, Font List, Yêu thích, Đang bật): bỏ tag/gỡ khỏi list phải nạp lại; All/nguồn thì không.
+  // View mà thành viên đổi theo thao tác (tag, Font Set, Yêu thích, Đang bật): bỏ tag/gỡ khỏi list phải nạp lại; All/nguồn thì không.
   const libraryRev = useUiStore(s => s.libraryRev);
   const byMembership = useUiStore(s => s.view === 'star' || s.view === 'active' || s.view.startsWith('col:') || !!s.filters.tagIds?.length || !!s.filters.favoritesOnly);
   useEffect(() => { void refreshActivation(api); }, [api]);

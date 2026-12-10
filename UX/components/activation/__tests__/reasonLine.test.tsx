@@ -26,11 +26,11 @@ describe('B5 — vì sao đang bật', () => {
     rerender(<ReasonLine api={api} reasons={[]} />); expect(container.querySelector('[data-testid=active-why]')).toBeNull();
   });
 
-  it('lý do case: "Bật cả Pairing «tên»"; xếp sau thủ công, trước Font List và app', async () => {
+  it('lý do case: "Bật cả Pairing «tên»"; xếp sau thủ công, trước Font Set và app', async () => {
     expect(reasonText({ kind: 'case', caseId: 7 }, { 'k:7': 'Pairing Y' })).toBe('Bật cả Pairing «Pairing Y»');
     expect(reasonText({ kind: 'case', caseId: 9 }, {})).toBe('Bật cả Pairing «#9»');
     const api = createMockApi();
-    render(<ReasonLine api={api} reasons={[{ kind: 'auto', app: 'Photoshop' }, { kind: 'collection', collectionId: 3 }, { kind: 'case', caseId: 5 }]} reasonNames={[{ collectionName: null, appNames: [] }, { collectionName: 'Font List Z', appNames: [] }, { collectionName: 'Pairing Q', appNames: [] }]} />);
+    render(<ReasonLine api={api} reasons={[{ kind: 'auto', app: 'Photoshop' }, { kind: 'collection', collectionId: 3 }, { kind: 'case', caseId: 5 }]} reasonNames={[{ collectionName: null, appNames: [] }, { collectionName: 'Font Set Z', appNames: [] }, { collectionName: 'Pairing Q', appNames: [] }]} />);
     expect(screen.getByTestId('active-why').textContent).toMatch(/^Bật cả Pairing «Pairing Q»\+2$/);
   });
 
@@ -38,19 +38,19 @@ describe('B5 — vì sao đang bật', () => {
     const api = createMockApi(); const caseId = (await api.createCase('Tên của Pairing')).id;
     const getCase = vi.spyOn(api, 'getCase'); const list = vi.spyOn(api, 'listCollections');
     // lý do collection có cùng số với Case: tên đúng là tên của backend
-    render(<ReasonLine api={api} reasons={[{ kind: 'collection', collectionId: caseId }]} reasonNames={[{ collectionName: 'Font List trùng số', appNames: [] }]} />);
+    render(<ReasonLine api={api} reasons={[{ kind: 'collection', collectionId: caseId }]} reasonNames={[{ collectionName: 'Font Set trùng số', appNames: [] }]} />);
     await settle();
-    expect(screen.getByTestId('active-why').textContent).toBe('Từ «Font List trùng số»');
+    expect(screen.getByTestId('active-why').textContent).toBe('Từ «Font Set trùng số»');
     expect(getCase).not.toHaveBeenCalled(); expect(list).not.toHaveBeenCalled();
     cleanup();
     // không có tên backend: đường dự phòng tra collection bằng danh sách collection, KHÔNG qua getCase
-    const col = await api.createCollection('Font List tra lẻ', null);
+    const col = await api.createCollection('Font Set tra lẻ', null);
     render(<ReasonLine api={api} reasons={[{ kind: 'collection', collectionId: col.id }]} />); await settle();
     expect(getCase).not.toHaveBeenCalled();
-    expect(screen.getByTestId('active-why').textContent).toBe('Từ «Font List tra lẻ»');
+    expect(screen.getByTestId('active-why').textContent).toBe('Từ «Font Set tra lẻ»');
   });
 
-  it('mock activationState trả reasonNames như backend (tên Pairing/Font List), cùng thứ tự reasons', async () => {
+  it('mock activationState trả reasonNames như backend (tên Pairing/Font Set), cùng thứ tự reasons', async () => {
     const api = createMockApi(); const c = await api.createCase('Khách Z');
     const f = (await api.queryFaces({ limit: 1 })).items[0]; const key = { hashHex: f.hashHex, faceIndex: 0 };
     vi.spyOn(api, 'getCase').mockResolvedValue({ ...(await api.getCase(c.id)), faces: [{ key, missing: false } as never] });

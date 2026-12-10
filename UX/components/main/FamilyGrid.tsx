@@ -1,7 +1,7 @@
 /**
  * Chế độ "Theo họ": mỗi họ một thẻ (mọi weight trong một thẻ). Bấm thẻ = chọn + Side Peek; bấm đúp/Enter = vào các kiểu của họ;
  * ⌘ bật tắt, ⇧ chọn dải, ⌘A chọn hết, Esc bỏ chọn, mũi tên chuyển chọn (⇧ mở rộng). Chuột phải = thao tác cho các họ đang chọn.
- * TODO: kéo thả cả họ vào Font List/Combo; kéo ra ngoài app = mọi file của họ.
+ * TODO: kéo thả cả họ vào Font Set/Combo; kéo ra ngoài app = mọi file của họ.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Api, FaceQuery } from '../../api';
@@ -32,7 +32,7 @@ import { runReanalyze } from '../faces/reanalyze';
 
 const GAP = 8; const PAGE = 100; const OVERSCAN = 2;
 /**
- * Có bộ lọc hay mục (nguồn, Font List, thẻ, Gần đây, Đang bật…) thu hẹp tập face không. Chỉ gửi `measured` khi cần: backend khớp một họ
+ * Có bộ lọc hay mục (nguồn, Font Set, thẻ, Gần đây, Đang bật…) thu hẹp tập face không. Chỉ gửi `measured` khi cần: backend khớp một họ
  * khi có ít nhất một face lọt qua (chỉ bộ lọc ĐO mới loại họ chưa đo).
  */
 export function restrictsFaces(q: FaceQuery): boolean {
@@ -393,7 +393,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     return [c];
   };
 
-  /** Thêm vào Font List / Pairing: mọi file đã có của các họ được chọn. */
+  /** Thêm vào Font Set / Pairing: mọi file đã có của các họ được chọn. */
   const addToLists = async (targets: FamilyCardDto[], at: MenuAnchor) => {
     const faceKeys = targets.flatMap(localFaces).slice(0, SELECT_MAX);
     if (!faceKeys.length || !faceActions) return;

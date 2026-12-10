@@ -8,7 +8,7 @@ import { FontListsPage } from '../FontListsPage';
 const initial = useUiStore.getState();
 const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
 
-describe('Font Lists view', () => {
+describe('Font Sets view', () => {
   beforeEach(() => useUiStore.setState(initial, true));
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 

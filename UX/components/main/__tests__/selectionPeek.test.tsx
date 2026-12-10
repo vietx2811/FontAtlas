@@ -43,11 +43,11 @@ describe('Side Peek theo vùng chọn', () => {
     fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
     expect(within(peek()).getByTestId('peek-count').textContent).toBe('2 family');
     expect(screen.getByTestId('family-selbar').textContent).toContain('2 family');
-    for (const name of ['Yêu thích', 'Thêm vào Font List / Pairing…', 'So sánh', 'Gắn tag']) expect(within(peek()).getByRole('button', { name: new RegExp(name.replace(/[.…]/g, '.')) })).toBeTruthy();
+    for (const name of ['Yêu thích', 'Thêm vào Font Set / Pairing…', 'So sánh', 'Gắn tag']) expect(within(peek()).getByRole('button', { name: new RegExp(name.replace(/[.…]/g, '.')) })).toBeTruthy();
     fireEvent.click(within(peek()).getByRole('button', { name: /^Yêu thích/ })); await settle();
     expect(fav).toHaveBeenCalledTimes(2);
     expect(within(peek()).getByRole('button', { name: /^Bỏ yêu thích/ })).toBeTruthy();
-    fireEvent.click(within(peek()).getByRole('button', { name: /Thêm vào Font List/ })); await settle();
+    fireEvent.click(within(peek()).getByRole('button', { name: /Thêm vào Font Set/ })); await settle();
     expect(screen.getByRole('menu')).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); await settle();
     fireEvent.click(within(peek()).getByRole('button', { name: /Bỏ chọn/ })); await settle();
