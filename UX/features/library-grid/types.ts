@@ -48,6 +48,8 @@ export type FaceRow = {
   fileCreatedAt: number | null; /** 'disk' | 'cloud_sync' */ fileCreatedSource: string | null;
   /** Chỉ báo ngôn ngữ trên thẻ (thay −N); null khi mã ngôn ngữ lạ. */
   langBadge: LangBadgeDto | null;
+  /** ISO 15924 chữ viết font phủ đủ để vẽ chữ mẫu; vắng = chưa tính (đừng báo thiếu). */
+  scripts?: string[];
 };
 
 export type FacePage = { total: number; offset: number; items: FaceRow[] };
@@ -58,7 +60,7 @@ export class ContractError extends Error {}
 type Kind = 'number' | 'string' | 'boolean' | 'string|null' | 'number|null' | 'object|null';
 // Record<keyof FaceRow, …> buộc bảng đủ khoá: thêm trường vào FaceRow mà quên ở đây là lỗi tsc.
 // `libraryState` là trường TUỲ CHỌN (Library, chờ 02): có thì phải là 'in' | 'copying' | 'none'.
-const ROW_SCHEMA: Record<Exclude<keyof FaceRow, 'libraryState'>, Kind> = {
+const ROW_SCHEMA: Record<Exclude<keyof FaceRow, 'libraryState' | 'scripts'>, Kind> = {
   faceId: 'number', hashHex: 'string', faceIndex: 'number', family: 'string',
   subfamily: 'string|null', fullName: 'string|null',
   weightClass: 'number|null', widthClass: 'number|null',
@@ -84,8 +86,9 @@ export function parseFaceRow(x: unknown, path = ''): FaceRow {
   }
   if ('libraryState' in o && o.libraryState !== 'in' && o.libraryState !== 'copying' && o.libraryState !== 'none') throw new ContractError(`${path}libraryState: expected in|copying|none`);
   for (const k of Object.keys(o)) {
-    if (!(k in ROW_SCHEMA) && k !== 'libraryState') throw new ContractError(`${path}unexpected key ${k}`);
+    if (!(k in ROW_SCHEMA) && k !== 'libraryState' && k !== 'scripts') throw new ContractError(`${path}unexpected key ${k}`);
   }
+  if ('scripts' in o && !(Array.isArray(o.scripts) && o.scripts.every(s => typeof s === 'string'))) throw new ContractError(`${path}scripts: expected string[]`);
   return o as FaceRow;
 }
 

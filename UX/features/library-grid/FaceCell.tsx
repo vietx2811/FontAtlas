@@ -227,7 +227,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
                   : <NoteMark inline kind="info" testId="cloud-only-note" text={t('cloud.note')} />)}
               <ClashNote faceId={row.faceId} inline />
               <LibMark state={row.libraryState} pinned={active || !!favorite} />
-              <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+              <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} scripts={row.scripts} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             </span>
           </div>
           <div className="fa-fam-info">
@@ -337,7 +337,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
             {row.subfamily && <span className="fa-sty" data-testid="face-style">{row.subfamily}</span>}
             {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
             {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-            <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+            <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} scripts={row.scripts} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             {extras}
             <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
             {notes}
@@ -351,7 +351,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
           </Tooltip>
           {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
           {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
-          <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
+          <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} scripts={row.scripts} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
           {extras}
           <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
         </div>

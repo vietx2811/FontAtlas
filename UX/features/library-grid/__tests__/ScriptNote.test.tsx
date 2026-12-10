@@ -13,6 +13,14 @@ const ru = SAMPLE_SETS.find(s => s.id === 'ru')!;
 const ar = SAMPLE_SETS.find(s => s.id === 'ar')!;
 
 describe('ScriptNote', () => {
+  it('image cards (no DOM font) use BE scripts: missing script → "!"; covered or unknown → nothing', () => {
+    const { rerender } = render(<ScriptNote text={ru.line} family={null} scripts={['Latn']} />);
+    expect(screen.getByTestId('sample-missing-note').textContent).toBe('!');
+    rerender(<ScriptNote text={ru.line} family={null} scripts={['Latn', 'Cyrl']} />);
+    expect(screen.queryByTestId('sample-missing-note')).toBeNull();
+    rerender(<ScriptNote text={ru.line} family={null} />);
+    expect(screen.queryByTestId('sample-missing-note')).toBeNull();
+  });
   afterEach(() => vi.restoreAllMocks());
   it('shows a grey "!" with the language name when the font lacks the sample script', () => {
     stubCanvas();
