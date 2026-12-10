@@ -79,6 +79,8 @@ export function AnatomyEditor({ api, query }: { api: Api; query: Parameters<Api[
               {anatomyCodes(trait).map(code => {
                 const v = facet?.values.find(x => x.code === code);
                 const n = v?.count ?? 0;
+                // β riêng chỉ khi hàng pha trộn (một số ô beta, một số không); cả hàng beta thì đã có dấu ở đầu panel.
+                const mixedRow = !!facet && facet.values.some(x => x.beta) && facet.values.some(x => !x.beta);
                 const pressed = on.includes(code);
                 const term = anatomyTerm(trait, code);
                 return (
@@ -88,7 +90,7 @@ export function AnatomyEditor({ api, query }: { api: Api; query: Parameters<Api[
                       onClick={() => { if (n > 0 || pressed) set(trait, code, !pressed); }}>
                       <AnatomyGlyph trait={trait} code={code} />
                       <span className="fa-anat-n">{unmeasured ? '…' : formatNumber(n)}</span>
-                      {v?.beta && !mostlyBeta && <i className="fa-anat-beta" aria-hidden="true">β</i>}
+                      {v?.beta && mixedRow && <i className="fa-anat-beta" aria-hidden="true">β</i>}
                     </button>
                   </TermTip>
                 );

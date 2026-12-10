@@ -39,15 +39,12 @@ describe('AnatomyEditor', () => {
 
 describe('AnatomyEditor: dấu Beta', () => {
   beforeEach(() => useUiStore.getState().setFilters({}));
-  it('luôn có MỘT dấu Beta ở đầu panel; β trên ô chỉ khi beta là ngoại lệ', async () => {
-    const api = createMockApi();
-    const f = await api.anatomyFacets({});
-    const betaShare = f.flatMap(x => x.values).filter(v => v.beta).length / f.flatMap(x => x.values).length;
-    render(<AnatomyEditor api={api} query={{}} />);
-    await waitFor(() => expect(screen.getByTestId('anat-apex_a-flat').getAttribute('aria-label')).toMatch(/\d/));
-    await waitFor(() => expect(document.querySelector('[data-testid=anat-beta-head], .fa-anat-beta')).not.toBeNull());
-    if (betaShare > 0.5) { expect(screen.getByTestId('anat-beta-head')).toBeTruthy(); expect(document.querySelectorAll('.fa-anat-beta')).toHaveLength(0); }
-    else { expect(screen.getByTestId('anat-beta-head')).toBeTruthy(); expect(document.querySelectorAll('.fa-anat-beta').length).toBeGreaterThan(0); }
+  it('một dấu Beta ở đầu panel; hàng toàn beta không có β trên ô; chỉ hàng pha trộn mới đánh dấu ô beta', async () => {
+    render(<AnatomyEditor api={createMockApi()} query={{}} />);
+    await waitFor(() => expect(screen.getByTestId('anat-beta-head')).toBeTruthy());
+    expect(screen.getByTestId('anat-apex_a-flat').querySelector('.fa-anat-beta')).toBeNull(); // cả hàng apex là beta
+    expect(screen.getByTestId('anat-apex_m-round').querySelector('.fa-anat-beta')).not.toBeNull(); // apex_m có flat không beta
+    expect(screen.getByTestId('anat-apex_m-flat').querySelector('.fa-anat-beta')).toBeNull();
   });
 });
 
