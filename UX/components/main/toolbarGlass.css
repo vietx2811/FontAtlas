@@ -16,10 +16,17 @@
 
 /* Trong thanh: nút phẳng, không mỗi nút một viền/bóng; từng NHÓM mới nằm trong một viên. */
 :root:root:root .fa-topbar :is(.fa-iconbtn, .fa-fg-btn) { background: transparent; border-color: transparent; box-shadow: none; }
-:root:root:root .fa-topbar :is([data-testid="filter-groups"], .fa-display, .fa-search[data-open="false"][data-has="false"]) { background: linear-gradient(180deg, var(--bar-glass-hi), var(--bar-glass-lo)); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-line); border-radius: 999px; box-shadow: inset 0 1px 0 var(--glass-shine), 0 4px 12px rgba(0, 0, 0, .10); }
-/* Nhóm Hiển thị: mắt + lưới/danh sách trong MỘT viên; lưới/danh sách vẫn là segmented nhưng không thêm viên thứ hai. */
-.fa-display { display: flex; align-items: center; gap: 2px; padding: 2px; }
+:root:root:root .fa-topbar :is([data-testid="filter-groups"], .fa-search[data-open="false"][data-has="false"]) { background: linear-gradient(180deg, var(--bar-glass-hi), var(--bar-glass-lo)); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-line); border-radius: 999px; box-shadow: inset 0 1px 0 var(--glass-shine), 0 4px 12px rgba(0, 0, 0, .10); }
+/* Cao chung 32px cho mọi viên (lọc, tìm): nút bên trong cao 26px, cách mép 2px (viền 1px + đệm 2px đã tính vào 32), bo tròn
+   cùng kiểu viên nên nền hover/nhấn ôm đúng chiều cao nút và không chạm mép kính. */
+:root:root:root .fa-topbar [data-testid="filter-groups"] { box-sizing: border-box; height: 32px; padding: 2px; }
+:root:root:root .fa-topbar [data-testid="filter-groups"] :is(.fa-fg-btn, .fa-fg-clear) { height: 26px; border-radius: 999px; }
+:root:root:root .fa-topbar.has-groups .fa-search[data-open="false"][data-has="false"] { height: 32px; box-sizing: border-box; }
+/* Nhóm Hiển thị (mắt + lưới/danh sách): nút phẳng ở góc cuối thanh, không viên kính; trạng thái chọn là nền accent nhạt. */
+.fa-display { display: flex; align-items: center; gap: 2px; margin-inline-end: -4px; }
+.fa-display .fa-seg { padding: 0; gap: 2px; background: transparent; }
 :root:root:root .fa-topbar .fa-display .fa-seg { background: transparent; border-color: transparent; padding: 0; }
+:root:root:root .fa-topbar .fa-display .fa-iconbtn { width: 28px; height: 28px; border-radius: var(--radius-sm); }
 :root:root:root .fa-topbar :is(.fa-iconbtn, .fa-fg-btn, .fa-search[data-open="false"][data-has="false"]):hover:not(:disabled):not([aria-disabled="true"]) { background: var(--chrome-active); }
 :root:root:root:root .fa-topbar :is(.fa-iconbtn[aria-pressed="true"], .fa-iconbtn[aria-expanded="true"], .fa-fg-btn[data-set="true"], .fa-fg-btn[aria-expanded="true"]) { background: var(--accent-soft); color: var(--accent-ink); }
 

@@ -33,10 +33,17 @@ describe('thanh công cụ kính liền + scroll edge', () => {
     expect(find('.fa-topbar :is(.fa-iconbtn, .fa-fg-btn)', 'box-shadow: none')).toBeDefined();
     expect(find('[data-testid="filter-groups"]', 'border-radius: 999px')).toBeDefined();
   });
-  it('nhóm Hiển thị (mắt + lưới/danh sách) là một viên; lưới/danh sách bên trong không thêm viên thứ hai', () => {
-    expect(find('.fa-display', 'border-radius: 999px')).toBeDefined();
+  it('nhóm Hiển thị (mắt + lưới/danh sách) là nút phẳng ở góc cuối: không viên kính, nút vuông 28 bo nhỏ', () => {
+    expect(rules.some(r => r.sel.includes('.fa-display') && r.body.includes('backdrop-filter'))).toBe(false);
     expect(find('.fa-display .fa-seg', 'border-color: transparent')).toBeDefined();
+    expect(find('.fa-display .fa-iconbtn', 'border-radius: var(--radius-sm)')).toBeDefined();
     expect(rules.some(r => r.sel.includes('[data-testid="view-open"]') && r.body.includes('border-color: var(--material-line)'))).toBe(false);
+  });
+  it('viên lọc và ô tìm cùng cao 32px; nút trong viên bo tròn, cao 26px, cách mép 2px nên nền hover ôm đúng chiều cao nút', () => {
+    const cap = find('[data-testid="filter-groups"]', 'height: 32px')!;
+    expect(cap.body).toContain('padding: 2px');
+    expect(find('.fa-fg-btn, .fa-fg-clear', 'border-radius: 999px')!.body).toContain('height: 26px');
+    expect(find('.fa-search[data-open="false"][data-has="false"]', 'height: 32px')).toBeDefined();
   });
   it('ghi chiều cao thanh vào .fa-main', () => {
     const header = createRef<HTMLElement>();
@@ -64,7 +71,7 @@ describe('thanh công cụ kính liền + scroll edge', () => {
   });
   it('mỗi nhóm là MỘT viên kính (blur+saturate, viền 1px, specular đỉnh, bóng mềm); mục trong nhóm không có kính riêng', () => {
     const cap = find('[data-testid="filter-groups"]', 'backdrop-filter')!;
-    for (const part of ['.fa-display', '.fa-search[data-open="false"][data-has="false"]']) expect(cap.sel).toContain(part);
+    for (const part of ['[data-testid="filter-groups"]', '.fa-search[data-open="false"][data-has="false"]']) expect(cap.sel).toContain(part);
     expect(cap.body).toContain('var(--bar-glass-hi)'); expect(cap.body).toContain('var(--bar-glass-lo)');
     expect(cap.body).toContain('var(--glass-blur)'); expect(cap.body).toContain('inset 0 1px 0 var(--glass-shine)');
     expect(find('.fa-topbar :is(.fa-iconbtn, .fa-fg-btn)', 'backdrop-filter')).toBeUndefined();

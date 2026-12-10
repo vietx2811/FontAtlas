@@ -24,8 +24,8 @@ const ICON: Record<GroupId, IconName> = { category: 'all', properties: 'sliders'
 const PIN_TYPES: Record<string, string[]> = { tech: ['color', 'style'], slant_deg: ['slant_deg', 'style'], contrast: ['contrast', 'traits'] };
 
 export const ANNOUNCE_MS = 500;
-/** Số đo cố định của thanh (khớp filterGroups.css): nút × và "» n", khe giữa mục, vạch trước bộ lọc ghim. */
-const LABEL_GAP = 5; const CLEAR_ICON_W = 26; const MORE_W = 44; const GAP = 6; const SEP_W = 5;
+/** Số đo cố định của thanh (khớp filterGroups.css và toolbarGlass.css: CAPSULE_PAD = viền + đệm hai bên của viên): nút × và "» n", khe giữa mục, vạch trước bộ lọc ghim. */
+const LABEL_GAP = 5; const CAPSULE_PAD = 6; const CLEAR_ICON_W = 26; const MORE_W = 44; const GAP = 6; const SEP_W = 5;
 
 export function FilterGroups({ api, count }: { api: Api; count: number | null }): React.JSX.Element {
   const filters = useUiStore(s => s.filters);
@@ -78,7 +78,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
     // Nhãn "Tìm" chỉ có chỗ khi ô tìm đang thu; ở dạng icon nó ẩn nhưng vẫn đo được.
     const label = search && search.dataset.has === 'false' && search.dataset.open !== 'true' ? search.querySelector<HTMLElement>('.fa-search-label')?.offsetWidth ?? 0 : 0;
     const bonus = label ? label + GAP : 0;
-    const available = frame && frame.clientWidth > 0 ? frame.clientWidth - (search ? search.offsetWidth + (compactNow ? bonus : 0) + GAP : 0) : el.clientWidth;
+    const available = frame && frame.clientWidth > 0 ? frame.clientWidth - CAPSULE_PAD - (search ? search.offsetWidth + (compactNow ? bonus : 0) + GAP : 0) : el.clientWidth;
     const labelW = (g: GroupId) => { const w = width(`[data-group="${g}"] .fa-fg-label`); return w ? w + LABEL_GAP : 0; };
     const full = GROUPS.map(g => width(`[data-group="${g}"]`) + (compactNow ? labelW(g) : 0));
     const clear = el.querySelector<HTMLElement>('.fa-fg-clear');
@@ -180,7 +180,11 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
       <span className="fa-sr-only" role="status" data-testid="fbar-announce">{announced}</span>
       {open && (
         <FilterPopover key={open} bar={bar} anchor={`[data-group="${isOut(open) ? 'overflow' : open}"]`} inside=".fa-fgroups" testId="group-popover" type={open}
-          label={open.startsWith('pin:') ? typeLabel(open.slice(4)) : t(LABEL[open as GroupId])} width={open.startsWith('pin:') ? 300 : WIDTH[open as GroupId]} onClose={close}>
+          label={open.startsWith('pin:') ? typeLabel(open.slice(4)) : t(LABEL[open as GroupId])} width={open.startsWith('pin:') ? 300 : WIDTH[open as GroupId]} onClose={close}
+          footer={open.startsWith('pin:') ? undefined : chips.some(c => groupOfChip(c.id) === open) ? (
+            <ul className="fa-fg-active" aria-label={t('fgrp.active')} data-testid="group-active">
+              {chips.filter(c => groupOfChip(c.id) === open).map(c => <li key={c.id}><span>{c.label}</span><button type="button" data-chip-remove={c.id} aria-label={t('fbar.remove', { name: c.label })} onClick={() => remove(c)}>×</button></li>)}
+            </ul>) : null}>
           {open.startsWith('pin:')
             ? <Section api={api} id={open.slice(4)} />
             : <>
@@ -188,11 +192,6 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
                 <h3>{t(LABEL[open as GroupId])}</h3>
                 <button type="button" className="fa-fb-clear" data-testid="group-reset" disabled={!chips.some(c => groupOfChip(c.id) === open)} onClick={() => reset(open as GroupId)}>{t('fgrp.reset')}</button>
               </div>
-              {chips.some(c => groupOfChip(c.id) === open) && (
-                <ul className="fa-fg-active" aria-label={t('fgrp.active')} data-testid="group-active">
-                  {chips.filter(c => groupOfChip(c.id) === open).map(c => <li key={c.id}><span>{c.label}</span><button type="button" data-chip-remove={c.id} aria-label={t('fbar.remove', { name: c.label })} onClick={() => remove(c)}>×</button></li>)}
-                </ul>
-              )}
               <GroupPanel key={epoch} api={api} group={open as GroupId} />
             </>}
         </FilterPopover>

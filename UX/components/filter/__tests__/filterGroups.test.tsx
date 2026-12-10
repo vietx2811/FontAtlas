@@ -42,6 +42,33 @@ describe('filter groups', () => {
     expect(document.activeElement).toBe(btn('category'));
   });
 
+  it('selected tags sit in a fixed footer: choosing an option neither remounts nor scrolls the body', async () => {
+    const api = createMockApi();
+    vi.spyOn(api, 'classFacets').mockResolvedValue([{ class: 'serif', count: 2, subclasses: [] }, { class: 'sans', count: 3, subclasses: [] }]);
+    await open('category', api);
+    const body = screen.getByTestId('popover-body');
+    expect(screen.queryByTestId('popover-foot')).toBeNull();
+    const tile = screen.getByTestId('class-facet-serif');
+    const head = body.querySelector('.fa-fg-head')!;
+    body.scrollTop = 37;
+    fireEvent.click(tile);
+    await settle();
+    const foot = screen.getByTestId('popover-foot');
+    // Thẻ nằm ở chân, ngoài thân; thân giữ nguyên nút DOM, thứ tự và vị trí cuộn.
+    expect(within(foot).getByTestId('group-active').textContent).toMatch(/Serif/i);
+    expect(body.contains(foot)).toBe(false);
+    expect(body.querySelector('[data-testid="group-active"]')).toBeNull();
+    expect(screen.getByTestId('popover-body')).toBe(body);
+    expect(screen.getByTestId('class-facet-serif')).toBe(tile);
+    expect(body.firstElementChild).toBe(head);
+    expect(body.scrollTop).toBe(37);
+    // Gỡ thẻ ở chân: chân biến mất, thân vẫn nguyên.
+    fireEvent.click(within(foot).getByRole('button', { name: /Serif/i }));
+    await settle();
+    expect(screen.queryByTestId('popover-foot')).toBeNull();
+    expect(body.scrollTop).toBe(37);
+  });
+
   it('category tiles toggle classes; Unknown selects uncertain and unclassified as one chip', async () => {
     const api = createMockApi();
     vi.spyOn(api, 'classFacets').mockResolvedValue([{ class: 'serif', count: 2, subclasses: [] }, { class: 'uncertain', count: 3, subclasses: [] }, { class: 'unclassified', count: 4, subclasses: [] }]);

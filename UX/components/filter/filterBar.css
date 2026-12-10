@@ -31,3 +31,8 @@
 .fa-class-switches label[data-disabled] { opacity: .55; }
 .fa-fb-pop .fa-axrow { border-bottom: 0; padding-bottom: 0; }
 .fa-lang-progress { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+/* Popover có chân: khung flex dọc, thân cuộn riêng, chân cố định ở đáy (thẻ đang lọc nhiều thì xuống dòng, chân tự cuộn khi quá cao). */
+.fa-fb-pop--foot { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.fa-fb-pop--foot > .fa-fb-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px; overflow-anchor: none; }
+.fa-fb-pop--foot > .fa-fb-foot { flex: none; max-height: 88px; overflow: auto; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--card); }
+.fa-fb-pop--foot .fa-fg-active { margin: 0; }

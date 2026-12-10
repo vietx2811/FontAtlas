@@ -6,9 +6,12 @@ import { isEditableTarget } from './useFilterHistory';
 type Props = {
   bar: React.RefObject<HTMLElement | null>; anchor: string; inside: string; label: string; testId: string; type: string;
   width?: number; onClose(refocus: boolean): void; children: React.ReactNode;
+  /** Chân cố định đáy popover (vd. thẻ đang lọc): thân cuộn riêng, chân không làm nội dung phía trên dịch chỗ.
+   `null` = có khung thân/chân nhưng chưa có chân (cấu trúc DOM không đổi khi chân xuất hiện, nên bảng bên trong không bị dựng lại); bỏ trống = popover thường. */
+  footer?: React.ReactNode | null;
 };
 
-export function FilterPopover({ bar, anchor, inside, label, testId, type, width = 300, onClose, children }: Props): React.JSX.Element {
+export function FilterPopover({ bar, anchor, inside, label, testId, type, width = 300, onClose, children, footer }: Props): React.JSX.Element {
   const root = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; hidden: boolean } | null>(null);
   const close = useRef(onClose); close.current = onClose;
@@ -43,8 +46,8 @@ export function FilterPopover({ bar, anchor, inside, label, testId, type, width 
     return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', down, true); };
   }, [inside]);
   return createPortal(
-    <div ref={root} className="fa-fb-pop" role="dialog" aria-label={label} tabIndex={-1} data-testid={testId} data-type={type}
+    <div ref={root} className={`fa-fb-pop${footer !== undefined ? ' fa-fb-pop--foot' : ''}`} role="dialog" aria-label={label} tabIndex={-1} data-testid={testId} data-type={type}
       style={{ width: `min(${width}px, calc(100vw - 16px))`, ...(pos ? { left: pos.left, top: pos.top, maxHeight: `calc(100vh - ${pos.top + 12}px)`, visibility: pos.hidden ? 'hidden' as const : undefined } : {}) }}>
-      {children}
+      {footer !== undefined ? <><div className="fa-fb-body" data-testid="popover-body">{children}</div>{footer && <div className="fa-fb-foot" data-testid="popover-foot">{footer}</div>}</> : children}
     </div>, document.body);
 }
