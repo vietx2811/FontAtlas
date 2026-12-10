@@ -508,7 +508,8 @@ describe('bước thư mục: ghi chú Library', () => {
     if (heading() !== 'Nguồn font') await click(/Tiếp tục|Continue/);
     await settle();
     const note = await screen.findByTestId('onb-library-note');
-    expect(note.textContent).toContain('Font kéo vào được chép vào Library · thư mục bạn thêm sẽ được theo dõi');
+    expect(note.textContent).toContain('Thêm thư mục font');
+    expect(await tipOf(within(note).getByRole('img'))).toContain('Font kéo vào được chép vào Library');
     expect(await tipOf(within(note).getByRole('img'))).toContain('Thư mục theo dõi (Watched folder)');
     expect(screen.queryByTestId('onb-mode')).toBeNull();
     expect(screen.queryByText('Organized Library')).toBeNull();

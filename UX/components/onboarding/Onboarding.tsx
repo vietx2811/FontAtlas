@@ -294,8 +294,7 @@ function O3({ api, reload, next, pickFolders, setWorking, setDropping }: Ctx) {
   return (
     <>
       <h1>{t('onb.o3.title')}</h1>
-      <p className="fa-onb-note" data-testid="onb-library-note">{t('onb.lib.line')} <NoteMark kind="info" inline text={t('onb.lib.tip')} /></p>
-      <p>{t('onb.o3.intro')}</p>
+      <p data-testid="onb-library-note">{t('onb.o3.intro')} <NoteMark kind="info" inline text={`${t('onb.lib.line')}. ${t('onb.lib.tip')}`} /></p>
       <ul className="fa-onb-sources" aria-label={t('onb.o3.list')} aria-busy={loading || busy}>
         {sources.map(s => {
           const active = s.scanning || scanning.includes(s.id);
@@ -329,6 +328,7 @@ function O4({ api, reload, next, stage }: Ctx) {
   const [st, setSt] = useState<{ scanning: boolean; progress: number | null; done: boolean }>({ scanning: false, progress: null, done: false });
   const [seen, setSeen] = useState(0); const [written, setWritten] = useState(0);
   const [stats, setStats] = useState({ seen: 0, analyzed: 0, failed: 0, finished: false });
+  const [libFaces, setLibFaces] = useState(0); // số font thật trong thư viện: nhãn không bao giờ là 0 khi đã đọc xong
   useEffect(() => {
     let off: (() => void) | undefined; let dead = false;
     api.scanSubscribe((e: ScanEvent) => {
@@ -341,10 +341,15 @@ function O4({ api, reload, next, stage }: Ctx) {
     void api.scanStatus().then(s => { if (!dead) setSt(p => (s.running ? { ...p, scanning: true } : p.scanning ? p : { scanning: false, progress: 1, done: true })); });
     return () => { dead = true; off?.(); };
   }, [api]);
+  useEffect(() => {
+    let dead = false;
+    void api.listSources().then(l => { if (!dead) setLibFaces(l.reduce((n, x) => n + x.faceCount, 0)); }).catch(() => {});
+    return () => { dead = true; };
+  }, [api, st.done]);
   const text = stats.finished ? t('onb.o4.summaryDone', { seen: stats.seen, analyzed: stats.analyzed, failed: stats.failed }) : t('onb.o4.summary', { seen, written });
   return (
     <>
-      {stage && createPortal(<ScanBlocks seed={seed} scanning={st.scanning} progress={st.progress} done={st.done} seen={written} />, stage)}
+      {stage && createPortal(<ScanBlocks seed={seed} scanning={st.scanning} progress={st.progress} done={st.done} seen={st.done ? Math.max(written, stats.analyzed, stats.seen, libFaces) : written} />, stage)}
       <h1>{st.done ? t('onb.o4.done') : t('onb.o4.running')}</h1>
       <p className="sr-only" data-testid="scan-summary" aria-live="polite">{text}</p>
       <p>{t('onb.o4.body')}</p>

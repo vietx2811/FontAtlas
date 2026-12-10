@@ -128,3 +128,4 @@
 .fa-onb-gf-text strong { font-weight: 500; }
 .fa-onb-gf-text small { font-size: 12px; color: var(--onb-fg2); }
 .fa-onb-gf .fa-onb-feedback { flex-basis: 100%; }
+.fa-onb .fa-switch[aria-checked="true"]::after { background: var(--onb-tint); }
