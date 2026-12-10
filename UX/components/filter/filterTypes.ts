@@ -54,13 +54,14 @@ export function typeOfChip(id: string): string {
   return id;
 }
 
-export const GROUPS = ['category', 'properties', 'language', 'more'] as const;
+export const GROUPS = ['category', 'properties', 'anatomy', 'language', 'more'] as const;
 export type GroupId = (typeof GROUPS)[number];
 /** Nhóm nào đếm chip này (id của filterChips). */
 export function groupOfChip(id: string): GroupId {
   const type = typeOfChip(id);
   if (type === 'class') return 'category';
   if (type === 'lang' || type === 'vi') return 'language';
-  if (type === 'anatomy' || id === 'italic' || id === 'weightClass' || id === 'widthClass' || id.startsWith('axis:') || id === 'trait:monoline' || id === 'trait:high_contrast') return 'properties';
+  if (type === 'anatomy') return 'anatomy';
+  if (id === 'italic' || id === 'weightClass' || id === 'widthClass' || id.startsWith('axis:') || id === 'trait:monoline' || id === 'trait:high_contrast') return 'properties';
   return 'more';
 }

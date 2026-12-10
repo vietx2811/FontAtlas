@@ -37,7 +37,7 @@ describe('LangPicker', () => {
   it('search narrows the list', async () => {
     render(<LangPicker api={createMockApi()} query={{}} />); await settle();
     fireEvent.change(screen.getByLabelText('Tìm ngôn ngữ'), { target: { value: 'tur' } });
-    expect(document.querySelectorAll('.fa-lang-row')).toHaveLength(1);
+    expect(document.querySelectorAll('.fa-lang-chip[data-code]')).toHaveLength(1);
   });
 
   it('a selected language with no matching face stays listed so it can be removed', async () => {
@@ -59,7 +59,7 @@ describe('mức tiếng Việt: full nghĩa là đủ chữ dựng sẵn', () =>
   beforeEach(() => { useUiStore.setState(initial, true); });
 
   it('nút đủ / gần đủ nói rõ khác nhau ở chữ dựng sẵn (vi và en)', async () => {
-    render(<LangPicker api={createMockApi()} query={{}} scripts />); await settle();
+    render(<LangPicker api={createMockApi()} query={{}} />); await settle();
     for (const [level, text] of [['full', /Đủ chữ dựng sẵn/], ['near', /có thể thiếu chữ dựng sẵn, dấu ghép/]] as const) {
       const button = screen.getByTestId(`lang-level-${level}`);
       await act(async () => { button.focus(); });

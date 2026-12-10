@@ -120,28 +120,33 @@ describe('filter groups', () => {
     expect(document.querySelector('.fa-fg-other [data-section="slant_deg"]')).not.toBeNull();
   });
 
-  it('language: common languages apply in one click, Vietnamese first with its full/near level', async () => {
+  it('language: opens straight onto the chips (Latin first, Vietnamese first), no extra click; Vietnamese keeps its full/near level', async () => {
     await open('language');
-    const rows = () => [...document.querySelectorAll<HTMLElement>('.fa-lang-quick [data-code]')];
-    expect(rows()[0].dataset.code).toBe('vie');
-    fireEvent.click(rows()[0]);
+    const chips = () => [...document.querySelectorAll<HTMLElement>('.fa-lang-chips [data-code]')];
+    expect(document.querySelector<HTMLElement>('[data-script]')!.dataset.script).toBe('latin');
+    expect(chips()[0].dataset.code).toBe('vie');
+    fireEvent.click(chips()[0]);
     expect(filters().langs).toEqual([{ code: 'vie', level: 'full' }]);
     fireEvent.click(screen.getByTestId('lang-level-near'));
     expect(filters().langs).toEqual([{ code: 'vie', level: 'near' }]);
-    fireEvent.click(rows()[0]);
+    fireEvent.click(chips()[0]);
     expect(filters().langs).toBeUndefined();
   });
 
-  it('language: "All languages…" shows the script column, Vietnamese first under Latin', async () => {
+  it('language: script column, other scripts hide Latin; "Recent" is first once something was picked and opens first', async () => {
     await open('language');
-    fireEvent.click(screen.getByTestId('lang-all'));
     const scripts = [...document.querySelectorAll<HTMLElement>('[data-script]')].map(b => b.dataset.script);
     expect(scripts[0]).toBe('latin');
-    expect(document.querySelector<HTMLElement>('.fa-lang-list [data-code]')!.dataset.code).toBe('vie');
+    expect(scripts).not.toContain('recent');
     if (scripts.includes('cyrillic')) {
       fireEvent.click(document.querySelector<HTMLElement>('[data-script="cyrillic"]')!);
-      expect(document.querySelector('.fa-lang-list [data-code="vie"]')).toBeNull();
+      expect(document.querySelector('.fa-lang-chips [data-code="vie"]')).toBeNull();
     }
+    fireEvent.click(document.querySelector<HTMLElement>('[data-script="latin"]')!);
+    fireEvent.click(document.querySelector<HTMLElement>('.fa-lang-chips [data-code="fra"]')!);
+    await settle();
+    expect([...document.querySelectorAll<HTMLElement>('[data-script]')].map(b => b.dataset.script)[0]).toBe('recent');
+    expect(document.querySelector('[data-script="latin"]')!.getAttribute('aria-current')).toBe('true'); // không nhảy sang Gần đây giữa chừng
   });
 
   it('more: OpenType, color, format and styles write the new query keys', async () => {

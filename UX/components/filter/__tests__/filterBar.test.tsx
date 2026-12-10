@@ -78,7 +78,7 @@ describe('filter group bar', () => {
   it('Esc is left to a text field that still has text (search, language search); elsewhere it closes the popover', async () => {
     render(<><SearchField /><FilterGroups api={createMockApi()} count={1} /></>);
     await openGroup('language');
-    fireEvent.click(screen.getByTestId('lang-all')); await settle(250);
+    await settle(250);
     const langSearch = screen.getByTestId('group-popover').querySelector<HTMLInputElement>('.fa-lang-search')!;
     fireEvent.change(langSearch, { target: { value: 'fr' } });
     fireEvent.keyDown(langSearch, { key: 'Escape' });

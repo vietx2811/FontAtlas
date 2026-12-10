@@ -39,6 +39,7 @@ export function Section({ api, id }: { api: Api; id: string }): React.JSX.Elemen
 export function GroupPanel({ api, group }: { api: Api; group: GroupId }): React.JSX.Element {
   if (group === 'category') return <Section api={api} id="class" />;
   if (group === 'language') return <Section api={api} id="lang" />;
+  if (group === 'anatomy') return <Section api={api} id="anatomy" />;
   if (group === 'properties') return <Properties api={api} />;
   return <More api={api} />;
 }
@@ -63,8 +64,6 @@ function Properties({ api }: { api: Api }): React.JSX.Element {
           <Section api={api} id="slant_deg" />
         </div>
       </div>
-      {/* Nhiều đặc trưng: trải hết bề ngang thành 2 cột, không kéo cột phải dài thêm. */}
-      {!catalog && <div className="fa-fg-wide"><Section api={api} id="anatomy" /></div>}
       {!catalog && <details className="fa-fg-other" open={extra.length > 0 || undefined}>
         <summary>{t('fgrp.otherAxes')}</summary>
         <div className="fa-fg-chips">

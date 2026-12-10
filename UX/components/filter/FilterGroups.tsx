@@ -12,14 +12,14 @@ import { Tooltip } from '../ui/Tooltip';
 import { Icon, type IconName } from '../sidebar/icons';
 import { GroupPanel, Section } from './GroupPanels';
 import { FilterPopover } from './FilterPopover';
-import { GROUPS, catalogHidden, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
+import { GROUPS as ALL_GROUPS, catalogHidden, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
 import { FULL_FIT, fitFilters } from './fitFilters';
 import './filterGroups.css';
 import './filterBar.css';
 
-const WIDTH: Record<GroupId, number> = { category: 336, properties: 620, language: 460, more: 640 };
-const LABEL: Record<GroupId, 'fgrp.category' | 'fgrp.properties' | 'fgrp.language' | 'fgrp.more'> = { category: 'fgrp.category', properties: 'fgrp.properties', language: 'fgrp.language', more: 'fgrp.more' };
-const ICON: Record<GroupId, IconName> = { category: 'all', properties: 'sliders', language: 'lang', more: 'more' };
+const WIDTH: Record<GroupId, number> = { category: 336, properties: 520, anatomy: 560, language: 460, more: 640 };
+const LABEL: Record<GroupId, 'fgrp.category' | 'fgrp.properties' | 'fgrp.anatomy' | 'fgrp.language' | 'fgrp.more'> = { category: 'fgrp.category', properties: 'fgrp.properties', anatomy: 'fgrp.anatomy', language: 'fgrp.language', more: 'fgrp.more' };
+const ICON: Record<GroupId, IconName> = { category: 'all', properties: 'sliders', anatomy: 'anchor', language: 'lang', more: 'more' };
 /** Mục ghim → loại chip nó phủ (để đếm trên nút ghim). */
 const PIN_TYPES: Record<string, string[]> = { tech: ['color', 'style'], slant_deg: ['slant_deg', 'style'], contrast: ['contrast', 'traits'] };
 
@@ -34,6 +34,8 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const group = useFilterBar(s => s.group);
   const setGroup = useFilterBar(s => s.setGroup);
   const allPins = useFilterBar(s => s.pins);
+  // Giải phẫu cần số đo hình chữ: không có ở danh mục Google Fonts chưa tải.
+  const GROUPS = ALL_GROUPS.filter(g => !(view === 'gf' && g === 'anatomy'));
   const pins = view === 'gf' ? allPins.filter(p => !catalogHidden(p)) : allPins;
   const tags = useTagsStore(s => s.tags);
   const bar = useRef<HTMLDivElement>(null);

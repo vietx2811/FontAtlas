@@ -102,3 +102,13 @@
 .fa-lang-levels button[aria-pressed="true"] { background: var(--card); color: var(--fg); font-weight: 600; }
 .fa-lang-all { display: block; margin-top: 6px; padding: 4px 6px; border-radius: var(--radius-sm); font-size: var(--text-xs); color: var(--accent-ink); }
 .fa-lang-all:hover { background: var(--chrome-active); }
+
+/* Ngôn ngữ (0.9.2): cột hệ chữ bên trái, chip bên phải theo mẫu của owner. */
+.fa-lang-cols { grid-template-columns: 112px minmax(0, 1fr); }
+.fa-lang-scripts .fa-lang-row { padding: 5px 8px; font-size: var(--text-xs); }
+.fa-lang-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; max-height: 260px; overflow: auto; }
+.fa-lang-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 8px; background: var(--surface-2, color-mix(in srgb, var(--fg) 7%, transparent)); font-size: var(--text-xs); color: var(--fg); }
+.fa-lang-chip:hover { background: var(--chrome-active); }
+.fa-lang-chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.fa-lang-chip .fa-lang-n { color: var(--muted); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; }
+.fa-lang-chip .fa-lang-lv { font-size: var(--text-2xs); }

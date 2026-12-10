@@ -105,7 +105,7 @@ function ListEditor({ type }: { type: string }): React.JSX.Element {
 function LangEditor({ api }: { api: Api }): React.JSX.Element {
   const query = useQuery();
   const version = useScanStore(s => s.version);
-  return <LangPicker api={api} query={query} refreshKey={version} scripts />;
+  return <LangPicker api={api} query={query} refreshKey={version} />;
 }
 
 function ClassEditor({ api }: { api: Api }): React.JSX.Element {

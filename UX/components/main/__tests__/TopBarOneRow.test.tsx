@@ -89,7 +89,7 @@ describe('Top Bar một hàng', () => {
 
   it('hẹp thì nút nhóm chỉ còn icon (tên giữ ở aria-label), rộng lại thì chữ trở về', async () => {
     layout();
-    bar = 220; // 4×80+3×6 = 338 không vừa; 4×40+18 = 178 vừa
+    bar = 260; // 5×80+4×6 = 424 không vừa; 5×40+24 = 224 vừa
     const r = await mount();
     expect(q('.fa-tools')!.dataset.compact).toBe('true');
     expect(btn('category').closest('[data-out]')).toBeNull();
