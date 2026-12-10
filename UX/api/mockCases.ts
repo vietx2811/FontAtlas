@@ -15,7 +15,7 @@ type Combo = { id: number; caseId: number; idx: number; name: string; isMain: bo
 type Case = Omit<CaseDto, 'faces' | 'combos'> & { faces: Map<string, { key: FaceKeyDto; origin: CaseOriginDto; note: string | null; addedAt: number }>; combos: Combo[] };
 
 type CaseApi = Pick<Api,
-  'createCase' | 'listCases' | 'openCase' | 'getCase' | 'updateCase' | 'deleteCase' | 'restoreCase' | 'addToCase' | 'removeFromCase' |
+  'createCase' | 'listCases' | 'openCase' | 'getCase' | 'updateCase' | 'deleteCase' | 'restoreCase' | 'duplicateCase' | 'addToCase' | 'removeFromCase' |
   'caseCompare' | 'openCaseFromPeek' | 'createCombo' | 'updateCombo' | 'deleteCombo' | 'reorderCombos' | 'setComboSlot' | 'createCombos' | 'addComboRole' | 'removeComboRole' | 'renameComboRole' | 'reorderComboRoles'>;
 
 export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined): CaseApi {
@@ -87,6 +87,15 @@ export function createMockCases(rowOf: (k: FaceKeyDto) => FaceRowDto | undefined
     },
     async deleteCase(id) { const c = cases.get(id); if (!c) throw new CmdError('not_found', `Pairing #${id}`); c.deletedAt ??= now(); },
     async restoreCase(id) { const c = cases.get(id); if (!c) throw new CmdError('not_found', `Pairing #${id}`); c.deletedAt = null; open(c); return dto(c); },
+    async duplicateCase(caseId, name) {
+      const src = live(caseId);
+      const t = now();
+      const c: Case = { ...src, id: ++seq, name: cleanName(name, 'Pairing'), viewState: {}, samples: { ...src.samples }, brief: src.brief ? { ...src.brief } : null, settings: { ...src.settings }, createdAt: t, updatedAt: t, openedAt: t, deletedAt: null, faces: new Map([...src.faces].map(([k, f]) => [k, { ...f, key: { ...f.key } }])), combos: [] };
+      cases.set(c.id, c);
+      c.combos = src.combos.map(b => ({ ...b, id: ++comboSeq, caseId: c.id, slots: b.slots.map(s => ({ ...s, key: { ...s.key } })), roles: b.roles.map(r => ({ ...r })) }));
+      open(c);
+      return dto(c);
+    },
     async addToCase(caseId, faces, origin = 'added'): Promise<AddToCaseDto> {
       let created = false;
       let c: Case;

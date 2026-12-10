@@ -37,6 +37,7 @@ export const ERR_I18N = {
   'err.role_not_found': 'Vai này không còn trong Combo.',
   'err.role_limit': 'Một Combo tối đa 30 vai.',
   'err.role_set_mismatch': 'Danh sách vai đã đổi: hãy thử lại.',
+  'err.export_dest_protected': 'Không chép vào thư mục font của hệ thống được; hãy chọn thư mục khác.',
   'err.pairing_face_limit': 'Một Pairing tối đa 500 font.',
   'err.pairing_combo_limit': 'Một Pairing tối đa 50 Combo.',
   'err.update_disabled': 'Bản Font Atlas này không tự cập nhật được. Hãy tải bản mới từ trang phát hành.',

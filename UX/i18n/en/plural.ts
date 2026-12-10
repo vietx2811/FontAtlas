@@ -38,6 +38,7 @@ export const EN_ONE: Record<string, string> = {
   'act.held.title': 'This font is held by {n} Font Set',
   'sim.styles': '{n} style',
   'dd.count': '{n} style',
+  'export.done': 'Copied {n} font file', 'export.doneSkipped': 'Copied {n} font file; skipped {skipped} fonts (cloud, no file or Adobe)', 'export.cancelled': 'Cancelled; kept the {n} file already copied',
   'set.src.meta': '{n} font · {state}',
   'set.data.problems': '{n} font has a problem',
   'set.act.offBody': '{n} font will be deactivated. It stays in your library. Do this before uninstalling the app.',

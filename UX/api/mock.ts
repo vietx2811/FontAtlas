@@ -70,6 +70,7 @@ function svgPreview(text: string, px: PxBucket, family: string, weight: number, 
 }
 
 import { createMockCases } from './mockCases';
+import type { ExportResultDto } from '../bindings';
 import { createMockSuggest } from './mockSuggest';
 import { createMockAuto, type MockAutoOptions } from './mockAuto';
 import { createMockAiActivation, type MockAiActivationOptions } from './aiActivation';
@@ -431,6 +432,13 @@ export function createMockApi(o: MockOptions = {}): Api {
     async deleteTag(id) { const t = tags.get(id); if (!t) throw new CmdError('not_found', 'tag'); tags.delete(id); return t.faces.size; },
     async untagFaces(id, faces) { const t = tags.get(id); if (t) faces.forEach(f => t.faces.delete(keyOf(f))); },
     async revealInFinder(k) { findRow(k); },
+    async exportFacesToFolder(faces, dest, opts) {
+      if (/^\/(System\/)?Library\/Fonts/.test(dest)) throw new CmdError('export_dest_protected', dest);
+      const skipped: ExportResultDto['skipped'] = [];
+      const files = new Set<string>();
+      for (const f of faces) { const r = findRow(f); if (r.onCloudOnly) skipped.push({ face: f, reason: 'cloud_only' }); else if (r.missing) skipped.push({ face: f, reason: 'no_file' }); else files.add(f.hashHex); }
+      return { copied: files.size, skipped, target: opts.zip ? `${dest}/FontAtlas export.zip` : dest, cancelled: false };
+    },
     async reanalyzeFaces(faces) { return { files: faces.length, faces: faces.length, failed: 0, changed: 0, skippedMissing: 0, skippedCloud: 0, skippedAdobe: 0, cancelled: false }; },
     async openThirdPartyNotices() { /* mock: không có file để mở */ },
     async revealLocation(path) { if (!rows.some(r => r.path === path) && !path.includes('/')) throw new CmdError('not_found', 'path'); },

@@ -104,4 +104,5 @@ export const EN_VIEW: Record<keyof typeof VIEW_I18N, string> = {
   'smenu.off.title': 'Deactivate {n} fonts?',
   'smenu.off.body': 'Font Atlas will deactivate the active fonts. Apps that are using one of them may need to be reopened.',
   'smenu.off.ok': 'Deactivate fonts',
+  'export.done': 'Copied {n} font files', 'export.doneSkipped': 'Copied {n} font files; skipped {skipped} fonts (cloud, no file or Adobe)', 'export.cancelled': 'Cancelled; kept the {n} files already copied', 'export.reveal': 'Show in Finder', 'export.fail': 'Couldn’t export: {msg}',
 };

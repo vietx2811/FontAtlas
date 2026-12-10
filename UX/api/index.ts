@@ -19,7 +19,7 @@ import type {
   ScanStatusDto, ScopeDto, SettingsDto, SimilarHitDto, SimilarQuery, SourceDto, SystemTagGroupDto, TagDto, UiStateDto, Unsubscribe, AutoLogDto, AutoStatusDto, AutoTargetDto, VfPolicyDto, AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto,
 } from './types';
 
-import type { DeskSuggestReqDto, DeskPageDto, SuggestPartnersReqDto, PartnerPageDto, SuggestCombosReqDto, ComboSuggestionDto, RoleRefDto, RoleFitDto, RecentViewDto, ReanalyzeReportDto } from '../bindings';
+import type { DeskSuggestReqDto, DeskPageDto, SuggestPartnersReqDto, PartnerPageDto, SuggestCombosReqDto, ComboSuggestionDto, RoleRefDto, RoleFitDto, RecentViewDto, ReanalyzeReportDto, ExportOptsDto, ExportResultDto } from '../bindings';
 
 export * from './types';
 
@@ -141,6 +141,8 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   tagFaces(tagId: number, faces: FaceKeyDto[]): Promise<void>;
   untagFaces(tagId: number, faces: FaceKeyDto[]): Promise<void>;
   revealInFinder(face: FaceKeyDto): Promise<void>;
+  /** CHÉP (không di chuyển) font ra thư mục `dest`: mỗi hash một file, trùng tên thêm " (2)", không ghi đè; bỏ qua font cloud/không có file/Adobe kèm lý do. ≥8 font chạy nền (task.export). Lỗi `export_dest_protected` khi đích là thư mục font hệ thống. */
+  exportFacesToFolder(faces: FaceKeyDto[], dest: string, opts: ExportOptsDto): Promise<ExportResultDto>;
   /** Đọc lại file của các face này và đo lại (việc hiện trong khay, huỷ được). */
   reanalyzeFaces(faces: FaceKeyDto[]): Promise<ReanalyzeReportDto>;
   /** Mở Finder đúng một đường dẫn đã lưu trong thư viện (nhóm cùng tệp có nhiều đường dẫn cho một face). */
@@ -170,6 +172,8 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   /** Xoá mềm 30 ngày. */
   deleteCase(id: number): Promise<void>;
   restoreCase(id: number): Promise<CaseDto>;
+  /** Nhân bản Pairing (font, Combo, brief, cài đặt, chữ mẫu; view_state đặt lại). `name` do FE đặt («X (bản sao)»). */
+  duplicateCase(caseId: number, name: string): Promise<CaseDto>;
   /** `caseId` null = Case đang mở gần nhất, chưa có thì tạo mới (`created`). */
   addToCase(caseId: number | null, faces: FaceKeyDto[], origin?: CaseOriginDto): Promise<AddToCaseDto>;
   removeFromCase(caseId: number, faces: FaceKeyDto[]): Promise<number>;

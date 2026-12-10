@@ -91,6 +91,7 @@ export const SIDEBAR_I18N = {
   'task.nothingToCancel': 'Không có việc nào huỷ được',
   'task.scan': 'Quét «{source}»',
   'task.reanalyze': 'Phân tích lại {count} file',
+  'task.export': 'Xuất {count} font', 'task.error.export': 'Xuất font bị gián đoạn; file đã chép vẫn giữ nguyên.',
   'task.error.reanalyze': 'Phân tích lại bị gián đoạn; kết quả cũ vẫn giữ nguyên.',
   'task.error.scan': 'Quét bị gián đoạn; font đã quét vẫn giữ nguyên.',
   'task.resolveDuplicates': 'Xử lý font trùng',

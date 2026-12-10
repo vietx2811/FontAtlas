@@ -38,6 +38,7 @@ export const EN_ERR: Record<keyof typeof ERR_I18N, string> = {
   'err.role_not_found': 'This role is no longer in the Combo.',
   'err.role_limit': 'A Combo can have at most 30 roles.',
   'err.role_set_mismatch': 'The role list changed: try again.',
+  'err.export_dest_protected': 'Can’t copy into a system font folder. Choose another folder.',
   'err.pairing_face_limit': 'A Pairing can hold at most 500 fonts.',
   'err.pairing_combo_limit': 'A Pairing can have at most 50 Combos.',
   'err.update_disabled': 'This copy of Font Atlas cannot update itself. Download the new version from the releases page.',
