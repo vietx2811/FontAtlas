@@ -51,8 +51,9 @@
   // Kích thước cửa sổ thật: report.py cảnh báo "ENV: màn hình nhỏ" khi máy không đủ chỗ cho cửa sổ 1400×920 @2x.
   await log('env-screen', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
   // FONTATLAS_QA_WIN=1344x700: ép cửa sổ về kích thước thấp để tái hiện lỗi ở màn hình nhỏ mà không cần đổi độ phân giải máy (rỗng = giữ nguyên).
-  const forceWin = async () => { const m = /^(\d+)x(\d+)$/.exec('__QA_WIN__'); if (!m) return; try { await inv('glass_probe', { resize: [+m[1], +m[2]] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - +m[1]) > 2; k++) await sleep(250); await settle(500); await log('env-forced-win', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }); };
-  await forceWin();
+  let origWin = null; const unforceWin = async () => { if (!origWin) return; const [w, h] = origWin; origWin = null; try { await inv('glass_probe', { resize: [w, h] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250); await settle(500); };
+  const forceWin = async () => { const m = /^(\d+)x(\d+)$/.exec('__QA_WIN__'); if (!m) return; origWin ??= [innerWidth, innerHeight]; try { await inv('glass_probe', { resize: [+m[1], +m[2]] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - +m[1]) > 2; k++) await sleep(250); await settle(500); await log('env-forced-win', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }); };
+
   // Bộ lọc: bốn nút nhóm dưới Top Bar (data-group) mở popover nhóm (data-testid=group-popover), mỗi mục là một [data-section];
   // không còn hàng chip: nhóm đang lọc có data-set=true, mục đang lọc gỡ ở dòng [data-chip-remove] đầu popover. `pop()` = mục vừa mở.
   let section = null;
@@ -1835,6 +1836,7 @@
         await log('desk-leaves-after-combo', !deskEl(), { escs });
       }
     } catch (e) { await log('khối-lỗi: gợi ý combo Nhận cả combo rồi Hoàn t', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
+    await unforceWin();
 
     // Hiển thị (A3): mở bằng nút, tắt Định dạng → nhãn trên thẻ mất mà thẻ không đổi chiều cao, Đặt lại, Esc trả focus về nút.
     try {
@@ -1971,6 +1973,7 @@
         await log('sidebar-context-menu', opened && closed && sameView && focused, { opened, closed, focused, sameView, menuLabel, viewBefore, viewAfter, context: nav.dataset.context ?? null, active: document.activeElement?.tagName + '.' + (document.activeElement?.className ?? '') });
       } else await log('sidebar-context-menu', false, 'no Gần đây item');
     } catch (e) { await log('khối-lỗi: Menu chuột phải Sidebar C6 mở trên G', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
+    await unforceWin();
 
     // Library (thay B7 Organized Library): Cài đặt ▸ Library hiện đường dẫn + số font khớp library_status; sao chép/di chuyển không chạy ở đây.
     try {
