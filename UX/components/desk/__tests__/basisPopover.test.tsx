@@ -35,17 +35,14 @@ describe('Cơ sở ghép popover', () => {
     expect([...radios].map(r => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
     expect(screen.getByTestId('count').textContent).toBe('1');
   });
-  it('personality picks one of five; languages multi-select; Đặt lại clears all; Gợi ý lại applies; Esc closes', () => {
+  it('Aaker personality is hidden in 0.9.3; languages multi-select; Đặt lại clears all; Gợi ý lại applies; Esc closes', () => {
     const onApply = vi.fn(), onClose = vi.fn();
     render(<Host onApply={onApply} onClose={onClose} />);
-    const chips = screen.getByTestId('basis-personality').querySelectorAll('button');
-    expect(chips).toHaveLength(5);
-    fireEvent.click(chips[0]); fireEvent.click(chips[3]);
-    expect([...chips].filter(pressed)).toHaveLength(1); expect(pressed(chips[3])).toBe(true);
+    expect(screen.queryByTestId('basis-personality')).toBeNull();
     const langs = screen.getByTestId('basis-languages').querySelectorAll('button');
     fireEvent.click(langs[1]); fireEvent.click(langs[2]);
     expect([...langs].filter(pressed)).toHaveLength(2);
-    expect(screen.getByTestId('count').textContent).toBe('2');
+    expect(screen.getByTestId('count').textContent).toBe('1');
     fireEvent.click(screen.getByTestId('basis-reset'));
     expect(screen.getByTestId('count').textContent).toBe('0');
     fireEvent.click(screen.getByTestId('basis-apply')); expect(onApply).toHaveBeenCalled();

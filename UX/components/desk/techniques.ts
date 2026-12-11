@@ -6,7 +6,7 @@ import type { WhyDto } from '../../bindings';
 export const TECHNIQUES = ['weight_width', 'mono_companion', 'superfamily', 'extended_family', 'contrast', 'display_vs_neutral', 'same_structure', 'same_era', 'harmony', 'other'] as const;
 export type Technique = typeof TECHNIQUES[number];
 /** Số gợi ý mỗi vai ở khay Smart trước khi bấm "Xem tất cả". */
-export const SUGGEST_LIMIT = 8;
+export const SUGGEST_LIMIT = 30; // lưới khay duyệt được nhiều font (≈ 5 cột × 6 hàng); "Xem tất cả" mở hết
 
 const BY_CODE: Array<[Technique, readonly string[]]> = [
   ['weight_width', ['weight_contrast', 'width_contrast']],

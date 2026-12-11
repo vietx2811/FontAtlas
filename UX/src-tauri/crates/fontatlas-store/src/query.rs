@@ -963,6 +963,27 @@ impl Store {
 }
 
 impl Store {
+    /// Face phủ ĐỦ mọi chữ viết trong `scripts` (mã ISO 15924 của `SCRIPT_PROBES`), theo bảng `face_langs`.
+    /// Face chưa tính độ phủ ngôn ngữ không có mặt (không biết thì không đảm bảo). `Err(code)` = mã chữ viết lạ.
+    pub fn faces_covering_scripts(&self, scripts: &[String]) -> Result<std::result::Result<std::collections::HashSet<(String, u32)>, String>, StoreError> {
+        use std::collections::HashSet;
+        let mut acc: Option<HashSet<(String, u32)>> = None;
+        for sc in scripts {
+            let Some((_, lang, min)) = SCRIPT_PROBES.iter().find(|p| p.0 == sc.as_str()) else { return Ok(Err(sc.clone())) };
+            let mut st = self.conn.prepare("SELECT hash, face_index FROM face_langs WHERE lang = ?1 AND (level = 'full' OR ?2 = 'near')")?;
+            let rows = st.query_map(rusqlite::params![lang, min], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?)))?;
+            let mut set = HashSet::new();
+            for r in rows {
+                let (h, fi) = r?;
+                set.insert((hex_of(&hash_from_blob(h)?), fi));
+            }
+            acc = Some(match acc { None => set, Some(a) => a.intersection(&set).cloned().collect() });
+        }
+        Ok(Ok(acc.unwrap_or_default()))
+    }
+}
+
+impl Store {
     /// Điền `FaceRow::scripts` cho cả trang bằng MỘT truy vấn (không N+1): chữ viết nào đạt mức `SCRIPT_PROBES`.
     fn fill_scripts(&self, items: &mut [FaceRow]) -> Result<(), StoreError> {
         use std::collections::HashMap;

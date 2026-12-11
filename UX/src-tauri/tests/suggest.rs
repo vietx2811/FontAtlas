@@ -687,3 +687,70 @@ fn mono_companion_reaches_a_real_mono_through_role_and_gate() {
     // x-height Roboto 0,528 và Source Code Pro 0,486 lệch 0,042 > 0,041: không gợi ý
     assert_eq!(ask("Roboto").total, 0);
 }
+
+#[test]
+fn partners_carry_basis_and_contrast_axes_filter_by_level() {
+    use app_lib::dto::suggest::{ContrastAxesDto, ContrastLevelDto};
+    let (_d, st) = setup();
+    let a = anchor_of(&st, "Playfair Display");
+    let ps = app_lib::services::suggest_pair::suggest_partners;
+    let all = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
+    assert!(!all.items.is_empty());
+    assert_eq!(all.applied.anchor_role, "heading");
+    assert_eq!(all.applied.target_role, "body");
+    assert!(all.applied.unavailable_axes.is_empty());
+    // mọi mục mang cơ sở; số đi kèm hợp lệ; lý do số có mã/đơn vị cố định
+    let units = ["bool", "pct", "units", "deg", "count"];
+    assert!(all.items.iter().flat_map(|i| &i.basis.reasons).all(|r| units.contains(&r.unit.as_str()) && r.value.is_finite() && r.value >= 0.0));
+    for it in &all.items {
+        if let Some(w) = it.basis.weight {
+            assert!(w.value.is_some_and(|v| v >= 0.0));
+        }
+    }
+    // lọc theo lớp tương phản: mọi kết quả đều đạt đúng mức đó, và là tập con của kết quả không lọc
+    let want = ContrastAxesDto { class: Some(ContrastLevelDto::Contrast), ..Default::default() };
+    let f = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, contrast_axes: Some(want.clone()), ..Default::default() }).unwrap();
+    assert!(f.items.iter().all(|i| i.basis.class.is_some_and(|c| c.level == ContrastLevelDto::Contrast)));
+    assert!(f.total <= all.total);
+    assert_eq!(f.applied.contrast_axes, want);
+    // personality chưa tính: báo rõ, không lọc
+    let pw = ContrastAxesDto { personality: Some(ContrastLevelDto::Contrast), ..Default::default() };
+    let p = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, contrast_axes: Some(pw), ..Default::default() }).unwrap();
+    assert_eq!(p.applied.unavailable_axes, vec!["personality".to_string()]);
+    assert_eq!(p.total, all.total);
+}
+
+#[test]
+fn partners_languages_validate_script_codes_and_limit_pages_past_100() {
+    let (_d, st) = setup();
+    let a = anchor_of(&st, "Playfair Display");
+    let ps = app_lib::services::suggest_pair::suggest_partners;
+    let bad = ps(&st, &a, &SuggestPartnersReqDto { languages: Some(vec!["Zzzz".into()]), ..Default::default() }).unwrap_err();
+    assert_eq!(bad.code, "script_unknown");
+    // Latn không lọc thêm
+    let latn = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, languages: Some(vec!["Latn".into()]), ..Default::default() }).unwrap();
+    let none = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
+    assert_eq!(latn.total, none.total);
+    let cyr = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, languages: Some(vec!["Cyrl".into()]), ..Default::default() }).unwrap();
+    assert!(cyr.total <= none.total);
+    assert_eq!(cyr.applied.languages, vec!["Cyrl".to_string()]);
+    // limit lớn hơn 100 không bị cắt về 100; trang bằng offset khớp trang liền
+    let big = ps(&st, &a, &SuggestPartnersReqDto { limit: 500, ..Default::default() }).unwrap();
+    assert_eq!(big.items.len() as u64, big.total.min(500));
+    let first = ps(&st, &a, &SuggestPartnersReqDto { limit: 2, offset: 0, ..Default::default() }).unwrap();
+    let second = ps(&st, &a, &SuggestPartnersReqDto { limit: 2, offset: 2, ..Default::default() }).unwrap();
+    let ids: Vec<_> = big.items.iter().take(4).map(|i| i.face.clone()).collect();
+    let paged: Vec<_> = first.items.iter().chain(second.items.iter()).map(|i| i.face.clone()).collect();
+    assert_eq!(ids, paged);
+}
+
+#[test]
+fn combos_slots_carry_basis_against_the_anchor() {
+    let (_d, st) = setup();
+    let c = app_lib::services::suggest_pair::suggest_combos(&st, &SuggestCombosReqDto { k: 5, seed: 7, ..Default::default() }).unwrap();
+    assert!(!c.is_empty());
+    for combo in &c {
+        assert!(combo.slots[0].basis.is_none());
+        assert!(combo.slots.iter().skip(1).all(|s| s.basis.is_some()));
+    }
+}

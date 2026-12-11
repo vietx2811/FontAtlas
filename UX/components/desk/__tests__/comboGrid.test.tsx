@@ -29,4 +29,20 @@ describe('Auto Combo trong khay', () => {
     expect(setSlot).toHaveBeenCalled();
     expect(screen.queryByTestId('combo-grid')).toBeNull(); // quay về lưới font
   });
+
+  it('compact preview when the tray is tall, full preview when it is short; the tray ceiling keeps PREVIEW_MIN', async () => {
+    const orig = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) { return this.classList?.contains('fa-desk-body') ? ({ height: 764, width: 1000, top: 0, left: 0, right: 1000, bottom: 764, x: 0, y: 0, toJSON() {} } as DOMRect) : orig.call(this); };
+    try {
+      for (const [stored, compact, shown] of [['480', true, 480], ['300', false, 300], ['900', true, 764 - 260]] as const) {
+        useUiStore.setState({ desk: null }); localStorage.setItem('fa.desk.trayHeight', stored);
+        const api = createMockApi(); const c = await api.createCase('Gọn'); const combo = await api.createCombo(c.id);
+        const { unmount } = render(<PairingDesk api={api} desk={{ caseId: c.id, comboId: combo.id, role: 'body' }} />); await settle(); await settle();
+        const body = screen.getAllByTestId('pairing-desk').at(-1)!.querySelector<HTMLElement>('.fa-desk-body')!;
+        expect(body.hasAttribute('data-compact')).toBe(compact);
+        expect(parseInt(body.style.getPropertyValue('--tray-h'), 10)).toBe(shown);
+        unmount();
+      }
+    } finally { Element.prototype.getBoundingClientRect = orig; localStorage.removeItem('fa.desk.trayHeight'); }
+  });
 });

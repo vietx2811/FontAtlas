@@ -46,13 +46,15 @@ export function createMockSuggest(deps: { rows: () => FaceRowDto[]; caseFaces: (
     async suggestPartners(anchor, req) {
       for (const s of req.styles) if (!PAIR_STYLES.includes(s)) throw bad('style_unknown');
       const target = profileOf(req.targetRole.name, req.targetRole.profile);
-      if (target === null) return { items: [], total: 0, unavailable: [] };
+      const applied = { anchorRole: req.anchorRole.profile ?? req.anchorRole.name, targetRole: req.targetRole.profile ?? req.targetRole.name, styles: req.styles, languages: req.languages ?? [], contrastAxes: { class: null, weight: null, xHeight: null, personality: null, ...req.contrastAxes }, unavailableAxes: req.contrastAxes?.personality ? ['personality'] : [] };
+      if (target === null) return { items: [], total: 0, applied, unavailable: [] };
       const pool = mocksort(usable().filter(r => r.family !== deps.rows().find(x => kOf(key(x)) === kOf(anchor))?.family && passFilter(r, req.filter as never, req.projectVi)));
       const items = pool.slice(req.offset, req.offset + req.limit).map((r, i) => ({
         face: key(r), row: r, gate: i % 5 === 4 ? 'controlled' : 'safe', styles: [req.styles[0] ?? PAIR_STYLES[i % 3]],
         roleFit: fitOf(r, target), styleFit: 'ok' as FitDto, reasons: [why('class_not_contrasting'), why('x_height_ok')], warnings: i % 7 === 6 ? [why('xheight_mismatch', [['delta', 0.1]])] : [],
+        basis: { class: { level: 'contrast' as const, value: null }, weight: { level: 'moderate' as const, value: 2 }, xHeight: { level: 'similar' as const, value: 0.02 }, reasons: [{ code: 'x_height_delta', value: 2, unit: 'pct' }, { code: 'weight_delta', value: 200, unit: 'units' }, { code: 'vi_coverage', value: 0, unit: 'count' }] },
       }));
-      return { items, total: pool.length, unavailable: [] };
+      return { items, total: pool.length, applied, unavailable: [] };
     },
     async suggestCombos(req) {
       for (const s of req.styles) if (!PAIR_STYLES.includes(s)) throw bad('style_unknown');
@@ -69,7 +71,7 @@ export function createMockSuggest(deps: { rows: () => FaceRowDto[]; caseFaces: (
           const lock = req.locked.find(l => l.role.name.toLowerCase() === role.name.toLowerCase());
           const row = lock ? deps.rows().find(r => kOf(key(r)) === kOf(lock.face))! : pool.find(r => r.family === fams[(i + ri) % fams.length] && !used.has(r.family)) ?? pool[(i + ri) % pool.length];
           used.add(row.family);
-          return { role, face: key(row), row, fit: fitOf(row, profileOf(role.name, role.profile)), locked: !!lock, reasons: [why('x_height_ok')] };
+          return { role, face: key(row), row, fit: fitOf(row, profileOf(role.name, role.profile)), locked: !!lock, reasons: [why('x_height_ok')], basis: ri === 0 ? null : { class: { level: 'contrast' as const, value: null }, weight: null, xHeight: null, reasons: [] } };
         });
         if (new Set(slots.map(s => s.row.family)).size < Math.min(2, slots.length)) continue;
         out.push({ slots, style: req.styles[0] ?? PAIR_STYLES[out.length % 3], reasons: i % 3 === 2 ? [why('class_not_contrasting')] : [why('x_height_ok')], warnings: [], viMissing: slots.reduce((n, s) => n + (s.row.supportsVi ? 0 : s.row.viMissing), 0), score: 90 - out.length * 7, seed: req.seed });

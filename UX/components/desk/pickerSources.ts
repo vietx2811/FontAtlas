@@ -33,7 +33,7 @@ function knownRole(name: string, profile: Profile | null = null): RoleRefDto | n
   return p ? { name, profile: p, size: null } : null;
 }
 const PRESET = ['display', 'heading', 'subheading', 'body', 'caption', 'accent', 'quote', 'label', 'numerals', 'ui', 'mono', 'logo'];
-export type LoadCtx = { /** Phong cách backend báo chưa chạy được với font neo này. */ onUnavailable?(list: StyleUnavailableDto[]): void; /** Vai của font neo (nguồn Ghép). */ anchorRole?: ComboRoleDto | null; /** Phong cách pair đang chọn; '' = Tự động (mọi phong cách, xếp theo mức). */ style?: string; role: ComboRoleDto; profile: Profile | null; anchor: FaceKeyDto | null; current: FaceKeyDto | null; caseId: number; projectVi: boolean; mode: 'safe' | 'controlled' | 'experimental' | string };
+export type LoadCtx = { /** Cơ sở ghép người dùng chỉnh (ngôn ngữ, trục tương phản). */ extra?: { languages?: string[]; contrastAxes?: object }; /** Phong cách backend báo chưa chạy được với font neo này. */ onUnavailable?(list: StyleUnavailableDto[]): void; /** Vai của font neo (nguồn Ghép). */ anchorRole?: ComboRoleDto | null; /** Phong cách pair đang chọn; '' = Tự động (mọi phong cách, xếp theo mức). */ style?: string; role: ComboRoleDto; profile: Profile | null; anchor: FaceKeyDto | null; current: FaceKeyDto | null; caseId: number; projectVi: boolean; mode: 'safe' | 'controlled' | 'experimental' | string };
 
 export async function loadSource(api: Api, src: PickSource, c: LoadCtx): Promise<PickItem[]> {
   const target = roleRef(c);
@@ -42,7 +42,7 @@ export async function loadSource(api: Api, src: PickSource, c: LoadCtx): Promise
     const aRef = c.anchorRole ? knownRole(c.anchorRole) : null; const tRef = knownRole(c.role, c.profile);
     if (aRef && tRef) {
       // Ghép theo vai + phong cách pair (G4). Cổng theo chế độ của Case: safe = chỉ an toàn; controlled = + có kiểm soát; còn lại mọi cổng.
-      const page = await api.suggestPartners(c.anchor, { anchorRole: aRef, targetRole: tRef, styles: c.style ? [c.style] : [], projectVi: c.projectVi, limit: CLAMP, offset: 0, filter: null });
+      const page = await api.suggestPartners(c.anchor, { anchorRole: aRef, targetRole: tRef, styles: c.style ? [c.style] : [], projectVi: c.projectVi, limit: CLAMP, offset: 0, filter: null, ...(c.extra as object) });
       c.onUnavailable?.(page.unavailable ?? []);
       const allow = c.mode === 'safe' ? ['safe'] : c.mode === 'controlled' ? ['safe', 'controlled'] : ['safe', 'controlled', 'experimental'];
       return page.items.filter(p => allow.includes(p.gate)).map(p => ({ face: p.face, row: p.row, fit: p.roleFit, styles: p.styles, styleFit: p.styleFit, gate: p.gate, reasons: [...p.reasons, ...p.warnings], summary: summaryOf([...p.reasons, ...p.warnings]), viMissing: hasViMissing([...p.reasons, ...p.warnings]) }));
