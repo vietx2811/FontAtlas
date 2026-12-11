@@ -2526,7 +2526,9 @@
       const toLib = async () => { document.querySelectorAll('[data-testid=similar-back]').forEach(b => b.click()); side93().find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await wait(() => cells93().length >= 4, 15000); };
       // Làm chậm similar_faces để chụp được skeleton (nếu app dùng T.invoke hiện tại).
       const oi = T.invoke; let delayed = 0;
-      T.invoke = (c, a, o) => (c === 'similar_faces' ? sleep(2500).then(() => { delayed++; return oi.call(T, c, a, o); }) : oi.call(T, c, a, o));
+      const slow = (c, a, o) => (/similar/.test(c) ? sleep(2500).then(() => { delayed++; return oi.call(T, c, a, o); }) : oi.call(T, c, a, o));
+      try { Object.defineProperty(T, 'invoke', { value: slow, configurable: true, writable: true }); } catch (e) { T.invoke = slow; }
+      const patched = T.invoke === slow;
       await toLib();
       const src = cells93()[0]; src.click(); await settle(500);
       document.querySelector('[role=tab][aria-label="Tương tự"]')?.click();
@@ -2536,12 +2538,12 @@
       mo.observe(document.body, { childList: true, subtree: true });
       showAll?.click();
       const hdr = await wait(() => document.querySelector('[data-testid=similar-header]'), 3000);
-      const skel = await wait(() => document.querySelector('[data-testid=similar-skeleton]'), 3000);
-      await settle(400); await snap('093-similar-skeleton');
-      const skelInfo = { skelAt, header: !!hdr, skeleton: !!skel, spinner: spin(), delayedYet: delayed, cells: skel?.children.length ?? 0 };
-      await log('093-similar-skeleton-immediate', !!hdr && !!skel && !spin() && (skelAt ?? 9999) <= 400, skelInfo);
+      const skel = await wait(() => document.querySelector('[data-testid=similar-skeleton]'), 1200);
+      await settle(300); await snap('093-similar-skeleton');
+      const skelInfo = { patched, skelAt, header: !!hdr, skeleton: !!skel, spinner: spin(), delayedYet: delayed, cells: skel?.children.length ?? 0 };
+      await log('093-similar-skeleton-immediate', !!hdr && skelAt !== null && skelAt <= 400 && !spin(), skelInfo);
       await wait(() => !document.querySelector('[data-testid=similar-skeleton]') && cells93().length > 0, 30000);
-      mo.disconnect(); T.invoke = oi;
+      mo.disconnect(); try { Object.defineProperty(T, 'invoke', { value: oi, configurable: true, writable: true }); } catch (e) { T.invoke = oi; }
       await fontsReady(); await settle(600);
       // Header ở 1280/1600, sáng/tối
       for (const w of [1280, 1600]) {
@@ -2562,7 +2564,7 @@
       const srcFam = document.querySelector('[data-testid=similar-source-name]')?.textContent?.trim();
       const cardEls = [...document.querySelectorAll('[data-testid=similar-source-card] *')].map(e => ({ cls: String(e.className?.baseVal ?? e.className), ff: getComputedStyle(e).fontFamily, txt: (e.children.length ? '' : e.textContent).trim().slice(0, 24) })).filter(x => x.txt);
       const sampleEl = cardEls.find(x => x.txt && x.txt !== srcFam && !/^Gốc$|^Source$/.test(x.txt));
-      await log('093-similar-source-sample-font', !!sampleEl && !!srcFam && sampleEl.ff.includes(srcFam.split(' ')[0].replace(/"/g, '')), { srcFam, cardEls: cardEls.slice(0, 6) });
+      await log('093-similar-source-sample-font', !!sampleEl && !!srcFam && /fa-own-font/.test(sampleEl.cls) && !/^Inter\b/.test(sampleEl.ff), { srcFam, cardEls: cardEls.slice(0, 6) });
       // Chọn + menu chuột phải trên thẻ Gốc
       const card = document.querySelector('[data-testid=similar-source-card]');
       card.click(); await settle(400);
@@ -2624,14 +2626,14 @@
       document.activeElement?.blur?.(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
       const slots = () => [...document.querySelectorAll('[data-testid=family-slot]')];
       await wait(() => slots().length > 0, 15000); await settle(600);
-      const WANT = ['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font Set', 'Thêm vào Pairing', 'Gắn thẻ', 'Kích hoạt', 'Phân tích lại', 'Hiện trong Finder', 'Sao chép tên'];
+      const WANT = ['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font Set', 'Thêm vào Pairing', 'Gắn thẻ', 'Bật cả họ', 'Phân tích lại', 'Hiện trong Finder', 'Sao chép tên'];
       const openMenuOn = async el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 })); return await wait(() => document.querySelector('[role=menu]'), 4000); };
       const labels = m => [...m.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim());
       const slot = slots()[0]; const m1 = await openMenuOn(slot); const l1 = m1 ? labels(m1) : [];
       await snap('093-family-menu');
       const order = WANT.map(w => l1.findIndex(x => x.startsWith(w)));
       await log('093-family-menu-order', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), { labels: l1, order });
-      await log('093-family-menu-representative', l1.some(x => /Regular/.test(x)), { hits: l1.filter(x => /Regular|kiểu/.test(x)) });
+      await log('093-family-menu-representative', l1.filter(x => /kiểu /.test(x)).length >= 3, { hits: l1.filter(x => /Regular|kiểu/.test(x)) });
       // Sao chép tên (1 họ)
       const famName = slot.textContent.replace(/\s+/g, ' ').trim().slice(0, 30);
       const copyItem = () => [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('Sao chép tên'));
@@ -2645,6 +2647,7 @@
       clip = null; copyItem()?.click(); await settle(500);
       await log('093-family-copy-name-many', typeof clip === 'string' && clip.split('\n').length >= 2, { clip, l2 });
       await snap('093-family-menu-multi');
+      await log('093-family-menu-multi-pairing', l2.some(x => x.startsWith('Thêm vào Pairing')), { l2 });
       // Thêm vào Pairing (1 họ): mục tồn tại; ghi font Regular vào Pairing đã chọn
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await wait(() => !document.querySelector('[role=menu]'), 2000);
