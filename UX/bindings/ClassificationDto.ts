@@ -24,6 +24,11 @@ subclass: string | null, confidence: number,
  */
 candidate: string | null, 
 /**
+ * "Có lẽ là": như `candidate` nhưng chỉ Serif/Script và độ chắc ≥ 0.80. UI hiện lớp kèm "?" xám nhỏ,
+ * tooltip "Có lẽ là Serif" (KHÔNG ghi phần trăm: chưa hiệu chỉnh). `class` vẫn là "uncertain"; bộ lọc mặc định gồm cả "có lẽ", có tuỳ chọn "Chỉ chắc chắn".
+ */
+likely: string | null, 
+/**
  * Tag hình thái độc lập với class: stencil | inline_outline | rounded | fat_face | pixel | decorative (và các trait v2 khi có).
  */
 traits: Array<string>, signals: Array<ClassSignalDto>, 
