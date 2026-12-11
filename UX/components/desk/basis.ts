@@ -30,3 +30,15 @@ export function keepLanguages<T extends { row: { scripts?: string[] } }>(items: 
   if (!languages.length) return [...items];
   return items.filter(i => !i.row.scripts || languages.every(l => i.row.scripts!.includes(l)));
 }
+
+const ISO_15924: Record<string, string> = { cyrl: 'Cyrl', grek: 'Grek', arab: 'Arab', hebr: 'Hebr', deva: 'Deva', thai: 'Thai', jpan: 'Jpan', hans: 'Hans', hang: 'Hang' };
+/** Phần cơ sở gửi cho backend: ngôn ngữ (ISO 15924; Latn và Việt không gửi vì Latn không lọc, Việt đã có projectVi/viOnly) và 3 trục tương phản. Aaker chưa có engine (02) nên chưa gửi. */
+export function basisRequest(b: Basis): { languages?: string[]; contrastAxes?: { class: Level | null; weight: Level | null; xHeight: Level | null; personality: null } } {
+  const languages = b.languages.flatMap(l => (ISO_15924[l] ? [ISO_15924[l]] : []));
+  const a = b.axes;
+  const any = a.class || a.weight || a.xheight;
+  return {
+    ...(languages.length ? { languages } : {}),
+    ...(any ? { contrastAxes: { class: a.class ?? null, weight: a.weight ?? null, xHeight: a.xheight ?? null, personality: null } } : {}),
+  };
+}

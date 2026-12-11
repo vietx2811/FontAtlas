@@ -22,3 +22,14 @@ describe('Cơ sở ghép', () => {
     expect(keepLanguages(items, [])).toHaveLength(3);
   });
 });
+
+import { basisRequest } from '../basis';
+describe('basisRequest', () => {
+  it('sends ISO 15924 languages (no Latn/Việt) and the three contrast axes; Aaker is not sent yet', () => {
+    expect(basisRequest(EMPTY_BASIS)).toEqual({});
+    let b = toggleLanguage(toggleLanguage(toggleLanguage(EMPTY_BASIS, 'latn'), 'vietnamese'), 'cyrl');
+    b = setAxis(setAxis(b, 'xheight', 'contrast'), 'class', 'similar');
+    b = togglePersonality(b, 'sincerity');
+    expect(basisRequest(b)).toEqual({ languages: ['Cyrl'], contrastAxes: { class: 'similar', weight: null, xHeight: 'contrast', personality: null } });
+  });
+});

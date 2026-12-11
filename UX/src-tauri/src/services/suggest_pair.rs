@@ -14,7 +14,7 @@ use crate::error::CmdError;
 use crate::index_bundle::IndexBundle;
 use crate::services::analysis::{bundle, dto_key, ix_of, rows_of};
 use crate::services::library::{EffMap, effective_classes, matching_keys};
-use crate::services::suggest::{fit_dto, reason_dto, resolve_role, traits_of, vi_policy, with_tnum_note};
+use crate::services::suggest::{fit_dto, reason_dto, resolve_role, role_id, traits_of, vi_policy, with_tnum_note};
 use crate::state::AppState;
 
 fn ix_role(r: Role) -> IxRole {
@@ -62,6 +62,8 @@ struct Cand<'a> {
     score: f32,
     style_reasons: Vec<Reason>,
     warnings: Vec<Reason>,
+    /// Mức tương phản đo được so với neo.
+    basis: BasisDto,
     /// Phá hoà: băm của (seed, neo, ứng viên).
     tie: u64,
 }
@@ -73,6 +75,96 @@ const ENOUGH_GOOD: usize = 3;
 
 fn body_like(r: Role) -> bool {
     ix_role(r) == IxRole::Body
+}
+
+const CLASS_MODERATE: [(Class, Class); 4] = [(Class::Serif, Class::Slab), (Class::Script, Class::Handwriting), (Class::Script, Class::Display), (Class::Handwriting, Class::Display)];
+/// Ngưỡng tương phản (chưa đo, chỉnh sau khi có dữ liệu): độ đậm theo bậc 100, x-height theo em.
+const WEIGHT_MODERATE_STEPS: f32 = 1.5;
+const WEIGHT_CONTRAST_STEPS: f32 = 2.5;
+const XH_MODERATE_EM: f32 = 0.03;
+const XH_CONTRAST_EM: f32 = 0.07;
+
+fn level_by(v: f32, moderate: f32, contrast: f32) -> ContrastLevelDto {
+    if v >= contrast {
+        ContrastLevelDto::Contrast
+    } else if v >= moderate {
+        ContrastLevelDto::Moderate
+    } else {
+        ContrastLevelDto::Similar
+    }
+}
+
+/// Cơ sở ghép đo được giữa hai font: trục nào thiếu số đo thì `None`.
+fn basis_of(a: &Traits, c: &Traits) -> BasisDto {
+    let (ea, ec) = (a.eff(), c.eff());
+    let class = (ea != Class::Uncertain && ec != Class::Uncertain).then(|| {
+        let level = if ea == ec {
+            ContrastLevelDto::Similar
+        } else if CLASS_MODERATE.iter().any(|(x, y)| (ea, ec) == (*x, *y) || (ea, ec) == (*y, *x)) {
+            ContrastLevelDto::Moderate
+        } else {
+            ContrastLevelDto::Contrast
+        };
+        AxisBasisDto { level, value: None }
+    });
+    let weight = a.weight_class.zip(c.weight_class).map(|(x, y)| {
+        let steps = (f32::from(x) - f32::from(y)).abs() / 100.0;
+        AxisBasisDto { level: level_by(steps, WEIGHT_MODERATE_STEPS, WEIGHT_CONTRAST_STEPS), value: Some(steps) }
+    });
+    let x_height = a.x_height_em.zip(c.x_height_em).map(|(x, y)| {
+        let d = (x - y).abs();
+        AxisBasisDto { level: level_by(d, XH_MODERATE_EM, XH_CONTRAST_EM), value: Some(d) }
+    });
+    let mut reasons = Vec::new();
+    let r = |code: &str, value: f32, unit: &str| BasisReasonDto { code: code.into(), value, unit: unit.into() };
+    let (sa, sc) = (matches!(ea, Class::Serif | Class::Slab), matches!(ec, Class::Serif | Class::Slab));
+    if (sa && ec == Class::Sans) || (ea == Class::Sans && sc) {
+        reasons.push(r("serif_vs_sans", 1.0, "bool"));
+    }
+    if let Some((x, y)) = a.x_height_em.zip(c.x_height_em) {
+        reasons.push(r("x_height_delta", (x - y).abs() * 100.0, "pct"));
+    }
+    if let Some((x, y)) = a.weight_class.zip(c.weight_class) {
+        reasons.push(r("weight_delta", (f32::from(x) - f32::from(y)).abs(), "units"));
+    }
+    if let Some((x, y)) = a.width.zip(c.width) {
+        reasons.push(r("width_delta", (x - y).abs() * 100.0, "pct"));
+    }
+    if let Some(m) = c.vi_missing {
+        reasons.push(r("vi_coverage", m as f32, "count"));
+    }
+    BasisDto { class, weight, x_height, reasons }
+}
+
+/// Ứng viên đạt mức mong muốn trên MỌI trục được yêu cầu (trục chưa đo được thì không đạt). `personality` chưa lọc được.
+fn meets(b: &BasisDto, want: &ContrastAxesDto) -> bool {
+    let ok = |w: Option<ContrastLevelDto>, got: Option<AxisBasisDto>| w.is_none_or(|w| got.is_some_and(|g| g.level == w));
+    ok(want.class, b.class) && ok(want.weight, b.weight) && ok(want.x_height, b.x_height)
+}
+
+/// Trục được yêu cầu mà lõi chưa tính được.
+fn unavailable_axes(want: &ContrastAxesDto) -> Vec<String> {
+    if want.personality.is_some() { vec!["personality".into()] } else { vec![] }
+}
+
+/// Face phủ đủ các chữ viết yêu cầu. `Latn` bị bỏ qua (mọi ứng viên Latin-primary đã được giữ). `None` = không ràng buộc.
+fn covering_scripts(state: &AppState, languages: &[String]) -> Result<Option<HashSet<IxKey>>, CmdError> {
+    let want: Vec<String> = languages.iter().filter(|l| l.as_str() != "Latn").cloned().collect();
+    if want.is_empty() {
+        return Ok(None);
+    }
+    let got = state.with_store(|s| Ok(s.faces_covering_scripts(&want)?))?;
+    match got {
+        Ok(set) => Ok(Some(set.into_iter().map(|(hash, index)| IxKey { hash, index }).collect())),
+        Err(code) => Err(coded("script_unknown", &code)),
+    }
+}
+
+fn intersect(a: Option<HashSet<IxKey>>, b: Option<HashSet<IxKey>>) -> Option<HashSet<IxKey>> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(x.intersection(&y).cloned().collect()),
+        (x, y) => x.or(y),
+    }
 }
 
 struct Scan<'a> {
@@ -125,6 +217,7 @@ impl Scan<'_> {
         good_only: bool,
         allowed: Option<&HashSet<IxKey>>,
         exclude: &HashSet<IxKey>,
+        want: &ContrastAxesDto,
         seed: u64,
     ) -> Vec<Cand<'_>> {
         let anchor_seed = mix(seed, &anchor.key);
@@ -144,6 +237,10 @@ impl Scan<'_> {
                 continue;
             }
             let Some(ct) = self.tr.get(&c.key) else { continue };
+            let basis = basis_of(&at, ct);
+            if !meets(&basis, want) {
+                continue;
+            }
             if body_like(target) && target != Role::Mono && matches!(ct.class, Class::Script | Class::Handwriting | Class::Display) {
                 continue;
             }
@@ -170,7 +267,7 @@ impl Scan<'_> {
             let gate = if hit.contains(&PairStyle::MonoCompanion) { Gate::Safe } else { a.gate };
             let bonus = if rf.fit == Fit::Good { 0.05 } else { 0.0 };
             let score = (pairing::pair_score(&at, ct, &ctx) + bonus).min(1.0);
-            out.push(Cand { p: c, score, gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, tie: mix(anchor_seed, &c.key) });
+            out.push(Cand { p: c, score, gate, role_fit: rf.fit, role_reasons: rf.reasons, style_fit: best, styles: hit, style_reasons: best_reasons, warnings: warns, basis, tie: mix(anchor_seed, &c.key) });
         }
         out.sort_by(cand_order);
         // Ghép weight/width: cùng một họ nhiều face là chuyện bình thường, gộp theo bậc thay vì theo họ.
@@ -299,15 +396,16 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
     let b = bundle(state)?;
     let key = ix_of(&b, anchor)?;
     let (Some(ar), Some(tr)) = (ar, tr) else {
-        return Ok(PartnerPageDto { items: vec![], total: 0, unavailable: vec![] });
+        return Ok(PartnerPageDto { items: vec![], total: 0, applied: applied_of(req, &styles), unavailable: vec![] });
     };
     let eff = effective_classes(state)?;
     let allowed = req.filter.as_ref().map(|q| matching_keys(state, q)).transpose()?;
+    let allowed = intersect(allowed, covering_scripts(state, req.languages.as_deref().unwrap_or_default())?);
     let ap = b.index.profile(&key).ok_or_else(|| CmdError::not_found("face"))?;
     let scan = Scan::new(state, &b, &eff)?;
-    let all = scan.partners(ap, ar, tr, &styles, req.project_vi, false, allowed.as_ref(), &HashSet::new(), 0);
+    let all = scan.partners(ap, ar, tr, &styles, req.project_vi, false, allowed.as_ref(), &HashSet::new(), &req.contrast_axes.clone().unwrap_or_default(), 0);
     let total = all.len() as u64;
-    let page: Vec<&Cand> = all.iter().skip(req.offset as usize).take(req.limit.clamp(1, 100) as usize).collect();
+    let page: Vec<&Cand> = all.iter().skip(req.offset as usize).take(req.limit.clamp(1, MAX_PAGE) as usize).collect();
     let keys: Vec<IxKey> = page.iter().map(|c| c.p.key.clone()).collect();
     let rows = rows_of(state, &b, &keys)?;
     // Thiếu hàng lưới (face vừa bị xoá khỏi thư viện giữa chừng) thì bỏ mục đó: trang có thể ngắn hơn `limit`, chấp nhận được.
@@ -326,10 +424,26 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
                 style_fit: fit_dto(c.style_fit),
                 reasons: with_tnum_note(tr, c.p, reasons),
                 warnings: c.warnings.iter().map(reason_dto).collect(),
+                basis: c.basis.clone(),
             })
         })
         .collect();
-    Ok(PartnerPageDto { items, total, unavailable: unavailable_styles(state, ap) })
+    Ok(PartnerPageDto { items, total, applied: applied_of(req, &styles), unavailable: unavailable_styles(state, ap) })
+}
+
+/// Số mục tối đa một trang `suggest_partners` (phân trang tiếp bằng `offset`).
+pub const MAX_PAGE: u32 = 500;
+
+fn applied_of(req: &SuggestPartnersReqDto, styles: &[PairStyle]) -> AppliedBasisDto {
+    let id = |r: &RoleRefDto| resolve_role(r).map(role_id).unwrap_or_default();
+    AppliedBasisDto {
+        anchor_role: id(&req.anchor_role),
+        target_role: id(&req.target_role),
+        styles: styles.iter().map(|s| s.id().to_string()).collect(),
+        languages: req.languages.clone().unwrap_or_default(),
+        contrast_axes: req.contrast_axes.clone().unwrap_or_default(),
+        unavailable_axes: unavailable_axes(&req.contrast_axes.clone().unwrap_or_default()),
+    }
 }
 
 /// Harmony so ảnh chữ: font neo chưa có vector thì không bao giờ ra kết quả, phải nói vì sao.
@@ -464,6 +578,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
     let b = bundle(state)?;
     let eff = effective_classes(state)?;
     let scan = Scan::new(state, &b, &eff)?;
+    let want = req.contrast_axes.clone().unwrap_or_default();
     let name_of = |r: &RoleRefDto| r.name.trim().to_lowercase();
     let mut locked: HashMap<usize, IxKey> = HashMap::new();
     for l in &req.locked {
@@ -486,6 +601,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         (Some(a), Some(w)) => Some(a.intersection(w).cloned().collect()),
         (a, w) => a.or_else(|| w.cloned()),
     };
+    let allowed = intersect(allowed, covering_scripts(state, req.languages.as_deref().unwrap_or_default())?);
 
     // Mọi font khoá đều bị chiếm trước: không vai nào khác (kể cả neo tự chọn) được lấy lại. Một font khoá ở hai vai là lỗi.
     let mut locked_keys: HashSet<IxKey> = HashSet::new();
@@ -536,7 +652,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
                 continue;
             }
             // Đối tác của neo cho vai này; không có thì bỏ cả combo.
-            let top = scan.partners(a, roles[0], *role, &styles, req.project_vi, true, allowed.as_ref(), &used, req.seed);
+            let top = scan.partners(a, roles[0], *role, &styles, req.project_vi, true, allowed.as_ref(), &used, &want, req.seed);
             let c = pick_varied(top, &usage);
             let Some(c) = c else {
                 ok = false;
@@ -568,7 +684,8 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
             .zip(slot_why)
             .filter_map(|((i, p, f, lk), why)| {
                 let reasons = with_tnum_note(roles[*i], p, why);
-                Some(ComboSlotSuggestionDto { role: req.roles[*i].clone(), face: dto_key(&p.key), row: rows.get(&p.key)?.clone(), fit: fit_dto(*f), locked: *lk, reasons })
+                let basis = (*i > 0).then(|| basis_of(&scan.tr[&picks[0].1.key], &scan.tr[&p.key]));
+                Some(ComboSlotSuggestionDto { role: req.roles[*i].clone(), face: dto_key(&p.key), row: rows.get(&p.key)?.clone(), fit: fit_dto(*f), locked: *lk, reasons, basis })
             })
             .collect();
         if slots.len() != picks.len() {

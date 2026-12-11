@@ -23,3 +23,16 @@ describe('reasonChips', () => {
     expect(reasonChips([w('totally_unknown')], { viMissing: 0 }).map(x => x.code)).toEqual(['vi_ok']);
   });
 });
+
+import { basisChips } from '../reasonChips';
+describe('basisChips', () => {
+  it('shows only meaningful measured chips: Serif+Sans, Δx-height %, Δweight units, VI; drops unknown codes', () => {
+    const c = basisChips([
+      { code: 'serif_vs_sans', value: 1, unit: 'bool' }, { code: 'x_height_delta', value: 6.2, unit: 'pct' },
+      { code: 'weight_delta', value: 300, unit: 'units' }, { code: 'vi_coverage', value: 0, unit: 'count' }, { code: 'mystery', value: 1, unit: 'bool' },
+    ]);
+    expect(c.map(x => x.text)).toEqual(['Serif + Sans', 'Δx-height 6.2%', 'ΔĐộ đậm 300', 'VI']);
+    expect(basisChips([{ code: 'vi_coverage', value: 3, unit: 'count' }])[0]).toMatchObject({ text: 'VI −3', bad: true });
+    expect(basisChips([{ code: 'serif_vs_sans', value: 0, unit: 'bool' }])).toEqual([]);
+  });
+});

@@ -446,6 +446,9 @@ fn fixtures() -> Vec<(&'static str, Value)> {
                 max: Some(1.2),
                 p1: Some(0.804),
                 p99: Some(1.196),
+                p33: Some(0.93),
+                p50: Some(1.0),
+                p67: Some(1.07),
             }]),
         ),
         (

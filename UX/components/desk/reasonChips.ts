@@ -51,3 +51,22 @@ export function reasonChips(reasons: readonly WhyDto[] = [], opts: { viMissing?:
   else if (reasons.length > 0 && opts.viMissing === 0) out.push({ code: 'vi_ok', icon: 'check', text: 'VI', tip: t('rc.viOk'), bad: false });
   return out.slice(0, opts.max ?? 4);
 }
+
+/** Lý do đo được từ backend (`basis.reasons`: code + value + unit). Chỉ chip có nghĩa đầy đủ: số thật + đơn vị. */
+export type BasisReason = { code: string; value: number; unit: string };
+export function basisChips(reasons: readonly BasisReason[] = [], max = 5): ReasonChip[] {
+  const num = (v: number) => (Math.abs(v) < 10 ? Math.round(v * 10) / 10 : Math.round(v));
+  const out: ReasonChip[] = [];
+  for (const r of reasons) {
+    const mk = (icon: IconName, text: string, tip: string, bad = false) => out.push({ code: r.code, icon, text, tip, bad });
+    switch (r.code) {
+      case 'serif_vs_sans': if (r.value) mk('pair', t('rc.classMix'), t('rc.classMix')); break;
+      case 'x_height_delta': mk('sliders', `Δ${t('rc.xheight')} ${num(r.value)}%`, t('rc.xheight')); break;
+      case 'weight_delta': mk('sliders', `Δ${t('rc.weight')} ${Math.round(r.value)}`, t('rc.weight')); break;
+      case 'width_delta': mk('sliders', `Δ${t('rc.width')} ${num(r.value)}%`, t('rc.width')); break;
+      case 'vi_coverage': if (r.value > 0) mk('lang', `VI −${Math.round(r.value)}`, t('pick.viMissing.note'), true); else mk('check', 'VI', t('rc.viOk')); break;
+      default: break; // mã lạ: không hiện nửa vời
+    }
+  }
+  return out.slice(0, max);
+}

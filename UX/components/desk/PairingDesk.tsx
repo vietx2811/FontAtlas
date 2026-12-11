@@ -45,7 +45,7 @@ import { useTrayHidden, useTrayHeight } from './trayPref';
 import { TrayGrabber } from './TrayGrabber';
 import { BasisPopover } from './BasisPopover';
 import { ComboGrid } from './ComboGrid';
-import { EMPTY_BASIS, basisCount, keepLanguages, type Basis } from './basis';
+import { EMPTY_BASIS, basisCount, basisRequest, keepLanguages, type Basis } from './basis';
 import './desk.css';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
@@ -84,6 +84,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [source, setSourceState] = useState<PickSource>('role');
   const setSource = useCallback((s: PickSource, r?: string) => { srcByRole.current.set(r ?? desk.role, s); setSourceState(s); }, [desk.role]);
   const [pairStyle, setPairStyle] = useState('');
+  const [basis, setBasis] = useState<Basis>(EMPTY_BASIS);
+  const basisKey = JSON.stringify(basisRequest(basis));
   /** "Thử trong Pairing" từ màn so font: hiện lên trang, chưa lưu gì. */
   const [tried, setTried] = useState<{ comboId: number; role: ComboRoleDto; face: FaceKeyDto; row: FaceRowDto } | null>(null);
   const [unavailable, setUnavailable] = useState<StyleUnavailableDto[]>([]);
@@ -165,7 +167,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     if (!ready || !data) return;
     let alive = true; setCandError(null); setLoading(true);
     const slotCur = shownOf(role);
-    const run = (src: PickSource): Promise<Trial[]> => loadSource(api, src, { role, profile, anchor: anchor?.key ?? null, anchorRole: anchor?.role ?? null, style: pairStyle, onUnavailable: list => { if (alive) setUnavailable(list); }, current: slotCur && !slotCur.missing ? slotCur.key : null, caseId: desk.caseId, projectVi: viEff, mode: mode0 });
+    const run = (src: PickSource): Promise<Trial[]> => loadSource(api, src, { role, profile, anchor: anchor?.key ?? null, anchorRole: anchor?.role ?? null, style: pairStyle, onUnavailable: list => { if (alive) setUnavailable(list); }, current: slotCur && !slotCur.missing ? slotCur.key : null, caseId: desk.caseId, projectVi: viEff, mode: mode0, extra: basisRequest(basis) });
     run(source).then(async merged => {
       if (!alive) return;
       const keep = await keepClasses(api, merged, classes).catch(() => null);
@@ -182,14 +184,13 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, ready, mode0, viEff, anchorKey, role, source, profile, classes, retry, currentKey, pairStyle]);
+  }, [api, ready, mode0, viEff, anchorKey, role, source, profile, classes, retry, currentKey, pairStyle, basisKey]);
 
   // Khay Smart: ít gợi ý, gom theo kỹ thuật, lọc theo kỹ thuật. Ghim và Gần đây giữ nguyên danh sách đầy đủ.
   const smart = source !== 'pin' && source !== 'recent';
   const [technique, setTechnique] = useState<Technique | null>(null);
   const [showAll, setShowAll] = useState(false);
   useEffect(() => { setTechnique(null); setShowAll(false); }, [role, source]);
-  const [basis, setBasis] = useState<Basis>(EMPTY_BASIS);
   const passed = useMemo(() => keepLanguages(all.filter(c => (!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face)))), basis.languages), [all, viOnly, passSet, basis.languages]);
   const techniques = useMemo(() => (smart ? TECHNIQUES.filter((tq): tq is Exclude<Technique, 'other'> => tq !== 'other' && passed.some(c => techniqueOfItem(c) === tq)) : []), [smart, passed]);
   const matching = useMemo(() => (technique ? passed.filter(c => techniqueOfItem(c) === technique) : passed), [passed, technique]);
@@ -507,7 +508,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
             style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={basisCount(basis)} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} tools={trayTools} />
           {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={(([a, b]) => ({ from: roleName(a), to: roleName(b) }))(isHeadingLike(role) ? [role, anchorRoles(role)[0]] : [anchorRoles(role)[0], role])} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); setComboNonce(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
           {trayView === 'combo' && combo && data ? (
-            <ComboGrid api={api} combo={combo} caseVi={!!data.settings.vi} pinned={pinnedRoles} style={pairStyle || null} nonce={comboNonce} onUse={s => void useStarter(s).then(() => setTrayView('fonts'))} />
+            <ComboGrid api={api} combo={combo} extra={basisRequest(basis)} caseVi={!!data.settings.vi} pinned={pinnedRoles} style={pairStyle || null} nonce={comboNonce} onUse={s => void useStarter(s).then(() => setTrayView('fonts'))} />
           ) : (<>
           {!anchor && source === 'role' && <p className="fa-desk-hint" data-testid="desk-needanchor">{t('pick.empty.needAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {source === 'pair' && !anchor && <p className="fa-desk-hint" data-testid="desk-noanchor">{t('desk.noAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
