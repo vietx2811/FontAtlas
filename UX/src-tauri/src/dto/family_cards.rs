@@ -135,6 +135,11 @@ pub struct FamilyCardDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub scripts_some: Option<Vec<String>>,
+    /// "Có lẽ là": chỉ khi `class` = "uncertain": lớp (serif | script) mà đa số face đã đo của họ được đoán là "có lẽ"
+    /// (`FaceRowDto.likely`). Lưới hiện "Serif ?" kèm tooltip, không ghi phần trăm. Họ chưa đo/đã chắc → thiếu field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub likely: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, TS)]

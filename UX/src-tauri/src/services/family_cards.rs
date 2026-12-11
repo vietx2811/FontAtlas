@@ -217,6 +217,18 @@ pub(crate) fn family_scripts<'a>(faces: impl Iterator<Item = Option<&'a Vec<Stri
     (Some(inter), (!some.is_empty()).then_some(some))
 }
 
+/// "Có lẽ là" của họ: khi class hiệu lực của họ là uncertain, lớp `likely` phổ biến nhất giữa các face (hoà → tên nhỏ hơn).
+fn likely_of(class: Option<&str>, rs: &[&FaceRowDto]) -> Option<String> {
+    if class != Some("uncertain") {
+        return None;
+    }
+    let mut counts: HashMap<&str, u32> = HashMap::new();
+    for l in rs.iter().filter_map(|r| r.likely.as_deref()) {
+        *counts.entry(l).or_default() += 1;
+    }
+    counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0))).map(|(c, _)| c.to_string())
+}
+
 fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
     let rows = all_rows(state)?;
     let eff = library::effective_classes(state).ok();
@@ -322,6 +334,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             .collect();
         let any_active = rs.iter().any(|r| is_active(r));
         let (scripts, scripts_some) = family_scripts(rs.iter().map(|r| r.scripts.as_ref()));
+        let likely = likely_of(class.as_deref(), &rs);
         faces_of_card.insert(format!("library:{}", norm(&family)), uniq_faces(&rs));
         let style_list: Vec<(Option<u16>, bool)> = rs.iter().map(|r| (r.weight_class, r.is_italic)).collect();
         out.push(FamilyCardDto {
@@ -348,6 +361,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             date_added: None,
             scripts,
             scripts_some,
+            likely,
         });
         if let Some(card) = out.last() {
             facts_of_card.insert(card_id(&card.key), CardFacts::of(style_list.into_iter(), card, Vec::new()));
@@ -415,6 +429,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             let mut tag_ids = if downloaded { tags_all_faces(&mk, &keys) } else { mk.fam_tags.get(&("google", fk.clone())).cloned().unwrap_or_default() };
             tag_ids.sort_unstable();
             tag_ids.dedup();
+            let card_likely = if downloaded { likely_of(measured_class.as_deref(), &rs) } else { None };
             out.push(FamilyCardDto {
                 key: FamilyKeyDto { source: FamilySourceDto::Google, family: fam.family.clone() },
                 family: fam.family.clone(),
@@ -439,6 +454,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                 date_added: fam.date_added.clone(),
                 scripts,
                 scripts_some,
+                likely: card_likely,
             });
             if let Some(card) = out.last() {
                 let formats = fam.files.iter().filter_map(|f| f.path.rsplit_once('.')).map(|(_, x)| x.to_ascii_lowercase()).collect();
@@ -967,12 +983,14 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
         }
         .to_string()]
     };
+    // "có lẽ là" được đếm vào lớp đó (cùng quy tắc bộ lọc `classes`); `certainOnly` tắt
+    let certain_only = q.measured.as_ref().is_some_and(|m| m.certain_only);
     let unmeasured = sel(Skip::Class).filter(|c| c.class.is_none()).count() as u32;
     let facets = vec![
         FacetDto { id: "source".into(), needs_measure: false, values: count_by(sel(Skip::Source), src), unmeasured: 0 },
         FacetDto { id: "availability".into(), needs_measure: false, values: count_by(sel(Skip::Availability), avail), unmeasured: 0 },
         FacetDto { id: "category".into(), needs_measure: false, values: count_by(sel(Skip::Category), |c| c.category.clone().into_iter().collect()), unmeasured: 0 },
-        FacetDto { id: "class".into(), needs_measure: true, values: count_by(sel(Skip::Class), |c| c.class.clone().into_iter().collect()), unmeasured },
+        FacetDto { id: "class".into(), needs_measure: true, values: count_by(sel(Skip::Class), |c| c.class.iter().cloned().chain(c.likely.iter().cloned().filter(|_| !certain_only)).collect()), unmeasured },
         FacetDto { id: "license".into(), needs_measure: false, values: count_by(sel(Skip::License), |c| vec![c.license.clone()]), unmeasured: 0 },
         FacetDto { id: "subset".into(), needs_measure: false, values: count_by(sel(Skip::Subset), |c| c.subsets.clone()), unmeasured: 0 },
         FacetDto { id: "axis".into(), needs_measure: false, values: count_by(sel(Skip::Axis), |c| c.axes.iter().map(|a| a.tag.clone()).collect()), unmeasured: 0 },

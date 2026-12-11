@@ -64,4 +64,9 @@ scripts?: Array<string>,
 /**
  * Script chỉ MỘT SỐ style phủ (hợp trừ giao) — tooltip ghi "một số kiểu có". Thiếu khi mọi style như nhau.
  */
-scriptsSome?: Array<string>, };
+scriptsSome?: Array<string>, 
+/**
+ * "Có lẽ là": chỉ khi `class` = "uncertain": lớp (serif | script) mà đa số face đã đo của họ được đoán là "có lẽ"
+ * (`FaceRowDto.likely`). Lưới hiện "Serif ?" kèm tooltip, không ghi phần trăm. Họ chưa đo/đã chắc → thiếu field.
+ */
+likely?: string, };

@@ -71,7 +71,7 @@ pub(crate) fn scope_of(state: &AppState, q: &FaceQueryDto) -> Result<Option<Vec<
     validate_class_ranges(q)?;
     let min_conf = min_confidence_of(q)?;
     if !q.classes.is_empty() || !q.subclasses.is_empty() || min_conf.is_some() {
-        let ids = class_face_ids(state, &q.classes, &q.subclasses, q.include_secondary, min_conf)?;
+        let ids = class_face_ids(state, &q.classes, &q.subclasses, q.include_secondary, q.certain_only, min_conf)?;
         match &mut scope {
             Some(prev) => prev.retain(|x| ids.contains(&x.0)),
             None => scope = Some(ids.iter().map(|id| (*id, 1.0)).collect()),
@@ -174,6 +174,7 @@ pub(crate) fn query_faces_within(state: &AppState, q: &FaceQueryDto, within: Opt
 fn page_dto(state: &AppState, sq: &FaceQuery, page: fontatlas_store::FacePage) -> FacePageDto {
     let badge = sq.badge_lang.clone().unwrap_or_default();
     let lib_states = library_states_of(state, page.items.iter().map(|r| r.hash_hex.as_str()));
+    let eff = effective_classes(state).ok();
     FacePageDto {
         total: page.total,
         offset: page.offset,
@@ -186,6 +187,7 @@ fn page_dto(state: &AppState, sq: &FaceQuery, page: fontatlas_store::FacePage) -
                 let mut d = FaceRowDto::from(r);
                 d.lang_badge = b;
                 d.library_state = lib_states.get(i).copied();
+                d.likely = eff.as_ref().and_then(|e| e.get(&d.face_id)).and_then(|e| e.likely.clone());
                 d
             })
             .collect(),
@@ -226,6 +228,8 @@ pub(crate) struct EffClass {
     pub conf: f32,
     /// Class phụ (hybrid) của phân loại TỰ ĐỘNG; ghi đè không có.
     pub secondary: Option<(String, Option<String>)>,
+    /// "Có lẽ là" của phân loại TỰ ĐỘNG (chỉ khi `class` = uncertain); ghi đè không có.
+    pub likely: Option<String>,
 }
 pub(crate) type EffMap = std::sync::Arc<std::collections::HashMap<i64, EffClass>>;
 static CLASS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -259,8 +263,8 @@ pub(crate) fn effective_classes(state: &AppState) -> Result<EffMap, CmdError> {
         .iter()
         .map(|(k, m)| {
             let eff = match ov.get(&(k.hash.clone(), k.index)) {
-                Some(o) => EffClass { class: o.class.clone(), sub: o.subclass.clone(), conf: 1.0, secondary: None },
-                None => EffClass { class: m.auto_class.clone(), sub: m.auto_subclass.clone(), conf: m.auto_confidence, secondary: m.auto_secondary.clone() },
+                Some(o) => EffClass { class: o.class.clone(), sub: o.subclass.clone(), conf: 1.0, secondary: None, likely: None },
+                None => EffClass { class: m.auto_class.clone(), sub: m.auto_subclass.clone(), conf: m.auto_confidence, secondary: m.auto_secondary.clone(), likely: m.auto_likely.clone() },
             };
             (m.face_id, eff)
         })
@@ -271,7 +275,7 @@ pub(crate) fn effective_classes(state: &AppState) -> Result<EffMap, CmdError> {
     if !orphans.is_empty() {
         for (k, id) in state.with_store(|s| Ok(s.face_ids_of(&orphans)?))? {
             if let Some(o) = ov.get(&(k.hash_hex(), k.face_index)) {
-                map.insert(id, EffClass { class: o.class.clone(), sub: o.subclass.clone(), conf: 1.0, secondary: None });
+                map.insert(id, EffClass { class: o.class.clone(), sub: o.subclass.clone(), conf: 1.0, secondary: None, likely: None });
             }
         }
     }
@@ -310,17 +314,22 @@ fn min_confidence_of(q: &FaceQueryDto) -> Result<Option<f32>, CmdError> {
 
 /// Face khớp bộ lọc class/subclass? Class chính luôn tính; class phụ chỉ khi `include_secondary`.
 /// `classes` rỗng = mọi class; `subclasses` rỗng = mọi subclass (AND giữa hai nhóm, OR trong nhóm).
+/// `likely` ("có lẽ là", chỉ khi class chính là uncertain) khớp `classes` khi `!certain_only`; không có subclass nên không khớp khi `subclasses` không rỗng.
 pub(crate) fn class_hit(
     classes: &[String],
     subclasses: &[String],
     include_secondary: bool,
     primary: (&str, &Option<String>),
     secondary: Option<&(String, Option<String>)>,
+    likely: Option<&str>,
+    certain_only: bool,
 ) -> bool {
     let one = |c: &str, sub: &Option<String>| {
         (classes.is_empty() || classes.iter().any(|x| x == c)) && (subclasses.is_empty() || sub.as_ref().is_some_and(|s| subclasses.contains(s)))
     };
-    one(primary.0, primary.1) || (include_secondary && secondary.is_some_and(|(c, s)| one(c, s)))
+    one(primary.0, primary.1)
+        || (include_secondary && secondary.is_some_and(|(c, s)| one(c, s)))
+        || (!certain_only && subclasses.is_empty() && !classes.is_empty() && likely.is_some_and(|l| classes.iter().any(|x| x == l)))
 }
 
 fn class_face_ids(
@@ -328,6 +337,7 @@ fn class_face_ids(
     classes: &[String],
     subclasses: &[String],
     include_secondary: bool,
+    certain_only: bool,
     min_conf: Option<f32>,
 ) -> Result<std::collections::HashSet<i64>, CmdError> {
     use fontatlas_core::classify::{Class, subclasses_of};
@@ -354,7 +364,7 @@ fn class_face_ids(
             if min_conf.is_some_and(|t| e.conf < t) {
                 return false;
             }
-            !filter_classes || class_hit(&classes, subclasses, include_secondary, (&e.class, &e.sub), e.secondary.as_ref())
+            !filter_classes || class_hit(&classes, subclasses, include_secondary, (&e.class, &e.sub), e.secondary.as_ref(), e.likely.as_deref(), certain_only)
         })
         .map(|(id, _)| *id)
         .collect();
@@ -771,18 +781,25 @@ mod class_filter_tests {
         let none: Option<String> = None;
         let sans = ("sans", &none);
         // class chính luôn khớp
-        assert!(class_hit(&v(&["sans"]), &[], false, sans, Some(&sec)));
+        assert!(class_hit(&v(&["sans"]), &[], false, sans, Some(&sec), None, false));
         // chỉ class phụ khớp: cần includeSecondary
-        assert!(!class_hit(&v(&["serif"]), &[], false, sans, Some(&sec)));
-        assert!(class_hit(&v(&["serif"]), &[], true, sans, Some(&sec)));
+        assert!(!class_hit(&v(&["serif"]), &[], false, sans, Some(&sec), None, false));
+        assert!(class_hit(&v(&["serif"]), &[], true, sans, Some(&sec), None, false));
         // không có class phụ: includeSecondary không đổi gì
-        assert!(!class_hit(&v(&["serif"]), &[], true, sans, None));
+        assert!(!class_hit(&v(&["serif"]), &[], true, sans, None, None, false));
         // subclass của class phụ cũng được so (AND với classes)
         let sec2 = ("slab".to_string(), Some("clarendon".to_string()));
         let disp = ("display", &Some("stencil".to_string()));
-        assert!(class_hit(&v(&["slab"]), &v(&["clarendon"]), true, disp, Some(&sec2)));
-        assert!(!class_hit(&v(&["slab"]), &v(&["egyptian"]), true, disp, Some(&sec2)));
-        assert!(!class_hit(&v(&["slab"]), &v(&["clarendon"]), false, disp, Some(&sec2)));
+        assert!(class_hit(&v(&["slab"]), &v(&["clarendon"]), true, disp, Some(&sec2), None, false));
+        assert!(!class_hit(&v(&["slab"]), &v(&["egyptian"]), true, disp, Some(&sec2), None, false));
+        assert!(!class_hit(&v(&["slab"]), &v(&["clarendon"]), false, disp, Some(&sec2), None, false));
+        // "có lẽ là": face uncertain + likely serif khớp bộ lọc serif trừ khi certain_only; không khớp lọc subclass; không khớp class khác
+        let unc = ("uncertain", &None);
+        assert!(class_hit(&v(&["serif"]), &[], false, unc, None, Some("serif"), false));
+        assert!(!class_hit(&v(&["serif"]), &[], false, unc, None, Some("serif"), true));
+        assert!(!class_hit(&v(&["sans"]), &[], false, unc, None, Some("serif"), false));
+        assert!(!class_hit(&v(&["serif"]), &v(&["didone"]), false, unc, None, Some("serif"), false));
+        assert!(class_hit(&v(&["uncertain"]), &[], false, unc, None, Some("serif"), false), "vẫn tính trong Uncertain");
     }
 
     #[test]

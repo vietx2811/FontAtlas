@@ -43,6 +43,11 @@ libraryState?: LibraryStateDto,
  */
 similarity?: number, 
 /**
+ * "Có lẽ là": lớp (serif | script) máy đoán khi phân loại hiệu lực là uncertain mà độ chắc ≥ 0.80 (Sans chưa bật). Lưới hiện "Serif ?".
+ * Không bao giờ có khi người dùng đã ghi đè phân loại.
+ */
+likely?: string, 
+/**
  * Chữ viết (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà font phủ đủ để vẽ chữ mẫu:
  * chữ cái cần `full` theo Hyperglot, CJK cần `near` (≥90%). Thiếu trường = chưa tính độ phủ ngôn ngữ (đừng báo thiếu).
  */
