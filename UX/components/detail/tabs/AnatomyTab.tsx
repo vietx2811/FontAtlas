@@ -4,6 +4,7 @@ import type { FaceTraitDto } from '../../../api/anatomyTypes';
 import { TraitCell, TraitSkeleton, useFaceAnatomy } from './AnatomyTraits';
 import { ANATOMY_GROUPS, LEGACY_OF, OTHER_GROUP } from './anatomyGroups';
 import './anatomyTraits.css';
+import { useUiStore } from '../../../store/ui';
 import { t, formatNumber, formatDecimal } from '../../../i18n';
 import { useGuides } from '../../ui/inkLines';
 import { AxisIcon } from './axisIcons';
@@ -26,29 +27,26 @@ export function percentileWord(p: number): string {
   return p < .2 ? t('anat.p.vlow') : p < .4 ? t('anat.p.low') : p < .6 ? t('anat.p.mid') : p < .8 ? t('anat.p.high') : t('anat.p.vhigh');
 }
 
-/** Thấp / Vừa / Cao so với thư viện của người dùng: ngưỡng p33 và p67 của phân vị. Chưa có phân vị → không có chữ. */
-export function levelOf(p: number | null | undefined): 'low' | 'mid' | 'high' | null {
-  if (p === null || p === undefined || !Number.isFinite(p)) return null;
-  return p < 1 / 3 ? 'low' : p > 2 / 3 ? 'high' : 'mid';
-}
 /** Sáu số chính hiện sẵn; phần còn lại nằm sau "Xem tất cả". */
 export const KEY_AXES = ['x_height_em', 'contrast', 'stem', 'width', 'slant_deg', 'darkness'] as const;
 const KEY_GROUPS_HIDDEN = new Set(['proportions', 'stroke', 'counters', 'other']);
 
 /** Số font đã đo của từng trục trong thư viện (cho tooltip "so với N font"). Lỗi hoặc không có api → rỗng. */
 type AxisStat = { count: number; p33: number | null; p67: number | null };
-/** Thấp / Vừa / Cao theo p33 và p67 của thư viện người dùng (v < p33 Thấp, v ≤ p67 Vừa, còn lại Cao). Thiếu ngưỡng → null. */
-export function levelFromQuantiles(v: number, s: Pick<AxisStat, 'p33' | 'p67'> | undefined): 'low' | 'mid' | 'high' | null {
-  if (!s || s.p33 === null || s.p67 === null || !Number.isFinite(v)) return null;
+/** Thấp / Vừa / Cao theo p33 và p67 của thư viện người dùng (v < p33 Thấp, v ≤ p67 Vừa, còn lại Cao). Thiếu ngưỡng hoặc thư viện < 30 font → null (không so với bảng tham chiếu Google Fonts). */
+export const MIN_LIBRARY_N = 30;
+export function levelFromQuantiles(v: number, s: AxisStat | undefined): 'low' | 'mid' | 'high' | null {
+  if (!s || s.count < MIN_LIBRARY_N || s.p33 === null || s.p67 === null || !Number.isFinite(v)) return null;
   return v < s.p33 ? 'low' : v <= s.p67 ? 'mid' : 'high';
 }
 function useAxisCounts(api: Api | undefined): Record<string, AxisStat> {
   const [counts, setCounts] = useState<Record<string, AxisStat>>({});
+  const gridRev = useUiStore(st => st.gridRev); // thư viện đổi → nạp lại; còn lại gọi một lần
   useEffect(() => {
     let alive = true;
     api?.axisStats?.()?.then(list => { if (alive) setCounts(Object.fromEntries(list.map(s => [s.axis, { count: s.count, p33: s.p33 ?? null, p67: s.p67 ?? null }]))); }).catch(() => {});
     return () => { alive = false; };
-  }, [api]);
+  }, [api, gridRev]);
   return counts;
 }
 
@@ -60,7 +58,7 @@ function KeyMetrics({ axes, counts }: { axes: AxisReadingDto[]; counts: Record<s
       {cells.map(a => {
         const ok = a.quality !== 'failed' && a.rawValue !== null && Number.isFinite(a.rawValue);
         const st = counts[a.key];
-        const lvl = ok ? levelFromQuantiles(a.rawValue!, st) ?? levelOf(a.percentile) : null;
+        const lvl = ok ? levelFromQuantiles(a.rawValue!, st) : null;
         const n = st?.count;
         return (
           <li key={a.key} className="fa-key" data-testid="key-metric" data-axis={a.key}>

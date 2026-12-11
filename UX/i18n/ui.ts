@@ -138,7 +138,7 @@ export const UI_I18N = {
   'anat.r.low_contrast': 'tương phản quá thấp để đo',
   'anat.r.degenerate': 'đường nét không đủ để đo',
   'anat.lvl.low': 'Thấp', 'anat.lvl.mid': 'Vừa', 'anat.lvl.high': 'Cao',
-  'anat.lvl.tip': 'So với {n} font trong thư viện', 'anat.lvl.tipNoN': 'So với các font trong thư viện',
+  'anat.lvl.tip': 'So với {n} font trong thư viện của bạn', 'anat.lvl.tipNoN': 'So với các font trong thư viện của bạn',
   'anat.showAll': 'Xem tất cả {n} thông số', 'anat.showLess': 'Thu gọn', 'anat.keys.aria': 'Số đo chính',
   'anat.p.vlow': 'rất thấp',
   'anat.p.low': 'thấp',

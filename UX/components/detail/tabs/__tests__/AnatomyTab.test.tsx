@@ -209,12 +209,6 @@ describe('AnatomyTab guides vs the displayed glyphs', () => {
 });
 
 describe('B1: sáu số chính + Thấp/Vừa/Cao', () => {
-  it('levelOf uses the p33 / p67 thresholds and says nothing without a percentile', async () => {
-    const { levelOf } = await import('../AnatomyTab');
-    expect([0, 0.32, 0.34, 0.66, 0.68, 1].map(levelOf)).toEqual(['low', 'low', 'mid', 'mid', 'high', 'high']);
-    expect([null, undefined, NaN].map(levelOf)).toEqual([null, null, null]);
-  });
-
   it('shows at most six key cells first, hides the other groups until "Xem tất cả", and the level word carries "so với N font"', async () => {
     const d = await detail();
     d.axes = d.axes.map(a => (a.key === 'x_height_em' ? { ...a, quality: 'measured', rawValue: 0.51, value: 0.51, percentile: 0.9 } : a.key === 'contrast' ? { ...a, percentile: null } : a));
@@ -224,7 +218,7 @@ describe('B1: sáu số chính + Thấp/Vừa/Cao', () => {
     expect(screen.getAllByTestId('key-metric').length).toBeLessThanOrEqual(6);
     expect(screen.queryAllByTestId('axis-row')).toHaveLength(0);
     const x = screen.getAllByTestId('key-metric').find(k => k.getAttribute('data-axis') === 'x_height_em')!;
-    const word = within(x).getByTestId('key-level');
+    const word = await within(x).findByTestId('key-level'); // ngưỡng p33/p67 về từ axisStats
     expect(word.textContent).toBe('Cao');
     const c = screen.getAllByTestId('key-metric').find(k => k.getAttribute('data-axis') === 'contrast');
     if (c) expect(within(c).queryByTestId('key-level')).toBeNull(); // thiếu dữ liệu → không có chữ
@@ -239,9 +233,10 @@ describe('B1: sáu số chính + Thấp/Vừa/Cao', () => {
 describe('levelFromQuantiles', () => {
   it('v < p33 low, v ≤ p67 mid, otherwise high; no thresholds → null', async () => {
     const { levelFromQuantiles } = await import('../AnatomyTab');
-    const s = { p33: 0.4, p67: 0.5 };
+    const s = { count: 500, p33: 0.4, p67: 0.5 };
     expect([0.39, 0.4, 0.5, 0.51].map(v => levelFromQuantiles(v, s))).toEqual(['low', 'mid', 'mid', 'high']);
-    expect(levelFromQuantiles(0.4, { p33: null, p67: 0.5 })).toBeNull();
+    expect(levelFromQuantiles(0.4, { count: 500, p33: null, p67: 0.5 })).toBeNull();
     expect(levelFromQuantiles(0.4, undefined)).toBeNull();
+    expect(levelFromQuantiles(0.1, { count: 29, p33: 0.4, p67: 0.5 })).toBeNull(); // thư viện quá nhỏ: không so
   });
 });
