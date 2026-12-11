@@ -1,22 +1,15 @@
 /* Dải tiêu đề view "Giống với …": một hàng dính trên lưới; tên font gốc là thông tin chính nên được chừa chỗ, không bị bóp vào thanh công cụ. */
 .fa-sim-head { position: relative; z-index: 5; margin-top: var(--topbar-h, 48px); flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; box-sizing: border-box; border-bottom: 1px solid var(--border); background: var(--bg); }
 .fa-sim-head-sep { flex: none; width: 1px; height: 20px; background: var(--border); }
-.fa-sim-head-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-width: 0; margin: 0; font-size: var(--text-md, 15px); font-weight: 400; color: var(--fg); }
-.fa-sim-head-lead { color: var(--muted); font-size: var(--text-sm); }
-.fa-sim-head-name { font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.fa-sim-head-name.fa-own-font { font-weight: 400; }
-.fa-sim-head-style { color: var(--muted); font-size: var(--text-sm); }
-.fa-sim-head .fa-cnt { flex: none; }
 /* Dải nằm dưới thanh công cụ nổi nên lưới không cần chừa chỗ cho thanh công cụ nữa (đã chừa bằng margin của dải). */
 .fa-main .fa-lib[data-similar] [data-testid="library-grid-scroller"], .fa-main .fa-lib[data-similar] .fa-fam-grid { padding-top: 0; scroll-padding-top: 0; }
 
-/* Thẻ Gốc nhỏ ở bên phải dải: nền gần như trong suốt (≈5% accent) + viền accent; chọn được như thẻ thường. */
-.fa-sim-src { position: relative; flex: none; box-sizing: border-box; width: min(300px, 34%); margin-left: auto; padding: 5px 10px 4px; border: 1.5px solid var(--accent); border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) 5%, var(--card, transparent)); color: var(--fg); cursor: pointer; }
-.fa-sim-src[data-ticked] { box-shadow: 0 0 0 2px var(--accent); }
+/* Thẻ Gốc: một hàng thấp bằng nút Quay lại (≈32px); mẫu chữ bằng font gốc là thứ duy nhất vẽ bằng font đó, tên bằng font UI; viền xám như thẻ thường, chọn → vòng accent. */
+.fa-sim-src { position: relative; flex: 0 1 auto; min-width: 0; max-width: 460px; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card, transparent); color: var(--fg); cursor: pointer; }
+.fa-sim-src[data-ticked] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .fa-sim-src:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.fa-sim-src-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fa-sim-src-sample { flex: none; max-width: 90px; font-size: 18px; line-height: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: plaintext; }
 .fa-sim-src-name { font-size: var(--text-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.fa-sim-src-badge { margin-left: auto; flex: none; padding: 0 8px; height: 16px; line-height: 16px; border-radius: 8px; background: var(--accent); color: var(--accent-fg, #fff); font-size: var(--text-2xs); font-weight: 700; letter-spacing: .02em; }
-.fa-sim-src-sample { font-size: 20px; line-height: 1.25; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: plaintext; }
-.fa-sim-head .fa-cnt { margin-left: 0; }
-@media (max-width: 1100px) { .fa-sim-src { width: auto; max-width: 220px; } .fa-sim-src-sample { display: none; } }
+.fa-sim-src-style { flex: none; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+.fa-sim-src-badge { flex: none; padding: 0 7px; height: 16px; line-height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--muted); font-size: var(--text-2xs); font-weight: 600; letter-spacing: .02em; }
+@media (max-width: 1100px) { .fa-sim-src-sample { display: none; } }

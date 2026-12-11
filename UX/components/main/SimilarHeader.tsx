@@ -5,7 +5,6 @@ import { restoreGridScroll } from '../../store/gridScroll';
 import { Icon } from '../sidebar/icons';
 import { FaceTitle } from '../ui/FaceTitle';
 import { Tooltip } from '../ui/Tooltip';
-import { useViewSummary } from './useViewSummary';
 import { useFaceActions } from '../faces/FaceActions';
 import { rowKey, useSelectionStore } from '../../store/selection';
 import type { FaceRow } from '../../features/library-grid/types';
@@ -13,12 +12,11 @@ import './similarHeader.css';
 
 /**
  * Dải tiêu đề của view "Giống với …": nằm trên lưới (dưới thanh công cụ, dính khi cuộn) để thanh công cụ giữ nguyên bộ lọc.
- * Đầu dải là nút Quay lại; tên font gốc vẽ bằng chính font đó (khi đã nạp), kèm kiểu và số kết quả.
+ * Một hàng: nút Quay lại + thẻ Gốc nhỏ (mẫu chữ bằng font gốc, tên bằng font UI, chip Gốc xám). Tiêu đề + số kết quả nằm ở thanh công cụ.
  */
 export function SimilarHeader({ api }: { api: Api }): React.JSX.Element | null {
   const scope = useUiStore(s => s.similarScope);
   const closeSimilar = useUiStore(s => s.closeSimilar);
-  const { count } = useViewSummary(api);
   const sample = useUiStore(s => s.sample);
   const faceActions = useFaceActions();
   const selected = useSelectionStore(st => st.rows);
@@ -56,21 +54,14 @@ export function SimilarHeader({ api }: { api: Api }): React.JSX.Element | null {
         </button>
       </Tooltip>
       <span className="fa-sim-head-sep" aria-hidden />
-      <h2 className="fa-sim-head-title">
-        <span className="fa-sim-head-lead">{t('sim.allLead')}</span>{' '}
-        <FaceTitle as="b" api={api} face={scope.face} className="fa-sim-head-name" data-testid="similar-source-name">{scope.name}</FaceTitle>
-        {scope.style ? <span className="fa-sim-head-style">{scope.style}</span> : null}
-      </h2>
-      {count !== null && <span className="fa-cnt" data-testid="similar-count">{count}</span>}
     <div className="fa-sim-src" data-testid="similar-source-card" data-ticked={picked || undefined} role="button" tabIndex={0} aria-pressed={picked}
       aria-label={t('sim.srcCardAria', { name: scope.name })}
       onClick={e => { if (!scope.row) return; onClick(e); }} onContextMenu={onMenu}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { if (e.target === e.currentTarget && scope.row) { e.preventDefault(); onClick({ metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey }); } } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) onMenu(e); }}>
-      <div className="fa-sim-src-top">
-        <FaceTitle as="b" api={api} face={scope.face} className="fa-sim-src-name">{scope.name}</FaceTitle>
-        <Tooltip label={t('sim.sourceTip')}><span className="fa-sim-src-badge" data-testid="source-badge-card">{t('sim.sourceBadge')}</span></Tooltip>
-      </div>
-      <FaceTitle as="div" api={api} face={scope.face} className="fa-sim-src-sample">{sample.trim() || scope.name}</FaceTitle>
+      <FaceTitle as="span" api={api} face={scope.face} className="fa-sim-src-sample" aria-hidden>{sample.trim() || scope.name}</FaceTitle>
+      <span className="fa-sim-src-name" data-testid="similar-source-name">{scope.name}</span>
+      {scope.style ? <span className="fa-sim-src-style">{scope.style}</span> : null}
+      <Tooltip label={t('sim.sourceTip')}><span className="fa-sim-src-badge" data-testid="source-badge-card">{t('sim.sourceBadge')}</span></Tooltip>
     </div>
     </div>
   );
