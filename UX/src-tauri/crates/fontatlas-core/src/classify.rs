@@ -511,7 +511,9 @@ fn gather(i: &ClassifyInput, nm: &Nm) -> Votes {
         v.add("name", format!("từ khoá \"{k}\""), Class::Serif, 0.8);
     }
     if let Some(k) = has_kw(nm, SANS_KW) {
-        v.add("name", format!("từ khoá \"{k}\""), Class::Sans, 0.8);
+        // Từ khoá Sans/Grotesk/Gothic chỉ đẩy lên (1.5) khi không có phiếu Serif và không phải blackletter; bằng chứng hình vẫn quyết định.
+        let w = if v.score(Class::Serif) == 0.0 && v.score(Class::Blackletter) == 0.0 { 1.5 } else { 0.8 };
+        v.add("name", format!("từ khoá \"{k}\""), Class::Sans, w);
     }
 
     v
@@ -682,7 +684,7 @@ fn decide(v: &Votes) -> (Class, f32) {
             return (c, (v.score(c) / (v.score(c) + 1.0)).min(0.99));
         }
     }
-    let (strong_w, strong_n, has_connect) = v.script_strong();
+    let (_, strong_n, has_connect) = v.script_strong();
     // Script chỉ có phiếu yếu (không nối nét, không nhảy baseline, không tên/Panose) thì không được cạnh tranh với chữ văn bản.
     let script = v.score(Class::Script);
     // ≥ 2 tín hiệu mạnh độc lập, trong đó có nối nét → Script, không bị "cạnh tranh" hạ về Uncertain.
@@ -698,8 +700,11 @@ fn decide(v: &Votes) -> (Class, f32) {
         if !contested || sure_script {
             return (Class::Script, (odd / (odd + 1.5)).min(0.99));
         }
-        // Chỉ có phiếu Script yếu (không nối nét/nhảy baseline/tên) mà chữ văn bản rõ: không để chúng "cạnh tranh", xét tiếp theo chữ văn bản.
-        if strong_w > 0.0 {
+        // Chữ văn bản rõ cạnh tranh: chỉ phiếu Script MẠNH TỪ SỐ ĐO HÌNH (nối nét, baseline nhảy rõ) mới làm kết luận mâu thuẫn → Uncertain.
+        // Phiếu yếu (sidebearing/nghiêng/x-height) hoặc chỉ từ metadata (Panose/sFamilyClass/tên: Carrois Gothic khai Scripts nhưng hình là Sans)
+        // không được cạnh tranh: bỏ qua Script, quyết theo Serif/Sans.
+        let strong_shape = v.list.iter().any(|s| s.vote == Some(Class::Script) && s.source == "measure" && (s.key.starts_with("connect_") || matches!(s.key.as_str(), "bounce_mid" | "bounce_high")));
+        if strong_shape {
             return (Class::Uncertain, 0.0);
         }
     }

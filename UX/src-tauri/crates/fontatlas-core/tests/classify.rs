@@ -429,3 +429,31 @@ fn measure_signals_carry_a_reason_key_and_raw_numbers() {
     let foot = c.signals.iter().find(|s| s.key.starts_with("foot_")).expect("foot_*");
     assert!(!foot.args.is_empty());
 }
+
+/// Ca owner chụp (Cosmos BQ): serif_foot 1.00, baseline/x-height nhảy 0.026, không tín hiệu Script nào khác → Sans (không Uncertain).
+/// Số đo giả lập cỡ một Sans phổ thông, không cần file font.
+#[test]
+fn cosmos_bq_like_measures_classify_as_sans_not_uncertain() {
+    let i = ClassifyInput {
+        name: "cosmos bq regular".into(),
+        m: Metrics {
+            serif_foot: Some(1.0),
+            bounce: Some(0.026),
+            contrast: Some(1.25),
+            spacing: Some(0.15),
+            width_cv: Some(0.28),
+            aperture_e: Some(0.25),
+            counter: Some(0.45),
+            terminal: Some(1.1),
+            connect: Some(0.15),
+            slant_abs: Some(0.0),
+            x_height_em: Some(0.5),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let c = classify(&i);
+    assert_eq!(c.class, Class::Sans, "{c:?}");
+    assert!(c.confidence >= CONF_MIN - 0.04, "{c:?}");
+    assert!(c.candidate.is_none());
+}
