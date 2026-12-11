@@ -7,6 +7,7 @@ import { TermTip, classTermKey, subclassTermKey } from '../ui/terms';
 import { classGloss, classLabel, subclassLabel, traitLabel } from '../main/classLabels';
 import { Tooltip } from '../ui/Tooltip';
 import { NoteMark } from '../ui/noteMark';
+import { signalReason, topSignals } from './classSignals';
 
 const PICKABLE = ['serif', 'slab', 'sans', 'mono', 'script', 'handwriting', 'display', 'blackletter', 'symbol'];
 const tr = (key: string, fallback: string): string => { try { return (t as (k: string) => string)(key) || fallback; } catch { return fallback; } };
@@ -62,7 +63,7 @@ export function ClassChip({ api, face, info, onChanged }: Props): React.JSX.Elem
 
   const tip = [
     t('class.tip.conf', { pct: Math.round(info.confidence * 100) }),
-    ...info.signals.map(s => `${signalSource(s.source)}: ${s.detail} → ${classLabel(s.vote)}`),
+    ...topSignals(info.signals).map(s => `${s.key ? '' : `${signalSource(s.source)}: `}${signalReason(s)} → ${classLabel(s.vote)}`),
     traits.length ? traits.map(traitLabel).join(', ') : '',
     info.usage.length ? t('class.tip.usage', { usage: info.usage.map(usageLabel).join(', ') }) : '',
   ].filter(Boolean).join(' · ');
