@@ -95,6 +95,7 @@ if [ "${QA_LANG:-vi}" = "en" ]; then
 fi
 # Lỗi cú pháp trong kịch bản làm QA "treo" 15 phút mà không ghi bước nào: kiểm trước khi mở app.
 if command -v node >/dev/null; then node --check "$QA/qa.js" || { echo "qa.js lỗi cú pháp"; exit 1; }; fi
+mkdir -p "$QA/zipout"
 FONTATLAS_DATA_DIR="$QA/data" FONTATLAS_QA_SCRIPT="$QA/qa.js" "$APP" > "$QA/app.log" 2>&1 &
 PID=$!
 # Cầu nối cho bước QA "AI bật/tắt font": client thử gửi lệnh tới mcp.sock của app QA (dữ liệu tạm), xem ai_watch.py. Dừng khi app thoát.

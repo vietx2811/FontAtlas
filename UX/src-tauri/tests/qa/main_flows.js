@@ -2654,6 +2654,38 @@
       const pcs = await inv('list_cases', {}).catch(() => []);
       await log('093-family-menu-pairing-entry', l1.some(x => x.startsWith('Thêm vào Pairing')), { pairings: Array.isArray(pcs) ? pcs.length : 'n/a' });
     } catch (e) { await log('khối-lỗi: 093 menu họ', false, String(e && e.stack || e).slice(0, 400)); }
+    // ===== 0.9.3: zip theo tên Font Set + "Thêm vào Pairing" ghi đúng font đại diện (Regular) =====
+    try {
+      const ids = (await inv('query_faces', { q: { ...dq, limit: 3 } })).items.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex }));
+      const dest = '__QA_DIR__/zipout';
+      const ex = name => inv('export_faces_to_folder', { faces: ids, dest, opts: { zip: true, zipName: name } });
+      const r1 = await ex('QA Font/Set'), r2 = await ex('QA Font/Set'), r3 = await ex(''), r4 = await ex('..\\..:évil\u0001');
+      const base = r => String(r.target).split('/').pop();
+      const bs = [r1, r2, r3, r4].map(base);
+      await log('093-zip-export', ids.length === 3 && r1.copied === 3 && new Set(bs).size === 4 && bs.every(b => b.endsWith('.zip') && !/[\\:\u0001]/.test(b)) && /\(2\)\.zip$/.test(bs[1]) && /^FontAtlas Fonts/.test(bs[2]) && [r1, r2, r3, r4].every(r => r.target.startsWith(dest + '/')), { bs, copied: [r1, r2, r3, r4].map(r => r.copied), skipped: r1.skipped.length });
+    } catch (e) { await log('093-zip-export', false, String(e && e.stack || e).slice(0, 300)); }
+    try {
+      const pg = await inv('create_case', { name: 'QA Pairing Regular', brief: null, settings: null });
+      window.dispatchEvent(new Event('focus')); await settle(800);
+      document.querySelectorAll('.fa-family-chip').forEach(b => b.click());
+      [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await sleep(600);
+      document.activeElement?.blur?.(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
+      const slots = () => [...document.querySelectorAll('[data-testid=family-slot]')];
+      await wait(() => slots().length > 0, 15000); await settle(600);
+      const slot = slots().find(s => /Roboto FAQA/.test(s.textContent) && /Regular/.test(s.textContent)) ?? slots().find(s => /Regular/.test(s.textContent));
+      const r = slot.getBoundingClientRect();
+      slot.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 }));
+      await wait(() => document.querySelector('[role=menu]'), 4000);
+      const pitem = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('Thêm vào Pairing'));
+      pitem?.click(); pitem?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      const sub = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('QA Pairing Regular')), 4000);
+      await snap('093-pairing-submenu');
+      sub?.click(); await settle(1200);
+      const cs = await inv('get_case', { id: pg.id });
+      const js = JSON.stringify(cs);
+      const fam = slot.textContent.replace(/\s+/g, ' ').trim();
+      await log('093-add-to-pairing-regular', !!sub && /Regular/.test(js) && !/Italic|Bold/.test(js.replace(/"italic":(false|null)/g, '')), { fam: fam.slice(0, 50), hasSub: !!sub, case: js.slice(0, 500) });
+    } catch (e) { await log('093-add-to-pairing-regular', false, String(e && e.stack || e).slice(0, 300)); }
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
 })();
