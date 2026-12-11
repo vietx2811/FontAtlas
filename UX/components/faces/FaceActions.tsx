@@ -22,7 +22,7 @@ export type OpenOpts = { keyboard?: boolean; returnFocus?: HTMLElement | null; /
 export interface FaceActionsApi {
   /** Menu ngữ cảnh đầy đủ cho 1 hoặc nhiều font. */
   openMenu(rows: readonly FaceRow[], at: MenuAnchor, opts?: OpenOpts): void;
-  /** Chỉ danh sách dự án (nút "Thêm vào dự án" của thanh chọn). */
+  /** Chỉ danh sách dự án (nút "Thêm vào…" của thanh chọn: Font Set + Pairing). */
   openProjectMenu(rows: readonly FaceRow[], at: MenuAnchor, opts?: OpenOpts): void;
   setFavorite(rows: readonly FaceRow[], on: boolean): Promise<void>;
   setActive(rows: readonly FaceRow[], on: boolean): Promise<void>;

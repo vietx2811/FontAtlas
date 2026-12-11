@@ -431,7 +431,7 @@ describe('Library multi-select', () => {
       await api.createCollection('Một', null);
       const c = cells();
       click(c[0]); click(c[1], { metaKey: true });
-      fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /Thêm vào Font Set/ }));
+      fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /Thêm vào…/ }));
       await settle();
       expect(items()).toEqual(expect.arrayContaining(['Một0', 'Font Set mới…']));
     });

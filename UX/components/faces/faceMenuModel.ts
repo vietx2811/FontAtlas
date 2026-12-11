@@ -54,7 +54,7 @@ export const faceName = (r: Pick<FaceRow, 'family' | 'subfamily'>): string => `$
 
 export function projectEntries(rows: readonly FaceRow[], ctx: Pick<FaceMenuCtx, 'collections' | 'actions' | 'view'> & Partial<Pick<FaceMenuCtx, 'cases'>>): MenuEntry[] {
   const { collections, actions } = ctx;
-  // Đang xem chính dự án đó thì thêm vào là vô nghĩa.
+  // Đang xem chính Font Set đó thì thêm vào là vô nghĩa.
   const here = ctx.view.startsWith('col:') ? Number(ctx.view.slice(4)) : null;
   const list: MenuEntry[] = collections === null
     ? [{ id: 'loading', label: t('faces.loading'), disabled: true }]

@@ -132,7 +132,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   }), [actions]);
   const [selectedFaceId, setSelectedFaceId] = useState<number | null>(null);
 
-  // Lối bàn phím cho "Thêm vào…" (G1): ⌥⌘P mở danh sách dự án cho các font đang chọn (cùng menu với nút ở thanh chọn).
+  // Lối bàn phím cho "Thêm vào…" (G1): ⌥⌘P mở danh sách Font Set/Pairing cho các font đang chọn (cùng menu với nút ở thanh chọn).
   useEffect(() => {
     if (!actions) return;
     const onKey = (e: KeyboardEvent) => {

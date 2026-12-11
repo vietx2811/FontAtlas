@@ -35,7 +35,7 @@ export const ACTIVATION_I18N = {
   'act.held.cancel': 'Huỷ', 'act.held.go': 'Tắt luôn',
   'sel.group': 'Hành động cho các font đã chọn', 'sel.count': '{n} đã chọn',
   'sel.fav': 'Yêu thích', 'sel.unfav': 'Bỏ yêu thích', 'sel.fav.tip': 'Thêm các font đã chọn vào Yêu thích', 'sel.unfav.tip': 'Bỏ yêu thích các font đã chọn',
-  'sel.project': 'Thêm vào Font Set', 'sel.project.tip': 'Thêm vào một Font Set có sẵn hoặc tạo Font Set mới',
+  'sel.project': 'Thêm vào…', 'sel.project.tip': 'Thêm vào một Font Set hoặc Pairing có sẵn, hoặc tạo Font Set mới',
   'sel.activate': 'Kích hoạt', 'sel.deactivate': 'Tắt kích hoạt', 'sel.activate.tip': 'Kích hoạt các font đã chọn trong hệ thống',
   'sel.deactivate.tip': 'Tắt kích hoạt các font đã chọn', 'sel.missing.tip': 'File không còn trên máy', 'sel.clear': 'Bỏ chọn',
 } as const;
