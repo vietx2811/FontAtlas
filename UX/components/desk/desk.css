@@ -642,3 +642,15 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-desk-body[data-compact] .fa-desk-roleadd button.fa-desk-addrole { font-size: 0; width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: 99px; }
 .fa-desk-body[data-compact] .fa-desk-roleadd button.fa-desk-addrole::before { content: "+"; font-size: 16px; line-height: 1; color: var(--muted); }
 .fa-desk-body[data-compact] .fa-dock-wrap { padding-bottom: 4px; }
+
+/* ===== Thẻ gọn theo mock (~76px): chữ mẫu 26px + một dòng tên 11px; số liệu khi rê THAY chỗ dòng tên ===== */
+.fa-tray ul.fa-desk-cands { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; }
+.fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { min-height: 0; padding: 8px 12px 28px; gap: 0; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-prev { font-size: 26px; line-height: 1.25; height: auto; flex-basis: auto; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-name { bottom: 8px; font-size: 11px; line-height: 1.2; }
+.fa-tray ul.fa-desk-cands > li:hover .fa-desk-cand-name, .fa-tray ul.fa-desk-cands > li:focus-within .fa-desk-cand-name { visibility: hidden; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-foot { bottom: 8px; left: 34px; right: 30px; font-size: 11px; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tick { bottom: 5px; left: 9px; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-pin { bottom: 3px; right: 6px; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-warn { top: 4px; right: 6px; }
+.fa-tray ul.fa-desk-cands > li > .fa-note.inline, .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tags { top: 4px; left: 6px; }
