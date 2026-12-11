@@ -143,3 +143,22 @@ describe('ClassChip', () => {
     expect(tip).not.toContain('future_source');
   });
 });
+
+describe('ClassChip: likely (Serif/Script, chưa đủ chắc)', () => {
+  it('hiện tên lớp likely + dấu ? xám với tooltip "Có lẽ là …", không ghi phần trăm', () => {
+    const api = createMockApi();
+    render(<ClassChip api={api} face={{ hashHex: 'x', faceIndex: 0 }} info={info({ class: 'uncertain', label: 'Uncertain', subclass: null, confidence: 0.5, candidate: 'sans', likely: 'serif' })} onChanged={() => {}} />);
+    expect(screen.getByTestId('class-chip').textContent).toContain('Serif');
+    expect(screen.getByTestId('class-chip').textContent).not.toContain('%');
+    const mark = screen.getByTestId('class-likely');
+    expect(mark.textContent).toBe('?');
+    expect(mark.getAttribute('aria-label')).toBe('Có lẽ là Serif');
+    expect(screen.getByTestId('class-chip').getAttribute('data-uncertain')).toBe('true');
+  });
+  it('không có likely thì giữ hành vi cũ (Uncertain + có lẽ là ứng viên)', () => {
+    const api = createMockApi();
+    render(<ClassChip api={api} face={{ hashHex: 'x', faceIndex: 0 }} info={info({ class: 'uncertain', label: 'Uncertain', subclass: null, candidate: 'sans', likely: null })} onChanged={() => {}} />);
+    expect(screen.queryByTestId('class-likely')).toBeNull();
+    expect(screen.getByTestId('class-chip').textContent).toContain('Uncertain');
+  });
+});

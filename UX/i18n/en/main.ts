@@ -79,6 +79,7 @@ export const EN_MAIN: Record<MainKey, string> = {
   'class.edited': 'Edited',
   'class.auto': 'Back to automatic',
   'class.maybe': 'probably {label}',
+  'class.likely': 'Probably {label}',
   'class.machine': 'Machine says: {label}',
   'class.menu': 'Change class',
   'class.error': 'Couldn’t change the class: {msg}',

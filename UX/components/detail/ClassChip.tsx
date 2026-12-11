@@ -34,6 +34,8 @@ export function ClassChip({ api, face, info, onChanged }: Props): React.JSX.Elem
   // `traits` (Stencil, Rounded…) do backend thêm sau (feat/classify-display-tag): tuỳ chọn, chưa có thì bỏ qua.
   const traits = info.traits ?? [];
   const uncertain = info.class === 'uncertain';
+  // Backend chỉ đưa `likely` (Serif/Script, độ chắc ≥ 0.80) cho lớp Uncertain; hiện tên lớp đó + dấu "?" xám, tooltip không ghi phần trăm (chưa hiệu chỉnh).
+  const likely = uncertain && info.likely ? info.likely : null;
   const overridden = info.source === 'override';
   const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
   const close = (refocus: boolean) => { setOpen(false); if (refocus) chip.current?.focus(); };
@@ -73,17 +75,18 @@ export function ClassChip({ api, face, info, onChanged }: Props): React.JSX.Elem
     traits.length ? traits.map(traitLabel).join(', ') : '',
     info.usage.length ? t('class.tip.usage', { usage: info.usage.map(usageLabel).join(', ') }) : '',
   ].filter(Boolean).join(' · ');
-  const spoken = [classLabel(info.class), uncertain && info.candidate ? t('class.maybe', { label: classLabel(info.candidate) }) : info.subclass ? subclassLabel(info.subclass) : ''].filter(Boolean).join(', ');
+  const spoken = [likely ? t('class.likely', { label: classLabel(likely) }) : classLabel(info.class), !likely && uncertain && info.candidate ? t('class.maybe', { label: classLabel(info.candidate) }) : info.subclass ? subclassLabel(info.subclass) : ''].filter(Boolean).join(', ');
   return (
     <div className="fa-class" ref={root} data-testid="class-wrap">
       <Tooltip label={tip}>
         <button ref={chip} type="button" className="fa-class-chip" data-testid="class-chip" data-uncertain={uncertain} aria-haspopup="menu" aria-expanded={open} aria-label={`${spoken} — ${t('class.menu')}`} onClick={() => setOpen(v => !v)}>
-          <TermTip term={classTermKey(info.class)}><span className="c" data-term={classTermKey(info.class)}>{classLabel(info.class)}</span></TermTip>
-          {uncertain && info.candidate && <span className="m">{t('class.maybe', { label: classLabel(info.candidate) })}</span>}
+          <TermTip term={classTermKey(likely ?? info.class)}><span className="c" data-term={classTermKey(likely ?? info.class)}>{classLabel(likely ?? info.class)}</span></TermTip>
+          {!likely && uncertain && info.candidate && <span className="m">{t('class.maybe', { label: classLabel(info.candidate) })}</span>}
           {traits.map(x => <span key={x} className="m">· {traitLabel(x)}</span>)}
           {!uncertain && info.subclass && <TermTip term={subclassTermKey(info.subclass)}><span className="m" data-term={subclassTermKey(info.subclass)}>· {subclassLabel(info.subclass)}</span></TermTip>}
         </button>
       </Tooltip>
+      {likely && <NoteMark inline kind="info" glyph="?" testId="class-likely" text={t('class.likely', { label: classLabel(likely) })} />}
       {!uncertain && info.secondary && <NoteMark inline kind="info" testId="class-secondary" text={t('class.secondary', { label: [classLabel(info.secondary.class), info.secondary.subclass ? subclassLabel(info.secondary.subclass) : ''].filter(Boolean).join(' · ') })} />}
       {overridden && <Tooltip label={t('class.machine', { label: info.autoClass ? classLabel(info.autoClass) : '—' })}><span className="fa-class-edited" tabIndex={0}>{t('class.edited')}</span></Tooltip>}
       {open && <div ref={menu} role="menu" aria-label={t('class.menu')} className="fa-class-menu" onKeyDown={onMenuKey}>
