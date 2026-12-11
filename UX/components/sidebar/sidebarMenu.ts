@@ -17,7 +17,7 @@ export type SidebarMenuCtx = {
   /** Nguồn: bật / tắt mọi font của nguồn; số font của nguồn (faceCount); nguồn có font chưa vào Library → Đồng bộ. */
   srcSize?: number; srcActive?: number; activateSource?(): void; deactivateSource?(): void; syncToLibrary?(): void; syncCount?: number;
   /** Font Set / Pairing: nhân bản, xuất. Pairing: bật các font, xoá. */
-  duplicate?(): void; exportFonts?(): void; activateCase?(): void; deleteCase?(): void; caseSize?: number;
+  duplicate?(): void; exportFonts?(): void; exportZip?(): void; activateCase?(): void; deleteCase?(): void; caseSize?: number;
   /** Thẻ: đổi màu, bật mọi font có thẻ (tagSize = số font có thẻ). */
   changeColour?(): void; activateTagged?(): void; tagSize?: number;
   /** Yêu thích */
@@ -66,7 +66,7 @@ export function buildSidebarMenu(kind: SidebarMenuKind, c: SidebarMenuCtx): Menu
       activateAllItem(c.colSize, c.activateAll, t('smenu.activateAll.empty')),
       deactivateAllItem(c.colActive, c.deactivateAll),
       sep,
-      ...(c.exportFonts ? [{ id: 'export', label: t('smenu.export'), disabled: c.colSize === 0, reason: t('smenu.export.none'), onSelect: c.exportFonts }, sep] : []),
+      ...(c.exportFonts ? [{ id: 'export', label: t('smenu.export'), disabled: c.colSize === 0, reason: t('smenu.export.none'), onSelect: c.exportFonts }, ...(c.exportZip ? [{ id: 'exportZip', label: t('smenu.exportZip'), disabled: c.colSize === 0, reason: t('smenu.export.none'), onSelect: c.exportZip }] : []), sep] : []),
       { id: 'delete', label: t('smenu.deleteCollection'), danger: true, onSelect: c.remove },
     ];
     case 'tag': return [

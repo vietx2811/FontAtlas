@@ -11,6 +11,7 @@ export async function exportFaces(api: Api, faces: FaceKeyDto[], dest: string, o
     const skipped = r.skipped.length;
     const text = r.cancelled
       ? tn('export.cancelled', { n: r.copied })
+      : opts.zip ? tn(skipped ? 'export.zipSkipped' : 'export.zipDone', { n: r.copied, skipped })
       : skipped ? tn('export.doneSkipped', { n: r.copied, skipped }) : tn('export.done', { n: r.copied });
     push({ kind: 'info', key: 'export-done', ttlMs: 12000, text, action: { label: t('export.reveal'), run: () => { void api.revealLocation(r.target).catch(() => undefined); } } });
   } catch (e) {
