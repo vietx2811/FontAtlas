@@ -88,8 +88,9 @@ describe('AnatomyTab', () => {
     expect(screen.getByTestId('unit-stroke').textContent).toBe('°'); // đơn vị chung nằm ở tiêu đề nhóm
     expect(full(rowOf('x_height_em'))).toContain('0,52'); // bảng mở rộng: 2 chữ số thập phân
     expect(full(rowOf('x_height_em'))).not.toContain('0,523');
-    expect(screen.getByTestId('unit-proportions').textContent).toBe('em');
+    expect(screen.getByTestId('unit-proportions-em').textContent).toBe('em');
     expect(rowOf('x_height_em').textContent).not.toContain('em');
+    expect(screen.getByTestId('group-proportions').querySelector('h3')!.textContent).toContain('Tỉ lệ chữ'); // tiêu đề tiếng Việt, không Title-Case EN
     expect(full(rowOf('x_height_em'))).toContain('Ước lượng');
     expect(await hover(rowOf('x_height_em'))).toContain('P94');
     expect(full(rowOf('spacing'))).toContain('Không đo được');
@@ -111,7 +112,7 @@ describe('AnatomyTab', () => {
     renderA(<AnatomyTab detail={d} family="X" />);
     expect(full(rowOf('serif_foot'))).toContain('1,8');
     expect(full(rowOf('serif_foot')) + await hover(rowOf('serif_foot'))).toContain('có chân');
-    expect(full(rowOf('stem'))).toContain('× cap-height');
+    expect(screen.getByTestId('unit-stroke-cap_height_ratio').textContent).toContain('× cap-height'); // đơn vị ở tiêu đề khối
     expect(rowOf('slant_deg').querySelector('.fa-axis-value')!.textContent).toContain('0');
     expect(full(rowOf('unknown'))).toContain('Chưa đo');
   });
@@ -220,6 +221,8 @@ describe('B1: sáu số chính + Thấp/Vừa/Cao', () => {
     const x = screen.getAllByTestId('key-metric').find(k => k.getAttribute('data-axis') === 'x_height_em')!;
     const word = await within(x).findByTestId('key-level'); // ngưỡng p33/p67 về từ axisStats
     expect(word.textContent).toBe('Cao');
+    expect(x.textContent).toContain('0,51');
+    expect(x.textContent).not.toContain('0,510'); // sáu số chính: 2 chữ số thập phân
     const c = screen.getAllByTestId('key-metric').find(k => k.getAttribute('data-axis') === 'contrast');
     if (c) expect(within(c).queryByTestId('key-level')).toBeNull(); // thiếu dữ liệu → không có chữ
     await waitFor(async () => expect(await hover(word)).toMatch(/1\.900 font|1,900 font/));

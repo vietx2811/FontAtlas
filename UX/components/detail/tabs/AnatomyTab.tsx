@@ -5,7 +5,7 @@ import { TraitCell, TraitSkeleton, useFaceAnatomy } from './AnatomyTraits';
 import { ANATOMY_GROUPS, LEGACY_OF, OTHER_GROUP } from './anatomyGroups';
 import './anatomyTraits.css';
 import { useUiStore } from '../../../store/ui';
-import { t, formatNumber, formatDecimal } from '../../../i18n';
+import { t, formatNumber, formatDecimal, type I18nKey } from '../../../i18n';
 import { useGuides } from '../../ui/inkLines';
 import { AxisIcon } from './axisIcons';
 import { TermTip, termKey, termName } from '../../ui/terms';
@@ -63,7 +63,7 @@ function KeyMetrics({ axes, counts }: { axes: AxisReadingDto[]; counts: Record<s
         return (
           <li key={a.key} className="fa-key" data-testid="key-metric" data-axis={a.key}>
             <span className="fa-key-name"><AxisIcon name={a.key} /><TermTip term={a.key}><span data-term={termKey(a.key)}>{AXIS_META[a.key]?.label ?? a.key}</span></TermTip></span>
-            <span className="fa-key-value">{ok ? <>{numberText(a.rawValue!, a.unit)} <small>{unitText(a.unit)}</small></> : t('anat.unmeasured')}</span>
+            <span className="fa-key-value">{ok ? <>{formatDecimal(a.rawValue!, a.unit === 'deg' ? 1 : 2)} <small>{unitText(a.unit)}</small></> : t('anat.unmeasured')}</span>
             {lvl && <Tooltip label={n ? t('anat.lvl.tip', { n: formatNumber(n) }) : t('anat.lvl.tipNoN')}><span className="fa-key-lvl" data-testid="key-level" data-level={lvl}>{t(`anat.lvl.${lvl}`)}</span></Tooltip>}
           </li>
         );
@@ -167,14 +167,24 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
         if (!axes.length && !traits.length && !legacyCells.length) return null;
         // Bảng mở rộng: một đơn vị chung của nhóm nằm ở tiêu đề; nhiều đơn vị thì mỗi hàng giữ đơn vị riêng.
         const table = KEY_GROUPS_HIDDEN.has(g.id);
-        const units = [...new Set(axes.filter(a => a.quality !== 'failed' && typeof a.rawValue === 'number' && a.unit).map(a => a.unit!))];
-        const groupUnit = table && units.length === 1 ? unitText(units[0]) : '';
+        // Mỗi đơn vị một khối (đơn vị ở tiêu đề khối); nhóm chỉ có một đơn vị thì đơn vị nằm ngay tiêu đề nhóm.
+        const blocks = new Map<string, AxisReadingDto[]>();
+        if (table) for (const a of axes) { const u = a.unit ?? ''; blocks.set(u, [...(blocks.get(u) ?? []), a]); }
+        const groupUnit = table && blocks.size === 1 ? unitText([...blocks.keys()][0] || null) : '';
+        const title = table ? t(`anat.grp.${g.id}` as I18nKey) : termName(g.term);
+        const rowsOf = (list: AxisReadingDto[], hideUnit: boolean) => list.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} table showUnit={!hideUnit} />);
         return (
-          <section className="fa-group" key={g.id} data-testid={`group-${g.id}`} data-group={g.id} aria-label={termName(g.term)}>
-            <h3 className="fa-group-h"><TermTip term={g.term}><span tabIndex={0}>{termName(g.term)}</span></TermTip>
+          <section className="fa-group" key={g.id} data-testid={`group-${g.id}`} data-group={g.id} aria-label={title}>
+            <h3 className="fa-group-h"><TermTip term={g.term}><span tabIndex={0}>{title}</span></TermTip>
               {groupUnit && <small className="fa-group-unit" data-testid={`unit-${g.id}`}>{groupUnit}</small>}
               {(groupEstimated || groupBeta) && <NoteMark inline kind="info" testId={`group-note-${g.id}`} text={groupBeta ? t('anat.beta.note') : t('anat.estimated')} />}</h3>
-            <ul className={table ? 'fa-group-table' : 'fa-group-grid'}>{legacyCells}{axes.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} table={table} showUnit={!groupUnit} />)}{traits}</ul>
+            {table && blocks.size > 1
+              ? [...blocks].map(([u, list]) => (
+                <div className="fa-unit-block" key={u || '-'}>
+                  {u && <small className="fa-unit-h" data-testid={`unit-${g.id}-${u}`}>{unitText(u)}</small>}
+                  <ul className="fa-group-table">{rowsOf(list, !!u)}</ul>
+                </div>))
+              : <ul className={table ? 'fa-group-table' : 'fa-group-grid'}>{legacyCells}{table ? rowsOf(axes, !!groupUnit) : axes.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} />)}{traits}</ul>}
           </section>
         );
       })}

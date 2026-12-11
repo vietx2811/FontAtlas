@@ -138,6 +138,7 @@ export const EN_UI: Record<keyof typeof UI_I18N, string> = {
   'anat.r.no_outlines': 'no outlines',
   'anat.r.low_contrast': 'contrast too low to measure',
   'anat.r.degenerate': 'outlines too sparse to measure',
+  'anat.grp.proportions': 'Proportions', 'anat.grp.stroke': 'Stroke & contrast', 'anat.grp.counters': 'Counters & terminals', 'anat.grp.other': 'Other',
   'anat.lvl.low': 'Low', 'anat.lvl.mid': 'Mid', 'anat.lvl.high': 'High',
   'anat.lvl.tip': 'Compared with {n} fonts in your library', 'anat.lvl.tipNoN': 'Compared with the fonts in your library',
   'anat.showAll': 'Show all {n} measurements', 'anat.showLess': 'Show less', 'anat.keys.aria': 'Key measurements',

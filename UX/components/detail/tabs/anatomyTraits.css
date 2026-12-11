@@ -51,3 +51,5 @@
 .fa-group-table > .fa-axis .fa-axis-value small { font-size: 10px; color: var(--muted); }
 .fa-group-table > .fa-axis[data-quality="failed"] .fa-axis-value { color: var(--muted); font-weight: 400; }
 .fa-group-table > .fa-axis .fa-axis-name > [data-term]::after { content: "ⓘ"; margin-left: 4px; font-size: 10px; opacity: .6; }
+.fa-unit-block { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.fa-unit-h { font-size: 10.5px; color: var(--muted); }

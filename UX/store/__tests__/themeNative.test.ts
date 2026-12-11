@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const setTheme = vi.fn(async () => {});
-const setEffects = vi.fn(async () => {});
+const invoke = vi.fn(async () => false);
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/window', () => ({
-  getCurrentWindow: () => ({ setTheme, setEffects, setTitle: async () => {} }),
-  Effect: { Sidebar: 'sidebar' }, EffectState: { FollowsWindowActiveState: 'followsWindowActiveState' },
+  getCurrentWindow: () => ({ setTheme, setTitle: async () => {} }),
 }));
 
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0)); };
 
 describe('syncNativeTheme: vibrancy theo theme', () => {
-  afterEach(() => { delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__; setTheme.mockClear(); setEffects.mockClear(); });
+  afterEach(() => { delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__; setTheme.mockClear(); invoke.mockClear(); });
 
   it('after setTheme the sidebar vibrancy is rebuilt so the sidebar follows the new appearance', async () => {
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
@@ -18,8 +18,8 @@ describe('syncNativeTheme: vibrancy theo theme', () => {
     setNativeGlassShown(false);
     syncNativeTheme('light'); await flush();
     expect(setTheme).toHaveBeenCalledWith('light');
-    expect(setEffects).toHaveBeenCalledWith({ effects: ['sidebar'], state: 'followsWindowActiveState' });
-    expect(setTheme.mock.invocationCallOrder[0]).toBeLessThan(setEffects.mock.invocationCallOrder[0]!);
+    expect(invoke).toHaveBeenCalledWith('set_window_glass', { on: false }); // Rust dựng lại đúng một view vibrancy
+    expect(setTheme.mock.invocationCallOrder[0]).toBeLessThan(invoke.mock.invocationCallOrder[0]!);
   });
 
   it('while the onboarding glass is shown the vibrancy is left alone', async () => {
@@ -28,7 +28,7 @@ describe('syncNativeTheme: vibrancy theo theme', () => {
     setNativeGlassShown(true);
     syncNativeTheme('dark'); await flush();
     expect(setTheme).toHaveBeenCalledWith('dark');
-    expect(setEffects).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
     setNativeGlassShown(false);
   });
 

@@ -9,12 +9,24 @@ use std::ffi::c_void;
 #[cfg(target_os = "macos")]
 const VIBRANCY_TAG: isize = 91376254;
 
+/// Gỡ MỌI NSVisualEffectView có tag vibrancy khỏi contentView. `set_effects` của Tauri chỉ THÊM view (không gỡ view cũ),
+/// nên dựng lại vibrancy mà không gỡ trước sẽ để lại hai view chồng nhau.
+#[cfg(target_os = "macos")]
+fn remove_vibrancy(content: &objc2_app_kit::NSView) {
+    use objc2::ClassType;
+    use objc2::runtime::NSObjectProtocol;
+    use objc2_app_kit::NSVisualEffectView;
+    for v in content.subviews().iter().filter(|v| v.isKindOfClass(NSVisualEffectView::class()) && v.tag() == VIBRANCY_TAG) {
+        v.removeFromSuperview();
+    }
+}
+
 /// `true` = kính đang hiện sau lệnh này.
 #[cfg(target_os = "macos")]
 pub fn set_glass(ns_window: *mut c_void, on: bool) -> bool {
     use objc2::{ClassType, MainThreadMarker};
     use objc2::runtime::NSObjectProtocol;
-    use objc2_app_kit::{NSAutoresizingMaskOptions, NSGlassEffectView, NSGlassEffectViewStyle, NSView, NSVisualEffectView, NSWindow, NSWindowOrderingMode};
+    use objc2_app_kit::{NSAutoresizingMaskOptions, NSGlassEffectView, NSGlassEffectViewStyle, NSView, NSWindow, NSWindowOrderingMode};
     let Some(mtm) = MainThreadMarker::new() else { return false };
     if ns_window.is_null() || objc2::runtime::AnyClass::get(c"NSGlassEffectView").is_none() {
         return false;
@@ -30,9 +42,7 @@ pub fn set_glass(ns_window: *mut c_void, on: bool) -> bool {
         return false;
     }
     // Gỡ vibrancy `sidebar` do Tauri gắn (window-vibrancy đánh tag cố định): `set_effects(None)` của Tauri không gỡ nó trên macOS.
-    for v in content.subviews().iter().filter(|v| v.isKindOfClass(NSVisualEffectView::class()) && v.tag() == VIBRANCY_TAG) {
-        v.removeFromSuperview();
-    }
+    remove_vibrancy(&content);
     if !existing.is_empty() {
         return true;
     }
@@ -66,6 +76,12 @@ pub fn apply(on: bool) -> bool {
     let Some(win) = APP.get().and_then(|a| a.get_webview_window("main")) else { return false };
     let Ok(ns) = win.ns_window() else { return false };
     let shown = set_glass(ns, on);
+    if !shown {
+        // Dựng lại vibrancy từ đầu: view mới đọc đúng appearance hiện tại của cửa sổ (đổi theme lúc chạy không làm view cũ vẽ lại).
+        // SAFETY: `ns` do Tauri cấp, còn sống trong lệnh; lệnh `set_window_glass` là `sync` nên chạy ở luồng chính.
+        let w: &objc2_app_kit::NSWindow = unsafe { &*(ns as *const objc2_app_kit::NSWindow) };
+        if let Some(content) = w.contentView() { remove_vibrancy(&content); }
+    }
     let sidebar = WindowEffectsConfig { effects: vec![WindowEffect::Sidebar], state: Some(WindowEffectState::FollowsWindowActiveState), radius: None, color: None };
     let _ = win.set_effects(if shown { None } else { Some(sidebar) });
     shown

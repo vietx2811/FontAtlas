@@ -24,12 +24,11 @@ export function savedTheme(): ThemeMode {
 export function syncNativeTheme(mode: ThemeMode): void {
   if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
   void import('@tauri-apps/api/window')
-    .then(async ({ getCurrentWindow, Effect, EffectState }) => {
-      const win = getCurrentWindow();
-      await win.setTheme(mode === 'system' ? null : mode);
-      // Vibrancy `sidebar` không tự vẽ lại khi appearance đổi lúc chạy (đổi sang sáng: nội dung sáng, thanh bên vẫn tối): dựng lại lớp đó
-      // sau khi theme đã đổi. Đang có kính Liquid Glass (hướng dẫn đầu) thì để yên: kính tự theo appearance và vibrancy cố ý vắng.
-      if (!nativeGlass) await win.setEffects({ effects: [Effect.Sidebar], state: EffectState.FollowsWindowActiveState });
+    .then(async ({ getCurrentWindow }) => {
+      await getCurrentWindow().setTheme(mode === 'system' ? null : mode);
+      // Vibrancy `sidebar` không tự vẽ lại khi appearance đổi lúc chạy (đổi sang sáng: nội dung sáng, thanh bên vẫn tối). `set_window_glass(false)`
+      // phía Rust gỡ view vibrancy cũ rồi dựng đúng MỘT view mới (không chồng view). Đang có kính Liquid Glass (hướng dẫn đầu) thì để yên.
+      if (!nativeGlass) { const { invoke } = await import('@tauri-apps/api/core'); await invoke('set_window_glass', { on: false }); }
     })
     .catch(() => { /* không đổi được thì CSS vẫn đúng, chỉ lớp kính lệch */ });
 }
