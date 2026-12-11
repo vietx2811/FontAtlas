@@ -391,7 +391,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 /* Tên Pairing trên thanh trên: co được, không đẩy các nút của Combo ra ngoài. */
 .fa-desk-title { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 .fa-desk-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 6px; border-radius: var(--radius-md); font: 600 var(--text-sm)/1 var(--font-ui); color: var(--fg); }
-.fa-desk-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
+.fa-desk-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: none; }
 .fa-desk-name svg { flex: none; color: var(--muted); }
 .fa-desk-name:hover { background: var(--chrome-active); }
 .fa-desk-title .fa-inline-input { width: 22ch; margin: 0; }
@@ -607,3 +607,24 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-rc-score { margin-left: auto; color: var(--accent-ink); }
 .fa-tray-head .fa-tray-tools { display: inline-flex; align-items: center; gap: 6px; padding: 0; }
 .fa-tray ul.fa-desk-cands .fa-tech, .fa-tray ul.fa-desk-cands .fa-desk-cand-more, .fa-tray ul.fa-desk-cands [data-testid=cand-style] { display: none; }
+
+/* ===== 0.9.3 B2 vòng sửa theo QA debug ===== */
+/* (1) Thanh nổi của vai không đè chữ vai trên: chừa khoảng; chữ tiêu đề co theo chiều cao còn lại (set ở RolePreview). */
+.fa-desk-sheet .fa-zones { gap: 34px; padding-top: 34px; }
+/* (2) Chân thẻ: tên luôn còn; hàng số liệu hiện khi rê; ô tick và sao nằm ở hàng chân, không đè chữ mẫu. */
+.fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { padding: 10px 12px 44px; min-height: 96px; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-name { bottom: 24px; }
+.fa-tray ul.fa-desk-cands > li:hover .fa-desk-cand-name, .fa-tray ul.fa-desk-cands > li:focus-within .fa-desk-cand-name { visibility: visible; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-foot { display: flex; visibility: hidden; left: 38px; right: 34px; bottom: 7px; }
+.fa-tray ul.fa-desk-cands > li:hover > .fa-desk-cand-foot, .fa-tray ul.fa-desk-cands > li:focus-within > .fa-desk-cand-foot { visibility: visible; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tick { top: auto; bottom: 4px; left: 10px; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-pin { top: auto; bottom: 2px; right: 8px; }
+/* (4) Chữ mẫu dài: mờ mép phải thay cho dấu "…". */
+.fa-tray ul.fa-desk-cands .fa-desk-cand-prev { text-overflow: clip; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
+/* (3) Tiêu đề nhóm và nhãn nhỏ: không IN HOA. */
+.fa-desk-cands li.fa-tech-group, .fa-basis h4, .fa-combo-names small, .fa-method-col h3 { text-transform: none; letter-spacing: 0; }
+/* (5) Popover Cơ sở ghép: thân cuộn bên trong, nút cố định ở chân. */
+.fa-basis { overflow: hidden; }
+.fa-basis-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; flex: 1 1 auto; }
+.fa-basis-acts { flex: none; }
+.fa-desk-sheet .fa-prev-text[data-big] { font-size: min(var(--fs), max(26px, calc((100vh - var(--tray-h, 500px)) * 0.14))) !important; }

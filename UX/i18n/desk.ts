@@ -306,7 +306,7 @@ export const DESK_I18N = {
   'basis.anchor': 'Font neo',
   'basis.noAnchor': 'Chưa có font neo: thêm font vào vai kia để ghép theo nó',
   'basis.contrastBy': 'Tương phản theo',
-  'basis.axis.class': 'Class',
+  'basis.axis.class': 'Phân loại',
   'basis.axis.weight': 'Độ đậm',
   'basis.axis.xheight': 'x-height',
   'basis.level.similar': 'Giống',
@@ -323,7 +323,7 @@ export const DESK_I18N = {
   'basis.reset': 'Đặt lại',
   'basis.reset.tip': 'Bỏ mọi chỉnh sửa, quay về gợi ý tự động',
   'basis.apply': 'Gợi ý lại',
-  'rc.score': 'Điểm tổng của bộ này',
+  'rc.score': 'Điểm hợp',
   'pick.styles.n': '{n} kiểu',
   'pick.empty.needAnchor': 'Thêm một font vào {role} để nhận gợi ý Giống / Phong cách.',
 } as const;

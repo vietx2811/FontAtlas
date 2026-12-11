@@ -25,6 +25,7 @@ export function BasisPopover({ basis, onBasis, roles, anchor, onApply, onClose }
   return (
     <div ref={ref} className="fa-basis" role="dialog" aria-label={t('basis.title')} data-testid="basis-pop" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       <h3>{t('basis.title')}</h3>
+      <div className="fa-basis-body">
       <section><h4>{t('basis.roles')}</h4>
         <p className="fa-basis-row"><b>{roles.from}</b> <Icon name="chevron" size={12} /> <b>{roles.to}</b></p></section>
       <section><h4>{t('basis.anchor')}</h4>
@@ -49,6 +50,7 @@ export function BasisPopover({ basis, onBasis, roles, anchor, onApply, onClose }
         <div className="fa-basis-chips" role="group" aria-label={t('basis.languages')} data-testid="basis-languages">
           {LANGS.map(l => <button key={l.code} type="button" className="fa-tray-chip" aria-pressed={basis.languages.includes(l.code)} data-lang={l.code} onClick={() => onBasis(toggleLanguage(basis, l.code))}>{l.label || t('basis.lang.vi')}</button>)}
         </div></section>
+      </div>
       <div className="fa-basis-acts">
         <Tooltip label={t('basis.reset.tip')}><button type="button" data-testid="basis-reset" onClick={() => onBasis(EMPTY_BASIS)}>{t('basis.reset')}</button></Tooltip>
         <button type="button" className="fa-desk-place" data-testid="basis-apply" onClick={onApply}>{t('basis.apply')}</button>

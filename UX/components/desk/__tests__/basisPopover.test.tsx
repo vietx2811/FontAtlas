@@ -19,6 +19,13 @@ describe('Cơ sở ghép popover', () => {
     render(<Host anchor={null} />);
     expect(screen.getByTestId('basis-anchor').textContent).toMatch(/Chưa có font neo/);
   });
+  it('keeps the action buttons outside the scrolling body, and labels the class axis Phân loại', () => {
+    render(<Host />);
+    const pop = screen.getByTestId('basis-pop');
+    expect(pop.querySelector('.fa-basis-body')!.contains(screen.getByTestId('basis-apply'))).toBe(false);
+    expect(pop.querySelector('.fa-basis-body')!.contains(screen.getByTestId('basis-languages'))).toBe(true);
+    expect(screen.getByTestId('basis-axis-class').textContent).toContain('Phân loại');
+  });
   it('each axis has the three levels Giống / Vừa / Khác and only one is checked', () => {
     render(<Host />);
     const axis = screen.getByTestId('basis-axis-xheight');

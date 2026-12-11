@@ -22,6 +22,8 @@ describe('Auto Combo trong khay', () => {
     expect(cards[0].querySelector('[data-testid=combo-why] .fa-rc:not(.fa-rc-score)')).toBeTruthy();
     expect(cards[0].querySelector('[data-testid=combo-why] .fa-rc-score')).toBeTruthy();
     expect(cards[0].textContent).not.toMatch(/x_height|serif_vs_sans|_ok/);
+    const score = cards[0].querySelector('.fa-rc-score')!; expect(score.querySelector('svg')).toBeNull(); // không sao: tránh nhầm nút Yêu thích
+    expect(cards[0].textContent).not.toMatch(/✓ ?✓/);
     const setSlot = vi.spyOn(api, 'setComboSlot');
     fireEvent.click(cards[0].querySelector('[data-testid=combo-use]')!); await settle(); await settle();
     expect(setSlot).toHaveBeenCalled();
