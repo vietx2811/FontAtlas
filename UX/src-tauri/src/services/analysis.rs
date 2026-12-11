@@ -687,6 +687,9 @@ fn stats_of(axis: AxisId, mut values: Vec<f32>) -> AxisStatsDto {
         max: values.last().copied(),
         p1: percentile(0.01),
         p99: percentile(0.99),
+        p33: percentile(1.0 / 3.0),
+        p50: percentile(0.5),
+        p67: percentile(2.0 / 3.0),
     }
 }
 

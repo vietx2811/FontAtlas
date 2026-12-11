@@ -186,7 +186,7 @@ describe('filter editors', () => {
     const api = createMockApi();
     const real = await api.axisHistogram();
     vi.spyOn(api, 'axisHistogram').mockResolvedValue(real.map(h => (h.axis === 'stem' ? { ...h, lo: 0.1, hi: 0.2 } : h)));
-    vi.spyOn(api, 'axisStats').mockResolvedValue([{ axis: 'stem', unit: 'ratio', count: 13, min: 0.0504, max: 0.3009, p1: 0.1, p99: 0.2 }]);
+    vi.spyOn(api, 'axisStats').mockResolvedValue([{ axis: 'stem', unit: 'ratio', count: 13, min: 0.0504, max: 0.3009, p1: 0.1, p99: 0.2, p33: 0.13, p50: 0.15, p67: 0.17 }]);
     await axis('stem', api);
     fireEvent.keyDown(screen.getByTestId('rs-lo'), { key: 'ArrowRight' }); await settle(KEY_COMMIT_MS + 60);
     const r = filters().rawAxisRanges![0];
