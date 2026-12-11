@@ -15,3 +15,7 @@
 .fa-peek-clear kbd { font: inherit; font-size: 11px; }
 .fa-peek-view { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 30px; margin: 8px 0 0; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
 .fa-peek-view:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+/* "Đi đến font": ô được nháy nhẹ khi vừa tới (viền accent mờ dần). */
+@keyframes fa-flash-ring { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.fa-flash { animation: fa-flash-ring 1.6s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .fa-flash { animation: none; box-shadow: 0 0 0 2px var(--accent); } }
