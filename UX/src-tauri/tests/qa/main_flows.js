@@ -1116,10 +1116,10 @@
         act('fav')?.click(); const favOn = !!(await wait(() => favNav() && chosen() === 2 && fams().slice(0, 2).every(c => c.querySelector('[data-testid=family-favorite]')?.getAttribute('aria-pressed') === 'true'), 8000));
         await settle(800); const favAfter = await favTotal();
         act('fav')?.click(); const favOff = !!(await wait(() => fams().slice(0, 2).every(c => c.querySelector('[data-testid=family-favorite]')?.getAttribute('aria-pressed') === 'false'), 8000));
-        act('lists')?.click(); const menu = await wait(() => document.querySelector('[role=menu]'), 8000);
+        const pj = act('project'); const pjInfo = pj && { dis: pj.disabled, aria: pj.getAttribute('aria-disabled'), txt: pj.textContent.trim().slice(0, 30) }; pj?.click(); const menu = await wait(() => document.querySelector('[role=menu]'), 8000); const roles = [...document.querySelectorAll('[role=menu],[role=dialog],[role=listbox],.fa-toast')].map(e => e.getAttribute('role') + ':' + e.textContent.slice(0, 60));
         if (menu) key('Escape', {}, menu); await settle(300);
         key('Escape'); const cleared = !!(await wait(() => chosen() === 0 && !document.querySelector('[data-testid=selection-peek]'), 5000));
-        await log('multiselect-actions', !!peek && bar && offered.length === 6 && favOn && favAfter > favBefore && favOff && !!menu && cleared, { bar, offered, favOn, favBefore, favAfter, favOff, menu: !!menu, cleared });
+        await log('multiselect-actions', !!peek && bar && offered.length === 6 && favOn && favAfter > favBefore && favOff && !!menu && cleared, { bar, offered, favOn, favBefore, favAfter, favOff, menu: !!menu, cleared, pjInfo, roles });
       }
       altG(); await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000);
       await settle(800);
