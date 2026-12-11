@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../../api/mock';
 import type { Api, AxisReadingDto, FaceDetailDto } from '../../../../api';
@@ -16,6 +16,7 @@ async function mount(r: FaceAnatomyDto | Error | null, axes?: AxisReadingDto[]) 
   const faceAnatomy = vi.fn(async () => { if (r instanceof Error || r === null) throw r ?? new Error('x'); return r; });
   const api = { faceAnatomy } as unknown as Api;
   const view = render(<AnatomyTab detail={d} family="X" api={api} />);
+  fireEvent.click(screen.getByTestId('anat-showall')); // sáu số chính hiện sẵn; mở "Xem tất cả" để thấy mọi nhóm
   return { ...view, faceAnatomy };
 }
 const groupIds = () => screen.getAllByTestId(/^group-/).map(g => g.getAttribute('data-group'));

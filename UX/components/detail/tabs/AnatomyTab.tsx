@@ -1,10 +1,10 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { Api, AxisReadingDto, FaceDetailDto } from '../../../api';
 import type { FaceTraitDto } from '../../../api/anatomyTypes';
 import { TraitCell, TraitSkeleton, useFaceAnatomy } from './AnatomyTraits';
 import { ANATOMY_GROUPS, LEGACY_OF, OTHER_GROUP } from './anatomyGroups';
 import './anatomyTraits.css';
-import { t } from '../../../i18n';
+import { t, formatNumber } from '../../../i18n';
 import { useGuides } from '../../ui/inkLines';
 import { AxisIcon } from './axisIcons';
 import { TermTip, termKey, termName } from '../../ui/terms';
@@ -24,6 +24,47 @@ const reasonText = (r: string): string | undefined => ({
 
 export function percentileWord(p: number): string {
   return p < .2 ? t('anat.p.vlow') : p < .4 ? t('anat.p.low') : p < .6 ? t('anat.p.mid') : p < .8 ? t('anat.p.high') : t('anat.p.vhigh');
+}
+
+/** Thấp / Vừa / Cao so với thư viện của người dùng: ngưỡng p33 và p67 của phân vị. Chưa có phân vị → không có chữ. */
+export function levelOf(p: number | null | undefined): 'low' | 'mid' | 'high' | null {
+  if (p === null || p === undefined || !Number.isFinite(p)) return null;
+  return p < 1 / 3 ? 'low' : p > 2 / 3 ? 'high' : 'mid';
+}
+/** Sáu số chính hiện sẵn; phần còn lại nằm sau "Xem tất cả". */
+export const KEY_AXES = ['x_height_em', 'contrast', 'stem', 'width', 'slant_deg', 'darkness'] as const;
+const KEY_GROUPS_HIDDEN = new Set(['proportions', 'stroke', 'counters', 'other']);
+
+/** Số font đã đo của từng trục trong thư viện (cho tooltip "so với N font"). Lỗi hoặc không có api → rỗng. */
+function useAxisCounts(api: Api | undefined): Record<string, number> {
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let alive = true;
+    api?.axisStats?.()?.then(list => { if (alive) setCounts(Object.fromEntries(list.map(s => [s.axis, s.count]))); }).catch(() => {});
+    return () => { alive = false; };
+  }, [api]);
+  return counts;
+}
+
+function KeyMetrics({ axes, counts }: { axes: AxisReadingDto[]; counts: Record<string, number> }): React.JSX.Element | null {
+  const cells = KEY_AXES.flatMap(k => { const a = axes.find(x => x.key === k); return a ? [a] : []; });
+  if (!cells.length) return null;
+  return (
+    <ul className="fa-keys" data-testid="anat-keys" aria-label={t('anat.keys.aria')}>
+      {cells.map(a => {
+        const ok = a.quality !== 'failed' && a.rawValue !== null && Number.isFinite(a.rawValue);
+        const lvl = ok ? levelOf(a.percentile) : null;
+        const n = counts[a.key];
+        return (
+          <li key={a.key} className="fa-key" data-testid="key-metric" data-axis={a.key}>
+            <span className="fa-key-name"><AxisIcon name={a.key} /><TermTip term={a.key}><span data-term={termKey(a.key)}>{AXIS_META[a.key]?.label ?? a.key}</span></TermTip></span>
+            <span className="fa-key-value">{ok ? <>{numberText(a.rawValue!, a.unit)} <small>{unitText(a.unit)}</small></> : t('anat.unmeasured')}</span>
+            {lvl && <Tooltip label={n ? t('anat.lvl.tip', { n: formatNumber(n) }) : t('anat.lvl.tipNoN')}><span className="fa-key-lvl" data-testid="key-level" data-level={lvl}>{t(`anat.lvl.${lvl}`)}</span></Tooltip>}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export type GuideLine = { id: 'cap' | 'x' | 'baseline'; y: number };
@@ -88,6 +129,8 @@ const legacyCode = (a: AxisReadingDto): 'single' | 'double' | null => (a.quality
 /** 6 nhóm, mỗi nhóm một lưới: số đo (pipeline cũ) và hình dạng (anatomy2) cùng chỗ. a/g storeys chỉ hiện MỘT nguồn: anatomy2 khi đã có, chưa có thì số đo cũ. */
 function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): React.JSX.Element {
   const data = useFaceAnatomy(api, { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex });
+  const counts = useAxisCounts(api);
+  const [showAll, setShowAll] = useState(false);
   const known = new Set(ANATOMY_GROUPS.flatMap(g => g.axes));
   const strays = detail.axes.filter(a => !known.has(a.key));
   const groups = strays.length ? [...ANATOMY_GROUPS, { ...OTHER_GROUP, axes: strays.map(a => a.key) }] : ANATOMY_GROUPS;
@@ -95,8 +138,10 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
   const hasV2 = (id: string) => { const x = state(id); return !!x && x.state !== 'pending'; };
   return (
     <div className="fa-groups" data-testid="anat-groups">
+      <KeyMetrics axes={detail.axes} counts={counts} />
       {data?.measuring && <p className="fa-groups-wait" role="status" data-testid="traits-measuring"><span className="fa-groups-spin" aria-hidden="true" />{t('anat.traits.measuring')}</p>}
       {groups.map(g => {
+        if (!showAll && KEY_GROUPS_HIDDEN.has(g.id)) return null;
         const inGroup = detail.axes.filter(a => g.axes.includes(a.key) && !(LEGACY_OF[a.key] && hasV2(LEGACY_OF[a.key])));
         // a/g storeys cũ (đo được 1/2) vẽ cùng glyph + thuật ngữ như ô anatomy2, để nhóm Letter structure đồng nhất.
         const legacyCells = inGroup.flatMap(a => { const c = LEGACY_OF[a.key] && legacyCode(a); return c ? [<TraitCell key={`l-${a.key}`} x={{ traitId: LEGACY_OF[a.key], code: c, state: 'measured', beta: false }} />] : []; });
@@ -123,6 +168,9 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
           </section>
         );
       })}
+      <button type="button" className="fa-showall" data-testid="anat-showall" aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
+        {showAll ? t('anat.showLess') : t('anat.showAll', { n: detail.axes.length })}
+      </button>
     </div>
   );
 }

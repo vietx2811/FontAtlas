@@ -29,3 +29,14 @@
 .fa-trait-skel { gap: 8px; padding-right: 0; }
 .fa-trait-skel-g { width: 26px; height: 26px; }
 .fa-trait-skel-l { width: 70%; height: 12px; }
+
+/* B1 (phương án A): sáu số chính — số lớn, chữ Thấp/Vừa/Cao nhỏ xám; còn lại sau "Xem tất cả". */
+.fa-keys { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fa-key { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 9px 10px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.fa-key-name { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--text-xs); min-width: 0; }
+.fa-key-name .fa-axis-ico, .fa-key-name svg { flex: none; width: 14px; height: 14px; }
+.fa-key-value { font-size: 20px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.fa-key-value small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.fa-key-lvl { align-self: flex-start; font-size: 10.5px; color: var(--muted); cursor: help; }
+.fa-showall { align-self: center; border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: var(--text-xs); cursor: pointer; }
+.fa-showall:hover { background: var(--surface-2); }

@@ -14,6 +14,13 @@ async function detail(): Promise<FaceDetailDto> {
 const ax = (key: string, value: number | null, quality: AxisReadingDto['quality'] = 'measured'): AxisReadingDto => ({ key, value, rawValue: value, unit: key.endsWith("_em") ? "em" : "ratio", quality, reason: null, method: null, percentile: null });
 
 /** Chữ của hàng + nhãn các NoteMark trong hàng (chi tiết phụ nằm trong tooltip). */
+/** Mặc định chỉ có sáu số chính; các test cũ cần mọi hàng nên mở "Xem tất cả" ngay sau khi vẽ. */
+function renderA(ui: React.ReactElement) {
+  const r = render(ui);
+  const b = screen.queryByTestId('anat-showall');
+  if (b) fireEvent.click(b);
+  return r;
+}
 const rowOf = (key: string) => screen.getAllByTestId('axis-row').find(r => r.getAttribute('data-axis') === key)!;
 /** Chữ trong tooltip khi rê hàng (phân vị, phân loại, giá trị gốc nằm ở đây, không còn là dấu "!"). */
 async function hover(el: Element): Promise<string> {
@@ -56,7 +63,7 @@ describe('AnatomyTab', () => {
   it('draws Hxg with cap / x / baseline guide lines', async () => {
     const d = await detail();
     vi.spyOn(ink.inkProbe, 'measure').mockResolvedValue({ cap: d.axes.find(a => a.key === 'cap_height_em')!.rawValue as number, x: d.axes.find(a => a.key === 'x_height_em')!.rawValue as number });
-    render(<AnatomyTab detail={d} family="X" />);
+    renderA(<AnatomyTab detail={d} family="X" />);
     const svg = screen.getByRole('img', { name: /Hxg/ });
     expect(svg.textContent).toContain('Hxg');
     await waitFor(() => expect(within(svg as unknown as HTMLElement).getAllByTestId('guide-line').length).toBe(3));
@@ -64,7 +71,7 @@ describe('AnatomyTab', () => {
   });
 
   it('lists all 22 axes, each with its own icon', async () => {
-    render(<AnatomyTab detail={await detail()} family="X" />);
+    renderA(<AnatomyTab detail={await detail()} family="X" />);
     const rows = screen.getAllByTestId('axis-row');
     expect(rows.length + screen.getAllByTestId(/^trait-[ag]_storey$/).length).toBeGreaterThanOrEqual(22 - 0);
     const icons = rows.map(r => r.querySelector('[data-icon]')!.getAttribute('data-icon'));
@@ -76,7 +83,7 @@ describe('AnatomyTab', () => {
     const d = await detail();
     d.axes = [ax('slant_deg', -12), {...ax('x_height_em', .523, 'estimated'), percentile: .94}, ax('spacing', null, 'failed')];
     d.axes[0].unit = 'deg'; d.axes[2].reason = 'no_latin_lowercase';
-    render(<AnatomyTab detail={d} family="X" />);
+    renderA(<AnatomyTab detail={d} family="X" />);
     expect(full(rowOf('slant_deg'))).toContain('-12');
     expect(full(rowOf('slant_deg'))).toContain('°');
     expect(full(rowOf('x_height_em'))).toContain('0,523');
@@ -90,7 +97,7 @@ describe('AnatomyTab', () => {
   it('says "not applicable" instead of a failed measurement when the trait has no meaning for the face', async () => {
     const d = await detail();
     d.axes = [{ ...ax('a_storeys', null, 'failed'), reason: 'not_applicable' }];
-    render(<AnatomyTab detail={d} family="X" />);
+    renderA(<AnatomyTab detail={d} family="X" />);
     const row = screen.getByTestId('axis-row');
     expect(full(row)).toContain('Không áp dụng');
     expect(full(row)).not.toContain('Không đo được');
@@ -99,7 +106,7 @@ describe('AnatomyTab', () => {
   it('keeps raw serif values, units from caps fallback, zero and missing distinct', async () => {
     const d = await detail();
     d.axes = [{...ax('serif_foot', 1.8), value: 'serif'}, {...ax('stem', .2), unit: 'cap_height_ratio'}, ax('slant_deg', 0), ax('unknown', null)];
-    render(<AnatomyTab detail={d} family="X" />);
+    renderA(<AnatomyTab detail={d} family="X" />);
     expect(full(rowOf('serif_foot'))).toContain('1,8');
     expect(full(rowOf('serif_foot')) + await hover(rowOf('serif_foot'))).toContain('có chân');
     expect(full(rowOf('stem'))).toContain('× cap-height');
@@ -108,7 +115,7 @@ describe('AnatomyTab', () => {
   });
 
   it('categorical axes read as words (a một/hai tầng), without a track', async () => {
-    render(<AnatomyTab detail={await detail()} family="X" />);
+    renderA(<AnatomyTab detail={await detail()} family="X" />);
     const a = screen.queryAllByTestId('axis-row').find(r => r.getAttribute('data-axis') === 'a_storeys');
     const c = screen.queryByTestId('trait-a_storey');
     expect(c ?? a).toBeTruthy();
@@ -118,7 +125,7 @@ describe('AnatomyTab', () => {
   it('keeps percentile 0 and 1 distinct from missing, including estimated readings', async () => {
     const d = await detail();
     d.axes = [{...ax('contrast', 1), percentile: 0}, {...ax('width', 2, 'estimated'), percentile: 1}, {...ax('spacing', .2), percentile: null}];
-    render(<AnatomyTab detail={d} family="X" />);
+    renderA(<AnatomyTab detail={d} family="X" />);
     expect(await hover(rowOf('contrast'))).toContain('P0');
     expect(await hover(rowOf('width'))).toContain('P100');
     expect(full(rowOf('width'))).toContain('Ước lượng');
@@ -126,7 +133,7 @@ describe('AnatomyTab', () => {
   });
 
   it('never uses the pairing symbols ●◐◆○ or any score', async () => {
-    const { container } = render(<AnatomyTab detail={await detail()} family="X" />);
+    const { container } = renderA(<AnatomyTab detail={await detail()} family="X" />);
     expect(container.textContent).not.toMatch(/[●◐◆○◑]/);
     expect(container.textContent).not.toMatch(/%/);
   });
@@ -141,14 +148,14 @@ describe('AnatomyTab guides vs the displayed glyphs', () => {
   it('matching: draws lines from the ink, no note', async () => {
     const [c, x] = [await capOf(), await xOf()];
     vi.spyOn(ink.inkProbe, 'measure').mockResolvedValue({ cap: c, x });
-    render(<AnatomyTab detail={await detail()} family="X" />);
+    renderA(<AnatomyTab detail={await detail()} family="X" />);
     await waitFor(() => expect(screen.getAllByTestId('guide-line')).toHaveLength(3));
     expect(screen.queryByTestId('guides-note')).toBeNull();
   });
   it('mismatch > 1.5% em: still draws by the glyph and shows an i18n note with both values', async () => {
     const [c, x] = [await capOf(), await xOf()];
     vi.spyOn(ink.inkProbe, 'measure').mockResolvedValue({ cap: c - 0.05, x });
-    render(<AnatomyTab detail={await detail()} family="X" />);
+    renderA(<AnatomyTab detail={await detail()} family="X" />);
     const note = await screen.findByTestId('guides-note');
     expect(note.getAttribute('aria-label')).toContain('Số đo analyzer khác hình hiển thị');
     const lines = screen.getAllByTestId('guide-line');
@@ -157,13 +164,13 @@ describe('AnatomyTab guides vs the displayed glyphs', () => {
   });
   it('font cannot be loaded (TTC face ≥ 1 / no family): no guide lines at all, with a note', async () => {
     const d = await detail(); d.row.faceIndex = 1;
-    render(<AnatomyTab detail={d} family={null} />);
+    renderA(<AnatomyTab detail={d} family={null} />);
     expect(screen.queryAllByTestId('guide-line')).toHaveLength(0);
     expect((await screen.findByTestId('guides-note')).getAttribute('aria-label')).toBe('Chưa nạp được font để minh hoạ đường kẻ');
   });
   it('measuring fails (loaded family but no ink): no lines and the unavailable note', async () => {
     vi.spyOn(ink.inkProbe, 'measure').mockResolvedValue(null);
-    render(<AnatomyTab detail={await detail()} family="X" />);
+    renderA(<AnatomyTab detail={await detail()} family="X" />);
     await screen.findByTestId('guides-note');
     expect(screen.queryAllByTestId('guide-line')).toHaveLength(0);
   });
@@ -171,7 +178,7 @@ describe('AnatomyTab guides vs the displayed glyphs', () => {
   it('legacy a/g storeys 1/2 render as the same glyph + term cell as anatomy2 (no dashed text)', async () => {
     const d = await detail();
     d.axes = [{ ...ax('a_storeys', 1), value: 1 }, { ...ax('g_storeys', 2), value: 2 }];
-    render(<AnatomyTab detail={d} family="X" />);
+    renderA(<AnatomyTab detail={d} family="X" />);
     expect(screen.queryAllByTestId('axis-row')).toHaveLength(0);
     const a = screen.getByTestId('trait-a_storey'); const g = screen.getByTestId('trait-g_storey');
     expect(a).toHaveAttribute('data-code', 'single'); expect(g).toHaveAttribute('data-code', 'double');
@@ -182,7 +189,7 @@ describe('AnatomyTab guides vs the displayed glyphs', () => {
   it('numeric cells carry no "!" for percentile/category; only real issues do', async () => {
     const d = await detail();
     d.axes = [{ ...ax('stem', .2), percentile: .5 }, { ...ax('contrast', 1), percentile: .9 }, ax('stress_deg', null, 'failed'), ax('slant_deg', 3)];
-    render(<AnatomyTab detail={d} family="X" />);
+    renderA(<AnatomyTab detail={d} family="X" />);
     expect(notes(rowOf('stem'))).toBe(0);
     expect(notes(rowOf('contrast'))).toBe(0);
     expect(notes(rowOf('stress_deg'))).toBe(1); // không đo được: giữ "!" riêng
@@ -191,10 +198,38 @@ describe('AnatomyTab guides vs the displayed glyphs', () => {
   it('a wholly estimated group gets ONE "!" on its header; a lone estimated cell keeps its own', async () => {
     const d = await detail();
     d.axes = [ax('stem', .2, 'estimated'), ax('contrast', 1, 'estimated'), ax('slant_deg', 3, 'estimated'), ax('x_height_em', .5), ax('cap_height_em', .7, 'estimated'), ax('ascender_em', .8)];
-    render(<AnatomyTab detail={d} family="X" />);
+    renderA(<AnatomyTab detail={d} family="X" />);
     expect(screen.getByTestId('group-note-stroke')).toBeTruthy();
     expect(notes(rowOf('stem'))).toBe(0);
     expect(screen.queryByTestId('group-note-proportions')).toBeNull(); // chỉ 1/3 ước lượng: lệch nhóm
     expect(notes(rowOf('cap_height_em'))).toBe(1);
+  });
+});
+
+describe('B1: sáu số chính + Thấp/Vừa/Cao', () => {
+  it('levelOf uses the p33 / p67 thresholds and says nothing without a percentile', async () => {
+    const { levelOf } = await import('../AnatomyTab');
+    expect([0, 0.32, 0.34, 0.66, 0.68, 1].map(levelOf)).toEqual(['low', 'low', 'mid', 'mid', 'high', 'high']);
+    expect([null, undefined, NaN].map(levelOf)).toEqual([null, null, null]);
+  });
+
+  it('shows at most six key cells first, hides the other groups until "Xem tất cả", and the level word carries "so với N font"', async () => {
+    const d = await detail();
+    d.axes = d.axes.map(a => (a.key === 'x_height_em' ? { ...a, quality: 'measured', rawValue: 0.51, value: 0.51, percentile: 0.9 } : a.key === 'contrast' ? { ...a, percentile: null } : a));
+    const api = createMockApi();
+    vi.spyOn(api, 'axisStats').mockResolvedValue([{ axis: 'x_height_em', unit: 'em', count: 1900, min: 0, max: 1, p1: 0, p99: 1 }]);
+    render(<AnatomyTab detail={d} family="X" api={api} />);
+    expect(screen.getAllByTestId('key-metric').length).toBeLessThanOrEqual(6);
+    expect(screen.queryAllByTestId('axis-row')).toHaveLength(0);
+    const x = screen.getAllByTestId('key-metric').find(k => k.getAttribute('data-axis') === 'x_height_em')!;
+    const word = within(x).getByTestId('key-level');
+    expect(word.textContent).toBe('Cao');
+    const c = screen.getAllByTestId('key-metric').find(k => k.getAttribute('data-axis') === 'contrast');
+    if (c) expect(within(c).queryByTestId('key-level')).toBeNull(); // thiếu dữ liệu → không có chữ
+    await waitFor(async () => expect(await hover(word)).toMatch(/1\.900 font|1,900 font/));
+    fireEvent.click(screen.getByTestId('anat-showall'));
+    expect(screen.getAllByTestId('axis-row').length).toBeGreaterThan(6);
+    fireEvent.click(screen.getByTestId('anat-showall'));
+    expect(screen.queryAllByTestId('axis-row')).toHaveLength(0);
   });
 });
