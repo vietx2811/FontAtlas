@@ -271,6 +271,19 @@ describe('PairingDesk', () => {
     expect(screen.getByTestId('pick-empty').textContent).toMatch(/Chưa có font nào được xem/);
   });
 
+  it('Cơ sở ghép: nút mở bảng, đếm mục đã chỉnh, chọn ngôn ngữ lọc khay; Esc đóng', async () => {
+    const { desk } = await pickMount('body');
+    const before = screen.getAllByTestId('desk-cand').length;
+    fireEvent.click(screen.getAllByTestId('tray-basis').at(-1)!); await settle();
+    expect(screen.getByTestId('basis-pop')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('basis-languages').querySelector('[data-lang=cyrl]')!); await settle();
+    expect(screen.getAllByTestId('tray-basis').at(-1)!.querySelector('i')!.textContent).toBe('1');
+    expect(screen.getAllByTestId('desk-cand').length).toBeLessThanOrEqual(before);
+    fireEvent.keyDown(screen.getByTestId('basis-pop'), { key: 'Escape' }); await settle();
+    expect(screen.queryByTestId('basis-pop')).toBeNull();
+    expect(desk.isConnected).toBe(true);
+  });
+
   it('tray Compare fonts: no tick = all shown; ticks narrow it; ticking neither tries nor places; button count and tooltip follow', async () => {
     const { desk } = await pickMount('body');
     const cards = screen.getAllByTestId('desk-cand');

@@ -575,3 +575,18 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray .fa-tray-main > .fa-tray-tools { order: -3; margin: 0; }
 .fa-tray .fa-tray-main > .fa-cstrip { flex: 1 1 0; }
 .fa-tray .fa-tray-main > h2 { display: none; }
+
+/* ===== 0.9.3 B3: Cơ sở ghép ===== */
+.fa-basis { position: absolute; z-index: 30; top: 44px; right: 12px; width: min(480px, calc(100% - 24px)); max-height: calc(100% - 56px); overflow: auto; padding: 12px 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); box-shadow: 0 12px 32px rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 10px; }
+.fa-basis h3 { margin: 0; font-size: var(--text-sm); }
+.fa-basis h4 { margin: 0 0 4px; font-size: var(--text-2xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.fa-basis section { min-width: 0; }
+.fa-basis-row { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); }
+.fa-basis-muted { color: var(--muted); }
+.fa-basis-axis { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; padding: 2px 0; }
+.fa-basis-axname { font-size: var(--text-xs); }
+.fa-basis-seg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 99px; width: max-content; }
+.fa-basis-seg button { height: 24px; padding: 0 12px; border-radius: 99px; font-size: var(--text-xs); color: var(--muted); }
+.fa-basis-seg button[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.fa-basis-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.fa-basis-acts { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; border-top: 1px solid var(--border); }

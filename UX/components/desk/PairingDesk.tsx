@@ -43,6 +43,8 @@ import { applyTemplate, type TemplateId } from './roleTemplates';
 import { RolePreview } from './RolePreview';
 import { useTrayHidden, useTrayHeight } from './trayPref';
 import { TrayGrabber } from './TrayGrabber';
+import { BasisPopover } from './BasisPopover';
+import { EMPTY_BASIS, basisCount, keepLanguages, type Basis } from './basis';
 import './desk.css';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
@@ -186,7 +188,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [technique, setTechnique] = useState<Technique | null>(null);
   const [showAll, setShowAll] = useState(false);
   useEffect(() => { setTechnique(null); setShowAll(false); }, [role, source]);
-  const passed = useMemo(() => all.filter(c => (!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face)))), [all, viOnly, passSet]);
+  const [basis, setBasis] = useState<Basis>(EMPTY_BASIS);
+  const passed = useMemo(() => keepLanguages(all.filter(c => (!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face)))), basis.languages), [all, viOnly, passSet, basis.languages]);
   const techniques = useMemo(() => (smart ? TECHNIQUES.filter((tq): tq is Exclude<Technique, 'other'> => tq !== 'other' && passed.some(c => techniqueOfItem(c) === tq)) : []), [smart, passed]);
   const matching = useMemo(() => (technique ? passed.filter(c => techniqueOfItem(c) === technique) : passed), [passed, technique]);
   // Đang xem nháp: trang đã hiện font của vai này, không gợi ý lại chính họ đó. Ngoài nháp thì giữ (thẻ "Đang dùng", đặt xong không nhảy sang font khác).
@@ -480,7 +483,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <div className="fa-tray-main" data-testid="tray-main">
           <TrayHead roleName={roleName(role)} view={trayView} onView={setTrayView} source={source} onSource={chooseSource} disabled={disabledSources}
             counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }}
-            style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={0} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} />
+            style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={basisCount(basis)} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} />
+          {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={{ from: roleName(anchorRoles(role)[0]), to: roleName(role) }} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
           {source === 'pair' && !anchor && <p className="fa-desk-hint" data-testid="desk-noanchor">{t('desk.noAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {candError && <div role="alert" className="fa-desk-err">{t('pick.fail', { msg: candError })} <button type="button" data-testid="pick-retry" onClick={() => setRetry(n => n + 1)}>{t('pick.retry')}</button></div>}
           {loading && all.length === 0 && !candError && <div className="fa-pick-loading" data-testid="pick-loading" aria-busy="true" role="status"><span className="fa-pick-skel" /><span className="fa-pick-skel" /><span className="fa-pick-skel" /></div>}
