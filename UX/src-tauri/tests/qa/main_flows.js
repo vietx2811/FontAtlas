@@ -2745,7 +2745,7 @@
       const bad2 = [], multi = [];
       for (const tb of tables) for (const li of tb.querySelectorAll('li')) {
         const v = li.querySelector('.fa-axis-value')?.textContent.trim() ?? '';
-        const m = v.match(/\d+[.,](\d+)/); const degGroup = /°/.test(li.textContent) || /°/.test(tb.closest('.fa-group')?.querySelector('.fa-group-unit')?.textContent || tb.parentElement?.querySelector('.fa-group-unit')?.textContent || ''); if (m && m[1].length !== 2 && !(degGroup && m[1].length === 1)) bad2.push(v + ' @' + (li.querySelector('.fa-axis-name')?.textContent.trim().slice(0, 24) ?? '?') + ' [' + li.textContent.replace(/\s+/g, ' ').trim().slice(0, 50) + ']'); // góc: 1 chữ số thập phân là đúng (Lead)
+        const m = v.match(/\d+[.,](\d+)/); const degGroup = /°/.test(li.textContent) || /^slant/i.test(li.querySelector('.fa-axis-name')?.textContent.trim() ?? '') || /°/.test(tb.closest('.fa-group')?.querySelector('.fa-group-unit')?.textContent || tb.parentElement?.querySelector('.fa-group-unit')?.textContent || ''); if (m && m[1].length !== 2 && !(degGroup && m[1].length === 1)) bad2.push(v + ' @' + (li.querySelector('.fa-axis-name')?.textContent.trim().slice(0, 24) ?? '?') + ' [' + li.textContent.replace(/\s+/g, ' ').trim().slice(0, 50) + ']'); // góc: 1 chữ số thập phân là đúng (Lead)
         const nm = li.querySelector('.fa-axis-name'); const lh = parseFloat(getComputedStyle(li).lineHeight) || 16;
         if (nm && (nm.getClientRects().length > 1 || li.getBoundingClientRect().height > lh * 1.9)) multi.push({ name: nm.textContent.trim().slice(0, 30), h: Math.round(li.getBoundingClientRect().height) });
       }
