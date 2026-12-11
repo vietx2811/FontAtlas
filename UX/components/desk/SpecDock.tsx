@@ -9,6 +9,7 @@ import { TermTip } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
 import { LangMissingNote, viBadgeFromMissing } from '../../features/library-grid/LangBadge';
 import { DetailStrip, useStripFaces } from './DetailStrip';
+import { goToFont } from '../../features/goto/goToFont';
 
 const keyOf = (r: FaceRowDto) => ({ hashHex: r.hashHex, faceIndex: r.faceIndex });
 
@@ -32,6 +33,7 @@ export function SpecDock({ api, inUse, open: full, onOpen }: {
           {face?.glyphs != null && <TermTip term="glyph"><span className="fa-dock-n">{t('det.glyphs', { n: face.glyphs })}</span></TermTip>}
           {axes > 0 && <TermTip term="variable_font"><span className="fa-dock-n"><Icon name="filter" size={13} />{formatNumber(axes)}</span></TermTip>}
           {face?.vi?.stackedMarksOverflow && <NoteMark inline kind="warn" text={t('compare.viWarn')} />}
+          <Tooltip label={t('goto.tip')}><button type="button" className="fa-desk-ibtn" data-testid="dock-goto-font" aria-label={t('goto.btn')} onClick={() => void goToFont(api, inUse)}><Icon name="all" size={15} /></button></Tooltip>
         </> : <span className="fa-dock-empty">{t('strip.tryHint')}</span>}
         <Tooltip label={t('strip.title')}><button type="button" className="fa-desk-ibtn" data-testid="dock-info" aria-label={t('strip.title')} aria-expanded={full} onClick={() => onOpen(!full)}><Icon name="info" size={15} /></button></Tooltip>
       </div>

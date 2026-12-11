@@ -160,4 +160,6 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'anat.stalled.tip': 'Not measured, usually because the file cannot be read (e.g. a cloud font that is not downloaded).',
   'anat.count.tip': '{n} fonts',
   'anat.chip.aria': '{trait}: {code}, {n} fonts',
+  'term.aaker.gloss': "Jennifer Aaker's five brand-personality dimensions: Sincerity, Excitement, Competence, Sophistication, Ruggedness. Fonts are scored on these five.",
+  'term.superfamily.gloss': 'Two font families drawn as one system (e.g. a Serif and a Sans by the same designer): they always sit well together.',
 };

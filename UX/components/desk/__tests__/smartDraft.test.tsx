@@ -27,7 +27,7 @@ describe('Auto Suggest = nháp combo trong Edit', () => {
     const before = await slots();
     await click('desk-combo-suggest');
     expect(screen.getByTestId('draft-count').textContent).toMatch(/Gợi ý 1\/\d/);
-    expect(screen.getByTestId('tray-tabs')).toBeTruthy();
+    expect(screen.getByTestId('tray-head')).toBeTruthy();
     expect(screen.getByTestId('draft-basis').textContent).toMatch(/Chưa nhận ra ý đồ|Hiểu là/);
     // mỗi ô vai có gợi ý nói lý do riêng của nó: mức hợp vai + lý do đã dịch (không hiện mã thô)
     const whys = screen.getAllByTestId('zone-why');

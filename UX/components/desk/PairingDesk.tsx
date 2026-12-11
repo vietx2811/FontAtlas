@@ -32,7 +32,7 @@ import { MethodPicker } from './MethodPicker';
 import { TrayFilter } from './TrayFilter';
 import { FontCard } from './FontCard';
 import type { ComboSuggestionDto } from '../../bindings';
-import { VerticalTabs, type TrayTab } from './VerticalTabs';
+import { TrayHead, type TrayView } from './TrayHead';
 import { DraftBar, useSmartDraft } from './smartDraft';
 import { SOURCES, guessProfile, keepClasses, groupFamilies, loadSource, notFamily, tooThin, type PickItem, type PickSource, type Profile } from './pickerSources';
 import { ComboCompare } from './ComboCompare';
@@ -41,7 +41,11 @@ import { FontCompare } from './FontCompare';
 import { SpecDock } from './SpecDock';
 import { applyTemplate, type TemplateId } from './roleTemplates';
 import { RolePreview } from './RolePreview';
-import { useTrayHidden } from './trayPref';
+import { useTrayHidden, useTrayHeight } from './trayPref';
+import { TrayGrabber } from './TrayGrabber';
+import { BasisPopover } from './BasisPopover';
+import { ComboGrid } from './ComboGrid';
+import { EMPTY_BASIS, basisCount, keepLanguages, type Basis } from './basis';
 import './desk.css';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
@@ -92,6 +96,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const activation = useActivationFlow(api);
   const [dockOpen, setDockOpen] = useState(false);
   const [trayHidden, setTrayHidden] = useTrayHidden();
+  const [trayH, setTrayH] = useTrayHeight();
+  const [trayMax, setTrayMax] = useState(900);
   const [confirmAll, setConfirmAll] = useState(false);
   const [activating, setActivating] = useState(false);
   /** Sau «Tắt cả Case»: số font vẫn bật vì lý do khác (0 = không báo). */
@@ -183,7 +189,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [technique, setTechnique] = useState<Technique | null>(null);
   const [showAll, setShowAll] = useState(false);
   useEffect(() => { setTechnique(null); setShowAll(false); }, [role, source]);
-  const passed = useMemo(() => all.filter(c => (!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face)))), [all, viOnly, passSet]);
+  const [basis, setBasis] = useState<Basis>(EMPTY_BASIS);
+  const passed = useMemo(() => keepLanguages(all.filter(c => (!viOnly || c.row.supportsVi) && (!passSet || passSet.has(keyStr(c.face)))), basis.languages), [all, viOnly, passSet, basis.languages]);
   const techniques = useMemo(() => (smart ? TECHNIQUES.filter((tq): tq is Exclude<Technique, 'other'> => tq !== 'other' && passed.some(c => techniqueOfItem(c) === tq)) : []), [smart, passed]);
   const matching = useMemo(() => (technique ? passed.filter(c => techniqueOfItem(c) === technique) : passed), [passed, technique]);
   // Đang xem nháp: trang đã hiện font của vai này, không gợi ý lại chính họ đó. Ngoài nháp thì giữ (thẻ "Đang dùng", đặt xong không nhảy sang font khác).
@@ -210,8 +217,9 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   // Khay: tab dọc Added (= nguồn Đã ghim) / Smart (nguồn gợi ý gần nhất, mặc định Hợp vai hoặc Ghép).
   const lastSmart = useRef<PickSource>('role');
   useEffect(() => { if (source !== 'pin') lastSmart.current = source; }, [source]);
-  const trayTab: TrayTab = source === 'pin' ? 'added' : 'smart';
-  const onTray = (tb: TrayTab) => { if (tb === 'added') chooseSource('pin'); else chooseSource(disabledSources[lastSmart.current] ? (anchor ? 'pair' : 'role') : lastSmart.current); };
+  const [trayView, setTrayView] = useState<TrayView>('fonts');
+  const [basisOpen, setBasisOpen] = useState(false);
+  const [comboNonce, setComboNonce] = useState(0);
   const disabledSources: Partial<Record<PickSource, string>> = {
     ...(!anchor ? { pair: t('pick.needAnchor', { role: roleName(anchorRoles(role)[0]) }) } : {}),
     ...(!current || current.missing ? { sim: t('pick.needAnchor', { role: roleName(role) }) } : {}),
@@ -365,6 +373,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && picking && onList) { e.preventDefault(); setTicked(selectAllOf(cands, candKey)); tickAnchor.current = 0; }
     else if (e.key === 'Escape' && picking && ticked.size > 0 && !draftCtl.draft) { e.preventDefault(); setTicked(new Map()); tickAnchor.current = null; }
+    else if (e.key === 'Escape' && basisOpen) { e.preventDefault(); setBasisOpen(false); }
     else if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else if (trying) setTried(null); else leave(); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
     else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
@@ -446,6 +455,24 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       {rb('desk-help', t('tip.help'), 'help', e => { const rect = e.currentTarget.getBoundingClientRect(); setHelpAnchor(a => (a ? null : { rect })); }, { className: 'fa-desk-help', 'aria-haspopup': 'menu', 'aria-expanded': !!helpAnchor })}
       {rb('desk-more', t('desk.more'), 'more', e => { const rect = e.currentTarget.getBoundingClientRect(); setMoreAnchor(a => (a ? null : { rect })); }, { 'aria-haspopup': 'menu', 'aria-expanded': !!moreAnchor })}
     </nav>) : null;
+  const trayTools = (<span className="fa-tray-tools" data-testid="tray-tools">
+            <TrayFilter active={classes.length + (viOnly ? 1 : 0) + (technique ? 1 : 0)}>
+          <PickerBar source={source} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
+            shown={cands.length} hidden={hiddenN} profile={profile} profileGuess={profileGuess} showProfile={source === 'role' && !presetKey(role)}
+            onProfile={p => setProfiles(m => ({ ...m, [role]: p }))} clearRecent={() => { void api.clearRecentViews().then(() => { setAll([]); setIdx(-1); useNoticeStore.getState().push({ kind: 'info', text: t('pick.recent.cleared') }); }, fail); }} />
+          {techniques.length > 0 && (
+            <div className="fa-tech-filter" role="group" aria-label={t('tech.filter')} data-testid="tech-filter">
+              {techniques.map(tq => <Tooltip key={tq} label={t(`tech.${tq}.tip`)}><button type="button" aria-pressed={technique === tq} onClick={() => setTechnique(v => (v === tq ? null : tq))}>{t(`style.${tq}`)}</button></Tooltip>)}
+            </div>)}
+            </TrayFilter>
+            <Tooltip label={t('desk.mode.fonts')}><button type="button" className="fa-desk-ibtn" data-testid="mode-fonts" aria-label={t('desk.mode.fonts')} onClick={() => setMode('fonts')}><Icon name="link" size={15} /></button></Tooltip>
+            {ticked.size > 0 && <Tooltip label={trayFaces.length < COMPARE_MIN ? t('tray.compare.need') : t(ticked.size ? 'tray.compare.tipTicked' : 'tray.compare.tipAll', { n: Math.min(trayFaces.length, COMPARE_MAX), max: COMPARE_MAX })}>
+              <button type="button" className="fa-tray-compare" data-testid="tray-compare" aria-disabled={trayFaces.length < COMPARE_MIN || undefined} onClick={toTrayCompare}>
+                <Icon name="compare" size={14} /><span>{t('tray.compare')}</span><i>{formatNumber(Math.min(trayFaces.length, COMPARE_MAX))}</i>
+              </button>
+            </Tooltip>}
+            {ticked.size > 0 && <button type="button" className="fa-tray-untick" data-testid="tray-untick-all" onClick={() => setTicked(new Map())}>{t('tray.untickAll', { n: ticked.size })}</button>}
+  </span>);
   return (
     <div ref={root} className="fa-desk" data-testid="pairing-desk" tabIndex={-1} onKeyDown={onKey}>
       {combo && <PairingTips api={api} hasFont={combo.slots.some(sl => !sl.missing)} draftOpen={!!draftCtl.draft} />}
@@ -471,38 +498,23 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       ) : mode === 'combos' && data && combo ? (
         <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} edits={edits} onMove={ids => { void api.reorderCombos(desk.caseId, ids).then(async () => { await refreshCase(); }).catch(fail); }} onSaveList={c => void saveAsList(c)} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
-      <div className="fa-desk-body" data-tray={trayHidden ? 'off' : undefined}>
-        <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')} data-tab={trayTab}>
-          <VerticalTabs tab={trayTab} onTab={onTray} counts={{ added: pinnedKeys.size, smart: trayTab === 'smart' && !loading ? cands.length : undefined }} />
-          <div className="fa-tray-main" role="tabpanel" aria-labelledby={`tray-tab-${trayTab}`}>
-          <h2 aria-label={t('pick.title', { role: roleName(role) })}>{roleName(role)}</h2>
-          <div className="fa-tray-src" data-testid="tray-src">
-            <SourceTabs source={source} onSource={chooseSource} disabled={disabledSources} counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }} />
-            {source === 'pair' && <MethodPicker api={api} value={pairStyle} onChange={setPairStyle} unavailable={unavailable} />}
-          </div>
+      <div className="fa-desk-body" data-tray={trayHidden ? 'off' : undefined} style={{ ['--tray-h' as string]: `${Math.min(trayH, trayMax)}px` }} ref={el => { if (el) { const m = Math.max(260, el.getBoundingClientRect().height - 280); if (m !== trayMax && Math.abs(m - trayMax) > 2) queueMicrotask(() => setTrayMax(m)); } }}>
+        <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')}>
+          <TrayGrabber height={Math.min(trayH, trayMax)} onHeight={setTrayH} max={trayMax} />
+          <div className="fa-tray-main" data-testid="tray-main">
+          <TrayHead roleName={roleName(role)} view={trayView} onView={setTrayView} source={source} onSource={chooseSource} disabled={disabledSources}
+            counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }}
+            style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={basisCount(basis)} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} tools={trayTools} />
+          {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={(([a, b]) => ({ from: roleName(a), to: roleName(b) }))(isHeadingLike(role) ? [role, anchorRoles(role)[0]] : [anchorRoles(role)[0], role])} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); setComboNonce(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
+          {trayView === 'combo' && combo && data ? (
+            <ComboGrid api={api} combo={combo} caseVi={!!data.settings.vi} pinned={pinnedRoles} style={pairStyle || null} nonce={comboNonce} onUse={s => void useStarter(s).then(() => setTrayView('fonts'))} />
+          ) : (<>
+          {!anchor && source === 'role' && <p className="fa-desk-hint" data-testid="desk-needanchor">{t('pick.empty.needAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {source === 'pair' && !anchor && <p className="fa-desk-hint" data-testid="desk-noanchor">{t('desk.noAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {candError && <div role="alert" className="fa-desk-err">{t('pick.fail', { msg: candError })} <button type="button" data-testid="pick-retry" onClick={() => setRetry(n => n + 1)}>{t('pick.retry')}</button></div>}
           {loading && all.length === 0 && !candError && <div className="fa-pick-loading" data-testid="pick-loading" aria-busy="true" role="status"><span className="fa-pick-skel" /><span className="fa-pick-skel" /><span className="fa-pick-skel" /></div>}
           {!loading && !candError && all.length === 0 && (source !== 'pair' || anchor) && <p className="fa-desk-hint" data-testid="pick-empty">{t(`pick.empty.${source}` as 'pick.empty.pair')}</p>}
           {!loading && !candError && all.length > 0 && cands.length === 0 && <p className="fa-desk-hint" data-testid="pick-filtered">{t('pick.filtered', { n: hiddenN })}</p>}
-          <div className="fa-tray-tools" data-testid="tray-tools">
-            <TrayFilter active={classes.length + (viOnly ? 1 : 0) + (technique ? 1 : 0)}>
-          <PickerBar source={source} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
-            shown={cands.length} hidden={hiddenN} profile={profile} profileGuess={profileGuess} showProfile={source === 'role' && !presetKey(role)}
-            onProfile={p => setProfiles(m => ({ ...m, [role]: p }))} clearRecent={() => { void api.clearRecentViews().then(() => { setAll([]); setIdx(-1); useNoticeStore.getState().push({ kind: 'info', text: t('pick.recent.cleared') }); }, fail); }} />
-          {techniques.length > 0 && (
-            <div className="fa-tech-filter" role="group" aria-label={t('tech.filter')} data-testid="tech-filter">
-              {techniques.map(tq => <Tooltip key={tq} label={t(`tech.${tq}.tip`)}><button type="button" aria-pressed={technique === tq} onClick={() => setTechnique(v => (v === tq ? null : tq))}>{t(`style.${tq}`)}</button></Tooltip>)}
-            </div>)}
-            </TrayFilter>
-            <Tooltip label={t('desk.mode.fonts')}><button type="button" className="fa-desk-ibtn" data-testid="mode-fonts" aria-label={t('desk.mode.fonts')} onClick={() => setMode('fonts')}><Icon name="link" size={15} /></button></Tooltip>
-            <Tooltip label={trayFaces.length < COMPARE_MIN ? t('tray.compare.need') : t(ticked.size ? 'tray.compare.tipTicked' : 'tray.compare.tipAll', { n: Math.min(trayFaces.length, COMPARE_MAX), max: COMPARE_MAX })}>
-              <button type="button" className="fa-tray-compare" data-testid="tray-compare" aria-disabled={trayFaces.length < COMPARE_MIN || undefined} onClick={toTrayCompare}>
-                <Icon name="compare" size={14} /><span>{t('tray.compare')}</span><i>{formatNumber(Math.min(trayFaces.length, COMPARE_MAX))}</i>
-              </button>
-            </Tooltip>
-            {ticked.size > 0 && <button type="button" className="fa-tray-untick" data-testid="tray-untick-all" onClick={() => setTicked(new Map())}>{t('tray.untickAll', { n: ticked.size })}</button>}
-          </div>
           <CandStrip label={t('desk.picker')} stale={loading && all.length > 0} selected={idx}>
             {cands.map((c, i) => {
               const tq = smart && techniques.length > 0 ? techniqueOfItem(c) : null;
@@ -516,6 +528,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
             })}
           </CandStrip>
           {smart && families.length > SUGGEST_LIMIT && <button type="button" className="fa-tech-more" data-testid="tech-more" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{showAll ? t('tech.less') : t('tech.more', { n: families.length })}</button>}
+          </>)}
           <p className="fa-desk-keys">{t('pick.keys')}</p>
           </div>
         </section>

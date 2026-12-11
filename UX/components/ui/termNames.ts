@@ -9,7 +9,7 @@ export const TERM_NAMES: Record<string, string> = {
   g_storeys: 'g storeys', weight_class: 'Weight', width_class: 'Width', overlay: 'Overlay', activate: 'Active', vi_marks: 'Stacked diacritics', baseline: 'baseline', classification: 'Classification',
   'class.serif': 'Serif', 'class.sans': 'Sans', 'class.mono': 'Mono', 'class.script': 'Script', 'class.blackletter': 'Blackletter', 'class.symbol': 'Symbol', 'class.uncertain': 'Uncertain',
   'sub.old_style': 'Old style', 'sub.transitional': 'Transitional', 'sub.didone': 'Didone', 'sub.slab': 'Slab', 'sub.geometric': 'Geometric', 'sub.humanist': 'Humanist', 'sub.grotesque': 'Grotesque', 'sub.neo_grotesque': 'Neo-grotesque',
-  hybrid: 'Hybrid',
+  hybrid: 'Hybrid', aaker: 'Aaker brand personality', superfamily: 'Superfamily',
   variable_font: 'Variable', static_font: 'Static', font_collection: 'TTC / OTC', opentype: 'OpenType (OTF)', truetype: 'TrueType (TTF)', revision: 'Revision', glyph: 'Glyph',
   ofl: 'OFL', apache: 'Apache', mcp: 'MCP', server: 'Server', cli: 'CLI', config: 'Config file',
   anatomy: 'Anatomy', apex_a: 'A apex', apex_m: 'M apex', apex_v: 'V apex', apex_w: 'W apex', apex_pointed: 'Pointed apex', apex_flat: 'Flat apex', apex_round: 'Round apex',

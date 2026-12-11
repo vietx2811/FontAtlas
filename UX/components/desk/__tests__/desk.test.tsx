@@ -261,21 +261,33 @@ describe('PairingDesk', () => {
   };
   const checked = () => screen.getAllByRole('radio', { hidden: true }).filter(r => r.getAttribute('aria-checked') === 'true').map(r => (r as HTMLElement).dataset.src);
 
-  it('G5: opens on Role fit; keys 1–5 switch the source; a disabled source ignores its key; the radiogroup has five sources', async () => {
+  it('G5: opens on Role fit (in "More"); keys 1–5 switch the source; a disabled source ignores its key; the segmented control has Added / Similar / Style', async () => {
     const { desk } = await pickMount('body');
-    expect(screen.getAllByTestId(/^pick-src-/)).toHaveLength(5); expect(checked()).toEqual(['role']);
+    expect(screen.getAllByTestId(/^pick-src-/)).toHaveLength(3); expect(checked()).toEqual([]); expect(screen.getByTestId('tray-more').getAttribute('aria-pressed')).toBe('false'); // chưa chọn phong cách: không tô
     fireEvent.keyDown(desk, { key: '1' }); await settle(); expect(checked()).toEqual(['pair']);
     fireEvent.keyDown(desk, { key: '4' }); await settle(); expect(checked()).toEqual(['pin']);
     expect(screen.getAllByTestId('desk-cand').some(c => /Playfair/.test(c.textContent ?? ''))).toBe(true); // Case có font neo
-    fireEvent.keyDown(desk, { key: '5' }); await settle(); expect(checked()).toEqual(['recent']);
+    fireEvent.keyDown(desk, { key: '5' }); await settle(); expect(checked()).toEqual([]); expect(screen.getByTestId('tray-more').getAttribute('aria-pressed')).toBe('true'); // Gần đây nằm trong Thêm
     expect(screen.getByTestId('pick-empty').textContent).toMatch(/Chưa có font nào được xem/);
+  });
+
+  it('Cơ sở ghép: nút mở bảng, đếm mục đã chỉnh, chọn ngôn ngữ lọc khay; Esc đóng', async () => {
+    const { desk } = await pickMount('body');
+    const before = screen.getAllByTestId('desk-cand').length;
+    fireEvent.click(screen.getAllByTestId('tray-basis').at(-1)!); await settle();
+    expect(screen.getByTestId('basis-pop')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('basis-languages').querySelector('[data-lang=cyrl]')!); await settle();
+    expect(screen.getAllByTestId('tray-basis').at(-1)!.querySelector('i')!.textContent).toBe('1');
+    expect(screen.getAllByTestId('desk-cand').length).toBeLessThanOrEqual(before);
+    fireEvent.keyDown(screen.getByTestId('basis-pop'), { key: 'Escape' }); await settle();
+    expect(screen.queryByTestId('basis-pop')).toBeNull();
+    expect(desk.isConnected).toBe(true);
   });
 
   it('tray Compare fonts: no tick = all shown; ticks narrow it; ticking neither tries nor places; button count and tooltip follow', async () => {
     const { desk } = await pickMount('body');
     const cards = screen.getAllByTestId('desk-cand');
-    const cmp = screen.getByTestId('tray-compare');
-    expect(cmp.querySelector('i')!.textContent).toBe(String(Math.min(cards.length, 8)));
+    expect(screen.queryByTestId('tray-compare')).toBeNull(); // chưa chọn thẻ: không có nút So sánh
     const trialBefore = screen.queryByTestId('desk-trying')?.textContent ?? null;
     fireEvent.click(cards[1].querySelector('[data-testid=desk-cand-tick]')!); await settle();
     fireEvent.click(cards[2].querySelector('[data-testid=desk-cand-tick]')!); await settle();
@@ -291,7 +303,7 @@ describe('PairingDesk', () => {
   it('G5: Similar needs a font in the role (disabled otherwise); Pinned lists Pairing fonts; pin and unpin toggle with the in-use guard', async () => {
     const { api, res, desk } = await pickMount('body');
     expect(screen.getByTestId('pick-src-sim').getAttribute('aria-disabled')).toBe('true');
-    fireEvent.keyDown(desk, { key: '3' }); await settle(); expect(checked()).toEqual(['role']); // phím của nguồn mờ bị bỏ qua
+    fireEvent.keyDown(desk, { key: '3' }); await settle(); expect(checked()).toEqual([]); // phím của nguồn mờ bị bỏ qua
     const first = screen.getAllByTestId('desk-cand')[0];
     fireEvent.click(first.querySelector('[data-testid=desk-cand-pin]')!); await settle();
     const faces = (await api.getCase(res.case.id)).faces; expect(faces.length).toBe(2); // neo + font vừa ghim
@@ -313,7 +325,6 @@ describe('PairingDesk', () => {
     expect(row.querySelector('[data-testid=cand-style]')!.textContent).toMatch(/Serif \+ Sans|Superfamily|Cùng cấu trúc/);
     expect(row.textContent).not.toMatch(/\d\.\d|%/);
     vi.spyOn(api, 'modelStatus').mockResolvedValue({ state: 'ready' } as never);
-    fireEvent.click(screen.getAllByTestId('pick-style').at(-1)!); await settle();
     fireEvent.click(screen.getByTestId('method-harmony')); await settle();
     expect(spy.mock.calls.at(-1)![1].styles).toEqual(['harmony']);
     expect(screen.getAllByTestId('cand-style').every(x => x.textContent === 'Hài hoà')).toBe(true);
@@ -326,8 +337,8 @@ describe('PairingDesk', () => {
     expect(picks).toHaveLength(4);
     vi.spyOn(api, 'suggestPartners').mockImplementation(async () => ({ total: picks.length, unavailable: [], items: picks.map(r => ({ face: { hashHex: r.hashHex, faceIndex: r.faceIndex }, row: r, gate: 'safe', styles: ['weight_width'], roleFit: 'ok', styleFit: 'ok', reasons: [], warnings: [] })) }) as never);
     fireEvent.keyDown(desk, { key: '1' }); await settle();
-    fireEvent.click(screen.getAllByTestId('pick-style').at(-1)!); await settle();
-    fireEvent.click(screen.getByTestId('method-weight_width')); await settle();
+    fireEvent.click(screen.getByTestId('tray-more')); await settle();
+    fireEvent.click(await screen.findByText('Độ đậm / bề ngang')); await settle();
     expect(screen.getAllByTestId('desk-cand')).toHaveLength(3);
   });
 
@@ -534,7 +545,9 @@ describe('PairingDesk', () => {
     const { unmount } = render(<PairingDesk api={api2} desk={{ caseId: c.id, comboId: combo.id, role: 'body' }} />); await settle();
     // Không có font ở vai đối diện: nguồn Ghép mờ đi (nói rõ lý do), Role fit vẫn dùng được
     const pair = screen.getAllByTestId('pick-src-pair').at(-1)!; expect(pair.getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getAllByTestId('pick-src-role').at(-1)!.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getAllByTestId('tray-more').at(-1)!.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getAllByTestId('desk-needanchor').at(-1)!.textContent).toMatch(/Thêm một font vào/);
+    expect(screen.getAllByTestId('method-contrast').at(-1)!.getAttribute('aria-disabled')).toBe('true');
     unmount();
   });
 });
