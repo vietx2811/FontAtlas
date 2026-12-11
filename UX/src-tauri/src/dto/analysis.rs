@@ -77,6 +77,10 @@ pub struct AxisStatsDto {
     pub max: Option<f32>,
     pub p1: Option<f32>,
     pub p99: Option<f32>,
+    /// Tertile và trung vị của tập đang đếm (cho nhãn Thấp/Vừa/Cao: < p33 thấp, > p67 cao).
+    pub p33: Option<f32>,
+    pub p50: Option<f32>,
+    pub p67: Option<f32>,
 }
 
 /// Histogram của một trục trên tập đang lọc **trừ chính trục đó** (kéo slider không làm histogram tự co).
