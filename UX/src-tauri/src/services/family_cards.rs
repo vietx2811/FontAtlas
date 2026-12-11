@@ -511,6 +511,9 @@ struct Stamp {
     /// việc nền và giao diện ghi hai file này liên tục vào những chỗ thẻ không đọc.
     db: (u64, u64),
     gen_: u64,
+    /// Thẻ họ mang `scripts` (độ phủ script, bảng việc nền `face_lang_state`/`face_langs` KHÔNG vào `LIBRARY_READS` vì ghi liên tục):
+    /// dùng bộ đếm THÔ `LangSupervisor::cards_epoch` (hết lượt tính bù, hoặc mỗi 1000 face), không phải mỗi lần ghi một face.
+    langs: u64,
     /// Danh mục Google và chỉ mục phân loại nằm trong bộ nhớ: so theo con trỏ (`Weak` giữ địa chỉ không bị dùng lại).
     catalog: Option<std::sync::Weak<fontatlas_gfonts::index::Index>>,
     bundle: Option<std::sync::Weak<crate::index_bundle::IndexBundle>>,
@@ -527,7 +530,7 @@ impl PartialEq for Stamp {
                 _ => false,
             }
         }
-        self.dir == o.dir && self.db == o.db && self.gen_ == o.gen_ && same(&self.catalog, &o.catalog) && same(&self.bundle, &o.bundle) && self.installed == o.installed
+        self.dir == o.dir && self.db == o.db && self.gen_ == o.gen_ && self.langs == o.langs && same(&self.catalog, &o.catalog) && same(&self.bundle, &o.bundle) && self.installed == o.installed
     }
 }
 
@@ -555,9 +558,6 @@ const LIBRARY_READS: &[&str] = &[
     "SELECT * FROM file_locations",
     "SELECT * FROM faces",
     "SELECT hash, face_index, analyzer_version, source, analyzed_at, length(metadata_json) FROM analyses",
-    // Thẻ họ mang `scripts` (độ phủ script). `face_lang_state` ghi cùng giao dịch với `face_langs` của face đó nên dấu của nó đủ báo thay đổi,
-    // không phải băm cả `face_langs` (hàng triệu dòng).
-    "SELECT * FROM face_lang_state",
 ];
 
 /// Tên các bảng trong `LIBRARY_READS` (test đối chiếu với bảng truy vấn thẻ thật sự đọc).
@@ -643,6 +643,7 @@ fn stamp(state: &AppState) -> Option<Stamp> {
         dir,
         db,
         gen_: GEN.load(std::sync::atomic::Ordering::SeqCst),
+        langs: state.langs.cards_epoch(),
         catalog: catalog.as_ref().map(Arc::downgrade),
         bundle: crate::services::analysis::bundle(state).ok().as_ref().map(Arc::downgrade),
         installed: (managed, modified),

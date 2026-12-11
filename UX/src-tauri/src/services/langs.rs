@@ -54,6 +54,8 @@ pub struct LangSupervisor {
     passes: AtomicUsize,
     /// Tăng mỗi khi dữ liệu ngôn ngữ hoặc thư viện đổi: khoá của cache `language_list`.
     epoch: AtomicU64,
+    /// Như `epoch` nhưng THƯA: chỉ tăng khi hết một lượt tính bù hoặc mỗi `CARDS_EPOCH_EVERY` face. Dấu đệm thẻ họ (dựng lại tốn trăm ms).
+    cards_epoch: AtomicU64,
     cache: Mutex<Option<ListCache>>,
     /// Pha và việc trên khay của job giải phẫu (độ phủ ngôn ngữ rồi đo đặc trưng).
     pub(crate) anatomy: crate::services::anatomy::Tracker,
@@ -107,6 +109,10 @@ impl LangSupervisor {
     /// Số lượt đã chạy từ đầu phiên (test: luồng không quay vòng).
     pub fn passes(&self) -> usize {
         self.passes.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn cards_epoch(&self) -> u64 {
+        self.cards_epoch.load(Ordering::SeqCst)
     }
 
     /// Báo dữ liệu đổi (làm mất hiệu lực cache danh sách ngôn ngữ).
@@ -243,6 +249,9 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
             if pass.done % 100 == 0 {
                 state.langs.bump(); // tiến độ hiện ra dần trong lúc lượt còn chạy
             }
+            if pass.done % CARDS_EPOCH_EVERY == 0 {
+                state.langs.cards_epoch.fetch_add(1, Ordering::SeqCst);
+            }
         } else {
             pass.skipped += 1;
         }
@@ -252,8 +261,12 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
         let _ = store.prune_langs();
     }
     state.langs.bump();
+    state.langs.cards_epoch.fetch_add(1, Ordering::SeqCst);
     pass
 }
+
+/// Thẻ họ chỉ dựng lại mỗi chừng này face (dựng ~260 ms ở 10 000 face): `scripts` hiện dần mà không làm chậm lưới.
+const CARDS_EPOCH_EVERY: usize = 1000;
 
 fn level_dto(l: LangLevel) -> LangLevelDto {
     match l {
