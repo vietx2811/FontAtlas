@@ -24,7 +24,8 @@ const whyFull = (c: PickItem): string => {
 const foot = (c: PickItem): string => {
   const ext = c.row.path?.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase();
   const sim = typeof c.row.similarity === 'number' ? `${Math.round(c.row.similarity * 100)}%` : null;
-  return [sim, c.row.subfamily, ext].filter(Boolean).join(' · ');
+  const fam = c.alts?.length ? t('pick.styles.n', { n: c.alts.length }) : null;
+  return [sim, c.row.subfamily, ext, fam].filter(Boolean).join(' · ');
 };
 
 /** Thẻ font trong khay: bấm bất cứ đâu = đặt vào vai đang chọn, kéo = thả lên vai khác, ghim, tick để so sánh. */

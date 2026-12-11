@@ -18,7 +18,8 @@ export const visibleChips = (w: number): number => (w >= 1500 ? 5 : w >= 1150 ? 
  * MỘT hàng điều khiển của khay Studio: [Đã thêm | Giống | Phong cách] + chip phong cách + [Auto Combo] [Cơ sở ghép] [Thu khay].
  * Hợp vai và Vừa xem nằm trong "Thêm ⋯" cùng các phong cách chưa vừa hàng.
  */
-export function TrayHead({ roleName, view, onView, source, onSource, disabled, counts, style, onStyle, unavailable, comboCount, basisCount, basisOpen, onBasis, onCollapse, basisBtn }: {
+export function TrayHead({ roleName, view, onView, source, onSource, disabled, counts, style, onStyle, unavailable, comboCount, basisCount, basisOpen, onBasis, onCollapse, basisBtn, tools }: {
+  /** Công cụ phụ (lọc, so sánh khi chọn thẻ) nằm trong CHÍNH hàng này. */ tools?: React.ReactNode;
   roleName: string; view: TrayView; onView(v: TrayView): void;
   source: PickSource; onSource(s: PickSource): void; disabled: Partial<Record<PickSource, string>>; counts: Partial<Record<PickSource, number>>;
   style: string; onStyle(s: string): void; unavailable: readonly StyleUnavailableDto[];
@@ -38,6 +39,7 @@ export function TrayHead({ roleName, view, onView, source, onSource, disabled, c
   const n = visibleChips(width);
   const fonts = view === 'fonts';
   const off = (id: string): string | null => {
+    if (disabled.pair) return disabled.pair;
     if (id !== 'harmony') return null;
     const c = unavailable.find(u => u.style === id)?.code;
     return c === 'harmony_not_embedded' ? t('method.harmony.notEmbedded') : c === 'harmony_no_model' ? t('method.harmony.noModel') : null;
@@ -57,7 +59,7 @@ export function TrayHead({ roleName, view, onView, source, onSource, disabled, c
     const why = off(id);
     const on = fonts && source === 'pair' && style === id;
     return (
-      <Tooltip key={id} label={why ? `${why} ${t('tech.harmony.tip')}` : t(`tech.${id}.tip` as 'tech.contrast.tip')}>
+      <Tooltip key={id} label={why ? (id === 'harmony' && !disabled.pair ? `${why} ${t('tech.harmony.tip')}` : why) : t(`tech.${id}.tip` as 'tech.contrast.tip')}>
         <button type="button" className="fa-tray-chip" data-testid={`method-${id}`} data-method={id} aria-pressed={on} aria-disabled={why ? true : undefined}
           onClick={() => { if (!why) pickStyle(id); }}><Icon name={STYLE_ICON[id]} size={13} /><span>{t(`pst.${id}` as 'pst.contrast')}</span>{on && counts.pair !== undefined && <i>{formatNumber(counts.pair)}</i>}</button>
       </Tooltip>);
@@ -70,7 +72,7 @@ export function TrayHead({ roleName, view, onView, source, onSource, disabled, c
     { id: 'src-recent', label: t('pick.src.recent'), icon: <Icon name="clock" size={14} />, onSelect: () => { onView('fonts'); onSource('recent'); } },
   ];
   const extra = rest.length + 2;
-  const moreOn = fonts && (source === 'role' || source === 'recent' || (source === 'pair' && rest.includes(style as typeof STYLE_CHIPS[number])));
+  const moreOn = fonts && (source === 'recent' || (source === 'pair' && rest.includes(style as typeof STYLE_CHIPS[number])));
   return (
     <div className="fa-tray-head" ref={root} data-testid="tray-head">
       <h2 aria-label={t('pick.title', { role: roleName })}>{roleName}</h2>
@@ -86,6 +88,7 @@ export function TrayHead({ roleName, view, onView, source, onSource, disabled, c
         </button>
       </div>
       <span className="fa-tray-grow" />
+      {tools}
       <Tooltip label={t('tray.combo.tip')}>
         <button type="button" className="fa-tray-btn fa-glass" data-testid="tray-combo" aria-pressed={view === 'combo'} onClick={() => onView(view === 'combo' ? 'fonts' : 'combo')}>
           <Icon name="spark" size={14} /><span>{t('tray.combo')}</span>{comboCount !== undefined && <i>{formatNumber(comboCount)}</i>}

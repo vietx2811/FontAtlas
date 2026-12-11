@@ -263,11 +263,11 @@ describe('PairingDesk', () => {
 
   it('G5: opens on Role fit (in "More"); keys 1–5 switch the source; a disabled source ignores its key; the segmented control has Added / Similar / Style', async () => {
     const { desk } = await pickMount('body');
-    expect(screen.getAllByTestId(/^pick-src-/)).toHaveLength(3); expect(checked()).toEqual([]); expect(screen.getByTestId('tray-more').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByTestId(/^pick-src-/)).toHaveLength(3); expect(checked()).toEqual([]); expect(screen.getByTestId('tray-more').getAttribute('aria-pressed')).toBe('false'); // chưa chọn phong cách: không tô
     fireEvent.keyDown(desk, { key: '1' }); await settle(); expect(checked()).toEqual(['pair']);
     fireEvent.keyDown(desk, { key: '4' }); await settle(); expect(checked()).toEqual(['pin']);
     expect(screen.getAllByTestId('desk-cand').some(c => /Playfair/.test(c.textContent ?? ''))).toBe(true); // Case có font neo
-    fireEvent.keyDown(desk, { key: '5' }); await settle(); expect(checked()).toEqual([]); expect(screen.getByTestId('tray-more').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(desk, { key: '5' }); await settle(); expect(checked()).toEqual([]); expect(screen.getByTestId('tray-more').getAttribute('aria-pressed')).toBe('true'); // Gần đây nằm trong Thêm
     expect(screen.getByTestId('pick-empty').textContent).toMatch(/Chưa có font nào được xem/);
   });
 
@@ -287,8 +287,7 @@ describe('PairingDesk', () => {
   it('tray Compare fonts: no tick = all shown; ticks narrow it; ticking neither tries nor places; button count and tooltip follow', async () => {
     const { desk } = await pickMount('body');
     const cards = screen.getAllByTestId('desk-cand');
-    const cmp = screen.getByTestId('tray-compare');
-    expect(cmp.querySelector('i')!.textContent).toBe(String(Math.min(cards.length, 8)));
+    expect(screen.queryByTestId('tray-compare')).toBeNull(); // chưa chọn thẻ: không có nút So sánh
     const trialBefore = screen.queryByTestId('desk-trying')?.textContent ?? null;
     fireEvent.click(cards[1].querySelector('[data-testid=desk-cand-tick]')!); await settle();
     fireEvent.click(cards[2].querySelector('[data-testid=desk-cand-tick]')!); await settle();
@@ -546,7 +545,9 @@ describe('PairingDesk', () => {
     const { unmount } = render(<PairingDesk api={api2} desk={{ caseId: c.id, comboId: combo.id, role: 'body' }} />); await settle();
     // Không có font ở vai đối diện: nguồn Ghép mờ đi (nói rõ lý do), Role fit vẫn dùng được
     const pair = screen.getAllByTestId('pick-src-pair').at(-1)!; expect(pair.getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getAllByTestId('tray-more').at(-1)!.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByTestId('tray-more').at(-1)!.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getAllByTestId('desk-needanchor').at(-1)!.textContent).toMatch(/Thêm một font vào/);
+    expect(screen.getAllByTestId('method-contrast').at(-1)!.getAttribute('aria-disabled')).toBe('true');
     unmount();
   });
 });

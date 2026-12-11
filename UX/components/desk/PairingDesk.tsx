@@ -455,6 +455,24 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       {rb('desk-help', t('tip.help'), 'help', e => { const rect = e.currentTarget.getBoundingClientRect(); setHelpAnchor(a => (a ? null : { rect })); }, { className: 'fa-desk-help', 'aria-haspopup': 'menu', 'aria-expanded': !!helpAnchor })}
       {rb('desk-more', t('desk.more'), 'more', e => { const rect = e.currentTarget.getBoundingClientRect(); setMoreAnchor(a => (a ? null : { rect })); }, { 'aria-haspopup': 'menu', 'aria-expanded': !!moreAnchor })}
     </nav>) : null;
+  const trayTools = (<span className="fa-tray-tools" data-testid="tray-tools">
+            <TrayFilter active={classes.length + (viOnly ? 1 : 0) + (technique ? 1 : 0)}>
+          <PickerBar source={source} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
+            shown={cands.length} hidden={hiddenN} profile={profile} profileGuess={profileGuess} showProfile={source === 'role' && !presetKey(role)}
+            onProfile={p => setProfiles(m => ({ ...m, [role]: p }))} clearRecent={() => { void api.clearRecentViews().then(() => { setAll([]); setIdx(-1); useNoticeStore.getState().push({ kind: 'info', text: t('pick.recent.cleared') }); }, fail); }} />
+          {techniques.length > 0 && (
+            <div className="fa-tech-filter" role="group" aria-label={t('tech.filter')} data-testid="tech-filter">
+              {techniques.map(tq => <Tooltip key={tq} label={t(`tech.${tq}.tip`)}><button type="button" aria-pressed={technique === tq} onClick={() => setTechnique(v => (v === tq ? null : tq))}>{t(`style.${tq}`)}</button></Tooltip>)}
+            </div>)}
+            </TrayFilter>
+            <Tooltip label={t('desk.mode.fonts')}><button type="button" className="fa-desk-ibtn" data-testid="mode-fonts" aria-label={t('desk.mode.fonts')} onClick={() => setMode('fonts')}><Icon name="link" size={15} /></button></Tooltip>
+            {ticked.size > 0 && <Tooltip label={trayFaces.length < COMPARE_MIN ? t('tray.compare.need') : t(ticked.size ? 'tray.compare.tipTicked' : 'tray.compare.tipAll', { n: Math.min(trayFaces.length, COMPARE_MAX), max: COMPARE_MAX })}>
+              <button type="button" className="fa-tray-compare" data-testid="tray-compare" aria-disabled={trayFaces.length < COMPARE_MIN || undefined} onClick={toTrayCompare}>
+                <Icon name="compare" size={14} /><span>{t('tray.compare')}</span><i>{formatNumber(Math.min(trayFaces.length, COMPARE_MAX))}</i>
+              </button>
+            </Tooltip>}
+            {ticked.size > 0 && <button type="button" className="fa-tray-untick" data-testid="tray-untick-all" onClick={() => setTicked(new Map())}>{t('tray.untickAll', { n: ticked.size })}</button>}
+  </span>);
   return (
     <div ref={root} className="fa-desk" data-testid="pairing-desk" tabIndex={-1} onKeyDown={onKey}>
       {combo && <PairingTips api={api} hasFont={combo.slots.some(sl => !sl.missing)} draftOpen={!!draftCtl.draft} />}
@@ -486,34 +504,17 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <div className="fa-tray-main" data-testid="tray-main">
           <TrayHead roleName={roleName(role)} view={trayView} onView={setTrayView} source={source} onSource={chooseSource} disabled={disabledSources}
             counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }}
-            style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={basisCount(basis)} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} />
+            style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={basisCount(basis)} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} tools={trayTools} />
           {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={(([a, b]) => ({ from: roleName(a), to: roleName(b) }))(isHeadingLike(role) ? [role, anchorRoles(role)[0]] : [anchorRoles(role)[0], role])} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); setComboNonce(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
           {trayView === 'combo' && combo && data ? (
             <ComboGrid api={api} combo={combo} caseVi={!!data.settings.vi} pinned={pinnedRoles} style={pairStyle || null} nonce={comboNonce} onUse={s => void useStarter(s).then(() => setTrayView('fonts'))} />
           ) : (<>
+          {!anchor && source === 'role' && <p className="fa-desk-hint" data-testid="desk-needanchor">{t('pick.empty.needAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {source === 'pair' && !anchor && <p className="fa-desk-hint" data-testid="desk-noanchor">{t('desk.noAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {candError && <div role="alert" className="fa-desk-err">{t('pick.fail', { msg: candError })} <button type="button" data-testid="pick-retry" onClick={() => setRetry(n => n + 1)}>{t('pick.retry')}</button></div>}
           {loading && all.length === 0 && !candError && <div className="fa-pick-loading" data-testid="pick-loading" aria-busy="true" role="status"><span className="fa-pick-skel" /><span className="fa-pick-skel" /><span className="fa-pick-skel" /></div>}
           {!loading && !candError && all.length === 0 && (source !== 'pair' || anchor) && <p className="fa-desk-hint" data-testid="pick-empty">{t(`pick.empty.${source}` as 'pick.empty.pair')}</p>}
           {!loading && !candError && all.length > 0 && cands.length === 0 && <p className="fa-desk-hint" data-testid="pick-filtered">{t('pick.filtered', { n: hiddenN })}</p>}
-          <div className="fa-tray-tools" data-testid="tray-tools">
-            <TrayFilter active={classes.length + (viOnly ? 1 : 0) + (technique ? 1 : 0)}>
-          <PickerBar source={source} classes={classes} onClasses={setClasses} viOnly={viOnly} onViOnly={setViOnly}
-            shown={cands.length} hidden={hiddenN} profile={profile} profileGuess={profileGuess} showProfile={source === 'role' && !presetKey(role)}
-            onProfile={p => setProfiles(m => ({ ...m, [role]: p }))} clearRecent={() => { void api.clearRecentViews().then(() => { setAll([]); setIdx(-1); useNoticeStore.getState().push({ kind: 'info', text: t('pick.recent.cleared') }); }, fail); }} />
-          {techniques.length > 0 && (
-            <div className="fa-tech-filter" role="group" aria-label={t('tech.filter')} data-testid="tech-filter">
-              {techniques.map(tq => <Tooltip key={tq} label={t(`tech.${tq}.tip`)}><button type="button" aria-pressed={technique === tq} onClick={() => setTechnique(v => (v === tq ? null : tq))}>{t(`style.${tq}`)}</button></Tooltip>)}
-            </div>)}
-            </TrayFilter>
-            <Tooltip label={t('desk.mode.fonts')}><button type="button" className="fa-desk-ibtn" data-testid="mode-fonts" aria-label={t('desk.mode.fonts')} onClick={() => setMode('fonts')}><Icon name="link" size={15} /></button></Tooltip>
-            <Tooltip label={trayFaces.length < COMPARE_MIN ? t('tray.compare.need') : t(ticked.size ? 'tray.compare.tipTicked' : 'tray.compare.tipAll', { n: Math.min(trayFaces.length, COMPARE_MAX), max: COMPARE_MAX })}>
-              <button type="button" className="fa-tray-compare" data-testid="tray-compare" aria-disabled={trayFaces.length < COMPARE_MIN || undefined} onClick={toTrayCompare}>
-                <Icon name="compare" size={14} /><span>{t('tray.compare')}</span><i>{formatNumber(Math.min(trayFaces.length, COMPARE_MAX))}</i>
-              </button>
-            </Tooltip>
-            {ticked.size > 0 && <button type="button" className="fa-tray-untick" data-testid="tray-untick-all" onClick={() => setTicked(new Map())}>{t('tray.untickAll', { n: ticked.size })}</button>}
-          </div>
           <CandStrip label={t('desk.picker')} stale={loading && all.length > 0} selected={idx}>
             {cands.map((c, i) => {
               const tq = smart && techniques.length > 0 ? techniqueOfItem(c) : null;

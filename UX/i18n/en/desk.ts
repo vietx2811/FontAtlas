@@ -422,4 +422,6 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'basis.reset.tip': 'Drop every change and go back to automatic suggestions',
   'basis.apply': 'Suggest again',
   'rc.score': 'Overall score of this set',
+  'pick.styles.n': '{n} styles',
+  'pick.empty.needAnchor': 'Add a font to {role} to get Similar / Style suggestions.',
 };

@@ -605,3 +605,5 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-rc { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 99px; font-size: var(--text-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .fa-rc[data-bad] { color: var(--muted); border-style: dashed; }
 .fa-rc-score { margin-left: auto; color: var(--accent-ink); }
+.fa-tray-head .fa-tray-tools { display: inline-flex; align-items: center; gap: 6px; padding: 0; }
+.fa-tray ul.fa-desk-cands .fa-tech, .fa-tray ul.fa-desk-cands .fa-desk-cand-more, .fa-tray ul.fa-desk-cands [data-testid=cand-style] { display: none; }

@@ -324,4 +324,6 @@ export const DESK_I18N = {
   'basis.reset.tip': 'Bỏ mọi chỉnh sửa, quay về gợi ý tự động',
   'basis.apply': 'Gợi ý lại',
   'rc.score': 'Điểm tổng của bộ này',
+  'pick.styles.n': '{n} kiểu',
+  'pick.empty.needAnchor': 'Thêm một font vào {role} để nhận gợi ý Giống / Phong cách.',
 } as const;
