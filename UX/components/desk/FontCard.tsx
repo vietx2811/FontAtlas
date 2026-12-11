@@ -20,6 +20,13 @@ const whyFull = (c: PickItem): string => {
   return [tq === 'other' ? '' : t(`tech.${tq}.tip`), ...(all.length ? all : [c.summary])].filter(Boolean).join(' · ');
 };
 
+/** Số liệu phụ ở chân thẻ khi rê chuột: % giống (nếu có) · kiểu · định dạng. */
+const foot = (c: PickItem): string => {
+  const ext = c.row.path?.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase();
+  const sim = typeof c.row.similarity === 'number' ? `${Math.round(c.row.similarity * 100)}%` : null;
+  return [sim, c.row.subfamily, ext].filter(Boolean).join(' · ');
+};
+
 /** Thẻ font trong khay: bấm bất cứ đâu = đặt vào vai đang chọn, kéo = thả lên vai khác, ghim, tick để so sánh. */
 export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, roleName, ticked, onTick, onPlace, onPin, onSelect, onMenu }: {
   api: Api; item: PickItem; selected: boolean; source: PickSource; viOnly: boolean; inUse: boolean; pinned: boolean; roleName: string; ticked: boolean; onTick(): void;
@@ -61,6 +68,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
       <CardSample api={api} row={c.row} onClick={clicks => { if (clicks === 1 && !inUse && !unavailable) pending.current = setTimeout(place, DOUBLE_MS); }} onEdit={() => clearTimeout(pending.current)} />
       {source !== 'pin' && source !== 'recent' && <TechniqueMark reasons={c.reasons ?? []} style={c.styles?.[0]} testId="cand-style" hideOff />}
       {c.summary && <Tooltip label={whyFull(c)}><span className="fa-desk-cand-why" data-testid="cand-why" tabIndex={0}>{c.summary}</span></Tooltip>}
+      <span className="fa-desk-cand-foot" data-testid="cand-foot" aria-hidden="true">{foot(c)}</span>
       {!!c.alts?.length && <Tooltip label={t('pick.sameFamily', { n: c.alts.length, list: c.alts.map(a => faceLabel(a.row)).join(', ') })}><span className="fa-desk-cand-more" data-testid="cand-more" tabIndex={0}><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>{c.alts.length}</span></Tooltip>}
       <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
         <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}

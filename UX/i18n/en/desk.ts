@@ -399,4 +399,5 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'basis.title': 'Pairing basis',
   'basis.tip': 'Pairing basis: roles, anchor font, contrast kind, languages',
   'pick.src.added': 'Added',
+  'tray.resize': 'Drag to resize the font tray',
 };

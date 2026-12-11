@@ -41,7 +41,8 @@ import { FontCompare } from './FontCompare';
 import { SpecDock } from './SpecDock';
 import { applyTemplate, type TemplateId } from './roleTemplates';
 import { RolePreview } from './RolePreview';
-import { useTrayHidden } from './trayPref';
+import { useTrayHidden, useTrayHeight } from './trayPref';
+import { TrayGrabber } from './TrayGrabber';
 import './desk.css';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { ClashNote } from '../ui/ClashNote';
@@ -92,6 +93,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const activation = useActivationFlow(api);
   const [dockOpen, setDockOpen] = useState(false);
   const [trayHidden, setTrayHidden] = useTrayHidden();
+  const [trayH, setTrayH] = useTrayHeight();
+  const [trayMax, setTrayMax] = useState(900);
   const [confirmAll, setConfirmAll] = useState(false);
   const [activating, setActivating] = useState(false);
   /** Sau «Tắt cả Case»: số font vẫn bật vì lý do khác (0 = không báo). */
@@ -471,8 +474,9 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       ) : mode === 'combos' && data && combo ? (
         <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} edits={edits} onMove={ids => { void api.reorderCombos(desk.caseId, ids).then(async () => { await refreshCase(); }).catch(fail); }} onSaveList={c => void saveAsList(c)} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
-      <div className="fa-desk-body" data-tray={trayHidden ? 'off' : undefined}>
+      <div className="fa-desk-body" data-tray={trayHidden ? 'off' : undefined} style={{ ['--tray-h' as string]: `${Math.min(trayH, trayMax)}px` }} ref={el => { if (el) { const m = Math.max(260, el.getBoundingClientRect().height - 280); if (m !== trayMax && Math.abs(m - trayMax) > 2) queueMicrotask(() => setTrayMax(m)); } }}>
         <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')}>
+          <TrayGrabber height={Math.min(trayH, trayMax)} onHeight={setTrayH} max={trayMax} />
           <div className="fa-tray-main" data-testid="tray-main">
           <TrayHead roleName={roleName(role)} view={trayView} onView={setTrayView} source={source} onSource={chooseSource} disabled={disabledSources}
             counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }}

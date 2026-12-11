@@ -529,7 +529,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-desk-body[data-tray="off"] > .fa-desk-picker { display: none; }
 
 /* ===== 0.9.3 B2: hàng điều khiển khay (TrayHead) ===== */
-.fa-tray .fa-tray-main > .fa-tray-head { flex: 0 0 100%; order: -3; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fa-tray .fa-tray-main > .fa-tray-head { flex: 0 0 auto; order: -3; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .fa-tray-head h2 { margin: 0; font-size: var(--text-sm); }
 .fa-tray-seg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 99px; background: color-mix(in srgb, var(--card) 70%, transparent); }
 .fa-tray-seg button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 99px; color: var(--muted); font-size: var(--text-xs); }
@@ -546,3 +546,32 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray-btn[aria-pressed="true"], .fa-tray-btn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .fa-tray-icon { padding: 0 8px; }
 .fa-tray .fa-tray-main > .fa-tray-src { display: none; }
+
+/* ===== 0.9.3 B2: chiều cao khay kéo được + lưới thẻ gọn ===== */
+.fa-desk-body:not([data-tray="off"]) { grid-template-rows: minmax(0, 1fr) var(--tray-h, 500px); }
+.fa-desk-picker.fa-tray { min-height: 0; }
+.fa-tray-grabber { position: absolute; z-index: 5; top: -5px; left: 0; right: 0; height: 10px; cursor: ns-resize; display: grid; place-items: center; touch-action: none; }
+.fa-tray-grabber span { width: 44px; height: 4px; border-radius: 99px; background: var(--border); transition: background-color .15s; }
+.fa-tray-grabber:hover span, .fa-tray-grabber:focus-visible span { background: var(--accent); }
+.fa-tray-grabber:focus-visible { outline: none; }
+.fa-tray .fa-tray-main { overflow: hidden; }
+.fa-tray .fa-cstrip { flex: 1 1 0; min-height: 0; align-items: stretch; }
+.fa-tray .fa-cstrip-btn { display: none; }
+.fa-tray ul.fa-desk-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 8px; overflow-x: hidden; overflow-y: auto; padding: 4px 4px 8px; flex: 1 1 0; scroll-snap-type: none; }
+.fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { flex: none; height: auto; max-height: none; min-height: 84px; padding: 10px 12px 28px; margin-top: 0; }
+.fa-tray ul.fa-desk-cands > li:hover, .fa-tray ul.fa-desk-cands > li:focus-within { transform: none; }
+.fa-tray ul.fa-desk-cands > li.fa-tech-group { grid-column: 1 / -1; writing-mode: horizontal-tb; position: static; text-align: left; background: none; padding: 6px 2px 0; }
+.fa-cstrip[data-more] > ul.fa-desk-cands { -webkit-mask-image: none; mask-image: none; }
+/* Chân thẻ: tên; khi rê chuột đổi thành số liệu phụ (không phủ lên chữ mẫu). */
+.fa-tray ul.fa-desk-cands .fa-desk-cand-name { order: 5; position: absolute; left: 12px; right: 12px; bottom: 7px; height: auto; min-height: 0; -webkit-line-clamp: 1; font-size: var(--text-2xs); color: var(--muted); }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-foot { position: absolute; left: 12px; right: 12px; bottom: 7px; display: none; align-items: center; gap: 8px; font-size: var(--text-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.fa-tray ul.fa-desk-cands > li:hover > .fa-desk-cand-foot, .fa-tray ul.fa-desk-cands > li:focus-within > .fa-desk-cand-foot { display: flex; }
+.fa-tray ul.fa-desk-cands > li:hover .fa-desk-cand-name, .fa-tray ul.fa-desk-cands > li:focus-within .fa-desk-cand-name { visibility: hidden; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-why, .fa-tray ul.fa-desk-cands .fa-desk-cand-tags, .fa-tray ul.fa-desk-cands .fa-desk-cand-sum { display: none; }
+.fa-tray ul.fa-desk-cands > li:hover .fa-desk-cand-sum { display: none; }
+.fa-tray .fa-tray-main { display: flex; flex-flow: column nowrap; align-items: stretch; gap: 6px; }
+.fa-tray .fa-tray-main > * { flex: 0 0 auto; }
+.fa-tray .fa-tray-main > .fa-tray-head { order: -4; }
+.fa-tray .fa-tray-main > .fa-tray-tools { order: -3; margin: 0; }
+.fa-tray .fa-tray-main > .fa-cstrip { flex: 1 1 0; }
+.fa-tray .fa-tray-main > h2 { display: none; }

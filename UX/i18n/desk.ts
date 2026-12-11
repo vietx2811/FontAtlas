@@ -301,4 +301,5 @@ export const DESK_I18N = {
   'basis.title': 'Cơ sở ghép',
   'basis.tip': 'Cơ sở ghép: vai, font neo, kiểu tương phản, ngôn ngữ',
   'pick.src.added': 'Đã thêm',
+  'tray.resize': 'Kéo để đổi chiều cao khay font',
 } as const;
