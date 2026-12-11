@@ -683,6 +683,8 @@ fn decide(v: &Votes) -> (Class, f32) {
 pub const CONF_MIN: f32 = 0.88;
 /// Tổng điểm Script dưới ngưỡng này (không đủ để tự kết luận Script, `script >= 1.5`) chỉ là nhiễu khi hiệu chỉnh Sans/Serif.
 const SCRIPT_NOISE_MIN: f32 = 1.0;
+/// Mức nới CONF_MIN cho Sans có bằng chứng nhất quán (đo trên GF: xem docs A4).
+const SANS_CONSISTENT_RELIEF: f32 = 0.04;
 /// Cộng thêm vào CONF_MIN cho mặt italic.
 pub const ITALIC_EXTRA: f32 = 0.06;
 const CAL_MU: [f32; 15] = [0.0000, 0.0000, 0.0000, 0.0000, 2.5125, 0.2636, 0.0791, 0.2490, 0.1315, 0.2184, 0.4320, 0.5871, 1.7687, 0.0297, 0.2388];
@@ -727,7 +729,12 @@ fn calibrate(v: &Votes, i: &ClassifyInput, class: Class, conf: f32) -> (Class, f
     let z = CAL_B + (0..15).map(|k| CAL_W[k] * (x[k] - CAL_MU[k]) / CAL_SD[k]).sum::<f32>();
     let p = 1.0 / (1.0 + (-z).exp());
     // Hiệu chỉnh fit trên mặt Regular; mặt italic (cue hình học lệch) đòi ngưỡng cao hơn. Chọn trên tune (mọi mặt).
-    let min = if i.italic { CONF_MIN + ITALIC_EXTRA } else { CONF_MIN };
+    let mut min = if i.italic { CONF_MIN + ITALIC_EXTRA } else { CONF_MIN };
+    // Sans có bằng chứng nhất quán (số đo chân phẳng ≥ 2 điểm, không phiếu Serif/Mono, không Script ≥ 1.0 hay Display ≥ 1.0):
+    // ngưỡng nới nhẹ — hồi quy chung phạt các mặt đậm/hẹp (aperture, counter nhỏ) dù chúng vẫn là Sans.
+    if class == Class::Sans && !i.italic && sc[1] >= 2.0 && sc[0] == 0.0 && sc[3] == 0.0 && sc[2] < SCRIPT_NOISE_MIN && v.display_ev() < SCRIPT_NOISE_MIN {
+        min -= SANS_CONSISTENT_RELIEF;
+    }
     if p < min { (Class::Uncertain, p, Some(class)) } else { (class, p, None) }
 }
 
