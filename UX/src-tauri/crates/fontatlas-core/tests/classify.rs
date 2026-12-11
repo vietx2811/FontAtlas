@@ -399,3 +399,18 @@ fn v2_usage_is_the_same_for_auto_and_user_override() {
     assert_eq!(usage_for(&i, Class::Handwriting), usage_for(&i, Class::Script));
     assert_eq!(usage_for(&i, Class::Display), vec![Usage::Display]);
 }
+
+/// Cosmos BQ: một cue Script yếu (baseline/x-height nhảy 0.026 do overshoot, 0.5 điểm) không được hạ Sans về Uncertain.
+#[test]
+fn a_lone_weak_script_cue_does_not_demote_a_clear_sans() {
+    let mut i = inp("open_sans.ttf");
+    i.m.bounce = Some(0.026);
+    let c = classify(&i);
+    assert_eq!(c.class, Class::Sans, "{c:?}");
+    assert!(c.confidence >= CONF_MIN, "{c:?}");
+    // đối chứng: nhiều cue Script mạnh thì vẫn không còn là Sans tự tin
+    i.m.bounce = Some(0.15);
+    i.m.connect = Some(0.9);
+    let d = classify(&i);
+    assert_ne!(d.class, Class::Sans, "{d:?}");
+}

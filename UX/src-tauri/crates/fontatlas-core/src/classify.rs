@@ -666,6 +666,8 @@ fn decide(v: &Votes) -> (Class, f32) {
 /// Đặc trưng: class đoán (one-hot Serif/Sans/Script/Mono), lề điểm, bằng chứng nổi bật (Display) và Script còn lại, và vài số đo "văn bản điển hình".
 /// Dưới `CONF_MIN` thì trả `Uncertain` (giữ `candidate`). Sinh bởi `docs/team/eval/classify_calibrate.py`.
 pub const CONF_MIN: f32 = 0.88;
+/// Tổng điểm Script dưới ngưỡng này (không đủ để tự kết luận Script, `script >= 1.5`) chỉ là nhiễu khi hiệu chỉnh Sans/Serif.
+const SCRIPT_NOISE_MIN: f32 = 1.0;
 /// Cộng thêm vào CONF_MIN cho mặt italic.
 pub const ITALIC_EXTRA: f32 = 0.06;
 const CAL_MU: [f32; 15] = [0.0000, 0.0000, 0.0000, 0.0000, 2.5125, 0.2636, 0.0791, 0.2490, 0.1315, 0.2184, 0.4320, 0.5871, 1.7687, 0.0297, 0.2388];
@@ -696,7 +698,9 @@ fn calibrate(v: &Votes, i: &ClassifyInput, class: Class, conf: f32) -> (Class, f
     // Bằng chứng nổi bật (Display) và Script còn lại tính như "nhiễu" cho class văn bản; Script không bị phạt bởi chính nó.
     let is_script = class == Class::Script;
     x[5] = if is_script { 0.0 } else { v.display_ev().clamp(0.0, 4.0) };
-    x[6] = if is_script { 0.0 } else { sc[2].clamp(0.0, 4.0) };
+    // Script yếu (< SCRIPT_NOISE_MIN: một-hai cue nhỏ như baseline nhảy nhẹ do overshoot) là nhiễu đo, không phải bằng chứng:
+    // không được kéo độ tin cậy của Sans/Serif xuống (Cosmos BQ). Từ ngưỡng này mới tính là bằng chứng Script thật.
+    x[6] = if is_script || sc[2] < SCRIPT_NOISE_MIN { 0.0 } else { sc[2].clamp(0.0, 4.0) };
     x[7] = g(m.width_cv, 0.0, 0.5, 0.25);
     x[8] = g(m.spacing, 0.0, 0.4, 0.15);
     x[9] = g(m.aperture_e, 0.0, 0.4, 0.2);
