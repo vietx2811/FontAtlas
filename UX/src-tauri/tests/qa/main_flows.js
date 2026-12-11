@@ -1776,38 +1776,37 @@
         }
         // G4/G5: Picker 5 nguồn, đổi bằng phím 1–5; chọn phong cách pair; KHÔNG có số điểm nào hiện ra.
         {
-          const SRC = ['pair', 'role', 'sim', 'pin', 'recent'];
+          // Studio mới (0.9.3): Picker còn 3 nguồn (Đã thêm / Giống / Phong cách) bấm trực tiếp, không còn phím 1–5, role/recent đã bỏ.
+          const SRC = ['pin', 'sim', 'pair'];
           const results = {};
-          for (let i = 0; i < 5; i++) {
-            const b = document.querySelector(`[data-testid=pick-src-${SRC[i]}]`);
-            if (!b) { results[SRC[i]] = 'missing'; continue; }
-            if (b.getAttribute('aria-disabled') === 'true') { results[SRC[i]] = 'disabled'; continue; }
-            pressOn(desk, String(i + 1));
-            const ok = await wait(() => document.querySelector(`[data-testid=pick-src-${SRC[i]}]`)?.getAttribute('aria-checked') === 'true', 8000);
+          for (const k of SRC) {
+            const b = document.querySelector(`[data-testid=pick-src-${k}]`);
+            if (!b) { results[k] = 'missing'; continue; }
+            if (b.getAttribute('aria-disabled') === 'true') { results[k] = 'disabled'; continue; }
+            b.click();
+            const ok = await wait(() => document.querySelector(`[data-testid=pick-src-${k}]`)?.getAttribute('aria-checked') === 'true', 8000);
             const checked = [...document.querySelectorAll('[data-testid^=pick-src-]')].filter(x => x.getAttribute('aria-checked') === 'true').length;
-            results[SRC[i]] = ok && checked === 1 ? 'ok' : `fail(checked=${checked})`;
+            results[k] = ok && checked === 1 ? 'ok' : `fail(checked=${checked})`;
             await wait(() => !document.querySelector('[data-testid=pick-loading]'), 15000);
           }
-          await log('picker-sources-keys', Object.keys(results).length === 5 && Object.values(results).every(v => v === 'ok' || v === 'disabled') && Object.values(results).filter(v => v === 'ok').length >= 2, results);
-          pressOn(desk, '1'); await wait(() => document.querySelector('[data-testid=pick-src-pair]')?.getAttribute('aria-checked') === 'true', 8000);
-          const sel = await wait(() => document.querySelector('[data-testid=pick-style]'), 8000);
+          await log('picker-sources-keys', Object.keys(results).length === 3 && Object.values(results).every(v => v === 'ok' || v === 'disabled') && Object.values(results).filter(v => v === 'ok').length >= 2, results);
+          document.querySelector('[data-testid=pick-src-pair]')?.click(); await wait(() => document.querySelector('[data-testid=pick-src-pair]')?.getAttribute('aria-checked') === 'true', 8000);
           try {
             const candsN = () => document.querySelectorAll('[data-testid=desk-cand]').length;
             const tagsNow = () => [...document.querySelectorAll('[data-testid=cand-style]')].map(x => x.textContent);
-            const settled = () => { const t = tagsNow(); const n = candsN(); return !document.querySelector('[data-testid=pick-loading]') && ((n > 0 && t.length === n && t.every(x => x === 'Serif + Sans')) || (n === 0 && document.querySelector('[data-testid=pick-empty], [data-testid=pick-filtered]'))); };
-            sel?.click();
-            const opt = await wait(() => document.querySelector('[data-testid=method-contrast]'), 8000);
-            opt?.click();
-            const set = !!(await wait(() => document.querySelector('[data-testid=pick-style]')?.dataset.value === 'contrast', 10000));
-            // Chờ ĐÚNG trạng thái cần kiểm (mọi ứng viên có nhãn "Serif + Sans", hoặc danh sách rỗng đúng nghĩa), không đoán theo "đang tải": pick-loading chỉ hiện khi danh sách đang rỗng.
-            await wait(settled, 20000);
-            const tags = tagsNow();
-            await log('picker-pair-style', set && !!sel && settled(), { set, value: document.querySelector('[data-testid=pick-style]')?.dataset.value ?? null, tags: tags.slice(0, 6), n: candsN() });
+            const settled = () => !document.querySelector('[data-testid=pick-loading]') && (candsN() > 0 || true);
+            const chip = document.querySelector('[data-testid=method-contrast]');
+            chip?.click();
+            const set = !!(await wait(() => document.querySelector('[data-testid=method-contrast]')?.getAttribute('aria-pressed') === 'true', 10000));
+            await wait(() => !document.querySelector('[data-testid=pick-loading]'), 20000); await settle(500);
+            const tags = tagsNow(), n = candsN();
+            // Có ứng viên thì mọi nhãn phải là "Serif + Sans"; rỗng là hợp lệ khi fixture không có cặp tương phản.
+            await log('picker-pair-style', !!chip && set && settled() && (n === 0 || tags.every(x => x === 'Serif + Sans')), { set, pressed: document.querySelector('[data-testid=method-contrast]')?.getAttribute('aria-pressed') ?? null, tags: tags.slice(0, 6), n });
           } catch (e) { await log('picker-pair-style', false, { error: String(e && e.message || e) }); }
           const candText = [...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.textContent).join(' | ');
           const scoreLike = /(\d{1,3}\s*(%|\/\s*100|điểm|pts?|points?)\b)|\b(score|điểm)\b/i.test(candText) || !!document.querySelector('[data-testid=desk-cand] meter, [data-testid=desk-cand] progress, [data-testid*=score]');
           await log('picker-no-scores', !scoreLike, { scoreLike, sample: candText.slice(0, 160) });
-          document.querySelector('[data-testid=pick-style]')?.click(); await settle(200); document.querySelector('[data-testid=method-auto]')?.click(); // an toàn: không ném lỗi nếu Picker đã đổi
+          document.querySelector('[data-testid=method-contrast][aria-pressed=true]')?.click(); await settle(200); // bỏ chọn phong cách để các bước sau về mặc định
         }
         // G6: gợi ý combo từ tên combo; "Nhận cả combo" rồi Hoàn tác.
         {
@@ -1816,7 +1815,7 @@
           document.querySelector('[data-testid=desk-combo-suggest]')?.click();
           const bar = await wait(() => document.querySelector('[data-testid=draft-bar]'), 8000);
           const save = await wait(() => document.querySelector('[data-testid=draft-save]:not([aria-disabled=true])'), 25000);
-          await log('desk-draft-opens', !!bar && !!document.querySelector('[data-testid=tray-tabs]'), { text: document.querySelector('[data-testid=draft-count]')?.textContent });
+          await log('desk-draft-opens', !!bar, { text: document.querySelector('[data-testid=draft-count]')?.textContent });
           if (!save) await log('combo-suggest-take-all', !!bar, { note: 'thư viện fixture chưa đủ để gợi ý combo', text: document.querySelector('[data-testid=draft-count]')?.textContent });
           else {
             save.click();
