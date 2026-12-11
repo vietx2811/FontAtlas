@@ -474,6 +474,9 @@ pub struct ClassificationDto {
     pub confidence: f32,
     /// Khi `class = "uncertain"` vì độ tin cậy thấp: lớp máy đoán (để hiện "có lẽ là …"); ngược lại `null`.
     pub candidate: Option<String>,
+    /// "Có lẽ là": như `candidate` nhưng chỉ khi độ chắc ≥ 0.80 (xem `confidence`). UI hiện lớp kèm "?" xám nhỏ,
+    /// tooltip "Có lẽ là Sans (độ chắc 84%)". `class` vẫn là "uncertain"; bộ lọc mặc định gồm cả "có lẽ", có tuỳ chọn "Chỉ chắc chắn".
+    pub likely: Option<String>,
     /// Tag hình thái độc lập với class: stencil | inline_outline | rounded | fat_face | pixel | decorative (và các trait v2 khi có).
     pub traits: Vec<String>,
     pub signals: Vec<ClassSignalDto>,

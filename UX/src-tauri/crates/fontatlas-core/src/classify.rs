@@ -154,6 +154,16 @@ pub struct Classification {
     pub usage: Vec<Usage>,
 }
 
+/// Độ chắc tối thiểu của `candidate` để UI hiện "có lẽ là …" (class vẫn là Uncertain, không tính vào precision đã gán).
+pub const LIKELY_MIN: f32 = 0.80;
+
+impl Classification {
+    /// "Có lẽ là": class đang Uncertain nhưng candidate đủ chắc (≥ `LIKELY_MIN`). Không đổi `class`.
+    pub fn likely(&self) -> Option<Class> {
+        if self.class == Class::Uncertain && self.confidence >= LIKELY_MIN { self.candidate } else { None }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Secondary {
     pub class: Class,
@@ -324,6 +334,22 @@ impl Votes {
 
     fn score(&self, c: Class) -> f32 {
         self.list.iter().filter(|s| s.vote == Some(c)).map(|s| s.weight).sum()
+    }
+
+    /// Phiếu Script chia hai loại: "yếu" (sidebearing nhỏ, nghiêng, x-height thấp, nhảy nhẹ: font trưng bày/italic cũng có) và
+    /// "mạnh" (nối nét connect_*, baseline nhảy rõ bounce_mid/high, hoặc bằng chứng ngoài số đo: tên, Panose, sFamilyClass).
+    /// Trả (điểm mạnh, số tín hiệu mạnh độc lập, có connect_*).
+    fn script_strong(&self) -> (f32, usize, bool) {
+        let (mut w, mut n, mut conn) = (0.0f32, 0usize, false);
+        for s in self.list.iter().filter(|s| s.vote == Some(Class::Script)) {
+            let strong = if s.key.is_empty() { s.source != "measure" } else { s.key.starts_with("connect_") || matches!(s.key.as_str(), "bounce_mid" | "bounce_high") };
+            if strong {
+                w += s.weight;
+                n += 1;
+                conn |= s.key.starts_with("connect_");
+            }
+        }
+        (w, n, conn)
     }
 }
 
@@ -655,7 +681,11 @@ fn decide(v: &Votes) -> (Class, f32) {
             return (c, (v.score(c) / (v.score(c) + 1.0)).min(0.99));
         }
     }
+    let (strong_w, strong_n, has_connect) = v.script_strong();
+    // Script chỉ có phiếu yếu (không nối nét, không nhảy baseline, không tên/Panose) thì không được cạnh tranh với chữ văn bản.
     let script = v.score(Class::Script);
+    // ≥ 2 tín hiệu mạnh độc lập, trong đó có nối nét → Script, không bị "cạnh tranh" hạ về Uncertain.
+    let sure_script = strong_n >= 2 && has_connect;
     let display = v.display_ev();
     let (serif, sans) = (v.score(Class::Serif), v.score(Class::Sans));
     let text = serif.max(sans);
@@ -664,7 +694,13 @@ fn decide(v: &Votes) -> (Class, f32) {
     // bằng chứng "chữ văn bản" (serif_foot rõ, Panose, sFamilyClass) cạnh tranh với "không phải chữ văn bản": nhập nhằng → Uncertain
     let contested = odd < text * ODD_MARGIN && text >= 3.0;
     if script >= 1.5 && script >= display && odd >= ODD_MIN {
-        return if contested { (Class::Uncertain, 0.0) } else { (Class::Script, (odd / (odd + 1.5)).min(0.99)) };
+        if !contested || sure_script {
+            return (Class::Script, (odd / (odd + 1.5)).min(0.99));
+        }
+        // Chỉ có phiếu Script yếu (không nối nét/nhảy baseline/tên) mà chữ văn bản rõ: không để chúng "cạnh tranh", xét tiếp theo chữ văn bản.
+        if strong_w > 0.0 {
+            return (Class::Uncertain, 0.0);
+        }
     }
     let (hi, lo, class) = if serif >= sans { (serif, sans, Class::Serif) } else { (sans, serif, Class::Sans) };
     if hi < 1.5 {

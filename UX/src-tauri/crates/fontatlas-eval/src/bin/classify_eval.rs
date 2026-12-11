@@ -177,6 +177,34 @@ fn main() {
         }
         md.push('\n');
     }
+    // "Có lẽ là": Uncertain nhưng candidate ≥ LIKELY_MIN — đo riêng, không tính vào precision đã gán
+    {
+        let lk: Vec<_> = results.iter().filter(|(_, _, c, _, _)| c.likely().is_some()).collect();
+        let good = lk.iter().filter(|(_, gt, c, _, _)| gt.accept.contains(&c.likely().unwrap())).count();
+        let mut by: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+        for (_, gt, c, _, _) in &lk {
+            let l = c.likely().unwrap();
+            let e = by.entry(l.label()).or_default();
+            e.0 += 1;
+            e.1 += gt.accept.contains(&l) as usize;
+        }
+        md.push_str(&format!("\n## \"Có lẽ là\" (Uncertain, candidate ≥ {:.2}): {} họ, đúng {} ({:.1}%)\n\n| lớp | số họ | đúng |\n|---|---|---|\n", fontatlas_core::classify::LIKELY_MIN, lk.len(), good, pct(good, lk.len())));
+        for (k, (n, g)) in &by {
+            md.push_str(&format!("| {k} | {n} | {g} |\n"));
+        }
+        md.push_str("\n| ngưỡng độ chắc của candidate | số họ Uncertain | đúng | precision | Sans đúng/tổng | Script đúng/tổng | Serif đúng/tổng |\n|---|---|---|---|---|---|---|\n");
+        for th in [0.70f32, 0.75, 0.80, 0.85, 0.88] {
+            let sel: Vec<_> = results.iter().filter(|(_, _, c, _, _)| c.class == Class::Uncertain && c.candidate.is_some() && c.confidence >= th).collect();
+            let ok = |c: &fontatlas_core::classify::Classification, gt: &Truth| gt.accept.contains(&c.candidate.unwrap());
+            let per = |k: Class| {
+                let x: Vec<_> = sel.iter().filter(|(_, _, c, _, _)| c.candidate == Some(k)).collect();
+                format!("{}/{}", x.iter().filter(|(_, gt, c, _, _)| ok(c, gt)).count(), x.len())
+            };
+            let g = sel.iter().filter(|(_, gt, c, _, _)| ok(c, gt)).count();
+            md.push_str(&format!("| {th:.2} | {} | {g} | {:.1}% | {} | {} | {} |\n", sel.len(), pct(g, sel.len()), per(Class::Sans), per(Class::Script), per(Class::Serif)));
+        }
+        md.push('\n');
+    }
     // precision / coverage theo ngưỡng confidence (đoán thô = class hoặc candidate)
     let raw = |c: &fontatlas_core::classify::Classification| c.candidate.unwrap_or(c.class);
     let curve = |title: &str, pick: &dyn Fn(&Truth) -> bool| -> String {

@@ -1282,6 +1282,7 @@ pub fn classification_of(state: &AppState, key: &FaceKey, meta: &Value, anatomy:
             subclass: o.subclass,
             confidence: 1.0,
             candidate: None,
+            likely: None,
             traits: auto.traits.clone(),
             signals,
             usage: usage_str(&usage_for(&input, c)),
@@ -1290,12 +1291,14 @@ pub fn classification_of(state: &AppState, key: &FaceKey, meta: &Value, anatomy:
             secondary: None,
         });
     }
+    let likely = auto.likely().map(snake);
     Ok(ClassificationDto {
         class: snake(auto.class),
         label: auto.class.label().into(),
         subclass: auto.subclass,
         confidence: auto.confidence,
         candidate: auto.candidate.map(snake),
+        likely,
         traits: auto.traits,
         signals,
         usage: usage_str(&auto.usage),

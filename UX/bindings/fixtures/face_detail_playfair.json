@@ -38,6 +38,7 @@
     "class": "serif",
     "confidence": 0.9100000262260437,
     "label": "Serif",
+    "likely": null,
     "secondary": null,
     "signals": [
       {
