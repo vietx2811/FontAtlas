@@ -50,6 +50,8 @@
   await wait(() => window.__faLocale, 20000); window.__faLocale?.('__QA_LANG__'); await wait(() => document.documentElement.lang === '__QA_LANG__' || document.querySelector('[data-testid=splash], .fa-onb, .fa-lib'), 8000);
   // Kích thước cửa sổ thật: report.py cảnh báo "ENV: màn hình nhỏ" khi máy không đủ chỗ cho cửa sổ 1400×920 @2x.
   await log('env-screen', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
+  // FONTATLAS_QA_WIN=1344x700: ép cửa sổ về kích thước thấp để tái hiện lỗi ở màn hình nhỏ mà không cần đổi độ phân giải máy (rỗng = giữ nguyên).
+  { const m = /^(\d+)x(\d+)$/.exec('__QA_WIN__'); if (m) { try { await inv('glass_probe', { resize: [+m[1], +m[2]] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - +m[1]) > 2; k++) await sleep(250); await settle(500); await log('env-forced-win', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }); } }
   // Bộ lọc: bốn nút nhóm dưới Top Bar (data-group) mở popover nhóm (data-testid=group-popover), mỗi mục là một [data-section];
   // không còn hàng chip: nhóm đang lọc có data-set=true, mục đang lọc gỡ ở dòng [data-chip-remove] đầu popover. `pop()` = mục vừa mở.
   let section = null;

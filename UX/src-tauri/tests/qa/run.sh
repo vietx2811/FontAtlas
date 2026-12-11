@@ -85,7 +85,7 @@ if command -v swift >/dev/null; then
   fi
 fi
 if [ "${FONTATLAS_QA_PREP_ONLY:-}" = 1 ]; then echo "PREP-OK $QA"; exit 0; fi
-sed -e "s#__QA_DIR__#$QA#g" -e "s#__QA_LANG__#${QA_LANG:-vi}#g" "$HERE/main_flows.js" > "$QA/qa.js"
+sed -e "s#__QA_DIR__#$QA#g" -e "s#__QA_LANG__#${QA_LANG:-vi}#g" -e "s#__QA_WIN__#${FONTATLAS_QA_WIN:-}#g" "$HERE/main_flows.js" > "$QA/qa.js"
 # QA_LANG=en: các bộ chọn theo aria-label viết bằng tiếng Việt đổi sang đúng chuỗi tiếng Anh của app (khoá i18n tương ứng), để các bước vẫn tìm được phần tử và chụp ảnh bản tiếng Anh.
 if [ "${QA_LANG:-vi}" = "en" ]; then
   for pair in 'Thanh bên|Sidebar' 'Cài đặt|Settings' 'Giao diện sáng/tối|Light/dark theme' 'Chi tiết font|Font details' 'Tương tự|Similar' 'Tên dự án|Project name' 'Phân loại|Class' 'Giải phẫu|Anatomy' 'Ghép cặp|Pairing'; do
