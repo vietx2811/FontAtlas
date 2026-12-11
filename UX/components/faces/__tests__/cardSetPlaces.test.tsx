@@ -24,20 +24,24 @@ describe('Compare: chọn nhiều cột + menu ngữ cảnh', () => {
     const api = createMockApi();
     useUiStore.getState().openCompare(Array.from({ length: n }, (_, i) => fk(i)));
     render(<Host api={api} />); await screen.findByRole('table');
+    // Bảng có thể hiện trước khi đủ cột (đang nạp): chờ ĐỦ n đầu cột rồi mới thao tác, thay vì giả định ngay sau khi thấy bảng.
+    await waitFor(() => expect(heads()).toHaveLength(n));
     return api;
   }
 
   it('⌘-click bật tắt, ⇧-click dải, ⌘A tất cả, Esc bỏ chọn (không đóng Compare)', async () => {
     await mount(4);
+    const ticked = () => heads().filter(h => h.hasAttribute('data-ticked')).length;
+    // Chờ theo ĐIỀU KIỆN (không giả định React đã vẽ xong ngay sau sự kiện): máy tải nặng làm vẽ muộn.
     fireEvent.click(heads()[0], { metaKey: true }); fireEvent.click(heads()[2], { metaKey: true });
-    expect(heads().filter(h => h.hasAttribute('data-ticked'))).toHaveLength(2);
+    await waitFor(() => expect(ticked()).toBe(2));
     fireEvent.click(heads()[0], { metaKey: true });
     fireEvent.click(heads()[3], { shiftKey: true });
-    expect(heads().filter(h => h.hasAttribute('data-ticked')).length).toBeGreaterThanOrEqual(2);
+    await waitFor(() => expect(ticked()).toBeGreaterThanOrEqual(2));
     fireEvent.keyDown(heads()[1], { key: 'a', metaKey: true });
-    expect(heads().filter(h => h.hasAttribute('data-ticked'))).toHaveLength(4);
+    await waitFor(() => expect(ticked()).toBe(4));
     fireEvent.keyDown(heads()[1], { key: 'Escape' });
-    expect(heads().filter(h => h.hasAttribute('data-ticked'))).toHaveLength(0);
+    await waitFor(() => expect(ticked()).toBe(0));
     expect(useUiStore.getState().compare).not.toBeNull();
   });
 
