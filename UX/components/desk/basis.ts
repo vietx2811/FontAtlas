@@ -15,7 +15,7 @@ export type Basis = {
 export const EMPTY_BASIS: Basis = { axes: {}, personality: null, languages: [] };
 
 /** Số mục đã chỉnh (hiện trên nút Cơ sở ghép). */
-export const basisCount = (b: Basis): number => Object.keys(b.axes).length + (b.personality ? 1 : 0) + (b.languages.length ? 1 : 0);
+export const basisCount = (b: Basis): number => Object.keys(b.axes).length + (b.languages.length ? 1 : 0);
 
 export const setAxis = (b: Basis, axis: AxisId, level: Level | null): Basis => {
   const axes = { ...b.axes };

@@ -13,7 +13,7 @@ describe('Cơ sở ghép', () => {
     expect(b.personality).toBe('ruggedness');
     b = toggleLanguage(b, 'vietnamese'); b = toggleLanguage(b, 'cyrl'); b = toggleLanguage(b, 'cyrl');
     expect(b.languages).toEqual(['vietnamese']);
-    expect(basisCount(setAxis(b, 'weight', 'moderate'))).toBe(3);
+    expect(basisCount(setAxis(b, 'weight', 'moderate'))).toBe(2); // Aaker chưa tính vào số mục (ẩn ở 0.9.3)
     expect(basisCount(EMPTY_BASIS)).toBe(0);
   });
   it('keepLanguages needs every chosen script, but keeps fonts whose scripts are unknown', () => {

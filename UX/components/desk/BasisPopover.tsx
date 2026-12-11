@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { Icon } from '../sidebar/icons';
 import { TermTip } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
-import { AXES, EMPTY_BASIS, LEVELS, PERSONALITIES, setAxis, toggleLanguage, togglePersonality, type AxisId, type Basis } from './basis';
+import { AXES, EMPTY_BASIS, LEVELS, setAxis, toggleLanguage, type AxisId, type Basis } from './basis';
 
 const LANGS: Array<{ code: string; label: string }> = [
   { code: 'latn', label: 'Latin' }, { code: 'vietnamese', label: '' }, { code: 'cyrl', label: 'Cyrillic' }, { code: 'grek', label: 'Greek' },
@@ -42,10 +42,7 @@ export function BasisPopover({ basis, onBasis, roles, anchor, onApply, onClose }
             </span>
           </div>))}
       </section>
-      <section><h4><TermTip term="aaker"><span tabIndex={0}>{t('basis.personality')}</span></TermTip></h4>
-        <div className="fa-basis-chips" role="group" aria-label={t('basis.personality')} data-testid="basis-personality">
-          {PERSONALITIES.map(p => <button key={p} type="button" className="fa-tray-chip" aria-pressed={basis.personality === p} data-p={p} onClick={() => onBasis(togglePersonality(basis, p))}>{t(`basis.p.${p}` as 'basis.p.sincerity')}</button>)}
-        </div></section>
+      {/* Tính cách (Aaker): ẩn ở 0.9.3 — lõi chưa đo 5 chiều cho từng font; làm ở 0.9.4. */}
       <section><h4>{t('basis.languages')}</h4>
         <div className="fa-basis-chips" role="group" aria-label={t('basis.languages')} data-testid="basis-languages">
           {LANGS.map(l => <button key={l.code} type="button" className="fa-tray-chip" aria-pressed={basis.languages.includes(l.code)} data-lang={l.code} onClick={() => onBasis(toggleLanguage(basis, l.code))}>{l.label || t('basis.lang.vi')}</button>)}
