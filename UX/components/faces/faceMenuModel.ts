@@ -6,6 +6,7 @@ import type { FaceRow } from '../../features/library-grid/types';
 import type { View } from '../../store/ui';
 import type { MenuEntry } from '../ui/Menu';
 import { t, formatNumber, tn } from '../../i18n';
+import { arrangeMenu, menuItem } from './menuSpec';
 
 export type FaceMenuActions = {
   openDetail(row: FaceRow): void;
@@ -66,55 +67,50 @@ export function buildFaceMenu(rows: readonly FaceRow[], ctx: FaceMenuCtx): MenuE
   const { actions: a } = ctx;
   const n = rows.length;
   const one = n === 1 ? rows[0] : null;
-  const out: MenuEntry[] = [];
-  if (ctx.extra?.length) out.push(...ctx.extra, { type: 'sep', id: 'sep-extra' });
+  const head: MenuEntry[] = [];
+  const body: MenuEntry[] = [];
+  const tail: MenuEntry[] = [];
+  if (ctx.extra?.length) head.push(...ctx.extra, { type: 'sep', id: 'sep-extra' });
 
   if (one) {
-    out.push(
-      { id: 'open', icon: ico('info'), label: t('faces.open'), onSelect: () => a.openDetail(one) },
-      { id: 'family', icon: ico('family'), label: t('sim.viewFamily'), onSelect: () => a.viewFamily(one) },
-      { id: 'similar', icon: ico('similar'), label: t('faces.similar'), onSelect: () => a.findSimilar(one) },
-      { id: 'pair', icon: ico('pair'), label: t('faces.pair'), onSelect: () => a.pairWith(one) },
-      { type: 'sep', id: 'sep-nav' },
+    body.push(
+      menuItem('open', { onSelect: () => a.openDetail(one) }),
+      menuItem('family', { onSelect: () => a.viewFamily(one) }),
+      menuItem('similar', { onSelect: () => a.findSimilar(one) }),
+      menuItem('pair', { onSelect: () => a.pairWith(one) }),
     );
   } else {
-    out.push({ type: 'label', id: 'count', text: tn('faces.selectedN', { n: formatNumber(n) }) });
-    if (a.compare && a.pairThese) out.push(
-      { id: 'compare', icon: ico('compare'), label: t('topbar.compare'), hint: '⇧C', onSelect: () => a.compare!(rows) },
-      { id: 'pair-these', icon: ico('pair'), label: t('topbar.pairThese'), hint: '⇧P', onSelect: () => a.pairThese!(rows) },
-      { type: 'sep', id: 'sep-nav' },
+    head.push({ type: 'label', id: 'count', text: tn('faces.selectedN', { n: formatNumber(n) }) });
+    if (a.compare && a.pairThese) body.push(
+      menuItem('compare', { hint: '⇧C', onSelect: () => a.compare!(rows) }),
+      menuItem('pair-these', { hint: '⇧P', onSelect: () => a.pairThese!(rows) }),
     );
   }
 
   const allFav = rows.every(ctx.isFavorite);
-  out.push({ id: 'fav', icon: ico('star'), label: allFav ? t('faces.unfav') : t('faces.fav'), onSelect: () => a.setFavorite(rows, !allFav) });
-  out.push({ id: 'project', icon: ico('plus'), label: t('faces.addToProject'), items: projectEntries(rows, ctx) });
+  body.push(menuItem('fav', { onSelect: () => a.setFavorite(rows, !allFav) }, { on: allFav }));
+  body.push(menuItem('project', { items: projectEntries(rows, ctx) }));
   const tagItems: MenuEntry[] = ctx.tags === null
     ? [{ id: 'loading', label: t('faces.loading'), disabled: true }]
     : ctx.tags.map(t => ({ id: `tag-${t.id}`, label: t.name, hint: String(t.faceCount), onSelect: () => a.tag(rows, t.id, t.name) }));
-  out.push({ id: 'tag', icon: ico('tag'), label: t('faces.tag'), items: [...tagItems, ...(tagItems.length ? [{ type: 'sep' as const, id: 'sep-tag' }] : []), { id: 'new-tag', label: t('faces.newTag'), onSelect: () => a.newTag(rows) }] });
+  body.push(menuItem('tag', { items: [...tagItems, ...(tagItems.length ? [{ type: 'sep' as const, id: 'sep-tag' }] : []), { id: 'new-tag', label: t('faces.newTag'), onSelect: () => a.newTag(rows) }] }));
 
   const usable = rows.filter(r => !r.missing);
   const allActive = usable.length > 0 && usable.every(ctx.isActive);
-  out.push({
-    id: 'activate', icon: ico('power'), label: allActive ? t('faces.deactivate') : t('faces.activate'), disabled: usable.length === 0, reason: t('faces.missingFile'),
-    onSelect: () => a.setActive(usable, !allActive),
-  });
+  body.push(menuItem('activate', { disabled: usable.length === 0, reason: t('faces.missingFile'), onSelect: () => a.setActive(usable, !allActive) }, { on: allActive }));
 
   if (a.copyToLibrary && rows.some(r => r.libraryState === 'none' && !r.missing)) {
-    out.push({ id: 'to-library', icon: ico('book'), label: t('lib.copy.menu'), hint: undefined, onSelect: () => a.copyToLibrary!(rows) });
+    body.push(menuItem('to-library', { onSelect: () => a.copyToLibrary!(rows) }));
   }
-  out.push({ type: 'sep', id: 'sep-file' });
-  out.push({ id: 'reanalyze', icon: ico('refresh'), label: t('faces.reanalyze'), disabled: usable.length === 0, reason: t('faces.missingFile'), onSelect: () => a.reanalyze(usable) });
-  out.push({
-    id: 'reveal', icon: ico('folder'), label: t('faces.reveal'), disabled: !one || !one.path || one.missing,
-    reason: !one ? t('faces.revealNeedOne') : t('faces.missingFile'),
+  body.push(menuItem('reanalyze', { disabled: usable.length === 0, reason: t('faces.missingFile'), onSelect: () => a.reanalyze(usable) }));
+  body.push(menuItem('reveal', {
+    disabled: !one || !one.path || one.missing, reason: !one ? t('faces.revealNeedOne') : t('faces.missingFile'),
     onSelect: () => { if (one) a.reveal(one); },
-  });
-  out.push({ id: 'copy', icon: ico('copy'), label: t('faces.copyName'), onSelect: () => a.copyNames(rows) });
+  }));
+  body.push(menuItem('copy', { onSelect: () => a.copyNames(rows) }));
   if (ctx.view.startsWith('col:')) {
     const id = Number(ctx.view.slice(4));
-    out.push({ id: 'unproject', icon: ico('minus'), label: t('faces.removeFromProject'), onSelect: () => a.removeFromProject(rows, id) });
+    tail.push({ id: 'unproject', icon: ico('minus'), label: t('faces.removeFromProject'), onSelect: () => a.removeFromProject(rows, id) });
   }
-  return out;
+  return [...head, ...arrangeMenu(body), ...tail];
 }

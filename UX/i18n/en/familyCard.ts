@@ -7,7 +7,7 @@ export const EN_FAMILY = {
   'fam.offline': 'Offline — this style cannot be previewed yet', 'fam.noPreview': 'This style cannot be previewed', 'fam.sample': 'Hamburgefonts',
   'peek.families': '{n} families', 'peek.faces': '{n} styles', 'peek.ofFamilies': 'from {n} families', 'peek.active': '{n} active', 'peek.cloud': '{n} not downloaded', 'peek.more': '+{n} more', 'peek.moreActions': 'More actions…',
   'fam.applies': 'applies to {n}/{m}', 'fam.lists': 'Add to Font Set / Pairing…', 'fam.needLocal': 'Needs fonts already on this Mac', 'fam.view': 'View family',
-  'fam.unfav': 'Remove from favourites', 'fam.tag': 'Tag', 'fam.noTags': 'No tags yet — create one in the sidebar', 'fam.reveal': 'Show in Finder', 'fam.menu': 'Actions for {n} families',
+  'fam.repHint': 'style {style}', 'fam.unfav': 'Remove from favourites', 'fam.tag': 'Tag', 'fam.noTags': 'No tags yet — create one in the sidebar', 'fam.reveal': 'Show in Finder', 'fam.menu': 'Actions for {n} families',
   'fam.actFail': 'That didn’t work: {msg}', 'fam.someFailed': '{n} files could not be activated',
   'fam.confirm.title': 'Name clash with an active font', 'fam.confirm.body': '{n} files of {name} share a name with an active font. With both on, design apps may pick the wrong one.', 'fam.confirm.ok': 'Activate anyway', 'fam.confirm.cancel': 'Cancel',
 } as const;

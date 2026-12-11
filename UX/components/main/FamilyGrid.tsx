@@ -27,6 +27,7 @@ import { useFaceActions } from '../faces/FaceActions';
 import { Modal } from '../Modal';
 import { Icon, type IconName } from '../sidebar/icons';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
+import { arrangeMenu, menuItem } from '../faces/menuSpec';
 import { compareRows, pairRows, shortcutBlocked } from './SelectionPill';
 import { runReanalyze } from '../faces/reanalyze';
 
@@ -404,32 +405,41 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   };
 
   const entries = (targets: FamilyCardDto[], at: () => MenuAnchor): MenuEntry[] => {
-    const ico = (name: IconName) => <Icon name={name} size={15} />;
     const m = targets.length;
+    const one = m === 1 ? targets[0]! : null;
     const allActive = targets.every(c => c.availability === 'active');
     const allFav = targets.every(c => c.isFavorite);
     const reps = targets.flatMap(c => repFace(c) ?? []);
     const part = applies(reps.length, m);
-    return [
-      { id: 'active', icon: ico('power'), label: t(m > 1 ? (allActive ? 'fam.offAll' : 'fam.onAll') : allActive ? 'fam.off' : 'fam.on'), onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) },
-      ...(scope?.entries(targets) ?? []),
-      { id: 'fav', icon: ico('star'), label: t(allFav ? 'fam.unfav' : 'fam.fav'), onSelect: () => void favorite(targets, !allFav) },
-      ...(faceActions ? [{ id: 'lists', icon: ico('folder'), label: t('fam.lists'), hint: part, disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void addToLists(targets, at()) }] : []),
-      ...(m > 1 ? [
-        { id: 'compare', icon: ico('compare'), label: t('topbar.compare'), hint: part, disabled: reps.length < 2, reason: t('fam.needLocal'), onSelect: () => compareRows(reps) },
-        { id: 'pair', icon: ico('pair'), label: t('topbar.pairThese'), hint: part, disabled: reps.length < 2, reason: t('fam.needLocal'), onSelect: () => pairRows(reps) },
-      ] : []),
-      {
-        id: 'tag', icon: ico('tag'), label: t('fam.tag'), disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
+    const rep = one ? repFace(one) : null;
+    /** Giống / Ghép từ họ: dùng kiểu đại diện (Regular, không có thì kiểu đầu) và nói rõ ở mục. */
+    const viaRep = one ? t('fam.repHint', { style: one.styles[defaultStyleIndex(one.styles, one.previewStyle)]?.name ?? '' }) : undefined;
+    const goRep = (tab: 'sim' | 'pair') => { if (!rep) return; show(`${rep.hashHex}:${rep.faceIndex}`); useUiStore.getState().setPanelTab(tab); };
+    const body: MenuEntry[] = [
+      ...(one ? [
+        menuItem('open', { disabled: !rep && !scope, reason: t('fam.needLocal'), onSelect: () => { if (scope) scope.open(one); else if (rep) show(`${rep.hashHex}:${rep.faceIndex}`); } }),
+        ...(scope ? [] : [menuItem('family', { disabled: !localFaces(one).length, reason: t('fam.needLocal'), onSelect: () => open(one) })]),
+        menuItem('similar', { hint: viaRep, disabled: !rep || !!scope, reason: t('fam.needLocal'), onSelect: () => goRep('sim') }),
+        menuItem('pair', { hint: viaRep, disabled: !rep || !!scope, reason: t('fam.needLocal'), onSelect: () => goRep('pair') }),
+      ] : [
+        menuItem('compare', { hint: part, disabled: reps.length < 2, reason: t('fam.needLocal'), onSelect: () => compareRows(reps) }),
+        menuItem('pair-these', { hint: part, disabled: reps.length < 2, reason: t('fam.needLocal'), onSelect: () => pairRows(reps) }),
+      ]),
+      menuItem('fav', { onSelect: () => void favorite(targets, !allFav) }, { on: allFav }),
+      ...(faceActions ? [menuItem('project', { hint: part, disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void addToLists(targets, at()) })] : []),
+      menuItem('tag', {
+        disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
         items: tags.map(x => {
           const has = targets.every(c => c.tagIds.includes(x.id));
           return { id: `tag:${x.id}`, label: x.name, checked: has, onSelect: () => void tag(targets, x.id, !has) };
         }),
-      },
-      { type: 'sep' },
-      { id: 'reanalyze', icon: ico('refresh'), label: t('faces.reanalyze'), hint: applies(targets.filter(c => localFaces(c).length).length, m), disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void runReanalyze(api, targets.flatMap(localFaces)) },
-      { id: 'reveal', icon: ico('folder'), label: t('fam.reveal'), disabled: m !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) },
+      }),
+      menuItem('activate', { onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) }, { on: allActive, family: true, multi: m > 1 }),
+      menuItem('reanalyze', { hint: applies(targets.filter(c => localFaces(c).length).length, m), disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void runReanalyze(api, targets.flatMap(localFaces)) }),
+      menuItem('reveal', { disabled: m !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) }),
     ];
+    const own = scope?.entries(targets) ?? [];
+    return [...own, ...(own.length ? [{ type: 'sep' as const, id: 'sep-source' }] : []), ...arrangeMenu(body)];
   };
 
   // Side Peek và thanh chọn dùng đúng các hành động này.
