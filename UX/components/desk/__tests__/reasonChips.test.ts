@@ -11,7 +11,7 @@ describe('reasonChips', () => {
     expect(c.every(x => x.tip.length > 0)).toBe(true);
   });
   it('adds a VI ok chip when nothing is missing and a count chip (bad) when characters are missing', () => {
-    expect(reasonChips([w('serif_vs_sans')], { viMissing: 0 }).at(-1)).toMatchObject({ code: 'vi_ok', text: '✓ VI', bad: false });
+    expect(reasonChips([w('serif_vs_sans')], { viMissing: 0 }).at(-1)).toMatchObject({ code: 'vi_ok', text: 'VI', bad: false });
     expect(reasonChips([w('serif_vs_sans')], { viMissing: 3 }).at(-1)).toMatchObject({ code: 'missing_vietnamese', text: 'VI −3', bad: true });
   });
   it('shows an axis chip only with a real number (Δx-height 6%, Δweight 300); never a bare label', () => {

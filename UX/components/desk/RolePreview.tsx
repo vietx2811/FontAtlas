@@ -18,8 +18,8 @@ export const slotSize = (style: unknown): number | undefined => { const n = (sty
 function Slot({ api, row, text, size, testId, label, onEdit, onFocus }: { api: Api; row: FaceRowDto; text: string; size: number; testId?: string; label: string; onEdit(text: string): void; onFocus(): void }): React.JSX.Element {
   const fam = useFontFamily(api, row);
   // Sửa mẫu chữ tại chỗ: chỉ giữ trong phiên (theo vai), chỉ chữ thuần, Enter hoặc Esc thoát.
-  return <div className="fa-prev-text" data-testid={testId} contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} aria-label={label}
-    onFocus={onFocus} onBlur={e => onEdit(e.currentTarget.textContent ?? '')} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); } }} style={{ fontFamily: fam ? `"${fam}", var(--font-ui)` : undefined, fontWeight: row.weightClass ?? undefined, fontStyle: row.isItalic ? 'italic' : undefined, fontSize: size, lineHeight: size >= 28 ? 1.15 : 1.5 }}>{text}</div>;
+  return <div className="fa-prev-text" data-big={size >= 28 || undefined} data-testid={testId} contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} aria-label={label}
+    onFocus={onFocus} onBlur={e => onEdit(e.currentTarget.textContent ?? '')} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); } }} style={{ fontFamily: fam ? `"${fam}", var(--font-ui)` : undefined, fontWeight: row.weightClass ?? undefined, fontStyle: row.isItalic ? 'italic' : undefined, fontSize: size, ['--fs' as string]: `${size}px`, lineHeight: size >= 28 ? 1.15 : 1.5 }}>{text}</div>;
 }
 
 /** Lý do của riêng một ô gợi ý: mức hợp vai + tối đa 2 lý do; đủ danh sách ở tooltip. Mã chưa có câu thì bỏ qua. */

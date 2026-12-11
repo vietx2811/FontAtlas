@@ -48,6 +48,6 @@ export function reasonChips(reasons: readonly WhyDto[] = [], opts: { viMissing?:
   for (const w of match) push(w, false);
   for (const w of off) push(w, true);
   if (opts.viMissing && opts.viMissing > 0) out.push({ code: 'missing_vietnamese', icon: 'lang', text: `VI −${opts.viMissing}`, tip: t('pick.viMissing.note'), bad: true });
-  else if (reasons.length > 0 && opts.viMissing === 0) out.push({ code: 'vi_ok', icon: 'check', text: '✓ VI', tip: t('rc.viOk'), bad: false });
+  else if (reasons.length > 0 && opts.viMissing === 0) out.push({ code: 'vi_ok', icon: 'check', text: 'VI', tip: t('rc.viOk'), bad: false });
   return out.slice(0, opts.max ?? 4);
 }

@@ -58,7 +58,7 @@ export function ComboGrid({ api, combo, caseVi, pinned, style, nonce, onUse }: {
               <p className="fa-combo-names" data-testid="combo-names"><span><small>{head.role.name}</small> {faceLabel(head.row)}</span><span><small>{body.role.name}</small> {faceLabel(body.row)}</span></p>
               <p className="fa-combo-why" data-testid="combo-why">
                 {chips.map(c => <Tooltip key={c.code} label={c.tip}><span className="fa-rc" data-bad={c.bad || undefined} tabIndex={0}><Icon name={c.icon} size={12} />{c.text}</span></Tooltip>)}
-                <Tooltip label={t('rc.score')}><span className="fa-rc fa-rc-score" tabIndex={0}><Icon name="star" size={12} />{formatNumber(pct(s.score))}</span></Tooltip>
+                <Tooltip label={t('rc.score')}><span className="fa-rc fa-rc-score" tabIndex={0}>{formatNumber(pct(s.score))}</span></Tooltip>
               </p>
             </li>);
         })}

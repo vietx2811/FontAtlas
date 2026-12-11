@@ -517,7 +517,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           {!loading && !candError && all.length > 0 && cands.length === 0 && <p className="fa-desk-hint" data-testid="pick-filtered">{t('pick.filtered', { n: hiddenN })}</p>}
           <CandStrip label={t('desk.picker')} stale={loading && all.length > 0} selected={idx}>
             {cands.map((c, i) => {
-              const tq = smart && techniques.length > 0 ? techniqueOfItem(c) : null;
+              const tq = smart && source === 'pair' && techniques.length > 0 ? techniqueOfItem(c) : null;
               const head = tq && (i === 0 || techniqueOfItem(cands[i - 1]) !== tq);
               return (<Fragment key={`${c.face.hashHex}:${c.face.faceIndex}`}>
               {head && <li role="presentation" className="fa-tech-group" data-testid="tech-group">{tq === 'other' ? t('tech.other') : <Tooltip label={t(`tech.${tq}.tip`)}><span tabIndex={0}>{t(`style.${tq}`)}</span></Tooltip>}</li>}
