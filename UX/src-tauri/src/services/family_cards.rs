@@ -196,6 +196,27 @@ fn tags_all_faces(m: &Marks, keys: &[FaceKey]) -> Vec<i64> {
 }
 
 /// Dựng toàn bộ thẻ (Library + danh mục Google). Chưa có bộ nhớ đệm: đo ở `family_cards_bench`.
+/// Giao (mọi style đã đo phủ) và phần hợp-trừ-giao (chỉ một số style phủ) của `scripts` các face trong họ.
+/// Face `None` (chưa tính độ phủ) bị bỏ qua; không face nào có dữ liệu → `(None, None)`. Thứ tự giữ theo face đầu, rồi theo thứ tự gặp.
+pub(crate) fn family_scripts<'a>(faces: impl Iterator<Item = Option<&'a Vec<String>>>) -> (Option<Vec<String>>, Option<Vec<String>>) {
+    let mut inter: Option<Vec<String>> = None;
+    let mut union: Vec<String> = Vec::new();
+    for s in faces.flatten() {
+        for x in s {
+            if !union.contains(x) {
+                union.push(x.clone());
+            }
+        }
+        match inter.as_mut() {
+            None => inter = Some(s.clone()),
+            Some(i) => i.retain(|x| s.contains(x)),
+        }
+    }
+    let Some(inter) = inter else { return (None, None) };
+    let some: Vec<String> = union.into_iter().filter(|x| !inter.contains(x)).collect();
+    (Some(inter), (!some.is_empty()).then_some(some))
+}
+
 fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
     let rows = all_rows(state)?;
     let eff = library::effective_classes(state).ok();
@@ -300,6 +321,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             })
             .collect();
         let any_active = rs.iter().any(|r| is_active(r));
+        let (scripts, scripts_some) = family_scripts(rs.iter().map(|r| r.scripts.as_ref()));
         faces_of_card.insert(format!("library:{}", norm(&family)), uniq_faces(&rs));
         let style_list: Vec<(Option<u16>, bool)> = rs.iter().map(|r| (r.weight_class, r.is_italic)).collect();
         out.push(FamilyCardDto {
@@ -324,6 +346,8 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             update_available: false,
             local_copy: false,
             date_added: None,
+            scripts,
+            scripts_some,
         });
         if let Some(card) = out.last() {
             facts_of_card.insert(card_id(&card.key), CardFacts::of(style_list.into_iter(), card, Vec::new()));
@@ -386,6 +410,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             let preview_style = styles_all.iter().position(|s| !s.italic && s.weight == Some(400)).or(if styles_all.is_empty() { None } else { Some(0) }).map(|i| i as u32);
             // đã tải: yêu thích theo face (dấu theo họ đã được chuyển xuống face khi tải); chưa tải: dấu theo họ
             let is_fav = if downloaded { rs.iter().any(|r| r.is_favorite) } else { mk.google_fav.contains(&fk) };
+            let (scripts, scripts_some) = if downloaded { family_scripts(rs.iter().map(|r| r.scripts.as_ref())) } else { (None, None) };
             faces_of_card.insert(format!("google:{fk}"), uniq_faces(&rs));
             let mut tag_ids = if downloaded { tags_all_faces(&mk, &keys) } else { mk.fam_tags.get(&("google", fk.clone())).cloned().unwrap_or_default() };
             tag_ids.sort_unstable();
@@ -412,6 +437,8 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                 update_available: installed.is_some_and(|(_, p)| gf::outdated(fam, p)),
                 local_copy: !fam.styles.is_empty() && fam.styles.iter().all(|st| local_ps.contains(&st.post_script_name.to_lowercase())),
                 date_added: fam.date_added.clone(),
+                scripts,
+                scripts_some,
             });
             if let Some(card) = out.last() {
                 let formats = fam.files.iter().filter_map(|f| f.path.rsplit_once('.')).map(|(_, x)| x.to_ascii_lowercase()).collect();
@@ -512,6 +539,9 @@ const LIBRARY_READS: &[&str] = &[
     "SELECT * FROM file_locations",
     "SELECT * FROM faces",
     "SELECT hash, face_index, analyzer_version, source, analyzed_at, length(metadata_json) FROM analyses",
+    // Thẻ họ mang `scripts` (độ phủ script). `face_lang_state` ghi cùng giao dịch với `face_langs` của face đó nên dấu của nó đủ báo thay đổi,
+    // không phải băm cả `face_langs` (hàng triệu dòng).
+    "SELECT * FROM face_lang_state",
 ];
 
 /// Tên các bảng trong `LIBRARY_READS` (test đối chiếu với bảng truy vấn thẻ thật sự đọc).
@@ -1122,4 +1152,39 @@ pub fn preview_family_style(state: &AppState, key: &FamilyKeyDto, style_index: u
         weight: Some(st.weight as u16),
         italic: st.style == "italic",
     })
+}
+
+#[cfg(test)]
+mod scripts_tests {
+    use super::family_scripts;
+
+    fn v(x: &[&str]) -> Vec<String> {
+        x.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn intersection_is_what_every_style_covers_and_union_minus_it_is_some() {
+        let (a, b, c) = (v(&["Latn", "Cyrl", "Grek"]), v(&["Latn", "Cyrl"]), v(&["Latn", "Hebr"]));
+        let (i, some) = family_scripts([Some(&a), Some(&b), Some(&c)].into_iter());
+        assert_eq!(i, Some(v(&["Latn"])));
+        assert_eq!(some, Some(v(&["Cyrl", "Grek", "Hebr"])));
+    }
+
+    #[test]
+    fn identical_styles_have_no_some_and_unmeasured_faces_are_skipped() {
+        let a = v(&["Latn", "Cyrl"]);
+        let (i, some) = family_scripts([Some(&a), None, Some(&a)].into_iter());
+        assert_eq!(i, Some(a.clone()));
+        assert_eq!(some, None);
+        assert_eq!(family_scripts([None, None].into_iter()), (None, None));
+        assert_eq!(family_scripts(std::iter::empty()), (None, None));
+    }
+
+    #[test]
+    fn a_style_with_no_full_script_empties_the_intersection() {
+        let (a, b) = (v(&["Latn"]), v(&[]));
+        let (i, some) = family_scripts([Some(&a), Some(&b)].into_iter());
+        assert_eq!(i, Some(v(&[])));
+        assert_eq!(some, Some(v(&["Latn"])));
+    }
 }

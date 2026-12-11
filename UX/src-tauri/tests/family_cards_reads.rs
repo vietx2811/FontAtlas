@@ -32,9 +32,9 @@ fn watch(conn: &rusqlite::Connection, reads: &Reads) {
 }
 
 /// Đọc khi dựng thẻ nhưng KHÔNG đổi nội dung thẻ: thêm vào đây phải giải thích vì sao.
-/// `face_langs`/`face_lang_state`: `query_faces` đọc để gắn huy hiệu ngôn ngữ cho hàng face; thẻ họ không dùng
-/// `lang_badge` (thẻ lấy tiếng Việt từ `faces.vi_*`). Nếu thẻ bắt đầu hiện huy hiệu đó thì chuyển sang LIBRARY_READS.
-const NOT_IN_CARDS: &[&str] = &["face_langs", "face_lang_state"];
+/// `face_langs`: chỉ để gắn `scripts`; ghi cùng giao dịch với `face_lang_state` (đã khai trong LIBRARY_READS), nên dấu của bảng đó đã đủ
+/// báo đổi mà không phải băm cả `face_langs` (hàng triệu dòng).
+const NOT_IN_CARDS: &[&str] = &["face_langs"];
 
 #[test]
 fn every_library_table_the_cards_read_is_declared() {

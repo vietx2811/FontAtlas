@@ -126,6 +126,15 @@ pub struct FamilyCardDto {
     pub local_copy: bool,
     /// Ngày thêm vào danh mục/Library (ISO `YYYY-MM-DD`), để sắp xếp "mới nhất".
     pub date_added: Option<String>,
+    /// Script (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà MỌI style đã đo của họ phủ đủ
+    /// (giao các `FaceRowDto.scripts`). Face chưa tính độ phủ thì bỏ qua; không face nào có dữ liệu (hoặc họ chưa tải) → thiếu field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub scripts: Option<Vec<String>>,
+    /// Script chỉ MỘT SỐ style phủ (hợp trừ giao) — tooltip ghi "một số kiểu có". Thiếu khi mọi style như nhau.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub scripts_some: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, TS)]
