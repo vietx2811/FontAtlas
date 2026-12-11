@@ -61,13 +61,27 @@ describe('sidebar menu actions', () => {
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Bộ xuất/ })); await settle();
     fireEvent.click(item(/^Xuất…/)); await settle();
     expect(picked).toHaveBeenCalled();
-    expect(exp).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ hashHex: rows[0].hashHex })]), '/Users/me/Out', { zip: false });
+    expect(exp).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ hashHex: rows[0].hashHex })]), '/Users/me/Out', { zip: false, zipName: null });
     expect(exp.mock.calls[0][0]).toHaveLength(3);
     const toast = useNoticeStore.getState().notices.at(-1)!;
     expect(toast.text).toBe('Đã chép 3 file font');
     expect(toast.action?.label).toBe('Hiện trong Finder');
     await act(async () => { toast.action!.run(); }); await settle();
     expect(reveal).toHaveBeenCalledWith('/Users/me/Out');
+  });
+
+  it('Font Set · Xuất thành file zip… sends zip:true and toasts the zip result', async () => {
+    const api = createMockApi();
+    render(<Sidebar api={api} pickFolder={async () => '/Users/me/Out'} />); await settle();
+    const col = await api.createCollection('Bộ zip', '#3E63DD');
+    const rows = (await api.queryFaces({ limit: 2 })).items;
+    await api.addToCollection(col.id, rows.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex })));
+    useUiStore.getState().bumpLibrary(false); await settle();
+    const exp = vi.spyOn(api, 'exportFacesToFolder');
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^Bộ zip/ })); await settle();
+    fireEvent.click(item(/^Xuất thành file zip…/)); await settle();
+    expect(exp).toHaveBeenCalledWith(expect.any(Array), '/Users/me/Out', { zip: true, zipName: 'Bộ zip' });
+    expect(useNoticeStore.getState().notices.at(-1)!.text).toBe('Đã gói 2 file font vào một file zip');
   });
 
   it('Font Set · Xuất… does nothing when the folder dialog is cancelled; a protected folder shows the error', async () => {

@@ -52,6 +52,7 @@ export const EN_VIEW: Record<keyof typeof VIEW_I18N, string> = {
   'smenu.clearTag': 'Clear tag filter',
   'smenu.duplicate': 'Duplicate',
   'smenu.export': 'Export…',
+  'smenu.exportZip': 'Export as zip…',
   'smenu.export.none': 'No fonts to export',
   'smenu.colour': 'Change colour…',
   'smenu.activateTagged': 'Activate all fonts with this tag',
@@ -104,5 +105,5 @@ export const EN_VIEW: Record<keyof typeof VIEW_I18N, string> = {
   'smenu.off.title': 'Deactivate {n} fonts?',
   'smenu.off.body': 'Font Atlas will deactivate the active fonts. Apps that are using one of them may need to be reopened.',
   'smenu.off.ok': 'Deactivate fonts',
-  'export.done': 'Copied {n} font files', 'export.doneSkipped': 'Copied {n} font files; skipped {skipped} fonts (cloud, no file or Adobe)', 'export.cancelled': 'Cancelled; kept the {n} files already copied', 'export.reveal': 'Show in Finder', 'export.fail': 'Couldn’t export: {msg}',
+  'export.done': 'Copied {n} font files', 'export.doneSkipped': 'Copied {n} font files; skipped {skipped} fonts (cloud, no file or Adobe)', 'export.cancelled': 'Cancelled; kept the {n} files already copied', 'export.zipDone': 'Packed {n} font files into one zip', 'export.zipSkipped': 'Packed {n} font files into one zip; skipped {skipped} fonts (cloud, no file or Adobe)', 'export.reveal': 'Show in Finder', 'export.fail': 'Couldn’t export: {msg}',
 };

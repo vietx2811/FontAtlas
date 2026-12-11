@@ -4,4 +4,8 @@ export type ExportOptsDto = {
 /**
  * `true` = gói tất cả vào MỘT file `.zip` trong thư mục đích (không nén: font đã nén sẵn).
  */
-zip: boolean, };
+zip: boolean, 
+/**
+ * Tên file zip (không gồm `.zip`), thường là tên Font Set. Backend lọc ký tự nguy hiểm, cắt ~120 byte; rỗng/thiếu → "FontAtlas Fonts".
+ */
+zipName: string | null, };

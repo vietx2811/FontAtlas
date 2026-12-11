@@ -19,6 +19,28 @@ use crate::state::AppState;
 /// Từ số font này trở lên mới hiện một việc "task.export" trên khay.
 pub const TASK_MIN: usize = 8;
 const ZIP_NAME: &str = "FontAtlas Fonts";
+const ZIP_NAME_MAX: usize = 120;
+
+/// Tên file zip an toàn từ tên người dùng: bỏ `/ \ : \0`, ký tự điều khiển và "..", bỏ dấu chấm/khoảng trắng ở đầu và cuối,
+/// cắt ~120 byte (không cắt giữa ký tự UTF-8); rỗng sau khi lọc → "FontAtlas Fonts". Không gồm đuôi `.zip`.
+pub fn sanitize_zip_name(raw: Option<&str>) -> String {
+    let Some(raw) = raw else { return ZIP_NAME.to_string() };
+    let mut s: String = raw.chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':' | '\0')).collect();
+    while s.contains("..") {
+        s = s.replace("..", "");
+    }
+    let trim = |x: &str| x.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
+    let mut s = trim(&s);
+    if s.len() > ZIP_NAME_MAX {
+        let mut end = ZIP_NAME_MAX;
+        while !s.is_char_boundary(end) {
+            end -= 1;
+        }
+        s.truncate(end);
+        s = trim(&s);
+    }
+    if s.is_empty() { ZIP_NAME.to_string() } else { s }
+}
 
 /// Thư mục font: không bao giờ là đích xuất.
 fn protected_dirs() -> Vec<PathBuf> {
@@ -195,7 +217,7 @@ fn export_with_cancel(state: &Arc<AppState>, faces: &[FaceKeyDto], dest: &str, o
     let mut copied = 0u32;
     let mut used: HashSet<String> = HashSet::new();
     let zip_path = if opts.zip {
-        let n = unique_name(&format!("{ZIP_NAME}.zip"), &|c| dest.join(c).exists());
+        let n = unique_name(&format!("{}.zip", sanitize_zip_name(opts.zip_name.as_deref())), &|c| dest.join(c).exists());
         Some(dest.join(n))
     } else {
         None

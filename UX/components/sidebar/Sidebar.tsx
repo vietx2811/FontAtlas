@@ -389,12 +389,12 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       useNoticeStore.getState().push({ kind: 'info', text: t('smenu.dup.done', { name: nc.name }) });
     } catch (e) { warn(e); }
   };
-  const exportCollection = async (col: CollectionDto) => {
+  const exportCollection = async (col: CollectionDto, zip = false) => {
     try {
       const dest = await pickFolder();
       if (!dest) return;
       const p = await api.queryFaces({ collectionId: col.id, limit: 20000 });
-      await exportFaces(api, p.items, dest);
+      await exportFaces(api, p.items, dest, { zip, zipName: col.name });
     } catch (e) { warn(e); }
   };
   /** Xoá Pairing: xác nhận, rồi toast Hoàn tác 10 giây (restoreCase). */
@@ -438,6 +438,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       syncToLibrary: library && src && src.id !== library.id && src.kind !== 'loose' ? () => setSyncing(src) : undefined, syncCount: src?.notInLibrary ?? 0,
       duplicate: col ? () => void duplicateCollection(col) : c.kind === 'case' && c.id !== null ? () => void duplicateCase(c.id as number, c.name) : undefined,
       exportFonts: col ? () => void exportCollection(col) : undefined,
+      exportZip: col ? () => void exportCollection(col, true) : undefined,
       activateCase: () => { if (c.kind === 'case' && c.id !== null) void activation.activateCase(c.id); },
       caseSize: cases.find(x => x.id === c.id)?.faceCount,
       deleteCase: () => { if (c.kind === 'case' && c.id !== null) { const id = c.id; setConfirm({ title: t('smenu.delPairing.title', { name: c.name }), body: t('smenu.delPairing.body'), ok: t('smenu.delPairing.ok'), run: () => removeCase(id, c.name) }); } },
