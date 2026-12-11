@@ -32,7 +32,7 @@ import { MethodPicker } from './MethodPicker';
 import { TrayFilter } from './TrayFilter';
 import { FontCard } from './FontCard';
 import type { ComboSuggestionDto } from '../../bindings';
-import { VerticalTabs, type TrayTab } from './VerticalTabs';
+import { TrayHead, type TrayView } from './TrayHead';
 import { DraftBar, useSmartDraft } from './smartDraft';
 import { SOURCES, guessProfile, keepClasses, groupFamilies, loadSource, notFamily, tooThin, type PickItem, type PickSource, type Profile } from './pickerSources';
 import { ComboCompare } from './ComboCompare';
@@ -210,8 +210,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   // Khay: tab dọc Added (= nguồn Đã ghim) / Smart (nguồn gợi ý gần nhất, mặc định Hợp vai hoặc Ghép).
   const lastSmart = useRef<PickSource>('role');
   useEffect(() => { if (source !== 'pin') lastSmart.current = source; }, [source]);
-  const trayTab: TrayTab = source === 'pin' ? 'added' : 'smart';
-  const onTray = (tb: TrayTab) => { if (tb === 'added') chooseSource('pin'); else chooseSource(disabledSources[lastSmart.current] ? (anchor ? 'pair' : 'role') : lastSmart.current); };
+  const [trayView, setTrayView] = useState<TrayView>('fonts');
+  const [basisOpen, setBasisOpen] = useState(false);
   const disabledSources: Partial<Record<PickSource, string>> = {
     ...(!anchor ? { pair: t('pick.needAnchor', { role: roleName(anchorRoles(role)[0]) }) } : {}),
     ...(!current || current.missing ? { sim: t('pick.needAnchor', { role: roleName(role) }) } : {}),
@@ -472,14 +472,11 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
         <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} edits={edits} onMove={ids => { void api.reorderCombos(desk.caseId, ids).then(async () => { await refreshCase(); }).catch(fail); }} onSaveList={c => void saveAsList(c)} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
       <div className="fa-desk-body" data-tray={trayHidden ? 'off' : undefined}>
-        <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')} data-tab={trayTab}>
-          <VerticalTabs tab={trayTab} onTab={onTray} counts={{ added: pinnedKeys.size, smart: trayTab === 'smart' && !loading ? cands.length : undefined }} />
-          <div className="fa-tray-main" role="tabpanel" aria-labelledby={`tray-tab-${trayTab}`}>
-          <h2 aria-label={t('pick.title', { role: roleName(role) })}>{roleName(role)}</h2>
-          <div className="fa-tray-src" data-testid="tray-src">
-            <SourceTabs source={source} onSource={chooseSource} disabled={disabledSources} counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }} />
-            {source === 'pair' && <MethodPicker api={api} value={pairStyle} onChange={setPairStyle} unavailable={unavailable} />}
-          </div>
+        <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')}>
+          <div className="fa-tray-main" data-testid="tray-main">
+          <TrayHead roleName={roleName(role)} view={trayView} onView={setTrayView} source={source} onSource={chooseSource} disabled={disabledSources}
+            counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }}
+            style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={0} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} />
           {source === 'pair' && !anchor && <p className="fa-desk-hint" data-testid="desk-noanchor">{t('desk.noAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {candError && <div role="alert" className="fa-desk-err">{t('pick.fail', { msg: candError })} <button type="button" data-testid="pick-retry" onClick={() => setRetry(n => n + 1)}>{t('pick.retry')}</button></div>}
           {loading && all.length === 0 && !candError && <div className="fa-pick-loading" data-testid="pick-loading" aria-busy="true" role="status"><span className="fa-pick-skel" /><span className="fa-pick-skel" /><span className="fa-pick-skel" /></div>}

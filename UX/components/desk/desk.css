@@ -527,3 +527,22 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 /* Ẩn khay font: vùng vai dùng hết chiều cao (nhớ theo người dùng). */
 .fa-desk-body[data-tray="off"] { grid-template-rows: minmax(0, 1fr) 0 !important; }
 .fa-desk-body[data-tray="off"] > .fa-desk-picker { display: none; }
+
+/* ===== 0.9.3 B2: hàng điều khiển khay (TrayHead) ===== */
+.fa-tray .fa-tray-main > .fa-tray-head { flex: 0 0 100%; order: -3; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fa-tray-head h2 { margin: 0; font-size: var(--text-sm); }
+.fa-tray-seg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 99px; background: color-mix(in srgb, var(--card) 70%, transparent); }
+.fa-tray-seg button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 99px; color: var(--muted); font-size: var(--text-xs); }
+.fa-tray-seg button[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.fa-tray-seg button[aria-disabled="true"] { opacity: .45; cursor: default; }
+.fa-tray-seg i, .fa-tray-chip i, .fa-tray-btn i { font-style: normal; font-size: var(--text-2xs); font-variant-numeric: tabular-nums; opacity: .8; }
+.fa-tray-chips { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.fa-tray-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border: 1px solid var(--border); border-radius: 99px; font-size: var(--text-xs); color: var(--muted); white-space: nowrap; }
+.fa-tray-chip:hover { background: var(--chrome-active); color: var(--fg); }
+.fa-tray-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.fa-tray-chip[aria-disabled="true"] { opacity: .45; cursor: default; }
+.fa-tray-grow { flex: 1; }
+.fa-tray-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--text-xs); }
+.fa-tray-btn[aria-pressed="true"], .fa-tray-btn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.fa-tray-icon { padding: 0 8px; }
+.fa-tray .fa-tray-main > .fa-tray-src { display: none; }
