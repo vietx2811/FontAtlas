@@ -217,6 +217,7 @@ describe('SimilarTab', () => {
     await screen.findAllByTestId('similar-hit');
     fireEvent.click(screen.getByTestId('similar-show-all'));
     await waitFor(() => expect(useUiStore.getState().similarScope).not.toBeNull());
+    await waitFor(() => expect(useUiStore.getState().similarScope!.loading).toBe(false));
     const sc = useUiStore.getState().similarScope!;
     expect(spy).toHaveBeenCalled();
     expect(sc.name).toBe(d.row.family);
@@ -228,5 +229,30 @@ describe('SimilarTab', () => {
     expect(sc.back.view).toBe('all');
     useUiStore.getState().closeSimilar();
     expect(useUiStore.getState().similarScope).toBeNull();
+  });
+
+  it('Xem tất cả opens the Similar view at once in a loading state (skeleton, no spinner), then fills it; failure leaves an error and the way back', async () => {
+    const api = createMockApi();
+    const d = await detail();
+    let release!: () => void;
+    const real = api.similarFaces.bind(api);
+    vi.spyOn(api, 'similarFaces').mockImplementation(async (...a) => { await new Promise<void>(r => { release = r; }); return real(...a); });
+    render(<SimilarTab api={api} detail={d} />);
+    await screen.findAllByTestId('similar-hit');
+    fireEvent.click(screen.getByTestId('similar-show-all'));
+    await waitFor(() => expect(useUiStore.getState().similarScope?.loading).toBe(true)); // mở ngay, chưa có kết quả
+    expect(useUiStore.getState().similarScope!.faces).toEqual([]);
+    release();
+    await waitFor(() => expect(useUiStore.getState().similarScope!.loading).toBe(false));
+    expect(useUiStore.getState().similarScope!.faces.length).toBeGreaterThan(0);
+    useUiStore.getState().closeSimilar();
+
+    const d2 = await detail();
+    useUiStore.getState().openSimilar({ face: { hashHex: d2.row.hashHex, faceIndex: d2.row.faceIndex }, name: 'x', faces: [], scores: {}, loading: true });
+    useUiStore.getState().failSimilar({ hashHex: d2.row.hashHex, faceIndex: d2.row.faceIndex }, 'Không lấy được');
+    expect(useUiStore.getState().similarScope).toMatchObject({ loading: false, error: 'Không lấy được' });
+    useUiStore.getState().finishSimilar({ hashHex: 'other', faceIndex: 0 }, [], {}); // font khác / đã rời: bỏ qua
+    expect(useUiStore.getState().similarScope!.error).toBe('Không lấy được');
+    useUiStore.getState().closeSimilar();
   });
 });

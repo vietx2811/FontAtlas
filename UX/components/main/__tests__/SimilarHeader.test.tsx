@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useUiStore } from '../../../store/ui';
-import { SimilarHeader } from '../SimilarHeader';
+import { SimilarHeader, SimilarSkeleton } from '../SimilarHeader';
 
 const initial = useUiStore.getState();
 
@@ -26,5 +26,11 @@ describe('SimilarHeader', () => {
     fireEvent.click(screen.getByTestId('similar-back'));
     expect(useUiStore.getState().similarScope).toBeNull();
     expect(useUiStore.getState().view).toBe('star');
+  });
+  it('SimilarSkeleton renders pulsing skeleton cells and no spinner', () => {
+    render(<SimilarSkeleton />);
+    const box = screen.getByTestId('similar-skeleton');
+    expect(box.querySelectorAll('.fa-skel').length).toBeGreaterThan(6);
+    expect(box.querySelector('[class*="spin"]')).toBeNull();
   });
 });

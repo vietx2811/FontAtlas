@@ -118,7 +118,10 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
   const showAll = async () => {
     if (allBusy) return;
     setAllBusy(true); setAllError(null);
-    const openingScope = scope;
+    const src: FaceKeyDto = { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex };
+    // Mở view Similar ngay (header + skeleton) rồi mới lấy danh sách: người dùng thấy phản hồi tức thì, không còn chờ ở nút.
+    state.openSimilar({ face: src, row: detail.row as unknown as FaceRow, name: detail.row.family, style: detail.row.subfamily, faces: [], scores: {}, loading: true }, gridScrollTop());
+    const ui = useUiStore.getState();
     try {
       const faces: FaceKeyDto[] = []; const scores: Record<string, number> = {};
       for (let offset = 0; faces.length < 2000; offset += 100) { // be tối đa 100 hàng mỗi trang
@@ -126,10 +129,8 @@ export function SimilarTab({ api, detail, store = useModelStore }: { api: Api; d
         for (const it of p.items) { const k: FaceKeyDto = { hashHex: it.row.hashHex, faceIndex: it.row.faceIndex }; if (!(faceKey(k) in scores)) { faces.push(k); scores[faceKey(k)] = it.score; } }
         if (!p.items.length || offset + p.items.length >= p.total) break;
       }
-      if (!live.current || scopeRef.current !== openingScope) return;
-      if (!faces.length) { setAllError(t('sim.none')); return; }
-      state.openSimilar({ face: { hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }, row: detail.row as unknown as FaceRow, name: detail.row.family, style: detail.row.subfamily, faces, scores }, gridScrollTop());
-    } catch (e) { if (live.current) setAllError(t('sim.allFail', { msg: e instanceof Error ? e.message : String(e) })); }
+      if (!faces.length) ui.failSimilar(src, t('sim.none')); else ui.finishSimilar(src, faces, scores);
+    } catch (e) { ui.failSimilar(src, t('sim.allFail', { msg: e instanceof Error ? e.message : String(e) })); }
     finally { if (live.current) setAllBusy(false); }
   };
   const open = (id: string) => { state.select(id); state.setPanelTab('spec'); };

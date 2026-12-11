@@ -13,7 +13,7 @@ import { useNoticeStore } from '../../store/notices';
 import { dropFromSelection, rowKey, useFavoriteStore, useSelectionStore, useStarDelta } from '../../store/selection';
 import { useFaceActions } from '../faces/FaceActions';
 import { useLibrarySelection } from './useLibrarySelection';
-import { SimilarHeader } from './SimilarHeader';
+import { SimilarHeader, SimilarSkeleton } from './SimilarHeader';
 import { ZeroState } from '../zero/ZeroState';
 import { downloadTargets, libraryEmpty, notDownloadedOf, type Empty } from '../zero/zeroStates';
 import { copyToLibrary, downloadAll } from '../zero/CloudBanner';
@@ -189,7 +189,11 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
     <div ref={wrap} className="fa-lib" data-similar={similarScope ? '' : undefined} style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: width ?? '100%', height: height ?? '100%' }}>
       {similarScope && <SimilarHeader api={api} />}
       <div className="fa-lib-body" style={{ flex: 1, minHeight: 0 }}>
-      {byFamily
+      {similarScope?.loading
+        ? <SimilarSkeleton />
+        : similarScope?.error
+        ? <p role="alert" className="fa-sim-error" data-testid="similar-error">{similarScope.error}</p>
+        : byFamily
         ? <FamilyGrid key={gridRev} fontSize={fontSize} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
         : (
       <LibraryGrid key={gridRev} faceTags={faceTags} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}

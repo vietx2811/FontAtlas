@@ -75,3 +75,12 @@ export function SimilarHeader({ api }: { api: Api }): React.JSX.Element | null {
     </div>
   );
 }
+
+/** Lưới chờ của view Similar: cùng ô skeleton nhấp nháy như lưới thư viện (ui/skeleton.css), không vòng xoay. */
+export function SimilarSkeleton(): React.JSX.Element {
+  return (
+    <div className="fa-sim-skel" data-testid="similar-skeleton" role="status" aria-busy="true" aria-label={t('grid.loading')}>
+      {Array.from({ length: 18 }, (_, i) => <div key={i} className="fa-cell fa-cell-skeleton fa-skel" style={{ '--k': i % 6 } as React.CSSProperties} />)}
+    </div>
+  );
+}

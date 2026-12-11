@@ -1,3 +1,4 @@
+@import '../ui/skeleton.css';
 /* Dải tiêu đề view "Giống với …": một hàng dính trên lưới; tên font gốc là thông tin chính nên được chừa chỗ, không bị bóp vào thanh công cụ. */
 .fa-sim-head { position: relative; z-index: 5; margin-top: var(--topbar-h, 48px); flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; box-sizing: border-box; border-bottom: 1px solid var(--border); background: var(--bg); }
 .fa-sim-head-sep { flex: none; width: 1px; height: 20px; background: var(--border); }
@@ -20,3 +21,8 @@
 .fa-sim-src-sample { font-size: 20px; line-height: 1.25; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: plaintext; }
 .fa-sim-head .fa-cnt { margin-left: 0; }
 @media (max-width: 1100px) { .fa-sim-src { width: auto; max-width: 220px; } .fa-sim-src-sample { display: none; } }
+
+/* Chờ danh sách Similar: lưới ô skeleton (cùng kiểu .fa-cell-skeleton của lưới thật), lỗi là một dòng xám ở thân view. */
+.fa-sim-skel { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; padding: 10px 14px; align-content: start; height: 100%; overflow: hidden; box-sizing: border-box; }
+.fa-sim-skel .fa-cell-skeleton { height: 150px; border: 0; border-radius: var(--radius-md, 10px); background: color-mix(in srgb, var(--fg) 9%, var(--card)); }
+.fa-sim-error { margin: 0; padding: 24px 14px; color: var(--muted); font-size: var(--text-sm); }
