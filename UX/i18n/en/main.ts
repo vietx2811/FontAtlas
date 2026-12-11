@@ -87,6 +87,7 @@ export const EN_MAIN: Record<MainKey, string> = {
   'class.signal.os2_class': 'OS/2 class',
   'class.signal.name': 'Font name',
   'class.signal.cmap': 'cmap',
+  'class.signal.other': 'Other signal',
   'class.signal.post': 'post',
   'class.usage.text': 'Text (body copy)',
   'class.usage.display': 'Headline (large titles)',

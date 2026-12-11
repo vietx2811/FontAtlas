@@ -11,7 +11,13 @@ import { signalReason, topSignals } from './classSignals';
 
 const PICKABLE = ['serif', 'slab', 'sans', 'mono', 'script', 'handwriting', 'display', 'blackletter', 'symbol'];
 const tr = (key: string, fallback: string): string => { try { return (t as (k: string) => string)(key) || fallback; } catch { return fallback; } };
-const signalSource = (s: string) => tr(`class.signal.${s}`, s);
+const KNOWN_SIGNAL_SOURCES = ['measure', 'panose', 'os2_class', 'name', 'cmap', 'post'];
+/** Nguồn lạ (backend mới hơn UI) không bao giờ hiện mã thô: nhãn chung, mã chỉ ra console.debug ở dev. */
+const signalSource = (s: string) => {
+  if (KNOWN_SIGNAL_SOURCES.includes(s)) return tr(`class.signal.${s}`, tr('class.signal.other', ''));
+  if (import.meta.env?.DEV) console.debug('[ClassChip] unknown signal source:', s);
+  return tr('class.signal.other', '');
+};
 const usageLabel = (u: string) => tr(`class.usage.${u}`, u);
 
 type Props = { api: Api; face: FaceKeyDto; info: ClassificationDto; onChanged(): void };

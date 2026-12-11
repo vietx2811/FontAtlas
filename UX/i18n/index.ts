@@ -46,7 +46,7 @@ export const MAIN_I18N = {
   'class.serif.gloss': 'có chân', 'class.sans.gloss': 'không chân', 'class.mono.gloss': 'cùng độ rộng', 'class.script.gloss': 'chữ viết nối nét', 'class.slab.gloss': 'chân vuông dày', 'class.handwriting.gloss': 'chữ viết tay, các chữ rời nhau', 'class.display.gloss': 'cấu trúc đặc biệt, cỡ lớn', 'class.blackletter.gloss': 'chữ Gothic', 'class.symbol.gloss': 'ký hiệu', 'class.uncertain.gloss': 'chưa đủ chắc', 'class.unclassified.gloss': 'chưa phân tích',
   'class.edited': 'Đã sửa', 'class.auto': 'Về tự động', 'class.maybe': 'có lẽ là {label}', 'class.machine': 'Máy nghĩ: {label}', 'class.menu': 'Đổi phân loại',
   'class.error': 'Không đổi được phân loại: {msg}',
-  'class.signal.measure': 'Số đo', 'class.signal.panose': 'Panose', 'class.signal.os2_class': 'OS/2 class', 'class.signal.name': 'Tên font', 'class.signal.cmap': 'cmap', 'class.signal.post': 'post',
+  'class.signal.measure': 'Số đo', 'class.signal.panose': 'Panose', 'class.signal.os2_class': 'OS/2 class', 'class.signal.name': 'Tên font', 'class.signal.cmap': 'cmap', 'class.signal.other': 'Dấu hiệu khác', 'class.signal.post': 'post',
   'class.usage.text': 'Text (đoạn văn)', 'class.usage.display': 'Headline (tiêu đề cỡ lớn)', 'class.usage.ui': 'UI (giao diện)',
   'class.secondary': 'Có thể cũng là {label}', 'class.tip.conf': 'Độ chắc {pct}%', 'class.tip.usage': 'Dùng cho: {usage}',
   'class.sig.spacing_tiny': 'Chữ đứng rất sát nhau',
