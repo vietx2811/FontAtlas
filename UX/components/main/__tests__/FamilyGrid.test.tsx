@@ -249,12 +249,13 @@ describe('A6: menu họ dùng chung bảng với menu font', () => {
 
   it('one family: same shared items, same order, same icons/labels as the font menu; Giống/Ghép say they use the representative style', async () => {
     const { MENU_ORDER, MENU_SPEC } = await import('../../faces/menuSpec');
-    await mount();
+    const api0 = createMockApi(); await api0.createCase('Menu quán');
+    await mount(api0);
     fireEvent.contextMenu(slots()[0], { clientX: 10, clientY: 10 });
     const items = screen.getAllByRole('menuitem');
     const names = items.map(i => i.textContent ?? '');
     // Thứ tự các mục chung = thứ tự bảng chung.
-    const shown = (['open', 'family', 'similar', 'pair', 'fav', 'project', 'tag', 'activate', 'reanalyze', 'reveal'] as const).map(id => names.findIndex(n => n.startsWith(MENU_SPEC[id].label(false, id === 'activate'))));
+    const shown = (['open', 'family', 'similar', 'pair', 'fav', 'project', 'pairing', 'tag', 'activate', 'reanalyze', 'reveal', 'copy'] as const).map(id => names.findIndex(n => n.startsWith(MENU_SPEC[id].label(false, id === 'activate'))));
     expect(shown.every(i => i >= 0)).toBe(true);
     expect([...shown].sort((a, b) => a - b)).toEqual(shown);
     expect(MENU_ORDER.indexOf('open')).toBeLessThan(MENU_ORDER.indexOf('reveal'));
@@ -270,5 +271,16 @@ describe('A6: menu họ dùng chung bảng với menu font', () => {
     await settle();
     expect(useUiStore.getState().panelTab).toBe('sim');
     expect(useUiStore.getState().selectedId).toMatch(/:\d+$/);
+  });
+
+  it('Sao chép tên: one family copies just its name (several families: one name per line, built by copyFamilyNames)', async () => {
+    const written: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (x: string) => { written.push(x); } } });
+    await mount();
+    fireEvent.contextMenu(slots()[0], { clientX: 10, clientY: 10 });
+    fireEvent.click(screen.getByRole('menuitem', { name: /Sao chép tên/ }));
+    await settle();
+    expect(written[0]).not.toContain('\n');
+    expect(written[0].length).toBeGreaterThan(0);
   });
 });

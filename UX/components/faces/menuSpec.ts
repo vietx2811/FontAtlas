@@ -5,7 +5,7 @@ import { Icon, type IconName } from '../sidebar/icons';
 import type { MenuEntry } from '../ui/Menu';
 import { t } from '../../i18n';
 
-export type MenuId = 'open' | 'family' | 'similar' | 'pair' | 'compare' | 'pair-these' | 'fav' | 'project' | 'tag' | 'activate' | 'to-library' | 'reanalyze' | 'reveal' | 'copy';
+export type MenuId = 'open' | 'family' | 'similar' | 'pair' | 'compare' | 'pair-these' | 'fav' | 'project' | 'pairing' | 'tag' | 'activate' | 'to-library' | 'reanalyze' | 'reveal' | 'copy';
 /** nav = đi tới / so sánh; main = thao tác chính; file = thao tác trên file. */
 type Group = 'nav' | 'main' | 'file';
 type Spec = { icon: IconName; group: Group; label(on?: boolean, family?: boolean, multi?: boolean): string };
@@ -19,6 +19,7 @@ export const MENU_SPEC: Record<MenuId, Spec> = {
   'pair-these': { icon: 'pair', group: 'nav', label: () => t('topbar.pairThese') },
   fav: { icon: 'star', group: 'main', label: on => t(on ? 'faces.unfav' : 'faces.fav') },
   project: { icon: 'plus', group: 'main', label: () => t('faces.addToProject') },
+  pairing: { icon: 'pair', group: 'main', label: () => t('faces.addToPairing') },
   tag: { icon: 'tag', group: 'main', label: () => t('faces.tag') },
   activate: { icon: 'power', group: 'main', label: (on, family, multi) => (family ? t(multi ? (on ? 'fam.offAll' : 'fam.onAll') : on ? 'fam.off' : 'fam.on') : t(on ? 'faces.deactivate' : 'faces.activate')) },
   'to-library': { icon: 'book', group: 'main', label: () => t('lib.copy.menu') },

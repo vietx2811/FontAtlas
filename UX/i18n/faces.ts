@@ -10,6 +10,8 @@ export const FACES_I18N = {
   'faces.unfav': 'Bỏ yêu thích',
   'faces.fav': 'Yêu thích',
   'faces.addToProject': 'Thêm vào Font Set',
+  'faces.addToPairing': 'Thêm vào Pairing',
+  'faces.copiedFamOne': 'Đã sao chép tên họ font', 'faces.copiedFamN': 'Đã sao chép tên {n} họ font',
   'faces.tag': 'Gắn thẻ',
   'faces.newTag': 'Thẻ mới…',
   'faces.deactivate': 'Tắt kích hoạt',

@@ -41,7 +41,7 @@ const what = (rows: readonly FaceRow[]): string => (rows.length === 1 ? `«${fac
 const errText = (e: unknown): string => (e as { message?: string } | null)?.message ?? String(e);
 const say = (kind: 'info' | 'error', text: string): void => void useNoticeStore.getState().push({ kind, text });
 
-async function copyText(text: string): Promise<void> {
+export async function copyText(text: string): Promise<void> {
   try { await navigator.clipboard.writeText(text); return; } catch { /* WebView không cho: thử cách cũ */ }
   const ta = document.createElement('textarea');
   ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';

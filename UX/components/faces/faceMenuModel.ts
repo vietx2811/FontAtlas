@@ -45,6 +45,11 @@ export type FaceMenuCtx = {
   extra?: readonly MenuEntry[];
 };
 
+/** Mục con "Thêm vào Pairing": danh sách Case; rỗng khi chưa có Case nào. */
+export function pairingEntries(cases: readonly { id: number; name: string; faceCount: number }[], onPick: (id: number, name: string) => void): MenuEntry[] {
+  return cases.map(c => ({ id: `case-${c.id}`, label: c.name, hint: String(c.faceCount), onSelect: () => onPick(c.id, c.name) }));
+}
+
 export const faceName = (r: Pick<FaceRow, 'family' | 'subfamily'>): string => `${r.family}${r.subfamily ? ` ${r.subfamily}` : ''}`;
 
 export function projectEntries(rows: readonly FaceRow[], ctx: Pick<FaceMenuCtx, 'collections' | 'actions' | 'view'> & Partial<Pick<FaceMenuCtx, 'cases'>>): MenuEntry[] {
@@ -89,7 +94,8 @@ export function buildFaceMenu(rows: readonly FaceRow[], ctx: FaceMenuCtx): MenuE
 
   const allFav = rows.every(ctx.isFavorite);
   body.push(menuItem('fav', { onSelect: () => a.setFavorite(rows, !allFav) }, { on: allFav }));
-  body.push(menuItem('project', { items: projectEntries(rows, ctx) }));
+  body.push(menuItem('project', { items: projectEntries(rows, { ...ctx, cases: null }) }));
+  if (a.addToCase && ctx.cases?.length) body.push(menuItem('pairing', { items: pairingEntries(ctx.cases, (id, name) => a.addToCase!(rows, id, name)) }));
   const tagItems: MenuEntry[] = ctx.tags === null
     ? [{ id: 'loading', label: t('faces.loading'), disabled: true }]
     : ctx.tags.map(t => ({ id: `tag-${t.id}`, label: t.name, hint: String(t.faceCount), onSelect: () => a.tag(rows, t.id, t.name) }));

@@ -11,6 +11,8 @@ export const EN_FACES: Record<keyof typeof FACES_I18N, string> = {
   'faces.unfav': 'Remove from Favorites',
   'faces.fav': 'Favorite',
   'faces.addToProject': 'Add to Font Set',
+  'faces.addToPairing': 'Add to Pairing',
+  'faces.copiedFamOne': 'Copied the family name', 'faces.copiedFamN': 'Copied {n} family names',
   'faces.tag': 'Add tag',
   'faces.newTag': 'New tag…',
   'faces.deactivate': 'Deactivate',

@@ -14,7 +14,7 @@ import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import { useLate } from '../../features/library-grid/useLate';
 import '../../features/library-grid/gridPending.css';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
-import { t, tn } from '../../i18n';
+import { t, tn, formatNumber } from '../../i18n';
 import { fileFormat } from '../../features/library-grid/FaceCell';
 import { bucketFor, cardHeight, cellMinWidth } from '../../features/library-grid/types';
 import { useCardFields } from '../../store/cardFields';
@@ -28,6 +28,9 @@ import { Modal } from '../Modal';
 import { Icon, type IconName } from '../sidebar/icons';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 import { arrangeMenu, menuItem } from '../faces/menuSpec';
+import { pairingEntries } from '../faces/faceMenuModel';
+import { copyText } from '../faces/FaceActions';
+import { dropFacesInto } from '../dnd/dropFaces';
 import { compareRows, pairRows, shortcutBlocked } from './SelectionPill';
 import { runReanalyze } from '../faces/reanalyze';
 
@@ -92,6 +95,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const filteredTags = useUiStore(s => s.filters.tagIds);
   const [cards, setCards] = useState<(FamilyCardDto | undefined)[] | null>(null);
   const [tags, setTags] = useState<TagDto[]>([]);
+  const [cases, setCases] = useState<{ id: number; name: string; faceCount: number }[]>([]);
   const selected = useFamilySelection(s => s.cards);
   const setSelected = useFamilySelection(s => s.set);
   const faceActions = useFaceActions();
@@ -179,6 +183,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       setSelected(next);
     });
   }, [dataRev, reload, api]);
+  useEffect(() => { let alive = true; api.listCases().then(x => { if (alive) setCases(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
   useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
 
   const firstPageIn = cards !== null;
@@ -404,6 +409,22 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: e instanceof Error ? e.message : String(e) }) }); }
   };
 
+  /** Thêm vào Pairing: dùng kiểu đại diện của họ (như Giống/Ghép). */
+  const addRepToCase = async (faces: { hashHex: string; faceIndex: number }[], id: number, name: string) => {
+    if (!faces.length) return;
+    try {
+      const page = await api.queryFaces({ faceKeys: faces, offset: 0, limit: faces.length });
+      await dropFacesInto(api, page.items, { kind: 'case', id, name });
+    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: e instanceof Error ? e.message : String(e) }) }); }
+  };
+  /** Sao chép tên họ; nhiều họ thì mỗi tên một dòng. */
+  const copyFamilyNames = async (targets: FamilyCardDto[]) => {
+    try {
+      await copyText(targets.map(c => c.family).join('\n'));
+      useNoticeStore.getState().push({ kind: 'info', text: targets.length === 1 ? t('faces.copiedFamOne') : t('faces.copiedFamN', { n: formatNumber(targets.length) }) });
+    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: e instanceof Error ? e.message : String(e) }); }
+  };
+
   const entries = (targets: FamilyCardDto[], at: () => MenuAnchor): MenuEntry[] => {
     const m = targets.length;
     const one = m === 1 ? targets[0]! : null;
@@ -427,6 +448,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       ]),
       menuItem('fav', { onSelect: () => void favorite(targets, !allFav) }, { on: allFav }),
       ...(faceActions ? [menuItem('project', { hint: part, disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void addToLists(targets, at()) })] : []),
+      ...(cases.length ? [menuItem('pairing', { hint: one ? viaRep : part, disabled: !reps.length || !!scope, reason: t('fam.needLocal'), items: pairingEntries(cases, (id, name) => void addRepToCase(reps, id, name)) })] : []),
       menuItem('tag', {
         disabled: !tags.length, reason: tags.length ? undefined : t('fam.noTags'),
         items: tags.map(x => {
@@ -436,6 +458,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       }),
       menuItem('activate', { onSelect: () => void (allActive ? deactivate(targets) : activate(targets)) }, { on: allActive, family: true, multi: m > 1 }),
       menuItem('reanalyze', { hint: applies(targets.filter(c => localFaces(c).length).length, m), disabled: !reps.length, reason: t('fam.needLocal'), onSelect: () => void runReanalyze(api, targets.flatMap(localFaces)) }),
+      menuItem('copy', { onSelect: () => void copyFamilyNames(targets) }),
       menuItem('reveal', { disabled: m !== 1 || !targets[0]!.styles.some(s => s.face), onSelect: () => void reveal(targets) }),
     ];
     const own = scope?.entries(targets) ?? [];
