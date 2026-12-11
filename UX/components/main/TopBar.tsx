@@ -38,7 +38,7 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
     <header ref={header} className={`fa-topbar${familyScope || similarScope ? ' has-family' : ''} has-groups${familyScope || showSelection || showFamilies ? ' has-row' : ''}`}>
       <div className="fa-ttl">
         {familyScope && <><Tooltip label={t('main.scopeTip', { shown: count ?? '…', total: familyScope.faces.length, filtered: hasFilters ? t('main.filteredSuffix') : '' })}><button type="button" className="fa-family-chip" aria-label={t('main.scopeAria', { name: familyScope.name })} onClick={() => setView('all')}><Icon name="back" size={14} /><span>{t('main.library')}</span></button></Tooltip><span className="fa-crumb-sep" aria-hidden>›</span></>}
-        <h1>{familyScope ? familyScope.name : similarScope ? t('sim.allTitle', { name: similarScope.name }) : title}</h1>{count !== null && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
+        <h1>{familyScope ? familyScope.name : similarScope ? t('sim.allTitle', { name: similarScope.name }) : title}</h1>{count !== null && !similarScope?.loading && <span className="fa-cnt" data-testid="view-count">{count}</span>}</div>
       {/* Cụm tìm + lọc nằm bên phải, tách khỏi điều hướng bên trái. */}
       <div className="fa-tools">
         <SearchField onWarm={() => {

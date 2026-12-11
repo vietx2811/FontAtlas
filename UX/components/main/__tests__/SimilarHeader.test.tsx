@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useUiStore } from '../../../store/ui';
-import { SimilarHeader } from '../SimilarHeader';
+import { SimilarHeader, SimilarSkeleton } from '../SimilarHeader';
 import { TopBar } from '../TopBar';
 
 const initial = useUiStore.getState();
@@ -34,5 +34,11 @@ describe('SimilarHeader', () => {
     render(<TopBar api={api} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Giống với Roboto');
     await waitFor(() => expect(screen.getByTestId('view-count').textContent).toBe('1'));
+  });
+  it('SimilarSkeleton renders pulsing skeleton cells and no spinner', () => {
+    render(<SimilarSkeleton />);
+    const box = screen.getByTestId('similar-skeleton');
+    expect(box.querySelectorAll('.fa-skel').length).toBeGreaterThan(6);
+    expect(box.querySelector('[class*="spin"]')).toBeNull();
   });
 });

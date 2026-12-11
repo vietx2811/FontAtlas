@@ -36,7 +36,7 @@ export type FamilyScope = { name: string; faces: FaceKeyDto[] };
  * `scores` theo `faceKey` (0..1) cho huy hiệu %; `back` là ảnh chụp view trước để "Quay lại" trả đúng bộ lọc và vị trí cuộn.
  */
 export type SimilarScope = {
-  face: FaceKeyDto; /** Hàng đầy đủ của font gốc: có thì thẻ Gốc chọn được và có menu. */ row?: FaceRow; name: string; style?: string | null; /** Mặc định true: Compare/Pair ở thanh đáy tự thêm font gốc vào đầu bộ chọn; tắt được bằng chip. */ includeSource?: boolean; faces: FaceKeyDto[]; scores: Record<string, number>;
+  face: FaceKeyDto; /** Hàng đầy đủ của font gốc: có thì thẻ Gốc chọn được và có menu. */ row?: FaceRow; name: string; style?: string | null; /** Mặc định true: Compare/Pair ở thanh đáy tự thêm font gốc vào đầu bộ chọn; tắt được bằng chip. */ includeSource?: boolean; faces: FaceKeyDto[]; scores: Record<string, number>; /** Đang lấy danh sách: view mở ngay với skeleton, `finishSimilar` điền kết quả. */ loading?: boolean; /** Lấy danh sách thất bại: hiện lỗi ở thân view, vẫn Quay lại được. */ error?: string;
   back: { view: View; query: string; viOnly: boolean; filters: LibraryFilters; familyScope: FamilyScope | null; sort: SortPrefs; scrollTop: number };
 };
 
@@ -103,6 +103,9 @@ export interface UiActions {
   setFilters(filters: LibraryFilters): void;
   openFamily(scope: FamilyScope): void;
   openSimilar(scope: Omit<SimilarScope, 'back'>, scrollTop?: number): void;
+  /** Điền kết quả cho view Similar đang `loading` của đúng font gốc đó; bỏ qua nếu người dùng đã rời đi. */
+  finishSimilar(face: FaceKeyDto, faces: FaceKeyDto[], scores: Record<string, number>): void;
+  failSimilar(face: FaceKeyDto, error: string): void;
   closeSimilar(): void;
   setSimilarSource(on: boolean): void;
   setView(v: View): void;
@@ -238,6 +241,8 @@ export function createUiStore(): UiStore {
 
     setFilters: filters => set({ filters, viOnly: filters.vi === 'full' }),
     openSimilar: (scope, scrollTop = 0) => set(s => ({ similarScope: { ...scope, back: { view: s.view, query: s.query, viOnly: s.viOnly, filters: s.filters, familyScope: s.familyScope, sort: s.sort, scrollTop } }, familyScope: null, view: 'all', query: '', selectedId: null, style: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
+    finishSimilar: (face, faces, scores) => set(s => (s.similarScope?.loading && s.similarScope.face.hashHex === face.hashHex && s.similarScope.face.faceIndex === face.faceIndex ? { similarScope: { ...s.similarScope, faces, scores, loading: false, error: undefined } } : {})),
+    failSimilar: (face, error) => set(s => (s.similarScope?.loading && s.similarScope.face.hashHex === face.hashHex && s.similarScope.face.faceIndex === face.faceIndex ? { similarScope: { ...s.similarScope, loading: false, error } } : {})),
     setSimilarSource: on => set(s => (s.similarScope ? { similarScope: { ...s.similarScope, includeSource: on } } : {})),
     closeSimilar: () => set(s => (s.similarScope ? { ...s.similarScope.back, similarScope: null, selectedId: null } : {})),
     openFamily: familyScope => set(s => ({ ...swapFilters(s, 'all'), similarScope: null, filters: dropTags(s.view === 'gf' ? s.parkedFilters : s.filters), familyScope, view: 'all', query: '', selectedId: null, style: null, panelTab: 'spec', settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),

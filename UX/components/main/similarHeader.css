@@ -1,3 +1,4 @@
+@import '../ui/skeleton.css';
 /* Dải tiêu đề view "Giống với …": một hàng dính trên lưới; tên font gốc là thông tin chính nên được chừa chỗ, không bị bóp vào thanh công cụ. */
 .fa-sim-head { position: relative; z-index: 5; margin-top: var(--topbar-h, 48px); flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; box-sizing: border-box; border-bottom: 1px solid var(--border); background: var(--bg); }
 .fa-sim-head-sep { flex: none; width: 1px; height: 20px; background: var(--border); }
@@ -13,3 +14,8 @@
 .fa-sim-src-style { flex: none; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
 .fa-sim-src-badge { flex: none; padding: 0 7px; height: 16px; line-height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--muted); font-size: var(--text-2xs); font-weight: 600; letter-spacing: .02em; }
 @media (max-width: 1100px) { .fa-sim-src-sample { display: none; } }
+
+/* Chờ danh sách Similar: lưới ô skeleton (cùng kiểu .fa-cell-skeleton của lưới thật), lỗi là một dòng xám ở thân view. */
+.fa-sim-skel { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; padding: 10px 14px; align-content: start; height: 100%; overflow: hidden; box-sizing: border-box; }
+.fa-sim-skel .fa-cell-skeleton { height: 150px; border: 0; border-radius: var(--radius-md, 10px); background: color-mix(in srgb, var(--fg) 9%, var(--card)); }
+.fa-sim-error { margin: 0; padding: 24px 14px; color: var(--muted); font-size: var(--text-sm); }
