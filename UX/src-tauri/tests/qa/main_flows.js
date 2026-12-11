@@ -2687,14 +2687,20 @@
       slot.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 }));
       await wait(() => document.querySelector('[role=menu]'), 4000);
       const pitem = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('Thêm vào Pairing'));
-      pitem?.click(); pitem?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-      const sub = await wait(() => [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('QA Pairing Regular')), 4000);
+      const itemsOf = () => [...document.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim().slice(0, 28));
+      const menuItems0 = itemsOf();
+      const subFind = () => [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('QA Pairing Regular'));
+      pitem?.focus?.(); pitem?.click();
+      let sub = await wait(subFind, 2500);
+      if (!sub && pitem) { for (const t of ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'mousemove']) pitem.dispatchEvent(new MouseEvent(t, { bubbles: true })); sub = await wait(subFind, 2500); }
+      if (!sub && pitem) { pitem.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); sub = await wait(subFind, 2500); }
+      const menuItems1 = itemsOf(), pitemAria = pitem ? { exp: pitem.getAttribute('aria-expanded'), pop: pitem.getAttribute('aria-haspopup'), role: pitem.getAttribute('role') } : null;
       await snap('093-pairing-submenu');
       sub?.click(); await settle(1200);
       const cs = await inv('get_case', { id: pg.id });
       const js = JSON.stringify(cs);
       const fam = slot.textContent.replace(/\s+/g, ' ').trim();
-      await log('093-add-to-pairing-regular', !!sub && /Regular/.test(js) && !/Italic|Bold/.test(js.replace(/"italic":(false|null)/g, '')), { fam: fam.slice(0, 50), hasSub: !!sub, case: js.slice(0, 500) });
+      await log('093-add-to-pairing-regular', !!sub && /Regular/.test(js) && !/Italic|Bold/.test(js.replace(/"italic":(false|null)/g, '')), { fam: fam.slice(0, 50), hasSub: !!sub, hasPitem: !!pitem, pitemAria, menuItems0, menuItems1, case: js.slice(0, 300) });
     } catch (e) { await log('093-add-to-pairing-regular', false, String(e && (e.message + ' | ' + e.stack) || e).slice(0, 400)); }
     // ===== 0.9.3 (cc83d168): Anatomy sáu số chính + Thấp/Vừa/Cao, bảng mở rộng, trùng tên TTF/OTF =====
     try {
