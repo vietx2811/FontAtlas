@@ -2687,7 +2687,7 @@
       slot.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 }));
       await wait(() => document.querySelector('[role=menu]'), 4000);
       const pitem = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('Thêm vào Pairing'));
-      const itemsOf = () => [...document.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim().slice(0, 28));
+      const itemsOf = () => [...document.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim().replace(/\d+$/, '').slice(0, 22));
       const menuItems0 = itemsOf();
       const subFind = () => [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('QA Pairing Regular'));
       pitem?.focus?.(); pitem?.click();
@@ -2700,7 +2700,7 @@
       const cs = await inv('get_case', { id: pg.id });
       const js = JSON.stringify(cs);
       const fam = slot.textContent.replace(/\s+/g, ' ').trim();
-      await log('093-add-to-pairing-regular', !!sub && /Regular/.test(js) && !/Italic|Bold/.test(js.replace(/"italic":(false|null)/g, '')), { fam: fam.slice(0, 50), hasSub: !!sub, hasPitem: !!pitem, pitemAria, menuItems0, menuItems1, case: js.slice(0, 300) });
+      await log('093-add-to-pairing-regular', !!sub && /Regular/.test(js) && !/Italic|Bold/.test(js.replace(/"italic":(false|null)/g, '')), { fam: fam.slice(0, 50), hasSub: !!sub, hasPitem: !!pitem, pitemAria, menuItems0: menuItems0.length, menuItems1: menuItems1.slice(6), case: js.slice(0, 300) });
     } catch (e) { await log('093-add-to-pairing-regular', false, String(e && (e.message + ' | ' + e.stack) || e).slice(0, 400)); }
     // ===== 0.9.3 (cc83d168): Anatomy sáu số chính + Thấp/Vừa/Cao, bảng mở rộng, trùng tên TTF/OTF =====
     try {
@@ -2708,13 +2708,18 @@
       const root93 = document.documentElement, was93 = root93.dataset.theme;
       const side93 = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
       const cells93 = () => [...document.querySelectorAll('[role=gridcell][data-face-id]')];
+      const st93 = () => ({ cells: cells93().length, anyCell: document.querySelectorAll('[role=gridcell]').length, famGrid: !!document.querySelector('[data-testid=family-grid]'), desk: !!document.querySelector('[data-testid=pairing-desk]'), win: [innerWidth, innerHeight], filt: !!document.querySelector('[data-testid=filter-clear-all]'), side: side93().filter(b => /^Tất cả/.test(b.textContent.trim())).length, toasts: document.querySelectorAll('.fa-toast').length });
+      const st93a = st93();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(300);
+      if (document.querySelector('[data-testid=pairing-desk]')) { document.querySelector('[data-testid=desk-back]')?.click(); await wait(() => !document.querySelector('[data-testid=pairing-desk]'), 8000); }
       document.querySelectorAll('.fa-family-chip,[data-testid=similar-back]').forEach(b => b.click());
+      document.querySelector('[data-testid=filter-clear-all]')?.click(); await sleep(300);
       side93().find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await wait(() => cells93().length >= 4, 15000);
       document.activeElement?.blur?.(); if (document.querySelector('[data-testid=family-grid]')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
       await wait(() => cells93().length >= 4, 10000);
       await win93(1280, 900);
       let keys = null, km = [], tried93 = [];
-      for (const c of cells93().slice(0, 8)) {
+      for (const c of cells93().slice(0, 26)) {
         c.click(); await settle(500);
         document.querySelector('[role=tab][aria-label="Giải phẫu"]')?.click();
         keys = await wait(() => document.querySelector('[data-testid=anat-keys]'), 20000); await settle(700);
@@ -2724,7 +2729,7 @@
       }
       const unmeasured = km.filter(k => /chưa đo|Not measured|—/i.test(k.val ?? '') || !/\d/.test(k.val ?? ''));
       await snap('093-anat-keys');
-      await log('093-anat-six-keys-levels', !!keys && km.length >= 1 && km.length <= 6 && km.every(k => k.lvl === null || ['Thấp', 'Vừa', 'Cao'].includes(k.lvl)) && unmeasured.every(k => k.lvl === null) && km.some(k => k.lvl), { km, tried93 });
+      await log('093-anat-six-keys-levels', !!keys && km.length >= 1 && km.length <= 6 && km.every(k => k.lvl === null || ['Thấp', 'Vừa', 'Cao'].includes(k.lvl)) && unmeasured.every(k => k.lvl === null) && km.some(k => k.lvl), { km, tried93, st93a, st93: st93() });
       // Xem tất cả
       { const sa = document.querySelector('[data-testid=anat-showall]'); if (sa && sa.getAttribute('aria-expanded') !== 'true') sa.click(); } await settle(700);
       const tables = [...document.querySelectorAll('.fa-group-table')];
