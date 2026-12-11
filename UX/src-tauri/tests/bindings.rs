@@ -166,6 +166,8 @@ fn detail() -> FaceDetailDto {
                 detail: "contrast 3.4".into(),
                 vote: "serif".into(),
                 weight: 1.5,
+                key: Some("contrast_high".into()),
+                args: Some(vec![3.4]),
             }],
             usage: vec!["display".into()],
             source: "auto".into(),

@@ -1273,7 +1273,7 @@ pub fn classification_of(state: &AppState, key: &FaceKey, meta: &Value, anatomy:
     let signals: Vec<ClassSignalDto> = auto
         .signals
         .iter()
-        .map(|s| ClassSignalDto { source: s.source.clone(), detail: s.detail.clone(), vote: s.vote.map_or("usage", |c| c.snake()).into(), weight: s.weight })
+        .map(|s| ClassSignalDto { source: s.source.clone(), detail: s.detail.clone(), vote: s.vote.map_or("usage", |c| c.snake()).into(), weight: s.weight, key: Some(s.key.clone()).filter(|k| !k.is_empty()), args: Some(s.args.clone()).filter(|a| !a.is_empty()) })
         .collect();
     let snake = |c: Class| c.snake().to_string();
     if let Some(o) = ov

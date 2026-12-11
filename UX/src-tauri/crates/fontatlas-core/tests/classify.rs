@@ -399,3 +399,61 @@ fn v2_usage_is_the_same_for_auto_and_user_override() {
     assert_eq!(usage_for(&i, Class::Handwriting), usage_for(&i, Class::Script));
     assert_eq!(usage_for(&i, Class::Display), vec![Usage::Display]);
 }
+
+/// Cosmos BQ: một cue Script yếu (baseline/x-height nhảy 0.026 do overshoot, 0.5 điểm) không được hạ Sans về Uncertain.
+#[test]
+fn a_lone_weak_script_cue_does_not_demote_a_clear_sans() {
+    let mut i = inp("open_sans.ttf");
+    i.m.bounce = Some(0.026);
+    let c = classify(&i);
+    assert_eq!(c.class, Class::Sans, "{c:?}");
+    assert!(c.confidence >= CONF_MIN, "{c:?}");
+    // đối chứng: nhiều cue Script mạnh thì vẫn không còn là Sans tự tin
+    i.m.bounce = Some(0.15);
+    i.m.connect = Some(0.9);
+    let d = classify(&i);
+    assert_ne!(d.class, Class::Sans, "{d:?}");
+}
+
+/// Mọi tín hiệu số đo mang mã lý do + số thô (UI dịch, không hiện tên biến); nguồn khác không có mã.
+#[test]
+fn measure_signals_carry_a_reason_key_and_raw_numbers() {
+    let mut i = inp("open_sans.ttf");
+    i.m.bounce = Some(0.026);
+    let c = classify(&i);
+    let b = c.signals.iter().find(|s| s.key == "bounce_slight").expect("bounce_slight");
+    assert_eq!(b.source, "measure");
+    assert!((b.args[0] - 0.026).abs() < 1e-6);
+    assert!(c.signals.iter().filter(|s| s.source == "measure").all(|s| !s.key.is_empty()), "{:?}", c.signals);
+    assert!(c.signals.iter().filter(|s| s.source != "measure").all(|s| s.key.is_empty()));
+    let foot = c.signals.iter().find(|s| s.key.starts_with("foot_")).expect("foot_*");
+    assert!(!foot.args.is_empty());
+}
+
+/// Ca owner chụp (Cosmos BQ): serif_foot 1.00, baseline/x-height nhảy 0.026, không tín hiệu Script nào khác → Sans (không Uncertain).
+/// Số đo giả lập cỡ một Sans phổ thông, không cần file font.
+#[test]
+fn cosmos_bq_like_measures_classify_as_sans_not_uncertain() {
+    let i = ClassifyInput {
+        name: "cosmos bq regular".into(),
+        m: Metrics {
+            serif_foot: Some(1.0),
+            bounce: Some(0.026),
+            contrast: Some(1.25),
+            spacing: Some(0.15),
+            width_cv: Some(0.28),
+            aperture_e: Some(0.25),
+            counter: Some(0.45),
+            terminal: Some(1.1),
+            connect: Some(0.15),
+            slant_abs: Some(0.0),
+            x_height_em: Some(0.5),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let c = classify(&i);
+    assert_eq!(c.class, Class::Sans, "{c:?}");
+    assert!(c.confidence >= CONF_MIN - 0.04, "{c:?}");
+    assert!(c.candidate.is_none());
+}

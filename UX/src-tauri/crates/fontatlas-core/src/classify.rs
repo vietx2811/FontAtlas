@@ -126,6 +126,12 @@ pub struct Signal {
     pub detail: String,
     pub vote: Option<Class>,
     pub weight: f32,
+    /// Mã ổn định của lý do (chỉ tín hiệu "measure"; rỗng với nguồn khác): UI dịch theo ngôn ngữ, không hiện `detail` thô.
+    #[serde(default)]
+    pub key: String,
+    /// Số đo thô đi kèm `key` (UI tự định dạng theo locale): sidebearing, độ, tỉ lệ…
+    #[serde(default)]
+    pub args: Vec<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -299,7 +305,16 @@ struct Votes {
 
 impl Votes {
     fn add(&mut self, source: &str, detail: impl Into<String>, vote: impl Into<Option<Class>>, weight: f32) {
-        self.list.push(Signal { source: source.into(), detail: detail.into(), vote: vote.into(), weight });
+        self.list.push(Signal { source: source.into(), detail: detail.into(), vote: vote.into(), weight, key: String::new(), args: Vec::new() });
+    }
+
+    /// Như `add` cho tín hiệu số đo, kèm mã lý do + số thô cho UI.
+    fn add_k(&mut self, key: &str, args: &[f32], detail: impl Into<String>, vote: impl Into<Option<Class>>, weight: f32) {
+        self.add("measure", detail, vote, weight);
+        if let Some(l) = self.list.last_mut() {
+            l.key = key.into();
+            l.args = args.to_vec();
+        }
     }
 
     /// Bằng chứng "nổi bật / dùng cho cỡ lớn" (không bỏ phiếu cho class nào).
@@ -339,7 +354,7 @@ fn gather(i: &ClassifyInput, nm: &Nm) -> Votes {
         v.add("post", "post.isFixedPitch", Class::Mono, 2.0);
     }
     if m.width_cv.is_some_and(|x| x.abs() < 0.005) {
-        v.add("measure", "bề rộng a–z đều nhau (width_cv ≈ 0)", Class::Mono, 2.0);
+        v.add_k("width_even", &[], "bề rộng a–z đều nhau (width_cv ≈ 0)", Class::Mono, 2.0);
     }
     if p.is_some_and(|p| p[3] == 9) {
         v.add("panose", "proportion = monospaced", Class::Mono, 1.5);
@@ -358,7 +373,7 @@ fn gather(i: &ClassifyInput, nm: &Nm) -> Votes {
         v.add("name", format!("từ khoá \"{k}\""), Class::Script, 1.5);
     }
     if !i.italic && m.slant_abs.is_some_and(|s| s >= 10.0) && m.spacing.is_some_and(|s| s < 0.06) {
-        v.add("measure", "nghiêng mạnh, sidebearing rất nhỏ (chữ nối)", Class::Script, 1.0);
+        v.add_k("slant_tight", &[], "nghiêng mạnh, sidebearing rất nhỏ (chữ nối)", Class::Script, 1.0);
     }
     // --- Display
     if p.is_some_and(|p| p[0] == 4) {
@@ -371,54 +386,54 @@ fn gather(i: &ClassifyInput, nm: &Nm) -> Votes {
         v.add("name", format!("từ khoá \"{k}\""), None, 1.5);
     }
     // --- Dấu hiệu "không phải chữ văn bản" từ số đo (font GF hầu như không khai Panose/sFamilyClass)
-    fn cue(v: &mut Votes, cond: bool, what: String, vote: impl Into<Option<Class>>, w: f32) {
+    fn cue(v: &mut Votes, cond: bool, key: &str, args: &[f32], what: String, vote: impl Into<Option<Class>>, w: f32) {
         if cond {
-            v.add("measure", what, vote, w);
+            v.add_k(key, args, what, vote, w);
         }
     }
     if let Some(x) = m.spacing {
-        cue(&mut v, x < 0.04, format!("sidebearing rất nhỏ ({x:.2})"), Class::Script, 1.5);
-        cue(&mut v, (0.04..0.06).contains(&x), format!("sidebearing nhỏ ({x:.2})"), Class::Script, 0.7);
+        cue(&mut v, x < 0.04, "spacing_tiny", &[x], format!("sidebearing rất nhỏ ({x:.2})"), Class::Script, 1.5);
+        cue(&mut v, (0.04..0.06).contains(&x), "spacing_small", &[x], format!("sidebearing nhỏ ({x:.2})"), Class::Script, 0.7);
     }
     if let Some(x) = m.slant_abs.filter(|_| !i.italic) {
-        cue(&mut v, x >= 5.0, format!("nghiêng {x:.0}°"), Class::Script, 1.5);
-        cue(&mut v, (3.0..5.0).contains(&x), format!("nghiêng nhẹ {x:.0}°"), Class::Script, 0.5);
+        cue(&mut v, x >= 5.0, "slant", &[x], format!("nghiêng {x:.0}°"), Class::Script, 1.5);
+        cue(&mut v, (3.0..5.0).contains(&x), "slant_mild", &[x], format!("nghiêng nhẹ {x:.0}°"), Class::Script, 0.5);
     }
     if let Some(x) = m.connect {
-        cue(&mut v, x >= 0.8, format!("{:.0}% chữ a–z chạm cả hai mép advance (nối nét)", x * 100.0), Class::Script, 1.5);
-        cue(&mut v, (0.5..0.8).contains(&x), format!("{:.0}% chữ a–z chạm cả hai mép advance", x * 100.0), Class::Script, 0.8);
+        cue(&mut v, x >= 0.8, "connect_high", &[x*100.0], format!("{:.0}% chữ a–z chạm cả hai mép advance (nối nét)", x * 100.0), Class::Script, 1.5);
+        cue(&mut v, (0.5..0.8).contains(&x), "connect_mid", &[x*100.0], format!("{:.0}% chữ a–z chạm cả hai mép advance", x * 100.0), Class::Script, 0.8);
     }
     if let Some(x) = m.bounce {
-        cue(&mut v, x >= 0.10, format!("baseline/x-height nhảy mạnh ({x:.3})"), Class::Script, 2.0);
-        cue(&mut v, (0.04..0.10).contains(&x), format!("baseline/x-height nhảy ({x:.3})"), Class::Script, 1.2);
-        cue(&mut v, (0.025..0.04).contains(&x), format!("baseline/x-height hơi nhảy ({x:.3})"), Class::Script, 0.5);
+        cue(&mut v, x >= 0.10, "bounce_high", &[x], format!("baseline/x-height nhảy mạnh ({x:.3})"), Class::Script, 2.0);
+        cue(&mut v, (0.04..0.10).contains(&x), "bounce_mid", &[x], format!("baseline/x-height nhảy ({x:.3})"), Class::Script, 1.2);
+        cue(&mut v, (0.025..0.04).contains(&x), "bounce_slight", &[x], format!("baseline/x-height hơi nhảy ({x:.3})"), Class::Script, 0.5);
     }
     if let Some(x) = m.x_height_em {
-        cue(&mut v, x <= 0.38, format!("x-height thấp {x:.2}"), Class::Script, 0.8);
-        cue(&mut v, x >= 0.62, format!("x-height rất cao {x:.2}"), None, 0.8);
+        cue(&mut v, x <= 0.38, "xheight_low", &[x], format!("x-height thấp {x:.2}"), Class::Script, 0.8);
+        cue(&mut v, x >= 0.62, "xheight_high", &[x], format!("x-height rất cao {x:.2}"), None, 0.8);
     }
     if let Some(x) = m.contrast {
-        cue(&mut v, x >= 6.0, format!("contrast rất cao {x:.1}"), None, 1.0);
+        cue(&mut v, x >= 6.0, "contrast_high", &[x], format!("contrast rất cao {x:.1}"), None, 1.0);
     }
     if let Some(x) = m.stem {
-        cue(&mut v, x >= 0.30, format!("nét rất đậm {x:.2}"), None, 0.8);
-        cue(&mut v, x <= 0.08, format!("nét rất mảnh {x:.2}"), None, 0.8);
+        cue(&mut v, x >= 0.30, "stem_heavy", &[x], format!("nét rất đậm {x:.2}"), None, 0.8);
+        cue(&mut v, x <= 0.08, "stem_thin", &[x], format!("nét rất mảnh {x:.2}"), None, 0.8);
     }
     if let Some(x) = m.width {
-        cue(&mut v, x <= 0.65, format!("rất hẹp {x:.2}"), None, 0.8);
-        cue(&mut v, x >= 1.2, format!("rất rộng {x:.2}"), None, 0.6);
+        cue(&mut v, x <= 0.65, "width_narrow", &[x], format!("rất hẹp {x:.2}"), None, 0.8);
+        cue(&mut v, x >= 1.2, "width_wide", &[x], format!("rất rộng {x:.2}"), None, 0.6);
     }
     if let Some(x) = m.serif_foot {
-        cue(&mut v, x < 0.9, format!("serif_foot bất thường {x:.2}"), None, 0.7);
+        cue(&mut v, x < 0.9, "foot_odd", &[x], format!("serif_foot bất thường {x:.2}"), None, 0.7);
     }
     if let Some(x) = m.width_cv {
-        cue(&mut v, x < 0.18 && !i.is_fixed_pitch, format!("bề rộng chữ đều bất thường {x:.2}"), None, 0.8);
+        cue(&mut v, x < 0.18 && !i.is_fixed_pitch, "width_even_low", &[x], format!("bề rộng chữ đều bất thường {x:.2}"), None, 0.8);
     }
     if let Some(x) = m.aperture {
-        cue(&mut v, x < 45.0, format!("aperture rất khép {x:.0}°"), None, 0.6);
+        cue(&mut v, x < 45.0, "aperture_closed", &[x], format!("aperture rất khép {x:.0}°"), None, 0.6);
     }
     if let Some(x) = m.stress_abs {
-        cue(&mut v, x >= 18.0, format!("trục nhấn lệch {x:.0}°"), None, 0.7);
+        cue(&mut v, x >= 18.0, "stress_tilted", &[x], format!("trục nhấn lệch {x:.0}°"), None, 0.7);
     }
     // --- Serif / Sans
     if let Some(sf) = m.serif_foot {
@@ -428,27 +443,27 @@ fn gather(i: &ClassifyInput, nm: &Nm) -> Votes {
             // chân chỉ nhô MỘT phía (đuôi chữ l, nét vào/ra) và không có cờ trên: không phải chân serif đối xứng
             let one_sided = m.serif_flare.is_some_and(|f| f < 1.15) && m.serif_head.is_some_and(|h| h < 0.05);
             if !one_sided {
-                v.add("measure", format!("serif_foot {sf:.2} > 1,6"), Class::Serif, 2.0);
+                v.add_k("foot_large", &[sf], format!("serif_foot {sf:.2} > 1,6"), Class::Serif, 2.0);
             } else if text_spacing(m) {
                 // đuôi chữ l (Bellota, Mooli…): không có chân đối xứng và không có cờ trên → thiên về Sans, vừa đủ để thắng khi không có tín hiệu khác
-                v.add("measure", format!("serif_foot {sf:.2} > 1,6 nhưng chỉ một phía (đuôi chữ l), không loe, không cờ trên"), Class::Sans, 1.5);
+                v.add_k("foot_one_sided", &[sf], format!("serif_foot {sf:.2} > 1,6 nhưng chỉ một phía (đuôi chữ l), không loe, không cờ trên"), Class::Sans, 1.5);
             }
         } else if sf < 1.2 {
             // chân nhọn: rộng ~0 ngay tại baseline nên `serif_foot` đo thấp dù có cờ/chân loe → không kết luận Sans
             if sf < 0.9 && small_foot_ev > 0.0 {
-                v.add("measure", format!("serif_foot {sf:.2} thấp nhưng có cờ {head:.2} / loe {flare:.2} (chân nhọn)"), Class::Serif, 1.0);
+                v.add_k("foot_sharp", &[sf, head, flare], format!("serif_foot {sf:.2} thấp nhưng có cờ {head:.2} / loe {flare:.2} (chân nhọn)"), Class::Serif, 1.0);
             } else if sf >= 0.9 && head >= SMALL_HEAD_STRONG {
                 // chân phẳng nhưng cờ trên-trái rõ (semi-serif, italic serif): số đo nói "Sans" yếu hơn, để tín hiệu khác quyết
-                v.add("measure", format!("serif_foot {sf:.2} < 1,2 (nhưng cờ trên {head:.2})"), Class::Sans, 1.0);
+                v.add_k("foot_low_head", &[sf, head], format!("serif_foot {sf:.2} < 1,2 (nhưng cờ trên {head:.2})"), Class::Sans, 1.0);
             } else {
-                v.add("measure", format!("serif_foot {sf:.2} < 1,2"), Class::Sans, 2.0);
+                v.add_k("foot_low", &[sf], format!("serif_foot {sf:.2} < 1,2"), Class::Sans, 2.0);
             }
         } else if small_foot_ev > 0.0 {
             // vùng giữa 1.2–1.6: serif chân nhỏ. Cờ trên-trái và độ loe quyết định; tên (Neue/Grotesk) chỉ nặng 0.8.
-            v.add("measure", format!("chân nhỏ: serif_foot {sf:.2}, loe {flare:.2}, cờ {head:.2}"), Class::Serif, small_foot_ev);
+            v.add_k("foot_small", &[sf, flare, head], format!("chân nhỏ: serif_foot {sf:.2}, loe {flare:.2}, cờ {head:.2}"), Class::Serif, small_foot_ev);
         } else if m.serif_flare.is_some_and(|f| f < 1.15) && m.serif_head.is_some_and(|h| h < 0.05) && text_spacing(m) {
             // 1.2–1.6 mà không loe đối xứng và không cờ trên (Ruluko): chân chỉ do đuôi chữ l, không phải serif
-            v.add("measure", format!("serif_foot {sf:.2} (1,2–1,6) không loe, không cờ trên"), Class::Sans, 1.5);
+            v.add_k("foot_mid_plain", &[sf], format!("serif_foot {sf:.2} (1,2–1,6) không loe, không cờ trên"), Class::Sans, 1.5);
         }
     }
     if let Some(p) = p.filter(|p| p[0] == 2) {
@@ -469,7 +484,9 @@ fn gather(i: &ClassifyInput, nm: &Nm) -> Votes {
         v.add("name", format!("từ khoá \"{k}\""), Class::Serif, 0.8);
     }
     if let Some(k) = has_kw(nm, SANS_KW) {
-        v.add("name", format!("từ khoá \"{k}\""), Class::Sans, 0.8);
+        // Từ khoá Sans/Grotesk/Gothic chỉ đẩy lên (1.5) khi không có phiếu Serif và không phải blackletter; bằng chứng hình vẫn quyết định.
+        let w = if v.score(Class::Serif) == 0.0 && v.score(Class::Blackletter) == 0.0 { 1.5 } else { 0.8 };
+        v.add("name", format!("từ khoá \"{k}\""), Class::Sans, w);
     }
 
     v
@@ -648,7 +665,10 @@ fn decide(v: &Votes) -> (Class, f32) {
     // Script: bằng chứng chữ viết/nối mạnh hơn bằng chứng Display
     // bằng chứng "chữ văn bản" (serif_foot rõ, Panose, sFamilyClass) cạnh tranh với "không phải chữ văn bản": nhập nhằng → Uncertain
     let contested = odd < text * ODD_MARGIN && text >= 3.0;
-    if script >= 1.5 && script >= display && odd >= ODD_MIN {
+    // Script chỉ có từ metadata (Panose/sFamilyClass/tên) mà KHÔNG có số đo hình nào ủng hộ thì không đủ để cạnh tranh với bằng chứng hình
+    // của Sans/Serif (Carrois Gothic: sFamilyClass khai Scripts nhưng hình là Sans): bỏ qua Script, quyết theo Serif/Sans.
+    let script_shape = v.list.iter().any(|s| s.source == "measure" && s.vote == Some(Class::Script));
+    if script >= 1.5 && script >= display && odd >= ODD_MIN && !(contested && !script_shape) {
         return if contested { (Class::Uncertain, 0.0) } else { (Class::Script, (odd / (odd + 1.5)).min(0.99)) };
     }
     let (hi, lo, class) = if serif >= sans { (serif, sans, Class::Serif) } else { (sans, serif, Class::Sans) };
@@ -666,6 +686,11 @@ fn decide(v: &Votes) -> (Class, f32) {
 /// Đặc trưng: class đoán (one-hot Serif/Sans/Script/Mono), lề điểm, bằng chứng nổi bật (Display) và Script còn lại, và vài số đo "văn bản điển hình".
 /// Dưới `CONF_MIN` thì trả `Uncertain` (giữ `candidate`). Sinh bởi `docs/team/eval/classify_calibrate.py`.
 pub const CONF_MIN: f32 = 0.88;
+/// Tổng điểm Script dưới ngưỡng này (không đủ để tự kết luận Script, `script >= 1.5`) chỉ là nhiễu khi hiệu chỉnh Sans/Serif.
+const SCRIPT_NOISE_MIN: f32 = 1.0;
+/// Mức nới CONF_MIN cho Sans có bằng chứng nhất quán (đo trên GF: xem docs A4).
+const SANS_CONSISTENT_RELIEF: f32 = 0.04;
+const SANS_DISPLAY_RELIEF: f32 = 0.13;
 /// Cộng thêm vào CONF_MIN cho mặt italic.
 pub const ITALIC_EXTRA: f32 = 0.06;
 const CAL_MU: [f32; 15] = [0.0000, 0.0000, 0.0000, 0.0000, 2.5125, 0.2636, 0.0791, 0.2490, 0.1315, 0.2184, 0.4320, 0.5871, 1.7687, 0.0297, 0.2388];
@@ -696,7 +721,9 @@ fn calibrate(v: &Votes, i: &ClassifyInput, class: Class, conf: f32) -> (Class, f
     // Bằng chứng nổi bật (Display) và Script còn lại tính như "nhiễu" cho class văn bản; Script không bị phạt bởi chính nó.
     let is_script = class == Class::Script;
     x[5] = if is_script { 0.0 } else { v.display_ev().clamp(0.0, 4.0) };
-    x[6] = if is_script { 0.0 } else { sc[2].clamp(0.0, 4.0) };
+    // Script yếu (< SCRIPT_NOISE_MIN: một-hai cue nhỏ như baseline nhảy nhẹ do overshoot) là nhiễu đo, không phải bằng chứng:
+    // không được kéo độ tin cậy của Sans/Serif xuống (Cosmos BQ). Từ ngưỡng này mới tính là bằng chứng Script thật.
+    x[6] = if is_script || sc[2] < SCRIPT_NOISE_MIN { 0.0 } else { sc[2].clamp(0.0, 4.0) };
     x[7] = g(m.width_cv, 0.0, 0.5, 0.25);
     x[8] = g(m.spacing, 0.0, 0.4, 0.15);
     x[9] = g(m.aperture_e, 0.0, 0.4, 0.2);
@@ -708,7 +735,13 @@ fn calibrate(v: &Votes, i: &ClassifyInput, class: Class, conf: f32) -> (Class, f
     let z = CAL_B + (0..15).map(|k| CAL_W[k] * (x[k] - CAL_MU[k]) / CAL_SD[k]).sum::<f32>();
     let p = 1.0 / (1.0 + (-z).exp());
     // Hiệu chỉnh fit trên mặt Regular; mặt italic (cue hình học lệch) đòi ngưỡng cao hơn. Chọn trên tune (mọi mặt).
-    let min = if i.italic { CONF_MIN + ITALIC_EXTRA } else { CONF_MIN };
+    let mut min = if i.italic { CONF_MIN + ITALIC_EXTRA } else { CONF_MIN };
+    // Sans có bằng chứng nhất quán (số đo chân phẳng ≥ 2 điểm, không phiếu Serif/Mono, không Script ≥ 1.0 hay Display ≥ 1.0):
+    // ngưỡng nới nhẹ — hồi quy chung phạt các mặt đậm/hẹp (aperture, counter nhỏ) dù chúng vẫn là Sans.
+    if class == Class::Sans && !i.italic && sc[1] >= 2.0 && sc[0] == 0.0 && sc[3] == 0.0 && sc[2] < SCRIPT_NOISE_MIN {
+        // Sans trưng bày (Display ≥ 1.0: stencil, đậm, hẹp…) vẫn là Sans — Display chỉ là tag dùng cho; hồi quy phạt chúng nặng hơn nên nới nhiều hơn.
+        min -= if v.display_ev() < SCRIPT_NOISE_MIN { SANS_CONSISTENT_RELIEF } else { SANS_DISPLAY_RELIEF };
+    }
     if p < min { (Class::Uncertain, p, Some(class)) } else { (class, p, None) }
 }
 
