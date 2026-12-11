@@ -2718,8 +2718,12 @@
       document.activeElement?.blur?.(); if (document.querySelector('[data-testid=family-grid]')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
       await wait(() => cells93().length >= 4, 10000);
       await win93(1280, 900);
+      // Thấp/Vừa/Cao dùng p33/p67 của chính thư viện và ẩn khi N < 30: thêm nguồn K (8 face đổi tên) để vượt ngưỡng.
+      let kAdd = null; try { await inv('add_source', { path: '__QA_DIR__/K' }); kAdd = 'ok'; } catch (e) { kAdd = String(e && e.message || e).slice(0, 100); }
+      await wait(() => cells93().length >= 34, 60000); await settle(1500);
+      const order93 = () => [...cells93().filter(c => /FAQAK/.test(c.textContent)), ...cells93().filter(c => !/FAQAK/.test(c.textContent))];
       let keys = null, km = [], tried93 = [];
-      for (const c of cells93().slice(0, 26)) {
+      for (const c of order93().slice(0, 12)) {
         c.click(); await settle(500);
         document.querySelector('[role=tab][aria-label="Giải phẫu"]')?.click();
         keys = await wait(() => document.querySelector('[data-testid=anat-keys]'), 20000); await settle(700);
@@ -2729,7 +2733,7 @@
       }
       const unmeasured = km.filter(k => /chưa đo|Not measured|—/i.test(k.val ?? '') || !/\d/.test(k.val ?? ''));
       await snap('093-anat-keys');
-      await log('093-anat-six-keys-levels', !!keys && km.length >= 1 && km.length <= 6 && km.every(k => k.lvl === null || ['Thấp', 'Vừa', 'Cao'].includes(k.lvl)) && unmeasured.every(k => k.lvl === null) && km.some(k => k.lvl), { km, tried93, st93a, st93: st93() });
+      await log('093-anat-six-keys-levels', !!keys && km.length >= 1 && km.length <= 6 && km.every(k => k.lvl === null || ['Thấp', 'Vừa', 'Cao'].includes(k.lvl)) && unmeasured.every(k => k.lvl === null) && km.some(k => k.lvl), { km, tried93, kAdd, n: cells93().length, st93a, st93: st93() });
       // Xem tất cả
       { const sa = document.querySelector('[data-testid=anat-showall]'); if (sa && sa.getAttribute('aria-expanded') !== 'true') sa.click(); } await settle(700);
       const tables = [...document.querySelectorAll('.fa-group-table')];
@@ -2737,7 +2741,7 @@
       const bad2 = [], multi = [];
       for (const tb of tables) for (const li of tb.querySelectorAll('li')) {
         const v = li.querySelector('.fa-axis-value')?.textContent.trim() ?? '';
-        const m = v.match(/\d+[.,](\d+)/); if (m && m[1].length !== 2 && !/°/.test(v)) bad2.push(v);
+        const m = v.match(/\d+[.,](\d+)/); if (m && m[1].length !== 2 && !(/°/.test(li.textContent) && m[1].length === 1)) bad2.push(v); // góc: 1 chữ số thập phân là đúng (Lead)
         const nm = li.querySelector('.fa-axis-name'); const lh = parseFloat(getComputedStyle(li).lineHeight) || 16;
         if (nm && (nm.getClientRects().length > 1 || li.getBoundingClientRect().height > lh * 1.9)) multi.push({ name: nm.textContent.trim().slice(0, 30), h: Math.round(li.getBoundingClientRect().height) });
       }

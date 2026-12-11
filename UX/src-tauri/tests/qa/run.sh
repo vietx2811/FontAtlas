@@ -68,7 +68,9 @@ cp "$F/roboto.ttf" "$QA/C/roboto_copy.ttf" # cùng nội dung với A/roboto.ttf
 # đã cài/đăng ký trên máy (RightFont, Adobe Fonts…), mà bản gốc trong repo không đổi. VF và static cùng họ vẫn cùng PostScript sau khi đổi.
 python3 "$HERE/patch_font_names.py" "$QA/A" "$QA/B" "$QA/C" "$QA/H" > "$QA/patched_names.tsv" || { echo "đổi tên font fixture thất bại"; exit 1; }
 # 0.9.3: cặp cùng tên khác định dạng (TTF + OTF) cho bước "trùng tên"; nguồn J chỉ được thêm ở bước đó (cuối lượt) nên không đổi số đếm các bước khác.
-mkdir -p "$QA/J"; cp "$QA/C/bebas_neue.ttf" "$QA/J/bebas_neue.otf"
+mkdir -p "$QA/J"; cp "$QA/C/bebas_neue.ttf" "$QA/J/bebas_neue.otf" && printf '\0\0\0\0' >> "$QA/J/bebas_neue.otf" # đổi byte (chèn đệm cuối) để không bị gộp "cùng tệp" với bản .ttf; tên giữ nguyên
+# K: 8 bản sao đổi tên khác nhau (>= 30 face đã đo cùng 27 face sẵn) để Thấp/Vừa/Cao (p33/p67 của chính thư viện, ẩn khi N < 30) hiện ra; nguồn K chỉ được thêm ở bước Anatomy 0.9.3.
+mkdir -p "$QA/K"; _k=1; for _f in open_sans fira_sans_regular playfair_display libre_baskerville bebas_neue miltonian source_code_pro roboto; do cp "$F/$_f.ttf" "$QA/K/k$_k.ttf"; python3 "$HERE/patch_font_names.py" --suffix "FAQAK$_k" "$QA/K/k$_k.ttf" >> "$QA/patched_names.tsv" || exit 1; _k=$((_k+1)); done
 # I (chỉ trong bước card-layout, thêm rồi gỡ): một họ 3 kiểu để chụp được thẻ có 2 lớp xếp chồng mà không đổi số đếm của các bước khác.
 mkdir -p "$QA/I"
 for st in Regular Medium Bold; do cp "$F/fira_sans_regular.ttf" "$QA/I/stack_$st.ttf"; python3 "$HERE/patch_font_names.py" --suffix FAQAStack --style "$st" "$QA/I/stack_$st.ttf" >> "$QA/patched_names.tsv" || { echo "đổi tên font fixture thất bại"; exit 1; }; done
