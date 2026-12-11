@@ -323,4 +323,5 @@ export const DESK_I18N = {
   'basis.reset': 'Đặt lại',
   'basis.reset.tip': 'Bỏ mọi chỉnh sửa, quay về gợi ý tự động',
   'basis.apply': 'Gợi ý lại',
+  'rc.score': 'Điểm tổng của bộ này',
 } as const;

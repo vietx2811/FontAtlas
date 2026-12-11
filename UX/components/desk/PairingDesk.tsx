@@ -44,6 +44,7 @@ import { RolePreview } from './RolePreview';
 import { useTrayHidden, useTrayHeight } from './trayPref';
 import { TrayGrabber } from './TrayGrabber';
 import { BasisPopover } from './BasisPopover';
+import { ComboGrid } from './ComboGrid';
 import { EMPTY_BASIS, basisCount, keepLanguages, type Basis } from './basis';
 import './desk.css';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
@@ -218,6 +219,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   useEffect(() => { if (source !== 'pin') lastSmart.current = source; }, [source]);
   const [trayView, setTrayView] = useState<TrayView>('fonts');
   const [basisOpen, setBasisOpen] = useState(false);
+  const [comboNonce, setComboNonce] = useState(0);
   const disabledSources: Partial<Record<PickSource, string>> = {
     ...(!anchor ? { pair: t('pick.needAnchor', { role: roleName(anchorRoles(role)[0]) }) } : {}),
     ...(!current || current.missing ? { sim: t('pick.needAnchor', { role: roleName(role) }) } : {}),
@@ -484,7 +486,10 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <TrayHead roleName={roleName(role)} view={trayView} onView={setTrayView} source={source} onSource={chooseSource} disabled={disabledSources}
             counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }}
             style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={basisCount(basis)} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} />
-          {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={{ from: roleName(anchorRoles(role)[0]), to: roleName(role) }} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
+          {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={{ from: roleName(anchorRoles(role)[0]), to: roleName(role) }} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); setComboNonce(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
+          {trayView === 'combo' && combo && data ? (
+            <ComboGrid api={api} combo={combo} caseVi={!!data.settings.vi} pinned={pinnedRoles} style={pairStyle || null} nonce={comboNonce} onUse={s => void useStarter(s).then(() => setTrayView('fonts'))} />
+          ) : (<>
           {source === 'pair' && !anchor && <p className="fa-desk-hint" data-testid="desk-noanchor">{t('desk.noAnchor', { role: roleName(anchorRoles(role)[0]) })}</p>}
           {candError && <div role="alert" className="fa-desk-err">{t('pick.fail', { msg: candError })} <button type="button" data-testid="pick-retry" onClick={() => setRetry(n => n + 1)}>{t('pick.retry')}</button></div>}
           {loading && all.length === 0 && !candError && <div className="fa-pick-loading" data-testid="pick-loading" aria-busy="true" role="status"><span className="fa-pick-skel" /><span className="fa-pick-skel" /><span className="fa-pick-skel" /></div>}
@@ -521,6 +526,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
             })}
           </CandStrip>
           {smart && families.length > SUGGEST_LIMIT && <button type="button" className="fa-tech-more" data-testid="tech-more" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{showAll ? t('tech.less') : t('tech.more', { n: families.length })}</button>}
+          </>)}
           <p className="fa-desk-keys">{t('pick.keys')}</p>
           </div>
         </section>

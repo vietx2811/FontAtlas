@@ -590,3 +590,18 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-basis-seg button[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 .fa-basis-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .fa-basis-acts { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
+
+/* ===== 0.9.3 B3: Auto Combo trong khay ===== */
+.fa-combogrid { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px; }
+.fa-combogrid-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fa-combo-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); min-width: 0; }
+.fa-combo-card:hover { border-color: var(--accent); }
+.fa-combo-use { display: flex; flex-direction: column; gap: 2px; text-align: left; cursor: pointer; min-width: 0; }
+.fa-combo-h { font-size: 22px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-combo-b { font-size: 13px; line-height: 1.4; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-combo-names { margin: 0; display: flex; flex-direction: column; gap: 1px; font-size: var(--text-2xs); color: var(--fg); }
+.fa-combo-names small { color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
+.fa-combo-why { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.fa-rc { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 99px; font-size: var(--text-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.fa-rc[data-bad] { color: var(--muted); border-style: dashed; }
+.fa-rc-score { margin-left: auto; color: var(--accent-ink); }
