@@ -21,6 +21,7 @@ import { useCardFields } from '../../store/cardFields';
 import { useNoticeStore } from '../../store/notices';
 import { useScanStore } from '../../store/scan';
 import { useFamilySelection } from '../../store/familySelection';
+import { usePairingsRev } from '../../store/pairingsRev';
 import { SELECT_MAX, useFavoriteStore, useStarDelta } from '../../store/selection';
 import { useUiStore } from '../../store/ui';
 import { useFaceActions } from '../faces/FaceActions';
@@ -97,6 +98,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const [tags, setTags] = useState<TagDto[]>([]);
   const [cases, setCases] = useState<{ id: number; name: string; faceCount: number }[]>([]);
   const selected = useFamilySelection(s => s.cards);
+  const pairingsRev = usePairingsRev(s => s.rev);
   const setSelected = useFamilySelection(s => s.set);
   const faceActions = useFaceActions();
   const selectedId = useUiStore(s => s.selectedId);
@@ -183,8 +185,8 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       setSelected(next);
     });
   }, [dataRev, reload, api]);
-  useEffect(() => { let alive = true; api.listCases().then(x => { if (alive) setCases(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev, selected]); // đổi vùng chọn → đọc lại: Pairing vừa tạo ở nơi khác (thanh bên, Studio) phải có trong menu
-  useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev, selected]);
+  useEffect(() => { let alive = true; api.listCases().then(x => { if (alive) setCases(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev, pairingsRev]); // Pairing tạo/đổi ở bất kỳ đâu (Studio, thanh bên) → danh sách của menu đọc lại
+  useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
 
   const firstPageIn = cards !== null;
   useEffect(() => { if (firstPageIn) markReady('view'); }, [firstPageIn]);

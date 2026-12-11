@@ -1,3 +1,4 @@
+import { withPairingsRev } from '../../../store/pairingsRev';
 import { within, act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
@@ -247,10 +248,9 @@ describe('Gộp theo family là tuỳ chọn của Lưới', () => {
 describe('A6: menu họ dùng chung bảng với menu font', () => {
   beforeEach(() => { useUiStore.setState(initial, true); useFamilySelection.getState().clear(); useSelectionStore.getState().clear(); });
 
-  it('Pairing tạo sau khi lưới đã mount (ở Studio/thanh bên) vẫn có trong menu họ lần sau, không cần đổi thư viện', async () => {
-    const api = await mount();
-    await api.createCase('QA Pairing Regular'); // không bump libraryRev: như tạo ở nơi khác
-    fireEvent.click(slots()[1]); // đổi vùng chọn → menu đọc lại danh sách
+  it('Pairing tạo sau khi lưới đã mount (Studio/thanh bên) có ngay trong menu họ, không cần đổi vùng chọn hay thư viện', async () => {
+    const api = await mount(withPairingsRev(createMockApi()));
+    await api.createCase('QA Pairing Regular'); // như tạo ở Studio: không bump libraryRev, không đổi vùng chọn
     await settle();
     fireEvent.contextMenu(slots()[1], { clientX: 10, clientY: 10 });
     await settle();
