@@ -25,6 +25,7 @@ export function useToastAnchor(active: boolean): void {
     let frame = 0;
     const apply = () => {
       frame = 0;
+      if (typeof document === 'undefined') return; // khung hình muộn sau khi môi trường (test) đã bị huỷ
       const { x, bottom } = readToastAnchor(document);
       const s = document.documentElement.style;
       s.setProperty('--toast-x', `${x}px`); s.setProperty('--toast-bottom', `${bottom}px`);

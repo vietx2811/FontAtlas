@@ -59,6 +59,7 @@ pub const SYNC_OK: &[&str] = &[
     "preview_info",
     "activation_caps",
     "set_window_glass",
+    "set_vibrancy_theme",
     "reduce_transparency",
     "glass_probe",
 ];
@@ -285,6 +286,7 @@ macro_rules! command_list {
             async clear_preview_cache() -> Result<(), CmdError>;
             sync activation_caps() -> Result<ActivationCapsDto, CmdError>;
             sync set_window_glass(on: bool) -> Result<bool, CmdError>;
+            sync set_vibrancy_theme(dark: Option<bool>) -> Result<(), CmdError>;
             sync reduce_transparency() -> Result<bool, CmdError>;
             sync glass_probe(resize: Option<Vec<f64>>) -> Result<GlassProbeDto, CmdError>;
             async auto_status() -> Result<AutoStatusDto, CmdError>;
@@ -1059,6 +1061,14 @@ pub fn activation_caps(state: State<'_, Arc<AppState>>) -> Result<ActivationCaps
 #[tauri::command]
 pub fn set_window_glass(on: bool) -> Result<bool, CmdError> {
     Ok(crate::glass::apply(on))
+}
+
+/// Dựng lại vibrancy `sidebar` đúng MỘT view theo theme app (`Some(true)` tối, `Some(false)` sáng, `None` theo hệ thống). Gọi khi người dùng đổi theme và lúc khởi động:
+/// không phụ thuộc `window.theme()` (có thể còn là theme cũ/hệ thống ngay sau `setTheme`).
+#[tauri::command]
+pub fn set_vibrancy_theme(dark: Option<bool>) -> Result<(), CmdError> {
+    crate::glass::retheme(dark);
+    Ok(())
 }
 
 /// Cài đặt macOS "Reduce transparency" (WKWebView không báo qua CSS); nền tảng khác luôn `false`.

@@ -18,7 +18,7 @@ describe('syncNativeTheme: vibrancy theo theme', () => {
     setNativeGlassShown(false);
     syncNativeTheme('light'); await flush();
     expect(setTheme).toHaveBeenCalledWith('light');
-    expect(invoke).toHaveBeenCalledWith('set_window_glass', { on: false }); // Rust dựng lại đúng một view vibrancy
+    expect(invoke).toHaveBeenCalledWith('set_vibrancy_theme', { dark: false }); // Rust dựng lại đúng một view vibrancy
     expect(setTheme.mock.invocationCallOrder[0]).toBeLessThan(invoke.mock.invocationCallOrder[0]!);
   });
 

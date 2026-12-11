@@ -394,6 +394,7 @@ export interface TauriCommandMap {
   clear_preview_cache: { args: Record<string, never>; result: null };
   activation_caps: { args: Record<string, never>; result: ActivationCapsDto };
   set_window_glass: { args: { on: boolean }; result: boolean };
+  set_vibrancy_theme: { args: { dark: boolean | null }; result: null };
   reduce_transparency: { args: Record<string, never>; result: boolean };
   glass_probe: { args: { resize: number[] | null }; result: GlassProbeDto };
   auto_status: { args: Record<string, never>; result: AutoStatusDto };

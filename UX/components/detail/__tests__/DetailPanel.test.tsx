@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useNoticeStore } from '../../../store/notices';
 import { faceKey, useUiStore } from '../../../store/ui';
@@ -8,6 +8,8 @@ import { ActivationDialogHost } from '../../activation/ActivationDialogHost';
 import { useActivationQueue } from '../../../store/activationFlow';
 
 const initial = useUiStore.getState();
+// Chạy nốt các timer/khung hình (setTimeout 0) còn treo khi môi trường còn sống, tránh lỗi 'document is not defined' sau khi jsdom bị huỷ.
+afterEach(async () => { for (let i = 0; i < 4; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); });
 const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
 async function select(api: ReturnType<typeof createMockApi>, family: string, sub?: string) {
   const r = (await api.queryFaces({ text: family, limit: 100 })).items.find(x => !sub || x.subfamily === sub)!;

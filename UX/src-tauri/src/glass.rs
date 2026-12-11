@@ -108,6 +108,38 @@ pub fn apply(on: bool) -> bool {
     shown
 }
 
+/// Dựng lại vibrancy `sidebar` với appearance ép theo `dark` (None: theo theme cửa sổ hiện tại). Không làm gì khi kính Liquid Glass đang hiện.
+#[cfg(target_os = "macos")]
+pub fn retheme(dark: Option<bool>) {
+    use tauri::utils::config::WindowEffectsConfig;
+    use tauri::utils::{WindowEffect, WindowEffectState};
+    use tauri::Manager;
+    let Some(win) = APP.get().and_then(|a| a.get_webview_window("main")) else { return };
+    let Ok(ns) = win.ns_window() else { return };
+    // SAFETY: `ns` do Tauri cấp, còn sống trong lệnh; lệnh `sync` chạy ở luồng chính.
+    let w: &objc2_app_kit::NSWindow = unsafe { &*(ns as *const objc2_app_kit::NSWindow) };
+    let Some(content) = w.contentView() else { return };
+    if glass_present(&content) { return; }
+    remove_vibrancy(&content);
+    let sidebar = WindowEffectsConfig { effects: vec![WindowEffect::Sidebar], state: Some(WindowEffectState::FollowsWindowActiveState), radius: None, color: None };
+    let _ = win.set_effects(Some(sidebar));
+    let dark = dark.or_else(|| win.theme().ok().map(|t| t == tauri::Theme::Dark));
+    match_vibrancy_appearance(&content, dark);
+}
+
+/// Không phải macOS: không làm gì.
+#[cfg(not(target_os = "macos"))]
+pub fn retheme(_dark: Option<bool>) {}
+
+/// Có NSGlassEffectView (kính hướng dẫn) trong contentView.
+#[cfg(target_os = "macos")]
+fn glass_present(content: &objc2_app_kit::NSView) -> bool {
+    use objc2::ClassType;
+    use objc2::runtime::NSObjectProtocol;
+    use objc2_app_kit::NSGlassEffectView;
+    content.subviews().iter().any(|v| v.isKindOfClass(NSGlassEffectView::class()))
+}
+
 /// Không phải macOS: không có kính (`ns_window` chỉ có trên macOS).
 #[cfg(not(target_os = "macos"))]
 pub fn apply(_on: bool) -> bool {
