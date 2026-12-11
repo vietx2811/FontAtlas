@@ -44,7 +44,7 @@ export const MAIN_I18N = {
   'filter.italic': 'Italic', 'filter.italic.gloss': 'chữ nghiêng',
   'class.serif': 'Serif', 'class.sans': 'Sans', 'class.mono': 'Mono', 'class.script': 'Script', 'class.slab': 'Slab', 'class.handwriting': 'Handwriting', 'class.display': 'Display', 'class.blackletter': 'Blackletter', 'class.symbol': 'Symbol', 'class.uncertain': 'Uncertain', 'class.unclassified': 'Chưa phân loại',
   'class.serif.gloss': 'có chân', 'class.sans.gloss': 'không chân', 'class.mono.gloss': 'cùng độ rộng', 'class.script.gloss': 'chữ viết nối nét', 'class.slab.gloss': 'chân vuông dày', 'class.handwriting.gloss': 'chữ viết tay, các chữ rời nhau', 'class.display.gloss': 'cấu trúc đặc biệt, cỡ lớn', 'class.blackletter.gloss': 'chữ Gothic', 'class.symbol.gloss': 'ký hiệu', 'class.uncertain.gloss': 'chưa đủ chắc', 'class.unclassified.gloss': 'chưa phân tích',
-  'class.edited': 'Đã sửa', 'class.auto': 'Về tự động', 'class.maybe': 'có lẽ là {label}', 'class.machine': 'Máy nghĩ: {label}', 'class.menu': 'Đổi phân loại',
+  'class.edited': 'Đã sửa', 'class.auto': 'Về tự động', 'class.maybe': 'có lẽ là {label}', 'class.likely': 'Có lẽ là {label}', 'class.machine': 'Máy nghĩ: {label}', 'class.menu': 'Đổi phân loại',
   'class.error': 'Không đổi được phân loại: {msg}',
   'class.signal.measure': 'Số đo', 'class.signal.panose': 'Panose', 'class.signal.os2_class': 'OS/2 class', 'class.signal.name': 'Tên font', 'class.signal.cmap': 'cmap', 'class.signal.other': 'Dấu hiệu khác', 'class.signal.post': 'post',
   'class.usage.text': 'Text (đoạn văn)', 'class.usage.display': 'Headline (tiêu đề cỡ lớn)', 'class.usage.ui': 'UI (giao diện)',
