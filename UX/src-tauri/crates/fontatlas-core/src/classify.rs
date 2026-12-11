@@ -159,8 +159,9 @@ pub const LIKELY_MIN: f32 = 0.80;
 
 impl Classification {
     /// "Có lẽ là": class đang Uncertain nhưng candidate đủ chắc (≥ `LIKELY_MIN`). Không đổi `class`.
+    /// Chỉ Serif và Script (GF: đúng 89% / 81%); Sans chưa bật vì dải 0,80–0,88 lẫn nhiều chữ viết tay (GF 15/25) — chờ phép đo Sans-vs-handwriting.
     pub fn likely(&self) -> Option<Class> {
-        if self.class == Class::Uncertain && self.confidence >= LIKELY_MIN { self.candidate } else { None }
+        if self.class == Class::Uncertain && self.confidence >= LIKELY_MIN { self.candidate.filter(|c| matches!(c, Class::Serif | Class::Script)) } else { None }
     }
 }
 

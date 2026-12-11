@@ -24,8 +24,8 @@ subclass: string | null, confidence: number,
  */
 candidate: string | null, 
 /**
- * "Có lẽ là": như `candidate` nhưng chỉ khi độ chắc ≥ 0.80 (xem `confidence`). UI hiện lớp kèm "?" xám nhỏ,
- * tooltip "Có lẽ là Sans (độ chắc 84%)". `class` vẫn là "uncertain"; bộ lọc mặc định gồm cả "có lẽ", có tuỳ chọn "Chỉ chắc chắn".
+ * "Có lẽ là": như `candidate` nhưng chỉ Serif/Script và độ chắc ≥ 0.80. UI hiện lớp kèm "?" xám nhỏ,
+ * tooltip "Có lẽ là Serif" (KHÔNG ghi phần trăm: chưa hiệu chỉnh). `class` vẫn là "uncertain"; bộ lọc mặc định gồm cả "có lẽ", có tuỳ chọn "Chỉ chắc chắn".
  */
 likely: string | null, 
 /**
