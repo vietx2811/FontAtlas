@@ -628,3 +628,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-basis-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; flex: 1 1 auto; }
 .fa-basis-acts { flex: none; }
 .fa-desk-sheet .fa-prev-text[data-big] { font-size: min(var(--fs), max(26px, calc((100vh - var(--tray-h, 500px)) * 0.14))) !important; }
+/* Góc trên của thẻ dành cho dấu "!" (không đè chữ mẫu); tick và sao ở hàng chân. */
+.fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { padding-top: 24px; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-warn { top: 5px; left: auto; right: 8px; }
+.fa-tray ul.fa-desk-cands > li > .fa-note.inline, .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tags { position: absolute; top: 5px; left: 8px; }

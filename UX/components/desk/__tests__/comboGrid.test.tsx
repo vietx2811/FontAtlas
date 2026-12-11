@@ -29,4 +29,13 @@ describe('Auto Combo trong khay', () => {
     expect(setSlot).toHaveBeenCalled();
     expect(screen.queryByTestId('combo-grid')).toBeNull(); // quay về lưới font
   });
+
+  it('the tray never grows past the ceiling that keeps the preview usable (PREVIEW_MIN)', async () => {
+    useUiStore.setState({ desk: null }); localStorage.setItem('fa.desk.trayHeight', '900');
+    const api = createMockApi(); const c = await api.createCase('Trần'); const combo = await api.createCombo(c.id);
+    const { unmount } = render(<PairingDesk api={api} desk={{ caseId: c.id, comboId: combo.id, role: 'body' }} />); await settle();
+    const body = screen.getAllByTestId('pairing-desk').at(-1)!.querySelector<HTMLElement>('.fa-desk-body')!;
+    expect(parseInt(body.style.getPropertyValue('--tray-h'), 10)).toBeLessThan(900); // jsdom không có layout: trần = mức tối thiểu của khay
+    localStorage.removeItem('fa.desk.trayHeight'); unmount();
+  });
 });
