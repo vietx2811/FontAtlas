@@ -26,6 +26,7 @@ import { NoteMark } from '../ui/noteMark';
 import { t, tn, formatNumber } from '../../i18n';
 import './detail.css';
 import { ClashNote } from '../ui/ClashNote';
+import { goToFont } from '../../features/goto/goToFont';
 import { clashRoleOf, useNameClashes, vfDisplayName } from '../../store/nameClash';
 
 const tabs = (): Array<[PanelTab, string, string]> => [['spec', t('det.specimen'), 'Aa'], ['vi', t('det.vietnamese'), 'Ặ'], ['anat', t('det.anatomy'), '⌖'], ['sim', t('det.similar'), '◎'], ['pair', t('det.pairing'), '∞']];
@@ -34,6 +35,7 @@ const FORMAT: Record<string, string> = { glyf: 'TTF', cff: 'OTF', cff2: 'OTF', n
 export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
   useNameClashes();
   const panel = useRef<HTMLElement>(null);
+  const away = useUiStore(s => s.view !== 'all' || !!s.similarScope || !!s.familyScope || s.query.trim() !== '' || Object.keys(s.filters).length > 0);
   const selectedId = useUiStore(s => s.selectedId);
   const style = useUiStore(s => s.style);
   const tab = useUiStore(s => s.panelTab);
@@ -78,6 +80,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
           </div>
           {detail?.derivedFrom && <div className="fa-p-derived" data-testid="derived-badge"><span>{t('dnd.derived.badge', { name: detail.derivedFrom.name })}</span><NoteMark kind="info" inline text={t('dnd.derived.tip')} /><RemoveCopyButton api={api} face={{ hashHex: detail.row.hashHex, faceIndex: detail.row.faceIndex }} name={faceLabel(detail.row)} /></div>}
           {family1 && openFamily && family1.styleCount > 1 && <button type="button" className="fa-peek-view" data-testid="peek-view-family" onClick={() => openFamily(family1)}><Icon name="family" size={14} />{t('fam.view')} · {formatNumber(family1.styleCount)}</button>}
+          {detail && away && <Tooltip label={t('goto.tip')}><button type="button" className="fa-peek-view" data-testid="peek-goto-font" onClick={() => void goToFont(api, detail.row)}><Icon name="all" size={14} />{t('goto.btn')}</button></Tooltip>}
           <ActiveRow face={detail ? face : null} flow={flow} api={api} />
           <div className="fa-p-sub" data-testid="panel-sub">{fmt}{detail?.row.onCloudOnly && <NoteMark kind="info" inline testId="cloud-only-note" text={t('cloud.note')} />}</div>
           {detail && face && detail.row.hashHex === face.hashHex && detail.row.faceIndex === face.faceIndex && <ClassChip key={`${face.hashHex}:${face.faceIndex}`} api={api} face={face} info={detail.classificationInfo} onChanged={retry} />}

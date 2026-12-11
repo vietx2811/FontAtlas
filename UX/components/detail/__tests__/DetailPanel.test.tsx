@@ -232,4 +232,36 @@ describe('DetailPanel', () => {
     expect(screen.getByTestId('family-active').getAttribute('aria-pressed')).toBe('false');
     expect(r).toBeTruthy();
   });
+
+  it('A3: "Đi đến font" — hidden in plain Library; from another view it returns to Library, opens the family, selects the font and says it cleared filters', async () => {
+    const api = createMockApi();
+    render(<DetailPanel api={api} />);
+    await select(api, 'Public Sans', 'Regular');
+    await settle();
+    expect(screen.queryByTestId('peek-goto-font')).toBeNull(); // đang ở Library trơn
+    act(() => { useUiStore.getState().setView('star'); useUiStore.getState().setFilters({ italic: false }); });
+    await settle();
+    fireEvent.click(screen.getByTestId('peek-goto-font'));
+    await settle();
+    const st = useUiStore.getState();
+    expect(st.view).toBe('all');
+    expect(st.familyScope?.name).toBe('Public Sans');
+    expect(st.filters).toEqual({});
+    expect(st.selectedId).toMatch(/^[0-9a-f]+:\d+$/);
+    expect(useNoticeStore.getState().notices.some(n => n.text.includes('bộ lọc'))).toBe(true);
+  });
+
+  it('A3: font not in the Library → a notice, no navigation', async () => {
+    const api = createMockApi();
+    vi.spyOn(api, 'getFamilyStyles').mockResolvedValue([]);
+    render(<DetailPanel api={api} />);
+    await select(api, 'Public Sans', 'Regular');
+    await settle();
+    act(() => useUiStore.getState().setView('star'));
+    await settle();
+    fireEvent.click(screen.getByTestId('peek-goto-font'));
+    await settle();
+    expect(useUiStore.getState().view).toBe('star');
+    expect(useNoticeStore.getState().notices.some(n => n.text.includes('chưa có trong Library'))).toBe(true);
+  });
 });
