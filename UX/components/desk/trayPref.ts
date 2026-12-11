@@ -14,9 +14,12 @@ export function useTrayHidden(): [boolean, (v: boolean | ((p: boolean) => boolea
 
 const H_KEY = 'fa.desk.trayHeight';
 export const TRAY_MIN = 220;
-export const TRAY_DEFAULT = 500;
-/** Chiều cao tối thiểu của khung preview + dock (px): đủ Heading đã co + 2 dòng Body + "+ Role". Khay không được lấn quá mức này. */
-export const PREVIEW_MIN = 420;
+export const TRAY_DEFAULT = 480;
+/** Chiều cao tối thiểu của preview + dock (px) ở chế độ gọn: đủ các vai một dòng. Khay không được lấn quá mức này. */
+export const PREVIEW_MIN = 260;
+/** Dưới mức này (preview + dock còn lại) thì preview chuyển chế độ GỌN: mỗi vai một dòng, Heading ~30px. */
+export const PREVIEW_FULL = 420;
+export const isCompact = (bodyH: number, tray: number): boolean => bodyH > 0 && bodyH - tray < PREVIEW_FULL;
 export const clampTray = (h: number, max: number): number => Math.round(Math.max(TRAY_MIN, Math.min(max, h)));
 const readH = (): number => { try { const n = Number(localStorage.getItem(H_KEY)); return Number.isFinite(n) && n > 0 ? Math.max(TRAY_MIN, n) : TRAY_DEFAULT; } catch { return TRAY_DEFAULT; } };
 

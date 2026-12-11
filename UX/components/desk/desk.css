@@ -632,3 +632,13 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { padding-top: 24px; }
 .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-warn { top: 5px; left: auto; right: 8px; }
 .fa-tray ul.fa-desk-cands > li > .fa-note.inline, .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tags { position: absolute; top: 5px; left: 8px; }
+
+/* ===== Preview GỌN khi khay cao: mỗi vai một dòng, Heading ~30px, Body 2 dòng mờ mép, "+ Role" thành nút icon, dock sát ===== */
+.fa-desk-body[data-compact] .fa-desk-sheet { padding: 8px 20px; margin-block: 4px; }
+.fa-desk-body[data-compact] .fa-desk-sheet .fa-zones { gap: 24px; padding-top: 26px; }
+.fa-desk-body[data-compact] .fa-desk-sheet .fa-prev-text[data-big] { font-size: min(var(--fs), 30px) !important; line-height: 1.15; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.fa-desk-body[data-compact] .fa-desk-sheet .fa-zones > li[data-role="body"] > .fa-prev-text { columns: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.fa-desk-body[data-compact] .fa-desk-sheet .fa-zones > li.fa-desk-roleadd { align-self: flex-start; margin: 0; padding: 0; }
+.fa-desk-body[data-compact] .fa-desk-roleadd button.fa-desk-addrole { font-size: 0; width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: 99px; }
+.fa-desk-body[data-compact] .fa-desk-roleadd button.fa-desk-addrole::before { content: "+"; font-size: 16px; line-height: 1; color: var(--muted); }
+.fa-desk-body[data-compact] .fa-dock-wrap { padding-bottom: 4px; }

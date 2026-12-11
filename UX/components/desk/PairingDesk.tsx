@@ -41,7 +41,7 @@ import { FontCompare } from './FontCompare';
 import { SpecDock } from './SpecDock';
 import { applyTemplate, type TemplateId } from './roleTemplates';
 import { RolePreview } from './RolePreview';
-import { useTrayHidden, useTrayHeight, TRAY_MIN, PREVIEW_MIN } from './trayPref';
+import { useTrayHidden, useTrayHeight, TRAY_MIN, PREVIEW_MIN, isCompact } from './trayPref';
 import { TrayGrabber } from './TrayGrabber';
 import { BasisPopover } from './BasisPopover';
 import { ComboGrid } from './ComboGrid';
@@ -99,7 +99,9 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   const [dockOpen, setDockOpen] = useState(false);
   const [trayHidden, setTrayHidden] = useTrayHidden();
   const [trayH, setTrayH] = useTrayHeight();
-  const [trayMax, setTrayMax] = useState(900);
+  const [bodyH, setBodyH] = useState(0);
+  const trayMax = Math.max(TRAY_MIN, bodyH ? bodyH - PREVIEW_MIN : 900);
+  const compact = !trayHidden && isCompact(bodyH, Math.min(trayH, trayMax));
   const [confirmAll, setConfirmAll] = useState(false);
   const [activating, setActivating] = useState(false);
   /** Sau «Tắt cả Case»: số font vẫn bật vì lý do khác (0 = không báo). */
@@ -499,7 +501,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
       ) : mode === 'combos' && data && combo ? (
         <ComboCompare key={cmpRev} api={api} caseId={desk.caseId} currentId={combo.id} edits={edits} onMove={ids => { void api.reorderCombos(desk.caseId, ids).then(async () => { await refreshCase(); }).catch(fail); }} onSaveList={c => void saveAsList(c)} onOpen={id => { setMode('pairing'); goCombo(id); }} onMain={id => comboOps.makeMainOf(id)} />
       ) : (
-      <div className="fa-desk-body" data-tray={trayHidden ? 'off' : undefined} style={{ ['--tray-h' as string]: `${Math.min(trayH, trayMax)}px` }} ref={el => { if (el) { const m = Math.max(TRAY_MIN, el.getBoundingClientRect().height - PREVIEW_MIN); if (m !== trayMax && Math.abs(m - trayMax) > 2) queueMicrotask(() => setTrayMax(m)); } }}>
+      <div className="fa-desk-body" data-tray={trayHidden ? 'off' : undefined} style={{ ['--tray-h' as string]: `${Math.min(trayH, trayMax)}px` }} data-compact={compact || undefined} ref={el => { if (el) { const h = Math.round(el.getBoundingClientRect().height); if (Math.abs(h - bodyH) > 2) queueMicrotask(() => setBodyH(h)); } }}>
         <section className="fa-desk-picker fa-tray" aria-label={t('desk.picker')}>
           <TrayGrabber height={Math.min(trayH, trayMax)} onHeight={setTrayH} max={trayMax} />
           <div className="fa-tray-main" data-testid="tray-main">
