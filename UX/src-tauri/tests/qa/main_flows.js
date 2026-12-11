@@ -51,7 +51,8 @@
   // Kích thước cửa sổ thật: report.py cảnh báo "ENV: màn hình nhỏ" khi máy không đủ chỗ cho cửa sổ 1400×920 @2x.
   await log('env-screen', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
   // FONTATLAS_QA_WIN=1344x700: ép cửa sổ về kích thước thấp để tái hiện lỗi ở màn hình nhỏ mà không cần đổi độ phân giải máy (rỗng = giữ nguyên).
-  { const m = /^(\d+)x(\d+)$/.exec('__QA_WIN__'); if (m) { try { await inv('glass_probe', { resize: [+m[1], +m[2]] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - +m[1]) > 2; k++) await sleep(250); await settle(500); await log('env-forced-win', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }); } }
+  const forceWin = async () => { const m = /^(\d+)x(\d+)$/.exec('__QA_WIN__'); if (!m) return; try { await inv('glass_probe', { resize: [+m[1], +m[2]] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - +m[1]) > 2; k++) await sleep(250); await settle(500); await log('env-forced-win', true, { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }); };
+  await forceWin();
   // Bộ lọc: bốn nút nhóm dưới Top Bar (data-group) mở popover nhóm (data-testid=group-popover), mỗi mục là một [data-section];
   // không còn hàng chip: nhóm đang lọc có data-set=true, mục đang lọc gỡ ở dòng [data-chip-remove] đầu popover. `pop()` = mục vừa mở.
   let section = null;
@@ -1575,6 +1576,7 @@
       };
       const until = async (fn, want, ms = 15000) => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await fn(); if (v === want) return v; await sleep(250); } return v; };
       try {
+        await forceWin();
         side().find(b => /^Tất cả/.test(b.textContent.trim()))?.click();
         await wait(() => cells().length >= 4, 15000);
         // Đang bật
@@ -1949,6 +1951,7 @@
 
     // Menu chuột phải Sidebar (C6): mở trên "Gần đây" không đổi view; Esc đóng và trả focus.
     try {
+      await forceWin();
       const nav = [...document.querySelectorAll('[data-testid=sidebar] .fa-nav')].find(b => /Gần đây/.test(b.textContent));
       if (nav) {
         const viewBefore = document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent;
