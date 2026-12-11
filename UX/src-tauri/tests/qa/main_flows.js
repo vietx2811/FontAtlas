@@ -1468,8 +1468,19 @@
       // Thẻ gợi ý cùng một cỡ; Pairing mới chưa có font → zero state có hướng dẫn và cặp khởi đầu.
       const sizes = [...new Set([...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.offsetWidth + 'x' + li.offsetHeight))];
       await log('studio-cards-same-size', sizes.length === 1, { sizes });
-      const covered = [...document.querySelectorAll('[data-testid=desk-cand]')].filter(li => { const n = li.querySelector('.fa-desk-cand-name')?.getBoundingClientRect(); return n && [...li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin]')].some(b => { const r = b.getBoundingClientRect(); return r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); }).length;
-      await log('studio-cards-no-overlap', covered === 0, { covered });
+      // In chi tiết phần tử che (tick/pin) và phần tử bị che (tên font) cho 5 ca đầu để 06 sửa đúng chỗ.
+      const rc = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; };
+      const sel = e => `${e.tagName.toLowerCase()}${e.dataset.testid ? '[data-testid=' + e.dataset.testid + ']' : ''}.${String(e.className).trim().replace(/\s+/g, '.')}`;
+      const coverList = [];
+      for (const [ci, li] of [...document.querySelectorAll('[data-testid=desk-cand]')].entries()) {
+        const nameEl = li.querySelector('.fa-desk-cand-name'); const n = nameEl?.getBoundingClientRect(); if (!n) continue;
+        for (const b of li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin]')) {
+          const r = b.getBoundingClientRect();
+          if (r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top) coverList.push({ card: ci, cardRect: rc(li), cardText: (nameEl.textContent || '').slice(0, 24), covered: { sel: sel(nameEl), rect: rc(nameEl), display: getComputedStyle(nameEl).display, visibility: getComputedStyle(nameEl).visibility }, cover: { sel: sel(b), rect: rc(b), opacity: getComputedStyle(b).opacity, pos: getComputedStyle(b).position, aria: b.getAttribute('aria-label') }, hovered: li.matches(':hover') });
+      }
+      }
+      const covered = new Set(coverList.map(c => c.card)).size;
+      await log('studio-cards-no-overlap', covered === 0, { covered, cards: document.querySelectorAll('[data-testid=desk-cand]').length, win: [innerWidth, innerHeight], first5: coverList.slice(0, 5) });
       const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
       window.dispatchEvent(new Event('focus'));
       (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"] button`), 10000))?.click();
