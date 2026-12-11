@@ -107,4 +107,20 @@ describe('Lưới face: mũi tên di chuyển vùng chọn', () => {
     fireEvent.keyDown(cell(0), { key: 'ArrowDown' }); await settle();
     expect(picked()).toEqual([false, true, false]);
   });
+
+  it('chọn 2 family → Side Peek: "Thêm vào Font Set" mở danh sách Font Set + Pairing; "Thêm vào Pairing" mở danh sách Pairing', async () => {
+    const api = createMockApi();
+    await api.createCollection('Menu quán', null);
+    await api.createCase('Poster');
+    await mount(api);
+    fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
+    fireEvent.click(within(peek()).getByTestId('group-project')); await settle();
+    const names = () => screen.getAllByRole('menuitem').map(i => i.textContent ?? '');
+    expect(names().join('|')).toMatch(/Menu quán/);
+    expect(names().join('|')).toMatch(/Poster/);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }); await settle();
+    fireEvent.click(within(peek()).getByTestId('group-pairing')); await settle();
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(names().join('|')).toMatch(/Poster/);
+  });
 });
