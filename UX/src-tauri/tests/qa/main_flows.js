@@ -297,9 +297,10 @@
     await log('detail-open', !!panel, panel?.querySelector('h2')?.textContent);
     // GIẢI PHẪU
     document.querySelector('[role=tab][aria-label="Giải phẫu"]')?.click();
+    (await wait(() => document.querySelector('[data-testid=anat-showall]'), 30000))?.click(); // B1: sáu số chính hiện sẵn, "Xem tất cả" mở bảng đủ số đo
     const rows = await wait(() => { const r = [...document.querySelectorAll('[data-testid=axis-row]')]; return r.length ? r : null; }, 30000);
     const texts = (rows ?? []).map(r => r.textContent.replace(/\s+/g, ' ').trim());
-    const numeric = texts.filter(t => /\d+[.,]\d+\s*(em|°|×)|\d+\s*°/.test(t));
+    const numeric = texts.filter(t => /\d+[.,]\d+|\d+\s*°/.test(t)); // đơn vị chung nằm ở tiêu đề nhóm, hàng chỉ còn số
     await snap('anatomy');
     await log('anatomy-numbers', numeric.length >= 5, { rows: texts.length, numeric: numeric.length, sample: texts.slice(0, 8) });
     // Đường kẻ Hxg phải trùng chữ: đo cap của 'H' bằng canvas với đúng font đang vẽ, so với đường cap trong SVG (±1 đơn vị viewBox).
@@ -1109,7 +1110,7 @@
         const peek = await wait(() => document.querySelector('[data-testid=selection-peek]'), 5000);
         const bar = !!document.querySelector('[data-testid=family-selbar]');
         const act = id => document.querySelector('[data-testid=selection-peek] [data-testid=group-' + id + ']');
-        const offered = ['active', 'fav', 'lists', 'compare', 'pair', 'tag'].filter(id => !!act(id));
+        const offered = ['activate', 'fav', 'project', 'compare', 'pair-these', 'tag'].filter(id => !!act(id));
         await snap('multiselect-peek');
         const favBefore = await favTotal();
         act('fav')?.click(); const favOn = !!(await wait(() => favNav() && chosen() === 2 && fams().slice(0, 2).every(c => c.querySelector('[data-testid=family-favorite]')?.getAttribute('aria-pressed') === 'true'), 8000));

@@ -24,9 +24,19 @@ export function savedTheme(): ThemeMode {
 export function syncNativeTheme(mode: ThemeMode): void {
   if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
   void import('@tauri-apps/api/window')
-    .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(mode === 'system' ? null : mode))
+    .then(async ({ getCurrentWindow, Effect, EffectState }) => {
+      const win = getCurrentWindow();
+      await win.setTheme(mode === 'system' ? null : mode);
+      // Vibrancy `sidebar` không tự vẽ lại khi appearance đổi lúc chạy (đổi sang sáng: nội dung sáng, thanh bên vẫn tối): dựng lại lớp đó
+      // sau khi theme đã đổi. Đang có kính Liquid Glass (hướng dẫn đầu) thì để yên: kính tự theo appearance và vibrancy cố ý vắng.
+      if (!nativeGlass) await win.setEffects({ effects: [Effect.Sidebar], state: EffectState.FollowsWindowActiveState });
+    })
     .catch(() => { /* không đổi được thì CSS vẫn đúng, chỉ lớp kính lệch */ });
 }
+
+let nativeGlass = false;
+/** Màn hướng dẫn báo kính thật đang hiện: lúc đó không dựng lại vibrancy sidebar khi đổi theme. */
+export function setNativeGlassShown(on: boolean): void { nativeGlass = on; }
 
 /** Đảo sáng/tối theo giao diện ĐANG hiện (không theo state riêng của một nút nào). Trả true nếu sau đó là tối. */
 export function toggleDark(): boolean {

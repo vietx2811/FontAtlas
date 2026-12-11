@@ -7,7 +7,7 @@ import { AiShareSwitch } from '../settings/AiShareFiles';
 import '../settings/settings.css';
 import { CmdError } from '../../api';
 import { DONE, estimateAnalysisMinutes, isAiStepOnly, nextStep, prevStep, startStep, visibleSteps, type Step } from '../../store/onboarding';
-import { applyTheme, type ThemeMode } from '../../theme';
+import { applyTheme, setNativeGlassShown, type ThemeMode } from '../../theme';
 import { Illustration, type ArtData } from './Illustrations';
 import { ScanBlocks } from './ScanBlocks';
 import { shortPath } from './shortPath';
@@ -40,8 +40,8 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
   const [glass, setGlass] = useState(false);
   useEffect(() => {
     let alive = true;
-    (isMac() ? api.setWindowGlass(true) : Promise.resolve(false)).then(on => { if (alive) setGlass(on); }, () => undefined);
-    return () => { alive = false; if (isMac()) void api.setWindowGlass(false).catch(() => undefined); };
+    (isMac() ? api.setWindowGlass(true) : Promise.resolve(false)).then(on => { if (alive) { setGlass(on); setNativeGlassShown(on); } }, () => undefined);
+    return () => { alive = false; setNativeGlassShown(false); if (isMac()) void api.setWindowGlass(false).catch(() => undefined); };
   }, [api]);
   const native = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window && isMac(); // vibrancy/kính chỉ có trên macOS
   // Số liệu vẽ thẳng vào minh hoạ (o2 dữ liệu cũ, o3 số font mỗi nguồn, o6 số phút phân tích).
