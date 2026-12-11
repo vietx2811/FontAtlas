@@ -654,3 +654,12 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands .fa-desk-cand-pin { bottom: 3px; right: 6px; }
 .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-warn { top: 4px; right: 6px; }
 .fa-tray ul.fa-desk-cands > li > .fa-note.inline, .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tags { top: 4px; left: 6px; }
+
+/* ===== Dải góc trên 20px của thẻ: tick trái, "!" + sao phải. Không nằm trong hàng tên hay chữ mẫu; tên giữ trọn chiều ngang. ===== */
+.fa-tray ul.fa-desk-cands > li:not(.fa-tech-group) { padding: 20px 12px 26px; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tick { top: 2px; bottom: auto; left: 6px; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-pin { top: 0; bottom: auto; right: 4px; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-warn { top: 4px; bottom: auto; right: 32px; left: auto; }
+.fa-tray ul.fa-desk-cands > li > .fa-note.inline, .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tags { top: 4px; left: 30px; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-name { left: 12px; right: 12px; bottom: 7px; }
+.fa-tray ul.fa-desk-cands > li > .fa-desk-cand-foot { left: 12px; right: 12px; bottom: 7px; }
