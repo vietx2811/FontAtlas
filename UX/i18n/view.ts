@@ -12,6 +12,7 @@ export const VIEW_I18N = {
   'view.var.tip': 'Variable font: có trục biến thiên',
   'clash.vf.tip': 'Tên bản Variable font (VF) này trùng tên PostScript với một bản static trong thư viện. Bật cả hai thì app thiết kế thấy hai mục giống nhau và hay chọn nhầm bản VF. Font Atlas chỉ thêm "VF" vào tên hiển thị trong app, không sửa file.',
   'clash.vf.tipGuess': 'Tên named instance của Variable font (VF) này có vẻ trùng tên PostScript với một bản static trong thư viện (suy ra từ tên, chưa chắc). Bật cả hai thì app thiết kế có thể thấy hai mục giống nhau. Font Atlas chỉ thêm "VF" vào tên hiển thị, không sửa file.',
+  'same.tip': 'Có bản cùng tên ({formats}). Trùng nội dung → xem Duplicates (bấm để mở).',
   'clash.static.tip': 'Bản static này trùng tên PostScript với một Variable font (VF) trong thư viện. Bật cả hai thì app thiết kế thấy hai mục giống nhau và hay chọn nhầm bản VF.',
   'view.sort': 'Sắp xếp theo', 'view.sort.family': 'Tên', 'view.sort.added': 'Ngày thêm vào thư viện', 'view.sort.weight': 'Độ đậm (Weight)', 'view.sort.match': 'Khớp với tìm kiếm',
   'view.sort.dir': 'Chiều sắp xếp',

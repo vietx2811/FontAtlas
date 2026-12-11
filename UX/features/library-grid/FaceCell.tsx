@@ -13,6 +13,8 @@ import { Tooltip } from '../../components/ui/Tooltip';
 import { NoteMark } from '../../components/ui/noteMark';
 import { LibMark } from '../../components/library/LibMark';
 import { ClashNote } from '../../components/ui/ClashNote';
+import { SameNameNote } from '../../components/ui/SameNameNote';
+import { useSameNameFormats } from '../../store/sameName';
 import { faceLabel, useNameClashes } from '../../store/nameClash';
 import { t, useLocale } from '../../i18n';
 import { ownerNote } from '../../components/activation/conflictModel';
@@ -64,6 +66,7 @@ export type PickMods = { meta: boolean; shift: boolean };
 
 function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loader, onSelect, onStale, fontSize, layout = 'grid', active = false, activeScope, onToggleActive, favorite, onToggleFavorite, boxHeight, index = 0, onPick, onContextMenu, faceTags: tagSource }: Props): React.JSX.Element {
   useNameClashes();
+  const sameName = useSameNameFormats(row, row ? fileFormat(row.path) : null);
   const fields = useCardFields(s => s.fields);
   const density = useCardFields(s => s.density);
   useLocale(); // memo: vẽ lại khi đổi ngôn ngữ
@@ -225,7 +228,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
                 : state === 'error'
                   ? <NoteMark inline kind="warn" testId="cloud-error-note" text={t(CLOUD_ERR_KEY[errCode] ?? 'cloud.errFailed')} />
                   : <NoteMark inline kind="info" testId="cloud-only-note" text={t('cloud.note')} />)}
-              <ClashNote faceId={row.faceId} inline />
+              <ClashNote faceId={row.faceId} inline /><SameNameNote others={sameName} inline />
               <LibMark state={row.libraryState} pinned={active || !!favorite} />
               <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} scripts={row.scripts} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             </span>
@@ -236,7 +239,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
             <span className="fa-fam-right">
               {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
               {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
-              {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
+              {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format" data-samename={sameName || undefined}>{format}</span></Tooltip>}
               <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
             </span>
           </div>
@@ -274,7 +277,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
         : state === 'error'
           ? <NoteMark kind="warn" className="fa-note-cloud" testId="cloud-error-note" text={t(CLOUD_ERR_KEY[errCode] ?? 'cloud.errFailed')} />
           : <NoteMark kind="info" className="fa-note-cloud" testId="cloud-only-note" text={t('cloud.note')} />)}
-      <ClashNote faceId={row.faceId} className="fa-note-clash" />
+      <ClashNote faceId={row.faceId} className="fa-note-clash" /><SameNameNote others={sameName} className="fa-note-clash" />
       <LibMark state={row.libraryState} pinned={active || !!favorite} className="fa-note-lib" />
     </>
   );
@@ -336,7 +339,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
           <div className="fa-meta-r2">
             {row.subfamily && <span className="fa-sty" data-testid="face-style">{row.subfamily}</span>}
             {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
-            {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
+            {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format" data-samename={sameName || undefined}>{format}</span></Tooltip>}
             <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} scripts={row.scripts} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
             {extras}
             <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
@@ -350,7 +353,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
             <span className="fa-name" data-testid="face-name">{name}</span>
           </Tooltip>
           {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
-          {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format">{format}</span></Tooltip>}
+          {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format" data-samename={sameName || undefined}>{format}</span></Tooltip>}
           <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} scripts={row.scripts} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
           {extras}
           <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
