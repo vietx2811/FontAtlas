@@ -186,15 +186,20 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     });
   }, [dataRev, reload, api]);
   useEffect(() => { let alive = true; api.listCases().then(x => { if (alive) setCases(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev, pairingsRev]); // Pairing tạo/đổi ở bất kỳ đâu (Studio, thanh bên) → danh sách của menu đọc lại
-  // Mỗi lần người dùng chạm chuột phải/trái vào đâu đó (mở menu, thanh chọn, Side Peek) danh sách Pairing được đọc lại: nhỏ, rẻ, và phủ cả Pairing
-  // tạo/khôi phục ngoài wrapper `withPairingsRev` (lệnh trực tiếp, undo). Chỉ cập nhật state khi danh sách thật sự đổi.
+  // Danh sách Pairing đọc lại CHỈ khi mở menu (chuột phải, nút của thanh chọn / Side Peek mở submenu), khử lặp 500 ms: phủ cả Pairing tạo/khôi phục
+  // ngoài wrapper `withPairingsRev` (lệnh trực tiếp, undo) mà không tốn một IPC cho mỗi cú bấm chọn thẻ. Chỉ cập nhật state khi danh sách thật sự đổi.
   useEffect(() => {
     let alive = true;
     const sig = (l: readonly { id: number; name: string; faceCount: number }[]) => l.map(c => `${c.id}:${c.name}:${c.faceCount}`).join('|');
-    const refresh = () => { api.listCases().then(x => { if (alive) setCases(prev => (sig(prev) === sig(x) ? prev : x)); }, () => {}); };
-    document.addEventListener('pointerdown', refresh, true);
-    document.addEventListener('contextmenu', refresh, true);
-    return () => { alive = false; document.removeEventListener('pointerdown', refresh, true); document.removeEventListener('contextmenu', refresh, true); };
+    let last = 0;
+    const load = () => {
+      const now = Date.now(); if (now - last < 500) return; last = now;
+      api.listCases().then(x => { if (alive) setCases(prev => (sig(prev) === sig(x) ? prev : x)); }, () => {});
+    };
+    const onDown = (e: Event) => { if ((e.target as Element | null)?.closest?.('.fa-selbar-acts, .fa-peek-acts')) load(); };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('contextmenu', load, true);
+    return () => { alive = false; document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('contextmenu', load, true); };
   }, [api]);
   useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
 

@@ -108,6 +108,22 @@ describe('Lưới face: mũi tên di chuyển vùng chọn', () => {
     expect(picked()).toEqual([false, true, false]);
   });
 
+  it('Side Peek: Pairing tạo bằng Api thô hiện ở submenu sau cú bấm nút Pairing; bấm chọn thẻ thường không đọc lại danh sách', async () => {
+    const api = createMockApi();
+    await api.createCase('QA Pairing Đầu'); // có sẵn một Pairing thì mục "Thêm vào Pairing" mới hiện
+    await mount(api);
+    const spy = vi.spyOn(api, 'listCases');
+    fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
+    const before = spy.mock.calls.length;
+    fireEvent.pointerDown(cards()[2]); await settle();
+    expect(spy.mock.calls.length).toBe(before);
+    await api.createCase('QA Pairing Thô');
+    const btn = within(peek()).getByTestId('group-pairing');
+    fireEvent.pointerDown(btn); await settle();
+    fireEvent.click(btn); await settle();
+    expect(screen.getAllByRole('menuitem').some(i => (i.textContent ?? '').includes('QA Pairing Thô'))).toBe(true);
+  });
+
   it('chọn 2 family → Side Peek: "Thêm vào Font Set" mở danh sách Font Set + Pairing; "Thêm vào Pairing" mở danh sách Pairing', async () => {
     const api = createMockApi();
     await api.createCollection('Menu quán', null);
