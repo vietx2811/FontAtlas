@@ -36,25 +36,32 @@ export const KEY_AXES = ['x_height_em', 'contrast', 'stem', 'width', 'slant_deg'
 const KEY_GROUPS_HIDDEN = new Set(['proportions', 'stroke', 'counters', 'other']);
 
 /** Số font đã đo của từng trục trong thư viện (cho tooltip "so với N font"). Lỗi hoặc không có api → rỗng. */
-function useAxisCounts(api: Api | undefined): Record<string, number> {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+type AxisStat = { count: number; p33: number | null; p67: number | null };
+/** Thấp / Vừa / Cao theo p33 và p67 của thư viện người dùng (v < p33 Thấp, v ≤ p67 Vừa, còn lại Cao). Thiếu ngưỡng → null. */
+export function levelFromQuantiles(v: number, s: Pick<AxisStat, 'p33' | 'p67'> | undefined): 'low' | 'mid' | 'high' | null {
+  if (!s || s.p33 === null || s.p67 === null || !Number.isFinite(v)) return null;
+  return v < s.p33 ? 'low' : v <= s.p67 ? 'mid' : 'high';
+}
+function useAxisCounts(api: Api | undefined): Record<string, AxisStat> {
+  const [counts, setCounts] = useState<Record<string, AxisStat>>({});
   useEffect(() => {
     let alive = true;
-    api?.axisStats?.()?.then(list => { if (alive) setCounts(Object.fromEntries(list.map(s => [s.axis, s.count]))); }).catch(() => {});
+    api?.axisStats?.()?.then(list => { if (alive) setCounts(Object.fromEntries(list.map(s => [s.axis, { count: s.count, p33: s.p33 ?? null, p67: s.p67 ?? null }]))); }).catch(() => {});
     return () => { alive = false; };
   }, [api]);
   return counts;
 }
 
-function KeyMetrics({ axes, counts }: { axes: AxisReadingDto[]; counts: Record<string, number> }): React.JSX.Element | null {
+function KeyMetrics({ axes, counts }: { axes: AxisReadingDto[]; counts: Record<string, AxisStat> }): React.JSX.Element | null {
   const cells = KEY_AXES.flatMap(k => { const a = axes.find(x => x.key === k); return a ? [a] : []; });
   if (!cells.length) return null;
   return (
     <ul className="fa-keys" data-testid="anat-keys" aria-label={t('anat.keys.aria')}>
       {cells.map(a => {
         const ok = a.quality !== 'failed' && a.rawValue !== null && Number.isFinite(a.rawValue);
-        const lvl = ok ? levelOf(a.percentile) : null;
-        const n = counts[a.key];
+        const st = counts[a.key];
+        const lvl = ok ? levelFromQuantiles(a.rawValue!, st) ?? levelOf(a.percentile) : null;
+        const n = st?.count;
         return (
           <li key={a.key} className="fa-key" data-testid="key-metric" data-axis={a.key}>
             <span className="fa-key-name"><AxisIcon name={a.key} /><TermTip term={a.key}><span data-term={termKey(a.key)}>{AXIS_META[a.key]?.label ?? a.key}</span></TermTip></span>

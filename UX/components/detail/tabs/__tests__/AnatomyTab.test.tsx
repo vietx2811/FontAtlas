@@ -219,7 +219,7 @@ describe('B1: sáu số chính + Thấp/Vừa/Cao', () => {
     const d = await detail();
     d.axes = d.axes.map(a => (a.key === 'x_height_em' ? { ...a, quality: 'measured', rawValue: 0.51, value: 0.51, percentile: 0.9 } : a.key === 'contrast' ? { ...a, percentile: null } : a));
     const api = createMockApi();
-    vi.spyOn(api, 'axisStats').mockResolvedValue([{ axis: 'x_height_em', unit: 'em', count: 1900, min: 0, max: 1, p1: 0, p99: 1 }]);
+    vi.spyOn(api, 'axisStats').mockResolvedValue([{ axis: 'x_height_em', unit: 'em', count: 1900, min: 0, max: 1, p1: 0, p99: 1, p33: 0.4, p50: 0.45, p67: 0.5 }]);
     render(<AnatomyTab detail={d} family="X" api={api} />);
     expect(screen.getAllByTestId('key-metric').length).toBeLessThanOrEqual(6);
     expect(screen.queryAllByTestId('axis-row')).toHaveLength(0);
@@ -233,5 +233,15 @@ describe('B1: sáu số chính + Thấp/Vừa/Cao', () => {
     expect(screen.getAllByTestId('axis-row').length).toBeGreaterThan(6);
     fireEvent.click(screen.getByTestId('anat-showall'));
     expect(screen.queryAllByTestId('axis-row')).toHaveLength(0);
+  });
+});
+
+describe('levelFromQuantiles', () => {
+  it('v < p33 low, v ≤ p67 mid, otherwise high; no thresholds → null', async () => {
+    const { levelFromQuantiles } = await import('../AnatomyTab');
+    const s = { p33: 0.4, p67: 0.5 };
+    expect([0.39, 0.4, 0.5, 0.51].map(v => levelFromQuantiles(v, s))).toEqual(['low', 'mid', 'mid', 'high']);
+    expect(levelFromQuantiles(0.4, { p33: null, p67: 0.5 })).toBeNull();
+    expect(levelFromQuantiles(0.4, undefined)).toBeNull();
   });
 });
