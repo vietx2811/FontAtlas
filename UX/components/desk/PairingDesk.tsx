@@ -373,6 +373,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
     const onList = tgt === root.current || !!tgt.closest('[role=option]');
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a' && picking && onList) { e.preventDefault(); setTicked(selectAllOf(cands, candKey)); tickAnchor.current = 0; }
     else if (e.key === 'Escape' && picking && ticked.size > 0 && !draftCtl.draft) { e.preventDefault(); setTicked(new Map()); tickAnchor.current = null; }
+    else if (e.key === 'Escape' && basisOpen) { e.preventDefault(); setBasisOpen(false); }
     else if (e.key === 'Escape') { e.preventDefault(); if (draftCtl.draft) draftCtl.close(); else if (trying) setTried(null); else leave(); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && picking) { e.preventDefault(); setIdx(i => Math.min(cands.length - 1, i + 1)); }
     else if ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') && picking) { e.preventDefault(); setIdx(i => Math.max(0, i - 1)); }
@@ -486,7 +487,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <TrayHead roleName={roleName(role)} view={trayView} onView={setTrayView} source={source} onSource={chooseSource} disabled={disabledSources}
             counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }}
             style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={basisCount(basis)} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} />
-          {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={{ from: roleName(anchorRoles(role)[0]), to: roleName(role) }} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); setComboNonce(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
+          {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={(([a, b]) => ({ from: roleName(a), to: roleName(b) }))(isHeadingLike(role) ? [role, anchorRoles(role)[0]] : [anchorRoles(role)[0], role])} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); setComboNonce(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
           {trayView === 'combo' && combo && data ? (
             <ComboGrid api={api} combo={combo} caseVi={!!data.settings.vi} pinned={pinnedRoles} style={pairStyle || null} nonce={comboNonce} onUse={s => void useStarter(s).then(() => setTrayView('fonts'))} />
           ) : (<>
