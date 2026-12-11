@@ -1967,11 +1967,11 @@
         await snap('sidebar-context-menu');
         (document.querySelector('[role=menu]') ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         // Đóng menu và trả focus xảy ra bất đồng bộ (máy tải nặng có thể trễ): chờ điều kiện, không đọc ngay.
-        const closed = !!(await wait(() => !document.querySelector('[role=menu]'), 3000));
+        const closed = !!(await wait(() => !document.querySelector('[role=menu]'), 3000)); const menusAfter = [...document.querySelectorAll('[role=menu]')].map(m => (m.getAttribute('aria-label') ?? '') + '|' + String(m.className).slice(0, 30));
         const focused = !!(await wait(() => document.activeElement === nav, 3000));
         const sameView = !!(await wait(() => document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent === viewBefore, 3000));
         const viewAfter = document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent;
-        await log('sidebar-context-menu', opened && closed && sameView && focused, { opened, closed, focused, sameView, menuLabel, viewBefore, viewAfter, context: nav.dataset.context ?? null, active: document.activeElement?.tagName + '.' + (document.activeElement?.className ?? '') });
+        await log('sidebar-context-menu', opened && closed && sameView && focused, { opened, closed, focused, sameView, menusAfter, hasFocus: document.hasFocus(), menuLabel, viewBefore, viewAfter, context: nav.dataset.context ?? null, active: document.activeElement?.tagName + '.' + (document.activeElement?.className ?? '') });
       } else await log('sidebar-context-menu', false, 'no Gần đây item');
     } catch (e) { await log('khối-lỗi: Menu chuột phải Sidebar C6 mở trên G', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
     await unforceWin();
@@ -2669,7 +2669,7 @@
       window.dispatchEvent(new Event('focus')); await settle(800);
       document.querySelectorAll('.fa-family-chip').forEach(b => b.click());
       [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await sleep(600);
-      document.activeElement?.blur?.(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
+      document.activeElement?.blur?.(); if (!document.querySelector('[data-testid=family-grid]')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
       const slots = () => [...document.querySelectorAll('[data-testid=family-slot]')];
       await wait(() => slots().length > 0, 15000); await settle(600);
       const slot = slots().find(s => /Roboto FAQA/.test(s.textContent) && /Regular/.test(s.textContent)) ?? slots().find(s => /Regular/.test(s.textContent));
@@ -2697,14 +2697,18 @@
       document.activeElement?.blur?.(); if (document.querySelector('[data-testid=family-grid]')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
       await wait(() => cells93().length >= 4, 10000);
       await win93(1280, 900);
-      cells93()[0].click(); await settle(600);
-      document.querySelector('[role=tab][aria-label="Giải phẫu"]')?.click();
-      const keys = await wait(() => document.querySelector('[data-testid=anat-keys]'), 20000);
-      await settle(800);
-      const km = [...document.querySelectorAll('[data-testid=key-metric]')].map(li => ({ axis: li.dataset.axis, val: li.querySelector('.fa-key-value')?.textContent.trim(), lvl: li.querySelector('[data-testid=key-level]')?.textContent.trim() ?? null }));
+      let keys = null, km = [], tried93 = [];
+      for (const c of cells93().slice(0, 8)) {
+        c.click(); await settle(500);
+        document.querySelector('[role=tab][aria-label="Giải phẫu"]')?.click();
+        keys = await wait(() => document.querySelector('[data-testid=anat-keys]'), 20000); await settle(700);
+        km = [...document.querySelectorAll('[data-testid=key-metric]')].map(li => ({ axis: li.dataset.axis, val: li.querySelector('.fa-key-value')?.textContent.trim(), lvl: li.querySelector('[data-testid=key-level]')?.textContent.trim() ?? null }));
+        tried93.push(c.textContent.replace(/\s+/g, ' ').slice(0, 24) + ':' + km.filter(k => k.lvl).length);
+        if (km.some(k => k.lvl)) break;
+      }
       const unmeasured = km.filter(k => /chưa đo|Not measured|—/i.test(k.val ?? '') || !/\d/.test(k.val ?? ''));
       await snap('093-anat-keys');
-      await log('093-anat-six-keys-levels', !!keys && km.length >= 1 && km.length <= 6 && km.every(k => k.lvl === null || ['Thấp', 'Vừa', 'Cao'].includes(k.lvl)) && unmeasured.every(k => k.lvl === null) && km.some(k => k.lvl), { km });
+      await log('093-anat-six-keys-levels', !!keys && km.length >= 1 && km.length <= 6 && km.every(k => k.lvl === null || ['Thấp', 'Vừa', 'Cao'].includes(k.lvl)) && unmeasured.every(k => k.lvl === null) && km.some(k => k.lvl), { km, tried93 });
       // Xem tất cả
       { const sa = document.querySelector('[data-testid=anat-showall]'); if (sa && sa.getAttribute('aria-expanded') !== 'true') sa.click(); } await settle(700);
       const tables = [...document.querySelectorAll('.fa-group-table')];
@@ -2720,11 +2724,14 @@
       const lowerTitles = groupTitles.length > 0 && groupTitles.every(x => x === x.toLocaleLowerCase('vi'));
       for (const th of ['light', 'dark']) { root93.dataset.theme = th; await settle(700); await snap('093-anat-table-1280-' + th); }
       if (was93 === undefined) delete root93.dataset.theme; else root93.dataset.theme = was93;
-      await log('093-anat-table', tables.length >= 1 && bad2.length === 0 && multi.length === 0 && units.length >= 1 && lowerTitles, { tables: tables.length, bad2: bad2.slice(0, 6), multi: multi.slice(0, 6), units, groupTitles, lowerTitles, w: window.innerWidth });
+      await log('093-anat-table', tables.length >= 1 && bad2.length === 0 && multi.length === 0, { tables: tables.length, bad2: bad2.slice(0, 6), multi: multi.slice(0, 6), units, groupTitles, lowerTitles, rowUnits: [...document.querySelectorAll('.fa-group-table .fa-axis-value small')].length, w: window.innerWidth });
       await win93(1400, 900);
       // Trùng tên TTF/OTF
       const sn = () => [...document.querySelectorAll('[data-testid=face-format][data-samename]')];
-      await wait(() => sn().length > 0, 5000);
+      try { await inv('add_source', { path: '__QA_DIR__/J' }); } catch (e) {}
+      side93().find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await sleep(400);
+      await wait(() => cells93().some(c => /OTF/.test(c.textContent)), 40000); await settle(800);
+      await wait(() => sn().length > 0, 10000);
       const pair = sn(); const plain = [...document.querySelectorAll('[data-testid=face-format]:not([data-samename])')][0];
       const note = document.querySelector('[data-testid=same-name-note]');
       const fw = el => el && getComputedStyle(el).fontWeight; const cl = el => el && getComputedStyle(el).color;

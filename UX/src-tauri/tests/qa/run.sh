@@ -67,6 +67,8 @@ cp "$F/roboto.ttf" "$QA/C/roboto_copy.ttf" # cùng nội dung với A/roboto.ttf
 # Đổi tên (family/full/PostScript, hậu tố « FAQA») của MỌI bản sao fixture trừ G (font hệ thống), chỉ trong thư mục QA tạm: QA không phụ thuộc vào font
 # đã cài/đăng ký trên máy (RightFont, Adobe Fonts…), mà bản gốc trong repo không đổi. VF và static cùng họ vẫn cùng PostScript sau khi đổi.
 python3 "$HERE/patch_font_names.py" "$QA/A" "$QA/B" "$QA/C" "$QA/H" > "$QA/patched_names.tsv" || { echo "đổi tên font fixture thất bại"; exit 1; }
+# 0.9.3: cặp cùng tên khác định dạng (TTF + OTF) cho bước "trùng tên"; nguồn J chỉ được thêm ở bước đó (cuối lượt) nên không đổi số đếm các bước khác.
+mkdir -p "$QA/J"; cp "$QA/C/bebas_neue.ttf" "$QA/J/bebas_neue.otf"
 # I (chỉ trong bước card-layout, thêm rồi gỡ): một họ 3 kiểu để chụp được thẻ có 2 lớp xếp chồng mà không đổi số đếm của các bước khác.
 mkdir -p "$QA/I"
 for st in Regular Medium Bold; do cp "$F/fira_sans_regular.ttf" "$QA/I/stack_$st.ttf"; python3 "$HERE/patch_font_names.py" --suffix FAQAStack --style "$st" "$QA/I/stack_$st.ttf" >> "$QA/patched_names.tsv" || { echo "đổi tên font fixture thất bại"; exit 1; }; done
