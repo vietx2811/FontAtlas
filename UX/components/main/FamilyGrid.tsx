@@ -183,8 +183,8 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       setSelected(next);
     });
   }, [dataRev, reload, api]);
-  useEffect(() => { let alive = true; api.listCases().then(x => { if (alive) setCases(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
-  useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev]);
+  useEffect(() => { let alive = true; api.listCases().then(x => { if (alive) setCases(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev, selected]); // đổi vùng chọn → đọc lại: Pairing vừa tạo ở nơi khác (thanh bên, Studio) phải có trong menu
+  useEffect(() => { let alive = true; api.listTags().then(x => { if (alive) setTags(x); }, () => {}); return () => { alive = false; }; }, [api, libraryRev, selected]);
 
   const firstPageIn = cards !== null;
   useEffect(() => { if (firstPageIn) markReady('view'); }, [firstPageIn]);

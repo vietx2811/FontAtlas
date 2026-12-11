@@ -21,6 +21,21 @@ fn remove_vibrancy(content: &objc2_app_kit::NSView) {
     }
 }
 
+/// Ép appearance của view vibrancy theo theme CỬA SỔ đang hiệu lực (`dark`): material `sidebar` của view mới dựng vẫn có thể giữ
+/// appearance tối cũ (thanh bên đen ở theme sáng). `None` = bỏ ép, view theo hệ thống.
+#[cfg(target_os = "macos")]
+fn match_vibrancy_appearance(content: &objc2_app_kit::NSView, dark: Option<bool>) {
+    use objc2::ClassType;
+    use objc2::runtime::NSObjectProtocol;
+    use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSVisualEffectView};
+    // SAFETY: hai hằng tên appearance của AppKit, luôn có trên macOS.
+    let name = dark.map(|d| unsafe { if d { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } });
+    let appearance = name.and_then(NSAppearance::appearanceNamed);
+    for v in content.subviews().iter().filter(|v| v.isKindOfClass(NSVisualEffectView::class()) && v.tag() == VIBRANCY_TAG) {
+        v.setAppearance(appearance.as_deref());
+    }
+}
+
 /// `true` = kính đang hiện sau lệnh này.
 #[cfg(target_os = "macos")]
 pub fn set_glass(ns_window: *mut c_void, on: bool) -> bool {
@@ -84,6 +99,12 @@ pub fn apply(on: bool) -> bool {
     }
     let sidebar = WindowEffectsConfig { effects: vec![WindowEffect::Sidebar], state: Some(WindowEffectState::FollowsWindowActiveState), radius: None, color: None };
     let _ = win.set_effects(if shown { None } else { Some(sidebar) });
+    if !shown {
+        let dark = win.theme().ok().map(|t| t == tauri::Theme::Dark);
+        // SAFETY: như trên (con trỏ NSWindow do Tauri cấp, luồng chính).
+        let w: &objc2_app_kit::NSWindow = unsafe { &*(ns as *const objc2_app_kit::NSWindow) };
+        if let Some(content) = w.contentView() { match_vibrancy_appearance(&content, dark); }
+    }
     shown
 }
 

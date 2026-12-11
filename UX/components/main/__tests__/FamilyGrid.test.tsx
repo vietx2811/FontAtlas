@@ -247,6 +247,20 @@ describe('Gộp theo family là tuỳ chọn của Lưới', () => {
 describe('A6: menu họ dùng chung bảng với menu font', () => {
   beforeEach(() => { useUiStore.setState(initial, true); useFamilySelection.getState().clear(); useSelectionStore.getState().clear(); });
 
+  it('Pairing tạo sau khi lưới đã mount (ở Studio/thanh bên) vẫn có trong menu họ lần sau, không cần đổi thư viện', async () => {
+    const api = await mount();
+    await api.createCase('QA Pairing Regular'); // không bump libraryRev: như tạo ở nơi khác
+    fireEvent.click(slots()[1]); // đổi vùng chọn → menu đọc lại danh sách
+    await settle();
+    fireEvent.contextMenu(slots()[1], { clientX: 10, clientY: 10 });
+    await settle();
+    const pairing = screen.getAllByRole('menuitem').find(i => (i.textContent ?? '').startsWith('Thêm vào Pairing'));
+    expect(pairing).toBeTruthy();
+    fireEvent.click(pairing!);
+    await settle();
+    expect(screen.getAllByRole('menuitem').some(i => (i.textContent ?? '').includes('QA Pairing Regular'))).toBe(true);
+  });
+
   it('one family: same shared items, same order, same icons/labels as the font menu; Giống/Ghép say they use the representative style', async () => {
     const { MENU_ORDER, MENU_SPEC } = await import('../../faces/menuSpec');
     const api0 = createMockApi(); await api0.createCase('Menu quán');

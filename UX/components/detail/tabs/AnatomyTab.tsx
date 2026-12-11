@@ -29,6 +29,8 @@ export function percentileWord(p: number): string {
 
 /** Sáu số chính hiện sẵn; phần còn lại nằm sau "Xem tất cả". */
 export const KEY_AXES = ['x_height_em', 'contrast', 'stem', 'width', 'slant_deg', 'darkness'] as const;
+/** Nhóm có tiêu đề dịch (VI chữ thường; EN giữ tên thuật ngữ). Nhóm lạ dùng tên thuật ngữ. */
+const GROUP_TITLED = new Set(['proportions', 'stroke', 'counters', 'other', 'structure', 'apexes', 'figures']);
 const KEY_GROUPS_HIDDEN = new Set(['proportions', 'stroke', 'counters', 'other']);
 
 /** Số font đã đo của từng trục trong thư viện (cho tooltip "so với N font"). Lỗi hoặc không có api → rỗng. */
@@ -171,7 +173,7 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
         const blocks = new Map<string, AxisReadingDto[]>();
         if (table) for (const a of axes) { const u = a.unit ?? ''; blocks.set(u, [...(blocks.get(u) ?? []), a]); }
         const groupUnit = table && blocks.size === 1 ? unitText([...blocks.keys()][0] || null) : '';
-        const title = table ? t(`anat.grp.${g.id}` as I18nKey) : termName(g.term);
+        const title = GROUP_TITLED.has(g.id) ? t(`anat.grp.${g.id}` as I18nKey) : termName(g.term);
         const rowsOf = (list: AxisReadingDto[], hideUnit: boolean) => list.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} table showUnit={!hideUnit} />);
         return (
           <section className="fa-group" key={g.id} data-testid={`group-${g.id}`} data-group={g.id} aria-label={title}>
@@ -181,7 +183,7 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
             {table && blocks.size > 1
               ? [...blocks].map(([u, list]) => (
                 <div className="fa-unit-block" key={u || '-'}>
-                  {u && <small className="fa-unit-h" data-testid={`unit-${g.id}-${u}`}>{unitText(u)}</small>}
+                  {u && <small className="fa-unit-h fa-group-unit" data-testid={`unit-${g.id}-${u}`}>{unitText(u)}</small>}
                   <ul className="fa-group-table">{rowsOf(list, !!u)}</ul>
                 </div>))
               : <ul className={table ? 'fa-group-table' : 'fa-group-grid'}>{legacyCells}{table ? rowsOf(axes, !!groupUnit) : axes.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} />)}{traits}</ul>}

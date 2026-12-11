@@ -137,7 +137,7 @@ export const UI_I18N = {
   'anat.r.no_outlines': 'không có đường nét',
   'anat.r.low_contrast': 'tương phản quá thấp để đo',
   'anat.r.degenerate': 'đường nét không đủ để đo',
-  'anat.grp.proportions': 'Tỉ lệ chữ', 'anat.grp.stroke': 'Nét và độ tương phản', 'anat.grp.counters': 'Lỗ chữ và đầu nét', 'anat.grp.other': 'Khác',
+  'anat.grp.proportions': 'Tỉ lệ chữ', 'anat.grp.stroke': 'Nét và độ tương phản', 'anat.grp.counters': 'Lỗ chữ và đầu nét', 'anat.grp.other': 'Khác', 'anat.grp.structure': 'Cấu trúc chữ', 'anat.grp.apexes': 'Đỉnh chữ', 'anat.grp.figures': 'Chữ số',
   'anat.lvl.low': 'Thấp', 'anat.lvl.mid': 'Vừa', 'anat.lvl.high': 'Cao',
   'anat.lvl.tip': 'So với {n} font trong thư viện của bạn', 'anat.lvl.tipNoN': 'So với các font trong thư viện của bạn',
   'anat.showAll': 'Xem tất cả {n} thông số', 'anat.showLess': 'Thu gọn', 'anat.keys.aria': 'Số đo chính',
