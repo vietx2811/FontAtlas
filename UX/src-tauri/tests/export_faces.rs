@@ -87,12 +87,12 @@ fn zip_option_writes_one_valid_archive_with_unique_entry_names() {
     let (st, faces) = lib(t.path());
     let out = t.path().join("out");
     std::fs::create_dir_all(&out).unwrap();
-    let r = export::export_faces_to_folder(&st, &faces, out.to_str().unwrap(), &ExportOptsDto { zip: true }).unwrap();
+    let r = export::export_faces_to_folder(&st, &faces, out.to_str().unwrap(), &ExportOptsDto { zip: true, ..Default::default() }).unwrap();
     assert_eq!(r.copied as usize, faces.len());
     assert_eq!(names(&out), vec!["FontAtlas Fonts.zip".to_string()]);
     assert!(r.target.ends_with("FontAtlas Fonts.zip"));
     // lần hai không đè zip cũ
-    export::export_faces_to_folder(&st, &faces, out.to_str().unwrap(), &ExportOptsDto { zip: true }).unwrap();
+    export::export_faces_to_folder(&st, &faces, out.to_str().unwrap(), &ExportOptsDto { zip: true, ..Default::default() }).unwrap();
     assert_eq!(names(&out).len(), 2);
     if let Ok(o) = std::process::Command::new("/usr/bin/unzip").arg("-t").arg(out.join("FontAtlas Fonts.zip")).output() {
         let text = String::from_utf8_lossy(&o.stdout);
@@ -101,4 +101,36 @@ fn zip_option_writes_one_valid_archive_with_unique_entry_names() {
         let list = String::from_utf8_lossy(&l.stdout).to_string();
         assert!(list.contains("Same.ttf") && list.contains("Same (2).ttf"), "{list}");
     }
+}
+
+#[test]
+fn zip_name_is_sanitized() {
+    use app_lib::services::export_faces::sanitize_zip_name as z;
+    assert_eq!(z(None), "FontAtlas Fonts");
+    assert_eq!(z(Some("Display picks")), "Display picks");
+    assert_eq!(z(Some("Quán cà phê Sài Gòn")), "Quán cà phê Sài Gòn");
+    assert_eq!(z(Some("a/b\\c:d")), "abcd");
+    assert_eq!(z(Some("../../etc/passwd")), "etcpasswd");
+    assert_eq!(z(Some("....")), "FontAtlas Fonts");
+    assert_eq!(z(Some(" . ")), "FontAtlas Fonts");
+    assert_eq!(z(Some("x\u{0}\ny")), "xy");
+    let long = "ế".repeat(100); // 300 byte
+    let n = z(Some(&long));
+    assert!(n.len() <= 120 && n.chars().all(|c| c == 'ế') && !n.is_empty());
+}
+
+#[test]
+fn zip_uses_given_name_and_never_escapes_dest_and_dedups() {
+    let t = tempfile::tempdir().unwrap();
+    let (st, faces) = lib(t.path());
+    let out = t.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    let o = ExportOptsDto { zip: true, zip_name: Some("../Bộ chữ/Tiêu đề".into()) };
+    let r = export::export_faces_to_folder(&st, &faces, out.to_str().unwrap(), &o).unwrap();
+    assert_eq!(names(&out), vec!["Bộ chữTiêu đề.zip".to_string()]);
+    assert!(r.target.ends_with("Bộ chữTiêu đề.zip"));
+    export::export_faces_to_folder(&st, &faces, out.to_str().unwrap(), &o).unwrap();
+    let mut n = names(&out); n.sort();
+    assert_eq!(n, vec!["Bộ chữTiêu đề (2).zip".to_string(), "Bộ chữTiêu đề.zip".to_string()]);
+    assert!(!t.path().join("Bộ chữTiêu đề.zip").exists());
 }

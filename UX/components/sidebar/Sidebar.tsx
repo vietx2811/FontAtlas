@@ -394,7 +394,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       const dest = await pickFolder();
       if (!dest) return;
       const p = await api.queryFaces({ collectionId: col.id, limit: 20000 });
-      await exportFaces(api, p.items, dest, { zip });
+      await exportFaces(api, p.items, dest, { zip, zipName: col.name });
     } catch (e) { warn(e); }
   };
   /** Xoá Pairing: xác nhận, rồi toast Hoàn tác 10 giây (restoreCase). */

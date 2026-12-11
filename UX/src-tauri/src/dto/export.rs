@@ -10,6 +10,8 @@ use crate::dto::library::FaceKeyDto;
 pub struct ExportOptsDto {
     /// `true` = gói tất cả vào MỘT file `.zip` trong thư mục đích (không nén: font đã nén sẵn).
     pub zip: bool,
+    /// Tên file zip (không gồm `.zip`), thường là tên Font Set. Backend lọc ký tự nguy hiểm, cắt ~120 byte; rỗng/thiếu → "FontAtlas Fonts".
+    pub zip_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]

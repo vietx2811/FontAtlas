@@ -61,7 +61,7 @@ describe('sidebar menu actions', () => {
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Bộ xuất/ })); await settle();
     fireEvent.click(item(/^Xuất…/)); await settle();
     expect(picked).toHaveBeenCalled();
-    expect(exp).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ hashHex: rows[0].hashHex })]), '/Users/me/Out', { zip: false });
+    expect(exp).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ hashHex: rows[0].hashHex })]), '/Users/me/Out', { zip: false, zipName: null });
     expect(exp.mock.calls[0][0]).toHaveLength(3);
     const toast = useNoticeStore.getState().notices.at(-1)!;
     expect(toast.text).toBe('Đã chép 3 file font');
@@ -80,7 +80,7 @@ describe('sidebar menu actions', () => {
     const exp = vi.spyOn(api, 'exportFacesToFolder');
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Bộ zip/ })); await settle();
     fireEvent.click(item(/^Xuất thành file zip…/)); await settle();
-    expect(exp).toHaveBeenCalledWith(expect.any(Array), '/Users/me/Out', { zip: true });
+    expect(exp).toHaveBeenCalledWith(expect.any(Array), '/Users/me/Out', { zip: true, zipName: 'Bộ zip' });
     expect(useNoticeStore.getState().notices.at(-1)!.text).toBe('Đã gói 2 file font vào một file zip');
   });
 
