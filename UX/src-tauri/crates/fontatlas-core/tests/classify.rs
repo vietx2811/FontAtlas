@@ -414,3 +414,18 @@ fn a_lone_weak_script_cue_does_not_demote_a_clear_sans() {
     let d = classify(&i);
     assert_ne!(d.class, Class::Sans, "{d:?}");
 }
+
+/// Mọi tín hiệu số đo mang mã lý do + số thô (UI dịch, không hiện tên biến); nguồn khác không có mã.
+#[test]
+fn measure_signals_carry_a_reason_key_and_raw_numbers() {
+    let mut i = inp("open_sans.ttf");
+    i.m.bounce = Some(0.026);
+    let c = classify(&i);
+    let b = c.signals.iter().find(|s| s.key == "bounce_slight").expect("bounce_slight");
+    assert_eq!(b.source, "measure");
+    assert!((b.args[0] - 0.026).abs() < 1e-6);
+    assert!(c.signals.iter().filter(|s| s.source == "measure").all(|s| !s.key.is_empty()), "{:?}", c.signals);
+    assert!(c.signals.iter().filter(|s| s.source != "measure").all(|s| s.key.is_empty()));
+    let foot = c.signals.iter().find(|s| s.key.starts_with("foot_")).expect("foot_*");
+    assert!(!foot.args.is_empty());
+}

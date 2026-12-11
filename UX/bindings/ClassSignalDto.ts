@@ -8,4 +8,13 @@ source: string, detail: string,
 /**
  * class mà tín hiệu này bỏ phiếu (snake_case).
  */
-vote: string, weight: number, };
+vote: string, weight: number, 
+/**
+ * Mã ổn định của lý do (tín hiệu "measure": bounce_slight, foot_low, slant…); thiếu với nguồn khác. UI dịch theo mã + `args`
+ * thay vì hiện `detail` thô (tên biến, dấu thập phân tiếng Việt).
+ */
+key?: string, 
+/**
+ * Số đo thô đi kèm `key` (UI tự làm tròn/định dạng theo locale). Với connect_* là phần trăm 0–100.
+ */
+args?: Array<number>, };

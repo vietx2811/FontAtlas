@@ -41,7 +41,11 @@
     "secondary": null,
     "signals": [
       {
+        "args": [
+          3.4000000953674316
+        ],
         "detail": "contrast 3.4",
+        "key": "contrast_high",
         "source": "measure",
         "vote": "serif",
         "weight": 1.5

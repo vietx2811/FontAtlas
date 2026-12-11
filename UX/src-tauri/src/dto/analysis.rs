@@ -448,6 +448,15 @@ pub struct ClassSignalDto {
     /// class mà tín hiệu này bỏ phiếu (snake_case).
     pub vote: String,
     pub weight: f32,
+    /// Mã ổn định của lý do (tín hiệu "measure": bounce_slight, foot_low, slant…); thiếu với nguồn khác. UI dịch theo mã + `args`
+    /// thay vì hiện `detail` thô (tên biến, dấu thập phân tiếng Việt).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub key: Option<String>,
+    /// Số đo thô đi kèm `key` (UI tự làm tròn/định dạng theo locale). Với connect_* là phần trăm 0–100.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub args: Option<Vec<f32>>,
 }
 
 /// Kết quả phân loại hai tầng. `source = "override"` khi người dùng đã ghi đè (khi đó `signals` vẫn là của
