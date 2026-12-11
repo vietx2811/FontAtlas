@@ -14,7 +14,7 @@ describe('syncNativeTheme: vibrancy theo theme', () => {
 
   it('after setTheme the sidebar vibrancy is rebuilt so the sidebar follows the new appearance', async () => {
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    const { syncNativeTheme, setNativeGlassShown } = await import('../theme');
+    const { syncNativeTheme, setNativeGlassShown } = await import('../../theme');
     setNativeGlassShown(false);
     syncNativeTheme('light'); await flush();
     expect(setTheme).toHaveBeenCalledWith('light');
@@ -24,7 +24,7 @@ describe('syncNativeTheme: vibrancy theo theme', () => {
 
   it('while the onboarding glass is shown the vibrancy is left alone', async () => {
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
-    const { syncNativeTheme, setNativeGlassShown } = await import('../theme');
+    const { syncNativeTheme, setNativeGlassShown } = await import('../../theme');
     setNativeGlassShown(true);
     syncNativeTheme('dark'); await flush();
     expect(setTheme).toHaveBeenCalledWith('dark');
@@ -33,7 +33,7 @@ describe('syncNativeTheme: vibrancy theo theme', () => {
   });
 
   it('outside Tauri nothing is called', async () => {
-    const { syncNativeTheme } = await import('../theme');
+    const { syncNativeTheme } = await import('../../theme');
     syncNativeTheme('light'); await flush();
     expect(setTheme).not.toHaveBeenCalled();
   });
