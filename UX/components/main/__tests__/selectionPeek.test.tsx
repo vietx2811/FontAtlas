@@ -43,7 +43,7 @@ describe('Side Peek theo vùng chọn', () => {
     fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
     expect(within(peek()).getByTestId('peek-count').textContent).toBe('2 family');
     expect(screen.getByTestId('family-selbar').textContent).toContain('2 family');
-    for (const name of ['Yêu thích', 'Thêm vào Font Set / Pairing…', 'So sánh', 'Gắn tag']) expect(within(peek()).getByRole('button', { name: new RegExp(name.replace(/[.…]/g, '.')) })).toBeTruthy();
+    for (const name of ['Yêu thích', 'Thêm vào Font Set', 'So sánh', 'Gắn thẻ']) expect(within(peek()).getByRole('button', { name: new RegExp(name.replace(/[.…]/g, '.')) })).toBeTruthy();
     fireEvent.click(within(peek()).getByRole('button', { name: /^Yêu thích/ })); await settle();
     expect(fav).toHaveBeenCalledTimes(2);
     expect(within(peek()).getByRole('button', { name: /^Bỏ yêu thích/ })).toBeTruthy();
@@ -74,7 +74,7 @@ describe('Side Peek theo vùng chọn', () => {
     await mount(api);
     fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
     expect(within(peek()).getByTestId('peek-facts').textContent).toMatch(/^\d+ kiểu/);
-    expect(within(peek()).getByTestId('group-active').textContent).toMatch(/^(Bật|Tắt) tất cả/);
+    expect(within(peek()).getByTestId('group-activate').textContent).toMatch(/^(Bật|Tắt) tất cả/);
     const tag = within(peek()).getByTestId('group-tag');
     expect(tag.getAttribute('aria-disabled')).toBe('true');
     fireEvent.pointerEnter(tag); await act(async () => { await new Promise(r => setTimeout(r, 700)); });

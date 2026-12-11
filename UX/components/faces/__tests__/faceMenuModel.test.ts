@@ -124,3 +124,14 @@ describe('icon trong menu chuột phải', () => {
   });
 });
 
+
+describe('menuSpec: một bảng cho menu font và menu họ', () => {
+  it('the font menu follows MENU_ORDER and uses the shared labels/icons', async () => {
+    const { MENU_ORDER, MENU_SPEC } = await import('../menuSpec');
+    const e = buildFaceMenu([makeRow(1)], ctx());
+    const shared = ids(e).filter(i => i in MENU_SPEC);
+    expect(shared).toEqual(MENU_ORDER.filter(i => shared.includes(i)));
+    expect(find(e, 'fav').label).toBe(MENU_SPEC.fav.label(false));
+    expect(find(e, 'similar').label).toBe(MENU_SPEC.similar.label());
+  });
+});
