@@ -2517,6 +2517,140 @@
       clear();
     } catch (e) { await log('khối-lỗi: toast', false, String(e && e.stack || e).slice(0, 400)); }
 
+    // ===== 0.9.3 (int/093): header Similar, skeleton, "Đi đến font", menu họ dùng chung =====
+    try {
+      const win93 = async (w, h) => { try { await inv('glass_probe', { resize: [w, h] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250); await settle(700); };
+      const root93 = document.documentElement, was93 = root93.dataset.theme;
+      const side93 = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
+      const cells93 = () => [...document.querySelectorAll('[role=gridcell][data-face-id]')];
+      const toLib = async () => { document.querySelectorAll('[data-testid=similar-back]').forEach(b => b.click()); side93().find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await wait(() => cells93().length >= 4, 15000); };
+      // Làm chậm similar_faces để chụp được skeleton (nếu app dùng T.invoke hiện tại).
+      const oi = T.invoke; let delayed = 0;
+      T.invoke = (c, a, o) => (c === 'similar_faces' ? sleep(2500).then(() => { delayed++; return oi.call(T, c, a, o); }) : oi.call(T, c, a, o));
+      await toLib();
+      const src = cells93()[0]; src.click(); await settle(500);
+      document.querySelector('[role=tab][aria-label="Tương tự"]')?.click();
+      const showAll = await wait(() => document.querySelector('[data-testid=similar-show-all]'), 60000);
+      let skelAt = null; const t0 = Date.now(); const spin = () => !!document.querySelector('.fa-sim-skel [role=progressbar], .fa-sim-skel .fa-spin, [data-testid=similar-spinner]');
+      const mo = new MutationObserver(() => { if (skelAt === null && document.querySelector('[data-testid=similar-skeleton]')) skelAt = Date.now() - t0; });
+      mo.observe(document.body, { childList: true, subtree: true });
+      showAll?.click();
+      const hdr = await wait(() => document.querySelector('[data-testid=similar-header]'), 3000);
+      const skel = await wait(() => document.querySelector('[data-testid=similar-skeleton]'), 3000);
+      await settle(400); await snap('093-similar-skeleton');
+      const skelInfo = { skelAt, header: !!hdr, skeleton: !!skel, spinner: spin(), delayedYet: delayed, cells: skel?.children.length ?? 0 };
+      await log('093-similar-skeleton-immediate', !!hdr && !!skel && !spin() && (skelAt ?? 9999) <= 400, skelInfo);
+      await wait(() => !document.querySelector('[data-testid=similar-skeleton]') && cells93().length > 0, 30000);
+      mo.disconnect(); T.invoke = oi;
+      await fontsReady(); await settle(600);
+      // Header ở 1280/1600, sáng/tối
+      for (const w of [1280, 1600]) {
+        await win93(w, 900);
+        for (const th of ['light', 'dark']) {
+          root93.dataset.theme = th; await settle(700);
+          const h = document.querySelector('[data-testid=similar-header]'), card = document.querySelector('[data-testid=similar-source-card]');
+          const nameEl = document.querySelector('[data-testid=similar-source-name]'), badge = document.querySelector('[data-testid=source-badge-card]');
+          const sample = card?.querySelector('[class*=sample], [data-testid*=sample], .fa-sim-src-sample, canvas, img, svg');
+          const hr = h?.getBoundingClientRect(), cr = card?.getBoundingClientRect();
+          const bgOf = el => el && getComputedStyle(el).color;
+          const info = { w: window.innerWidth, th, headH: hr && Math.round(hr.height), cardH: cr && Math.round(cr.height), cardInside: !!(hr && cr && cr.top >= hr.top - 1 && cr.bottom <= hr.bottom + 1), nameFont: nameEl && getComputedStyle(nameEl).fontFamily.slice(0, 60), badgeColor: bgOf(badge), title: document.querySelector('.fa-ttl h1')?.textContent, count: document.querySelector('.fa-ttl .fa-cnt')?.textContent, sample: !!sample };
+          await snap(`093-similar-header-${w}-${th}`);
+          await log(`093-similar-header-${w}-${th}`, !!h && !!card && info.cardInside && info.headH <= 72 && /Giống với/.test(info.title ?? '') && !/Tất cả/.test(info.title ?? ''), info);
+        }
+      }
+      // Mẫu chữ trong thẻ Gốc đúng font gốc: so font-family của phần mẫu với họ của font nguồn.
+      const srcFam = document.querySelector('[data-testid=similar-source-name]')?.textContent?.trim();
+      const cardEls = [...document.querySelectorAll('[data-testid=similar-source-card] *')].map(e => ({ cls: String(e.className?.baseVal ?? e.className), ff: getComputedStyle(e).fontFamily, txt: (e.children.length ? '' : e.textContent).trim().slice(0, 24) })).filter(x => x.txt);
+      const sampleEl = cardEls.find(x => x.txt && x.txt !== srcFam && !/^Gốc$|^Source$/.test(x.txt));
+      await log('093-similar-source-sample-font', !!sampleEl && !!srcFam && sampleEl.ff.includes(srcFam.split(' ')[0].replace(/"/g, '')), { srcFam, cardEls: cardEls.slice(0, 6) });
+      // Chọn + menu chuột phải trên thẻ Gốc
+      const card = document.querySelector('[data-testid=similar-source-card]');
+      card.click(); await settle(400);
+      const pressed = card.getAttribute('aria-pressed');
+      const r = card.getBoundingClientRect();
+      card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 }));
+      const menu = await wait(() => document.querySelector('[role=menu]'), 4000);
+      const items = menu ? [...menu.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim()) : [];
+      await snap('093-similar-source-menu');
+      await log('093-similar-source-select-menu', pressed === 'true' && items.length >= 8, { pressed, items });
+      menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await wait(() => !document.querySelector('[role=menu]'), 3000);
+      root93.dataset.theme = ''; if (was93 === undefined) delete root93.dataset.theme; else root93.dataset.theme = was93;
+      await win93(1400, 900);
+
+      // (c) Đi đến font: từ Similar (đang ở view Similar)
+      const goBtn = () => document.querySelector('[data-testid=peek-goto-font]');
+      const gcell = cells93().find(c => c.dataset.faceId && c !== null && !c.querySelector('[data-testid=similar-source-card]')) ?? cells93()[1];
+      const gid = gcell?.dataset.faceId; gcell?.click(); await settle(500);
+      const g1 = await wait(() => goBtn(), 8000);
+      g1?.click();
+      const inLib = await wait(() => !document.querySelector('[data-testid=similar-header]') && document.querySelector(`[data-face-id="${gid}"]`), 15000);
+      await settle(900);
+      const el1 = document.querySelector(`[data-face-id="${gid}"]`);
+      await log('093-goto-from-similar', !!g1 && !!inLib && (el1?.getAttribute('aria-selected') === 'true' || el1?.dataset.selected === 'true' || el1?.matches('[aria-selected=true], [data-selected], .fa-sel, .fa-selected')), { gid, selected: el1 && [el1.getAttribute('aria-selected'), el1.dataset.selected, el1.className.slice(0, 60)], header: !!document.querySelector('[data-testid=similar-header]') });
+      await snap('093-goto-from-similar');
+      // Library đang lọc: gõ ô tìm không khớp → Đi đến font bỏ lọc + toast
+      const search = document.querySelector('input[type=search], [data-testid=search] input, .fa-topbar input');
+      if (search) {
+        const setV = (el, v) => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+        const selFam = document.querySelector('aside.fa-panel')?.textContent ?? '';
+        setV(search, 'zzzqq'); await settle(900);
+        const g2 = await wait(() => goBtn(), 6000);
+        g2?.click();
+        const toast2 = await wait(() => [...document.querySelectorAll('.fa-toast, [data-sonner-toast], [role=status]')].find(x => /bỏ bộ lọc|Đã bỏ/.test(x.textContent)), 8000);
+        await settle(600);
+        await log('093-goto-clears-filter-toast', !!g2 && !!toast2 && search.value === '', { hadBtn: !!g2, toast: toast2?.textContent.slice(0, 80), input: search.value });
+        await snap('093-goto-filter-toast');
+      } else await log('093-goto-clears-filter-toast', false, 'no search input');
+      // Font Set: tạo + mở, chọn một ô, Đi đến font
+      try {
+        const fs = await inv('create_collection', { name: 'QA 093 Font Set', color: null });
+        const first = cells93()[0]; const fk = { hashHex: first.dataset.hash ?? null, faceIndex: 0 };
+        const q = (await inv('query_faces', { q: { ...dq, limit: 2 } })).items; const faces2 = q.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex }));
+        try { await inv('add_to_collection', { id: fs.id, faces: faces2 }); } catch (e) { await log('093-fontset-setup', false, String(e).slice(0, 160)); }
+        window.dispatchEvent(new Event('focus')); await settle(800);
+        const nav = [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /QA 093 Font Set/.test(b.textContent));
+        nav?.click(); await wait(() => cells93().length > 0, 8000); await settle(500);
+        const c3 = cells93()[0]; const id3 = c3?.dataset.faceId; c3?.click(); await settle(500);
+        const g3 = await wait(() => goBtn(), 6000); g3?.click();
+        await wait(() => document.querySelector('.fa-family-chip'), 8000); await settle(700);
+        const el3 = document.querySelector(`[data-face-id="${id3}"]`);
+        await log('093-goto-from-fontset', !!g3 && !!el3, { id3, found: !!el3, chip: document.querySelector('.fa-family-chip')?.textContent });
+        await snap('093-goto-from-fontset');
+      } catch (e) { await log('093-goto-from-fontset', false, String(e && e.stack || e).slice(0, 300)); }
+    } catch (e) { await log('khối-lỗi: 093 similar/goto', false, String(e && e.stack || e).slice(0, 400)); }
+    // Menu họ
+    try {
+      await (async () => { document.querySelectorAll('.fa-family-chip').forEach(b => b.click()); [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await sleep(600); })();
+      document.activeElement?.blur?.(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
+      const slots = () => [...document.querySelectorAll('[data-testid=family-slot]')];
+      await wait(() => slots().length > 0, 15000); await settle(600);
+      const WANT = ['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font Set', 'Thêm vào Pairing', 'Gắn thẻ', 'Kích hoạt', 'Phân tích lại', 'Hiện trong Finder', 'Sao chép tên'];
+      const openMenuOn = async el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 })); return await wait(() => document.querySelector('[role=menu]'), 4000); };
+      const labels = m => [...m.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim());
+      const slot = slots()[0]; const m1 = await openMenuOn(slot); const l1 = m1 ? labels(m1) : [];
+      await snap('093-family-menu');
+      const order = WANT.map(w => l1.findIndex(x => x.startsWith(w)));
+      await log('093-family-menu-order', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), { labels: l1, order });
+      await log('093-family-menu-representative', l1.some(x => /Regular/.test(x)), { hits: l1.filter(x => /Regular|kiểu/.test(x)) });
+      // Sao chép tên (1 họ)
+      const famName = slot.textContent.replace(/\s+/g, ' ').trim().slice(0, 30);
+      const copyItem = () => [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('Sao chép tên'));
+      let clip = null; const oc = navigator.clipboard?.writeText?.bind(navigator.clipboard);
+      if (navigator.clipboard) navigator.clipboard.writeText = async s => { clip = s; return oc ? oc(s).catch(() => {}) : undefined; };
+      copyItem()?.click(); await settle(500);
+      await log('093-family-copy-name-one', typeof clip === 'string' && clip.length > 0 && !clip.includes('\n') && famName.startsWith(clip.slice(0, 5)), { clip, famName });
+      // Nhiều họ
+      slots()[0].click(); slots()[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true })); await settle(500);
+      const m2 = await openMenuOn(slots()[1] ?? slots()[0]); const l2 = m2 ? labels(m2) : [];
+      clip = null; copyItem()?.click(); await settle(500);
+      await log('093-family-copy-name-many', typeof clip === 'string' && clip.split('\n').length >= 2, { clip, l2 });
+      await snap('093-family-menu-multi');
+      // Thêm vào Pairing (1 họ): mục tồn tại; ghi font Regular vào Pairing đã chọn
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await wait(() => !document.querySelector('[role=menu]'), 2000);
+      const pcs = await inv('list_cases', {}).catch(() => []);
+      await log('093-family-menu-pairing-entry', l1.some(x => x.startsWith('Thêm vào Pairing')), { pairings: Array.isArray(pcs) ? pcs.length : 'n/a' });
+    } catch (e) { await log('khối-lỗi: 093 menu họ', false, String(e && e.stack || e).slice(0, 400)); }
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
 })();
