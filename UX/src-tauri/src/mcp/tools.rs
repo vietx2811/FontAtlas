@@ -214,6 +214,14 @@ pub fn specs() -> Vec<Spec> {
     let boolean = json!({ "type": "boolean" });
     let integer = json!({ "type": "integer" });
     let role = json!({ "type": "string", "description": "e.g. heading, subheading, body, caption." });
+    let level = json!({ "type": "string", "enum": ["similar", "moderate", "contrast"] });
+    let contrast_axes = json!({
+        "type": "object",
+        "description": "Wanted contrast against the anchor, per axis: class, weight (steps of 100), xHeight, personality (not computed yet: reported in applied.unavailableAxes).",
+        "properties": { "class": level, "weight": level, "xHeight": level, "personality": level },
+        "additionalProperties": false
+    });
+    let scripts = json!({ "type": "array", "items": { "type": "string", "enum": ["Latn", "Cyrl", "Grek", "Arab", "Hebr", "Deva", "Thai", "Jpan", "Hans", "Hang"] }, "description": "ISO 15924 scripts every partner must cover fully." });
     vec![
         Spec {
             name: "search_fonts",
@@ -350,8 +358,8 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "suggest_partners",
-            description: "Fonts that could pair with the given heading font for a role, with reason codes. No scores. styles: weight_width, mono_companion, superfamily, contrast, display_vs_neutral, same_structure, same_era, harmony (needs the image model); weight_width alone returns several faces of one family.",
-            schema: object(paging(json!({ "ref": font, "role": role, "styles": strings, "vietnameseOnly": boolean })), &["ref"]),
+            description: "Fonts that could pair with the given heading font for a role, with reason codes. No scores. Each item carries basis (class, weight, xHeight: level similar/moderate/contrast plus the measured number) and the page carries applied (what was used). languages and contrastAxes narrow the results. styles: weight_width, mono_companion, superfamily, contrast, display_vs_neutral, same_structure, same_era, harmony (needs the image model); weight_width alone returns several faces of one family.",
+            schema: object(paging(json!({ "ref": font, "role": role, "styles": strings, "vietnameseOnly": boolean, "languages": scripts, "contrastAxes": contrast_axes })), &["ref"]),
             output: page_schema(),
         },
         Spec {
@@ -362,13 +370,17 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "suggest_combos",
-            description: "Font combinations for a list of roles. The first role is the anchor. The same seed gives the same result.",
+            description: "Font combinations for a list of roles. The first role is the anchor. The same seed gives the same result. Each slot has reasons and basis against the anchor (class, weight, xHeight); combos have viMissing. styles, languages and contrastAxes narrow the partners of unlocked slots.",
             schema: object(
                 json!({
                     "roles": strings,
                     "locked": { "type": "array", "items": object(json!({ "role": role, "ref": font }), &["role", "ref"]) },
                     "k": { "type": "integer", "description": "3 to 5." },
-                    "seed": { "type": "integer", "minimum": 0 }
+                    "seed": { "type": "integer", "minimum": 0 },
+                    "styles": strings,
+                    "vietnameseOnly": boolean,
+                    "languages": scripts,
+                    "contrastAxes": contrast_axes
                 }),
                 &[],
             ),
@@ -1237,18 +1249,21 @@ fn suggest_partners(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         limit,
         offset,
         filter: c.r.open_only.then(|| c.base_query()),
+        languages: a.parsed("languages")?.unwrap_or_default(),
+        contrast_axes: a.parsed("contrastAxes")?.unwrap_or_default(),
     };
     let found = suggest_pair::suggest_partners(&c.r.state, &anchor, &req)?;
     let items: Vec<Value> = found
         .items
         .iter()
         // mức và lý do là của CẢ đối tác, không tách theo style
-        .map(|p| json!({ "face": c.summary(&p.row), "gate": p.gate, "roleFit": p.role_fit, "styles": p.styles, "styleFit": p.style_fit, "reasons": p.reasons, "warnings": p.warnings }))
+        .map(|p| json!({ "face": c.summary(&p.row), "gate": p.gate, "roleFit": p.role_fit, "styles": p.styles, "styleFit": p.style_fit, "reasons": p.reasons, "warnings": p.warnings, "basis": p.basis }))
         .collect();
     let mut out = page(found.total, limit, offset, items);
     if !found.unavailable.is_empty() {
         out["unavailableStyles"] = json!(found.unavailable);
     }
+    out["applied"] = json!(found.applied);
     Ok(out)
 }
 
@@ -1275,14 +1290,18 @@ fn suggest_combos(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         locked,
         k: a.parsed::<u32>("k")?.unwrap_or(base.k).clamp(3, 5),
         seed: a.parsed("seed")?.unwrap_or(0),
+        styles: a.parsed("styles")?.unwrap_or_default(),
+        project_vi: a.flag("vietnameseOnly")?,
+        languages: a.parsed("languages")?.unwrap_or_default(),
+        contrast_axes: a.parsed("contrastAxes")?.unwrap_or_default(),
         ..base
     };
     let visible = c.ix_visible();
     let combos: Vec<Value> = suggest_pair::suggest_combos_within(&c.r.state, &req, visible.as_ref())?
         .iter()
         .map(|x| {
-            let slots: Vec<Value> = x.slots.iter().map(|s| json!({ "role": s.role.name, "face": c.summary(&s.row), "fit": s.fit })).collect();
-            json!({ "slots": slots, "style": x.style, "reasons": x.reasons, "warnings": x.warnings })
+            let slots: Vec<Value> = x.slots.iter().map(|s| json!({ "role": s.role.name, "face": c.summary(&s.row), "fit": s.fit, "reasons": s.reasons, "basis": s.basis })).collect();
+            json!({ "slots": slots, "style": x.style, "reasons": x.reasons, "warnings": x.warnings, "viMissing": x.vi_missing })
         })
         .collect();
     Ok(json!({ "combos": combos }))

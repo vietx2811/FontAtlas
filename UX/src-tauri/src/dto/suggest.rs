@@ -128,15 +128,20 @@ pub struct SuggestPartnersReqDto {
     /// Rỗng = mọi phong cách (kết quả ghi phong cách nào khớp).
     pub styles: Vec<String>,
     pub project_vi: bool,
+    /// Số kết quả mỗi trang, 1–500 (mặc định 24); trang tiếp theo qua `offset`.
     pub limit: u32,
     pub offset: u32,
     pub filter: Option<FaceQueryDto>,
+    /// Chữ viết (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà đối tác phải phủ đủ. `Latn` không lọc thêm.
+    pub languages: Vec<String>,
+    /// Mức tương phản mong muốn so với font neo, theo từng trục.
+    pub contrast_axes: ContrastAxesDto,
 }
 
 impl Default for SuggestPartnersReqDto {
     fn default() -> Self {
         let r = |n: &str| RoleRefDto { name: n.into(), profile: None, size: None };
-        SuggestPartnersReqDto { anchor_role: r("heading"), target_role: r("body"), styles: vec![], project_vi: false, limit: 24, offset: 0, filter: None }
+        SuggestPartnersReqDto { anchor_role: r("heading"), target_role: r("body"), styles: vec![], project_vi: false, limit: 24, offset: 0, filter: None, languages: vec![], contrast_axes: ContrastAxesDto::default() }
     }
 }
 
@@ -154,6 +159,8 @@ pub struct PartnerDto {
     pub style_fit: FitDto,
     pub reasons: Vec<WhyDto>,
     pub warnings: Vec<WhyDto>,
+    /// Mức tương phản đo được so với font neo (lớp, độ đậm, x-height), kèm số.
+    pub basis: BasisDto,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -163,6 +170,7 @@ pub struct PartnerPageDto {
     pub items: Vec<PartnerDto>,
     #[ts(type = "number")]
     pub total: u64,
+    pub applied: AppliedBasisDto,
     /// Phong cách chưa chạy được với font neo này, kèm mã lý do (UI khoá lựa chọn và giải thích).
     pub unavailable: Vec<StyleUnavailableDto>,
 }
@@ -174,6 +182,66 @@ pub struct StyleUnavailableDto {
     pub style: String,
     /// `harmony_no_model` (chưa tải model) | `harmony_not_embedded` (có model, font neo chưa có vector ảnh).
     pub code: String,
+}
+
+// ---- cơ sở ghép (B2/B3): mức tương phản theo trục + ngôn ngữ ----
+
+/// Mức tương phản giữa hai font trên một trục.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, rename_all = "snake_case")]
+pub enum ContrastLevelDto {
+    Similar,
+    Moderate,
+    Contrast,
+}
+
+/// Mức mong muốn trên từng trục; `None` = không ràng buộc. `personality` (Aaker) CHƯA tính được ở lõi: nhận nhưng không lọc,
+/// kết quả báo `unavailableAxes: ["personality"]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export, rename_all = "camelCase")]
+pub struct ContrastAxesDto {
+    pub class: Option<ContrastLevelDto>,
+    pub weight: Option<ContrastLevelDto>,
+    pub x_height: Option<ContrastLevelDto>,
+    pub personality: Option<ContrastLevelDto>,
+}
+
+/// Mức đo được của một cặp (neo, ứng viên) trên một trục, kèm số để vẽ icon + số.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AxisBasisDto {
+    pub level: ContrastLevelDto,
+    /// weight: số bậc 100 lệch (|Δ weight_class| / 100); x_height: |Δ x-height| theo em; class: không có.
+    pub value: Option<f32>,
+}
+
+/// Cơ sở ghép đo được của một cặp: trục nào chưa đo được thì `None`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct BasisDto {
+    pub class: Option<AxisBasisDto>,
+    pub weight: Option<AxisBasisDto>,
+    pub x_height: Option<AxisBasisDto>,
+}
+
+/// Cơ sở THỰC SỰ đã dùng cho một lần gợi ý (để UI hiện đúng thứ đã áp dụng).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct AppliedBasisDto {
+    /// Id hồ sơ vai (body, heading…); rỗng nếu không nhận ra.
+    pub anchor_role: String,
+    pub target_role: String,
+    /// Phong cách đã xét (id), theo thứ tự cố định.
+    pub styles: Vec<String>,
+    pub languages: Vec<String>,
+    pub contrast_axes: ContrastAxesDto,
+    /// Trục được yêu cầu nhưng chưa tính được (hiện: "personality").
+    pub unavailable_axes: Vec<String>,
 }
 
 // ---- desk_suggest (G5): các nguồn của cột 2 ----
@@ -260,6 +328,10 @@ pub struct SuggestCombosReqDto {
     /// Cùng seed + cùng thư viện → cùng kết quả.
     #[ts(type = "number")]
     pub seed: u64,
+    /// Chữ viết mọi font KHÔNG khoá phải phủ đủ (xem `SuggestPartnersReqDto.languages`).
+    pub languages: Vec<String>,
+    /// Mức tương phản mong muốn của mỗi vai so với vai neo (không áp cho font khoá).
+    pub contrast_axes: ContrastAxesDto,
 }
 
 impl Default for SuggestCombosReqDto {
@@ -275,6 +347,8 @@ impl Default for SuggestCombosReqDto {
             template: None,
             k: 4,
             seed: 0,
+            languages: vec![],
+            contrast_axes: ContrastAxesDto::default(),
         }
     }
 }
@@ -291,6 +365,8 @@ pub struct ComboSlotSuggestionDto {
     pub locked: bool,
     /// Mã lý do của riêng vai này (hiện dưới từng vai).
     pub reasons: Vec<WhyDto>,
+    /// Mức tương phản đo được so với vai neo (vai đầu: `None`).
+    pub basis: Option<BasisDto>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
