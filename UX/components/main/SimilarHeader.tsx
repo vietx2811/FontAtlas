@@ -58,7 +58,7 @@ export function SimilarHeader({ api }: { api: Api }): React.JSX.Element | null {
       aria-label={t('sim.srcCardAria', { name: scope.name })}
       onClick={e => { if (!scope.row) return; onClick(e); }} onContextMenu={onMenu}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { if (e.target === e.currentTarget && scope.row) { e.preventDefault(); onClick({ metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey }); } } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) onMenu(e); }}>
-      <FaceTitle as="span" api={api} face={scope.face} className="fa-sim-src-sample" aria-hidden>{sample.trim() || scope.name}</FaceTitle>
+      <FaceTitle as="span" api={api} face={scope.face} className="fa-sim-src-sample" aria-hidden>{(sample.trim() || scope.name).split(/[\s·]+/)[0]}</FaceTitle>
       <span className="fa-sim-src-name" data-testid="similar-source-name">{scope.name}</span>
       {scope.style ? <span className="fa-sim-src-style">{scope.style}</span> : null}
       <Tooltip label={t('sim.sourceTip')}><span className="fa-sim-src-badge" data-testid="source-badge-card">{t('sim.sourceBadge')}</span></Tooltip>
