@@ -2704,7 +2704,7 @@
       const cs = await inv('get_case', { id: pg.id });
       const js = JSON.stringify(cs);
       const fam = slot.textContent.replace(/\s+/g, ' ').trim();
-      await log('093-add-to-pairing-regular', !!sub && /Regular/.test(js) && !/Italic|Bold/.test(js.replace(/"italic":(false|null)/g, '')), { fam: fam.slice(0, 50), hasSub: !!sub, hasPitem: !!pitem, pitemAria, menuItems0: menuItems0.length, menuItems1: menuItems1.slice(6), case: js.slice(0, 300) });
+      const pfs = (cs.faces || []).map(f => f.row || {}); await log('093-add-to-pairing-regular', !!sub && pfs.length >= 1 && pfs.every(x => x.isItalic === false && x.weightClass === 400), { pfs: pfs.map(x => ({ id: x.faceId, w: x.weightClass, it: x.isItalic })), fam: fam.slice(0, 50), hasSub: !!sub, hasPitem: !!pitem, pitemAria, menuItems0: menuItems0.length, menuItems1: menuItems1.slice(6), case: js.slice(0, 300) });
     } catch (e) { await log('093-add-to-pairing-regular', false, String(e && (e.message + ' | ' + e.stack) || e).slice(0, 400)); }
     // ===== 0.9.3 (cc83d168): Anatomy sáu số chính + Thấp/Vừa/Cao, bảng mở rộng, trùng tên TTF/OTF =====
     try {
