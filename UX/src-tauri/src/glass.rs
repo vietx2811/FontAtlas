@@ -161,7 +161,7 @@ pub fn reduce_transparency() -> bool {
 pub fn probe(resize: Option<(f64, f64)>) -> Option<crate::dto::settings::GlassProbeDto> {
     use objc2::ClassType;
     use objc2::runtime::NSObjectProtocol;
-    use objc2_app_kit::{NSGlassEffectView, NSVisualEffectView, NSWindow};
+    use objc2_app_kit::{NSAppearanceCustomization, NSGlassEffectView, NSVisualEffectView, NSWindow};
     use tauri::Manager;
     let win = APP.get()?.get_webview_window("main")?;
     if let Some((w, h)) = resize {
@@ -176,11 +176,15 @@ pub fn probe(resize: Option<(f64, f64)>) -> Option<crate::dto::settings::GlassPr
     let fx = subs.iter().filter(|v| v.isKindOfClass(NSVisualEffectView::class())).count();
     let b = content.bounds();
     let f = glass.first().map(|g| g.frame());
+    let vibrancy_appearance = subs.iter().find(|v| v.isKindOfClass(NSVisualEffectView::class()) && v.tag() == VIBRANCY_TAG).map(|v| v.effectiveAppearance().name().to_string()).unwrap_or_default();
+    let window_theme = win.theme().ok().map(|t| if t == tauri::Theme::Dark { "dark" } else { "light" }.to_string()).unwrap_or_default();
     Some(crate::dto::settings::GlassProbeDto {
         glass_count: glass.len() as u32,
         visual_effect_count: fx as u32,
         glass_frame: f.map(|r| vec![r.origin.x, r.origin.y, r.size.width, r.size.height]).unwrap_or_default(),
         content_bounds: vec![b.size.width, b.size.height],
         subviews: subs.iter().map(|v| format!("{}#{}", v.class().name().to_string_lossy(), v.tag())).collect(),
+        vibrancy_appearance,
+        window_theme,
     })
 }

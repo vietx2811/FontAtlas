@@ -16,4 +16,12 @@ contentBounds: Array<number>,
 /**
  * Tên lớp các subview trực tiếp của contentView (từ dưới lên), để chẩn đoán.
  */
-subviews: Array<string>, };
+subviews: Array<string>, 
+/**
+ * `effectiveAppearance.name` của view vibrancy (tag 91376254); rỗng nếu không có. Đúng: sáng → Aqua, tối → DarkAqua.
+ */
+vibrancyAppearance: string, 
+/**
+ * Theme cửa sổ Tauri báo (`dark`/`light`), rỗng nếu không đọc được.
+ */
+windowTheme: string, };

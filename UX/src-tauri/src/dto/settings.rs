@@ -159,4 +159,8 @@ pub struct GlassProbeDto {
     pub content_bounds: Vec<f64>,
     /// Tên lớp các subview trực tiếp của contentView (từ dưới lên), để chẩn đoán.
     pub subviews: Vec<String>,
+    /// `effectiveAppearance.name` của view vibrancy (tag 91376254); rỗng nếu không có. Đúng: sáng → Aqua, tối → DarkAqua.
+    pub vibrancy_appearance: String,
+    /// Theme cửa sổ Tauri báo (`dark`/`light`), rỗng nếu không đọc được.
+    pub window_theme: String,
 }
