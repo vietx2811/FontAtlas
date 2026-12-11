@@ -1249,8 +1249,8 @@ fn suggest_partners(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         limit,
         offset,
         filter: c.r.open_only.then(|| c.base_query()),
-        languages: a.parsed("languages")?.unwrap_or_default(),
-        contrast_axes: a.parsed("contrastAxes")?.unwrap_or_default(),
+        languages: a.parsed("languages")?,
+        contrast_axes: a.parsed("contrastAxes")?,
     };
     let found = suggest_pair::suggest_partners(&c.r.state, &anchor, &req)?;
     let items: Vec<Value> = found
@@ -1292,8 +1292,8 @@ fn suggest_combos(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
         seed: a.parsed("seed")?.unwrap_or(0),
         styles: a.parsed("styles")?.unwrap_or_default(),
         project_vi: a.flag("vietnameseOnly")?,
-        languages: a.parsed("languages")?.unwrap_or_default(),
-        contrast_axes: a.parsed("contrastAxes")?.unwrap_or_default(),
+        languages: a.parsed("languages")?,
+        contrast_axes: a.parsed("contrastAxes")?,
         ..base
     };
     let visible = c.ix_visible();

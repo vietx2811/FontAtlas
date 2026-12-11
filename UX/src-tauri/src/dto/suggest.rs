@@ -133,15 +133,17 @@ pub struct SuggestPartnersReqDto {
     pub offset: u32,
     pub filter: Option<FaceQueryDto>,
     /// Chữ viết (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà đối tác phải phủ đủ. `Latn` không lọc thêm.
-    pub languages: Vec<String>,
+    #[ts(optional)]
+    pub languages: Option<Vec<String>>,
     /// Mức tương phản mong muốn so với font neo, theo từng trục.
-    pub contrast_axes: ContrastAxesDto,
+    #[ts(optional)]
+    pub contrast_axes: Option<ContrastAxesDto>,
 }
 
 impl Default for SuggestPartnersReqDto {
     fn default() -> Self {
         let r = |n: &str| RoleRefDto { name: n.into(), profile: None, size: None };
-        SuggestPartnersReqDto { anchor_role: r("heading"), target_role: r("body"), styles: vec![], project_vi: false, limit: 24, offset: 0, filter: None, languages: vec![], contrast_axes: ContrastAxesDto::default() }
+        SuggestPartnersReqDto { anchor_role: r("heading"), target_role: r("body"), styles: vec![], project_vi: false, limit: 24, offset: 0, filter: None, languages: None, contrast_axes: None }
     }
 }
 
@@ -218,14 +220,28 @@ pub struct AxisBasisDto {
     pub value: Option<f32>,
 }
 
+/// Một lý do đo được dạng số: `code` ổn định (UI map sang icon + nhãn), `value` là số thật, `unit` ∈ pct | units | deg | count | bool.
+/// Mã: serif_vs_sans (bool), x_height_delta (pct: lệch x-height tính theo % em), weight_delta (units: lệch usWeightClass),
+/// width_delta (pct: lệch bề ngang × 100), vi_coverage (count: số ký tự tiếng Việt còn thiếu của đối tác, 0 = đủ).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct BasisReasonDto {
+    pub code: String,
+    pub value: f32,
+    pub unit: String,
+}
+
 /// Cơ sở ghép đo được của một cặp: trục nào chưa đo được thì `None`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct BasisDto {
     pub class: Option<AxisBasisDto>,
     pub weight: Option<AxisBasisDto>,
     pub x_height: Option<AxisBasisDto>,
+    /// Các lý do số (icon + số) của cặp này; chỉ có mục đo được.
+    pub reasons: Vec<BasisReasonDto>,
 }
 
 /// Cơ sở THỰC SỰ đã dùng cho một lần gợi ý (để UI hiện đúng thứ đã áp dụng).
@@ -329,9 +345,11 @@ pub struct SuggestCombosReqDto {
     #[ts(type = "number")]
     pub seed: u64,
     /// Chữ viết mọi font KHÔNG khoá phải phủ đủ (xem `SuggestPartnersReqDto.languages`).
-    pub languages: Vec<String>,
+    #[ts(optional)]
+    pub languages: Option<Vec<String>>,
     /// Mức tương phản mong muốn của mỗi vai so với vai neo (không áp cho font khoá).
-    pub contrast_axes: ContrastAxesDto,
+    #[ts(optional)]
+    pub contrast_axes: Option<ContrastAxesDto>,
 }
 
 impl Default for SuggestCombosReqDto {
@@ -347,8 +365,8 @@ impl Default for SuggestCombosReqDto {
             template: None,
             k: 4,
             seed: 0,
-            languages: vec![],
-            contrast_axes: ContrastAxesDto::default(),
+            languages: None,
+            contrast_axes: None,
         }
     }
 }

@@ -225,6 +225,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'why.x_height_low': 'low x-height, harder to read small',
   'why.x_height_high': 'tall x-height, easy to read small',
   'why.x_height_ok': 'moderate x-height',
+  'basis.serif_vs_sans': 'Serif with Sans', 'basis.x_height_delta': 'x-height difference', 'basis.weight_delta': 'Weight difference', 'basis.width_delta': 'Width difference', 'basis.vi_coverage': 'Missing Vietnamese characters',
   'why.aperture_low': 'narrow aperture',
   'why.aperture_high': 'wide aperture',
   'why.aperture_open': 'open aperture, clear letters',

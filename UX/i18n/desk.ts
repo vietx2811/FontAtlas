@@ -127,6 +127,7 @@ export const DESK_I18N = {
   'why.x_height_low': 'x-height thấp, kém đọc cỡ nhỏ',
   'why.x_height_high': 'x-height cao, dễ đọc cỡ nhỏ',
   'why.x_height_ok': 'x-height vừa phải',
+  'basis.serif_vs_sans': 'Serif đi với Sans', 'basis.x_height_delta': 'x-height lệch', 'basis.weight_delta': 'Độ đậm lệch', 'basis.width_delta': 'Bề ngang lệch', 'basis.vi_coverage': 'Thiếu ký tự tiếng Việt',
   'why.aperture_low': 'aperture hẹp',
   'why.aperture_high': 'aperture rộng',
   'why.aperture_open': 'aperture mở, rõ chữ',

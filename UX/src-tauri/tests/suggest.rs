@@ -699,7 +699,9 @@ fn partners_carry_basis_and_contrast_axes_filter_by_level() {
     assert_eq!(all.applied.anchor_role, "heading");
     assert_eq!(all.applied.target_role, "body");
     assert!(all.applied.unavailable_axes.is_empty());
-    // mọi mục mang cơ sở; số đi kèm hợp lệ
+    // mọi mục mang cơ sở; số đi kèm hợp lệ; lý do số có mã/đơn vị cố định
+    let units = ["bool", "pct", "units", "deg", "count"];
+    assert!(all.items.iter().flat_map(|i| &i.basis.reasons).all(|r| units.contains(&r.unit.as_str()) && r.value.is_finite() && r.value >= 0.0));
     for it in &all.items {
         if let Some(w) = it.basis.weight {
             assert!(w.value.is_some_and(|v| v >= 0.0));
@@ -707,13 +709,13 @@ fn partners_carry_basis_and_contrast_axes_filter_by_level() {
     }
     // lọc theo lớp tương phản: mọi kết quả đều đạt đúng mức đó, và là tập con của kết quả không lọc
     let want = ContrastAxesDto { class: Some(ContrastLevelDto::Contrast), ..Default::default() };
-    let f = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, contrast_axes: want.clone(), ..Default::default() }).unwrap();
+    let f = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, contrast_axes: Some(want.clone()), ..Default::default() }).unwrap();
     assert!(f.items.iter().all(|i| i.basis.class.is_some_and(|c| c.level == ContrastLevelDto::Contrast)));
     assert!(f.total <= all.total);
     assert_eq!(f.applied.contrast_axes, want);
     // personality chưa tính: báo rõ, không lọc
     let pw = ContrastAxesDto { personality: Some(ContrastLevelDto::Contrast), ..Default::default() };
-    let p = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, contrast_axes: pw, ..Default::default() }).unwrap();
+    let p = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, contrast_axes: Some(pw), ..Default::default() }).unwrap();
     assert_eq!(p.applied.unavailable_axes, vec!["personality".to_string()]);
     assert_eq!(p.total, all.total);
 }
@@ -723,13 +725,13 @@ fn partners_languages_validate_script_codes_and_limit_pages_past_100() {
     let (_d, st) = setup();
     let a = anchor_of(&st, "Playfair Display");
     let ps = app_lib::services::suggest_pair::suggest_partners;
-    let bad = ps(&st, &a, &SuggestPartnersReqDto { languages: vec!["Zzzz".into()], ..Default::default() }).unwrap_err();
+    let bad = ps(&st, &a, &SuggestPartnersReqDto { languages: Some(vec!["Zzzz".into()]), ..Default::default() }).unwrap_err();
     assert_eq!(bad.code, "script_unknown");
     // Latn không lọc thêm
-    let latn = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, languages: vec!["Latn".into()], ..Default::default() }).unwrap();
+    let latn = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, languages: Some(vec!["Latn".into()]), ..Default::default() }).unwrap();
     let none = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, ..Default::default() }).unwrap();
     assert_eq!(latn.total, none.total);
-    let cyr = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, languages: vec!["Cyrl".into()], ..Default::default() }).unwrap();
+    let cyr = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, languages: Some(vec!["Cyrl".into()]), ..Default::default() }).unwrap();
     assert!(cyr.total <= none.total);
     assert_eq!(cyr.applied.languages, vec!["Cyrl".to_string()]);
     // limit lớn hơn 100 không bị cắt về 100; trang bằng offset khớp trang liền

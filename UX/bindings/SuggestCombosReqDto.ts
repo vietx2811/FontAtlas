@@ -22,8 +22,8 @@ seed: number,
 /**
  * Chữ viết mọi font KHÔNG khoá phải phủ đủ (xem `SuggestPartnersReqDto.languages`).
  */
-languages: Array<string>, 
+languages?: Array<string>, 
 /**
  * Mức tương phản mong muốn của mỗi vai so với vai neo (không áp cho font khoá).
  */
-contrastAxes: ContrastAxesDto, };
+contrastAxes?: ContrastAxesDto, };

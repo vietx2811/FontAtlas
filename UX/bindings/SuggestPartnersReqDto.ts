@@ -19,8 +19,8 @@ limit: number, offset: number, filter: FaceQueryDto | null,
 /**
  * Chữ viết (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà đối tác phải phủ đủ. `Latn` không lọc thêm.
  */
-languages: Array<string>, 
+languages?: Array<string>, 
 /**
  * Mức tương phản mong muốn so với font neo, theo từng trục.
  */
-contrastAxes: ContrastAxesDto, };
+contrastAxes?: ContrastAxesDto, };
