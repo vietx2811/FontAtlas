@@ -4,7 +4,7 @@ import type { FaceTraitDto } from '../../../api/anatomyTypes';
 import { TraitCell, TraitSkeleton, useFaceAnatomy } from './AnatomyTraits';
 import { ANATOMY_GROUPS, LEGACY_OF, OTHER_GROUP } from './anatomyGroups';
 import './anatomyTraits.css';
-import { t, formatNumber } from '../../../i18n';
+import { t, formatNumber, formatDecimal } from '../../../i18n';
 import { useGuides } from '../../ui/inkLines';
 import { AxisIcon } from './axisIcons';
 import { TermTip, termKey, termName } from '../../ui/terms';
@@ -80,7 +80,7 @@ export function glyphLines(axes: AxisReadingDto[], size: number, baseline: numbe
 }
 const lineLabel = (id: 'cap' | 'x' | 'baseline'): string => (id === 'baseline' ? t('anat.line.base') : id);
 
-function AxisRow({ a, quiet = false }: { a: AxisReadingDto; quiet?: boolean }): React.JSX.Element {
+function AxisRow({ a, quiet = false, table = false, showUnit = true }: { a: AxisReadingDto; quiet?: boolean; /** Bảng mở rộng: 2 chữ số thập phân, đơn vị ở tiêu đề nhóm. */ table?: boolean; showUnit?: boolean }): React.JSX.Element {
   const meta = AXIS_META[a.key] ?? { label: a.key };
   const failed = a.quality === 'failed';
   const na = failed && a.reason === 'not_applicable'; // không phải lỗi đo: đặc trưng vô nghĩa với kiểu chữ này
@@ -99,7 +99,7 @@ function AxisRow({ a, quiet = false }: { a: AxisReadingDto; quiet?: boolean }): 
     <li className="fa-axis" data-testid="axis-row" data-axis={a.key} data-quality={a.quality}>
       <span className="fa-axis-ico"><AxisIcon name={a.key} /></span>
       <TermTip term={a.key}><span className="fa-axis-name" data-term={termKey(a.key)}>{meta.label}</span></TermTip>
-      <span className="fa-axis-value">{na ? t('anat.notApplicable') : failed ? t('anat.failed') : numeric ? <>{numberText(a.rawValue!, a.unit)} <small>{unitText(a.unit)}</small></> : category ?? t('anat.unmeasured')}</span>
+      <span className="fa-axis-value">{na ? t('anat.notApplicable') : failed ? t('anat.failed') : numeric ? <>{table ? formatDecimal(a.rawValue!, a.unit === 'deg' ? 1 : 2) : numberText(a.rawValue!, a.unit)}{(!table || showUnit) && <> <small>{unitText(a.unit)}</small></>}</> : category ?? t('anat.unmeasured')}</span>
       {noteText && <NoteMark inline kind={failed && !na ? 'warn' : 'info'} text={noteText} />}
     </li>
     </Tooltip>
@@ -160,11 +160,16 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
           return [<TraitCell key={id} x={x} quiet={groupBeta} />];
         }) : [];
         if (!axes.length && !traits.length && !legacyCells.length) return null;
+        // Bảng mở rộng: một đơn vị chung của nhóm nằm ở tiêu đề; nhiều đơn vị thì mỗi hàng giữ đơn vị riêng.
+        const table = KEY_GROUPS_HIDDEN.has(g.id);
+        const units = [...new Set(axes.filter(a => a.quality !== 'failed' && typeof a.rawValue === 'number' && a.unit).map(a => a.unit!))];
+        const groupUnit = table && units.length === 1 ? unitText(units[0]) : '';
         return (
           <section className="fa-group" key={g.id} data-testid={`group-${g.id}`} data-group={g.id} aria-label={termName(g.term)}>
             <h3 className="fa-group-h"><TermTip term={g.term}><span tabIndex={0}>{termName(g.term)}</span></TermTip>
+              {groupUnit && <small className="fa-group-unit" data-testid={`unit-${g.id}`}>{groupUnit}</small>}
               {(groupEstimated || groupBeta) && <NoteMark inline kind="info" testId={`group-note-${g.id}`} text={groupBeta ? t('anat.beta.note') : t('anat.estimated')} />}</h3>
-            <ul className="fa-group-grid">{legacyCells}{axes.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} />)}{traits}</ul>
+            <ul className={table ? 'fa-group-table' : 'fa-group-grid'}>{legacyCells}{axes.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} table={table} showUnit={!groupUnit} />)}{traits}</ul>
           </section>
         );
       })}

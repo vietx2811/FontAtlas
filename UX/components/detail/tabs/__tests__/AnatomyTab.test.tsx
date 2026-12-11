@@ -85,9 +85,11 @@ describe('AnatomyTab', () => {
     d.axes[0].unit = 'deg'; d.axes[2].reason = 'no_latin_lowercase';
     renderA(<AnatomyTab detail={d} family="X" />);
     expect(full(rowOf('slant_deg'))).toContain('-12');
-    expect(full(rowOf('slant_deg'))).toContain('°');
-    expect(full(rowOf('x_height_em'))).toContain('0,523');
-    expect(full(rowOf('x_height_em'))).toContain('em');
+    expect(screen.getByTestId('unit-stroke').textContent).toBe('°'); // đơn vị chung nằm ở tiêu đề nhóm
+    expect(full(rowOf('x_height_em'))).toContain('0,52'); // bảng mở rộng: 2 chữ số thập phân
+    expect(full(rowOf('x_height_em'))).not.toContain('0,523');
+    expect(screen.getByTestId('unit-proportions').textContent).toBe('em');
+    expect(rowOf('x_height_em').textContent).not.toContain('em');
     expect(full(rowOf('x_height_em'))).toContain('Ước lượng');
     expect(await hover(rowOf('x_height_em'))).toContain('P94');
     expect(full(rowOf('spacing'))).toContain('Không đo được');

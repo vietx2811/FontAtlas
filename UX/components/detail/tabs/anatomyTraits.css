@@ -1,7 +1,8 @@
 /* Tab Anatomy: nhóm có tiêu đề nhỏ, mỗi nhóm một lưới cột; chính = số lớn / glyph + thuật ngữ, phụ = tên xám nhỏ. */
 .fa-groups { display: flex; flex-direction: column; gap: 26px; margin-top: 20px; }
 .fa-group { display: flex; flex-direction: column; gap: 12px; }
-.fa-group-h { margin: 0; font-size: var(--text-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.fa-group-h { margin: 0; font-size: var(--text-xs); font-weight: 600; color: var(--muted); letter-spacing: 0; display: flex; align-items: baseline; gap: 6px; }
+.fa-group-unit { font-weight: 400; font-size: 10.5px; color: var(--muted); }
 .fa-group-h > span { cursor: help; }
 .fa-groups-wait { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--text-xs); color: var(--muted); }
 .fa-groups-spin { flex: none; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent-ink); border-radius: 50%; animation: fa-groups-spin .8s linear infinite; }
@@ -40,3 +41,13 @@
 .fa-key-lvl { align-self: flex-start; font-size: 10.5px; color: var(--muted); cursor: help; }
 .fa-showall { align-self: center; border: 1px solid var(--border); background: transparent; color: var(--fg); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: var(--text-xs); cursor: pointer; }
 .fa-showall:hover { background: var(--surface-2); }
+
+/* Bảng mở rộng: tên bên trái (một dòng), số bên phải, đường kẻ mảnh giữa các hàng. */
+.fa-group-table { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.fa-group-table > .fa-axis { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.fa-group-table > .fa-axis .fa-axis-ico { flex: none; width: 14px; height: 14px; padding: 0; }
+.fa-group-table > .fa-axis .fa-axis-name { flex: 1; min-width: 0; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-group-table > .fa-axis .fa-axis-value { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fa-group-table > .fa-axis .fa-axis-value small { font-size: 10px; color: var(--muted); }
+.fa-group-table > .fa-axis[data-quality="failed"] .fa-axis-value { color: var(--muted); font-weight: 400; }
+.fa-group-table > .fa-axis .fa-axis-name > [data-term]::after { content: "ⓘ"; margin-left: 4px; font-size: 10px; opacity: .6; }

@@ -19,14 +19,14 @@ async function mount(r: FaceAnatomyDto | Error | null, axes?: AxisReadingDto[]) 
   fireEvent.click(screen.getByTestId('anat-showall')); // sáu số chính hiện sẵn; mở "Xem tất cả" để thấy mọi nhóm
   return { ...view, faceAnatomy };
 }
-const groupIds = () => screen.getAllByTestId(/^group-/).map(g => g.getAttribute('data-group'));
+const groupIds = () => screen.getAllByTestId(/^group-(?!note)/).map(g => g.getAttribute('data-group'));
 
 describe('Anatomy tab groups', () => {
   it('has named groups, each a grid, in the agreed order (empty groups are not shown)', async () => {
     await mount({ measuring: false, traits: [T('a_storey', 'double'), T('apex_a', 'flat'), T('zero_style', 'slashed')] }, [ax('x_height_em', .5), ax('stem', .1), ax('counter', .3)]);
     await screen.findByTestId('trait-a_storey');
     expect(groupIds()).toEqual(['proportions', 'stroke', 'counters', 'structure', 'apexes', 'figures']);
-    for (const g of screen.getAllByTestId(/^group-/)) expect(g.querySelector('ul.fa-group-grid')).not.toBeNull();
+    for (const g of screen.getAllByTestId(/^group-(?!note)/)) expect(g.querySelector('ul.fa-group-grid, ul.fa-group-table')).not.toBeNull();
     expect(screen.getByTestId('group-proportions').querySelectorAll('[data-testid="axis-row"]')).toHaveLength(1);
   });
   it('puts numeric cells and shape cells of one group in the same grid', async () => {
