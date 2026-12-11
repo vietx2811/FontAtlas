@@ -2684,9 +2684,11 @@
       await wait(() => slots().length > 0, 15000); await settle(600);
       const slot = slots().find(s => /Roboto FAQA/.test(s.textContent) && /Regular/.test(s.textContent)) ?? slots().find(s => /Regular/.test(s.textContent));
       // Pairing tạo ngoài giao diện (create_case) chỉ vào menu khi vùng chọn đổi (05): chọn một ô khác trước rồi mới mở menu trên ô đích.
-      const other = slots().find(x => x !== slot); other?.click(); await settle(500);
-      const r = slot.getBoundingClientRect();
-      slot.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 }));
+      const other = slots().find(x => x !== slot); other?.click(); await settle(900);
+      await wait(() => slots().some(x => /Roboto FAQA/.test(x.textContent) && /Regular/.test(x.textContent)), 8000);
+      const slot2 = slots().find(x => /Roboto FAQA/.test(x.textContent) && /Regular/.test(x.textContent)) ?? slot;
+      const r = slot2.getBoundingClientRect();
+      slot2.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 }));
       await wait(() => document.querySelector('[role=menu]'), 4000);
       const pitem = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('Thêm vào Pairing'));
       const itemsOf = () => [...document.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim().replace(/\d+$/, '').slice(0, 22));
@@ -2743,7 +2745,7 @@
       const bad2 = [], multi = [];
       for (const tb of tables) for (const li of tb.querySelectorAll('li')) {
         const v = li.querySelector('.fa-axis-value')?.textContent.trim() ?? '';
-        const m = v.match(/\d+[.,](\d+)/); const degGroup = /°/.test(li.textContent) || /°/.test(tb.closest('.fa-group')?.querySelector('.fa-group-unit')?.textContent || tb.parentElement?.querySelector('.fa-group-unit')?.textContent || ''); if (m && m[1].length !== 2 && !(degGroup && m[1].length === 1)) bad2.push(v); // góc: 1 chữ số thập phân là đúng (Lead)
+        const m = v.match(/\d+[.,](\d+)/); const degGroup = /°/.test(li.textContent) || /°/.test(tb.closest('.fa-group')?.querySelector('.fa-group-unit')?.textContent || tb.parentElement?.querySelector('.fa-group-unit')?.textContent || ''); if (m && m[1].length !== 2 && !(degGroup && m[1].length === 1)) bad2.push(v + ' @' + (li.querySelector('.fa-axis-name')?.textContent.trim().slice(0, 24) ?? '?') + ' [' + li.textContent.replace(/\s+/g, ' ').trim().slice(0, 50) + ']'); // góc: 1 chữ số thập phân là đúng (Lead)
         const nm = li.querySelector('.fa-axis-name'); const lh = parseFloat(getComputedStyle(li).lineHeight) || 16;
         if (nm && (nm.getClientRects().length > 1 || li.getBoundingClientRect().height > lh * 1.9)) multi.push({ name: nm.textContent.trim().slice(0, 30), h: Math.round(li.getBoundingClientRect().height) });
       }
