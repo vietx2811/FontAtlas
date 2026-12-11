@@ -123,4 +123,26 @@ describe('Lưới face: mũi tên di chuyển vùng chọn', () => {
     expect(screen.getByRole('menu')).toBeTruthy();
     expect(names().join('|')).toMatch(/Poster/);
   });
+
+  it('"Thêm vào Font Set" mở menu NGAY khi bấm, kể cả khi queryFaces treo; việc ghi chờ danh sách font', async () => {
+    const api = createMockApi();
+    const col = await api.createCollection('Menu quán', null);
+    const add = vi.spyOn(api, 'addToCollection');
+    const real = api.queryFaces.bind(api);
+    let release: () => void = () => {};
+    const gate = new Promise<void>(r => { release = r; });
+    vi.spyOn(api, 'queryFaces').mockImplementation(async q => { if (q?.faceKeys) await gate; return real(q); });
+    await mount(api);
+    fireEvent.click(cards()[0]); fireEvent.click(cards()[1], { metaKey: true }); await settle();
+    fireEvent.click(within(peek()).getByTestId('group-project')); // KHÔNG settle: menu phải có đồng bộ
+    expect(screen.getByRole('menu')).toBeTruthy();
+    await settle();
+    expect(screen.getByRole('menuitem', { name: /Menu quán/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Menu quán/ })); await settle();
+    expect(add).not.toHaveBeenCalled(); // danh sách font chưa về: chưa ghi
+    release(); await settle();
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add.mock.calls[0]![0]).toBe(col.id);
+    expect(add.mock.calls[0]![1].length).toBeGreaterThan(1);
+  });
 });

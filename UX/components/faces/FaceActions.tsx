@@ -24,6 +24,8 @@ export interface FaceActionsApi {
   openMenu(rows: readonly FaceRow[], at: MenuAnchor, opts?: OpenOpts): void;
   /** Chỉ danh sách dự án (nút "Thêm vào…" của thanh chọn: Font Set + Pairing). */
   openProjectMenu(rows: readonly FaceRow[], at: MenuAnchor, opts?: OpenOpts): void;
+  /** Như `openProjectMenu`, nhưng danh sách font còn phải lấy (có thể chậm): menu hiện NGAY, `load` chạy song song và chỉ cần xong trước khi ghi. */
+  openProjectMenuLazy(load: () => Promise<readonly FaceRow[]>, at: MenuAnchor, opts?: OpenOpts): void;
   setFavorite(rows: readonly FaceRow[], on: boolean): Promise<void>;
   setActive(rows: readonly FaceRow[], on: boolean): Promise<void>;
   isFavorite(row: FaceRow): boolean;
@@ -52,7 +54,8 @@ export async function copyText(text: string): Promise<void> {
 }
 
 type CopyAsk = { rows: readonly FaceRow[]; bytes: number };
-type MenuState = { kind: 'full' | 'projects'; rows: readonly FaceRow[]; anchor: MenuAnchor; opts: OpenOpts };
+type MenuState = { kind: 'full' | 'projects'; rows: readonly FaceRow[]; anchor: MenuAnchor; opts: OpenOpts; /** Font đang được lấy: hành động chờ nó rồi mới ghi. */ pending?: Promise<readonly FaceRow[]> };
+const NO_ROWS: readonly FaceRow[] = [];
 type PromptState = { kind: 'project' | 'tag'; rows: readonly FaceRow[]; anchor: MenuAnchor };
 
 export function FaceActionsProvider({ api, children }: { api: Api; children: ReactNode }): React.JSX.Element {
@@ -174,11 +177,20 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     setMenu({ kind, rows, anchor, opts });
   }, []);
 
+  const openLazy = useCallback((load: () => Promise<readonly FaceRow[]>, anchor: MenuAnchor, opts: OpenOpts = {}) => {
+    anchorRef.current = anchor;
+    setPrompt(null);
+    const pending = load();
+    setMenu({ kind: 'projects', rows: NO_ROWS, anchor, opts, pending });
+    pending.catch(e => { setMenu(m => (m?.pending === pending ? null : m)); say('error', t('fam.actFail', { msg: errText(e) })); });
+  }, []);
+
   const value = useMemo<FaceActionsApi>(() => ({
     openMenu: (rows, at, opts) => open('full', rows, at, opts),
     openProjectMenu: (rows, at, opts) => open('projects', rows, at, opts),
+    openProjectMenuLazy: openLazy,
     setFavorite, setActive, isFavorite, copyToLibrary,
-  }), [open, setFavorite, setActive, isFavorite, copyToLibrary]);
+  }), [open, openLazy, setFavorite, setActive, isFavorite, copyToLibrary]);
 
   const submitPrompt = async (name: string) => {
     const p = prompt!; setPrompt(null);
@@ -196,9 +208,17 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
   };
 
   const entries = menu && (() => {
+    // Font còn đang lấy: mỗi hành động chờ danh sách rồi mới ghi (menu không bị khoá, mục "Font Set mới…" cũng chờ).
+    const pend = menu.pending;
+    const lazy: FaceMenuActions = pend ? {
+      ...actions,
+      addToProject: (_r, id, name) => void pend.then(r => actions.addToProject(r, id, name), () => {}),
+      addToCase: actions.addToCase && ((_r, id, name) => void pend.then(r => actions.addToCase!(r, id, name), () => {})),
+      newProject: () => void pend.then(r => actions.newProject(r), () => {}),
+    } : actions;
     const ctx = {
       view: useUiStore.getState().view, isFavorite, isActive: (r: FaceRow) => active.has(r.hashHex),
-      collections: data?.cols ?? null, cases: data?.cases ?? null, tags: data?.tags ?? null, actions, extra: menu.opts.extra,
+      collections: data?.cols ?? null, cases: data?.cases ?? null, tags: data?.tags ?? null, actions: lazy, extra: menu.opts.extra,
     };
     return menu.kind === 'projects' ? projectEntries(menu.rows, ctx) : buildFaceMenu(menu.rows, ctx);
   })();

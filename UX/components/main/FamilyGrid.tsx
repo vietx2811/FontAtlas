@@ -400,13 +400,11 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   };
 
   /** Thêm vào Font Set / Pairing: mọi file đã có của các họ được chọn. */
-  const addToLists = async (targets: FamilyCardDto[], at: MenuAnchor) => {
+  const addToLists = (targets: FamilyCardDto[], at: MenuAnchor) => {
     const faceKeys = targets.flatMap(localFaces).slice(0, SELECT_MAX);
     if (!faceKeys.length || !faceActions) return;
-    try {
-      const page = await api.queryFaces({ faceKeys, offset: 0, limit: faceKeys.length });
-      faceActions.openProjectMenu(page.items, at);
-    } catch (e) { useNoticeStore.getState().push({ kind: 'error', text: t('fam.actFail', { msg: e instanceof Error ? e.message : String(e) }) }); }
+    // Menu hiện ngay; danh sách file lấy song song, chỉ cần xong trước khi ghi (thư viện lớn: không bắt người dùng chờ rồi mới thấy menu).
+    faceActions.openProjectMenuLazy(() => api.queryFaces({ faceKeys, offset: 0, limit: faceKeys.length }).then(p => p.items), at);
   };
 
   /** Thêm vào Pairing: dùng kiểu đại diện của họ (như Giống/Ghép). */
