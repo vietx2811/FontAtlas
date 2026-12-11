@@ -106,6 +106,16 @@ describe('AnatomyTab', () => {
     expect(full(row)).not.toContain('Không đo được');
   });
 
+  it('góc slant thiếu unit từ backend vẫn là độ: "0,0" trong khối °, nhãn "slant" (không mã I/T)', async () => {
+    const d = await detail();
+    d.axes = [{ ...ax('slant_deg', 0), unit: null }, { ...ax('stem', .2), unit: 'x_height_ratio' }];
+    renderA(<AnatomyTab detail={d} family="X" />);
+    expect(screen.getByTestId('unit-stroke-deg').textContent).toBe('°');
+    expect(rowOf('slant_deg').querySelector('.fa-axis-value')!.textContent).toContain('0,0');
+    expect(rowOf('slant_deg').textContent).toContain('slant');
+    expect(rowOf('slant_deg').textContent).not.toContain('I/T');
+  });
+
   it('keeps raw serif values, units from caps fallback, zero and missing distinct', async () => {
     const d = await detail();
     d.axes = [{...ax('serif_foot', 1.8), value: 'serif'}, {...ax('stem', .2), unit: 'cap_height_ratio'}, ax('slant_deg', 0), ax('unknown', null)];

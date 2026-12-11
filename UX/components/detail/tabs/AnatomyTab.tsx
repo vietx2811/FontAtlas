@@ -28,6 +28,8 @@ export function percentileWord(p: number): string {
 }
 
 /** Sáu số chính hiện sẵn; phần còn lại nằm sau "Xem tất cả". */
+/** Đơn vị thực của một dòng: backend thiếu `unit` thì suy từ hậu tố khoá (…_deg = độ), để góc không trôi sang nhóm không đơn vị. */
+const unitOf = (a: AxisReadingDto): string | null => a.unit ?? (a.key.endsWith('_deg') ? 'deg' : null);
 export const KEY_AXES = ['x_height_em', 'contrast', 'stem', 'width', 'slant_deg', 'darkness'] as const;
 /** Nhóm có tiêu đề dịch (VI chữ thường; EN giữ tên thuật ngữ). Nhóm lạ dùng tên thuật ngữ. */
 const GROUP_TITLED = new Set(['proportions', 'stroke', 'counters', 'other', 'structure', 'apexes', 'figures']);
@@ -65,7 +67,7 @@ function KeyMetrics({ axes, counts }: { axes: AxisReadingDto[]; counts: Record<s
         return (
           <li key={a.key} className="fa-key" data-testid="key-metric" data-axis={a.key}>
             <span className="fa-key-name"><AxisIcon name={a.key} /><TermTip term={a.key}><span data-term={termKey(a.key)}>{AXIS_META[a.key]?.label ?? a.key}</span></TermTip></span>
-            <span className="fa-key-value">{ok ? <>{formatDecimal(a.rawValue!, a.unit === 'deg' ? 1 : 2)} <small>{unitText(a.unit)}</small></> : t('anat.unmeasured')}</span>
+            <span className="fa-key-value">{ok ? <>{formatDecimal(a.rawValue!, unitOf(a) === 'deg' ? 1 : 2)} <small>{unitText(unitOf(a))}</small></> : t('anat.unmeasured')}</span>
             {lvl && <Tooltip label={n ? t('anat.lvl.tip', { n: formatNumber(n) }) : t('anat.lvl.tipNoN')}><span className="fa-key-lvl" data-testid="key-level" data-level={lvl}>{t(`anat.lvl.${lvl}`)}</span></Tooltip>}
           </li>
         );
@@ -106,7 +108,7 @@ function AxisRow({ a, quiet = false, table = false, showUnit = true }: { a: Axis
     <li className="fa-axis" data-testid="axis-row" data-axis={a.key} data-quality={a.quality}>
       <span className="fa-axis-ico"><AxisIcon name={a.key} /></span>
       <TermTip term={a.key}><span className="fa-axis-name" data-term={termKey(a.key)}>{meta.label}</span></TermTip>
-      <span className="fa-axis-value">{na ? t('anat.notApplicable') : failed ? t('anat.failed') : numeric ? <>{table ? formatDecimal(a.rawValue!, a.unit === 'deg' ? 1 : 2) : numberText(a.rawValue!, a.unit)}{(!table || showUnit) && <> <small>{unitText(a.unit)}</small></>}</> : category ?? t('anat.unmeasured')}</span>
+      <span className="fa-axis-value">{na ? t('anat.notApplicable') : failed ? t('anat.failed') : numeric ? <>{table ? formatDecimal(a.rawValue!, unitOf(a) === 'deg' ? 1 : 2) : numberText(a.rawValue!, unitOf(a))}{(!table || showUnit) && <> <small>{unitText(unitOf(a))}</small></>}</> : category ?? t('anat.unmeasured')}</span>
       {noteText && <NoteMark inline kind={failed && !na ? 'warn' : 'info'} text={noteText} />}
     </li>
     </Tooltip>
@@ -171,7 +173,7 @@ function AnatomyGroups({ detail, api }: { detail: FaceDetailDto; api?: Api }): R
         const table = KEY_GROUPS_HIDDEN.has(g.id);
         // Mỗi đơn vị một khối (đơn vị ở tiêu đề khối); nhóm chỉ có một đơn vị thì đơn vị nằm ngay tiêu đề nhóm.
         const blocks = new Map<string, AxisReadingDto[]>();
-        if (table) for (const a of axes) { const u = a.unit ?? ''; blocks.set(u, [...(blocks.get(u) ?? []), a]); }
+        if (table) for (const a of axes) { const u = unitOf(a) ?? ''; blocks.set(u, [...(blocks.get(u) ?? []), a]); }
         const groupUnit = table && blocks.size === 1 ? unitText([...blocks.keys()][0] || null) : '';
         const title = GROUP_TITLED.has(g.id) ? t(`anat.grp.${g.id}` as I18nKey) : termName(g.term);
         const rowsOf = (list: AxisReadingDto[], hideUnit: boolean) => list.map(a => <AxisRow key={a.key} a={a} quiet={groupEstimated} table showUnit={!hideUnit} />);

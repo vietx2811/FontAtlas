@@ -248,6 +248,17 @@ describe('Gộp theo family là tuỳ chọn của Lưới', () => {
 describe('A6: menu họ dùng chung bảng với menu font', () => {
   beforeEach(() => { useUiStore.setState(initial, true); useFamilySelection.getState().clear(); useSelectionStore.getState().clear(); });
 
+  it('Pairing tạo bằng Api THÔ (ngoài wrapper) vẫn có trong submenu ngay lần mở sau', async () => {
+    const api = await mount();
+    await api.createCase('QA Pairing Thô');
+    fireEvent.contextMenu(slots()[1], { clientX: 10, clientY: 10 });
+    await settle();
+    const pairing = screen.getAllByRole('menuitem').find(i => (i.textContent ?? '').startsWith('Thêm vào Pairing'));
+    fireEvent.click(pairing!);
+    await settle();
+    expect(screen.getAllByRole('menuitem').some(i => (i.textContent ?? '').includes('QA Pairing Thô'))).toBe(true);
+  });
+
   it('Pairing tạo sau khi lưới đã mount (Studio/thanh bên) có ngay trong menu họ, không cần đổi vùng chọn hay thư viện', async () => {
     const api = await mount(withPairingsRev(createMockApi()));
     await api.createCase('QA Pairing Regular'); // như tạo ở Studio: không bump libraryRev, không đổi vùng chọn

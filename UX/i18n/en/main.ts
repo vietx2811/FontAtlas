@@ -302,7 +302,7 @@ export const EN_MAIN: Record<MainKey, string> = {
   'compare.m.contrast.gloss': 'stroke contrast (perpendicular)',
   'compare.m.contrast_h': 'contrast H',
   'compare.m.contrast_h.gloss': 'horizontal contrast',
-  'compare.m.slant_deg': 'slant I/T',
+  'compare.m.slant_deg': 'slant',
   'compare.m.slant_deg.gloss': 'slant (I, T)',
   'compare.m.stress_deg': 'stress',
   'compare.m.stress_deg.gloss': 'stress axis',
