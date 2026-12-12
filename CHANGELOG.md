@@ -4,6 +4,30 @@ Mọi thay đổi đáng chú ý của Font Atlas được ghi ở đây.
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/).
 Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 
+## [0.9.3] — 2026-12-12
+
+Studio kiểu mới, Anatomy dễ đọc hơn, nhãn "có lẽ" cho Serif/Script, cập nhật tự động thử hai nguồn.
+*EN: new Studio style, easier-to-read Anatomy, "probably" labels for Serif/Script, auto-update tries two sources.*
+
+### Thêm mới
+- **Studio:** thẻ kiểu mới, hover giữ tên họ font kèm thông tin phụ mờ, dấu "!" xám ở góc trên phải. *(EN: new Studio cards; hover keeps the family name with a dimmed note; grey "!" top right.)*
+- **Nhãn "có lẽ":** font chưa chắc class nhưng app đoán được Serif hoặc Script hiện chip "Serif ?" kèm tooltip, không ghi phần trăm. *(EN: fonts with an uncertain class but a confident guess show "Serif ?" with a tooltip, no percentage.)*
+- **Chỉ chắc chắn:** một công tắc trong bộ lọc Phân loại, ẩn các font app chỉ đoán. Số đếm theo từng nhóm tính cùng quy tắc. *(EN: one "Certain only" switch in the class filter hides fonts the app only guessed; group counts follow the same rule.)*
+- **Chữ mẫu theo hệ chữ:** thẻ họ báo bằng dấu "!" xám khi chỉ một số kiểu có chữ mẫu đang xem (Cyrillic, Hy Lạp…). *(EN: family cards show a grey "!" when only some styles cover the sample script.)*
+
+### Cải thiện
+- **Anatomy:** số liệu gọn hơn, tiêu đề nhóm viết thường theo câu, đơn vị theo khối, slant tính theo độ (°). *(EN: tidier numbers, sentence-case group titles, units per block, slant in degrees.)*
+- **Menu Thêm vào Pairing** luôn hiện đúng danh sách Pairing mới nhất khi mở. *(EN: the Add to Pairing menu always lists current Pairings when opened.)*
+- **Vùng chọn** được giữ khi danh sách kết quả (Tương tự, So sánh) nạp lại. *(EN: the selection survives a reload of the result list.)*
+- **Sidebar** đúng màu theo chế độ sáng/tối của app, không còn lớp kính thừa. *(EN: sidebar follows the app's light/dark theme; no duplicate vibrancy layer.)*
+- **Thẻ họ** làm tươi nhanh hơn khi độ phủ ngôn ngữ đang tính nền. *(EN: family cards refresh faster while language coverage is computed in the background.)*
+
+### Cập nhật tự động
+- App thử lần lượt hai nguồn: `FontAtlas-releases`, rồi `FontAtlas` nếu nguồn đầu lỗi. *(EN: the app tries `FontAtlas-releases` first, then `FontAtlas` if the first fails.)*
+
+### Kiểm thử
+- Test chọn vùng ở Similar/Compare chờ theo điều kiện; thêm kiểm failover của updater; QA native phủ các luồng 0.9.3. *(EN: condition-based selection tests; updater failover tests; native QA for the 0.9.3 flows.)*
+
 ## [0.4.0] — 2026-11-13
 
 Pairing Desk mới, kéo thả font vào Sidebar, onboarding mới trên nền kính macOS, xử lý font VF trùng tên với bản static, theo dõi thư mục font trên ổ cloud.
