@@ -54,7 +54,7 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
         <button type="button" role="checkbox" aria-checked={ticked} className="fa-desk-cand-tick" data-testid="desk-cand-tick" aria-label={ticked ? t('tray.untick') : t('tray.tick')}
           onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onTick(); }} onDoubleClick={e => e.stopPropagation()}>{ticked && <Icon name="check" size={12} />}</button>
       </Tooltip>
-      <Tooltip label={faceLabel(c.row)}><span className="fa-desk-cand-name">{faceLabel(c.row)}</span></Tooltip><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
+      <Tooltip label={faceLabel(c.row)}><span className="fa-desk-cand-name">{faceLabel(c.row)}<span className="fa-desk-cand-foot" data-testid="cand-foot" aria-hidden="true"> · {foot(c)}</span></span></Tooltip><ClashNote faceId={c.row.faceId} inline face={{ hashHex: c.row.hashHex, faceIndex: c.row.faceIndex }} />
       <NoteMark kind="warn" className="fa-desk-cand-warn" testId="cand-warn" text={warns.join(' · ')} />
       {inUse && <span className="fa-desk-cand-sum" data-testid="cand-inuse">{t('pick.inUse')}</span>}
       {unavailable && <NoteMark inline text={t('pick.unavailable')} />}
@@ -69,7 +69,6 @@ export function FontCard({ api, item, selected, source, viOnly, inUse, pinned, r
       <CardSample api={api} row={c.row} onClick={clicks => { if (clicks === 1 && !inUse && !unavailable) pending.current = setTimeout(place, DOUBLE_MS); }} onEdit={() => clearTimeout(pending.current)} />
       {source !== 'pin' && source !== 'recent' && <TechniqueMark reasons={c.reasons ?? []} style={c.styles?.[0]} testId="cand-style" hideOff />}
       {c.summary && <Tooltip label={whyFull(c)}><span className="fa-desk-cand-why" data-testid="cand-why" tabIndex={0}>{c.summary}</span></Tooltip>}
-      <span className="fa-desk-cand-foot" data-testid="cand-foot" aria-hidden="true">{foot(c)}</span>
       {!!c.alts?.length && <Tooltip label={t('pick.sameFamily', { n: c.alts.length, list: c.alts.map(a => faceLabel(a.row)).join(', ') })}><span className="fa-desk-cand-more" data-testid="cand-more" tabIndex={0}><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>{c.alts.length}</span></Tooltip>}
       <Tooltip label={pinned ? t('pick.unpin') : t('pick.pin')} shortcut="P">
         <button type="button" className="fa-desk-cand-pin" data-testid="desk-cand-pin" aria-pressed={pinned} aria-label={pinned ? t('pick.unpin') : t('pick.pin')}

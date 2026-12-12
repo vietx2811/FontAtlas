@@ -663,3 +663,15 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands > li > .fa-note.inline, .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-tags { top: 4px; left: 30px; }
 .fa-tray ul.fa-desk-cands .fa-desk-cand-name { left: 12px; right: 12px; bottom: 7px; }
 .fa-tray ul.fa-desk-cands > li > .fa-desk-cand-foot { left: 12px; right: 12px; bottom: 7px; }
+
+/* Hover: tên họ font giữ nguyên, thông tin phụ nối sau (mờ hơn, cắt "…" khi hẹp). */
+.fa-tray ul.fa-desk-cands > li:hover .fa-desk-cand-name, .fa-tray ul.fa-desk-cands > li:focus-within .fa-desk-cand-name { visibility: visible; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-tray ul.fa-desk-cands .fa-desk-cand-name > .fa-desk-cand-foot { display: none; position: static; color: var(--faint); }
+.fa-tray ul.fa-desk-cands > li:hover .fa-desk-cand-name > .fa-desk-cand-foot, .fa-tray ul.fa-desk-cands > li:focus-within .fa-desk-cand-name > .fa-desk-cand-foot { display: inline; }
+/* "!" ở góc trên-PHẢI, cạnh sao; không chung góc với ô tick. */
+.fa-tray ul.fa-desk-cands > li > .fa-note.fa-desk-cand-warn { top: 4px; bottom: auto; left: auto; right: 30px; }
+/* Chữ mẫu mờ dần ~24px ở mép phải, không cắt cứng giữa ký tự. */
+.fa-tray ul.fa-desk-cands .fa-desk-cand-prev { text-overflow: clip; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+/* Nút Cơ sở ghép: cỡ control chuẩn 13px, gọn. */
+.fa-basis-acts button { font-size: 13px; line-height: 1.2; padding: 4px 12px; min-height: 0; height: auto; }
