@@ -8,7 +8,9 @@ import { setOsForTest } from '../platform';
 configure({ asyncUtilTimeout: 8000 });
 
 // Vitest không bật globals → Testing Library không tự dọn DOM giữa các test.
-afterEach(() => cleanup());
+// Sau dọn DOM, nhường một nhịp để các khung hình/timer 0 ms còn treo (rAF ở đây là setTimeout 0) chạy khi jsdom còn sống: nếu để chúng nổ sau khi
+// môi trường bị huỷ thì Vitest báo "Unhandled Error: document is not defined" và gate đỏ dù mọi test xanh.
+afterEach(async () => { cleanup(); await new Promise<void>(r => setTimeout(r, 0)); });
 // Ngôn ngữ giao diện là trạng thái module: mỗi test bắt đầu ở tiếng Việt (mặc định của bộ test cũ) và không mang dấu "đã chọn" sang test khác.
 beforeEach(() => { resetChosenForTests(); setLocale('vi'); setOsForTest('mac'); }); // UA của jsdom mang nền máy chủ (linux trên CI): ghim macOS, test nền khác tự ép
 
