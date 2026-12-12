@@ -16,6 +16,8 @@ export type FaceQuery = {
   includeSecondary?: boolean;
   /** Taxonomy v2: bỏ nhãn dưới CONF_MIN (0.88); ghi đè của người dùng luôn tự tin; `minConfidence` (0–1) nâng ngưỡng thêm. */
   confidentOnly?: boolean; minConfidence?: number;
+  /** Mặc định (false) `classes` khớp class chính HOẶC `likely` ("có lẽ Serif/Script"); true = chỉ class chính (bỏ các font "có lẽ"). */
+  certainOnly?: boolean;
   /** 0.3.0 (Hyperglot): lọc ngôn ngữ; `all` = đủ mọi ngôn ngữ (mặc định), `any` = ít nhất một; `badgeLang` = ngôn ngữ trên thẻ (mặc định vie). */
   langs?: LangFilterDto[]; langMode?: 'all' | 'any'; badgeLang?: string;
   /** 0.3.0 (advanced filters): usWeightClass 100–900 / usWidthClass 1–9, khoảng đóng. `varAxisMatch` (mặc định bật cả hai): font Variable khớp khi dải trục wght/wdth giao khoảng. */
@@ -50,6 +52,8 @@ export type FaceRow = {
   langBadge: LangBadgeDto | null;
   /** ISO 15924 chữ viết font phủ đủ để vẽ chữ mẫu; vắng = chưa tính (đừng báo thiếu). */
   scripts?: string[];
+  /** "serif" | "script" khi class là uncertain mà máy đoán ≥ 0.80; hiện "Serif ?" + tooltip (không phần trăm). Ghi đè của người dùng thì không có. */
+  likely?: string;
 };
 
 export type FacePage = { total: number; offset: number; items: FaceRow[] };
@@ -60,7 +64,7 @@ export class ContractError extends Error {}
 type Kind = 'number' | 'string' | 'boolean' | 'string|null' | 'number|null' | 'object|null';
 // Record<keyof FaceRow, …> buộc bảng đủ khoá: thêm trường vào FaceRow mà quên ở đây là lỗi tsc.
 // `libraryState` là trường TUỲ CHỌN (Library, chờ 02): có thì phải là 'in' | 'copying' | 'none'.
-const ROW_SCHEMA: Record<Exclude<keyof FaceRow, 'libraryState' | 'scripts'>, Kind> = {
+const ROW_SCHEMA: Record<Exclude<keyof FaceRow, 'libraryState' | 'scripts' | 'likely'>, Kind> = {
   faceId: 'number', hashHex: 'string', faceIndex: 'number', family: 'string',
   subfamily: 'string|null', fullName: 'string|null',
   weightClass: 'number|null', widthClass: 'number|null',
@@ -86,10 +90,11 @@ export function parseFaceRow(x: unknown, path = ''): FaceRow {
   }
   if ('libraryState' in o && o.libraryState !== 'in' && o.libraryState !== 'copying' && o.libraryState !== 'none') throw new ContractError(`${path}libraryState: expected in|copying|none`);
   for (const k of Object.keys(o)) {
-    if (!(k in ROW_SCHEMA) && k !== 'libraryState' && k !== 'scripts' && k !== 'similarity') throw new ContractError(`${path}unexpected key ${k}`);
+    if (!(k in ROW_SCHEMA) && k !== 'libraryState' && k !== 'scripts' && k !== 'likely' && k !== 'similarity') throw new ContractError(`${path}unexpected key ${k}`);
   }
   if ('similarity' in o && typeof o.similarity !== 'number') throw new ContractError(`${path}similarity: expected number`); // similar_faces: điểm 0–1, api/tauri.ts đọc lại từ bản thô
   if ('scripts' in o && !(Array.isArray(o.scripts) && o.scripts.every(s => typeof s === 'string'))) throw new ContractError(`${path}scripts: expected string[]`);
+  if ('likely' in o && typeof o.likely !== 'string') throw new ContractError(`${path}likely: expected string`);
   return o as FaceRow;
 }
 

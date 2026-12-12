@@ -7,15 +7,16 @@ import './familyCard.css';
 /** Số chip tag hiện thẳng ở chân thẻ; phần còn lại nằm sau "+n". */
 export const FAMILY_TAGS_SHOWN = 2;
 
-export type CardTag = { label: string; hot: boolean; isClass?: boolean };
+export type CardTag = { label: string; hot: boolean; isClass?: boolean; /** Lớp "có lẽ" (máy đoán ≥ 0.80): chip kèm "?" xám, tooltip "Có lẽ là …", không phần trăm. */ likely?: boolean };
 
 /** Ưu tiên: tag đang lọc → tag của người dùng → class (hoặc danh mục nguồn khi chưa đo). */
-export function cardTags(card: Pick<FamilyCardDto, 'tagIds' | 'class' | 'category'>, tagNames: ReadonlyMap<number, string>, filtered: ReadonlySet<number>): CardTag[] {
+export function cardTags(card: Pick<FamilyCardDto, 'tagIds' | 'class' | 'category'> & { likely?: string | null }, tagNames: ReadonlyMap<number, string>, filtered: ReadonlySet<number>): CardTag[] {
   const mine = card.tagIds.filter(id => tagNames.has(id)).sort((a, b) => Number(filtered.has(b)) - Number(filtered.has(a)));
   const out: CardTag[] = mine.map(id => ({ label: tagNames.get(id)!, hot: filtered.has(id) }));
   const cls = card.class ?? card.category;
   // Class không chắc thì không dựng chip (chip không nói được gì, và "Uncertain" không phải thuật ngữ chữ).
   if (cls && cls !== 'uncertain' && cls !== 'unclassified') out.push({ label: cls.charAt(0).toUpperCase() + cls.slice(1), hot: false, isClass: true });
+  else if (cls === 'uncertain' && card.likely) out.push({ label: card.likely.charAt(0).toUpperCase() + card.likely.slice(1), hot: false, isClass: true, likely: true });
   return out;
 }
 
@@ -82,13 +83,13 @@ export function CardTagChips({ tags = NO_TAGS }: { tags?: readonly CardTag[] }):
   }, [open]);
   useEffect(() => { if (!tags.length) setOpen(false); }, [tags.length]);
   if (!tags.length) return null;
-  const fit = chipsThatFit(tags.map(x => x.label), room);
+  const fit = chipsThatFit(tags.map(x => (x.likely ? `${x.label} ?` : x.label)), room);
   const shown = tags.slice(0, fit);
   const rest = shown.length ? tags.length - shown.length : 0; // không còn chỗ cho chip nào thì ẩn cả "+n"
   const chip = (x: CardTag, focusable = false) => {
-    const el = <span key={x.label} className="fa-fam-tag" data-hot={x.hot || undefined} data-testid="card-tag" tabIndex={focusable || x.isClass ? 0 : undefined}>{x.label}</span>;
+    const el = <span key={x.label} className="fa-fam-tag" data-hot={x.hot || undefined} data-likely={x.likely || undefined} data-testid="card-tag" tabIndex={focusable || x.isClass ? 0 : undefined}>{x.label}{x.likely && <i className="fa-fam-q" aria-hidden="true"> ?</i>}</span>;
     return x.isClass
-      ? <Tooltip key={x.label} label={t('fam.class.tip', { name: x.label })}>{el}</Tooltip>
+      ? <Tooltip key={x.label} label={x.likely ? t('class.likely', { label: x.label }) : t('fam.class.tip', { name: x.label })}>{el}</Tooltip>
       : <Tooltip key={x.label} label={x.label} onlyIfTruncated>{el}</Tooltip>;
   };
   return (

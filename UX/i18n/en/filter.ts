@@ -7,6 +7,8 @@ export const EN_FILTER: Record<keyof typeof FILTER_I18N, string> = {
   'filter.tag': 'Tag: {name}',
   'filter.hybrid': 'Include hybrid fonts',
   'filter.confident': 'Confident labels only',
+  'filter.certain': 'Certain only',
+  'filter.certain.tip': 'Leaves out fonts that are only "probably Serif/Script" when filtering by class: only fonts whose class Font Atlas is sure of.',
   'filter.hybrid.need': 'Choose a class first.',
   'filter.confident.tip': 'Hides fonts whose label Font Atlas isn’t sure of (confidence below 88%, or Uncertain). Labels you set yourself always count as confident.',
   'fgroup.license': 'License',

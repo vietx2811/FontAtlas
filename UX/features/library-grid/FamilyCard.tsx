@@ -13,7 +13,7 @@ import './libraryGrid.css';
 import './familyCard.css';
 import { CardTagChips, cardTags, FAMILY_TAGS_SHOWN, licenseLabel, type CardTag } from './cardParts';
 import { GreyMissing } from './missingGlyphs';
-import { ScriptNote } from './ScriptNote';
+import { ScriptNote, SomeStylesNote } from './ScriptNote';
 import { sampleSetOf } from '../../i18n/sampleSets';
 import { LangMissingNote, viBadgeFromMissing } from './LangBadge';
 
@@ -152,6 +152,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           <span className="fa-fam-notes">
             {fields.includes('langMissing') && card.viMissing !== null && (lang ?? 'vie') === 'vie' && <LangMissingNote badge={viBadgeFromMissing(card.viMissing)} />}
             {!error && <ScriptNote text={sample ?? ''} family={font?.family} weight={font?.weight ?? 400} italic={font?.italic} />}
+            {!error && <SomeStylesNote text={sample ?? ''} scripts={card.scripts} scriptsSome={card.scriptsSome} />}
             {mark}
             {mark === undefined && source !== 'library' && <Tooltip label={t(source === 'google' ? 'fam.src.google' : 'fam.src.adobe')}><span className="fa-fmt" data-testid="family-source">{source === 'google' ? 'G' : 'Ad'}</span></Tooltip>}
           </span>

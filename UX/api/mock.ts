@@ -99,6 +99,8 @@ export function createMockApi(o: MockOptions = {}): Api {
   const classOver = new Map<string, { class: string; subclass: string | null }>();
   const effClass = (r: FaceRow) => classOver.get(keyOf(r)) ?? mockAutoClass(r.family);
   // Class phụ chỉ có ở nhãn tự động (ghi đè của người dùng không có class phụ), như backend.
+  // "Có lẽ": mock đoán Script cho class uncertain (như getClassification); ghi đè của người dùng thì không có.
+  const likelyOf = (r: FaceRow): string | null => (classOver.has(keyOf(r)) || mockAutoClass(r.family).class !== 'uncertain' ? null : 'script');
   const secClass = (r: FaceRow) => (classOver.has(keyOf(r)) ? null : mockSecondary(r.family));
   // Ghi đè của người dùng = tin cậy tuyệt đối; còn lại dùng độ tin cậy tự động. Mock không có class phụ nên `includeSecondary` không đổi kết quả.
   const mockConfidence = (r: FaceRow) => (classOver.has(keyOf(r)) ? 1 : mockAutoClass(r.family).class === 'uncertain' ? 0 : mockAutoClass(r.family).confidence);
@@ -235,7 +237,7 @@ export function createMockApi(o: MockOptions = {}): Api {
         (!q.favoritesOnly || r.isFavorite) &&
         (!q.license?.length || q.license.includes(r.licenseClass)) &&
         (q.variable == null || r.isVariable === q.variable) && (q.italic == null || r.isItalic === q.italic) &&
-        (!q.classes?.length || q.classes.includes(effClass(r).class) || (!!q.includeSecondary && q.classes.includes(secClass(r)?.class ?? '')))
+        (!q.classes?.length || q.classes.includes(effClass(r).class) || (!q.certainOnly && likelyOf(r) !== null && q.classes.includes(likelyOf(r)!)) || (!!q.includeSecondary && q.classes.includes(secClass(r)?.class ?? '')))
         && (!q.subclasses?.length || q.subclasses.includes(effClass(r).subclass ?? '') || (!!q.includeSecondary && q.subclasses.includes(secClass(r)?.subclass ?? ''))) &&
         (!(q.confidentOnly || q.minConfidence != null) || mockConfidence(r) >= Math.max(q.confidentOnly ? 0.88 : 0, q.minConfidence ?? 0)) &&
         (q.includeMissing || !r.missing) &&
@@ -529,7 +531,7 @@ export function createMockApi(o: MockOptions = {}): Api {
       const { items } = await this.queryFaces({ ...q, classes: [], subclasses: [], offset: 0, limit: 1000 });
       const by = new Map<string, Map<string, number>>();
       // includeSecondary: face còn được đếm thêm ở class phụ của nó, nên tổng facet có thể lớn hơn số face duy nhất.
-      const slots = (r: FaceRow) => [effClass(r), ...(q.includeSecondary && secClass(r) ? [secClass(r)!] : [])];
+      const slots = (r: FaceRow) => [effClass(r), ...(q.includeSecondary && secClass(r) ? [secClass(r)!] : []), ...(!q.certainOnly && likelyOf(r) ? [{ class: likelyOf(r)!, subclass: null }] : [])];
       for (const r of items) for (const c of slots(r)) { const m = by.get(c.class) ?? new Map(); if (c.subclass) m.set(c.subclass, (m.get(c.subclass) ?? 0) + 1); by.set(c.class, m); }
       const count = (cls: string) => items.filter(r => slots(r).some(c => c.class === cls)).length;
       return [...by].map(([cls, subs]) => ({ class: cls, count: count(cls), subclasses: [...subs].map(([subclass, n]) => ({ subclass, count: n })) }));

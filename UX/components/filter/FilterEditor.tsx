@@ -30,7 +30,7 @@ import { useFilterBar } from '../../store/filterBar';
 function patch(next: Partial<LibraryFilters>): void {
   const merged = { ...useUiStore.getState().filters, ...next } as Record<string, unknown>;
   // "Gồm cả font lai" chỉ có nghĩa khi có class/subclass được chọn: bỏ chọn hết thì cờ cũng đi.
-  if (!(merged.classes as unknown[] | undefined)?.length && !(merged.subclasses as unknown[] | undefined)?.length) delete merged.includeSecondary;
+  if (!(merged.classes as unknown[] | undefined)?.length && !(merged.subclasses as unknown[] | undefined)?.length) { delete merged.includeSecondary; delete merged.certainOnly; }
   // "Font Variable cũng khớp" chỉ có nghĩa khi có khoảng weight/width; không còn khoảng thì cờ cũng đi (không chip nào hiện để gỡ).
   if (!merged.weightClass && !merged.widthClass) delete merged.varAxisMatch;
   if (((merged.otFeatures as unknown[] | undefined)?.length ?? 0) < 2) delete merged.otMode;
@@ -182,6 +182,7 @@ function ClassEditor({ api }: { api: Api }): React.JSX.Element {
         <TermTip term="hybrid"><label data-disabled={!hasClassSel || undefined}><input type="checkbox" data-testid="adv-hybrid" aria-disabled={!hasClassSel} aria-describedby={hasClassSel ? undefined : 'adv-hybrid-need'} checked={hasClassSel && filters.includeSecondary === true}
           onChange={e => { if (hasClassSel) patch({ includeSecondary: e.target.checked ? true : undefined }); }} />{t('filter.hybrid')}</label></TermTip>
         {!hasClassSel && <small id="adv-hybrid-need" className="fa-class-need" data-testid="adv-hybrid-need">{t('filter.hybrid.need')}</small>}
+        <Tooltip label={t('filter.certain.tip')}><label data-disabled={!hasClassSel || undefined}><input type="checkbox" data-testid="adv-certain" aria-disabled={!hasClassSel} checked={hasClassSel && filters.certainOnly === true} onChange={e => { if (hasClassSel) patch({ certainOnly: e.target.checked ? true : undefined }); }} />{t('filter.certain')}</label></Tooltip>
         <Tooltip label={t('filter.confident.tip')}><label><input type="checkbox" data-testid="adv-confident" checked={filters.confidentOnly === true} onChange={e => patch({ confidentOnly: e.target.checked ? true : undefined })} />{t('filter.confident')}</label></Tooltip>
       </div>
     </div>

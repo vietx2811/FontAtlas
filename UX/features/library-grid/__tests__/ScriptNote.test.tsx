@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_SETS } from '../../../i18n/sampleSets';
-import { ScriptNote } from '../ScriptNote';
+import { ScriptNote, SomeStylesNote } from '../ScriptNote';
 
 // Font "Cover" chỉ có a-z; mọi ký tự khác rơi về dự phòng.
 function stubCanvas(): void {
@@ -44,5 +44,18 @@ describe('ScriptNote', () => {
       <ScriptNote text={ru.line} family={null} />
     </>);
     expect(screen.queryByTestId('sample-missing-note')).toBeNull();
+  });
+});
+
+describe('SomeStylesNote (thẻ họ)', () => {
+  it('chữ mẫu Cyrillic: chỉ một số kiểu có → "!" xám; mọi kiểu có hoặc không kiểu nào có hoặc chưa đo → không báo', () => {
+    const { rerender } = render(<SomeStylesNote text={ru.line} scripts={['Latn']} scriptsSome={['Cyrl']} />);
+    expect(screen.getByTestId('sample-some-note').textContent).toBe('!');
+    rerender(<SomeStylesNote text={ru.line} scripts={['Latn', 'Cyrl']} scriptsSome={['Cyrl']} />);
+    expect(screen.queryByTestId('sample-some-note')).toBeNull();
+    rerender(<SomeStylesNote text={ru.line} scripts={['Latn']} scriptsSome={[]} />);
+    expect(screen.queryByTestId('sample-some-note')).toBeNull();
+    rerender(<SomeStylesNote text={ru.line} />);
+    expect(screen.queryByTestId('sample-some-note')).toBeNull();
   });
 });

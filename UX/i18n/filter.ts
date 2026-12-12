@@ -1,6 +1,6 @@
 /** Chuỗi cho bộ lọc nâng cao (2a). Tên nhóm là từ thường dùng; thuật ngữ font giữ tiếng Anh. */
 export const FILTER_I18N = {
- 'fgroup.tags': 'Thẻ', 'filter.tag': 'Thẻ: {name}', 'filter.hybrid': 'Gồm cả font lai', 'filter.confident': 'Chỉ nhãn chắc chắn', 'filter.hybrid.need': 'Chọn một class trước.', 'filter.confident.tip': 'Bỏ các font Font Atlas chưa chắc nhãn (độ tin cậy dưới 88%, hoặc Uncertain). Nhãn bạn tự sửa luôn được tính là chắc.', 'fgroup.license': 'Giấy phép',
+ 'fgroup.tags': 'Thẻ', 'filter.tag': 'Thẻ: {name}', 'filter.hybrid': 'Gồm cả font lai', 'filter.confident': 'Chỉ nhãn chắc chắn', 'filter.certain': 'Chỉ chắc chắn', 'filter.certain.tip': 'Không tính các font "có lẽ là Serif/Script" vào bộ lọc class: chỉ font Font Atlas đã chắc class.', 'filter.hybrid.need': 'Chọn một class trước.', 'filter.confident.tip': 'Bỏ các font Font Atlas chưa chắc nhãn (độ tin cậy dưới 88%, hoặc Uncertain). Nhãn bạn tự sửa luôn được tính là chắc.', 'fgroup.license': 'Giấy phép',
  'fgroup.clearAll': 'Xoá tất cả',
   'fhist.undo': 'Hoàn tác', 'fhist.toast': 'Đã bỏ bộ lọc “{label}”', 'fhist.toastAll': 'Đã xoá tất cả bộ lọc',
 } as const;

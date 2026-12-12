@@ -96,3 +96,4 @@
 /* Ở view "Giống với …": nút "So sánh với gốc" nằm cạnh ngôi sao ở góc dưới phải thẻ. */
 .fa-fam .fa-cmpsrc { right: 32px; color: var(--accent-ink); }
 .fa-fam:hover .fa-cmpsrc, .fa-fam:focus-within .fa-cmpsrc { opacity: 1; }
+.fa-fam-q { font-style: normal; color: var(--faint); }

@@ -229,15 +229,21 @@ describe('filter editors', () => {
     expect(filters().includeSecondary).toBeUndefined();
     fireEvent.click(screen.getByTestId('adv-confident'));
     expect(filters().confidentOnly).toBe(true);
+    fireEvent.click(screen.getByTestId('adv-certain')); // chưa chọn class: công tắc không có tác dụng
+    expect(filters().certainOnly).toBeUndefined();
     set({ classes: ['display'], confidentOnly: true }); await settle();
     fireEvent.click(screen.getByTestId('adv-hybrid')); await settle();
     expect(filters().includeSecondary).toBe(true);
     const q = spy.mock.calls.at(-1)![0] as Record<string, unknown>;
     expect(q).toMatchObject({ includeSecondary: true, confidentOnly: true });
+    fireEvent.click(screen.getByTestId('adv-certain')); await settle();
+    expect(filters().certainOnly).toBe(true);
+    expect((spy.mock.calls.at(-1)![0] as Record<string, unknown>).certainOnly).toBe(true); // gửi xuống backend
     expect(q.classes).toBeUndefined();
-    expect(filterChips(filters(), [], 'all')).toHaveLength(3);
+    expect(filterChips(filters(), [], 'all')).toHaveLength(4); // display + hybrid + certain + confident
     fireEvent.click(screen.getByRole('checkbox', { name: /^Display/ }));
     expect(filters().includeSecondary).toBeUndefined();
+    expect(filters().certainOnly).toBeUndefined(); // bỏ hết class thì cờ certainOnly cũng đi
     expect(filters().confidentOnly).toBe(true);
   });
 });

@@ -93,6 +93,7 @@ export const EN_FACES: Record<keyof typeof FACES_I18N, string> = {
   'sample.set.zh': 'Chinese (Simplified)',
   'sample.set.ko': 'Korean',
   'card.sampleMissing': 'This font lacks characters for the {lang} sample',
+  'card.sampleSome': 'Only some styles of this family have the {lang} sample',
   'sample.size': 'Sample size · {size}px',
   'sample.sizeLabel': 'Sample size',
   'main.sourceN': 'Source {id}',

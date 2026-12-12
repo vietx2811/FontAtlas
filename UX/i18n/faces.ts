@@ -92,6 +92,7 @@ export const FACES_I18N = {
   'sample.set.zh': 'Trung (giản thể)',
   'sample.set.ko': 'Hàn',
   'card.sampleMissing': 'Font này thiếu ký tự của chữ mẫu {lang}',
+  'card.sampleSome': 'Chỉ một số kiểu của họ này có chữ mẫu {lang}',
   'sample.size': 'Cỡ chữ mẫu · {size}px',
   'sample.sizeLabel': 'Cỡ chữ mẫu',
   'main.sourceN': 'Nguồn {id}',
