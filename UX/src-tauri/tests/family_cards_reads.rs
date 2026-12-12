@@ -32,8 +32,8 @@ fn watch(conn: &rusqlite::Connection, reads: &Reads) {
 }
 
 /// Đọc khi dựng thẻ nhưng KHÔNG đổi nội dung thẻ: thêm vào đây phải giải thích vì sao.
-/// `face_langs`/`face_lang_state`: `query_faces` đọc để gắn huy hiệu ngôn ngữ cho hàng face; thẻ họ không dùng
-/// `lang_badge` (thẻ lấy tiếng Việt từ `faces.vi_*`). Nếu thẻ bắt đầu hiện huy hiệu đó thì chuyển sang LIBRARY_READS.
+/// `face_langs`, `face_lang_state`: chỉ để gắn `scripts`; việc nền ghi liên tục nên KHÔNG băm theo từng lần ghi: dấu đệm dùng
+/// `LangSupervisor::cards_epoch` (thưa, tăng khi hết lượt hoặc mỗi 1000 face). Test `family_card_scripts` kiểm thẻ vẫn thấy `scripts`.
 const NOT_IN_CARDS: &[&str] = &["face_langs", "face_lang_state"];
 
 #[test]

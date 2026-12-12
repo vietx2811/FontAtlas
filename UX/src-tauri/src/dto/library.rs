@@ -303,6 +303,11 @@ pub struct FaceRowDto {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub similarity: Option<f32>,
+    /// "Có lẽ là": lớp (serif | script) máy đoán khi phân loại hiệu lực là uncertain mà độ chắc ≥ 0.80 (Sans chưa bật). Lưới hiện "Serif ?".
+    /// Không bao giờ có khi người dùng đã ghi đè phân loại.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub likely: Option<String>,
     /// Chữ viết (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà font phủ đủ để vẽ chữ mẫu:
     /// chữ cái cần `full` theo Hyperglot, CJK cần `near` (≥90%). Thiếu trường = chưa tính độ phủ ngôn ngữ (đừng báo thiếu).
     #[ts(optional)]
@@ -341,6 +346,7 @@ impl From<FaceRow> for FaceRowDto {
             lang_badge,
             library_state: None,
             similarity: None,
+            likely: None,
             scripts: r.scripts,
         }
     }
@@ -482,6 +488,9 @@ pub struct FaceQueryDto {
     /// `true`: chỉ giữ face có nhãn phân loại tự tin: độ tin cậy ≥ `CONF_MIN` (0.88). Face đã bị người dùng ghi đè
     /// luôn tính là tự tin; face `uncertain` (dưới ngưỡng) bị loại. Áp dụng cả khi `classes` rỗng.
     pub confident_only: bool,
+    /// `false` (mặc định): `classes` khớp class chính HOẶC "có lẽ là" (`FaceRowDto.likely`, chỉ Serif/Script khi class chính là uncertain);
+    /// bộ đếm facet lớp theo cùng quy tắc (face "có lẽ Serif" được đếm vào Serif và vẫn vào Uncertain). `true`: chỉ class chính.
+    pub certain_only: bool,
     /// Ngưỡng độ tin cậy tuỳ ý 0–1 (nâng ngưỡng của `confidentOnly`, không hạ thấp). `null` = không đặt thêm.
     pub min_confidence: Option<f32>,
     /// Lọc theo tag hình thái (OR): stencil | inline_outline | rounded | fat_face | pixel | decorative | reverse_contrast | high_contrast | monoline.

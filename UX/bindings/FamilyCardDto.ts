@@ -55,4 +55,18 @@ localCopy: boolean,
 /**
  * Ngày thêm vào danh mục/Library (ISO `YYYY-MM-DD`), để sắp xếp "mới nhất".
  */
-dateAdded: string | null, };
+dateAdded: string | null, 
+/**
+ * Script (ISO 15924: Latn, Cyrl, Grek, Arab, Hebr, Deva, Thai, Jpan, Hans, Hang) mà MỌI style đã đo của họ phủ đủ
+ * (giao các `FaceRowDto.scripts`). Face chưa tính độ phủ thì bỏ qua; không face nào có dữ liệu (hoặc họ chưa tải) → thiếu field.
+ */
+scripts?: Array<string>, 
+/**
+ * Script chỉ MỘT SỐ style phủ (hợp trừ giao) — tooltip ghi "một số kiểu có". Thiếu khi mọi style như nhau.
+ */
+scriptsSome?: Array<string>, 
+/**
+ * "Có lẽ là": chỉ khi `class` = "uncertain": lớp (serif | script) mà đa số face đã đo của họ được đoán là "có lẽ"
+ * (`FaceRowDto.likely`). Lưới hiện "Serif ?" kèm tooltip, không ghi phần trăm. Họ chưa đo/đã chắc → thiếu field.
+ */
+likely?: string, };

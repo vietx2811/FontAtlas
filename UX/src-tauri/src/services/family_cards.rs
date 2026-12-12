@@ -196,6 +196,39 @@ fn tags_all_faces(m: &Marks, keys: &[FaceKey]) -> Vec<i64> {
 }
 
 /// Dựng toàn bộ thẻ (Library + danh mục Google). Chưa có bộ nhớ đệm: đo ở `family_cards_bench`.
+/// Giao (mọi style đã đo phủ) và phần hợp-trừ-giao (chỉ một số style phủ) của `scripts` các face trong họ.
+/// Face `None` (chưa tính độ phủ) bị bỏ qua; không face nào có dữ liệu → `(None, None)`. Thứ tự giữ theo face đầu, rồi theo thứ tự gặp.
+pub(crate) fn family_scripts<'a>(faces: impl Iterator<Item = Option<&'a Vec<String>>>) -> (Option<Vec<String>>, Option<Vec<String>>) {
+    let mut inter: Option<Vec<String>> = None;
+    let mut union: Vec<String> = Vec::new();
+    for s in faces.flatten() {
+        for x in s {
+            if !union.contains(x) {
+                union.push(x.clone());
+            }
+        }
+        match inter.as_mut() {
+            None => inter = Some(s.clone()),
+            Some(i) => i.retain(|x| s.contains(x)),
+        }
+    }
+    let Some(inter) = inter else { return (None, None) };
+    let some: Vec<String> = union.into_iter().filter(|x| !inter.contains(x)).collect();
+    (Some(inter), (!some.is_empty()).then_some(some))
+}
+
+/// "Có lẽ là" của họ: khi class hiệu lực của họ là uncertain, lớp `likely` phổ biến nhất giữa các face (hoà → tên nhỏ hơn).
+fn likely_of(class: Option<&str>, rs: &[&FaceRowDto]) -> Option<String> {
+    if class != Some("uncertain") {
+        return None;
+    }
+    let mut counts: HashMap<&str, u32> = HashMap::new();
+    for l in rs.iter().filter_map(|r| r.likely.as_deref()) {
+        *counts.entry(l).or_default() += 1;
+    }
+    counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0))).map(|(c, _)| c.to_string())
+}
+
 fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
     let rows = all_rows(state)?;
     let eff = library::effective_classes(state).ok();
@@ -300,6 +333,8 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             })
             .collect();
         let any_active = rs.iter().any(|r| is_active(r));
+        let (scripts, scripts_some) = family_scripts(rs.iter().map(|r| r.scripts.as_ref()));
+        let likely = likely_of(class.as_deref(), &rs);
         faces_of_card.insert(format!("library:{}", norm(&family)), uniq_faces(&rs));
         let style_list: Vec<(Option<u16>, bool)> = rs.iter().map(|r| (r.weight_class, r.is_italic)).collect();
         out.push(FamilyCardDto {
@@ -324,6 +359,9 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             update_available: false,
             local_copy: false,
             date_added: None,
+            scripts,
+            scripts_some,
+            likely,
         });
         if let Some(card) = out.last() {
             facts_of_card.insert(card_id(&card.key), CardFacts::of(style_list.into_iter(), card, Vec::new()));
@@ -386,10 +424,12 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             let preview_style = styles_all.iter().position(|s| !s.italic && s.weight == Some(400)).or(if styles_all.is_empty() { None } else { Some(0) }).map(|i| i as u32);
             // đã tải: yêu thích theo face (dấu theo họ đã được chuyển xuống face khi tải); chưa tải: dấu theo họ
             let is_fav = if downloaded { rs.iter().any(|r| r.is_favorite) } else { mk.google_fav.contains(&fk) };
+            let (scripts, scripts_some) = if downloaded { family_scripts(rs.iter().map(|r| r.scripts.as_ref())) } else { (None, None) };
             faces_of_card.insert(format!("google:{fk}"), uniq_faces(&rs));
             let mut tag_ids = if downloaded { tags_all_faces(&mk, &keys) } else { mk.fam_tags.get(&("google", fk.clone())).cloned().unwrap_or_default() };
             tag_ids.sort_unstable();
             tag_ids.dedup();
+            let card_likely = if downloaded { likely_of(measured_class.as_deref(), &rs) } else { None };
             out.push(FamilyCardDto {
                 key: FamilyKeyDto { source: FamilySourceDto::Google, family: fam.family.clone() },
                 family: fam.family.clone(),
@@ -412,6 +452,9 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                 update_available: installed.is_some_and(|(_, p)| gf::outdated(fam, p)),
                 local_copy: !fam.styles.is_empty() && fam.styles.iter().all(|st| local_ps.contains(&st.post_script_name.to_lowercase())),
                 date_added: fam.date_added.clone(),
+                scripts,
+                scripts_some,
+                likely: card_likely,
             });
             if let Some(card) = out.last() {
                 let formats = fam.files.iter().filter_map(|f| f.path.rsplit_once('.')).map(|(_, x)| x.to_ascii_lowercase()).collect();
@@ -468,6 +511,9 @@ struct Stamp {
     /// việc nền và giao diện ghi hai file này liên tục vào những chỗ thẻ không đọc.
     db: (u64, u64),
     gen_: u64,
+    /// Thẻ họ mang `scripts` (độ phủ script, bảng việc nền `face_lang_state`/`face_langs` KHÔNG vào `LIBRARY_READS` vì ghi liên tục):
+    /// dùng bộ đếm THÔ `LangSupervisor::cards_epoch` (hết lượt tính bù, hoặc mỗi 1000 face), không phải mỗi lần ghi một face.
+    langs: u64,
     /// Danh mục Google và chỉ mục phân loại nằm trong bộ nhớ: so theo con trỏ (`Weak` giữ địa chỉ không bị dùng lại).
     catalog: Option<std::sync::Weak<fontatlas_gfonts::index::Index>>,
     bundle: Option<std::sync::Weak<crate::index_bundle::IndexBundle>>,
@@ -484,7 +530,7 @@ impl PartialEq for Stamp {
                 _ => false,
             }
         }
-        self.dir == o.dir && self.db == o.db && self.gen_ == o.gen_ && same(&self.catalog, &o.catalog) && same(&self.bundle, &o.bundle) && self.installed == o.installed
+        self.dir == o.dir && self.db == o.db && self.gen_ == o.gen_ && self.langs == o.langs && same(&self.catalog, &o.catalog) && same(&self.bundle, &o.bundle) && self.installed == o.installed
     }
 }
 
@@ -597,6 +643,7 @@ fn stamp(state: &AppState) -> Option<Stamp> {
         dir,
         db,
         gen_: GEN.load(std::sync::atomic::Ordering::SeqCst),
+        langs: state.langs.cards_epoch(),
         catalog: catalog.as_ref().map(Arc::downgrade),
         bundle: crate::services::analysis::bundle(state).ok().as_ref().map(Arc::downgrade),
         installed: (managed, modified),
@@ -937,12 +984,14 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
         }
         .to_string()]
     };
+    // "có lẽ là" được đếm vào lớp đó (cùng quy tắc bộ lọc `classes`); `certainOnly` tắt
+    let certain_only = q.measured.as_ref().is_some_and(|m| m.certain_only);
     let unmeasured = sel(Skip::Class).filter(|c| c.class.is_none()).count() as u32;
     let facets = vec![
         FacetDto { id: "source".into(), needs_measure: false, values: count_by(sel(Skip::Source), src), unmeasured: 0 },
         FacetDto { id: "availability".into(), needs_measure: false, values: count_by(sel(Skip::Availability), avail), unmeasured: 0 },
         FacetDto { id: "category".into(), needs_measure: false, values: count_by(sel(Skip::Category), |c| c.category.clone().into_iter().collect()), unmeasured: 0 },
-        FacetDto { id: "class".into(), needs_measure: true, values: count_by(sel(Skip::Class), |c| c.class.clone().into_iter().collect()), unmeasured },
+        FacetDto { id: "class".into(), needs_measure: true, values: count_by(sel(Skip::Class), |c| c.class.iter().cloned().chain(c.likely.iter().cloned().filter(|_| !certain_only)).collect()), unmeasured },
         FacetDto { id: "license".into(), needs_measure: false, values: count_by(sel(Skip::License), |c| vec![c.license.clone()]), unmeasured: 0 },
         FacetDto { id: "subset".into(), needs_measure: false, values: count_by(sel(Skip::Subset), |c| c.subsets.clone()), unmeasured: 0 },
         FacetDto { id: "axis".into(), needs_measure: false, values: count_by(sel(Skip::Axis), |c| c.axes.iter().map(|a| a.tag.clone()).collect()), unmeasured: 0 },
@@ -1122,4 +1171,39 @@ pub fn preview_family_style(state: &AppState, key: &FamilyKeyDto, style_index: u
         weight: Some(st.weight as u16),
         italic: st.style == "italic",
     })
+}
+
+#[cfg(test)]
+mod scripts_tests {
+    use super::family_scripts;
+
+    fn v(x: &[&str]) -> Vec<String> {
+        x.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn intersection_is_what_every_style_covers_and_union_minus_it_is_some() {
+        let (a, b, c) = (v(&["Latn", "Cyrl", "Grek"]), v(&["Latn", "Cyrl"]), v(&["Latn", "Hebr"]));
+        let (i, some) = family_scripts([Some(&a), Some(&b), Some(&c)].into_iter());
+        assert_eq!(i, Some(v(&["Latn"])));
+        assert_eq!(some, Some(v(&["Cyrl", "Grek", "Hebr"])));
+    }
+
+    #[test]
+    fn identical_styles_have_no_some_and_unmeasured_faces_are_skipped() {
+        let a = v(&["Latn", "Cyrl"]);
+        let (i, some) = family_scripts([Some(&a), None, Some(&a)].into_iter());
+        assert_eq!(i, Some(a.clone()));
+        assert_eq!(some, None);
+        assert_eq!(family_scripts([None, None].into_iter()), (None, None));
+        assert_eq!(family_scripts(std::iter::empty()), (None, None));
+    }
+
+    #[test]
+    fn a_style_with_no_full_script_empties_the_intersection() {
+        let (a, b) = (v(&["Latn"]), v(&[]));
+        let (i, some) = family_scripts([Some(&a), Some(&b)].into_iter());
+        assert_eq!(i, Some(v(&[])));
+        assert_eq!(some, Some(v(&["Latn"])));
+    }
 }
