@@ -44,3 +44,6 @@ describe('góc thẻ ứng viên: tick / sao / "!" không đè tên và chữ m�
   });
   it('basis action buttons use the 13px control size', () => { expect(last('.fa-basis-acts button', 'font-size')).toBe('13px'); });
 });
+it('primary basis button is white on solid accent', () => {
+  expect(last('.fa-basis-acts button.fa-desk-place', 'color')).toBe('#fff'); expect(last('.fa-basis-acts button.fa-desk-place', 'background')).toBe('var(--accent)');
+});

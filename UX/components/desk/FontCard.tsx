@@ -22,10 +22,12 @@ const whyFull = (c: PickItem): string => {
 
 /** Số liệu phụ ở chân thẻ khi rê chuột: % giống (nếu có) · kiểu · định dạng. */
 const foot = (c: PickItem): string => {
+  // Tên dòng đầu đã có kiểu (vd "Source Code Pro Regular") thì phần phụ không nhắc lại.
+  const label = faceLabel(c.row); const sub = c.row.subfamily && !label.includes(c.row.subfamily) ? c.row.subfamily : null;
   const ext = c.row.path?.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase();
   const sim = typeof c.row.similarity === 'number' ? `${Math.round(c.row.similarity * 100)}%` : null;
   const fam = c.alts?.length ? t('pick.styles.n', { n: c.alts.length }) : null;
-  return [sim, c.row.subfamily, ext, fam].filter(Boolean).join(' · ');
+  return [sim, sub, ext, fam].filter(Boolean).join(' · ');
 };
 
 /** Thẻ font trong khay: bấm bất cứ đâu = đặt vào vai đang chọn, kéo = thả lên vai khác, ghim, tick để so sánh. */
