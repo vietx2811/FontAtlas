@@ -67,6 +67,10 @@ cp "$F/roboto.ttf" "$QA/C/roboto_copy.ttf" # cùng nội dung với A/roboto.ttf
 # Đổi tên (family/full/PostScript, hậu tố « FAQA») của MỌI bản sao fixture trừ G (font hệ thống), chỉ trong thư mục QA tạm: QA không phụ thuộc vào font
 # đã cài/đăng ký trên máy (RightFont, Adobe Fonts…), mà bản gốc trong repo không đổi. VF và static cùng họ vẫn cùng PostScript sau khi đổi.
 python3 "$HERE/patch_font_names.py" "$QA/A" "$QA/B" "$QA/C" "$QA/H" > "$QA/patched_names.tsv" || { echo "đổi tên font fixture thất bại"; exit 1; }
+# 0.9.3: cặp cùng tên khác định dạng (TTF + OTF) cho bước "trùng tên"; nguồn J chỉ được thêm ở bước đó (cuối lượt) nên không đổi số đếm các bước khác.
+mkdir -p "$QA/J"; cp "$QA/C/bebas_neue.ttf" "$QA/J/bebas_neue.otf" && printf '\0\0\0\0' >> "$QA/J/bebas_neue.otf" # đổi byte (chèn đệm cuối) để không bị gộp "cùng tệp" với bản .ttf; tên giữ nguyên
+# K: 8 bản sao đổi tên khác nhau (>= 30 face đã đo cùng 27 face sẵn) để Thấp/Vừa/Cao (p33/p67 của chính thư viện, ẩn khi N < 30) hiện ra; nguồn K chỉ được thêm ở bước Anatomy 0.9.3.
+mkdir -p "$QA/K"; _k=1; for _f in open_sans fira_sans_regular playfair_display libre_baskerville bebas_neue miltonian source_code_pro roboto; do cp "$F/$_f.ttf" "$QA/K/k$_k.ttf"; python3 "$HERE/patch_font_names.py" --suffix "FAQAK$_k" "$QA/K/k$_k.ttf" >> "$QA/patched_names.tsv" || exit 1; _k=$((_k+1)); done
 # I (chỉ trong bước card-layout, thêm rồi gỡ): một họ 3 kiểu để chụp được thẻ có 2 lớp xếp chồng mà không đổi số đếm của các bước khác.
 mkdir -p "$QA/I"
 for st in Regular Medium Bold; do cp "$F/fira_sans_regular.ttf" "$QA/I/stack_$st.ttf"; python3 "$HERE/patch_font_names.py" --suffix FAQAStack --style "$st" "$QA/I/stack_$st.ttf" >> "$QA/patched_names.tsv" || { echo "đổi tên font fixture thất bại"; exit 1; }; done
@@ -95,6 +99,7 @@ if [ "${QA_LANG:-vi}" = "en" ]; then
 fi
 # Lỗi cú pháp trong kịch bản làm QA "treo" 15 phút mà không ghi bước nào: kiểm trước khi mở app.
 if command -v node >/dev/null; then node --check "$QA/qa.js" || { echo "qa.js lỗi cú pháp"; exit 1; }; fi
+mkdir -p "$QA/zipout"
 FONTATLAS_DATA_DIR="$QA/data" FONTATLAS_QA_SCRIPT="$QA/qa.js" "$APP" > "$QA/app.log" 2>&1 &
 PID=$!
 # Cầu nối cho bước QA "AI bật/tắt font": client thử gửi lệnh tới mcp.sock của app QA (dữ liệu tạm), xem ai_watch.py. Dừng khi app thoát.

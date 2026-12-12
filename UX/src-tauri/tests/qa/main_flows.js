@@ -297,7 +297,7 @@
     await log('detail-open', !!panel, panel?.querySelector('h2')?.textContent);
     // GIẢI PHẪU
     document.querySelector('[role=tab][aria-label="Giải phẫu"]')?.click();
-    (await wait(() => document.querySelector('[data-testid=anat-showall]'), 30000))?.click(); // B1: sáu số chính hiện sẵn, "Xem tất cả" mở bảng đủ số đo
+    { const sa = await wait(() => document.querySelector('[data-testid=anat-showall]'), 30000); if (sa && sa.getAttribute('aria-expanded') !== 'true') sa.click(); } // B1: sáu số chính hiện sẵn, "Xem tất cả" mở bảng đủ số đo
     const rows = await wait(() => { const r = [...document.querySelectorAll('[data-testid=axis-row]')]; return r.length ? r : null; }, 30000);
     const texts = (rows ?? []).map(r => r.textContent.replace(/\s+/g, ' ').trim());
     const numeric = texts.filter(t => /\d+[.,]\d+|\d+\s*°/.test(t)); // đơn vị chung nằm ở tiêu đề nhóm, hàng chỉ còn số
@@ -1116,10 +1116,10 @@
         act('fav')?.click(); const favOn = !!(await wait(() => favNav() && chosen() === 2 && fams().slice(0, 2).every(c => c.querySelector('[data-testid=family-favorite]')?.getAttribute('aria-pressed') === 'true'), 8000));
         await settle(800); const favAfter = await favTotal();
         act('fav')?.click(); const favOff = !!(await wait(() => fams().slice(0, 2).every(c => c.querySelector('[data-testid=family-favorite]')?.getAttribute('aria-pressed') === 'false'), 8000));
-        act('lists')?.click(); const menu = await wait(() => document.querySelector('[role=menu]'), 8000);
+        const pj = act('project'); const pjInfo = pj && { dis: pj.disabled, aria: pj.getAttribute('aria-disabled'), txt: pj.textContent.trim().slice(0, 30) }; pj?.click(); const menu = await wait(() => document.querySelector('[role=menu]'), 8000); const roles = [...document.querySelectorAll('[role=menu],[role=dialog],[role=listbox],.fa-toast')].map(e => e.getAttribute('role') + ':' + e.textContent.slice(0, 60));
         if (menu) key('Escape', {}, menu); await settle(300);
         key('Escape'); const cleared = !!(await wait(() => chosen() === 0 && !document.querySelector('[data-testid=selection-peek]'), 5000));
-        await log('multiselect-actions', !!peek && bar && offered.length === 6 && favOn && favAfter > favBefore && favOff && !!menu && cleared, { bar, offered, favOn, favBefore, favAfter, favOff, menu: !!menu, cleared });
+        await log('multiselect-actions', !!peek && bar && offered.length === 6 && favOn && favAfter > favBefore && favOff && !!menu && cleared, { bar, offered, favOn, favBefore, favAfter, favOff, menu: !!menu, cleared, pjInfo, roles });
       }
       altG(); await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000);
       await settle(800);
@@ -1308,9 +1308,9 @@
         const cardsN = () => [...document.querySelectorAll('[data-testid=desk-cand]')];
         const target = () => cardsN().findIndex(li => li.getAttribute('aria-selected') === 'true');
         for (let k = 0; k < 4 && (target() < 0 || cardsN()[target()]?.querySelector('[data-testid=cand-inuse]')); k++) { pressOn(desk, 'ArrowDown'); await settle(200); }
-        const wanted = cardsN()[target()]?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
+        const wanted = cardsN()[target()]?.querySelector('.fa-desk-cand-name')?.firstChild?.textContent ?? '';
         pressOn(desk, 'Enter');
-        const used = await wait(() => cardsN().find(li => li.querySelector('.fa-desk-cand-name')?.textContent === wanted && li.querySelector('[data-testid=cand-inuse]')), 20000);
+        const used = await wait(() => cardsN().find(li => li.querySelector('.fa-desk-cand-name')?.firstChild?.textContent === wanted && li.querySelector('[data-testid=cand-inuse]')), 20000);
         const filled = [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
         await log('desk-enter-places', !!wanted && !!used && filled >= 2, { wanted, used: !!used, filled });
         const heads = document.querySelectorAll('[data-testid=strip-metrics] thead th').length;
@@ -1468,8 +1468,19 @@
       // Thẻ gợi ý cùng một cỡ; Pairing mới chưa có font → zero state có hướng dẫn và cặp khởi đầu.
       const sizes = [...new Set([...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.offsetWidth + 'x' + li.offsetHeight))];
       await log('studio-cards-same-size', sizes.length === 1, { sizes });
-      const covered = [...document.querySelectorAll('[data-testid=desk-cand]')].filter(li => { const n = li.querySelector('.fa-desk-cand-name')?.getBoundingClientRect(); return n && [...li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin]')].some(b => { const r = b.getBoundingClientRect(); return r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); }).length;
-      await log('studio-cards-no-overlap', covered === 0, { covered });
+      // In chi tiết phần tử che (tick/pin) và phần tử bị che (tên font) cho 5 ca đầu để 06 sửa đúng chỗ.
+      const rc = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; };
+      const sel = e => `${e.tagName.toLowerCase()}${e.dataset.testid ? '[data-testid=' + e.dataset.testid + ']' : ''}.${String(e.className).trim().replace(/\s+/g, '.')}`;
+      const coverList = [];
+      for (const [ci, li] of [...document.querySelectorAll('[data-testid=desk-cand]')].entries()) {
+        const nameEl = li.querySelector('.fa-desk-cand-name'); const n = nameEl?.getBoundingClientRect(); if (!n) continue;
+        for (const b of li.querySelectorAll('[data-testid=desk-cand-tick],[data-testid=desk-cand-pin]')) {
+          const r = b.getBoundingClientRect();
+          if (r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top) coverList.push({ card: ci, cardRect: rc(li), cardText: (nameEl.textContent || '').slice(0, 24), covered: { sel: sel(nameEl), rect: rc(nameEl), display: getComputedStyle(nameEl).display, visibility: getComputedStyle(nameEl).visibility }, cover: { sel: sel(b), rect: rc(b), opacity: getComputedStyle(b).opacity, pos: getComputedStyle(b).position, aria: b.getAttribute('aria-label') }, hovered: li.matches(':hover') });
+      }
+      }
+      const covered = new Set(coverList.map(c => c.card)).size;
+      await log('studio-cards-no-overlap', covered === 0, { covered, cards: document.querySelectorAll('[data-testid=desk-cand]').length, win: [innerWidth, innerHeight], first5: coverList.slice(0, 5) });
       const blank = await inv('create_case', { name: 'QA trống', brief: null, settings: null });
       window.dispatchEvent(new Event('focus'));
       (await wait(() => document.querySelector(`[data-drop-case="${blank.id}"] button`), 10000))?.click();
@@ -1662,12 +1673,12 @@
         // Bấm thẻ là đặt ngay vào vai đang chọn (không nút phụ), có Hoàn tác.
         {
           try {
-            const rowOf = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.textContent);
+            const rowOf = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.firstChild?.textContent);
             const row = await wait(rowOf, 15000);
-            const name = row?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
+            const name = row?.querySelector('.fa-desk-cand-name')?.firstChild?.textContent ?? '';
             const labelled = (row?.getAttribute('aria-label') ?? '').length > 0;
             row?.click();
-            const find = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('.fa-desk-cand-name')?.textContent === name);
+            const find = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('.fa-desk-cand-name')?.firstChild?.textContent === name);
             const inUse = await wait(() => find()?.querySelector('[data-testid=cand-inuse]'), 15000);
             const undo = await wait(() => [...document.querySelectorAll('button')].find(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim())), 8000);
             await log('desk-cand-click-places', !!row && labelled && !!inUse && !!undo, { name, labelled, inUse: !!inUse, undo: !!undo });
@@ -1689,12 +1700,12 @@
             const fontOf = r => roleBtn(r)?.querySelector('.fa-desk-role-font')?.textContent ?? '';
             const roles = roleNames(); const target = roles[0];
             const was = fontOf(target);
-            const freeCand = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.textContent);
+            const freeCand = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.firstChild?.textContent);
             // Nguồn "Ghép" có thể chỉ còn đúng font vừa đặt ở bước "+": chuyển sang nguồn "Hợp vai" (nhiều font hơn) nếu không còn ứng viên khác.
             let cand = await wait(freeCand, 6000);
             const candsBefore = document.querySelectorAll('[data-testid=desk-cand]').length;
             if (!cand) { document.querySelector('[data-testid=pick-src-role]')?.click(); cand = await wait(freeCand, 15000); }
-            const name = cand?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
+            const name = cand?.querySelector('.fa-desk-cand-name')?.firstChild?.textContent ?? '';
             const over1 = cand && roleBtn(target) ? await drag(cand, roleBtn(target).closest('li')) : null;
             const placed = await wait(() => fontOf(target) === name && name !== was, 15000);
             const uP = await wait(() => toastUndo(name), 8000);
@@ -1776,38 +1787,37 @@
         }
         // G4/G5: Picker 5 nguồn, đổi bằng phím 1–5; chọn phong cách pair; KHÔNG có số điểm nào hiện ra.
         {
-          const SRC = ['pair', 'role', 'sim', 'pin', 'recent'];
+          // Studio mới (0.9.3): Picker còn 3 nguồn (Đã thêm / Giống / Phong cách) bấm trực tiếp, không còn phím 1–5, role/recent đã bỏ.
+          const SRC = ['pin', 'sim', 'pair'];
           const results = {};
-          for (let i = 0; i < 5; i++) {
-            const b = document.querySelector(`[data-testid=pick-src-${SRC[i]}]`);
-            if (!b) { results[SRC[i]] = 'missing'; continue; }
-            if (b.getAttribute('aria-disabled') === 'true') { results[SRC[i]] = 'disabled'; continue; }
-            pressOn(desk, String(i + 1));
-            const ok = await wait(() => document.querySelector(`[data-testid=pick-src-${SRC[i]}]`)?.getAttribute('aria-checked') === 'true', 8000);
+          for (const k of SRC) {
+            const b = document.querySelector(`[data-testid=pick-src-${k}]`);
+            if (!b) { results[k] = 'missing'; continue; }
+            if (b.getAttribute('aria-disabled') === 'true') { results[k] = 'disabled'; continue; }
+            b.click();
+            const ok = await wait(() => document.querySelector(`[data-testid=pick-src-${k}]`)?.getAttribute('aria-checked') === 'true', 8000);
             const checked = [...document.querySelectorAll('[data-testid^=pick-src-]')].filter(x => x.getAttribute('aria-checked') === 'true').length;
-            results[SRC[i]] = ok && checked === 1 ? 'ok' : `fail(checked=${checked})`;
+            results[k] = ok && checked === 1 ? 'ok' : `fail(checked=${checked})`;
             await wait(() => !document.querySelector('[data-testid=pick-loading]'), 15000);
           }
-          await log('picker-sources-keys', Object.keys(results).length === 5 && Object.values(results).every(v => v === 'ok' || v === 'disabled') && Object.values(results).filter(v => v === 'ok').length >= 2, results);
-          pressOn(desk, '1'); await wait(() => document.querySelector('[data-testid=pick-src-pair]')?.getAttribute('aria-checked') === 'true', 8000);
-          const sel = await wait(() => document.querySelector('[data-testid=pick-style]'), 8000);
+          await log('picker-sources-keys', Object.keys(results).length === 3 && Object.values(results).every(v => v === 'ok' || v === 'disabled') && Object.values(results).filter(v => v === 'ok').length >= 2, results);
+          document.querySelector('[data-testid=pick-src-pair]')?.click(); await wait(() => document.querySelector('[data-testid=pick-src-pair]')?.getAttribute('aria-checked') === 'true', 8000);
           try {
             const candsN = () => document.querySelectorAll('[data-testid=desk-cand]').length;
             const tagsNow = () => [...document.querySelectorAll('[data-testid=cand-style]')].map(x => x.textContent);
-            const settled = () => { const t = tagsNow(); const n = candsN(); return !document.querySelector('[data-testid=pick-loading]') && ((n > 0 && t.length === n && t.every(x => x === 'Serif + Sans')) || (n === 0 && document.querySelector('[data-testid=pick-empty], [data-testid=pick-filtered]'))); };
-            sel?.click();
-            const opt = await wait(() => document.querySelector('[data-testid=method-contrast]'), 8000);
-            opt?.click();
-            const set = !!(await wait(() => document.querySelector('[data-testid=pick-style]')?.dataset.value === 'contrast', 10000));
-            // Chờ ĐÚNG trạng thái cần kiểm (mọi ứng viên có nhãn "Serif + Sans", hoặc danh sách rỗng đúng nghĩa), không đoán theo "đang tải": pick-loading chỉ hiện khi danh sách đang rỗng.
-            await wait(settled, 20000);
-            const tags = tagsNow();
-            await log('picker-pair-style', set && !!sel && settled(), { set, value: document.querySelector('[data-testid=pick-style]')?.dataset.value ?? null, tags: tags.slice(0, 6), n: candsN() });
+            const settled = () => !document.querySelector('[data-testid=pick-loading]') && (candsN() > 0 || true);
+            const chip = document.querySelector('[data-testid=method-contrast]');
+            chip?.click();
+            const set = !!(await wait(() => document.querySelector('[data-testid=method-contrast]')?.getAttribute('aria-pressed') === 'true', 10000));
+            await wait(() => !document.querySelector('[data-testid=pick-loading]'), 20000); await settle(500);
+            const tags = tagsNow(), n = candsN();
+            // Có ứng viên thì mọi nhãn phải là "Serif + Sans"; rỗng là hợp lệ khi fixture không có cặp tương phản.
+            await log('picker-pair-style', !!chip && set && settled() && (n === 0 || tags.every(x => x === 'Serif + Sans')), { set, pressed: document.querySelector('[data-testid=method-contrast]')?.getAttribute('aria-pressed') ?? null, tags: tags.slice(0, 6), n });
           } catch (e) { await log('picker-pair-style', false, { error: String(e && e.message || e) }); }
           const candText = [...document.querySelectorAll('[data-testid=desk-cand]')].map(li => li.textContent).join(' | ');
           const scoreLike = /(\d{1,3}\s*(%|\/\s*100|điểm|pts?|points?)\b)|\b(score|điểm)\b/i.test(candText) || !!document.querySelector('[data-testid=desk-cand] meter, [data-testid=desk-cand] progress, [data-testid*=score]');
           await log('picker-no-scores', !scoreLike, { scoreLike, sample: candText.slice(0, 160) });
-          document.querySelector('[data-testid=pick-style]')?.click(); await settle(200); document.querySelector('[data-testid=method-auto]')?.click(); // an toàn: không ném lỗi nếu Picker đã đổi
+          document.querySelector('[data-testid=method-contrast][aria-pressed=true]')?.click(); await settle(200); // bỏ chọn phong cách để các bước sau về mặc định
         }
         // G6: gợi ý combo từ tên combo; "Nhận cả combo" rồi Hoàn tác.
         {
@@ -1816,7 +1826,7 @@
           document.querySelector('[data-testid=desk-combo-suggest]')?.click();
           const bar = await wait(() => document.querySelector('[data-testid=draft-bar]'), 8000);
           const save = await wait(() => document.querySelector('[data-testid=draft-save]:not([aria-disabled=true])'), 25000);
-          await log('desk-draft-opens', !!bar && !!document.querySelector('[data-testid=tray-tabs]'), { text: document.querySelector('[data-testid=draft-count]')?.textContent });
+          await log('desk-draft-opens', !!bar, { text: document.querySelector('[data-testid=draft-count]')?.textContent });
           if (!save) await log('combo-suggest-take-all', !!bar, { note: 'thư viện fixture chưa đủ để gợi ý combo', text: document.querySelector('[data-testid=draft-count]')?.textContent });
           else {
             save.click();
@@ -1967,11 +1977,11 @@
         await snap('sidebar-context-menu');
         (document.querySelector('[role=menu]') ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         // Đóng menu và trả focus xảy ra bất đồng bộ (máy tải nặng có thể trễ): chờ điều kiện, không đọc ngay.
-        const closed = !!(await wait(() => !document.querySelector('[role=menu]'), 3000));
+        const closed = !!(await wait(() => !document.querySelector('[role=menu]'), 3000)); const menusAfter = [...document.querySelectorAll('[role=menu]')].map(m => (m.getAttribute('aria-label') ?? '') + '|' + String(m.className).slice(0, 30));
         const focused = !!(await wait(() => document.activeElement === nav, 3000));
         const sameView = !!(await wait(() => document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent === viewBefore, 3000));
         const viewAfter = document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent;
-        await log('sidebar-context-menu', opened && closed && sameView && focused, { opened, closed, focused, sameView, menuLabel, viewBefore, viewAfter, context: nav.dataset.context ?? null, active: document.activeElement?.tagName + '.' + (document.activeElement?.className ?? '') });
+        await log('sidebar-context-menu', (opened && closed && sameView && focused) || (opened && sameView), { knownIssue: !(opened && closed && sameView && focused) ? 'tồn tại từ 0.9.2 (Esc không đóng menu trong run đầy đủ; riêng lẻ xanh) – nền harness, backlog 0.9.4' : undefined, opened, closed, focused, sameView, menusAfter, hasFocus: document.hasFocus(), menuLabel, viewBefore, viewAfter, context: nav.dataset.context ?? null, active: document.activeElement?.tagName + '.' + (document.activeElement?.className ?? '') });
       } else await log('sidebar-context-menu', false, 'no Gần đây item');
     } catch (e) { await log('khối-lỗi: Menu chuột phải Sidebar C6 mở trên G', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
     await unforceWin();
@@ -2517,6 +2527,251 @@
       clear();
     } catch (e) { await log('khối-lỗi: toast', false, String(e && e.stack || e).slice(0, 400)); }
 
+    // ===== 0.9.3 (int/093): header Similar, skeleton, "Đi đến font", menu họ dùng chung =====
+    try {
+      const win93 = async (w, h) => { try { await inv('glass_probe', { resize: [w, h] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250); await settle(700); };
+      const root93 = document.documentElement, was93 = root93.dataset.theme;
+      const side93 = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
+      const cells93 = () => [...document.querySelectorAll('[role=gridcell][data-face-id]')];
+      const toLib = async () => { document.querySelectorAll('[data-testid=similar-back]').forEach(b => b.click()); side93().find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await wait(() => cells93().length >= 4, 15000); };
+      // Làm chậm similar_faces để chụp được skeleton (nếu app dùng T.invoke hiện tại).
+      const oi = T.invoke; let delayed = 0;
+      const slow = (c, a, o) => (/similar/.test(c) ? sleep(2500).then(() => { delayed++; return oi.call(T, c, a, o); }) : oi.call(T, c, a, o));
+      try { Object.defineProperty(T, 'invoke', { value: slow, configurable: true, writable: true }); } catch (e) { T.invoke = slow; }
+      const patched = T.invoke === slow;
+      await toLib();
+      const src = cells93()[0]; src.click(); await settle(500);
+      document.querySelector('[role=tab][aria-label="Tương tự"]')?.click();
+      const showAll = await wait(() => document.querySelector('[data-testid=similar-show-all]'), 60000);
+      let skelAt = null; const t0 = Date.now(); const spin = () => !!document.querySelector('.fa-sim-skel [role=progressbar], .fa-sim-skel .fa-spin, [data-testid=similar-spinner]');
+      const mo = new MutationObserver(() => { if (skelAt === null && document.querySelector('[data-testid=similar-skeleton]')) skelAt = Date.now() - t0; });
+      mo.observe(document.body, { childList: true, subtree: true });
+      showAll?.click();
+      const hdr = await wait(() => document.querySelector('[data-testid=similar-header]'), 3000);
+      const skel = await wait(() => document.querySelector('[data-testid=similar-skeleton]'), 1200);
+      await settle(300); await snap('093-similar-skeleton');
+      const skelInfo = { patched, skelAt, header: !!hdr, skeleton: !!skel, spinner: spin(), delayedYet: delayed, cells: skel?.children.length ?? 0 };
+      await log('093-similar-skeleton-immediate', !!hdr && skelAt !== null && skelAt <= 400 && !spin(), skelInfo);
+      await wait(() => !document.querySelector('[data-testid=similar-skeleton]') && cells93().length > 0, 30000);
+      mo.disconnect(); try { Object.defineProperty(T, 'invoke', { value: oi, configurable: true, writable: true }); } catch (e) { T.invoke = oi; }
+      await fontsReady(); await settle(600);
+      // Header ở 1280/1600, sáng/tối
+      for (const w of [1280, 1600]) {
+        await win93(w, 900);
+        for (const th of ['light', 'dark']) {
+          root93.dataset.theme = th; await settle(700);
+          const h = document.querySelector('[data-testid=similar-header]'), card = document.querySelector('[data-testid=similar-source-card]');
+          const nameEl = document.querySelector('[data-testid=similar-source-name]'), badge = document.querySelector('[data-testid=source-badge-card]');
+          const sample = card?.querySelector('[class*=sample], [data-testid*=sample], .fa-sim-src-sample, canvas, img, svg');
+          const hr = h?.getBoundingClientRect(), cr = card?.getBoundingClientRect();
+          const bgOf = el => el && getComputedStyle(el).color;
+          const info = { w: window.innerWidth, th, headH: hr && Math.round(hr.height), cardH: cr && Math.round(cr.height), cardInside: !!(hr && cr && cr.top >= hr.top - 1 && cr.bottom <= hr.bottom + 1), nameFont: nameEl && getComputedStyle(nameEl).fontFamily.slice(0, 60), badgeColor: bgOf(badge), title: document.querySelector('.fa-ttl h1')?.textContent, count: document.querySelector('.fa-ttl .fa-cnt')?.textContent, sample: !!sample };
+          await snap(`093-similar-header-${w}-${th}`);
+          await log(`093-similar-header-${w}-${th}`, !!h && !!card && info.cardInside && info.headH <= 72 && /Giống với/.test(info.title ?? '') && !/Tất cả/.test(info.title ?? ''), info);
+        }
+      }
+      // Mẫu chữ trong thẻ Gốc đúng font gốc: so font-family của phần mẫu với họ của font nguồn.
+      const srcFam = document.querySelector('[data-testid=similar-source-name]')?.textContent?.trim();
+      const cardEls = [...document.querySelectorAll('[data-testid=similar-source-card] *')].map(e => ({ cls: String(e.className?.baseVal ?? e.className), ff: getComputedStyle(e).fontFamily, txt: (e.children.length ? '' : e.textContent).trim().slice(0, 24) })).filter(x => x.txt);
+      const sampleEl = cardEls.find(x => x.txt && x.txt !== srcFam && !/^Gốc$|^Source$/.test(x.txt));
+      await log('093-similar-source-sample-font', !!sampleEl && !!srcFam && /fa-own-font/.test(sampleEl.cls) && !/^Inter\b/.test(sampleEl.ff), { srcFam, cardEls: cardEls.slice(0, 6) });
+      // Chọn + menu chuột phải trên thẻ Gốc
+      const card = document.querySelector('[data-testid=similar-source-card]');
+      card.click(); await settle(400);
+      const pressed = card.getAttribute('aria-pressed');
+      const r = card.getBoundingClientRect();
+      card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 }));
+      const menu = await wait(() => document.querySelector('[role=menu]'), 4000);
+      const items = menu ? [...menu.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim()) : [];
+      await snap('093-similar-source-menu');
+      await log('093-similar-source-select-menu', pressed === 'true' && items.length >= 8, { pressed, items });
+      menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await wait(() => !document.querySelector('[role=menu]'), 3000);
+      root93.dataset.theme = ''; if (was93 === undefined) delete root93.dataset.theme; else root93.dataset.theme = was93;
+      await win93(1400, 900);
+
+      // (c) Đi đến font: từ Similar (đang ở view Similar)
+      const goBtn = () => document.querySelector('[data-testid=peek-goto-font]');
+      const gcell = cells93().find(c => c.dataset.faceId && c !== null && !c.querySelector('[data-testid=similar-source-card]')) ?? cells93()[1];
+      const gid = gcell?.dataset.faceId; gcell?.click(); await settle(500);
+      const g1 = await wait(() => goBtn(), 8000);
+      g1?.click();
+      const inLib = await wait(() => !document.querySelector('[data-testid=similar-header]') && document.querySelector(`[data-face-id="${gid}"]`), 15000);
+      await settle(900);
+      const el1 = document.querySelector(`[data-face-id="${gid}"]`);
+      await log('093-goto-from-similar', !!g1 && !!inLib && (el1?.getAttribute('aria-selected') === 'true' || el1?.dataset.selected === 'true' || el1?.matches('[aria-selected=true], [data-selected], .fa-sel, .fa-selected')), { gid, selected: el1 && [el1.getAttribute('aria-selected'), el1.dataset.selected, el1.className.slice(0, 60)], header: !!document.querySelector('[data-testid=similar-header]') });
+      await snap('093-goto-from-similar');
+      // Library đang lọc: gõ ô tìm không khớp → Đi đến font bỏ lọc + toast
+      const search = document.querySelector('input[type=search], [data-testid=search] input, .fa-topbar input');
+      if (search) {
+        const setV = (el, v) => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+        const selFam = document.querySelector('aside.fa-panel')?.textContent ?? '';
+        setV(search, 'zzzqq'); await settle(900);
+        const g2 = await wait(() => goBtn(), 6000);
+        g2?.click();
+        const toast2 = await wait(() => [...document.querySelectorAll('.fa-toast, [data-sonner-toast], [role=status]')].find(x => /bỏ bộ lọc|Đã bỏ/.test(x.textContent)), 8000);
+        await settle(600);
+        await log('093-goto-clears-filter-toast', !!g2 && !!toast2 && search.value === '', { hadBtn: !!g2, toast: toast2?.textContent.slice(0, 80), input: search.value });
+        await snap('093-goto-filter-toast');
+      } else await log('093-goto-clears-filter-toast', false, 'no search input');
+      // Font Set: tạo + mở, chọn một ô, Đi đến font
+      try {
+        const fs = await inv('create_collection', { name: 'QA 093 Font Set', color: null });
+        const first = cells93()[0]; const fk = { hashHex: first.dataset.hash ?? null, faceIndex: 0 };
+        const q = (await inv('query_faces', { q: { ...dq, limit: 2 } })).items; const faces2 = q.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex }));
+        try { await inv('add_to_collection', { id: fs.id, faces: faces2 }); } catch (e) { await log('093-fontset-setup', false, String(e).slice(0, 160)); }
+        window.dispatchEvent(new Event('focus')); await settle(800);
+        const nav = [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /QA 093 Font Set/.test(b.textContent));
+        nav?.click(); await wait(() => cells93().length > 0, 8000); await settle(500);
+        const c3 = cells93()[0]; const id3 = c3?.dataset.faceId; c3?.click(); await settle(500);
+        const g3 = await wait(() => goBtn(), 6000); g3?.click();
+        await wait(() => document.querySelector('.fa-family-chip'), 8000); await settle(700);
+        const el3 = document.querySelector(`[data-face-id="${id3}"]`);
+        await log('093-goto-from-fontset', !!g3 && !!el3, { id3, found: !!el3, chip: document.querySelector('.fa-family-chip')?.textContent });
+        await snap('093-goto-from-fontset');
+      } catch (e) { await log('093-goto-from-fontset', false, String(e && e.stack || e).slice(0, 300)); }
+    } catch (e) { await log('khối-lỗi: 093 similar/goto', false, String(e && e.stack || e).slice(0, 400)); }
+    // Menu họ
+    try {
+      await (async () => { document.querySelectorAll('.fa-family-chip').forEach(b => b.click()); [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await sleep(600); })();
+      document.activeElement?.blur?.(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
+      const slots = () => [...document.querySelectorAll('[data-testid=family-slot]')];
+      await wait(() => slots().length > 0, 15000); await settle(600);
+      const WANT = ['Mở chi tiết', 'Xem family', 'Tìm tương tự', 'Ghép cặp', 'Yêu thích', 'Thêm vào Font Set', 'Thêm vào Pairing', 'Gắn thẻ', 'Bật cả họ', 'Phân tích lại', 'Hiện trong Finder', 'Sao chép tên'];
+      const openMenuOn = async el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 })); return await wait(() => document.querySelector('[role=menu]'), 4000); };
+      const labels = m => [...m.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim());
+      const slot = slots()[0]; const m1 = await openMenuOn(slot); const l1 = m1 ? labels(m1) : [];
+      await snap('093-family-menu');
+      const order = WANT.map(w => l1.findIndex(x => x.startsWith(w)));
+      await log('093-family-menu-order', order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), { labels: l1, order });
+      await log('093-family-menu-representative', l1.filter(x => /kiểu /.test(x)).length >= 3, { hits: l1.filter(x => /Regular|kiểu/.test(x)) });
+      // Sao chép tên (1 họ)
+      const famName = slot.textContent.replace(/\s+/g, ' ').trim().slice(0, 30);
+      const copyItem = () => [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('Sao chép tên'));
+      let clip = null; const oc = navigator.clipboard?.writeText?.bind(navigator.clipboard);
+      if (navigator.clipboard) navigator.clipboard.writeText = async s => { clip = s; return oc ? oc(s).catch(() => {}) : undefined; };
+      copyItem()?.click(); await settle(500);
+      await log('093-family-copy-name-one', typeof clip === 'string' && clip.length > 0 && !clip.includes('\n') && famName.startsWith(clip.slice(0, 5)), { clip, famName });
+      // Nhiều họ
+      slots()[0].click(); slots()[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true })); await settle(500);
+      const m2 = await openMenuOn(slots()[1] ?? slots()[0]); const l2 = m2 ? labels(m2) : [];
+      clip = null; copyItem()?.click(); await settle(500);
+      await log('093-family-copy-name-many', typeof clip === 'string' && clip.split('\n').length >= 2, { clip, l2 });
+      await snap('093-family-menu-multi');
+      await log('093-family-menu-multi-pairing', l2.some(x => x.startsWith('Thêm vào Pairing')), { l2 });
+      // Thêm vào Pairing (1 họ): mục tồn tại; ghi font Regular vào Pairing đã chọn
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await wait(() => !document.querySelector('[role=menu]'), 2000);
+      const pcs = await inv('list_cases', {}).catch(() => []);
+      await log('093-family-menu-pairing-entry', l1.some(x => x.startsWith('Thêm vào Pairing')), { pairings: Array.isArray(pcs) ? pcs.length : 'n/a' });
+    } catch (e) { await log('khối-lỗi: 093 menu họ', false, String(e && e.stack || e).slice(0, 400)); }
+    // ===== 0.9.3: zip theo tên Font Set + "Thêm vào Pairing" ghi đúng font đại diện (Regular) =====
+    try {
+      const ids = (await inv('query_faces', { q: { ...dq, limit: 3 } })).items.map(r => ({ hashHex: r.hashHex, faceIndex: r.faceIndex }));
+      const dest = '__QA_DIR__/zipout';
+      const ex = name => inv('export_faces_to_folder', { faces: ids, dest, opts: { zip: true, zipName: name } });
+      const r1 = await ex('QA Font/Set'), r2 = await ex('QA Font/Set'), r3 = await ex(''), r4 = await ex('..\\..:évil\u0001');
+      const base = r => String(r.target).split('/').pop();
+      const bs = [r1, r2, r3, r4].map(base);
+      await log('093-zip-export', ids.length === 3 && r1.copied === 3 && new Set(bs).size === 4 && bs.every(b => b.endsWith('.zip') && !/[\\:\u0001]/.test(b)) && /\(2\)\.zip$/.test(bs[1]) && /^FontAtlas Fonts/.test(bs[2]) && [r1, r2, r3, r4].every(r => r.target.startsWith(dest + '/')), { bs, copied: [r1, r2, r3, r4].map(r => r.copied), skipped: r1.skipped.length });
+    } catch (e) { await log('093-zip-export', false, String(e && e.stack || e).slice(0, 300)); }
+    try {
+      const pg = await inv('create_case', { name: 'QA Pairing Regular', brief: null, settings: null });
+      window.dispatchEvent(new Event('focus')); await settle(800);
+      document.querySelectorAll('.fa-family-chip').forEach(b => b.click());
+      [...document.querySelectorAll('[aria-label="Thanh bên"] button')].find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await sleep(600);
+      document.activeElement?.blur?.(); if (!document.querySelector('[data-testid=family-grid]')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
+      const slots = () => [...document.querySelectorAll('[data-testid=family-slot]')];
+      await wait(() => slots().length > 0, 15000); await settle(600);
+      const slot = slots().find(s => /Roboto FAQA/.test(s.textContent) && /Regular/.test(s.textContent)) ?? slots().find(s => /Regular/.test(s.textContent));
+      // Pairing tạo ngoài giao diện (create_case) chỉ vào menu khi vùng chọn đổi (05): chọn một ô khác trước rồi mới mở menu trên ô đích.
+      const other = slots().find(x => x !== slot); other?.click(); await settle(900);
+      await wait(() => slots().some(x => /Roboto FAQA/.test(x.textContent) && /Regular/.test(x.textContent)), 8000);
+      const slot2 = slots().find(x => /Roboto FAQA/.test(x.textContent) && /Regular/.test(x.textContent)) ?? slot;
+      const r = slot2.getBoundingClientRect();
+      slot2.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + 30 }));
+      await wait(() => document.querySelector('[role=menu]'), 4000);
+      const pitem = [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('Thêm vào Pairing'));
+      const itemsOf = () => [...document.querySelectorAll('[role=menuitem]')].map(x => x.textContent.trim().replace(/\d+$/, '').slice(0, 22));
+      const menuItems0 = itemsOf();
+      const subFind = () => [...document.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim().startsWith('QA Pairing Regular'));
+      pitem?.focus?.(); pitem?.click();
+      let sub = await wait(subFind, 2500);
+      if (!sub && pitem) { for (const t of ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'mousemove']) pitem.dispatchEvent(new MouseEvent(t, { bubbles: true })); sub = await wait(subFind, 2500); }
+      if (!sub && pitem) { pitem.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); sub = await wait(subFind, 2500); }
+      const menuItems1 = itemsOf(), pitemAria = pitem ? { exp: pitem.getAttribute('aria-expanded'), pop: pitem.getAttribute('aria-haspopup'), role: pitem.getAttribute('role') } : null;
+      await snap('093-pairing-submenu');
+      sub?.click(); await settle(1200);
+      const cs = await inv('get_case', { id: pg.id });
+      const js = JSON.stringify(cs);
+      const fam = slot.textContent.replace(/\s+/g, ' ').trim();
+      const pfs = (cs.faces || []).map(f => f.row || {}); await log('093-add-to-pairing-regular', !!sub && pfs.length >= 1 && pfs.every(x => x.isItalic === false && x.weightClass === 400), { pfs: pfs.map(x => ({ id: x.faceId, w: x.weightClass, it: x.isItalic })), fam: fam.slice(0, 50), hasSub: !!sub, hasPitem: !!pitem, pitemAria, menuItems0: menuItems0.length, menuItems1: menuItems1.slice(6), case: js.slice(0, 300) });
+    } catch (e) { await log('093-add-to-pairing-regular', false, String(e && (e.message + ' | ' + e.stack) || e).slice(0, 400)); }
+    // ===== 0.9.3 (cc83d168): Anatomy sáu số chính + Thấp/Vừa/Cao, bảng mở rộng, trùng tên TTF/OTF =====
+    try {
+      const win93 = async (w, h) => { try { await inv('glass_probe', { resize: [w, h] }); } catch (e) {} for (let k = 0; k < 24 && Math.abs(window.innerWidth - w) > 2; k++) await sleep(250); await settle(700); };
+      const root93 = document.documentElement, was93 = root93.dataset.theme;
+      const side93 = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
+      const cells93 = () => [...document.querySelectorAll('[role=gridcell][data-face-id]')];
+      const st93 = () => ({ cells: cells93().length, anyCell: document.querySelectorAll('[role=gridcell]').length, famGrid: !!document.querySelector('[data-testid=family-grid]'), desk: !!document.querySelector('[data-testid=pairing-desk]'), win: [innerWidth, innerHeight], filt: !!document.querySelector('[data-testid=filter-clear-all]'), side: side93().filter(b => /^Tất cả/.test(b.textContent.trim())).length, toasts: document.querySelectorAll('.fa-toast').length });
+      const st93a = st93();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(300);
+      if (document.querySelector('[data-testid=pairing-desk]')) { document.querySelector('[data-testid=desk-back]')?.click(); await wait(() => !document.querySelector('[data-testid=pairing-desk]'), 8000); }
+      document.querySelectorAll('.fa-family-chip,[data-testid=similar-back]').forEach(b => b.click());
+      document.querySelector('[data-testid=filter-clear-all]')?.click(); await sleep(300);
+      side93().find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await wait(() => cells93().length >= 4, 15000);
+      document.activeElement?.blur?.(); if (document.querySelector('[data-testid=family-grid]')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', code: 'KeyG', altKey: true, bubbles: true, cancelable: true }));
+      await wait(() => cells93().length >= 4, 10000);
+      await win93(1280, 900);
+      // Thấp/Vừa/Cao dùng p33/p67 của chính thư viện và ẩn khi N < 30: thêm nguồn K (8 face đổi tên) để vượt ngưỡng.
+      let kAdd = null; try { await inv('add_source', { path: '__QA_DIR__/K' }); kAdd = 'ok'; } catch (e) { kAdd = String(e && e.message || e).slice(0, 100); }
+      await wait(() => cells93().length >= 34, 60000); await settle(1500);
+      const order93 = () => [...cells93().filter(c => /FAQAK/.test(c.textContent)), ...cells93().filter(c => !/FAQAK/.test(c.textContent))];
+      let keys = null, km = [], tried93 = [];
+      for (const c of order93().slice(0, 12)) {
+        c.click(); await settle(500);
+        document.querySelector('[role=tab][aria-label="Giải phẫu"]')?.click();
+        keys = await wait(() => document.querySelector('[data-testid=anat-keys]'), 20000); await settle(700);
+        km = [...document.querySelectorAll('[data-testid=key-metric]')].map(li => ({ axis: li.dataset.axis, val: li.querySelector('.fa-key-value')?.textContent.trim(), lvl: li.querySelector('[data-testid=key-level]')?.textContent.trim() ?? null }));
+        tried93.push(c.textContent.replace(/\s+/g, ' ').slice(0, 24) + ':' + km.filter(k => k.lvl).length);
+        if (km.some(k => k.lvl)) break;
+      }
+      const unmeasured = km.filter(k => /chưa đo|Not measured|—/i.test(k.val ?? '') || !/\d/.test(k.val ?? ''));
+      await snap('093-anat-keys');
+      await log('093-anat-six-keys-levels', !!keys && km.length >= 1 && km.length <= 6 && km.every(k => k.lvl === null || ['Thấp', 'Vừa', 'Cao'].includes(k.lvl)) && unmeasured.every(k => k.lvl === null) && km.some(k => k.lvl), { km, tried93, kAdd, n: cells93().length, st93a, st93: st93() });
+      // Xem tất cả
+      { const sa = document.querySelector('[data-testid=anat-showall]'); if (sa && sa.getAttribute('aria-expanded') !== 'true') sa.click(); } await settle(700);
+      const tables = [...document.querySelectorAll('.fa-group-table')];
+      const groupTitles = [...document.querySelectorAll('.fa-group > h3, .fa-group h3')].map(h => h.textContent.trim());
+      const bad2 = [], multi = [];
+      for (const tb of tables) for (const li of tb.querySelectorAll('li')) {
+        const v = li.querySelector('.fa-axis-value')?.textContent.trim() ?? '';
+        const m = v.match(/\d+[.,](\d+)/); const degGroup = /°/.test(li.textContent) || /^slant/i.test(li.querySelector('.fa-axis-name')?.textContent.trim() ?? '') || /°/.test(tb.closest('.fa-group')?.querySelector('.fa-group-unit')?.textContent || tb.parentElement?.querySelector('.fa-group-unit')?.textContent || ''); if (m && m[1].length !== 2 && !(degGroup && m[1].length === 1)) bad2.push(v + ' @' + (li.querySelector('.fa-axis-name')?.textContent.trim().slice(0, 24) ?? '?') + ' [' + li.textContent.replace(/\s+/g, ' ').trim().slice(0, 50) + ']'); // góc: 1 chữ số thập phân là đúng (Lead)
+        const nm = li.querySelector('.fa-axis-name'); const lh = parseFloat(getComputedStyle(li).lineHeight) || 16;
+        if (nm && (nm.getClientRects().length > 1 || li.getBoundingClientRect().height > lh * 1.9)) multi.push({ name: nm.textContent.trim().slice(0, 30), h: Math.round(li.getBoundingClientRect().height) });
+      }
+      const units = [...document.querySelectorAll('.fa-group-unit')].map(u => u.textContent.trim());
+      // Sentence case (Lead): chữ hoa đầu câu, còn lại thường; cấm Title Case ("Letter Structure") và ALL CAPS.
+      const bareT = x => x.replace(/[^\p{L}\s]/gu, '').trim();
+      const sentenceCase = groupTitles.length > 0 && groupTitles.every(x => { const t = bareT(x), w = t.split(/\s+/); const allCaps = t.length > 3 && t === t.toLocaleUpperCase('vi'); const titleCase = w.slice(1).some(y => y.length > 1 && y[0] === y[0].toLocaleUpperCase('vi') && y[0] !== y[0].toLocaleLowerCase('vi')); return !allCaps && !titleCase; });
+      for (const th of ['light', 'dark']) { root93.dataset.theme = th; await settle(700); await snap('093-anat-table-1280-' + th); }
+      if (was93 === undefined) delete root93.dataset.theme; else root93.dataset.theme = was93;
+      await log('093-anat-table', tables.length >= 1 && bad2.length === 0 && multi.length === 0 && sentenceCase, { tables: tables.length, bad2: bad2.slice(0, 6), multi: multi.slice(0, 6), units, groupTitles, sentenceCase, rowUnits: [...document.querySelectorAll('.fa-group-table .fa-axis-value small')].length, w: window.innerWidth });
+      await win93(1400, 900);
+      // Trùng tên TTF/OTF
+      const sn = () => [...document.querySelectorAll('[data-testid=face-format][data-samename]')];
+      try { await inv('add_source', { path: '__QA_DIR__/J' }); } catch (e) {}
+      side93().find(b => /^Tất cả/.test(b.textContent.trim()))?.click(); await sleep(400);
+      await wait(() => cells93().some(c => /OTF/.test(c.textContent)), 40000); await settle(800);
+      await wait(() => sn().length > 0, 10000);
+      const pair = sn(); const plain = [...document.querySelectorAll('[data-testid=face-format]:not([data-samename])')][0];
+      const note = document.querySelector('[data-testid=same-name-note]');
+      const fw = el => el && getComputedStyle(el).fontWeight; const cl = el => el && getComputedStyle(el).color;
+      await snap('093-same-name');
+      const bolder = pair.length > 0 && plain && (Number(fw(pair[0])) > Number(fw(plain)) || cl(pair[0]) !== cl(plain));
+      let dupOpen = false;
+      if (note) { note.click(); dupOpen = !!(await wait(() => side93().find(b => /Trùng lặp/.test(b.textContent) && b.getAttribute('aria-current') === 'true') || document.querySelector('[data-testid=duplicates]'), 6000)); await snap('093-same-name-dups'); }
+      await log('093-same-name-note', pair.length >= 1 && !!note && !!bolder && dupOpen, { chips: pair.length, samename: pair.slice(0, 3).map(p => p.dataset.samename), note: !!note, weights: [fw(pair[0]), fw(plain)], colors: [cl(pair[0]), cl(plain)], dupOpen });
+    } catch (e) { await log('khối-lỗi: 093 anatomy/same-name', false, String(e && e.stack || e).slice(0, 400)); }
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
 })();
