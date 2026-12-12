@@ -32,4 +32,15 @@ describe('góc thẻ ứng viên: tick / sao / "!" không đè tên và chữ m�
   it('the name keeps the full card width (no side inset for tick/pin)', () => {
     expect(last('.fa-desk-cand-name', 'left')).toBe('12px'); expect(last('.fa-desk-cand-name', 'right')).toBe('12px');
   });
+  it('"!" sits top-right next to the star, never on the left with the tick', () => {
+    expect(last('.fa-note.fa-desk-cand-warn', 'left')).toBe('auto'); expect(px(last('.fa-note.fa-desk-cand-warn', 'right'))).toBeGreaterThanOrEqual(28);
+  });
+  it('hover keeps the family name visible (details appended after it, muted)', () => {
+    expect(last('li:hover .fa-desk-cand-name', 'visibility')).toBe('visible');
+    expect(last('.fa-desk-cand-name > .fa-desk-cand-foot', 'color')).toBe('var(--faint)');
+  });
+  it('sample text fades out ~24px at the right edge instead of a hard cut', () => {
+    expect(last('.fa-desk-cand-prev', 'mask-image')).toContain('calc(100% - 24px)');
+  });
+  it('basis action buttons use the 13px control size', () => { expect(last('.fa-basis-acts button', 'font-size')).toBe('13px'); });
 });
