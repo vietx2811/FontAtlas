@@ -1308,9 +1308,9 @@
         const cardsN = () => [...document.querySelectorAll('[data-testid=desk-cand]')];
         const target = () => cardsN().findIndex(li => li.getAttribute('aria-selected') === 'true');
         for (let k = 0; k < 4 && (target() < 0 || cardsN()[target()]?.querySelector('[data-testid=cand-inuse]')); k++) { pressOn(desk, 'ArrowDown'); await settle(200); }
-        const wanted = cardsN()[target()]?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
+        const wanted = cardsN()[target()]?.querySelector('.fa-desk-cand-name')?.firstChild?.textContent ?? '';
         pressOn(desk, 'Enter');
-        const used = await wait(() => cardsN().find(li => li.querySelector('.fa-desk-cand-name')?.textContent === wanted && li.querySelector('[data-testid=cand-inuse]')), 20000);
+        const used = await wait(() => cardsN().find(li => li.querySelector('.fa-desk-cand-name')?.firstChild?.textContent === wanted && li.querySelector('[data-testid=cand-inuse]')), 20000);
         const filled = [...document.querySelectorAll('[data-testid=desk-role]')].filter(r => !r.querySelector('.fa-desk-role-empty')).length;
         await log('desk-enter-places', !!wanted && !!used && filled >= 2, { wanted, used: !!used, filled });
         const heads = document.querySelectorAll('[data-testid=strip-metrics] thead th').length;
@@ -1673,12 +1673,12 @@
         // Bấm thẻ là đặt ngay vào vai đang chọn (không nút phụ), có Hoàn tác.
         {
           try {
-            const rowOf = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.textContent);
+            const rowOf = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.firstChild?.textContent);
             const row = await wait(rowOf, 15000);
-            const name = row?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
+            const name = row?.querySelector('.fa-desk-cand-name')?.firstChild?.textContent ?? '';
             const labelled = (row?.getAttribute('aria-label') ?? '').length > 0;
             row?.click();
-            const find = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('.fa-desk-cand-name')?.textContent === name);
+            const find = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => li.querySelector('.fa-desk-cand-name')?.firstChild?.textContent === name);
             const inUse = await wait(() => find()?.querySelector('[data-testid=cand-inuse]'), 15000);
             const undo = await wait(() => [...document.querySelectorAll('button')].find(b => /^(Hoàn tác|Undo)$/.test(b.textContent.trim())), 8000);
             await log('desk-cand-click-places', !!row && labelled && !!inUse && !!undo, { name, labelled, inUse: !!inUse, undo: !!undo });
@@ -1700,12 +1700,12 @@
             const fontOf = r => roleBtn(r)?.querySelector('.fa-desk-role-font')?.textContent ?? '';
             const roles = roleNames(); const target = roles[0];
             const was = fontOf(target);
-            const freeCand = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.textContent);
+            const freeCand = () => [...document.querySelectorAll('[data-testid=desk-cand]')].find(li => !li.querySelector('[data-testid=cand-inuse]') && li.querySelector('.fa-desk-cand-name')?.firstChild?.textContent);
             // Nguồn "Ghép" có thể chỉ còn đúng font vừa đặt ở bước "+": chuyển sang nguồn "Hợp vai" (nhiều font hơn) nếu không còn ứng viên khác.
             let cand = await wait(freeCand, 6000);
             const candsBefore = document.querySelectorAll('[data-testid=desk-cand]').length;
             if (!cand) { document.querySelector('[data-testid=pick-src-role]')?.click(); cand = await wait(freeCand, 15000); }
-            const name = cand?.querySelector('.fa-desk-cand-name')?.textContent ?? '';
+            const name = cand?.querySelector('.fa-desk-cand-name')?.firstChild?.textContent ?? '';
             const over1 = cand && roleBtn(target) ? await drag(cand, roleBtn(target).closest('li')) : null;
             const placed = await wait(() => fontOf(target) === name && name !== was, 15000);
             const uP = await wait(() => toastUndo(name), 8000);
