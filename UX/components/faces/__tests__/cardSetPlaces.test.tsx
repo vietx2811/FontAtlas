@@ -58,7 +58,7 @@ describe('Compare: chọn nhiều cột + menu ngữ cảnh', () => {
     await mount(3);
     fireEvent.click(heads()[0], { metaKey: true }); fireEvent.click(heads()[1], { metaKey: true });
     fireEvent.contextMenu(heads()[2]); await settle();
-    expect(heads().filter(h => h.hasAttribute('data-ticked'))).toHaveLength(1);
+    await waitFor(() => expect(heads().filter(h => h.hasAttribute('data-ticked'))).toHaveLength(1));
     const remove = within(screen.getByRole('menu')).getByText(/Bỏ khỏi Compare \(1\)/);
     expect(remove).toBeTruthy();
     expect(COMPARE_MIN).toBe(2);
@@ -71,15 +71,18 @@ describe('Tab Tương tự: chọn nhiều + menu chung', () => {
     const r = (await api.queryFaces({ text: 'Roboto', limit: 1 })).items[0];
     const d = await api.getFace({ hashHex: r.hashHex, faceIndex: 0 }, 'vi');
     render(<FaceActionsProvider api={api}><SimilarTab api={api} detail={d} /></FaceActionsProvider>);
-    const hits = await screen.findAllByTestId('similar-hit');
-    fireEvent.click(hits[0], { metaKey: true }); fireEvent.click(hits[2], { metaKey: true });
-    expect(screen.getAllByTestId('similar-hit').filter(h => h.hasAttribute('data-ticked'))).toHaveLength(2);
+    const hitTicks = () => screen.getAllByTestId('similar-hit').filter(h => h.hasAttribute('data-ticked')).length;
+    await waitFor(() => expect(screen.getAllByTestId('similar-hit').length).toBeGreaterThanOrEqual(3)); // chờ đủ kết quả, không giả định ngay lần thấy đầu tiên
+    await settle(); // kết quả có thể nạp lại (đặt lại vùng chọn): chờ yên rồi mới chọn
+    await waitFor(() => expect(screen.getAllByTestId('similar-hit').length).toBeGreaterThanOrEqual(3));
+    fireEvent.click(screen.getAllByTestId('similar-hit')[0], { metaKey: true }); fireEvent.click(screen.getAllByTestId('similar-hit')[2], { metaKey: true });
+    await waitFor(() => expect(hitTicks()).toBe(2));
     fireEvent.contextMenu(screen.getAllByTestId('similar-hit')[0]); await settle();
     const menu = screen.getByRole('menu');
     expect(within(menu).getByText('So sánh')).toBeTruthy();
     fireEvent.keyDown(menu, { key: 'Escape' }); await settle();
     fireEvent.keyDown(screen.getAllByTestId('similar-hit')[0], { key: 'Escape' });
-    expect(screen.getAllByTestId('similar-hit').filter(h => h.hasAttribute('data-ticked'))).toHaveLength(0);
+    await waitFor(() => expect(hitTicks()).toBe(0));
   });
 });
 
