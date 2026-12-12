@@ -26,21 +26,27 @@ const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
 /// Tải về đứng yên quá lâu thì bỏ (không giới hạn tổng thời gian tải).
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Nơi lấy bản cập nhật. `endpoint = None`: theo `tauri.conf.json`.
+/// Nơi lấy bản cập nhật. `endpoints` rỗng: theo `tauri.conf.json` (hai endpoint: FontAtlas-releases rồi FontAtlas; plugin thử lần lượt,
+/// endpoint trước không trả lời thì sang endpoint sau).
 #[derive(Debug, Clone)]
 pub struct Source {
-    pub endpoint: Option<Url>,
+    pub endpoints: Vec<Url>,
     pub pubkey: String,
 }
 
 /// `None` = bản này không tự cập nhật. Bản debug chỉ chạy khi chỉ định feed (không ra mạng thật khi chạy thử/test).
 pub fn source(debug: bool, env_url: Option<&str>, env_pubkey: Option<&str>, conf_pubkey: &str) -> Option<Source> {
-    let (endpoint, pubkey) = if debug {
-        (Some(env_url?.parse::<Url>().ok()?), env_pubkey.unwrap_or(conf_pubkey))
+    let (endpoints, pubkey) = if debug {
+        // Nhiều địa chỉ cách nhau bằng khoảng trắng hoặc dấu phẩy, đúng thứ tự thử; một địa chỉ hỏng thì bỏ cả feed thử.
+        let list = env_url?.split(|c: char| c.is_whitespace() || c == ',').filter(|x| !x.is_empty()).map(|x| x.parse::<Url>().ok()).collect::<Option<Vec<_>>>()?;
+        if list.is_empty() {
+            return None;
+        }
+        (list, env_pubkey.unwrap_or(conf_pubkey))
     } else {
-        (None, conf_pubkey)
+        (Vec::new(), conf_pubkey)
     };
-    (!pubkey.trim().is_empty()).then(|| Source { endpoint, pubkey: pubkey.trim().to_string() })
+    (!pubkey.trim().is_empty()).then(|| Source { endpoints, pubkey: pubkey.trim().to_string() })
 }
 
 fn location(reason: &str, path: &Path) -> CmdError {
@@ -252,8 +258,8 @@ impl<R: Runtime> UpdateBackend for TauriBackend<R> {
             .executable_path(&exe)
             .timeout(CHECK_TIMEOUT)
             .configure_client(|c| c.read_timeout(STALL_TIMEOUT));
-        if let Some(url) = &self.source.endpoint {
-            b = b.endpoints(vec![url.clone()]).map_err(map)?;
+        if !self.source.endpoints.is_empty() {
+            b = b.endpoints(self.source.endpoints.clone()).map_err(map)?;
         }
         let updater = b.build().map_err(map)?;
         let found = tauri::async_runtime::block_on(updater.check()).map_err(map)?;

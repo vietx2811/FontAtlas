@@ -109,7 +109,20 @@ fn app() -> tauri::App<tauri::test::MockRuntime> {
 }
 
 fn backend(a: &tauri::App<tauri::test::MockRuntime>, url: String, pubkey: String, exe: PathBuf) -> Arc<dyn UpdateBackend> {
-    Arc::new(TauriBackend::new(a.handle().clone(), Source { endpoint: Some(url.parse().unwrap()), pubkey }, Some(exe)))
+    backend_of(a, vec![url], pubkey, exe)
+}
+
+fn backend_of(a: &tauri::App<tauri::test::MockRuntime>, urls: Vec<String>, pubkey: String, exe: PathBuf) -> Arc<dyn UpdateBackend> {
+    let endpoints = urls.iter().map(|u| u.parse().unwrap()).collect();
+    Arc::new(TauriBackend::new(a.handle().clone(), Source { endpoints, pubkey }, Some(exe)))
+}
+
+/// Địa chỉ feed trên cổng đã đóng (không ai lắng nghe): endpoint "chết".
+fn dead_feed() -> String {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/latest.json", l.local_addr().unwrap());
+    drop(l);
+    url
 }
 
 fn installed_version(exe: &Path) -> String {
@@ -268,8 +281,49 @@ fn the_feed_is_off_without_a_key_and_debug_needs_an_explicit_url() {
     let url = Some("http://127.0.0.1:1/latest.json");
     assert!(update_tauri::source(false, None, None, "").is_none(), "chưa có khoá công khai");
     let release = update_tauri::source(false, url, Some("khac"), "conf").unwrap();
-    assert!(release.endpoint.is_none() && release.pubkey == "conf", "bản release bỏ qua biến môi trường");
+    assert!(release.endpoints.is_empty() && release.pubkey == "conf", "bản release bỏ qua biến môi trường");
     assert!(update_tauri::source(true, None, None, "conf").is_none(), "bản debug không tự ra mạng thật");
     let dev = update_tauri::source(true, url, Some("test"), "").unwrap();
-    assert!(dev.endpoint.is_some() && dev.pubkey == "test");
+    assert!(dev.endpoints.len() == 1 && dev.pubkey == "test");
+}
+
+#[test]
+fn debug_feed_accepts_several_endpoints_in_order_like_the_two_release_repos() {
+    let two = Some("http://127.0.0.1:1/latest.json http://127.0.0.1:2/latest.json");
+    let dev = update_tauri::source(true, two, Some("test"), "").unwrap();
+    let ports: Vec<_> = dev.endpoints.iter().map(|u| u.port().unwrap()).collect();
+    assert_eq!(ports, [1, 2], "giữ đúng thứ tự: endpoint 1 thử trước");
+    let comma = update_tauri::source(true, Some("http://127.0.0.1:1/a.json, http://127.0.0.1:2/b.json"), Some("test"), "").unwrap();
+    assert_eq!(comma.endpoints.len(), 2, "dấu phẩy cũng được");
+    assert!(update_tauri::source(true, Some("http://127.0.0.1:1/a.json khong-phai-url"), Some("test"), "").is_none(), "một địa chỉ hỏng thì không dùng feed thử nửa vời");
+    assert!(update_tauri::source(true, Some("  "), Some("test"), "").is_none(), "rỗng = không có feed thử");
+    assert!(update_tauri::source(false, two, Some("khac"), "conf").unwrap().endpoints.is_empty(), "bản release luôn theo tauri.conf.json");
+}
+
+#[test]
+fn a_dead_first_endpoint_falls_through_to_the_second_one() {
+    let d = tempfile::tempdir().unwrap();
+    let exe = bundle(d.path(), "0.9.0");
+    let k = keys();
+    let tar = archive("0.9.1", ID);
+    let live = serve("0.9.1", sign(&k, &tar), tar.clone());
+    let a = app();
+    let found = backend_of(&a, vec![dead_feed(), live.clone()], k.public.clone(), exe.clone()).check().unwrap().expect("endpoint 2 phải cho ra bản mới");
+    assert_eq!(found.version(), "0.9.1");
+    let bytes = found.download(&mut |_, _| {}).unwrap();
+    found.install(&bytes).unwrap();
+    assert_eq!(installed_version(&exe), "0.9.1", "cài được từ gói của endpoint 2");
+    // thứ tự ngược lại: endpoint 1 sống thì dùng luôn, endpoint 2 chết không ảnh hưởng
+    let exe2 = bundle(&d.path().join("again"), "0.9.0");
+    let found = backend_of(&a, vec![live, dead_feed()], k.public.clone(), exe2).check().unwrap().expect("endpoint 1 còn sống");
+    assert_eq!(found.version(), "0.9.1");
+}
+
+#[test]
+fn every_endpoint_dead_is_a_network_error_not_a_silent_no_update() {
+    let d = tempfile::tempdir().unwrap();
+    let exe = bundle(d.path(), "0.9.0");
+    let a = app();
+    let err = backend_of(&a, vec![dead_feed(), dead_feed()], keys().public, exe).check().err().expect("cả hai chết phải báo lỗi, không được coi là 'không có bản mới'");
+    assert_eq!(err.code, "update_network", "{err:?}");
 }

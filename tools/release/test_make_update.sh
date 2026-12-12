@@ -33,13 +33,17 @@ check "thiếu mật khẩu khoá: dừng, nói rõ" '! run "$T/o0" && grep -q T
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$PW"
 check "ký bằng file khoá: thoát 0" 'run "$T/o1"'
 A="$T/o1/FontAtlas_9.8.7_aarch64.app.tar.gz"
-check "có gói, chữ ký và latest.json" '[ -s "$A" ] && [ -s "$A.sig" ] && [ -s "$T/o1/latest.json" ]'
-check "latest.json đúng trường" 'python3 - "$T/o1/latest.json" "$A.sig" <<"EOP"
+check "có gói, chữ ký và hai latest.json (mỗi repo một file, không có latest.json ở gốc)" '[ -s "$A" ] && [ -s "$A.sig" ] && [ -s "$T/o1/feeds/FontAtlas-releases/latest.json" ] && [ -s "$T/o1/feeds/FontAtlas/latest.json" ] && [ ! -e "$T/o1/latest.json" ]'
+check "latest.json mỗi repo đúng trường, url về release của chính repo, cùng chữ ký" 'python3 - "$T/o1" "$A.sig" <<"EOP"
 import json,sys
-j=json.load(open(sys.argv[1])); p=j["platforms"]["darwin-aarch64"]
-assert j["version"]=="9.8.7" and j["notes"]=="Ghi chú \"VI\"\nEN notes\n" and j["pub_date"].endswith("Z")
-assert p["signature"]==open(sys.argv[2]).read().strip()
-assert p["url"]=="https://github.com/vietx2811/FontAtlas-releases/releases/download/v9.8.7/FontAtlas_9.8.7_aarch64.app.tar.gz"
+sigs=set()
+for repo in ("FontAtlas-releases","FontAtlas"):
+    j=json.load(open(f"{sys.argv[1]}/feeds/{repo}/latest.json")); p=j["platforms"]["darwin-aarch64"]
+    assert j["version"]=="9.8.7" and j["notes"]=="Ghi chú \"VI\"\nEN notes\n" and j["pub_date"].endswith("Z")
+    assert p["signature"]==open(sys.argv[2]).read().strip()
+    assert p["url"]==f"https://github.com/vietx2811/{repo}/releases/download/v9.8.7/FontAtlas_9.8.7_aarch64.app.tar.gz", p["url"]
+    sigs.add(p["signature"])
+assert len(sigs)==1
 EOP'
 mkdir "$T/x" && tar -xzf "$A" -C "$T/x"
 check "gói giải nén ra Font Atlas.app ký hợp lệ, không có ._" 'codesign --verify --deep --strict "$T/x/Font Atlas.app" 2>/dev/null && [ -z "$(find "$T/x" -name "._*")" ]'
