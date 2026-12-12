@@ -343,7 +343,7 @@ fn the_first_endpoint_failing_falls_back_to_the_second() {
     let live = serve("0.9.1", sign(&k, &tar), tar);
     let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     let a = app_with(&[format!("http://{free}/latest.json"), live]);
-    let b: Arc<dyn UpdateBackend> = Arc::new(TauriBackend::new(a.handle().clone(), Source { endpoint: None, pubkey: k.public.clone() }, Some(exe)));
+    let b: Arc<dyn UpdateBackend> = Arc::new(TauriBackend::new(a.handle().clone(), Source { endpoints: Vec::new(), pubkey: k.public.clone() }, Some(exe)));
     let found = b.check().unwrap().expect("mục sau trả bản mới");
     assert_eq!(found.version(), "0.9.1");
 }
