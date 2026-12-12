@@ -489,7 +489,7 @@ pub struct FaceQueryDto {
     /// luôn tính là tự tin; face `uncertain` (dưới ngưỡng) bị loại. Áp dụng cả khi `classes` rỗng.
     pub confident_only: bool,
     /// `false` (mặc định): `classes` khớp class chính HOẶC "có lẽ là" (`FaceRowDto.likely`, chỉ Serif/Script khi class chính là uncertain);
-    /// bộ đếm facet lớp theo cùng quy tắc (face "có lẽ Serif" được đếm vào Serif và vẫn vào Uncertain). `true`: chỉ class chính.
+    /// bộ đếm facet lớp theo cùng quy tắc (face "có lẽ Serif" được đếm vào Serif và vẫn vào Uncertain). `true`: chỉ class chính VÀ chỉ nhãn tin cậy (độ tin cậy ≥ `CONF_MIN` 0.88, như `confidentOnly`): một công tắc duy nhất cho "Chỉ chắc chắn".
     pub certain_only: bool,
     /// Ngưỡng độ tin cậy tuỳ ý 0–1 (nâng ngưỡng của `confidentOnly`, không hạ thấp). `null` = không đặt thêm.
     pub min_confidence: Option<f32>,

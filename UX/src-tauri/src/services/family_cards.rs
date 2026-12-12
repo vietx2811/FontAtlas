@@ -831,6 +831,7 @@ fn needs_measure(m: &FaceQueryDto) -> bool {
         || !m.classes.is_empty() && !m.classes.iter().any(|c| c == "unclassified")
         || !m.subclasses.is_empty()
         || m.confident_only
+        || m.certain_only
         || m.min_confidence.is_some()
         || !m.traits.is_empty()
         || !m.langs.is_empty()
@@ -991,7 +992,7 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
         FacetDto { id: "source".into(), needs_measure: false, values: count_by(sel(Skip::Source), src), unmeasured: 0 },
         FacetDto { id: "availability".into(), needs_measure: false, values: count_by(sel(Skip::Availability), avail), unmeasured: 0 },
         FacetDto { id: "category".into(), needs_measure: false, values: count_by(sel(Skip::Category), |c| c.category.clone().into_iter().collect()), unmeasured: 0 },
-        FacetDto { id: "class".into(), needs_measure: true, values: count_by(sel(Skip::Class), |c| c.class.iter().cloned().chain(c.likely.iter().cloned().filter(|_| !certain_only)).collect()), unmeasured },
+        FacetDto { id: "class".into(), needs_measure: true, values: count_by(sel(Skip::Class), |c| c.class.iter().cloned().chain(c.likely.iter().filter(|_| !certain_only).cloned()).collect()), unmeasured },
         FacetDto { id: "license".into(), needs_measure: false, values: count_by(sel(Skip::License), |c| vec![c.license.clone()]), unmeasured: 0 },
         FacetDto { id: "subset".into(), needs_measure: false, values: count_by(sel(Skip::Subset), |c| c.subsets.clone()), unmeasured: 0 },
         FacetDto { id: "axis".into(), needs_measure: false, values: count_by(sel(Skip::Axis), |c| c.axes.iter().map(|a| a.tag.clone()).collect()), unmeasured: 0 },

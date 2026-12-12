@@ -261,12 +261,15 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
         let _ = store.prune_langs();
     }
     state.langs.bump();
-    state.langs.cards_epoch.fetch_add(1, Ordering::SeqCst);
+    // mốc cuối: thẻ thấy đủ `scripts` khi hết lượt. Lượt không còn việc (mở app, quét xong không có face mới) KHÔNG bump: không dựng lại thẻ vô ích.
+    if pass.done > 0 {
+        state.langs.cards_epoch.fetch_add(1, Ordering::SeqCst);
+    }
     pass
 }
 
-/// Thẻ họ chỉ dựng lại mỗi chừng này face (dựng ~260 ms ở 10 000 face): `scripts` hiện dần mà không làm chậm lưới.
-const CARDS_EPOCH_EVERY: usize = 1000;
+/// Thẻ họ chỉ dựng lại mỗi chừng này face (dựng ~250–320 ms ở 10 000 face, truy vấn đầu sau mốc phải chờ trọn lần dựng): `scripts` hiện dần mà không làm chậm lưới.
+const CARDS_EPOCH_EVERY: usize = 5000;
 
 fn level_dto(l: LangLevel) -> LangLevelDto {
     match l {
