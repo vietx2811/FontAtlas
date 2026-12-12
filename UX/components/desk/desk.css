@@ -675,3 +675,7 @@ button.fa-prev-empty { display: block; width: 100%; padding: 18px; border: 1.5px
 .fa-tray ul.fa-desk-cands .fa-desk-cand-prev { text-overflow: clip; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 /* Nút Cơ sở ghép: cỡ control chuẩn 13px, gọn. */
 .fa-basis-acts button { font-size: 13px; line-height: 1.2; padding: 4px 12px; min-height: 0; height: auto; }
+
+/* Nút chính của popover: chữ trắng trên nền accent đặc (cả sáng lẫn tối); nút phụ cùng 13px. */
+.fa-basis-acts button { font: 600 13px/1.2 var(--font-ui); }
+.fa-basis-acts button.fa-desk-place { background: var(--accent); color: #fff; }
