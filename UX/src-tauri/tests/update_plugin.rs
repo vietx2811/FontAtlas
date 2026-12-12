@@ -101,9 +101,14 @@ fn serve(version: &str, signature: String, body: Vec<u8>) -> String {
 }
 
 fn app() -> tauri::App<tauri::test::MockRuntime> {
+    app_with(&[])
+}
+
+/// Như `app()` nhưng với danh sách `endpoints` trong cấu hình (bản release dùng danh sách này, không có biến môi trường).
+fn app_with(endpoints: &[String]) -> tauri::App<tauri::test::MockRuntime> {
     let mut ctx = tauri::test::mock_context(tauri::test::noop_assets());
     ctx.config_mut().identifier = ID.into();
-    ctx.config_mut().plugins.0.insert("updater".into(), serde_json::json!({ "pubkey": "", "endpoints": [] }));
+    ctx.config_mut().plugins.0.insert("updater".into(), serde_json::json!({ "pubkey": "", "endpoints": endpoints }));
     ctx.package_info_mut().version = "0.9.0".parse().unwrap();
     tauri::test::mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(ctx).unwrap()
 }
@@ -272,4 +277,30 @@ fn the_feed_is_off_without_a_key_and_debug_needs_an_explicit_url() {
     assert!(update_tauri::source(true, None, None, "conf").is_none(), "bản debug không tự ra mạng thật");
     let dev = update_tauri::source(true, url, Some("test"), "").unwrap();
     assert!(dev.endpoint.is_some() && dev.pubkey == "test");
+}
+
+/// Bản release đọc `plugins.updater.endpoints` (2 mục: FontAtlas-releases rồi FontAtlas): mục đầu hỏng thì dùng mục sau.
+#[test]
+fn the_first_endpoint_failing_falls_back_to_the_second() {
+    let d = tempfile::tempdir().unwrap();
+    let exe = bundle(d.path(), "0.9.0");
+    let k = keys();
+    let tar = archive("0.9.1", ID);
+    let live = serve("0.9.1", sign(&k, &tar), tar);
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let a = app_with(&[format!("http://{free}/latest.json"), live]);
+    let b: Arc<dyn UpdateBackend> = Arc::new(TauriBackend::new(a.handle().clone(), Source { endpoint: None, pubkey: k.public.clone() }, Some(exe)));
+    let found = b.check().unwrap().expect("mục sau trả bản mới");
+    assert_eq!(found.version(), "0.9.1");
+}
+
+/// Cấu hình thật: đúng hai endpoint, theo thứ tự (repo công khai trước, repo nguồn sau).
+#[test]
+fn the_shipped_config_lists_both_release_repos_in_order() {
+    let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+    let eps: Vec<&str> = conf["plugins"]["updater"]["endpoints"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(eps, [
+        "https://github.com/vietx2811/FontAtlas-releases/releases/latest/download/latest.json",
+        "https://github.com/vietx2811/FontAtlas/releases/latest/download/latest.json",
+    ]);
 }

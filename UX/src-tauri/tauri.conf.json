@@ -41,7 +41,10 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": ["https://github.com/vietx2811/FontAtlas-releases/releases/latest/download/latest.json"],
+      "endpoints": [
+        "https://github.com/vietx2811/FontAtlas-releases/releases/latest/download/latest.json",
+        "https://github.com/vietx2811/FontAtlas/releases/latest/download/latest.json"
+      ],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhCMjA0RUMwMEM4OEUzOTgKUldTWTQ0Z013RTRnaS9NSUswakVqWnpjTDZJMWhNMXZvL2M0cVdGeis4OTNnOFMyL3I0ajVrWlMK"
     }
   },
