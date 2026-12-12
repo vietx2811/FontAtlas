@@ -29,9 +29,19 @@ export function useCardSet(rows: readonly FaceRow[], actions: FaceActionsApi | n
   const anchor = useRef<number | null>(null);
   const ref = useRef({ rows, sel }); ref.current = { rows, sel };
   const extraRef = useRef(extra); extraRef.current = extra;
-  // Danh sách đổi (sang trang khác, tìm lại): vùng chọn cũ không còn nghĩa.
+  // Danh sách nạp lại (kết quả tới muộn, đổi thứ tự, thêm/bớt thẻ): vùng chọn GIỮ theo id, chỉ bỏ id không còn trong danh sách mới. Sang trang khác
+  // hoặc tìm lại thì không còn id nào trùng nên tự rỗng. Mỏ neo ⇧ đặt lại (vị trí cũ không còn đáng tin).
   const sig = useMemo(() => rows.map(keyOf).join('|'), [rows]);
-  useEffect(() => { setSel(new Map()); anchor.current = null; }, [sig]);
+  useEffect(() => {
+    const now = new Map(ref.current.rows.map(r => [keyOf(r), r] as const));
+    setSel(prev => {
+      if (!prev.size) return prev;
+      const next = new Map<string, FaceRow>();
+      for (const k of prev.keys()) { const r = now.get(k); if (r) next.set(k, r); }
+      return next.size === prev.size && [...next].every(([k, r]) => prev.get(k) === r) ? prev : next;
+    });
+    anchor.current = null;
+  }, [sig]);
 
   return useMemo<CardSet>(() => {
     const clear = () => { setSel(new Map()); anchor.current = null; };
