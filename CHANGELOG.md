@@ -6,27 +6,85 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 
 ## [0.9.3] — 2026-12-12
 
-Studio kiểu mới, Anatomy dễ đọc hơn, nhãn "có lẽ" cho Serif/Script, cập nhật tự động thử hai nguồn.
-*EN: new Studio style, easier-to-read Anatomy, "probably" labels for Serif/Script, auto-update tries two sources.*
+### Tiếng Việt
 
-### Thêm mới
-- **Studio:** thẻ kiểu mới, hover giữ tên họ font kèm thông tin phụ mờ, dấu "!" xám ở góc trên phải. *(EN: new Studio cards; hover keeps the family name with a dimmed note; grey "!" top right.)*
-- **Nhãn "có lẽ":** font chưa chắc class nhưng app đoán được Serif hoặc Script hiện chip "Serif ?" kèm tooltip, không ghi phần trăm. *(EN: fonts with an uncertain class but a confident guess show "Serif ?" with a tooltip, no percentage.)*
-- **Chỉ chắc chắn:** một công tắc trong bộ lọc Phân loại, ẩn các font app chỉ đoán. Số đếm theo từng nhóm tính cùng quy tắc. *(EN: one "Certain only" switch in the class filter hides fonts the app only guessed; group counts follow the same rule.)*
-- **Chữ mẫu theo hệ chữ:** thẻ họ báo bằng dấu "!" xám khi chỉ một số kiểu có chữ mẫu đang xem (Cyrillic, Hy Lạp…). *(EN: family cards show a grey "!" when only some styles cover the sample script.)*
+#### Pairing Studio
+- Bảng gợi ý chọn theo nguồn: Đã thêm · Giống · Phong cách (Tương phản, Hài hoà…). Chọn phong cách ghép là có gợi ý ngay.
+- Thẻ gợi ý gọn: chỉ mẫu chữ và tên; thông tin phụ hiện khi rê chuột. Xem được nhiều font hơn cùng lúc, có "Xem tất cả".
+- Kéo bảng gợi ý cao lên thì vùng xem trước tự thu gọn; app nhớ chiều cao anh chọn.
+- Bảng **Cơ sở ghép**: chọn mức tương phản theo Phân loại, Độ đậm, x-height (Giống · Vừa · Khác) và ngôn ngữ, rồi Gợi ý lại.
+- Auto Combo cho thấy lý do ghép của từng gợi ý.
 
-### Cải thiện
-- **Anatomy:** số liệu gọn hơn, tiêu đề nhóm viết thường theo câu, đơn vị theo khối, slant tính theo độ (°). *(EN: tidier numbers, sentence-case group titles, units per block, slant in degrees.)*
-- **Menu Thêm vào Pairing** luôn hiện đúng danh sách Pairing mới nhất khi mở. *(EN: the Add to Pairing menu always lists current Pairings when opened.)*
-- **Vùng chọn** được giữ khi danh sách kết quả (Tương tự, So sánh) nạp lại. *(EN: the selection survives a reload of the result list.)*
-- **Sidebar** đúng màu theo chế độ sáng/tối của app, không còn lớp kính thừa. *(EN: sidebar follows the app's light/dark theme; no duplicate vibrancy layer.)*
-- **Thẻ họ** làm tươi nhanh hơn khi độ phủ ngôn ngữ đang tính nền. *(EN: family cards refresh faster while language coverage is computed in the background.)*
+#### Tìm font giống nhau
+- Tiêu đề cân đối hơn; lúc tải hiện khung chờ thay cho vòng xoay.
+- "Đi đến font" trong Side Peek mở Thư viện và chọn đúng font đó.
+- Chọn nhiều font trong danh sách Tương tự không còn bị bỏ chọn khi danh sách tải thêm.
 
-### Cập nhật tự động
-- App thử lần lượt hai nguồn: `FontAtlas-releases`, rồi `FontAtlas` nếu nguồn đầu lỗi. *(EN: the app tries `FontAtlas-releases` first, then `FontAtlas` if the first fails.)*
+#### Thông số font (Side Peek)
+- 6 số chính, mỗi số kèm Thấp / Vừa / Cao so với chính thư viện của bạn.
+- "Xem tất cả" chia nhóm rõ ràng, đơn vị ghi ở tiêu đề nhóm.
 
-### Kiểm thử
-- Test chọn vùng ở Similar/Compare chờ theo điều kiện; thêm kiểm failover của updater; QA native phủ các luồng 0.9.3. *(EN: condition-based selection tests; updater failover tests; native QA for the 0.9.3 flows.)*
+#### Phân loại
+- Nhận Sans tốt hơn: ít font bị "Chưa rõ" hơn.
+- Font app chỉ đoán được hiện "Serif ?" / "Script ?" với dấu ? xám.
+- Công tắc "Chỉ chắc chắn" trong bộ lọc Phân loại để ẩn các font app chỉ đoán.
+- Lý do phân loại viết bằng lời dễ hiểu.
+
+#### Họ font và Font Set
+- Menu họ font thống nhất ở mọi nơi, thêm Sao chép tên và Thêm vào Pairing; danh sách Pairing luôn cập nhật ngay.
+- Xuất zip đặt tên theo Font Set.
+- Dấu ! xám khi có font TTF và OTF trùng tên, và khi chỉ một số kiểu trong họ có bộ chữ đang xem.
+
+#### Cập nhật ứng dụng
+- Bản cập nhật được đăng trên hai nơi; nếu một nơi không truy cập được, app tự lấy từ nơi còn lại.
+
+#### Sửa lỗi
+- Thanh bên cập nhật đúng khi đổi giao diện sáng/tối.
+
+#### Giới hạn đã biết
+- Lần mở đầu sau khi cập nhật, app quét bộ chữ của thư viện chạy nền; trong lúc đó tìm kiếm có thể khựng ngắn vài lần.
+- Một số đặc điểm giải phẫu vẫn là Beta.
+- Bản này ký ad-hoc (chưa notarize): lần đầu mở, bấm chuột phải vào ứng dụng → Mở.
+
+### English
+
+#### Pairing Studio
+- Suggestions by source: Added · Similar · Style (Contrast, Harmony…). Pick a pairing style and suggestions appear right away.
+- Compact suggestion cards: just the sample and name; extra info appears on hover. See more fonts at once, with "Show all".
+- Drag the suggestion panel taller and the preview compacts itself; the app remembers your height.
+- **Pairing basis** panel: choose how much contrast you want in Class, Weight and x-height (Same · Some · Different) and language, then Suggest again.
+- Auto Combo shows why each suggestion pairs.
+
+#### Finding similar fonts
+- Balanced header; a skeleton shows while loading instead of a spinner.
+- "Go to font" in Side Peek opens the Library with that font selected.
+- Multi-selection in the Similar list is kept when more results load.
+
+#### Font metrics (Side Peek)
+- Six key numbers, each with Low / Medium / High relative to your own library.
+- "Show all" is grouped clearly, with units in the group headings.
+
+#### Classification
+- Better at recognising Sans: fewer fonts left as "Uncertain".
+- Fonts the app can only guess show "Serif ?" / "Script ?" with a grey ?.
+- A "Certain only" switch in the Class filter hides fonts the app only guessed.
+- Classification reasons in plain words.
+
+#### Families and Font Sets
+- One family menu everywhere, with Copy name and Add to Pairing; the Pairing list is always up to date.
+- Zip export is named after the Font Set.
+- A grey ! when TTF and OTF files share a name, and when only some styles of a family cover the script you are viewing.
+
+#### App updates
+- Updates are published in two places; if one is unreachable, the app uses the other.
+
+#### Fixes
+- The sidebar now follows light/dark theme changes correctly.
+
+#### Known limits
+- On the first launch after updating, the app scans your library's scripts in the background; search may pause briefly a few times meanwhile.
+- Some anatomy traits are still Beta.
+- Ad-hoc signed (not notarized): on first launch, right-click the app → Open.
 
 ## [0.4.0] — 2026-11-13
 
