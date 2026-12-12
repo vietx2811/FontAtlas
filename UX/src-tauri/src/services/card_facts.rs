@@ -107,7 +107,7 @@ pub(crate) fn match_catalogue(card: &FamilyCardDto, facts: &CardFacts, q: &FaceQ
         langs_unknown,
         !q.formats.is_empty() && facts.formats.is_empty(),
         !q.subclasses.is_empty(),
-        q.confident_only || q.min_confidence.is_some(),
+        q.confident_only || q.certain_only || q.min_confidence.is_some(),
         !q.traits.is_empty(),
         !q.anatomy.is_empty(),
         !q.ot_features.is_empty(),

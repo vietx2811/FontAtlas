@@ -44,7 +44,7 @@ includeSecondary: boolean,
 confidentOnly: boolean, 
 /**
  * `false` (mặc định): `classes` khớp class chính HOẶC "có lẽ là" (`FaceRowDto.likely`, chỉ Serif/Script khi class chính là uncertain);
- * bộ đếm facet lớp theo cùng quy tắc (face "có lẽ Serif" được đếm vào Serif và vẫn vào Uncertain). `true`: chỉ class chính.
+ * bộ đếm facet lớp theo cùng quy tắc (face "có lẽ Serif" được đếm vào Serif và vẫn vào Uncertain). `true`: chỉ class chính VÀ chỉ nhãn tin cậy (độ tin cậy ≥ `CONF_MIN` 0.88, như `confidentOnly`): một công tắc duy nhất cho "Chỉ chắc chắn".
  */
 certainOnly: boolean, 
 /**

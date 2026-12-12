@@ -305,7 +305,7 @@ fn min_confidence_of(q: &FaceQueryDto) -> Result<Option<f32>, CmdError> {
     {
         return Err(CmdError::invalid_arg("minConfidence: phải trong khoảng 0–1"));
     }
-    let base = q.confident_only.then_some(fontatlas_core::classify::CONF_MIN);
+    let base = (q.confident_only || q.certain_only).then_some(fontatlas_core::classify::CONF_MIN);
     Ok(match (base, q.min_confidence) {
         (Some(a), Some(b)) => Some(a.max(b)),
         (a, b) => a.or(b),
@@ -800,6 +800,12 @@ mod class_filter_tests {
         assert!(!class_hit(&v(&["sans"]), &[], false, unc, None, Some("serif"), false));
         assert!(!class_hit(&v(&["serif"]), &v(&["didone"]), false, unc, None, Some("serif"), false));
         assert!(class_hit(&v(&["uncertain"]), &[], false, unc, None, Some("serif"), false), "vẫn tính trong Uncertain");
+    }
+
+    #[test]
+    fn certain_only_also_applies_the_confidence_threshold() {
+        let q = FaceQueryDto { certain_only: true, ..Default::default() };
+        assert_eq!(min_confidence_of(&q).unwrap(), Some(fontatlas_core::classify::CONF_MIN));
     }
 
     #[test]
