@@ -12,6 +12,7 @@ UX="$(cd "$HERE/../../.." && pwd)"
 ROOT="$(cd "$UX/.." && pwd)"
 # Đường cập nhật mặc định: bản đã phát hành mới nhất (0.9.3) → bản đang làm (0.9.4); feed "mới hơn" = 0.9.5. Phiên bản chỉ là nhãn (build đè bằng --config version).
 OLD=${FONTATLAS_QA_OLD:-0.9.3} NEW=${FONTATLAS_QA_NEW:-0.9.4} NEWER=${FONTATLAS_QA_NEWER:-0.9.5}
+# FONTATLAS_QA_ACTIVATE=1: app QA được tự đưa cửa sổ lên trước (chiếm focus; chỉ khi người đang dùng máy đồng ý). Mặc định không.
 # Ca chạy (mặc định: luồng qua giao diện và hai ca endpoint dự phòng). Chạy đủ: FONTATLAS_QA_UPDATE_CASES='badsig busy good failover failover404 ui skip'
 CASES="${FONTATLAS_QA_UPDATE_CASES:-ui skip failover failover404}"
 unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_PRIVATE_KEY TAURI_PRIVATE_KEY_PATH TAURI_PRIVATE_KEY_PASSWORD
@@ -67,6 +68,19 @@ done
 FAILS=0
 check() { if eval "$2"; then printf 'OK    %s\n' "$1"; else printf 'FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); fi; }
 version_of() { /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist"; }
+ENVS=0 ENVPHASE=0
+# Hệ quả của thao tác trên giao diện: nếu pha đó không kết luận được (cửa sổ bị che/mất focus) thì báo ENV, không báo FAIL.
+ui_check() {
+  if eval "$2"; then printf 'OK    %s\n' "$1"
+  elif [ "$ENVPHASE" = 1 ]; then printf 'ENV   %s (cửa sổ bị che/mất focus: không kết luận)\n' "$1"; ENVS=$((ENVS + 1))
+  else printf 'FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); fi
+}
+# Kết luận cuối: lỗi thật = 1; chỉ có ENV = 3 (chưa kết luận, KHÔNG phải xanh); còn lại 0.
+verdict() {
+  if [ "$FAILS" != 0 ]; then echo "FAIL update_e2e: $FAILS lỗi"; exit 1; fi
+  if [ "$ENVS" != 0 ]; then echo "ENV update_e2e: không kết luận ($ENVS mục) — chạy lại khi máy rảnh, cửa sổ app không bị che"; exit 3; fi
+  echo "PASS update_e2e"
+}
 leftovers() { find "$1" -maxdepth 1 -name '.fontatlas-update-*' | wc -l | tr -d ' '; }
 
 cdhash() { codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
@@ -87,7 +101,7 @@ scenario() { # <good|badsig|busy|failover|failover404>
     failover404) flow=good; feeds="$url/gone/latest.json $url/good/latest.json" ;;
     *) feeds="$url/$m/latest.json" ;;
   esac
-  sed -e "s/__MODE__/$flow/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s#__MANY__#$QA/many#g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
+  sed -e "s/__MODE__/$flow/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s#__MANY__#$QA/many#g" -e "s/__ACTIVATE__/${FONTATLAS_QA_ACTIVATE:-0}/g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
   echo "== ca $m"
   h0="$(wc -l < "$QA/http.log" | tr -d ' ')"
   FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="$feeds" \
@@ -124,29 +138,31 @@ scenario() { # <good|badsig|busy|failover|failover404>
 # --- 0.9.2: luồng QUA GIAO DIỆN. Một lần mở app = một "pha"; mỗi pha có dòng 'done-<mode>' riêng trong settings (dữ liệu dùng chung giữa các pha của ca skip).
 launch_phase() { # <mode> <dữ liệu> <app> <thư mục feed> ; chờ dòng done-<mode>, in báo cáo của pha, rồi dừng app
   local m="$1" data="$2" app="$3" feed="$4" i p0; p0="$(python3 -I -c 'import time; print(int(time.time()*1000))')"
-  sed -e "s/__MODE__/$m/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s/__NEWER__/$NEWER/g" -e "s#__MANY__#$QA/many#g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
+  sed -e "s/__MODE__/$m/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s/__NEWER__/$NEWER/g" -e "s#__MANY__#$QA/many#g" -e "s/__ACTIVATE__/${FONTATLAS_QA_ACTIVATE:-0}/g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
   echo "== pha $m (feed $feed)"
   FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="http://127.0.0.1:$PORT/$feed/latest.json" FONTATLAS_UPDATE_PUBKEY="$PUB" "$app/Contents/MacOS/app" > "$QA/app-$m.log" 2>&1 &
   for i in $(seq 1 180); do
     sleep 2
     [ -n "$(sqlite3 "file:$data/user.db?mode=ro" "select 1 from settings where key like 'ui.qa.%' and json_extract(value,'\$.step')='done-$m' limit 1" 2>/dev/null)" ] && break
   done
-  sqlite3 "file:$data/user.db?mode=ro" "select value from settings where key >= 'ui.qa.u$p0' and key like 'ui.qa.u%' order by key" | python3 -I "$HERE/report.py" | sed "s/^/[$m] /" || FAILS=$((FAILS + 1))
+  local rc=0
+  sqlite3 "file:$data/user.db?mode=ro" "select value from settings where key >= 'ui.qa.u$p0' and key like 'ui.qa.u%' order by key" | python3 -I "$HERE/report.py" | sed "s/^/[$m] /" || rc=${PIPESTATUS[1]}
+  case "$rc" in 0) ;; 3) ENVPHASE=1; ENVS=$((ENVS + 1)) ;; *) FAILS=$((FAILS + 1)) ;; esac
   # đếm lỗi của chính pha (mọi dòng ok=0 của pha này; dòng pha trước đã được tính ở lượt trước)
 }
 scenario_ui() {
-  local dir="$APPS/ui" data="$QA/data-ui" app oldhash
+  local dir="$APPS/ui" data="$QA/data-ui" app oldhash; ENVPHASE=0
   mkdir -p "$dir" "$data"; app="$dir/Font Atlas.app"; ditto "$QA/old/Font Atlas.app" "$app"
   codesign --force --deep --sign - --preserve-metadata=entitlements "$app" 2>/dev/null; oldhash="$(cdhash "$app")"
   # pha 1: onboarding → toast → Xem → ghi chú vi/en → Cài đặt; app tự cài rồi MỞ LẠI (cùng đường dẫn) và chạy pha "relaunched" của cùng kịch bản
   launch_phase ui "$data" "$app" good
-  check "ui: bundle đã là bản $NEW" '[ "$(version_of "$app")" = "$NEW" ]'
+  ui_check "ui: bundle đã là bản $NEW" '[ "$(version_of "$app")" = "$NEW" ]'
   check "ui: bundle mới còn niêm phong hợp lệ" 'codesign --verify --deep --strict "$app" 2>/dev/null'
   for i in $(seq 1 30); do [ "$(leftovers "$dir")" = 0 ] && break; sleep 1; done
-  check "ui: bản cũ được dọn" '[ "$(leftovers "$dir")" = 0 ]'
-  check "ui: có gói sao lưu loại update" 'backups "$data" | grep -q update'
-  check "ui: gói tải từ feed cục bộ" 'grep -q "GET /good/FontAtlas_${NEW}_aarch64.app.tar.gz" "$QA/http.log"'
-  check "ui: bản mới khác bản cũ về chữ ký" '[ -n "$oldhash" ] && [ "$(cdhash "$app")" != "$oldhash" ]'
+  ui_check "ui: bản cũ được dọn" '[ "$(leftovers "$dir")" = 0 ]'
+  ui_check "ui: có gói sao lưu loại update" 'backups "$data" | grep -q update'
+  ui_check "ui: gói tải từ feed cục bộ" 'grep -q "GET /good/FontAtlas_${NEW}_aarch64.app.tar.gz" "$QA/http.log"'
+  ui_check "ui: bản mới khác bản cũ về chữ ký" '[ -n "$oldhash" ] && [ "$(cdhash "$app")" != "$oldhash" ]'
   stop_apps; sleep 1
 }
 scenario_skip() {
@@ -161,4 +177,4 @@ scenario_skip() {
 }
 for c in $CASES; do case "$c" in badsig|busy|good|failover|failover404) scenario "$c" ;; ui) scenario_ui ;; skip) scenario_skip ;; *) echo "ca không biết: $c"; FAILS=$((FAILS + 1)) ;; esac; done
 echo "log và dữ liệu: $QA"
-if [ "$FAILS" = 0 ]; then echo "PASS update_e2e"; else echo "FAIL update_e2e: $FAILS lỗi"; exit 1; fi
+verdict
