@@ -8,6 +8,7 @@ const hasFilters = (f: object): boolean => Object.values(f).some(v => v !== unde
 
 /** Tìm ô của font trong lưới, cuộn vào giữa và nháy nhẹ (class .fa-flash). Lưới dựng bất đồng bộ nên thử lại vài lần. */
 function flash(faceId: number, tries = 25): void {
+  if (typeof document === 'undefined') return; // nhịp thử lại chạy sau khi DOM đã gỡ
   const el = document.querySelector<HTMLElement>(`[data-face-id="${faceId}"]`);
   if (!el) { if (tries > 0) setTimeout(() => flash(faceId, tries - 1), 80); return; }
   el.scrollIntoView?.({ block: 'center' });
