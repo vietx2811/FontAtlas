@@ -50,7 +50,7 @@ for line in sys.stdin:
                                          ", ".join(e.get("reasons") or []), " (app trước: %s)" % app if app else ""))
         continue
     print("OK  " if d["ok"] else "FAIL", "%4ss" % d.get("t", "?"), d["step"],
-          json.dumps(d.get("detail"), ensure_ascii=False)[:600] if (not d["ok"] or d["step"] in ("env-timing", "sidebar-context-menu-tooltips")) else "")
+          json.dumps(d.get("detail"), ensure_ascii=False)[:600] if (not d["ok"] or d["step"] in ("env-timing", "sidebar-context-menu-tooltips", "tooltip-before-esc")) else "")
     seen.add(d["step"])
     if d["step"] == "env-screen":
         e = d.get("detail") or {}
