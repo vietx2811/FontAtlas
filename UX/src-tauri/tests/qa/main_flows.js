@@ -1212,7 +1212,8 @@
       tag?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); tag?.focus();
       const pop = await wait(() => document.querySelector('[data-testid=narrow-pop]'), 4000);
       await log('narrow-pop-has-action', !!pop && !!btn('Chỉ lấy 4 đầu', pop) && Math.abs(gridTop() - top3) <= 1, { pop: pop?.textContent });
-      tag?.blur?.(); await dropTips('narrow-pop'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      // Không chèn await giữa blur và Esc (kể cả dropTips): React đóng popover trước, Esc rơi xuống app và bỏ vùng chọn.
+      tag?.blur?.(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       // Chọn tất cả rồi Activate.
       await wait(() => !document.querySelector('[data-testid=narrow-pop]'), 3000);
       const selBtn = document.querySelector('[data-testid=selbar-activate]'); selBtn?.focus(); selBtn?.click();
