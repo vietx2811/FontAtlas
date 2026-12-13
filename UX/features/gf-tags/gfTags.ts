@@ -64,7 +64,7 @@ export const GF_TAG_GROUPS: ReadonlyArray<{ id: GfGroupId; tags: readonly GfTag[
     { path: '/Theme/Pixel', key: 'gft.theme_pixel', term: 'sub.pixel_bitmap' },
     { path: '/Theme/Shaded', key: 'gft.theme_shaded', term: 'sub.shaded_3d' },
     { path: '/Theme/Stencil', key: 'gft.theme_stencil', term: 'sub.stencil' },
-    { path: '/Theme/Techno', key: 'gft.theme_techno' },
+    { path: '/Theme/Techno', key: 'gft.theme_techno', term: 'sub.techno' },
     { path: '/Theme/Tuscan', key: 'gft.theme_tuscan', term: 'sub.tuscan' },
     { path: '/Theme/Wacky', key: 'gft.theme_wacky' },
     { path: '/Theme/Woodtype', key: 'gft.theme_woodtype', term: 'sub.woodtype' },

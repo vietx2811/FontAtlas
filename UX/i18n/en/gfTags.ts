@@ -69,6 +69,8 @@ export const GF_TAGS_EN: Record<keyof typeof GF_TAGS_I18N, string> = {
   'gft.group.style': 'Style',
   'gft.group.theme': 'Theme',
   'gft.group.seasonal': 'Seasonal',
+  'gft.source': 'A Google Fonts tag',
+  'gft.button': 'Google tags',
   'gft.title': 'Google Fonts tags',
   'gft.title.tip': 'Tags assigned by Google Fonts, read-only; kept apart from your own Tags.',
   'gft.likely': 'Probably the same family on Google Fonts, not confirmed.',

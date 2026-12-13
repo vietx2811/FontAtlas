@@ -3,6 +3,7 @@ import type { DUP_TERMS_EN } from './dup';
 
 /** Thuật ngữ typo giữ nguyên tiếng Anh; ở đây chỉ dịch phần chú giải. */
 export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_TERMS_EN>, string> = {
+  'term.sub.techno.gloss': 'Techno: technology-styled letters, squared strokes and cut corners, evoking machines and electronics.',
   'term.sub.fat_face.gloss': 'Fat face: extremely heavy, very high-contrast serif for large headlines (Abril Fatface).',
   'term.sub.modern.gloss': 'Modern: upright stress, high contrast, flat thin serifs (19th century).',
   'term.sub.scotch.gloss': 'Scotch: 19th-century Scottish serif, high contrast with bracketed serifs (Scotch Roman).',

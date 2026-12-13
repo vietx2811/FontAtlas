@@ -48,6 +48,7 @@ export const TERM_NAMES: Record<string, string> = {
   'sub.inline_outline': 'Inline / outline',
   'sub.pixel_bitmap': 'Pixel / bitmap',
   'sub.shaded_3d': 'Shaded 3D',
+  'sub.techno': 'Techno',
   'sub.fat_face': 'Fat face',
   'sub.modern': 'Modern',
   'sub.scotch': 'Scotch',

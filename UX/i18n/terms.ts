@@ -86,6 +86,7 @@ export const TERM_GLOSS = {
   'term.sub.art_nouveau.gloss': 'Art Nouveau: phong cách khoảng 1900, nét cong uốn lượn như cây lá.',
   'term.sub.tuscan.gloss': 'Tuscan: đầu nét chẻ đôi hoặc ba, kiểu chữ gỗ viễn Tây.',
   'term.sub.woodtype.gloss': 'Woodtype: chữ theo mẫu chữ gỗ in áp phích thế kỷ 19.',
+  'term.sub.techno.gloss': 'Techno: chữ kiểu công nghệ, nét vuông vức, góc cắt, gợi máy móc và điện tử.',
   'term.class.gloss': 'Class: nhóm kiểu dáng chữ (serif, sans, slab, script…), suy ra từ số đo. Lọc để chỉ xem các nhóm bạn chọn.',
   'term.style.gloss': 'Style: font Variable (một tệp chứa cả dải kiểu) hoặc chữ nghiêng (italic).',
   'term.lang.gloss': 'Ngôn ngữ: font phải đủ chữ và dấu của ngôn ngữ đã chọn (đủ, hoặc gần đủ).',

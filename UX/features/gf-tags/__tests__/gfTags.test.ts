@@ -5,6 +5,9 @@ import { GF_TAG_GROUPS, GF_TAG_IDS, gfTagId, pickGfTags } from '../gfTags';
 import { GF_TAGS_I18N } from '../../../i18n/gfTags';
 import { GF_TAGS_EN } from '../../../i18n/en/gfTags';
 import { TERM_NAMES } from '../../../components/ui/termNames';
+import { TERM_GLOSS } from '../../../i18n/terms';
+import { DUP_TERMS_EN } from '../../../i18n/en/dup';
+import { EN_TERMS } from '../../../i18n/en/terms';
 
 const CSV = join(__dirname, '../../../../docs/team/eval/gf-tags-families.csv');
 // Nhóm Lead không đưa vào: chất lượng nội bộ, mục đích, ký hiệu/mã vạch, Monospace (đã có class Mono).
@@ -27,6 +30,21 @@ describe('Google Fonts tag dictionary', () => {
   it('points every term tooltip at an existing term', () => {
     for (const g of GF_TAG_GROUPS) for (const tag of g.tags) if (tag.term) expect(TERM_NAMES, tag.path).toHaveProperty([tag.term]);
     expect(GF_TAG_GROUPS.find(g => g.id === 'style')!.tags.every(x => x.term)).toBe(true);
+  });
+});
+
+describe('tooltips and group names', () => {
+  it('gives every label left in English (a type term) a gloss in both languages', () => {
+    const en = { ...EN_TERMS, ...DUP_TERMS_EN } as Record<string, string>;
+    for (const g of GF_TAG_GROUPS.filter(x => x.id === 'style' || x.id === 'theme')) for (const tag of g.tags) {
+      if (GF_TAGS_I18N[tag.key] !== GF_TAGS_EN[tag.key]) continue;
+      expect(TERM_GLOSS, tag.path).toHaveProperty([`term.${tag.term}.gloss`]);
+      expect(en, tag.path).toHaveProperty([`term.${tag.term}.gloss`]);
+    }
+  });
+  it('translates the Seasonal group and names the source', () => {
+    expect([GF_TAGS_I18N['gft.group.seasonal'], GF_TAGS_EN['gft.group.seasonal']]).toEqual(['Theo mùa', 'Seasonal']);
+    expect([GF_TAGS_I18N['gft.source'], GF_TAGS_EN['gft.source']]).toEqual(['Nhãn của Google Fonts', 'A Google Fonts tag']);
   });
 });
 
