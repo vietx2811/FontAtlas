@@ -224,8 +224,10 @@ export function RoleList({ api, combo, roles, role, selected = true, pinned = []
                     : <span className="fa-desk-role-name fa-desk-role-custom">{r}</span>}
                   {drafted?.(r)
                     ? <span className="fa-desk-role-font">{nameOf(drafted(r)!)}</span>
-                    : s
+                    : s?.row
                     ? <><span className="fa-desk-role-font">{nameOf(s.row)}</span>{!renderBody && <FaceTitle api={api} face={s.row} className="fa-desk-role-prev" data-testid="role-preview-line">{sample || nameOf(s.row)}</FaceTitle>}<ClashNote faceId={s.row.faceId} inline face={{ hashHex: s.row.hashHex, faceIndex: s.row.faceIndex }} /></>
+                    : s
+                    ? <span className="fa-desk-role-font">{nameOf(null)}</span> // font đã rời thư viện: slot còn, `row` không
                     : <span className="fa-desk-role-empty">{t('desk.roleEmpty')}</span>}
                   {s?.missing && !drafted?.(r) && <NoteMark inline text={t('desk.missing')} />}
                 </button>}

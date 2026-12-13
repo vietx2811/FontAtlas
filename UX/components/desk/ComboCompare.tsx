@@ -81,7 +81,7 @@ export function ComboCompare({ api, caseId, currentId, edits = {}, onOpen, onMai
               {roles.map(r => { const s = slot(r); return <RoleLine key={r} api={api} role={r} row={s && !s.missing ? s.row : null} text={edits[r] ?? sampleFor(r)} />; })}
             </div>
             <ul className="fa-cc-fonts">
-              {roles.map(r => { const s = slot(r); return s ? <li key={r} data-role={r}>{nameOf(s.row)}<ClashNote faceId={s.row.faceId} inline />{s.missing && <NoteMark inline text={t('desk.missing')} />}<DupeLine hint={dupeHintOf(hintsByRole.get(r)!, s.row)} /></li> : null; })}
+              {roles.map(r => { const s = slot(r); return s ? <li key={r} data-role={r}>{nameOf(s.row)}{s.row && <ClashNote faceId={s.row.faceId} inline />}{s.missing && <NoteMark inline text={t('desk.missing')} />}{s.row && <DupeLine hint={dupeHintOf(hintsByRole.get(r)!, s.row)} />}</li> : null; })}
             </ul>
             <dl className="fa-cc-facts">
               <div data-testid="cc-vi"><dt><Tooltip label={t('cc.vi.tip')}><span tabIndex={0}>{t('cc.vi')}</span></Tooltip></dt><dd>
