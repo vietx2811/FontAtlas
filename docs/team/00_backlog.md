@@ -6,6 +6,10 @@
 - **Job ngôn ngữ kẹt pending khi `scans.is_busy()` dưới tải** — 07 (2026-12-13): tái hiện cơ chế chậm: ghi face_langs gặp `database is locked` → hoãn 60s → job xong 77,7s, quá hạn test; test nới 150s + in trạng thái, 20/20 xanh dưới tải. Còn cho 02: (a) DB bận → chậm 60s; (b) `run_pass` trả `Pass::default()` khi lỗi → không tự thử lại; (c) chưa loại khả năng chờ quét vô hạn. 02 nhận sau phần tag GF.
 - **sidebar-context-menu** (07, 2026-12-13): bỏ knownIssue (557e035a); nguyên nhân "tooltip nuốt Esc" chỉ là nghi vấn, chưa xác nhận; log in `tipsBefore` nếu đỏ lại.
 
+## Sau 0.9.4
+
+- **Nút lọc tag Google Fonts trên trang Google Fonts** (Lead, 2026-12-13): để sau 0.9.4. `gf_catalog_search` đã nhận `tags`, nhưng chưa có số đếm theo tag cho danh mục online (02).
+
 ## 0.9.5
 
 Chủ sản phẩm duyệt 2 tính năng (Lead chuyển, 2026-12-13). Thứ tự: xong UI tag Google Fonts (0.9.4) → mock Smart Sets (trình soạn điều kiện + sidebar, light/dark, VI) gửi Lead → chỉ code sau khi mock được duyệt. Giữ quy ước: không hộp dài full-width, note-mark "!" xám.
