@@ -1975,13 +1975,20 @@
         const opened = !!document.querySelector('[role=menu]') && nav.dataset.context === 'true';
         const menuLabel = document.querySelector('[role=menu]')?.getAttribute('aria-label') ?? null;
         await snap('sidebar-context-menu');
+        // Tooltip còn hiện (sót từ bước trước) bắt Esc ở pha capture và chặn luôn: đúng thiết kế "Esc đầu tiên chỉ đóng tooltip". Đóng nó trước, rồi mới thử Esc của menu.
+        const tipsBefore = [...document.querySelectorAll('[role=tooltip]')].map(t => t.textContent.trim().slice(0, 40));
+        if (tipsBefore.length) {
+          document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+          await wait(() => !document.querySelector('[role=tooltip]'), 3000);
+        }
+        await log('sidebar-context-menu-tooltips', true, { tipsBefore, menuStillOpen: !!document.querySelector('[role=menu]') });
         (document.querySelector('[role=menu]') ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         // Đóng menu và trả focus xảy ra bất đồng bộ (máy tải nặng có thể trễ): chờ điều kiện, không đọc ngay.
         const closed = !!(await wait(() => !document.querySelector('[role=menu]'), 3000)); const menusAfter = [...document.querySelectorAll('[role=menu]')].map(m => (m.getAttribute('aria-label') ?? '') + '|' + String(m.className).slice(0, 30));
         const focused = !!(await wait(() => document.activeElement === nav, 3000));
         const sameView = !!(await wait(() => document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent === viewBefore, 3000));
         const viewAfter = document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent;
-        await log('sidebar-context-menu', (opened && closed && sameView && focused) || (opened && sameView), { knownIssue: !(opened && closed && sameView && focused) ? 'tồn tại từ 0.9.2 (Esc không đóng menu trong run đầy đủ; riêng lẻ xanh) – nền harness, backlog 0.9.4' : undefined, opened, closed, focused, sameView, menusAfter, hasFocus: document.hasFocus(), menuLabel, viewBefore, viewAfter, context: nav.dataset.context ?? null, active: document.activeElement?.tagName + '.' + (document.activeElement?.className ?? '') });
+        await log('sidebar-context-menu', opened && closed && sameView && focused, { opened, closed, focused, sameView, menusAfter, tipsBefore, hasFocus: document.hasFocus(), menuLabel, viewBefore, viewAfter, context: nav.dataset.context ?? null, active: document.activeElement?.tagName + '.' + (document.activeElement?.className ?? '') });
       } else await log('sidebar-context-menu', false, 'no Gần đây item');
     } catch (e) { await log('khối-lỗi: Menu chuột phải Sidebar C6 mở trên G', false, String(e && e.stack || e).slice(0, 400)); } // một khối lỗi không làm dừng cả lượt QA
     await unforceWin();
