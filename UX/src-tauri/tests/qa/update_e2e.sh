@@ -3,15 +3,17 @@
 #   bash UX/src-tauri/tests/qa/update_e2e.sh
 # Ba ca: (1) badsig: gói ký bằng khoá khác phải bị từ chối, app giữ nguyên; (2) busy: đang nhập tệp thì chặn cài, không sao lưu, không đổi app;
 # (3) good: thấy bản mới → tải → kiểm chữ ký → sao lưu → cài → mở lại đúng bản mới (cả hai bản ký ad-hoc với dấu băm khác nhau).
+# (4) failover / failover404: như good nhưng feed thứ nhất chết (cổng đóng) hoặc trả 404 → app lấy bản mới từ feed thứ hai (hai repo phát hành).
 # App "đã cài" nằm trong thư mục mktemp riêng ở ~/Applications (không đụng /Applications, không đổi quyền TCC); ghi lại nếu có yêu cầu App Management.
 # Không dùng khoá thật, không build/chạy bản release, không ra mạng ngoài. CARGO_TARGET_DIR tuỳ chọn.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 UX="$(cd "$HERE/../../.." && pwd)"
 ROOT="$(cd "$UX/.." && pwd)"
-OLD=${FONTATLAS_QA_OLD:-0.9.1} NEW=${FONTATLAS_QA_NEW:-0.9.2} NEWER=${FONTATLAS_QA_NEWER:-0.9.3}
-# Ca chạy (mặc định chỉ phần ĐỔI ở 0.9.2: luồng qua giao diện). Chạy đủ: FONTATLAS_QA_UPDATE_CASES='badsig busy good ui skip'
-CASES="${FONTATLAS_QA_UPDATE_CASES:-ui skip}"
+# Đường cập nhật mặc định: bản đã phát hành mới nhất (0.9.3) → bản đang làm (0.9.4); feed "mới hơn" = 0.9.5. Phiên bản chỉ là nhãn (build đè bằng --config version).
+OLD=${FONTATLAS_QA_OLD:-0.9.3} NEW=${FONTATLAS_QA_NEW:-0.9.4} NEWER=${FONTATLAS_QA_NEWER:-0.9.5}
+# Ca chạy (mặc định: luồng qua giao diện và hai ca endpoint dự phòng). Chạy đủ: FONTATLAS_QA_UPDATE_CASES='badsig busy good failover failover404 ui skip'
+CASES="${FONTATLAS_QA_UPDATE_CASES:-ui skip failover failover404}"
 unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_PRIVATE_KEY TAURI_PRIVATE_KEY_PATH TAURI_PRIVATE_KEY_PASSWORD
 if [ -f "$HOME/.fontatlas-ci/env" ]; then . "$HOME/.fontatlas-ci/env"; fi
 [ -z "${FONTATLAS_QA_TMP:-}" ] || mkdir -p "$FONTATLAS_QA_TMP"
@@ -51,6 +53,8 @@ pack good good; pack badsig other
 mkdir -p "$QA/feed/newer"; python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); d['version']=sys.argv[3]; json.dump(d,open(sys.argv[2],'w'))" "$QA/feed/good/latest.json" "$QA/feed/newer/latest.json" "$NEWER"
 python3 -I -m http.server "$PORT" --bind 127.0.0.1 --directory "$QA/feed" > "$QA/http.log" 2>&1 &
 SERVER=$!
+# Cổng không ai lắng nghe (lấy sau khi máy chủ feed đã giữ PORT): endpoint "chết" cho ca failover.
+DEADPORT="$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
 
 # Chung khoá với run.sh: mỗi lúc chỉ một lượt QA native trên máy.
 for i in $(seq 1 600); do
@@ -66,25 +70,38 @@ version_of() { /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$
 leftovers() { find "$1" -maxdepth 1 -name '.fontatlas-update-*' | wc -l | tr -d ' '; }
 
 cdhash() { codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
+# Hai yêu cầu latest.json đầu tiên sau dòng $1 của log máy chủ feed: "<đường dẫn> <mã> " mỗi cái.
+feed_order() { tail -n +$(($1 + 1)) "$QA/http.log" | awk '$6 == "\"GET" && $7 ~ /latest\.json$/ { print $7, $9 }' | head -2 | tr '\n' ' '; }
 backups() { find "$1" -path '*Backups/*/kind' -type f -exec cat {} + 2>/dev/null; }
 # Nhiều bản sao (APFS clone, không tốn chỗ) để lượt nhập còn đang chạy lúc thử cài.
 mkdir -p "$QA/many"; for i in $(seq 1 ${FONTATLAS_QA_BUSY_FILES:-4000}); do cp -c "$UX/src-tauri/crates/fontatlas-core/tests/fixtures/bebas_neue.ttf" "$QA/many/f$i.ttf"; done
 
-scenario() { # <good|badsig|busy>
-  local m="$1" dir="$APPS/$1" data="$QA/data-$1" app oldhash t0
+scenario() { # <good|badsig|busy|failover|failover404>
+  local m="$1" dir="$APPS/$1" data="$QA/data-$1" app oldhash t0 flow="$1" feeds h0
   mkdir -p "$dir" "$data"; app="$dir/Font Atlas.app"; ditto "$QA/old/Font Atlas.app" "$app"
   codesign --force --deep --sign - --preserve-metadata=entitlements "$app" 2>/dev/null; oldhash="$(cdhash "$app")"; t0="$(date '+%Y-%m-%d %H:%M:%S')"
-  sed -e "s/__MODE__/$m/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s#__MANY__#$QA/many#g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
+  local url="http://127.0.0.1:$PORT"
+  case "$m" in
+    busy) feeds="$url/good/latest.json" ;;
+    failover) flow=good; feeds="http://127.0.0.1:$DEADPORT/latest.json $url/good/latest.json" ;;
+    failover404) flow=good; feeds="$url/gone/latest.json $url/good/latest.json" ;;
+    *) feeds="$url/$m/latest.json" ;;
+  esac
+  sed -e "s/__MODE__/$flow/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s#__MANY__#$QA/many#g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
   echo "== ca $m"
-  local url_dir="$m"; [ "$m" != busy ] || url_dir=good
-  FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="http://127.0.0.1:$PORT/$url_dir/latest.json" \
+  h0="$(wc -l < "$QA/http.log" | tr -d ' ')"
+  FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="$feeds" \
     FONTATLAS_UPDATE_PUBKEY="$PUB" "$app/Contents/MacOS/app" > "$QA/app-$m.log" 2>&1 &
   for i in $(seq 1 150); do
     sleep 2
     [ -n "$(sqlite3 "file:$data/user.db?mode=ro" "select 1 from settings where key like 'ui.qa.%' and json_extract(value,'\$.step')='done' limit 1" 2>/dev/null)" ] && break
   done
   sqlite3 "file:$data/user.db?mode=ro" "select value from settings where key like 'ui.qa.%' order by key" | python3 -I "$HERE/report.py" || FAILS=$((FAILS + 1))
-  if [ "$m" = good ]; then
+  case "$m" in
+    failover) check "feed thứ nhất là cổng đóng (không ai lắng nghe)" '! curl -fsS --max-time 3 -o /dev/null "http://127.0.0.1:$DEADPORT/latest.json" 2>/dev/null' ;;
+    failover404) check "feed thứ nhất được hỏi trước và trả 404, rồi mới sang feed thứ hai" '[ "$(feed_order "$h0")" = "/gone/latest.json 404 /good/latest.json 200 " ]' ;;
+  esac
+  if [ "$flow" = good ]; then
     check "bundle đã là bản $NEW" '[ "$(version_of "$app")" = "$NEW" ]'
     check "bundle mới còn niêm phong hợp lệ" 'codesign --verify --deep --strict "$app" 2>/dev/null'
     for i in $(seq 1 30); do [ "$(leftovers "$dir")" = 0 ] && break; sleep 1; done
@@ -142,6 +159,6 @@ scenario_skip() {
   check "skip: bundle không đổi (không cài)" '[ "$(version_of "$app")" = "$OLD" ] && [ "$(leftovers "$dir")" = 0 ]'
   check "skip: không tải gói nào" '! tail -n +$((http0 + 1)) "$QA/http.log" | grep -q "FontAtlas_${NEW}_aarch64.app.tar.gz"'
 }
-for c in $CASES; do case "$c" in badsig|busy|good) scenario "$c" ;; ui) scenario_ui ;; skip) scenario_skip ;; *) echo "ca không biết: $c"; FAILS=$((FAILS + 1)) ;; esac; done
+for c in $CASES; do case "$c" in badsig|busy|good|failover|failover404) scenario "$c" ;; ui) scenario_ui ;; skip) scenario_skip ;; *) echo "ca không biết: $c"; FAILS=$((FAILS + 1)) ;; esac; done
 echo "log và dữ liệu: $QA"
 if [ "$FAILS" = 0 ]; then echo "PASS update_e2e"; else echo "FAIL update_e2e: $FAILS lỗi"; exit 1; fi
