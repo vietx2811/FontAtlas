@@ -2,6 +2,8 @@
 
 Môi trường: bước env-screen ghi kích thước cửa sổ. Cửa sổ thấp hơn 900 điểm hoặc màn hình không phải @2x thì in dòng "ENV: …"
 (các ca kéo thả, chụp ảnh được viết cho 1400×920 @2x). Mặc định chỉ cảnh báo; FONTATLAS_QA_STRICT_ENV=1 thì tính là đỏ.
+Bước hỏng mà detail có "windowEnv" (update_flow.js: cửa sổ bị che/mất focus nên không kiểm được giao diện) in "ENV", không tính là đỏ; nếu
+ngoài ENV không còn lỗi nào thì thoát 3 (không kết luận, KHÔNG phải xanh).
 Bản ghi env-retry (bước hỏng lúc cửa sổ mất focus/bị che/đổi cỡ, đã kích hoạt lại và thử một lần) được đếm riêng; kết quả đỏ/xanh vẫn là
 của chính bước đó. FONTATLAS_QA_FRONT_LOG: file "giây<TAB>tên app đang trước" do run.sh ghi.
 """
@@ -24,11 +26,19 @@ def front_app(at):
 
 
 fail = 0
+blocked = 0
 seen = set()
 env = None
 retries = 0
 for line in sys.stdin:
     d = json.loads(line)
+    window_env = d["detail"].get("windowEnv") if isinstance(d.get("detail"), dict) else None
+    if window_env and not d["ok"]:
+        blocked += 1
+        seen.add(d["step"])
+        print("ENV ", "%4ss" % d.get("t", "?"), d["step"], "không kết luận (%s)" % ", ".join(window_env),
+              json.dumps(d["detail"].get("value"), ensure_ascii=False)[:400])
+        continue
     fail += not d["ok"]
     if d["step"] in ("env-focus", "env-retry", "env-activate") and d["ok"]:
         e = d.get("detail") or {}
@@ -40,7 +50,7 @@ for line in sys.stdin:
                                          ", ".join(e.get("reasons") or []), " (app trước: %s)" % app if app else ""))
         continue
     print("OK  " if d["ok"] else "FAIL", "%4ss" % d.get("t", "?"), d["step"],
-          json.dumps(d.get("detail"), ensure_ascii=False)[:600] if (not d["ok"] or d["step"] == "env-timing") else "")
+          json.dumps(d.get("detail"), ensure_ascii=False)[:600] if (not d["ok"] or d["step"] in ("env-timing", "sidebar-context-menu-tooltips")) else "")
     seen.add(d["step"])
     if d["step"] == "env-screen":
         e = d.get("detail") or {}
@@ -56,11 +66,14 @@ if front and os.path.exists(front):
     if locked:
         print("ENV: màn hình khoá trong lượt QA (%d/%d lần ghi) — WebView không vẽ khung hình, bước cần toast/focus có thể đỏ" % (locked, len(rows)))
 if not any(x == "done" or x.startswith("done-") for x in seen):  # done-<ca>: các pha của update_e2e.sh
-    print("FAIL    ?s done (script không chạy tới bước cuối — QA dừng sớm, app treo hoặc hết 15 phút)")
-    fail += 1
+    if blocked and not fail:
+        print("ENV     ?s done (script dừng sớm vì cửa sổ bị che/mất focus)")
+    else:
+        print("FAIL    ?s done (script không chạy tới bước cuối — QA dừng sớm, app treo hoặc hết 15 phút)")
+        fail += 1
 if env is not None and fail:
     print("ENV: các bước đỏ ở trên có thể do màn hình; trả độ phân giải thường rồi chạy lại trước khi điều tra mã")
 if env is not None and os.environ.get("FONTATLAS_QA_STRICT_ENV") == "1":
     print("FAIL    ?s env-screen (FONTATLAS_QA_STRICT_ENV=1)")
     fail += 1
-sys.exit(1 if fail else 0)
+sys.exit(1 if fail else 3 if blocked else 0)

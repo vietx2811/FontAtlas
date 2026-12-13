@@ -48,6 +48,15 @@ export const TERM_NAMES: Record<string, string> = {
   'sub.inline_outline': 'Inline / outline',
   'sub.pixel_bitmap': 'Pixel / bitmap',
   'sub.shaded_3d': 'Shaded 3D',
+  'sub.techno': 'Techno',
+  'sub.fat_face': 'Fat face',
+  'sub.modern': 'Modern',
+  'sub.scotch': 'Scotch',
+  'sub.informal_script': 'Informal script',
+  'sub.art_deco': 'Art Deco',
+  'sub.art_nouveau': 'Art Nouveau',
+  'sub.tuscan': 'Tuscan',
+  'sub.woodtype': 'Woodtype',
 };
 
 /** Nhãn dễ đọc cho ba trục chính của Properties; tên kỹ thuật (TERM_NAMES) nằm trong tooltip. */

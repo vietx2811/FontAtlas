@@ -64,6 +64,13 @@ function TermIllu({ term }: { term: string }): React.JSX.Element | null {
   return null;
 }
 
+/** Gloss mở bằng "Tên: " thì bỏ phần đó trong thẻ: tiêu đề đã ghi tên. */
+const cardBody = (gloss: string, name: string): string => {
+  if (!gloss.toLowerCase().startsWith(`${name.toLowerCase()}: `)) return gloss;
+  const rest = gloss.slice(name.length + 2);
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+};
+
 /** Thẻ giải thích: tên EN, gloss, hình (nếu có), và một dòng phụ tuỳ ý (vd quan hệ cặp). */
 export function TermCard({ term, extra }: { term: string; extra?: ReactNode }): React.JSX.Element | null {
   const gloss = termGloss(term);
@@ -73,7 +80,7 @@ export function TermCard({ term, extra }: { term: string; extra?: ReactNode }): 
     <span className="fa-term" data-term-card={key}>
       <TermIllu term={term} />
       <b>{TERM_NAMES[key] ?? key}</b>
-      <span className="fa-term-gloss">{gloss}</span>
+      <span className="fa-term-gloss">{cardBody(gloss, TERM_NAMES[key] ?? key)}</span>
       {extra ? <span className="fa-term-extra">{extra}</span> : null}
     </span>
   );

@@ -2,7 +2,17 @@ import type { TERM_GLOSS } from '../terms';
 import type { DUP_TERMS_EN } from './dup';
 
 /** Thuật ngữ typo giữ nguyên tiếng Anh; ở đây chỉ dịch phần chú giải. */
-export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_TERMS_EN>, string> = {  'term.auto_activation.gloss': 'Auto-activation: when a design app opens a document with missing fonts, it asks Font Atlas; Font Atlas finds them in your library and turns them on for that app. Unlike manual font activation, you don’t have to do anything.',
+export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_TERMS_EN>, string> = {
+  'term.sub.techno.gloss': 'Techno: technology-styled letters, squared strokes and cut corners, evoking machines and electronics.',
+  'term.sub.fat_face.gloss': 'Fat face: extremely heavy, very high-contrast serif for large headlines (Abril Fatface).',
+  'term.sub.modern.gloss': 'Modern: upright stress, high contrast, flat thin serifs (19th century).',
+  'term.sub.scotch.gloss': 'Scotch: 19th-century Scottish serif, high contrast with bracketed serifs (Scotch Roman).',
+  'term.sub.informal_script.gloss': 'Informal script: relaxed script, like quick pen writing.',
+  'term.sub.art_deco.gloss': 'Art Deco: 1920s–30s style, geometric, glamorous, strong stroke contrast.',
+  'term.sub.art_nouveau.gloss': 'Art Nouveau: around 1900, flowing organic curves like plants.',
+  'term.sub.tuscan.gloss': 'Tuscan: split or forked terminals, as in Wild West wood type.',
+  'term.sub.woodtype.gloss': 'Woodtype: modeled on 19th-century wooden poster type.',
+  'term.auto_activation.gloss': 'Auto-activation: when a design app opens a document with missing fonts, it asks Font Atlas; Font Atlas finds them in your library and turns them on for that app. Unlike manual font activation, you don’t have to do anything.',
 
   'term.x_height.gloss': 'The height of lowercase letters (like x) measured up from the baseline; the taller it is, the bigger the text looks and the easier it reads at small sizes.',
   'term.cap_height.gloss': 'The height of capital letters (like H) measured up from the baseline.',
@@ -46,7 +56,7 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'term.sub.slab.gloss': 'Slab: thick square serifs, low contrast (Rockwell, Clarendon).',
   'term.sub.geometric.gloss': 'Geometric: built from circles, squares and triangles (Futura).',
   'term.sub.humanist.gloss': 'Humanist: strokes that follow the pen, gentle contrast (Gill Sans, Optima).',
-  'term.sub.grotesque.gloss': 'Grotesque: early 20th-century sans with slight contrast (Akzidenz).',
+  'term.sub.grotesque.gloss': 'Grotesque: sans of the late 19th to early 20th century, slight stroke contrast (e.g. Akzidenz).',
   'term.sub.neo_grotesque.gloss': 'Neo-grotesque: neutral, even-stroked sans (Helvetica, Inter).',
   'term.class.slab.gloss': 'Slab: thick, slab-like serifs, even strokes, low contrast (Rockwell, Roboto Slab). A class of its own, no longer grouped under Serif.',
   'term.class.handwriting.gloss': 'Handwriting: handwritten letterforms where each letter stands apart (marker, brush pen); unlike Script, the letters don’t connect.',

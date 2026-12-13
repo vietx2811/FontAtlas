@@ -4,8 +4,14 @@
   const inv = (c, a) => T.invoke(c, a);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const MODE = '__MODE__', OLD = '__OLD__', NEW = '__NEW__';
-  const log = async (step, ok, detail) => inv('set_setting', { key: 'ui.qa.u' + Date.now() + Math.random().toString(36).slice(2, 6), value: JSON.stringify({ step, ok, detail }) });
+  // Ca qua giao diện (ui/skip*): cửa sổ bị che thì WebView không vẽ khung hình (toast không dựng). Bước đỏ lúc đó (hoặc mất focus) và bước
+  // "không có toast" xanh lúc bị che đều KHÔNG kết luận được: ghi windowEnv để report.py in ENV thay vì FAIL/OK. Lỗi thật vẫn đỏ.
+  const NO_TOAST_STEPS = ['no-toast-after-update', 'skipped-version-no-toast-after-restart'];
+  const judge = (mode, step, ok, detail, hidden, focused) => (/^(ui|skip)/.test(mode) && (ok ? hidden && NO_TOAST_STEPS.includes(step) : hidden || !focused)) ? { ok: false, detail: { windowEnv: [hidden ? 'cửa sổ bị che' : 'mất focus'], value: detail ?? null } } : { ok, detail };
+  const log = async (step, ok, detail) => { const j = judge(MODE, step, ok, detail, document.visibilityState === 'hidden', document.hasFocus()); return inv('set_setting', { key: 'ui.qa.u' + Date.now() + Math.random().toString(36).slice(2, 6), value: JSON.stringify({ step, ok: j.ok, detail: j.detail }) }); };
   const status = () => inv('update_status');
+  // FONTATLAS_QA_ACTIVATE=1 (chỉ khi chủ máy cho phép): nhờ app debug tự đưa cửa sổ lên trước (sự kiện qa-activate) để WebView vẽ khung hình.
+  const front = async () => { if ('__ACTIVATE__' === '1') { try { await inv('plugin:event|emit', { event: 'qa-activate', payload: null }); } catch (e) {} await sleep(800); } };
   const settle = async () => { let s; for (let i = 0; i < 600; i++) { s = await status(); if (!['checking', 'downloading', 'installing'].includes(s.phase)) return s; await sleep(200); } return s; };
 
   // ===== Luồng QUA GIAO DIỆN (0.9.2): toast → Xem → lớp phủ ghi chú → Cài đặt / Bỏ qua. Chạy với dữ liệu tạm, feed 127.0.0.1, khoá ký thử. =====
@@ -30,13 +36,14 @@
     return false;
   };
   const uiFlow = async () => {
+    await front();
     window.__faLocale && await wait(() => window.__faLocale, 20000); window.__faLocale?.('vi'); await sleep(300);
     const V = MODE === 'skip3' ? NEWER : NEW;
     const first = MODE === 'ui' || MODE === 'skip1';
     const st0 = await (async () => { for (let i = 0; i < 150; i++) { try { return await status(); } catch (e) { await sleep(200); } } return null; })();
     // Đang cài bản mới (sau khi mở lại): không còn gì để báo.
     if (st0 && st0.currentVersion === NEW && MODE === 'ui') {
-      await wait(() => document.querySelector('.fa-lib'), 60000); await sleep(6000);
+      await wait(() => document.querySelector('.fa-lib'), 60000); await front(); await sleep(6000);
       await log('relaunched-new-version', true, st0);
       await log('no-toast-after-update', !anyUpdateToast(), { toasts: [...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent.slice(0, 80)) });
       await log(doneStep, true); return;
@@ -57,13 +64,14 @@
     if (MODE === 'skip2') {
       // Cùng dữ liệu, cùng feed: backend vẫn thấy bản đó, nhưng giao diện phải im lặng (đã Bỏ qua).
       let s2 = null; for (let i = 0; i < 100 && !(s2 && s2.phase === 'available'); i++) { s2 = await status(); await sleep(200); }
-      await sleep(8000);
+      await front(); await sleep(8000);
       const skipped = await inv('get_setting', { key: 'ui.update.skipped' });
       await log('skipped-version-no-toast-after-restart', s2.phase === 'available' && s2.version === NEW && skipped === NEW && !anyUpdateToast(), { s2, skipped, toasts: [...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent.slice(0, 80)) });
       await log(doneStep, true); return;
     }
+    await front();
     const toast = await wait(() => toastFor(V), 40000);
-    await log(MODE === 'skip3' ? 'newer-version-toast-returns' : 'update-toast-after-splash', !!toast && !splashUp() && !onbUp(), { toast: toast ? toast.textContent.slice(0, 80) : null, splash: splashUp(), onboarding: onbUp(), skipped: await inv('get_setting', { key: 'ui.update.skipped' }) });
+    await log(MODE === 'skip3' ? 'newer-version-toast-returns' : 'update-toast-after-splash', !!toast && !splashUp() && !onbUp(), { toast: toast ? toast.textContent.slice(0, 80) : null, splash: splashUp(), onboarding: onbUp(), visibility: document.visibilityState, focused: document.hasFocus(), skipped: await inv('get_setting', { key: 'ui.update.skipped' }) });
     if (!toast) { await log(doneStep, false); return; }
     if (MODE === 'skip3') { await log(doneStep, true); return; }
     const view = [...toast.querySelectorAll('button')].find(b => b.textContent.trim() === 'Xem');
