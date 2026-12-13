@@ -70,7 +70,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const [menu, setMenu] = useState(false);
   // `.fa-tools` = ô tìm + thanh lọc canh phải; đo theo khung đó, vì bề rộng của chính thanh co theo nội dung (đo nó thì đã thu là kẹt).
   const host = () => { const p = bar.current?.parentElement; return p?.classList.contains('fa-tools') ? p : null; };
-  useLayoutEffect(() => { const h = host(); if (h) { if (fit.iconOnly) h.dataset.compact = 'true'; else delete h.dataset.compact; if (fit.iconOnly || fit.clearIcon || fit.hiddenPins > 0 || fit.merged) h.dataset.squeeze = 'true'; else delete h.dataset.squeeze; } }, [fit.iconOnly, fit.clearIcon, fit.hiddenPins, fit.merged]);
+  useLayoutEffect(() => { const h = host(); if (h) { if (fit.iconOnly) h.dataset.compact = 'true'; else delete h.dataset.compact; if (fit.iconOnly || fit.clearIcon || fit.hiddenPins > 0 || fit.merged || fit.shrunk) h.dataset.squeeze = 'true'; else delete h.dataset.squeeze; } }, [fit.iconOnly, fit.clearIcon, fit.hiddenPins, fit.merged, fit.shrunk]);
   const measure = () => {
     const el = bar.current;
     if (!el) return;
@@ -84,18 +84,24 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
     const bonus = label ? label + GAP : 0;
     const available = frame && frame.clientWidth > 0 ? frame.clientWidth - CAPSULE_PAD - (search ? search.offsetWidth + (squeezeNow ? bonus : 0) + GAP : 0) : el.clientWidth;
     const labelW = (g: GroupId) => { const w = width(`[data-group="${g}"] .fa-fg-label`); return w ? w + LABEL_GAP : 0; };
-    const full = GROUPS.map(g => width(`[data-group="${g}"]`) + (compactNow ? labelW(g) : 0));
+    // Luôn quy về bề rộng đầy đủ (dù nút đang thu) để kết quả không dao động.
+    const caretW = (g: GroupId) => { const w = width(`[data-group="${g}"] .fa-fg-caret`); return w ? w + LABEL_GAP : 0; };
+    const shrunkNow = !!el.querySelector('[data-group="google"][data-shrunk]');
+    const full = GROUPS.map(g => width(`[data-group="${g}"]`) + (compactNow ? labelW(g) : g === 'google' && shrunkNow ? labelW(g) + caretW(g) : 0));
+    const at = GROUPS.indexOf('google');
+    const shrunk = at < 0 ? undefined : full.map((w, i) => (i === at ? w - labelW('google') - caretW('google') : w));
     const clear = el.querySelector<HTMLElement>('.fa-fg-clear');
     const next = fitFilters({
       available,
       groups: full,
+      shrunk,
       compact: frame ? GROUPS.map((g, i) => full[i]! - labelW(g)) : undefined,
       compactBonus: bonus,
       pins: pins.map(p => width(`[data-group="pin:${p}"]`)),
       clear: clear ? clear.offsetWidth + (clear.dataset.icon === 'true' ? width('.fa-fg-cleartext') : 0) : 0,
       clearIcon: CLEAR_ICON_W, more: MORE_W, gap: GAP, sep: SEP_W,
     });
-    setFit(f => (f.clearIcon === next.clearIcon && f.iconOnly === next.iconOnly && f.hiddenPins === next.hiddenPins && f.merged === next.merged ? f : next));
+    setFit(f => (f.clearIcon === next.clearIcon && f.iconOnly === next.iconOnly && f.hiddenPins === next.hiddenPins && f.merged === next.merged && f.shrunk === next.shrunk ? f : next));
   };
   const latest = useRef(measure); latest.current = measure;
   useLayoutEffect(() => { latest.current(); });
@@ -126,7 +132,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const up = () => { const d = drag.current; if (d && !d.moved) drag.current = null; };
   useEffect(() => { const end = () => setTimeout(() => { drag.current = null; }, 0); document.addEventListener('pointerup', end); return () => document.removeEventListener('pointerup', end); }, []);
 
-  const button = (id: string, label: string, n: number, extra?: React.ButtonHTMLAttributes<HTMLButtonElement> & { 'data-pin'?: string }) => (
+  const button = (id: string, label: string, n: number, extra?: React.ButtonHTMLAttributes<HTMLButtonElement> & { 'data-pin'?: string; 'data-shrunk'?: string }) => (
     <button type="button" className="fa-fg-btn" data-group={id} data-set={n > 0} aria-haspopup="dialog" aria-expanded={group === id} {...extra}
       onClick={() => { if (drag.current?.moved) return; setMenu(false); setGroup(group === id ? null : id); }}>
       {id in ICON && <Icon name={ICON[id as GroupId]} size={14} />}
@@ -144,10 +150,14 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const open = group && (group.startsWith('pin:') ? pins.includes(group.slice(4)) : true) ? group : null;
   return (
     <div ref={bar} className="fa-fgroups" role="group" aria-label={t('fgrp.bar')} data-testid="filter-groups" data-merged={fit.merged || undefined}>
-      {GROUPS.map(g => <span key={g} data-out={isOut(g) || undefined}>{button(g, t(LABEL[g]), groupCount(g), {
-        title: [fit.iconOnly ? t(LABEL[g]) : '', g === 'category' ? shortcutText('⌥⌘F') : ''].filter(Boolean).join(' · ') || undefined,
-        'aria-label': fit.iconOnly ? [t(LABEL[g]), groupCount(g) || ''].join(' ').trim() : undefined,
-      })}</span>)}
+      {GROUPS.map(g => {
+        const bare = fit.iconOnly || (g === 'google' && !!fit.shrunk); // chỉ còn icon: tên ở aria-label và title
+        return <span key={g} data-out={isOut(g) || undefined}>{button(g, t(LABEL[g]), groupCount(g), {
+          title: [bare ? t(g === 'google' ? 'gft.button.tip' : LABEL[g]) : '', g === 'category' ? shortcutText('⌥⌘F') : ''].filter(Boolean).join(' · ') || undefined,
+          'aria-label': bare ? [t(LABEL[g]), groupCount(g) || ''].join(' ').trim() : undefined,
+          'data-shrunk': g === 'google' && fit.shrunk ? 'true' : undefined,
+        })}</span>;
+      })}
       {!fit.merged && shownPins > 0 && <span className="fa-fg-sep" aria-hidden />}
       {pins.map((p, i) => (
         <span key={p} data-out={isOut(`pin:${p}`) || undefined}>

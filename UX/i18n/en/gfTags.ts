@@ -7,6 +7,7 @@ export const GF_TAGS_EN: Record<keyof typeof GF_TAGS_I18N, string> = {
   'gft.group.seasonal': 'Seasonal',
   'gft.source': 'A Google Fonts tag',
   'gft.button': 'Google tags',
+  'gft.button.tip': 'Filter by Google Fonts tags',
   'gft.chip': 'Google: {name}',
   'gft.empty': 'No tags to filter by yet. Tags come from the Google Fonts catalog: open the Google Fonts page while online.',
   'gft.title': 'Google Fonts tags',

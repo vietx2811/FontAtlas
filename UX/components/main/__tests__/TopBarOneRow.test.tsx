@@ -89,7 +89,7 @@ describe('Top Bar một hàng', () => {
 
   it('hẹp thì nút nhóm chỉ còn icon (tên giữ ở aria-label), rộng lại thì chữ trở về', async () => {
     layout();
-    bar = 300; // 6×80+5×6 = 510 không vừa; 6×40+30 = 270 vừa
+    bar = 300; // 6×80+5×6 = 510 không vừa; 6×40+30 = 270 vừa (5 nhóm + Google tags, nên cần hơn 260 cũ)
     const r = await mount();
     expect(q('.fa-tools')!.dataset.compact).toBe('true');
     expect(btn('category').closest('[data-out]')).toBeNull();
@@ -132,4 +132,42 @@ describe('Top Bar một hàng', () => {
     expect(screen.getByTestId('group-popover').dataset.type).toBe('language');
     expect(screen.queryByTestId('overflow-menu')).toBeNull();
   });
+
+  /** Bề rộng đo được trên app thật (VI, cửa sổ 1440px, panel chi tiết mở). */
+  function realLayout() {
+    const W: Record<string, number> = { category: 77, properties: 86, anatomy: 79, language: 81, google: 105, more: 59, 'pin:format': 75, 'pin:styles': 107 };
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('fa-tools') ? bar : 0; });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('fa-fg-btn')) return this.dataset.shrunk ? 26 : W[this.dataset.group!] ?? 0;
+      // nhãn + 5px khe = phần dôi của nút đầy đủ so với dạng icon
+      if (this.classList.contains('fa-fg-label')) return this.closest('[data-group="google"]') ? 74 : 35;
+      if (this.classList.contains('fa-search')) return 30;
+      return 0;
+    });
+  }
+
+  it('1440px, panel chi tiết mở: Google tags thu còn icon nên chỉ dồn 1 bộ lọc ghim như trước khi có nút này', async () => {
+    realLayout();
+    useFilterBar.setState({ pins: ['format', 'styles'] });
+    bar = 632;
+    await mount();
+    expect(btn('overflow').textContent).toBe('» 1');
+    expect(btn('google').dataset.shrunk).toBe('true');
+    expect(btn('google').getAttribute('aria-label')).toBe('Google tags');
+    expect(btn('google').getAttribute('title')).toBe('Lọc theo tag Google Fonts');
+    set({ gfTags: ['/Expressive/Calm'] });
+    await settle();
+    expect(btn('google').getAttribute('aria-label')).toBe('Google tags 1');
+    expect(btn('google').querySelector('.fa-fg-n')!.textContent).toBe('1');
+  });
+
+  it('đủ chỗ thì Google tags giữ cả icon và chữ', async () => {
+    realLayout();
+    useFilterBar.setState({ pins: ['format', 'styles'] });
+    bar = 900;
+    await mount();
+    expect(btn('google').dataset.shrunk).toBeUndefined();
+    expect(btn('google').getAttribute('aria-label')).toBeNull();
+  });
+
 });

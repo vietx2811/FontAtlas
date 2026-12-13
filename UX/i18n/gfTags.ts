@@ -6,6 +6,7 @@ export const GF_TAGS_I18N = {
   'gft.group.seasonal': 'Theo mùa',
   'gft.source': 'Nhãn của Google Fonts',
   'gft.button': 'Google tags',
+  'gft.button.tip': 'Lọc theo tag Google Fonts',
   'gft.chip': 'Google: {name}',
   'gft.empty': 'Chưa có tag nào để lọc. Tag lấy từ danh mục Google Fonts, cần mở trang Google Fonts khi có mạng.',
   'gft.title': 'Google Fonts tags',

@@ -14,6 +14,7 @@
 .fa-fg-btn { position: relative; }
 .fa-fg-btn > svg { flex: none; color: var(--muted); }
 .fa-fg-btn[data-set="true"] > svg { color: inherit; }
+.fa-fg-btn[data-shrunk] > :is(.fa-fg-label, .fa-fg-caret) { position: absolute; left: 0; visibility: hidden; pointer-events: none; }
 .fa-tools[data-compact] .fa-fg-btn:not([data-pin]) > .fa-fg-label { position: absolute; left: 0; visibility: hidden; pointer-events: none; }
 .fa-fg-btn:hover { background: var(--chrome-active); }
 .fa-fg-btn[data-set="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }

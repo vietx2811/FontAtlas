@@ -8,8 +8,10 @@ export type FitInput = {
   more: number; gap: number; sep: number;
   /** Bề rộng nhóm khi chỉ còn icon (bỏ trống = không có dạng này) và chỗ dôi thêm ngoài thanh lúc đó (nhãn ô tìm ẩn đi). */
   compact?: number[]; compactBonus?: number;
+  /** Bề rộng nhóm khi riêng vài nút (Google tags) thu còn icon; dùng trước khi phải giấu bộ lọc ghim. */
+  shrunk?: number[];
 };
-export type Fit = { clearIcon: boolean; iconOnly: boolean; hiddenPins: number; merged: boolean };
+export type Fit = { clearIcon: boolean; iconOnly: boolean; hiddenPins: number; merged: boolean; shrunk?: boolean };
 
 export const FULL_FIT: Fit = { clearIcon: false, iconOnly: false, hiddenPins: 0, merged: false };
 
@@ -27,8 +29,9 @@ export function fitFilters(i: FitInput): Fit {
   const bonus = i.compactBonus ?? 0;
   if (need(small, 0) <= i.available + bonus) return { clearIcon, iconOnly: false, hiddenPins: 0, merged: false };
   // Giữ NHÃN của nhóm (người dùng cần biết nút là gì): giấu bộ lọc ghim vào "» n" trước; chỉ khi hết đường mới thu nhóm còn icon.
+  const shrink = i.shrunk ? { shrunk: true } : {};
   for (let hidden = 0; hidden <= i.pins.length; hidden += 1) {
-    if (need(small, hidden) <= i.available + bonus) return { clearIcon, iconOnly: false, hiddenPins: hidden, merged: false };
+    if (need(small, hidden, i.shrunk) <= i.available + bonus) return { clearIcon, iconOnly: false, hiddenPins: hidden, merged: false, ...shrink };
   }
   const groups = i.compact ?? i.groups;
   const iconOnly = !!i.compact;

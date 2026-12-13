@@ -25,3 +25,14 @@ describe('tràn thanh lọc: Xoá tất cả → ×, rồi bộ lọc ghim → "
     expect(at(100, { compact })).toEqual({ clearIcon: true, iconOnly: true, hiddenPins: 2, merged: true });
   });
 });
+
+describe('nút có dạng "chỉ icon" riêng (Google tags)', () => {
+  const o = { groups: [80, 86, 105], shrunk: [80, 86, 26], pins: [75, 107], clear: 0 };
+  it('đủ chỗ thì giữ chữ', () => { expect(at(1000, o).shrunk).toBeUndefined(); });
+  it('sắp phải dồn bộ lọc ghim thì thu nút đó trước', () => {
+    expect(at(420, o)).toEqual({ clearIcon: false, iconOnly: false, hiddenPins: 0, merged: false, shrunk: true });
+  });
+  it('vẫn thiếu thì thu nút đó rồi mới dồn', () => {
+    expect(at(370, o)).toEqual({ clearIcon: false, iconOnly: false, hiddenPins: 1, merged: false, shrunk: true });
+  });
+});
