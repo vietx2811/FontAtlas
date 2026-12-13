@@ -752,6 +752,9 @@ fn sources_of(c: &FamilyCardDto) -> Vec<FamilySourceDto> {
 fn catalogue_match(c: &FamilyCardDto, m: &Measured, skip: Skip) -> Match {
     let id = card_id(&c.key);
     let Some(facts) = m.built.facts.get(&id) else { return Match::No };
+    if !m.query.gf_tags.is_empty() && !m.tags.as_ref().is_some_and(|t| t.family_matches(&c.family, &m.query.gf_tags)) {
+        return Match::No;
+    }
     // chỉ chép truy vấn khi facet class cần bỏ bộ lọc của chính nó (hàm chạy cho từng thẻ)
     if skip == Skip::Class {
         let q = FaceQueryDto { classes: Vec::new(), subclasses: Vec::new(), ..m.query.clone() };
@@ -858,6 +861,7 @@ fn filters_membership(m: &FaceQueryDto) -> bool {
         || m.italic.is_some()
         || !m.classes.is_empty()
         || m.style_count.is_some()
+        || !m.gf_tags.is_empty()
 }
 
 struct Measured {
@@ -865,6 +869,8 @@ struct Measured {
     needs_measure: bool,
     query: FaceQueryDto,
     built: Arc<Built>,
+    /// File tag Google Fonts, chỉ nạp khi truy vấn lọc theo tag.
+    tags: Option<Arc<fontatlas_gfonts::tags::TagTable>>,
 }
 
 /// Họ (theo thẻ) có ít nhất một face khớp `q.measured`. `None` khi nó không lọc gì.
@@ -901,7 +907,8 @@ fn measured_set(state: &AppState, q: &FamilyQueryDto, built: &Arc<Built>) -> Res
             out.insert(id);
         }
     }
-    Ok(Some(Measured { ok: out, needs_measure: needs, query, built: built.clone() }))
+    let tags = if query.gf_tags.is_empty() { None } else { crate::services::gf::tag_table(state) };
+    Ok(Some(Measured { ok: out, needs_measure: needs, query, built: built.clone(), tags }))
 }
 
 fn sort_cards(v: &mut [&FamilyCardDto], q: &FamilyQueryDto) {

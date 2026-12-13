@@ -4,10 +4,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use app_lib::dto::family_cards::{FamilyQueryDto, FamilySourceDto};
 use app_lib::dto::gf::GfSearchDto;
 use app_lib::dto::library::{FaceKeyDto, FaceQueryDto};
 use app_lib::services::activation::NoActivation;
-use app_lib::services::{boot, gf, gf_tags, library, sources};
+use app_lib::services::{boot, family_cards, gf, gf_tags, library, sources};
 use app_lib::state::{AppDirs, AppState};
 use fontatlas_gfonts::catalog::{Catalog, Family, FileEntry, Style};
 use sha2::{Digest, Sha256};
@@ -133,4 +134,20 @@ fn online_families_carry_tags_and_can_be_filtered_and_counted() {
     let page = gf::catalog_search(&l.st, &GfSearchDto { tags: vec!["/Theme/Brush".into()], ..Default::default() }).unwrap();
     assert_eq!((page.total, page.items[0].family.as_str()), (1, "Alpha Only Online"));
     assert_eq!(gf::catalog_status(&l.st).tagged_families, 4);
+}
+
+#[test]
+fn family_cards_filter_by_tag_for_local_and_online_families() {
+    let l = lib();
+    l.write_tags();
+    let cards = |tag: &str| {
+        let q = FamilyQueryDto { measured: Some(query(&[tag])), ..Default::default() };
+        let mut v: Vec<_> = family_cards::query_families(&l.st, &q).unwrap().items.into_iter()
+            .map(|c| (c.key.source == FamilySourceDto::Google, c.family))
+            .collect();
+        v.sort();
+        v
+    };
+    assert_eq!(cards("/Sans/Humanist"), [(false, "Open Sans".to_string()), (true, "Open Sans".to_string())]);
+    assert_eq!(cards("/Theme/Brush"), [(true, "Alpha Only Online".to_string())]);
 }

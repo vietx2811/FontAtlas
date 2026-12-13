@@ -136,6 +136,10 @@ pub fn filter_facets(state: &AppState, q: &FaceQueryDto) -> Result<crate::dto::l
 }
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
+    // lọc theo tag đọc bảng dẫn xuất: khớp lại trước khi giữ khoá Store
+    if !q.gf_tags.is_empty() {
+        crate::services::gf_tags::sync(state)?;
+    }
     query_faces_within(state, q, None)
 }
 
