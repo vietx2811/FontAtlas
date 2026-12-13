@@ -63,7 +63,7 @@
       await log(doneStep, true); return;
     }
     const toast = await wait(() => toastFor(V), 40000);
-    await log(MODE === 'skip3' ? 'newer-version-toast-returns' : 'update-toast-after-splash', !!toast && !splashUp() && !onbUp(), { toast: toast ? toast.textContent.slice(0, 80) : null, splash: splashUp(), onboarding: onbUp(), skipped: await inv('get_setting', { key: 'ui.update.skipped' }) });
+    await log(MODE === 'skip3' ? 'newer-version-toast-returns' : 'update-toast-after-splash', !!toast && !splashUp() && !onbUp(), { toast: toast ? toast.textContent.slice(0, 80) : null, splash: splashUp(), onboarding: onbUp(), visibility: document.visibilityState, focused: document.hasFocus(), skipped: await inv('get_setting', { key: 'ui.update.skipped' }) });
     if (!toast) { await log(doneStep, false); return; }
     if (MODE === 'skip3') { await log(doneStep, true); return; }
     const view = [...toast.querySelectorAll('button')].find(b => b.textContent.trim() === 'Xem');
