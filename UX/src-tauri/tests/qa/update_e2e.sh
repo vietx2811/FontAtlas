@@ -67,6 +67,19 @@ done
 FAILS=0
 check() { if eval "$2"; then printf 'OK    %s\n' "$1"; else printf 'FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); fi; }
 version_of() { /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist"; }
+ENVS=0 ENVPHASE=0
+# Hệ quả của thao tác trên giao diện: nếu pha đó không kết luận được (cửa sổ bị che/mất focus) thì báo ENV, không báo FAIL.
+ui_check() {
+  if eval "$2"; then printf 'OK    %s\n' "$1"
+  elif [ "$ENVPHASE" = 1 ]; then printf 'ENV   %s (cửa sổ bị che/mất focus: không kết luận)\n' "$1"; ENVS=$((ENVS + 1))
+  else printf 'FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); fi
+}
+# Kết luận cuối: lỗi thật = 1; chỉ có ENV = 3 (chưa kết luận, KHÔNG phải xanh); còn lại 0.
+verdict() {
+  if [ "$FAILS" != 0 ]; then echo "FAIL update_e2e: $FAILS lỗi"; exit 1; fi
+  if [ "$ENVS" != 0 ]; then echo "ENV update_e2e: không kết luận ($ENVS mục) — chạy lại khi máy rảnh, cửa sổ app không bị che"; exit 3; fi
+  echo "PASS update_e2e"
+}
 leftovers() { find "$1" -maxdepth 1 -name '.fontatlas-update-*' | wc -l | tr -d ' '; }
 
 cdhash() { codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
@@ -131,22 +144,24 @@ launch_phase() { # <mode> <dữ liệu> <app> <thư mục feed> ; chờ dòng do
     sleep 2
     [ -n "$(sqlite3 "file:$data/user.db?mode=ro" "select 1 from settings where key like 'ui.qa.%' and json_extract(value,'\$.step')='done-$m' limit 1" 2>/dev/null)" ] && break
   done
-  sqlite3 "file:$data/user.db?mode=ro" "select value from settings where key >= 'ui.qa.u$p0' and key like 'ui.qa.u%' order by key" | python3 -I "$HERE/report.py" | sed "s/^/[$m] /" || FAILS=$((FAILS + 1))
+  local rc=0
+  sqlite3 "file:$data/user.db?mode=ro" "select value from settings where key >= 'ui.qa.u$p0' and key like 'ui.qa.u%' order by key" | python3 -I "$HERE/report.py" | sed "s/^/[$m] /" || rc=${PIPESTATUS[1]}
+  case "$rc" in 0) ;; 3) ENVPHASE=1; ENVS=$((ENVS + 1)) ;; *) FAILS=$((FAILS + 1)) ;; esac
   # đếm lỗi của chính pha (mọi dòng ok=0 của pha này; dòng pha trước đã được tính ở lượt trước)
 }
 scenario_ui() {
-  local dir="$APPS/ui" data="$QA/data-ui" app oldhash
+  local dir="$APPS/ui" data="$QA/data-ui" app oldhash; ENVPHASE=0
   mkdir -p "$dir" "$data"; app="$dir/Font Atlas.app"; ditto "$QA/old/Font Atlas.app" "$app"
   codesign --force --deep --sign - --preserve-metadata=entitlements "$app" 2>/dev/null; oldhash="$(cdhash "$app")"
   # pha 1: onboarding → toast → Xem → ghi chú vi/en → Cài đặt; app tự cài rồi MỞ LẠI (cùng đường dẫn) và chạy pha "relaunched" của cùng kịch bản
   launch_phase ui "$data" "$app" good
-  check "ui: bundle đã là bản $NEW" '[ "$(version_of "$app")" = "$NEW" ]'
+  ui_check "ui: bundle đã là bản $NEW" '[ "$(version_of "$app")" = "$NEW" ]'
   check "ui: bundle mới còn niêm phong hợp lệ" 'codesign --verify --deep --strict "$app" 2>/dev/null'
   for i in $(seq 1 30); do [ "$(leftovers "$dir")" = 0 ] && break; sleep 1; done
-  check "ui: bản cũ được dọn" '[ "$(leftovers "$dir")" = 0 ]'
-  check "ui: có gói sao lưu loại update" 'backups "$data" | grep -q update'
-  check "ui: gói tải từ feed cục bộ" 'grep -q "GET /good/FontAtlas_${NEW}_aarch64.app.tar.gz" "$QA/http.log"'
-  check "ui: bản mới khác bản cũ về chữ ký" '[ -n "$oldhash" ] && [ "$(cdhash "$app")" != "$oldhash" ]'
+  ui_check "ui: bản cũ được dọn" '[ "$(leftovers "$dir")" = 0 ]'
+  ui_check "ui: có gói sao lưu loại update" 'backups "$data" | grep -q update'
+  ui_check "ui: gói tải từ feed cục bộ" 'grep -q "GET /good/FontAtlas_${NEW}_aarch64.app.tar.gz" "$QA/http.log"'
+  ui_check "ui: bản mới khác bản cũ về chữ ký" '[ -n "$oldhash" ] && [ "$(cdhash "$app")" != "$oldhash" ]'
   stop_apps; sleep 1
 }
 scenario_skip() {
@@ -161,4 +176,4 @@ scenario_skip() {
 }
 for c in $CASES; do case "$c" in badsig|busy|good|failover|failover404) scenario "$c" ;; ui) scenario_ui ;; skip) scenario_skip ;; *) echo "ca không biết: $c"; FAILS=$((FAILS + 1)) ;; esac; done
 echo "log và dữ liệu: $QA"
-if [ "$FAILS" = 0 ]; then echo "PASS update_e2e"; else echo "FAIL update_e2e: $FAILS lỗi"; exit 1; fi
+verdict

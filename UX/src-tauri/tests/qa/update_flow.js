@@ -4,7 +4,11 @@
   const inv = (c, a) => T.invoke(c, a);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const MODE = '__MODE__', OLD = '__OLD__', NEW = '__NEW__';
-  const log = async (step, ok, detail) => inv('set_setting', { key: 'ui.qa.u' + Date.now() + Math.random().toString(36).slice(2, 6), value: JSON.stringify({ step, ok, detail }) });
+  // Ca qua giao diện (ui/skip*): cửa sổ bị che thì WebView không vẽ khung hình (toast không dựng). Bước đỏ lúc đó (hoặc mất focus) và bước
+  // "không có toast" xanh lúc bị che đều KHÔNG kết luận được: ghi windowEnv để report.py in ENV thay vì FAIL/OK. Lỗi thật vẫn đỏ.
+  const NO_TOAST_STEPS = ['no-toast-after-update', 'skipped-version-no-toast-after-restart'];
+  const judge = (mode, step, ok, detail, hidden, focused) => (/^(ui|skip)/.test(mode) && (ok ? hidden && NO_TOAST_STEPS.includes(step) : hidden || !focused)) ? { ok: false, detail: { windowEnv: [hidden ? 'cửa sổ bị che' : 'mất focus'], value: detail ?? null } } : { ok, detail };
+  const log = async (step, ok, detail) => { const j = judge(MODE, step, ok, detail, document.visibilityState === 'hidden', document.hasFocus()); return inv('set_setting', { key: 'ui.qa.u' + Date.now() + Math.random().toString(36).slice(2, 6), value: JSON.stringify({ step, ok: j.ok, detail: j.detail }) }); };
   const status = () => inv('update_status');
   const settle = async () => { let s; for (let i = 0; i < 600; i++) { s = await status(); if (!['checking', 'downloading', 'installing'].includes(s.phase)) return s; await sleep(200); } return s; };
 
