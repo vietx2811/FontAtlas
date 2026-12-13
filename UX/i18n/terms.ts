@@ -49,7 +49,7 @@ export const TERM_GLOSS = {
   'term.sub.slab.gloss': 'Slab: chân vuông dày, tương phản thấp (Rockwell, Clarendon).',
   'term.sub.geometric.gloss': 'Geometric: dựng từ hình tròn, vuông, tam giác (Futura).',
   'term.sub.humanist.gloss': 'Humanist: nét theo bút viết tay, tương phản nhẹ (Gill Sans, Optima).',
-  'term.sub.grotesque.gloss': 'Grotesque: sans đầu thế kỷ 20, hơi tương phản (Akzidenz).',
+  'term.sub.grotesque.gloss': 'Grotesque: sans cuối thế kỷ 19–đầu 20, nét hơi tương phản (vd Akzidenz).',
   'term.sub.neo_grotesque.gloss': 'Neo-grotesque: sans trung tính, đều nét (Helvetica, Inter).',
   'term.class.slab.gloss': 'Slab: chân vuông dày như phiến, nét đều, tương phản thấp (Rockwell, Roboto Slab). Là class riêng, không còn gộp vào Serif.',
   'term.class.handwriting.gloss': 'Handwriting: dáng chữ viết tay, từng chữ rời nhau (marker, bút lông); khác Script ở chỗ các chữ không nối liền.',

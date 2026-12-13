@@ -56,7 +56,7 @@ export const EN_TERMS: Record<Exclude<keyof typeof TERM_GLOSS, keyof typeof DUP_
   'term.sub.slab.gloss': 'Slab: thick square serifs, low contrast (Rockwell, Clarendon).',
   'term.sub.geometric.gloss': 'Geometric: built from circles, squares and triangles (Futura).',
   'term.sub.humanist.gloss': 'Humanist: strokes that follow the pen, gentle contrast (Gill Sans, Optima).',
-  'term.sub.grotesque.gloss': 'Grotesque: early 20th-century sans with slight contrast (Akzidenz).',
+  'term.sub.grotesque.gloss': 'Grotesque: sans of the late 19th to early 20th century, slight stroke contrast (e.g. Akzidenz).',
   'term.sub.neo_grotesque.gloss': 'Neo-grotesque: neutral, even-stroked sans (Helvetica, Inter).',
   'term.class.slab.gloss': 'Slab: thick, slab-like serifs, even strokes, low contrast (Rockwell, Roboto Slab). A class of its own, no longer grouped under Serif.',
   'term.class.handwriting.gloss': 'Handwriting: handwritten letterforms where each letter stands apart (marker, brush pen); unlike Script, the letters don’t connect.',
