@@ -12,6 +12,7 @@ UX="$(cd "$HERE/../../.." && pwd)"
 ROOT="$(cd "$UX/.." && pwd)"
 # Đường cập nhật mặc định: bản đã phát hành mới nhất (0.9.3) → bản đang làm (0.9.4); feed "mới hơn" = 0.9.5. Phiên bản chỉ là nhãn (build đè bằng --config version).
 OLD=${FONTATLAS_QA_OLD:-0.9.3} NEW=${FONTATLAS_QA_NEW:-0.9.4} NEWER=${FONTATLAS_QA_NEWER:-0.9.5}
+# FONTATLAS_QA_ACTIVATE=1: app QA được tự đưa cửa sổ lên trước (chiếm focus; chỉ khi người đang dùng máy đồng ý). Mặc định không.
 # Ca chạy (mặc định: luồng qua giao diện và hai ca endpoint dự phòng). Chạy đủ: FONTATLAS_QA_UPDATE_CASES='badsig busy good failover failover404 ui skip'
 CASES="${FONTATLAS_QA_UPDATE_CASES:-ui skip failover failover404}"
 unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_PRIVATE_KEY TAURI_PRIVATE_KEY_PATH TAURI_PRIVATE_KEY_PASSWORD
@@ -100,7 +101,7 @@ scenario() { # <good|badsig|busy|failover|failover404>
     failover404) flow=good; feeds="$url/gone/latest.json $url/good/latest.json" ;;
     *) feeds="$url/$m/latest.json" ;;
   esac
-  sed -e "s/__MODE__/$flow/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s#__MANY__#$QA/many#g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
+  sed -e "s/__MODE__/$flow/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s#__MANY__#$QA/many#g" -e "s/__ACTIVATE__/${FONTATLAS_QA_ACTIVATE:-0}/g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
   echo "== ca $m"
   h0="$(wc -l < "$QA/http.log" | tr -d ' ')"
   FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="$feeds" \
@@ -137,7 +138,7 @@ scenario() { # <good|badsig|busy|failover|failover404>
 # --- 0.9.2: luồng QUA GIAO DIỆN. Một lần mở app = một "pha"; mỗi pha có dòng 'done-<mode>' riêng trong settings (dữ liệu dùng chung giữa các pha của ca skip).
 launch_phase() { # <mode> <dữ liệu> <app> <thư mục feed> ; chờ dòng done-<mode>, in báo cáo của pha, rồi dừng app
   local m="$1" data="$2" app="$3" feed="$4" i p0; p0="$(python3 -I -c 'import time; print(int(time.time()*1000))')"
-  sed -e "s/__MODE__/$m/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s/__NEWER__/$NEWER/g" -e "s#__MANY__#$QA/many#g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
+  sed -e "s/__MODE__/$m/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s/__NEWER__/$NEWER/g" -e "s#__MANY__#$QA/many#g" -e "s/__ACTIVATE__/${FONTATLAS_QA_ACTIVATE:-0}/g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
   echo "== pha $m (feed $feed)"
   FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="http://127.0.0.1:$PORT/$feed/latest.json" FONTATLAS_UPDATE_PUBKEY="$PUB" "$app/Contents/MacOS/app" > "$QA/app-$m.log" 2>&1 &
   for i in $(seq 1 180); do
