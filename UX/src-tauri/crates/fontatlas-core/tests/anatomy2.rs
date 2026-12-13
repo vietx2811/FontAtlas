@@ -150,7 +150,7 @@ fn display_and_script_faces_are_not_applicable_except_gsub_traits() {
     let faces = f.faces().unwrap();
     let t = measure_traits_for(faces[0].font(), Class::Script);
     assert!(get(&t, "figures_optional").code.is_some());
-    for x in t.iter().filter(|x| x.id != "figures_optional") {
+    for x in t.iter().filter(|x| x.id != "figures_optional" && !x.id.starts_with("shape_")) {
         assert!(x.code.is_none() && x.num.is_none() && x.reason == Some("not_applicable"), "{x:?}");
     }
     assert_eq!(t.len(), measure_traits_for(faces[0].font(), Class::Sans).len());
@@ -226,5 +226,25 @@ fn q_r_y_tails_are_read_from_real_fonts() {
         assert!(!SHIPPED.iter().any(|(t, _)| *t == id), "{id}");
     }
     // đặc trưng mới ship → face đo ở anatomy2-2 phải đo lại
-    assert_eq!(fontatlas_core::anatomy2::TRAITS_VERSION, "anatomy2-3");
+    assert_eq!(fontatlas_core::anatomy2::TRAITS_VERSION, "anatomy2-4");
+}
+
+#[test]
+fn shape_axes_are_measured_as_raw_numbers_on_real_fonts() {
+    for file in ["roboto.ttf", "open_sans.ttf", "libre_baskerville.ttf", "roboto_vf.ttf"] {
+        let t = traits(file);
+        let r = get(&t, "shape_round").num.unwrap();
+        assert!((0.0..=1.0).contains(&r), "{file} round {r}");
+        assert!(get(&t, "shape_inflections").num.unwrap() >= 0.0, "{file}");
+        assert!(get(&t, "shape_extra_contours").num.unwrap() < 0.3, "{file}: font văn bản không có contour dư");
+    }
+}
+
+#[test]
+fn shape_axes_stay_applicable_to_script_and_display() {
+    let f = FontFile::open(&fixture("roboto.ttf")).unwrap();
+    let faces = f.faces().unwrap();
+    let t = fontatlas_core::anatomy2::measure_traits_for(faces[0].font(), fontatlas_core::classify::Class::Script);
+    assert!(get(&t, "shape_round").num.is_some());
+    assert!(get(&t, "e_crossbar_h_xh").num.is_none());
 }

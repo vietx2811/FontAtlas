@@ -8,7 +8,7 @@ use crate::classify::Class;
 use crate::geom::{GlyphCtx, GlyphShape, hline, vline};
 use crate::metric::Quality;
 
-pub const TRAITS_VERSION: &str = "anatomy2-3";
+pub const TRAITS_VERSION: &str = "anatomy2-4";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TraitValue {
@@ -156,7 +156,7 @@ pub fn shape_applicable(class: Class) -> bool {
 pub fn measure_traits_for(font: &FontRef, class: Class) -> Vec<TraitValue> {
     let mut out = measure_traits(font);
     if !shape_applicable(class) {
-        for t in out.iter_mut().filter(|t| t.id != "figures_optional") {
+        for t in out.iter_mut().filter(|t| t.id != "figures_optional" && !t.id.starts_with("shape_")) {
             (t.code, t.num, t.reason) = (None, None, Some("not_applicable"));
         }
     }
@@ -200,7 +200,39 @@ pub fn measure_traits_filtered(font: &FontRef, filter: Option<fn(char) -> bool>)
         value("q_tail", Quality::Estimated, glyph(&ctx, 'Q').and_then(|g| crate::tails::q_tail(&g))),
         value("r_leg", Quality::Estimated, glyph(&ctx, 'R').and_then(|g| crate::tails::r_leg(&g))),
         value("y_tail", Quality::Estimated, y_tail(&ctx)),
+        value("shape_round", Quality::Estimated, shape_round(&ctx)),
+        value("shape_inflections", Quality::Estimated, shape_inflections(&ctx, font)),
+        value("shape_extra_contours", Quality::Estimated, shape_extra(&ctx)),
     ]
+}
+
+/// Bộ chữ mẫu cho trục hình dáng, kèm số contour kỳ vọng.
+const SHAPE_SET: [(char, usize); 10] = [('n', 1), ('o', 2), ('e', 2), ('s', 1), ('H', 1), ('O', 2), ('E', 1), ('T', 1), ('L', 1), ('R', 2)];
+
+fn shape_glyphs(ctx: &GlyphCtx) -> Vec<(BezPath, usize)> {
+    SHAPE_SET.iter().filter_map(|&(c, n)| ctx.glyph(c, true).map(|g| (g.path, n))).collect()
+}
+
+fn number(v: Option<f64>) -> Out {
+    v.map(|v| (None, Some(v))).ok_or("no_glyph")
+}
+
+fn shape_round(ctx: &GlyphCtx) -> Out {
+    let p: Vec<BezPath> = shape_glyphs(ctx).into_iter().map(|g| g.0).collect();
+    number(crate::axes::shape::roundness(&p))
+}
+
+fn shape_inflections(ctx: &GlyphCtx, font: &FontRef) -> Out {
+    let upm = font.head().map(|h| f64::from(h.units_per_em())).map_err(|_| "low_confidence")?;
+    let p: Vec<BezPath> = shape_glyphs(ctx).into_iter().map(|g| g.0).collect();
+    if p.is_empty() {
+        return Err("no_glyph");
+    }
+    number(crate::axes::shape::inflections_per_em(&p, upm))
+}
+
+fn shape_extra(ctx: &GlyphCtx) -> Out {
+    number(crate::axes::shape::extra_contours(&shape_glyphs(ctx)))
 }
 
 fn glyph(ctx: &GlyphCtx, ch: char) -> Result<GlyphShape, &'static str> {
