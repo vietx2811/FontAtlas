@@ -1,0 +1,91 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMockApi } from '../../../api/mock';
+import { useFilterBar } from '../../../store/filterBar';
+import { useUiStore } from '../../../store/ui';
+import { filterChips } from '../../main/FilterChips';
+import { restrictsFaces } from '../../main/FamilyGrid';
+import { FilterGroups } from '../FilterGroups';
+import { HISTOGRAM_DEBOUNCE_MS } from '../useAxisHistograms';
+
+const initial = useUiStore.getState();
+const settle = async () => { await act(async () => { await new Promise(r => setTimeout(r, HISTOGRAM_DEBOUNCE_MS + 80)); }); };
+const filters = () => useUiStore.getState().filters;
+const set = (f: object) => act(() => { useUiStore.getState().setFilters(f); });
+const btn = () => document.querySelector<HTMLButtonElement>('[data-group="google"]');
+const chip = (path: string) => screen.getByTestId(`gftag-${path}`);
+const open = async (counts = [{ path: '/Expressive/Calm', count: 3 }]) => {
+  const api = createMockApi();
+  const facets = vi.spyOn(api, 'gfTagFacets').mockResolvedValue(counts);
+  render(<FilterGroups api={api} count={null} />);
+  fireEvent.click(btn()!);
+  await settle();
+  return { api, facets };
+};
+
+describe('lọc theo tag Google Fonts', () => {
+  beforeEach(() => { localStorage.clear(); useUiStore.setState(initial, true); useFilterBar.setState({ group: null, pins: [], dropped: null }); });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('mỗi tag đang chọn là một chip gỡ được, và lưới thẻ họ coi đó là bộ lọc theo face', () => {
+    const chips = filterChips({ gfTags: ['/Expressive/Calm', '/Sans/Humanist'] });
+    expect(chips.map(c => c.label)).toEqual(['Google: Calm', 'Google: Humanist']);
+    expect(chips[0]!.remove({ gfTags: ['/Expressive/Calm', '/Sans/Humanist'] })).toEqual({ gfTags: ['/Sans/Humanist'] });
+    expect(chips[0]!.remove({ gfTags: ['/Expressive/Calm'] })).toEqual({});
+    expect(restrictsFaces({ gfTags: ['/Expressive/Calm'] })).toBe(true);
+  });
+
+  it('nút "Google tags" đếm tag đang chọn; không có ở trang Google Fonts', () => {
+    render(<FilterGroups api={createMockApi()} count={null} />);
+    expect(btn()!.textContent).toBe('Google tags▾');
+    set({ gfTags: ['/Expressive/Calm', '/Sans/Humanist'] });
+    expect(btn()!.textContent).toBe('Google tags2▾');
+    act(() => { useUiStore.setState({ view: 'gf' }); });
+    expect(btn()).toBeNull();
+  });
+
+  it('popover: tên tiếng Anh kèm số đếm, tag không có kết quả bị mờ, bấm để bật/tắt', async () => {
+    await open();
+    expect(chip('/Expressive/Calm').textContent).toBe('Calm3');
+    expect(chip('/Expressive/Calm').dataset.zero).toBeUndefined();
+    expect(chip('/Expressive/Loud').textContent).toBe('Loud0');
+    expect(chip('/Expressive/Loud').dataset.zero).toBe('true');
+    fireEvent.click(chip('/Expressive/Calm'));
+    expect(filters().gfTags).toEqual(['/Expressive/Calm']);
+    expect(chip('/Expressive/Calm').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(chip('/Expressive/Calm'));
+    expect(filters().gfTags).toBeUndefined();
+  });
+
+  it('cột Kiểu chia hàng Sans/Serif/Slab/Script; "Theo mùa" thu gọn cho tới khi mở hoặc đang lọc', async () => {
+    await open();
+    const rows = [...document.querySelectorAll('[data-gft-sub]')].map(el => el.getAttribute('data-gft-sub'));
+    expect(rows).toEqual(['Sans', 'Serif', 'Slab', 'Script'].filter(r => rows.includes(r)));
+    expect(within(document.querySelector<HTMLElement>('[data-gft-sub="Sans"]')!).getByTestId('gftag-/Sans/Humanist')).toBeTruthy();
+    expect(screen.queryByTestId('gftag-/Seasonal/Diwali')).toBeNull();
+    fireEvent.click(screen.getByTestId('gft-seasonal'));
+    expect(chip('/Seasonal/Diwali')).toBeTruthy();
+  });
+
+  it('đang lọc theo tag mùa thì mục "Theo mùa" mở sẵn', async () => {
+    useUiStore.getState().setFilters({ gfTags: ['/Seasonal/Diwali'] });
+    await open();
+    expect(chip('/Seasonal/Diwali').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('chưa có tag nào (chưa có danh mục) thì nói rõ, không chỉ để toàn số 0', async () => {
+    await open([]);
+    expect(screen.getByTestId('gft-empty')).toBeTruthy();
+  });
+});
+
+describe('mock tag Google Fonts', () => {
+  it('lọc và đếm khớp nhau: số đếm của một tag = số face khi lọc theo tag đó', async () => {
+    const api = createMockApi();
+    const facets = await api.gfTagFacets({});
+    expect(facets.length).toBeGreaterThan(0);
+    const { path, count } = facets[0]!;
+    const page = await api.queryFaces({ gfTags: [path], offset: 0, limit: 1000 });
+    expect(page.total).toBe(count);
+  });
+});

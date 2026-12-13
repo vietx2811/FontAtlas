@@ -68,7 +68,7 @@ export function createMockOnline(o: MockOnlineOptions = {}, tasks: MockTasks = c
   const autoRecent = new Map<string, number>();
   let failOnce = o.failFamily;
 
-  const status = (): GfCatalogStatusDto => ({ available: !(o.offline && o.noCache), repoCommit: 'a1b2c3d', fetchedAt: o.offline ? null : 1764662400000, familyCount: catalog.length, offline: !!o.offline, enabled });
+  const status = (): GfCatalogStatusDto => ({ available: !(o.offline && o.noCache), repoCommit: 'a1b2c3d', fetchedAt: o.offline ? null : 1764662400000, familyCount: catalog.length, taggedFamilies: catalog.length, offline: !!o.offline, enabled });
   const need = () => { if (!enabled) throw new CmdError('disabled', 'online sources are off'); };
   const downloaded = () => catalog.filter(f => f.state !== 'notDownloaded');
 

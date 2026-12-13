@@ -9,6 +9,7 @@ export type Credit = { id: string; name: string; by: string; licence: string; wh
 
 export const CREDITS: readonly Credit[] = [
   { id: 'hyperglot', name: 'Hyperglot', by: 'Rosetta Type/Research & contributors', licence: 'Apache-2.0', what: 'credits.what.hyperglot', group: 'data', fullText: 'LICENSE-hyperglot.txt' },
+  { id: 'gf-tags', name: 'Google Fonts tags', by: 'Google Fonts', licence: 'No licence declared (tags/)', what: 'credits.what.gfTags', group: 'data' },
   { id: 'siglip2', name: 'SigLIP 2 (siglip2-base-patch16-224)', by: 'Google', licence: 'Apache-2.0', what: 'credits.what.siglip2', group: 'model' },
   { id: 'candle', name: 'candle', by: 'Hugging Face', licence: 'MIT OR Apache-2.0', what: 'credits.what.candle', group: 'model' },
   { id: 'tauri', name: 'Tauri', by: 'Tauri Programme (CrabNebula)', licence: 'Apache-2.0 OR MIT', what: 'credits.what.tauri', group: 'engine' },

@@ -10,6 +10,7 @@ import './selectionPeek.css';
 import { Icon } from '../sidebar/icons';
 import { ClassChip } from './ClassChip';
 import { FontInfoCard } from './FontInfoCard';
+import { GfTagBlock } from './GfTagBlock';
 import { StyleDropdown, styleLabel } from './StyleDropdown';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import { ActiveRow } from '../activation/ActiveRow';
@@ -85,6 +86,7 @@ export function DetailPanel({ api }: { api: Api }): React.JSX.Element | null {
           <div className="fa-p-sub" data-testid="panel-sub">{fmt}{detail?.row.onCloudOnly && <NoteMark kind="info" inline testId="cloud-only-note" text={t('cloud.note')} />}</div>
           {detail && face && detail.row.hashHex === face.hashHex && detail.row.faceIndex === face.faceIndex && <ClassChip key={`${face.hashHex}:${face.faceIndex}`} api={api} face={face} info={detail.classificationInfo} onChanged={retry} />}
           {styles.length > 0 && <StyleDropdown styles={styles} value={label} onChange={setStyle} loader={loaderFor(api)} family={{ on: familyOn, onToggle: () => void flow.toggle(styles.map(s => s.face), !familyOn) }} />}
+          {detail && face && detail.row.hashHex === face.hashHex && detail.row.faceIndex === face.faceIndex && <GfTagBlock api={api} face={face} />}
           <FontInfoCard detail={detail} expanded={infoExpanded} onToggle={toggleInfo} onReveal={() => { if (face) void api.revealInFinder(face); }} />
         </div>
       )}

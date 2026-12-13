@@ -192,6 +192,7 @@ export const SETTINGS_I18N = {
   'credits.group.engine': 'Lõi ứng dụng',
   'credits.group.ui': 'Giao diện',
   'credits.what.hyperglot': 'Dữ liệu chính tả theo ngôn ngữ (chữ cái và dấu), để biết font hỗ trợ ngôn ngữ nào.',
+  'credits.what.gfTags': 'Tag cảm xúc, kiểu chữ, chủ đề của từng họ font Google, app tự tải khi dùng Online Sources.',
   'credits.hyperglot.changes': 'Đã chuyển sang JSON gọn, chỉ giữ ngôn ngữ đã kiểm chứng; không có mã Hyperglot nào chạy trong app.',
   'credits.fullText': 'Toàn văn giấy phép: {file} trong thư mục Resources của app.',
   'credits.what.siglip2': 'Model nhìn ảnh dùng để tìm font có dáng chữ tương tự; tải về máy khi bạn bật phân tích hình ảnh.',

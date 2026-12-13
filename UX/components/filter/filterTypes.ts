@@ -9,10 +9,11 @@ import { AXIS_GROUPS } from './axisGroups';
 export const isAxisType = (id: string): boolean => AXIS_GROUPS.some(g => g.axes.includes(id));
 
 /** Mục không áp được cho họ chưa tải (cần đo hình chữ / đọc file): ẩn ở trang Google Fonts. Weight, Width lọc được theo danh mục. */
-export const catalogHidden = (id: string): boolean => id === 'anatomy' || id === 'ot' || (isAxisType(id) && id !== 'weight_class' && id !== 'width_class' && id !== 'contrast');
+export const catalogHidden = (id: string): boolean => id === 'anatomy' || id === 'ot' || id === 'gftags' || (isAxisType(id) && id !== 'weight_class' && id !== 'width_class' && id !== 'contrast');
 
 export function typeLabel(id: string): string {
   switch (id) {
+    case 'gftags': return t('gft.title');
     case 'class': return t('adv.class');
     case 'style': return t('adv.style');
     case 'vi': return t('adv.vi');
@@ -50,11 +51,12 @@ export function typeOfChip(id: string): string {
   if (head === 'trait') return 'traits';
   if (head === 'ot') return 'ot';
   if (head === 'format') return 'format';
+  if (head === 'gftag') return 'gftags';
   if (id === 'styleCount') return 'styles';
   return id;
 }
 
-export const GROUPS = ['category', 'properties', 'anatomy', 'language', 'more'] as const;
+export const GROUPS = ['category', 'properties', 'anatomy', 'language', 'google', 'more'] as const;
 export type GroupId = (typeof GROUPS)[number];
 /** Nhóm nào đếm chip này (id của filterChips). */
 export function groupOfChip(id: string): GroupId {
@@ -62,6 +64,7 @@ export function groupOfChip(id: string): GroupId {
   if (type === 'class') return 'category';
   if (type === 'lang' || type === 'vi') return 'language';
   if (type === 'anatomy') return 'anatomy';
+  if (type === 'gftags') return 'google';
   if (id === 'italic' || id === 'weightClass' || id === 'widthClass' || id.startsWith('axis:') || id === 'trait:monoline' || id === 'trait:high_contrast') return 'properties';
   return 'more';
 }

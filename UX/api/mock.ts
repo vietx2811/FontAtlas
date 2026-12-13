@@ -1,3 +1,4 @@
+import { matchesGfTags, mockGfTags } from './mockGfTags';
 // Backend giả cho dev (trình duyệt/`cargo tauri dev` không có 6a) và Vitest. Hành vi bám bảng lệnh 6a.
 import { createMockUpdate, type MockUpdateOptions } from './mockUpdate';
 import { ANATOMY_ORDER, anatomyCodes } from '../components/filter/anatomyTraits';
@@ -247,6 +248,7 @@ export function createMockApi(o: MockOptions = {}): Api {
         (q.collectionId == null || !!col?.faces.has(keyOf(r))) &&
         (!q.tagIds?.length || q.tagIds.every(id => tags.get(id)?.faces.has(keyOf(r)))) &&
         (!q.langs?.length || matchesLangs(r, q.langs, q.langMode)) &&
+        (!q.gfTags?.length || matchesGfTags(r.family, q.gfTags)) &&
         (q.vi !== 'full' || r.viMissing === 0) && (q.vi !== 'supported' || r.supportsVi));
       if (q.sort === 'match' && wanted) hits = hits.sort((a, b) => wanted.get(keyOf(a))! - wanted.get(keyOf(b))!);
       else if (q.sort === 'released' || q.sort === 'file_created') {
@@ -504,6 +506,16 @@ export function createMockApi(o: MockOptions = {}): Api {
         out.push({ family: r.family, start: i, count: 1, matchCount: 1, styleTotal: totals.get(fold(r.family)) ?? 1 });
       });
       return out;
+    },
+    async gfFaceTags(face) {
+      const r = rows.find(x => x.hashHex === face.hashHex && x.faceIndex === face.faceIndex);
+      return r ? mockGfTags(r.family) : null;
+    },
+    async gfTagFacets(q = {}) {
+      const { items } = await this.queryFaces({ ...q, gfTags: [], offset: 0, limit: Infinity });
+      const counts = new Map<string, number>();
+      for (const r of items) for (const tag of mockGfTags(r.family)?.tags ?? []) counts.set(tag.path, (counts.get(tag.path) ?? 0) + 1);
+      return [...counts].map(([path, count]) => ({ path, count }));
     },
     async filterFacets() {
       return { otFeatures: [{ value: 'liga', count: 60 }, { value: 'kern', count: 58 }, { value: 'onum', count: 14 }, { value: 'lnum', count: 22 }, { value: 'smcp', count: 9 }, { value: 'ss01', count: 7 }], colorNo: 90, colorYes: 4, formats: [{ value: 'ttf', count: 70 }, { value: 'otf', count: 22 }, { value: 'woff2', count: 2 }] };

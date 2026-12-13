@@ -89,7 +89,7 @@ describe('Top Bar một hàng', () => {
 
   it('hẹp thì nút nhóm chỉ còn icon (tên giữ ở aria-label), rộng lại thì chữ trở về', async () => {
     layout();
-    bar = 260; // 5×80+4×6 = 424 không vừa; 5×40+24 = 224 vừa
+    bar = 300; // 6×80+5×6 = 510 không vừa; 6×40+30 = 270 vừa
     const r = await mount();
     expect(q('.fa-tools')!.dataset.compact).toBe('true');
     expect(btn('category').closest('[data-out]')).toBeNull();
@@ -103,7 +103,7 @@ describe('Top Bar một hàng', () => {
   it('thiếu chỗ: Xoá tất cả thành ×, bộ lọc ghim vào "» n" và mở được từ đó', async () => {
     layout();
     useFilterBar.setState({ pins: ['format', 'styles'] });
-    bar = 330;
+    bar = 370;
     await mount();
     set({ classes: ['serif'] });
     await settle();

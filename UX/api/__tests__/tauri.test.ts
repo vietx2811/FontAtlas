@@ -513,3 +513,15 @@ describe('Sao lưu dữ liệu + nhận Organized (M4)', () => {
     expect((await api.libraryAdoptOrganized()).batchId).toBe(4); expect(last().cmd).toBe('library_adopt_organized');
   });
 });
+
+describe('Google Fonts tags', () => {
+  it('gọi đúng lệnh và truyền bộ lọc dạng FaceQueryDto', async () => {
+    const api = createTauriApi();
+    await api.gfFaceTags({ hashHex: 'ab', faceIndex: 0 });
+    expect(last()).toEqual({ cmd: 'gf_face_tags', args: { face: { hashHex: 'ab', faceIndex: 0 } } });
+    reply = () => [];
+    await api.gfTagFacets({ gfTags: ['/Expressive/Calm'] });
+    expect(last().cmd).toBe('gf_tag_facets');
+    expect((last().args.q as { gfTags: string[] }).gfTags).toEqual(['/Expressive/Calm']);
+  });
+});

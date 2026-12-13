@@ -1,0 +1,16 @@
+/* Ba cột; cột Kiểu rộng hơn vì có nhãn hàng Sans/Serif/Slab/Script. */
+.fa-gft-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); }
+.fa-gft-cols > section { padding: 0 14px; min-width: 0; }
+.fa-gft-cols > section:first-child { padding-left: 0; }
+.fa-gft-cols > section:last-child { padding-right: 0; }
+.fa-gft-cols > section + section { border-left: 1px solid var(--border); }
+.fa-gft-cols h4 { margin: 0 0 8px; font-size: 12px; }
+.fa-gft-chips { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.fa-gft-sub { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+.fa-gft-sub > span { font-size: 12px; color: var(--muted); padding-top: 4px; }
+.fa-gft-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; font-size: 12px; cursor: pointer; }
+.fa-gft-chip[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.fa-gft-chip[data-zero] { opacity: .45; }
+.fa-gft-n { font-size: 11px; color: var(--muted); }
+.fa-gft-more { display: flex; gap: 6px; margin: 12px 0 8px; padding: 8px 0 0; width: 100%; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.fa-gft-empty { margin: 0 0 10px; font-size: 12px; color: var(--muted); }

@@ -47,6 +47,8 @@ export type GfCatalogStatusDto = {
   /** Epoch ms lần lấy gần nhất; null = chưa từng. */
   fetchedAt: number | null;
   familyCount: number;
+  /** Số họ trong danh mục có ít nhất một tag Google Fonts. */
+  taggedFamilies: number;
   offline: boolean;
   /** Công tắc `online_sources_enabled`. Tắt = không gọi mạng. */
   enabled: boolean;

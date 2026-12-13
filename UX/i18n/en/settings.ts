@@ -194,6 +194,7 @@ export const EN_SETTINGS: Record<keyof typeof SETTINGS_I18N, string> = {
   'credits.group.engine': 'App core',
   'credits.group.ui': 'Interface',
   'credits.what.hyperglot': 'Orthography data per language (letters and marks), used to tell which languages a font supports.',
+  'credits.what.gfTags': 'Feeling, style and theme tags for each Google Fonts family, downloaded by the app when Online Sources are on.',
   'credits.hyperglot.changes': 'Converted to compact JSON, verified languages only; no Hyperglot code runs in the app.',
   'credits.fullText': 'Full licence text: {file} in the app’s Resources folder.',
   'credits.what.siglip2': 'Vision model used to find fonts with a similar look; downloaded to your Mac when you turn on image analysis.',

@@ -1,3 +1,4 @@
+import type { GfFaceTagsDto, GfTagCountDto } from '../bindings';
 // Mọi lệnh backend đi qua một interface; tên phương thức = tên lệnh 6a (camelCase).
 // Cài đặt thật: api/tauri.ts (invoke + Channel). Cài đặt giả: api/mock.ts (dev không có Tauri, Vitest).
 import type { SimilarFacePage } from './types';
@@ -317,6 +318,10 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   gfCatalogRefresh(force: boolean): Promise<GfCatalogStatusDto>;
   gfCatalogSearch(q: GfSearchDto): Promise<GfSearchPageDto>;
   gfFamilyDetail(family: string): Promise<GfDetailDto>;
+  /** Tag Google Fonts của một face; `exact: false` = khớp theo tên họ ("khả năng cao"). null = không có. */
+  gfFaceTags(face: FaceKeyDto): Promise<GfFaceTagsDto | null>;
+  /** Số face theo tag, cùng bộ lọc `q` (bỏ chính lựa chọn tag). Rỗng khi chưa có danh mục Google Fonts. */
+  gfTagFacets(q?: FaceQuery): Promise<GfTagCountDto[]>;
   /** Tải style Regular vào bộ nhớ đệm xem trước (không cài, không bật, không lập chỉ mục). FE giữ tối đa 4 yêu cầu cùng lúc. */
   gfPreviewFetch(families: string[]): Promise<GfPreviewDto[]>;
   /** Tải mọi style → kiểm sha256 → ghi → lập chỉ mục → (activate) bật. Trả taskId; tiến độ ở TaskHub (groupKey `gf:<họ>`). */

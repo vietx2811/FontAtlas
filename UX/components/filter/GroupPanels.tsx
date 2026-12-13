@@ -10,6 +10,7 @@ import { TermTip, termKey } from '../ui/terms';
 import { AXIS_GROUPS } from './axisGroups';
 import { FilterEditor, SlantQuick } from './FilterEditor';
 import { useFilterFacets } from './useFilterFacets';
+import { GfTagsPanel } from './GfTagsPanel';
 import { typeLabel, typeTerm, type GroupId } from './filterTypes';
 
 /** Mục đã có chỗ riêng trong Properties; phần còn lại nằm ở "Số đo khác". */
@@ -39,6 +40,7 @@ export function Section({ api, id }: { api: Api; id: string }): React.JSX.Elemen
 export function GroupPanel({ api, group }: { api: Api; group: GroupId }): React.JSX.Element {
   if (group === 'category') return <Section api={api} id="class" />;
   if (group === 'language') return <Section api={api} id="lang" />;
+  if (group === 'google') return <GfTagsPanel api={api} />;
   if (group === 'anatomy') return <Section api={api} id="anatomy" />;
   if (group === 'properties') return <Properties api={api} />;
   return <More api={api} />;

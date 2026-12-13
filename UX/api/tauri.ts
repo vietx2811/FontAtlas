@@ -367,7 +367,7 @@ export function createTauriApi(): Api {
 }
 
 /** Online Sources (hợp đồng 02, bindings gf_ và adobe_). Giao diện dùng kiểu có trường tuỳ chọn; ở đây điền mặc định cho DTO truy vấn. */
-function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfDeactivate' | 'adobeFamilies' | 'adobeFontsRefresh' | 'adobeOpenCreativeCloud' | 'gfAutoRecent' | 'gfAutoUndo'> {
+function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatus' | 'gfCatalogRefresh' | 'gfCatalogSearch' | 'gfFamilyDetail' | 'gfFaceTags' | 'gfTagFacets' | 'gfPreviewFetch' | 'gfDownload' | 'gfRemoveDownload' | 'gfUndoRemove' | 'gfUpdatesList' | 'gfUpdate' | 'gfManagedFolder' | 'gfDeactivate' | 'adobeFamilies' | 'adobeFontsRefresh' | 'adobeOpenCreativeCloud' | 'gfAutoRecent' | 'gfAutoUndo'> {
   const none = (p: Promise<unknown>): Promise<void> => p.then(() => undefined);
   return {
     gfCatalogStatus: () => call('gf_catalog_status'),
@@ -382,6 +382,8 @@ function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatu
       return { total: r.total, items: r.items as GfFamilyDto[] };
     },
     gfFamilyDetail: family => call('gf_family_detail', { family }),
+    gfFaceTags: face => call('gf_face_tags', { face }),
+    gfTagFacets: (q = {}) => call('gf_tag_facets', { q: toFaceQueryDto(q) }),
     // `url` là tên file trong bộ nhớ đệm xem trước (rỗng = họ này không xem trước được).
     gfPreviewFetch: async families => (await call('gf_preview_fetch', { families })).map(p => ({ family: p.family, url: p.url ? fontUrl(p.url) : '' })),
     gfDownload: (family, activate, auto) => call('gf_download', { family, activate, auto: auto ?? null }),
