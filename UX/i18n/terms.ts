@@ -173,6 +173,6 @@ export const TERM_GLOSS = {
   'anat.stalled.tip': 'Chưa đo được, thường do file chưa đọc được (vd. font trên cloud chưa tải về).',
   'anat.count.tip': '{n} font',
   'anat.chip.aria': '{trait}: {code}, {n} font',
-  'term.aaker.gloss': 'Năm chiều tính cách thương hiệu của Jennifer Aaker: Sincerity (chân thành), Excitement (sôi nổi), Competence (năng lực), Sophistication (tinh tế), Ruggedness (mạnh mẽ). Font được chấm theo năm chiều này.',
+  'term.aaker.gloss': 'Năm chiều tính cách thương hiệu của Jennifer Aaker: Sincerity (chân thành), Excitement (sôi nổi), Competence (năng lực), Sophistication (tinh tế), Ruggedness (thô ráp, gồ ghề, cứng rắn). Font được chấm theo năm chiều này.',
   'term.superfamily.gloss': 'Hai họ font vẽ chung một hệ (vd bản Serif và bản Sans cùng nhà thiết kế): ghép lại luôn hợp nhau.',
 } as const;

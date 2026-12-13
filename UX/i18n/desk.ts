@@ -317,7 +317,7 @@ export const DESK_I18N = {
   'basis.p.excitement': 'Sôi nổi',
   'basis.p.competence': 'Năng lực',
   'basis.p.sophistication': 'Tinh tế',
-  'basis.p.ruggedness': 'Mạnh mẽ',
+  'basis.p.ruggedness': 'Thô ráp',
   'basis.languages': 'Ngôn ngữ',
   'basis.lang.vi': 'Đủ tiếng Việt',
   'basis.reset': 'Đặt lại',
