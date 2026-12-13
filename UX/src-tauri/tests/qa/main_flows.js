@@ -26,6 +26,16 @@
   // Khi thả không nhận (over != 'ok'): ghi phần tử thật sự nằm dưới con trỏ để biết đích bị che hay khuất.
   const dropHit = (x, y, target) => { const h = document.elementFromPoint(x, y), r = target.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y), view: [window.innerWidth, window.innerHeight], rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], inTarget: !!h && target.contains(h), hit: h ? `${h.tagName.toLowerCase()}.${String(h.className?.baseVal ?? h.className).trim().split(/\s+/).slice(0, 3).join('.')}` : null, drop: Object.keys(h?.closest('[data-drop-col],[data-drop-case],[data-testid]')?.dataset ?? {}).slice(0, 3), stack: document.elementsFromPoint(x, y).slice(0, 5).map(n => `${n.tagName.toLowerCase()}.${String(n.className?.baseVal ?? n.className).trim().split(/\s+/).slice(0, 2).join('.')}:${getComputedStyle(n).pointerEvents}`), pointer: [Math.round(x), Math.round(y)], lastRealPtr: lastReal, nowMs: Math.round(performance.now()) }; };
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
+  // Tooltip đang mở nuốt Esc đầu (Tooltip.tsx: capture trên document + stopPropagation; chủ ý). Đóng nó trước để Esc của bước đi tới popover/màn cần đóng.
+  // Chỉ gửi Esc khi có tooltip thật (không có thì Esc thừa sẽ lọt vào app). Trả nhãn các tooltip đã thấy để bước ghi vào detail.
+  const dropTips = async step => {
+    const tips = [...document.querySelectorAll('[role=tooltip]')].map(t => t.textContent.trim().slice(0, 40));
+    if (!tips.length) return tips;
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const gone = !!(await wait(() => !document.querySelector('[role=tooltip]'), 3000));
+    await log('tooltip-before-esc', true, { step, tips, gone });
+    return tips;
+  };
   // MÔI TRƯỜNG: bước cần focus ghi trạng thái cửa sổ trước khi chạy. Chỉ khi cửa sổ app thử mất focus / bị che / đổi cỡ thì bước hỏng được
   // thử lại MỘT lần sau khi kích hoạt lại cửa sổ (báo cáo đếm riêng). Điều kiện kiểm không đổi; thử lại vẫn hỏng là FAIL.
   let blurs = 0, resizes = 0; window.addEventListener('blur', () => blurs++); window.addEventListener('resize', () => resizes++);
@@ -61,7 +71,7 @@
   const pop = () => (section?.isConnected ? section : null);
   const GROUP_OF = { style: 'properties', weight_class: 'properties', lang: 'language', class: 'category' };
   const chipOf = type => document.querySelector(`.fa-topbar [data-group="${GROUP_OF[type]}"][data-set="true"]`); // nút nhóm đang có lọc
-  const closePop = async () => { if (anyPop()) document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })); await wait(() => !anyPop(), 5000); section = null; };
+  const closePop = async () => { if (anyPop()) await dropTips('filter-popover'); if (anyPop()) document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' })); await wait(() => !anyPop(), 5000); section = null; };
   // Loại lọc → [nhóm, mục]. Trục đo không có mục riêng thì mở từ "Số đo khác" của Properties (hiện ngay trong popover).
   const SECTIONS = { class: ['category', 'class'], lang: ['language', 'lang'], style: ['properties', 'slant_deg'], x_height_em: ['properties', 'x_height_em'], contrast: ['properties', 'contrast'], weight_class: ['properties', 'weight_class'] };
   const addFilter = async type => {
@@ -778,6 +788,7 @@
     const tbRatio = tbBg && tbFg ? (() => { const [l1, l2] = [lumOf(tbBg), lumOf(tbFg)].sort((p, q) => q - p); return (l1 + 0.05) / (l2 + 0.05); })() : null;
     await log('sidebar-selected-contrast-dark', !!navSel && navBg && navBg.length >= 3 && (navBg[3] === undefined || navBg[3] === 1) && navRatio >= 4.5 && lumOf(navBg) < 0.12 && tbRatio !== null && tbRatio >= 3, { navBg, navFg, navRatio, tbBg, tbFg, tbRatio });
     if (prevTheme) document.documentElement.dataset.theme = prevTheme; else document.documentElement.removeAttribute('data-theme');
+    await dropTips('compare-close-keeps-selection');
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await wait(() => !document.querySelector('.cmp-tbl') && document.querySelector('[data-testid=selection-count]'), 25000);
     await log('compare-close-keeps-selection', !document.querySelector('.cmp-tbl') && /^2 đã chọn$/.test(document.querySelector('[data-testid=selection-count]')?.textContent ?? ''), { count: document.querySelector('[data-testid=selection-count]')?.textContent });
@@ -793,6 +804,7 @@
     const prLabels = document.querySelectorAll('[data-testid=pair-label]').length;
     const prCrashed = /Lỗi giao diện/.test(document.body.textContent ?? '');
     await log('pair-these-open', !!prRoot && !prAlert && !prCrashed && (comboN === 0 ? !!document.querySelector('[data-testid=zero-state]') : comboN <= 3 && prLabels >= comboN), { comboN, prLabels, prAlert, prCrashed, first: document.querySelector('[data-testid=pair-summary]')?.textContent });
+    await dropTips('pair-these-close-keeps-selection');
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await wait(() => !document.querySelector('.pr') && document.querySelector('[data-testid=selection-count]'), 8000);
     await log('pair-these-close-keeps-selection', !document.querySelector('.pr') && /^2 đã chọn$/.test(document.querySelector('[data-testid=selection-count]')?.textContent ?? ''), { count: document.querySelector('[data-testid=selection-count]')?.textContent });
@@ -823,6 +835,7 @@
     // Esc bỏ chọn: chờ menu/hộp nhập/tooltip đã đóng (điều kiện thật, không đoán thời gian), rồi gửi Esc tới phần tử đang focus như bàn phím thật.
     const overlays = () => document.querySelector('[role=menu], [role=dialog], [role=alertdialog], [role=tooltip]');
     const idle = await wait(() => !overlays() && document.querySelector('[data-testid=selection-count]'), 10000);
+    await dropTips('escape-clears');
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     const cleared = await wait(() => !document.querySelector('[data-testid=selection-count]') && cells().every(c => c.getAttribute('aria-selected') !== 'true'), 8000);
     await log('escape-clears', !!idle && !!cleared, { idleBeforeEsc: !!idle, left: cells().filter(c => c.getAttribute('aria-selected') === 'true').length, overlay: overlays()?.outerHTML.slice(0, 160) ?? null, active: document.activeElement && (document.activeElement.tagName + '.' + String(document.activeElement.className).slice(0, 40)), bar: document.querySelector('[data-testid=selection-count]')?.textContent ?? null });
@@ -1100,7 +1113,7 @@
         await log('multiselect-cmd', two === 2 && twoText.startsWith('2') && toggled === 1, { two, twoText, toggled });
         hit(fams()[0]); await settle(200); hit(fams()[2], { shiftKey: true }); await settle(300); const range = chosen();
         key('a', { metaKey: true }); await settle(600); const all = chosen(), allText = peekText();
-        key('Escape'); await settle(300); const none = chosen();
+        await dropTips('multiselect-shift'); key('Escape'); await settle(300); const none = chosen();
         hit(fams()[0]); await settle(200); fams()[0].focus(); key('ArrowRight', {}, fams()[0]); await settle(300);
         const moved = fams()[1]?.closest('[data-testid=family-slot]')?.dataset.selected === 'true' && chosen() === 1;
         key('ArrowRight', { shiftKey: true }, fams()[1]); await settle(300); const grown = chosen();
@@ -1118,7 +1131,7 @@
         act('fav')?.click(); const favOff = !!(await wait(() => fams().slice(0, 2).every(c => c.querySelector('[data-testid=family-favorite]')?.getAttribute('aria-pressed') === 'false'), 8000));
         const pj = act('project'); const pjInfo = pj && { dis: pj.disabled, aria: pj.getAttribute('aria-disabled'), txt: pj.textContent.trim().slice(0, 30) }; pj?.click(); const menu = await wait(() => document.querySelector('[role=menu]'), 8000); const roles = [...document.querySelectorAll('[role=menu],[role=dialog],[role=listbox],.fa-toast')].map(e => e.getAttribute('role') + ':' + e.textContent.slice(0, 60));
         if (menu) key('Escape', {}, menu); await settle(300);
-        key('Escape'); const cleared = !!(await wait(() => chosen() === 0 && !document.querySelector('[data-testid=selection-peek]'), 5000));
+        await dropTips('multiselect-actions'); key('Escape'); const cleared = !!(await wait(() => chosen() === 0 && !document.querySelector('[data-testid=selection-peek]'), 5000));
         await log('multiselect-actions', !!peek && bar && offered.length === 6 && favOn && favAfter > favBefore && favOff && !!menu && cleared, { bar, offered, favOn, favBefore, favAfter, favOff, menu: !!menu, cleared, pjInfo, roles });
       }
       altG(); await wait(() => !document.querySelector('[data-testid=family-grid]') && cells().length > 0, 10000);
@@ -1199,6 +1212,7 @@
       tag?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); tag?.focus();
       const pop = await wait(() => document.querySelector('[data-testid=narrow-pop]'), 4000);
       await log('narrow-pop-has-action', !!pop && !!btn('Chỉ lấy 4 đầu', pop) && Math.abs(gridTop() - top3) <= 1, { pop: pop?.textContent });
+      // Không chèn await giữa blur và Esc (kể cả dropTips): React đóng popover trước, Esc rơi xuống app và bỏ vùng chọn.
       tag?.blur?.(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       // Chọn tất cả rồi Activate.
       await wait(() => !document.querySelector('[data-testid=narrow-pop]'), 3000);
@@ -1736,6 +1750,7 @@
             const browsers = (rows ?? []).filter(r => /^(com\.apple\.safari|com\.google\.chrome|org\.mozilla\.firefox|com\.microsoft\.edgemac|company\.thebrowser\.browser|com\.brave\.browser|com\.operasoftware\.opera|com\.vivaldi\.vivaldi|win:exe:(chrome|msedge|firefox|brave|opera|vivaldi|iexplore)\.exe$|win:pfn:thebrowsercompany\.arc_)/i.test(r.dataset.bundle ?? '')).length;
             const web = !!document.querySelector('[data-testid=app-web-note]');
             const save = document.querySelector('[data-testid=app-save]');
+            await dropTips('desk-open-with-apps');
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             const closed = await wait(() => !document.querySelector('[data-testid=app-list]'), 8000);
             await log('desk-open-with-apps', !!list && !!rows && browsers === 0 && web && !!save && save.disabled && !!closed, { rows: rows?.length ?? 0, browsers, web, saveDisabled: save?.disabled, closed: !!closed });
@@ -1868,9 +1883,10 @@
           for (const th of ['dark', 'light']) { document.documentElement.dataset.theme = th; await settle(250); await snap('view-options-' + th); }
           document.querySelector('[data-testid=view-reset]')?.click();
           await wait(() => document.querySelectorAll('[data-testid=face-format]').length > 0, 8000);
+          const tipsBefore = await dropTips('view-options');
           (document.activeElement && document.querySelector('[data-testid=view-pop]')?.contains(document.activeElement) ? document.activeElement : document.querySelector('[data-testid=view-pop]') ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
           await wait(() => !document.querySelector('[data-testid=view-pop]'), 3000); // Esc đóng popover; chờ commit React khi máy tải nặng
-          const ok = before > 0 && after === 0 && Math.abs(h1 - h0) < 1 && !document.querySelector('[data-testid=view-pop]'), detail = { before, after, h0, h1, popOpen: !!document.querySelector('[data-testid=view-pop]'), tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true]')].map(e => (e.getAttribute('aria-label') ?? e.className)), active: document.activeElement?.outerHTML?.slice(0, 120) };
+          const ok = before > 0 && after === 0 && Math.abs(h1 - h0) < 1 && !document.querySelector('[data-testid=view-pop]'), detail = { before, after, h0, h1, popOpen: !!document.querySelector('[data-testid=view-pop]'), tipsBefore, tip: [...document.querySelectorAll('[role=tooltip]')].map(e => e.textContent), overlays: [...document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true]')].map(e => (e.getAttribute('aria-label') ?? e.className)), active: document.activeElement?.outerHTML?.slice(0, 120) };
           await wait(() => document.activeElement === vb(), 1000);
           focusBack = [document.activeElement === vb(), { active: document.activeElement?.tagName + '.' + (document.activeElement?.getAttribute('data-testid') ?? '') }];
           return [ok && focusBack[0], { ...detail, focusBack: focusBack[1], viewOk: ok }];
@@ -1942,6 +1958,7 @@
         await settle(300);
         const o = measure();
         await snap('topbar-search-' + w);
+        await dropTips('topbar-search');
         q('.fa-search input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         const collapsed = !!(await wait(() => q('.fa-search').getBoundingClientRect().width <= 80, 5000));
         await log('topbar-search-shortcut-' + w, opened && collapsed && o.oneRow && o.inside && o.barFits, { opened, collapsed, focus, ...o });
