@@ -6,12 +6,14 @@ mod pair_axes;
 mod pairing;
 mod profile;
 mod reference;
+mod shape_reference;
 mod similar;
 mod superfamily;
 
 pub use pair_axes::{AxisGroup, AxisLabel, PairAxis, Relation, Thresholds, label_axes, same_size};
 pub use profile::{AxisId, FaceKey, FaceProfile, Q, Reading, Role};
 pub use reference::{AxisQuantiles, IndexError, MIN_SAMPLES, ReferenceTable};
+pub use shape_reference::{ShapeQuantiles, ShapeReference};
 
 pub const SCORER_VERSION: &str = "pair-0.1.0";
 pub use embed_index::{ExactEmbeddings, RERANK_CANDIDATES};
