@@ -1,5 +1,5 @@
 //! Truy vấn lưới thư viện: tìm, lọc, sắp xếp, phân trang phía backend.
-use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION};
+use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TRAITS_VERSION, TRAITS_VERSION_PREVIOUS};
 use rusqlite::{OptionalExtension, ToSql};
 use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
@@ -353,6 +353,7 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
         let codes: Vec<&str> = t.codes.iter().map(String::as_str).filter(|c| known.contains(c)).collect();
         let mut any = Vec::new();
         p.push(Value::Text(TRAITS_VERSION.into()));
+        p.push(Value::Text(TRAITS_VERSION_PREVIOUS.into()));
         p.push(Value::Text((*id).into()));
         if !codes.is_empty() {
             any.push(format!("t.code IN ({})", vec!["?"; codes.len()].join(",")));
@@ -365,13 +366,13 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
         w.push(match q.anatomy_group {
             AnatomyGroup::Face => format!(
                 "EXISTS (SELECT 1 FROM face_traits t WHERE t.hash = fi.hash AND t.face_index = f.face_index \
-                 AND t.traits_version = ? AND t.trait_id = ? AND ({any}))"
+                 AND t.traits_version IN (?, ?) AND t.trait_id = ? AND ({any}))"
             ),
             // family khớp khi ≥ 1 kiểu của nó khớp: lấy cả family (các bộ lọc khác vẫn áp từng kiểu)
             AnatomyGroup::Family => format!(
                 "EXISTS (SELECT 1 FROM faces f2 JOIN files fi2 ON fi2.file_id = f2.file_id \
                  JOIN face_traits t ON t.hash = fi2.hash AND t.face_index = f2.face_index \
-                 WHERE f2.family_key = f.family_key AND t.traits_version = ? AND t.trait_id = ? AND ({any}))"
+                 WHERE f2.family_key = f.family_key AND t.traits_version IN (?, ?) AND t.trait_id = ? AND ({any}))"
             ),
         });
     }

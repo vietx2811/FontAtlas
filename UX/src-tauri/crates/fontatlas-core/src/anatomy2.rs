@@ -9,6 +9,9 @@ use crate::geom::{GlyphCtx, GlyphShape, hline, vline};
 use crate::metric::Quality;
 
 pub const TRAITS_VERSION: &str = "anatomy2-4";
+/// Version liền trước, còn ĐỌC được cho mặt chưa đo lại (facet, bộ lọc, panel không trống sau cập nhật). Chỉ ghi ở đây khi các đặc trưng
+/// đã ship của nó mang cùng nghĩa; cập nhật mỗi lần tăng `TRAITS_VERSION`.
+pub const TRAITS_VERSION_PREVIOUS: &str = "anatomy2-3";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TraitValue {

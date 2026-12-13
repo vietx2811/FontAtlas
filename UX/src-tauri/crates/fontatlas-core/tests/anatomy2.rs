@@ -248,3 +248,9 @@ fn shape_axes_stay_applicable_to_script_and_display() {
     assert!(get(&t, "shape_round").num.is_some());
     assert!(get(&t, "e_crossbar_h_xh").num.is_none());
 }
+
+#[test]
+fn previous_traits_version_is_the_one_right_before() {
+    let n = |v: &str| v.rsplit_once('-').and_then(|(_, n)| n.parse::<u32>().ok()).expect(v);
+    assert_eq!(n(fontatlas_core::anatomy2::TRAITS_VERSION_PREVIOUS) + 1, n(fontatlas_core::anatomy2::TRAITS_VERSION), "tăng TRAITS_VERSION thì cập nhật cả PREVIOUS");
+}

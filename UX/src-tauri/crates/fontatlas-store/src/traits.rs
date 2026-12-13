@@ -2,7 +2,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TraitValue};
+use fontatlas_core::anatomy2::{NOT_APPLICABLE, SHIPPED, TraitValue, TRAITS_VERSION_PREVIOUS};
 use rusqlite::params;
 
 use crate::error::StoreError;
@@ -73,10 +73,11 @@ impl Store {
         Ok((pending.clamp(0, total.max(0)) as u64, total.max(0) as u64))
     }
 
-    /// Thay toàn bộ đặc trưng của một face ở `version`.
+    /// Ghi đặc trưng của một face ở `version`, xoá MỌI hàng cũ của face đó (kể cả version trước): chỉ là dữ liệu suy ra, mỗi face
+    /// chỉ giữ một version nên bảng không phình theo mỗi lần tăng version.
     pub fn put_face_traits(&self, key: &FaceKey, version: &str, traits: &[TraitValue]) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;
-        tx.execute("DELETE FROM face_traits WHERE hash = ?1 AND face_index = ?2 AND traits_version = ?3", params![&key.hash[..], key.face_index, version])?;
+        tx.execute("DELETE FROM face_traits WHERE hash = ?1 AND face_index = ?2", params![&key.hash[..], key.face_index])?;
         {
             let mut ins = tx.prepare("INSERT INTO face_traits (hash, face_index, traits_version, trait_id, code, num, quality, reason) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)")?;
             for t in traits {
@@ -115,7 +116,8 @@ impl Store {
         let tx = self.conn.unchecked_transaction()?;
         let marks = vec!["?"; SHIPPED.len()].join(",");
         let mut cells: HashMap<([u8; 32], u32), [u8; SHIPPED_LEN]> = HashMap::new();
-        let ids = || std::iter::once(version).chain(SHIPPED.iter().map(|(id, _)| *id));
+        // mặt chưa đo lại vẫn đếm theo version trước; `put_face_traits` xoá hàng cũ nên mỗi mặt chỉ có một version
+        let ids = || [version, TRAITS_VERSION_PREVIOUS].into_iter().chain(SHIPPED.iter().map(|(id, _)| *id));
         // Hai truy vấn thay cho COALESCE(code, reason): hàng có mã chỉ cần cột của chỉ mục (trait_id, code, hash, face_index,
         // version) nên không phải nhảy vào bảng; chỉ hàng không mã mới tra `reason`.
         let mut put = |r: &rusqlite::Row<'_>, code_slot: &dyn Fn(usize, Option<&str>) -> u8| -> Result<(), StoreError> {
@@ -133,7 +135,7 @@ impl Store {
         {
             let mut st = self.conn.prepare(&format!(
                 "SELECT hash, face_index, trait_id, code FROM face_traits
-                 WHERE traits_version = ? AND trait_id IN ({marks}) AND code IS NOT NULL"
+                 WHERE traits_version IN (?, ?) AND trait_id IN ({marks}) AND code IS NOT NULL"
             ))?;
             let mut rows = st.query(rusqlite::params_from_iter(ids()))?;
             while let Some(r) = rows.next()? {
@@ -146,14 +148,23 @@ impl Store {
         {
             let mut st = self.conn.prepare(&format!(
                 "SELECT hash, face_index, trait_id, NULL FROM face_traits
-                 WHERE traits_version = ? AND trait_id IN ({marks}) AND code IS NULL AND reason = '{NOT_APPLICABLE}'"
+                 WHERE traits_version IN (?, ?) AND trait_id IN ({marks}) AND code IS NULL AND reason = '{NOT_APPLICABLE}'"
             ))?;
             let mut rows = st.query(rusqlite::params_from_iter(ids()))?;
             while let Some(r) = rows.next()? {
                 put(r, &|t, _| SHIPPED[t].1.len() as u8)?;
             }
         }
-        let pending = self.traits_pending(version, usize::MAX >> 1)?.into_iter().map(|p| (p.key.hash, p.key.face_index)).collect();
+        // "đang đo" trên facet chỉ là mặt chưa có số đo nào đọc được (cả version trước)
+        let mut old = self.conn.prepare("SELECT EXISTS (SELECT 1 FROM face_traits WHERE hash = ?1 AND face_index = ?2 AND traits_version = ?3)")?;
+        let mut pending = std::collections::HashSet::new();
+        for p in self.traits_pending(version, usize::MAX >> 1)? {
+            let measured_before: bool = old.query_row(params![&p.key.hash[..], p.key.face_index, TRAITS_VERSION_PREVIOUS], |r| r.get(0))?;
+            if !measured_before {
+                pending.insert((p.key.hash, p.key.face_index));
+            }
+        }
+        drop(old);
         tx.commit()?;
         Ok(TraitSnapshot { cells, pending })
     }
@@ -170,7 +181,13 @@ impl Store {
         Ok(out)
     }
 
+    /// Đặc trưng của face ở `version`; chưa đo lại thì trả số đo version trước (rỗng = chưa đo).
     pub fn face_traits(&self, key: &FaceKey, version: &str) -> Result<Vec<StoredTrait>, StoreError> {
+        let rows = self.face_traits_at(key, version)?;
+        if rows.is_empty() { self.face_traits_at(key, TRAITS_VERSION_PREVIOUS) } else { Ok(rows) }
+    }
+
+    fn face_traits_at(&self, key: &FaceKey, version: &str) -> Result<Vec<StoredTrait>, StoreError> {
         let mut st = self.conn.prepare("SELECT trait_id, code, num, quality, reason FROM face_traits WHERE hash = ?1 AND face_index = ?2 AND traits_version = ?3 ORDER BY trait_id")?;
         let rows = st.query_map(params![&key.hash[..], key.face_index, version], |r| {
             Ok(StoredTrait { id: r.get(0)?, code: r.get(1)?, num: r.get::<_, Option<f64>>(2)?.map(|v| v as f32), quality: r.get(3)?, reason: r.get(4)? })
