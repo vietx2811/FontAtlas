@@ -28,8 +28,9 @@ fn measure(path: &std::path::Path, face_index: u32) -> Vec<TraitValue> {
 pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let mut pass = Pass::default();
     let _low = LowPriority::enter();
-    let Ok(store) = Store::open_library_only(&state.dirs.data) else { return pass };
-    let Ok(pending) = store.traits_pending(TRAITS_VERSION, usize::MAX >> 1) else { return pass };
+    let failed = Pass { db_error: true, ..Pass::default() };
+    let Ok(store) = Store::open_library_only(&state.dirs.data) else { return failed };
+    let Ok(pending) = store.traits_pending(TRAITS_VERSION, usize::MAX >> 1) else { return failed };
     let total = store.traits_progress(TRAITS_VERSION).map_or(0, |(_, t)| t);
     let mut job = (!pending.is_empty()).then(|| Job::new(state, Phase::Traits, pending.len(), total));
     for p in pending {
@@ -71,6 +72,7 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
             }
         } else {
             pass.skipped += 1;
+            pass.db_error = true;
         }
         // đang dùng app: nghỉ thêm để chiếm ≲ nửa một lõi (QoS utility đã nhường phần lớn)
         std::thread::sleep(Duration::from_millis(if state.activity.in_use() { IN_USE_PAUSE_MS } else { 1 }));

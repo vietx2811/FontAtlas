@@ -559,3 +559,93 @@ fn rows_carry_scripts_the_face_fully_covers_once_langs_are_computed() {
     let has = |f: &str, sc: &str| page.items.iter().find(|r| r.family.contains(f)).and_then(|r| r.scripts.as_ref()).is_some_and(|s| s.iter().any(|x| x == sc));
     assert!(has("Roboto", "Cyrl") && has("Roboto", "Grek"));
 }
+
+/// Luồng nền tự thử lại lỗi DB tạm thời sau vài giây, không cần ai đánh thức (không chờ `RETRY_AFTER` 60 s).
+fn completes_by_itself(st: &Arc<AppState>) {
+    let t = Instant::now();
+    loop {
+        let l = langs::language_list(st, &FaceQueryDto::default()).unwrap();
+        if l.complete {
+            return;
+        }
+        assert!(t.elapsed() < Duration::from_secs(20), "không tự thử lại: {:?}, passes={}", l.ready, st.langs.passes());
+        std::thread::sleep(Duration::from_millis(200));
+        st.langs.bump();
+    }
+}
+
+fn sql(st: &Arc<AppState>, q: &str) {
+    st.with_store(|s| {
+        s.conn().execute_batch(q).unwrap();
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_locked_write_is_retried_soon_without_a_new_signal() {
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    settle(&st);
+    make_stale(&st);
+    sql(&st, "DELETE FROM face_lang_state");
+    sql(&st, "CREATE TRIGGER deny_all BEFORE INSERT ON face_lang_state BEGIN SELECT RAISE(ABORT, 'database is locked'); END");
+    let before = st.langs.passes();
+    langs::ensure_started(&st);
+    let t = Instant::now();
+    while st.langs.passes() == before {
+        assert!(t.elapsed() < Duration::from_secs(60));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    wait_idle(&st);
+    sql(&st, "DROP TRIGGER deny_all");
+    completes_by_itself(&st);
+    st.langs.shutdown();
+}
+
+#[test]
+fn a_failed_pending_read_is_retried_soon_without_a_new_signal() {
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    settle(&st);
+    make_stale(&st);
+    sql(&st, "ALTER TABLE face_lang_state RENAME TO face_lang_state_away");
+    let before = st.langs.passes();
+    langs::ensure_started(&st);
+    let t = Instant::now();
+    while st.langs.passes() == before {
+        assert!(t.elapsed() < Duration::from_secs(60));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    wait_idle(&st);
+    sql(&st, "ALTER TABLE face_lang_state_away RENAME TO face_lang_state");
+    completes_by_itself(&st);
+    st.langs.shutdown();
+}
+
+#[test]
+fn a_locked_trait_write_is_retried_soon_too() {
+    use fontatlas_core::anatomy2::TRAITS_VERSION;
+    let td = tempfile::tempdir().unwrap();
+    let st = state(td.path());
+    settle(&st);
+    wait_idle(&st);
+    sql(&st, "DELETE FROM face_traits");
+    sql(&st, "CREATE TRIGGER deny_traits BEFORE INSERT ON face_traits BEGIN SELECT RAISE(ABORT, 'database is locked'); END");
+    let before = st.langs.passes();
+    langs::ensure_started(&st);
+    let t = Instant::now();
+    while st.langs.passes() == before || st.langs.is_running() {
+        assert!(t.elapsed() < Duration::from_secs(60));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    sql(&st, "DROP TRIGGER deny_traits");
+    let pending = || st.with_store(|s| Ok(s.traits_pending(TRAITS_VERSION, 1)?)).unwrap().len();
+    assert_eq!(pending(), 1, "còn face chờ đo");
+    let t = Instant::now();
+    while pending() != 0 {
+        assert!(t.elapsed() < Duration::from_secs(20), "không tự thử lại số đo");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    st.langs.shutdown();
+}

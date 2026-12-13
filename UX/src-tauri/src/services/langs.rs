@@ -28,6 +28,39 @@ pub fn evaluate_face(face: &fontatlas_core::Face<'_>) -> Vec<LangRow> {
 /// Chờ trước khi thử lại các face lượt trước phải bỏ qua (iCloud chưa tải, volume chưa mount, ghi lỗi).
 const RETRY_AFTER: Duration = Duration::from_secs(60);
 
+/// Lỗi DB tạm thời (khoá ghi, mở/đọc lỗi) thử lại sau chừng này, gấp đôi mỗi lần lỗi liên tiếp, trần `RETRY_AFTER`.
+const DB_RETRY_FIRST: Duration = Duration::from_secs(2);
+
+/// Trần chờ quét của MỘT lượt: quét liên tục không được treo job mãi; hết trần thì chạy tiếp ở QoS thấp.
+const SCAN_WAIT_MAX: Duration = Duration::from_secs(30);
+
+/// Hạn thử lại sau một lượt; `db_streak` = số lượt liên tiếp dính lỗi DB (gồm lượt này).
+fn retry_delay(db_streak: u32, skipped: bool) -> Option<Duration> {
+    if db_streak > 0 {
+        return Some((DB_RETRY_FIRST * (1 << (db_streak - 1).min(5))).min(RETRY_AFTER));
+    }
+    skipped.then_some(RETRY_AFTER)
+}
+
+/// Ngân sách chờ quét của một lượt.
+struct ScanWait {
+    left: Duration,
+}
+
+impl ScanWait {
+    fn new(max: Duration) -> Self {
+        Self { left: max }
+    }
+
+    fn wait(&mut self, busy: impl Fn() -> bool, stop: impl Fn() -> bool) {
+        while !self.left.is_zero() && busy() && !stop() {
+            let step = Duration::from_millis(250).min(self.left);
+            std::thread::sleep(step);
+            self.left -= step;
+        }
+    }
+}
+
 /// Kết quả một lượt tính bù.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Pass {
@@ -35,10 +68,12 @@ pub struct Pass {
     pub done: usize,
     /// Số face bỏ qua lượt này (vẫn pending, thử lại sau).
     pub skipped: usize,
+    /// Mở, đọc hoặc ghi DB lỗi trong lượt: thử lại sớm (`DB_RETRY_FIRST`).
+    pub db_error: bool,
 }
 
 /// Một luồng nền DUY NHẤT, sống suốt phiên: ngủ trên condvar, chạy lượt khi có tín hiệu
-/// (`ensure_started` từ boot / sau quét) hoặc sau `RETRY_AFTER` nếu lượt trước có face bỏ qua.
+/// (`ensure_started` từ boot / sau quét) hoặc tới hạn thử lại (`retry_delay`).
 #[derive(Default)]
 pub struct LangSupervisor {
     /// Có lượt đang chạy hoặc đã được yêu cầu nhưng chưa xong.
@@ -152,14 +187,15 @@ pub fn ensure_started(state: &Arc<AppState>) {
 
 fn worker(state: &Arc<AppState>) {
     let sup = &state.langs;
-    let mut retry = false;
+    let mut retry: Option<Duration> = None;
+    let mut db_streak = 0u32;
     loop {
         // ngủ tới khi có tín hiệu (hoặc tới hạn thử lại các face bỏ qua)
         {
             let mut g = sup.signal.lock().unwrap_or_else(|e| e.into_inner());
             let mut waited = Duration::ZERO;
             while !*g && !sup.stop.load(Ordering::SeqCst) {
-                if retry && waited >= RETRY_AFTER {
+                if retry.is_some_and(|d| waited >= d) {
                     break;
                 }
                 let step = Duration::from_secs(1);
@@ -172,18 +208,18 @@ fn worker(state: &Arc<AppState>) {
         if sup.stop.load(Ordering::SeqCst) {
             break;
         }
-        retry = false;
+        let (mut skipped, mut db_error);
         loop {
             let p = run_pass(state);
             sup.passes.fetch_add(1, Ordering::SeqCst);
             sup.bump();
+            (skipped, db_error) = (p.skipped > 0, p.db_error);
             if sup.stop.load(Ordering::SeqCst) {
                 break;
             }
             if p.done > 0 && p.skipped == 0 {
                 continue; // còn khả năng có face mới vào giữa lượt: kiểm lại ngay, lượt sau trống thì dừng
             }
-            retry = p.skipped > 0;
             break;
         }
         if !sup.has_signal() {
@@ -191,8 +227,12 @@ fn worker(state: &Arc<AppState>) {
         }
         // giải phẫu (anatomy2) đo sau độ phủ ngôn ngữ, cùng luồng ưu tiên thấp; có font mới thì trả luồng ngay
         if !sup.stop.load(Ordering::SeqCst) {
-            retry |= crate::services::traits::run_pass(state).skipped > 0;
+            let t = crate::services::traits::run_pass(state);
+            skipped |= t.skipped > 0;
+            db_error |= t.db_error;
         }
+        db_streak = if db_error { db_streak.saturating_add(1) } else { 0 };
+        retry = retry_delay(db_streak, skipped);
         let g = sup.signal.lock().unwrap_or_else(|e| e.into_inner());
         if !*g {
             sup.running.store(false, Ordering::SeqCst);
@@ -212,24 +252,24 @@ pub fn run_backfill(state: &Arc<AppState>) -> usize {
 pub fn run_pass(state: &Arc<AppState>) -> Pass {
     let version = langdb().version().to_string();
     // kết nối chỉ library.db: không giành khoá `state.store` với giao diện
-    let Ok(store) = Store::open_library_only(&state.dirs.data) else { return Pass::default() };
+    let failed = Pass { db_error: true, ..Pass::default() };
+    let Ok(store) = Store::open_library_only(&state.dirs.data) else { return failed };
     // hàng lưu bởi luật cũ của face chưa đọc lại được (iCloud chưa tải) cũng phải khớp luật mới ngay
     if store.demote_vie_without_precomposed().is_ok_and(|n| n > 0) {
         state.langs.bump();
     }
-    let Ok(pending) = store.lang_pending(&version, usize::MAX >> 1) else { return Pass::default() };
+    let Ok(pending) = store.lang_pending(&version, usize::MAX >> 1) else { return failed };
     let mut pass = Pass::default();
     let _low = crate::services::activity::LowPriority::enter();
     let total = store.lang_progress(&version).map_or(0, |p| p.total);
     let mut job = (!pending.is_empty()).then(|| Job::new(state, Phase::Langs, pending.len(), total));
+    let mut scan_wait = ScanWait::new(SCAN_WAIT_MAX);
     for p in pending {
         if state.langs.stop.load(Ordering::SeqCst) {
             return pass;
         }
-        // nhường quét. KHÔNG tạm dừng khi app đang được dùng: người dùng vừa thêm font là lọc theo ngôn ngữ ngay (chỉ hạ QoS)
-        while state.scans.is_busy() && !state.langs.stop.load(Ordering::SeqCst) {
-            std::thread::sleep(Duration::from_millis(250));
-        }
+        // nhường quét (có trần). KHÔNG tạm dừng khi app đang được dùng: người dùng vừa thêm font là lọc theo ngôn ngữ ngay (chỉ hạ QoS)
+        scan_wait.wait(|| state.scans.is_busy(), || state.langs.stopping());
         if fontatlas_activate::probe_file(&p.path) != fontatlas_activate::FileProbe::Ready {
             pass.skipped += 1; // chưa tải về (iCloud) hay mất: giữ pending
             continue;
@@ -254,6 +294,7 @@ pub fn run_pass(state: &Arc<AppState>) -> Pass {
             }
         } else {
             pass.skipped += 1;
+            pass.db_error = true;
         }
         std::thread::sleep(Duration::from_millis(1));
     }
@@ -475,4 +516,38 @@ pub fn lang_coverage(state: &AppState, face_id: i64, code: &str) -> Result<LangC
     let graphemes: Vec<String> = e.base.iter().chain(&e.marks).cloned().collect();
     let missing = fontatlas_preview::missing_set(face.font(), &graphemes);
     Ok(coverage_dto(code, &fontatlas_preview::lang_coverage_of(face.font(), e, &missing)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scan_wait_is_capped_per_pass_when_scanning_never_stops() {
+        let mut w = ScanWait::new(Duration::from_millis(400));
+        let t = Instant::now();
+        w.wait(|| true, || false);
+        assert!(t.elapsed() >= Duration::from_millis(400) && t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+        // hết ngân sách: các face sau trong lượt không chờ nữa
+        let t = Instant::now();
+        w.wait(|| true, || false);
+        assert!(t.elapsed() < Duration::from_millis(100), "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn scan_wait_returns_at_once_when_idle_or_stopping() {
+        let mut w = ScanWait::new(Duration::from_secs(60));
+        let t = Instant::now();
+        w.wait(|| false, || false);
+        w.wait(|| true, || true);
+        assert!(t.elapsed() < Duration::from_millis(100));
+    }
+
+    #[test]
+    fn retry_delay_backs_off_on_db_errors_and_stays_long_for_unready_files() {
+        let s = Duration::from_secs;
+        assert_eq!(retry_delay(0, false), None);
+        assert_eq!(retry_delay(0, true), Some(s(60)));
+        assert_eq!([1, 2, 3, 6, 99].map(|n| retry_delay(n, true).unwrap()), [s(2), s(4), s(8), s(60), s(60)]);
+    }
 }
