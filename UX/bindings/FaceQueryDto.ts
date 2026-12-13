@@ -91,6 +91,10 @@ groupByFamily: boolean, anatomy: Array<AnatomyFilterDto>,
  */
 anatomyGroup: AnatomyGroupDto, 
 /**
+ * Tag Google Fonts (đường dẫn): hoặc trong cùng nhóm, và giữa các nhóm. Đếm bằng `gfTagFacets`.
+ */
+gfTags: Array<string>, 
+/**
  * Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
  */
 otFeatures: Array<string>, 

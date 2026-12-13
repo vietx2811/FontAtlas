@@ -32,6 +32,8 @@ export type GfSearchDto = {
   axes?: string[];
   license?: string;
   state?: GfStateDto[];
+  /** Tag Google Fonts (đường dẫn): hoặc trong nhóm, và giữa các nhóm. */
+  tags?: string[];
   sort?: 'name' | 'dateAdded';
   offset: number;
   limit: number;

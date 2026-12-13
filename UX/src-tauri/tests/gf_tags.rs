@@ -1,0 +1,136 @@
+//! Tag Google Fonts trên app: khớp 3 mức (đúng file / trùng họ + PostScript / chỉ trùng tên thì không gắn), facet, lọc.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use app_lib::dto::gf::GfSearchDto;
+use app_lib::dto::library::{FaceKeyDto, FaceQueryDto};
+use app_lib::services::activation::NoActivation;
+use app_lib::services::{boot, gf, gf_tags, library, sources};
+use app_lib::state::{AppDirs, AppState};
+use fontatlas_gfonts::catalog::{Catalog, Family, FileEntry, Style};
+use sha2::{Digest, Sha256};
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/fontatlas-core/tests/fixtures").join(name)
+}
+
+fn family(name: &str, ps: &str, sha256: String, size: u64) -> Family {
+    let file = format!("ofl/{}/f.ttf", name.replace(' ', ""));
+    Family {
+        family: name.into(),
+        dir: format!("ofl/{}", name.replace(' ', "")),
+        category: "SANS_SERIF".into(),
+        designers: vec![],
+        license: "OFL".into(),
+        date_added: None,
+        axes: vec![],
+        subsets: vec!["latin".into()],
+        vietnamese: false,
+        styles: vec![Style { style: "normal".into(), weight: 400, post_script_name: ps.into(), full_name: name.into(), file: file.clone() }],
+        files: vec![FileEntry { path: file, sha256, size, version: None, blob_id: None }],
+        license_file: None,
+    }
+}
+
+const CSV: &str = "Roboto,,/Sans/Geometric,90\nRoboto,,/Expressive/Calm,60\nRoboto,,/Quality/Drawing,99\n\
+Open Sans,,/Sans/Humanist,80\nPlayfair Display,,/Serif/Didone,95\nAlpha Only Online,,/Theme/Brush,70\n";
+
+struct Lib {
+    _d: tempfile::TempDir,
+    st: Arc<AppState>,
+    /// (tên họ, khoá face)
+    faces: Vec<(String, FaceKeyDto)>,
+}
+
+fn lib() -> Lib {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let dir = d.path().join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    for n in ["roboto.ttf", "open_sans.ttf", "playfair_display.ttf"] {
+        std::fs::copy(fixture(n), dir.join(n)).unwrap();
+    }
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    let rows = library::query_faces(&st, &FaceQueryDto { limit: 100, ..Default::default() }).unwrap().items;
+    let faces: Vec<_> = rows.iter().map(|r| (r.family.clone(), FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index })).collect();
+    let ps = |file: &str| fontatlas_core::analyze_path(&fixture(file)).unwrap().faces[0].metadata.postscript_name.clone().unwrap();
+    let bytes = std::fs::read(fixture("roboto.ttf")).unwrap();
+    let sha: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    let families = vec![
+        family("Alpha Only Online", "Alpha-Regular", "1".repeat(64), 10),
+        family("Open Sans", &ps("open_sans.ttf"), "2".repeat(64), 10),
+        family("Playfair Display", "PlayfairDisplay-KhacHan", "3".repeat(64), 10),
+        family("Roboto", "Roboto-KhacPostScript", sha, bytes.len() as u64),
+    ];
+    gf::set_catalog_for_test(&st, Catalog { schema_version: 1, repo_commit: "0".repeat(40), families });
+    Lib { _d: d, st, faces }
+}
+
+impl Lib {
+    fn key(&self, family: &str) -> &FaceKeyDto {
+        &self.faces.iter().find(|f| f.0 == family).unwrap().1
+    }
+    fn write_tags(&self) {
+        let dir = self.st.dirs.cache.join("gf");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(fontatlas_gfonts::tags::FILE), CSV).unwrap();
+        gf::forget_tags_for_test(&self.st);
+    }
+    fn facets(&self, tags: &[&str]) -> Vec<(String, u32)> {
+        gf_tags::facets(&self.st, &query(tags)).unwrap().into_iter().map(|f| (f.path, f.count)).collect()
+    }
+    fn families(&self, tags: &[&str]) -> Vec<String> {
+        library::query_faces(&self.st, &query(tags)).unwrap().items.into_iter().map(|r| r.family).collect()
+    }
+}
+
+fn query(tags: &[&str]) -> FaceQueryDto {
+    FaceQueryDto { gf_tags: tags.iter().map(|s| s.to_string()).collect(), limit: 100, ..Default::default() }
+}
+
+fn owned(list: &[(&str, u32)]) -> Vec<(String, u32)> {
+    list.iter().map(|(p, n)| (p.to_string(), *n)).collect()
+}
+
+#[test]
+fn without_the_tag_file_nothing_is_tagged_and_nothing_fails() {
+    let l = lib();
+    assert!(gf_tags::face_tags(&l.st, l.key("Roboto")).unwrap().is_none());
+    assert!(l.facets(&[]).is_empty());
+    assert!(gf_tags::family_tags(&l.st, "Roboto").is_empty());
+}
+
+#[test]
+fn a_face_is_tagged_by_identical_file_or_family_and_postscript_name_but_not_by_name_alone() {
+    let l = lib();
+    l.write_tags();
+    let got = |f: &str| gf_tags::face_tags(&l.st, l.key(f)).unwrap().map(|t| (t.exact, t.tags.into_iter().map(|x| (x.path, x.score)).collect::<Vec<_>>()));
+    assert_eq!(got("Roboto"), Some((true, vec![("/Sans/Geometric".into(), 90), ("/Expressive/Calm".into(), 60)])));
+    assert_eq!(got("Open Sans"), Some((false, vec![("/Sans/Humanist".into(), 80)])));
+    assert_eq!(got("Playfair Display"), None);
+}
+
+#[test]
+fn facets_count_faces_and_each_group_ignores_its_own_choice() {
+    let l = lib();
+    l.write_tags();
+    assert_eq!(l.facets(&[]), owned(&[("/Expressive/Calm", 1), ("/Sans/Geometric", 1), ("/Sans/Humanist", 1)]));
+    assert_eq!(l.facets(&["/Sans/Humanist"]), owned(&[("/Sans/Geometric", 1), ("/Sans/Humanist", 1)]), "nhóm Sans bỏ lựa chọn của chính nó; Calm không đi cùng Humanist");
+    assert_eq!(l.families(&["/Sans/Humanist"]), ["Open Sans"]);
+    assert_eq!(l.families(&["/Sans/Humanist", "/Sans/Geometric"]).len(), 2);
+}
+
+#[test]
+fn online_families_carry_tags_and_can_be_filtered_and_counted() {
+    let l = lib();
+    l.write_tags();
+    let tags: Vec<_> = gf_tags::family_tags(&l.st, "Alpha Only Online").into_iter().map(|t| (t.path, t.score)).collect();
+    assert_eq!(tags, [("/Theme/Brush".to_string(), 70)]);
+    let page = gf::catalog_search(&l.st, &GfSearchDto { tags: vec!["/Theme/Brush".into()], ..Default::default() }).unwrap();
+    assert_eq!((page.total, page.items[0].family.as_str()), (1, "Alpha Only Online"));
+    assert_eq!(gf::catalog_status(&l.st).tagged_families, 4);
+}

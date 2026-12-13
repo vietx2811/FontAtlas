@@ -10,6 +10,10 @@ available: boolean, repoCommit: string | null,
  */
 fetchedAt: number | null, familyCount: number, 
 /**
+ * Số họ trong danh mục có ít nhất một tag Google Fonts (điểm ≥ 50).
+ */
+taggedFamilies: number, 
+/**
  * Lần làm mới gần nhất không kết nối được (đang dùng bản cache).
  */
 offline: boolean, 

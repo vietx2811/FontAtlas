@@ -130,7 +130,7 @@ fn fx_with(activation: Box<dyn app_lib::services::activation::ActivationApi>) ->
     let m = mock(&repo);
     let st = AppState::new(AppDirs::under(&dir.path().join("data")), activation);
     boot::run_boot(&st);
-    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), fallback_base: Some(format!("{}/cdn@", m.base)), ttl_secs: None, local_only: true });
+    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), fallback_base: Some(format!("{}/cdn@", m.base)), ttl_secs: None, local_only: true, tags_url: None });
     st.gf.use_trash_dir(dir.path().join("fake-trash"));
     Fx { _dir: dir, repo, st, mock: m }
 }
@@ -666,7 +666,7 @@ mod fallback {
         let dead = { let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); format!("http://127.0.0.1:{}", l.local_addr().unwrap().port()) };
         let st2 = AppState::new(AppDirs::under(&f._dir.path().join("data2")), Box::new(ActivationService::new(FakeEngine::new())));
         boot::run_boot(&st2);
-        st2.gf.use_net(NetConfig { catalog_url: format!("{dead}/cat.gz"), raw_base: format!("{dead}/raw"), fallback_base: None, ttl_secs: None, local_only: true });
+        st2.gf.use_net(NetConfig { catalog_url: format!("{dead}/cat.gz"), raw_base: format!("{dead}/raw"), fallback_base: None, ttl_secs: None, local_only: true, tags_url: None });
         let _ = st;
         assert_eq!(ensure(&st2, &req("Miltonian", None)), FontStatus::Fetching);
         wait_until("ghi nhận offline", || log_has(&st2, "offline"));
@@ -1183,7 +1183,7 @@ fn gf_pre_measure_stops_before_the_disk_has_less_than_5_gb_free() {
     deps.disk_free = Box::new(|_| Ok((5 << 30) + 10));
     let st = AppState::with_deps(AppDirs::under(&dir.path().join("data")), Box::new(NoActivation), deps);
     boot::run_boot(&st);
-    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), fallback_base: None, ttl_secs: None, local_only: true });
+    st.gf.use_net(NetConfig { catalog_url: format!("{}/cat.gz", m.base), raw_base: format!("{}/raw", m.base), fallback_base: None, ttl_secs: None, local_only: true, tags_url: None });
     gf::catalog_refresh(&st, false).unwrap();
     gf_measure::set_consent(&st, true).unwrap();
     let s = measure_done(&st);

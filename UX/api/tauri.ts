@@ -80,6 +80,7 @@ export function toFaceQueryDto(q: FaceQuery): FaceQueryDto {
     groupByFamily: q.groupByFamily ?? false,
     anatomy: q.anatomy ?? [],
     anatomyGroup: q.anatomyGroup ?? 'face',
+    gfTags: q.gfTags ?? [],
     otFeatures: q.otFeatures ?? [], otMode: q.otMode ?? 'all', color: q.color ?? null, formats: q.formats ?? [], styleCount: q.styleCount ?? null,
   };
 }
@@ -373,7 +374,7 @@ function onlineApi(fontUrl: (name: string) => string): Pick<Api, 'gfCatalogStatu
     gfCatalogRefresh: force => call('gf_catalog_refresh', { force }),
     gfCatalogSearch: async q => {
       const r = await call('gf_catalog_search', { query: {
-        query: q.query ?? null, category: q.category ?? [], subsets: q.subsets ?? [], vietnamese: q.vietnamese ?? false, axes: q.axes ?? [],
+        query: q.query ?? null, category: q.category ?? [], subsets: q.subsets ?? [], vietnamese: q.vietnamese ?? false, axes: q.axes ?? [], tags: q.tags ?? [],
         license: q.license ?? null, state: (q.state ?? []).filter(x => x !== 'updateAvailable') as Array<'notDownloaded' | 'downloaded' | 'active'>,
         // 'Có bản mới' là cờ riêng ở BE (họ đang bật vẫn có bản mới): lọc bằng updatesOnly
         updatesOnly: (q.state ?? []).includes('updateAvailable'), sort: q.sort ?? null, offset: q.offset, limit: q.limit,

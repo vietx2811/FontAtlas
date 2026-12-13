@@ -515,6 +515,8 @@ pub struct FaceQueryDto {
     pub anatomy: Vec<AnatomyFilterDto>,
     /// `family`: bộ lọc `anatomy` khớp khi family có ≥ 1 kiểu khớp (lấy cả family); `anatomyFacets` đếm family thay vì kiểu.
     pub anatomy_group: AnatomyGroupDto,
+    /// Tag Google Fonts (đường dẫn): hoặc trong cùng nhóm, và giữa các nhóm. Đếm bằng `gfTagFacets`.
+    pub gf_tags: Vec<String>,
     /// Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
     pub ot_features: Vec<String>,
     /// `all` (mặc định): có đủ mọi thẻ trong `otFeatures`; `any`: có ít nhất một.

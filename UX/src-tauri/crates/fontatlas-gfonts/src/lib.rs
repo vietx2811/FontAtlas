@@ -9,6 +9,7 @@ pub mod catalog;
 pub mod http;
 pub mod install;
 pub mod preview;
+pub mod tags;
 pub mod index;
 pub mod textproto;
 

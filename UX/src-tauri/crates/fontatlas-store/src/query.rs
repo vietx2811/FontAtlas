@@ -95,6 +95,8 @@ pub struct FaceQuery {
     pub anatomy: Vec<TraitFilter>,
     /// `Family`: mỗi bộ lọc `anatomy` khớp khi family có ≥ 1 kiểu khớp (mặc định `Face`: từng kiểu).
     pub anatomy_group: AnatomyGroup,
+    /// Đường dẫn tag Google Fonts: hoặc trong cùng nhóm (đoạn đầu đường dẫn), và giữa các nhóm.
+    pub gf_tags: Vec<String>,
     /// Thẻ OpenType GSUB/GPOS (liga, ss01, smcp, onum…): xem `ot_any`.
     pub ot_features: Vec<String>,
     /// true = có ÍT NHẤT MỘT thẻ trong `ot_features`; false (mặc định) = có ĐỦ mọi thẻ.
@@ -344,6 +346,17 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
         };
         let parts: Vec<String> = q.langs.iter().map(|lf| one(lf, &mut p)).collect();
         w.push(if q.lang_any { format!("({})", parts.join(" OR ")) } else { parts.join(" AND ") });
+    }
+    let mut gf_groups: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
+    for path in &q.gf_tags {
+        gf_groups.entry(path.split('/').nth(1).unwrap_or_default()).or_default().push(path);
+    }
+    for paths in gf_groups.into_values() {
+        w.push(format!(
+            "EXISTS (SELECT 1 FROM gf_face_tags g WHERE g.hash = fi.hash AND g.face_index = f.face_index AND g.path IN ({}))",
+            vec!["?"; paths.len()].join(",")
+        ));
+        p.extend(paths.into_iter().map(|x| Value::Text(x.into())));
     }
     for t in &q.anatomy {
         let Some((id, known)) = SHIPPED.iter().find(|(id, _)| *id == t.id) else {

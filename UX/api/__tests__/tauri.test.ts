@@ -31,7 +31,7 @@ describe('query_faces', () => {
       text: null, vi: null, license: [], variable: null, italic: null, sourceIds: [], favoritesOnly: false, collectionId: null, tagIds: [],
       includeMissing: false, sort: 'auto', descending: false, offset: 0, limit: 100, axisFilters: [], hard: [], rawAxisRanges: [], faceKeys: null, classes: [], subclasses: [], traits: [], includeSecondary: false, confidentOnly: false, certainOnly: false, minConfidence: null,
       langs: [], langMode: 'all', badgeLang: null,
-      weightClass: null, widthClass: null, varAxisMatch: { wght: true, wdth: true }, groupByFamily: false, anatomy: [], anatomyGroup: 'face',
+      weightClass: null, widthClass: null, varAxisMatch: { wght: true, wdth: true }, groupByFamily: false, anatomy: [], anatomyGroup: 'face', gfTags: [],
       otFeatures: [], otMode: 'all', color: null, formats: [], styleCount: null,
     });
   });
@@ -460,7 +460,7 @@ describe('Online Sources (gf_* / adobe_*)', () => {
   it('gf_catalog_search điền mặc định cho DTO truy vấn (mảng rỗng, null) và giữ mảng category/state + sort', async () => {
     reply = () => ({ total: 1, items: [fam] });
     const r = await createTauriApi().gfCatalogSearch({ query: 'be', category: ['sans-serif', 'serif'], state: ['active'], sort: 'dateAdded', offset: 0, limit: 120 });
-    expect(last()).toEqual({ cmd: 'gf_catalog_search', args: { query: { query: 'be', category: ['sans-serif', 'serif'], subsets: [], vietnamese: false, axes: [], license: null, state: ['active'], updatesOnly: false, sort: 'dateAdded', offset: 0, limit: 120 } } });
+    expect(last()).toEqual({ cmd: 'gf_catalog_search', args: { query: { query: 'be', category: ['sans-serif', 'serif'], subsets: [], vietnamese: false, axes: [], tags: [], license: null, state: ['active'], updatesOnly: false, sort: 'dateAdded', offset: 0, limit: 120 } } });
     // 'Có bản mới' → cờ updatesOnly riêng, không còn là một state
     await createTauriApi().gfCatalogSearch({ state: ['downloaded', 'updateAvailable'], offset: 0, limit: 10 });
     expect(last().args).toMatchObject({ query: { state: ['downloaded'], updatesOnly: true } });

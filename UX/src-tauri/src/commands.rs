@@ -34,7 +34,7 @@ use crate::dto::settings::{FontManagerDto, GlassProbeDto};
 use crate::dto::suggest::*;
 use crate::dto::settings::{BootStatusDto, LegacyStateDto, OnboardingDto};
 use crate::error::CmdError;
-use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeStateDto, GfCatalogStatusDto, GfDetailDto, GfFolderDto, GfMeasureStatusDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
+use crate::dto::gf::{GfAutoFetchedDto, GfUndoDto, AdobeStateDto, GfCatalogStatusDto, GfDetailDto, GfFaceTagsDto, GfTagCountDto, GfTagDto, GfFolderDto, GfMeasureStatusDto, GfPreviewDto, GfRemoveDto, GfSearchDto, GfSearchPageDto, GfUpdateDto};
 use crate::dto::ai::{AiActionDto, AiAppIdDto, AiAppStatusDto, AiApplyDto, AiPreviewDto};
 use crate::services::{
     ai_connect, gf, online,
@@ -321,6 +321,9 @@ macro_rules! command_list {
             async gf_preview_cancel(tickets: Vec<String>) -> Result<u32, CmdError>;
             async gf_catalog_search(query: GfSearchDto) -> Result<GfSearchPageDto, CmdError>;
             async gf_family_detail(family: String) -> Result<GfDetailDto, CmdError>;
+            async gf_face_tags(face: FaceKeyDto) -> Result<Option<GfFaceTagsDto>, CmdError>;
+            async gf_family_tags(family: String) -> Result<Vec<GfTagDto>, CmdError>;
+            async gf_tag_facets(q: FaceQueryDto) -> Result<Vec<GfTagCountDto>, CmdError>;
             async gf_preview_fetch(families: Vec<String>) -> Result<Vec<GfPreviewDto>, CmdError>;
             async gf_measure_status() -> Result<GfMeasureStatusDto, CmdError>;
             async gf_measure_set(on: bool) -> Result<GfMeasureStatusDto, CmdError>;
@@ -570,6 +573,9 @@ cmd!(preview_family_style(key: FamilyKeyDto, style_index: u32, ticket: Option<St
 cmd!(gf_preview_cancel(tickets: Vec<String>) -> u32 => |s| Ok(gf::preview_cancel(s, &tickets)));
 cmd!(gf_catalog_search(query: GfSearchDto) -> GfSearchPageDto => |s| gf::catalog_search(s, &query).map_err(CmdError::from));
 cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s, &family).map_err(CmdError::from));
+cmd!(gf_face_tags(face: FaceKeyDto) -> Option<GfFaceTagsDto> => |s| crate::services::gf_tags::face_tags(s, &face));
+cmd!(gf_family_tags(family: String) -> Vec<GfTagDto> => |s| Ok(crate::services::gf_tags::family_tags(s, &family)));
+cmd!(gf_tag_facets(q: FaceQueryDto) -> Vec<GfTagCountDto> => |s| crate::services::gf_tags::facets(s, &q));
 cmd!(gf_measure_status() -> GfMeasureStatusDto => |s| crate::services::gf_measure::status(s));
 cmd!(gf_measure_set(on: bool) -> GfMeasureStatusDto => |s| crate::services::gf_measure::set_consent(s, on));
 cmd!(gf_measure_clear_cache() -> () => |s| crate::services::gf_measure::clear_cache(s));

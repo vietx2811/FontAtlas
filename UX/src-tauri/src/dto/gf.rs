@@ -25,6 +25,8 @@ pub struct GfCatalogStatusDto {
     #[ts(type = "number | null")]
     pub fetched_at: Option<u64>,
     pub family_count: u32,
+    /// Số họ trong danh mục có ít nhất một tag Google Fonts (điểm ≥ 50).
+    pub tagged_families: u32,
     /// Lần làm mới gần nhất không kết nối được (đang dùng bản cache).
     pub offline: bool,
     /// Cài đặt "Dùng nguồn trực tuyến".
@@ -72,6 +74,8 @@ pub struct GfSearchDto {
     pub vietnamese: bool,
     /// Phải có đủ các trục này (AND).
     pub axes: Vec<String>,
+    /// Đường dẫn tag Google Fonts: hoặc trong cùng nhóm, và giữa các nhóm.
+    pub tags: Vec<String>,
     pub license: Option<String>,
     pub state: Vec<GfStateDto>,
     /// Chỉ các họ đã tải mà danh mục có bản mới.
@@ -249,4 +253,31 @@ pub struct GfMeasureStatusDto {
     pub free_bytes: u64,
     pub running: bool,
     pub paused: bool,
+}
+
+/// Một tag Google Fonts (`path` như trong file của Google, vd `/Sans/Geometric`); điểm 50–100.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct GfTagDto {
+    pub path: String,
+    pub score: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct GfFaceTagsDto {
+    /// `true`: đúng file của Google Fonts; `false`: trùng tên họ và PostScript ("khả năng cao").
+    pub exact: bool,
+    pub tags: Vec<GfTagDto>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct GfTagCountDto {
+    pub path: String,
+    /// Số face khớp mọi bộ lọc khác (bỏ lựa chọn của chính nhóm tag này).
+    pub count: u32,
 }

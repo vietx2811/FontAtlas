@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
+use fontatlas_gfonts::tags::{TagTable, TagsCache};
 use fontatlas_gfonts::cache::{CatalogCache, Refresh, RefreshError};
 use fontatlas_gfonts::config::NetConfig;
 use fontatlas_gfonts::http::HttpError;
@@ -198,6 +199,10 @@ pub struct GfState {
     undo: Mutex<HashMap<String, UndoRec>>,
     undo_seq: std::sync::atomic::AtomicU64,
     gate: FamilyGate,
+    /// File tag đã đọc; `None` = chưa đọc, `Some(None)` = không có file.
+    tags: RwLock<Option<Option<Arc<TagTable>>>>,
+    /// Một lượt khớp tag cho thư viện tại một thời điểm.
+    pub(crate) tag_sync: Mutex<()>,
     /// Hàng tải file xem trước: ≤ 4 lượt song song, huỷ và ưu tiên được.
     previews: PreviewQueue,
     /// Việc "đo trước" danh mục (một lượt một lúc).
@@ -335,9 +340,60 @@ pub fn index(state: &AppState) -> Option<Arc<Index>> {
     Some(ix)
 }
 
+fn tags_cache(state: &AppState) -> TagsCache {
+    let c = TagsCache::new(state.dirs.cache.join("gf"));
+    match state.gf.net().ttl_secs {
+        Some(t) => c.with_ttl(t),
+        None => c,
+    }
+}
+
+/// Bảng tag từ cache (không mạng). `None` nếu chưa tải được.
+pub fn tag_table(state: &AppState) -> Option<Arc<TagTable>> {
+    if let Some(t) = state.gf.tags.read().ok()?.clone() {
+        return t;
+    }
+    let table = tags_cache(state).load().map(Arc::new);
+    *state.gf.tags.write().ok()? = Some(table.clone());
+    table
+}
+
+/// Dấu của file tag đang cache: đổi khi tải bản mới.
+pub(crate) fn tags_stamp(state: &AppState) -> String {
+    std::fs::metadata(state.dirs.cache.join("gf").join(fontatlas_gfonts::tags::FILE))
+        .ok()
+        .and_then(|m| Some(format!("{}:{}", m.len(), m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos())))
+        .unwrap_or_default()
+}
+
+/// Test: đọc lại file tag từ đĩa.
+#[doc(hidden)]
+pub fn forget_tags_for_test(state: &AppState) {
+    *state.gf.tags.write().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// Tải/làm mới file tag cùng nhịp danh mục. Lỗi mạng hay dữ liệu: giữ bản cache, không báo lỗi, không chặn gì.
+fn refresh_tags(state: &AppState, force: bool) {
+    let net = state.gf.net().clone();
+    let Some(url) = net.tags_url.as_deref() else { return };
+    let c = tags_cache(state);
+    let r = run_async(async {
+        let client = fontatlas_gfonts::http::shared_client(net.local_only).map_err(http_err)?;
+        c.refresh(&client, url, net.local_only, now_secs(), force).await.map_err(refresh_err)
+    });
+    if matches!(r, Ok(Ok(Refresh::Updated))) {
+        *state.gf.tags.write().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
 pub fn catalog_status(state: &AppState) -> GfCatalogStatusDto {
     let loaded = cache(state).load();
+    let tagged_families = match (index(state), tag_table(state)) {
+        (Some(ix), Some(t)) => ix.catalog.families.iter().filter(|f| !t.family(&f.family).is_empty()).count() as u32,
+        _ => 0,
+    };
     GfCatalogStatusDto {
+        tagged_families,
         available: loaded.is_some(),
         repo_commit: loaded.as_ref().map(|(c, _)| c.repo_commit.clone()),
         fetched_at: loaded.as_ref().map(|(_, m)| m.fetched_at.saturating_mul(1000)).filter(|t| *t > 0),
@@ -369,6 +425,7 @@ pub fn catalog_refresh(state: &AppState, force: bool) -> Result<GfCatalogStatusD
         Err(GfError::Offline(_)) => state.gf.offline.store(true, Ordering::SeqCst),
         Err(e) => return Err(e),
     }
+    refresh_tags(state, force);
     Ok(catalog_status(state))
 }
 
@@ -551,6 +608,10 @@ pub fn catalog_search(state: &AppState, q: &GfSearchDto) -> Result<GfSearchPageD
     if q.sort.as_deref() == Some("dateAdded") {
         // mới nhất trước; không có ngày xuống cuối; hoà thì theo tên (hits đã theo tên, sort ổn định)
         hits.sort_by(|&a, &b| ix.catalog.families[b].date_added.cmp(&ix.catalog.families[a].date_added));
+    }
+    if !q.tags.is_empty() {
+        let table = tag_table(state);
+        hits.retain(|&i| table.as_ref().is_some_and(|t| t.family_matches(&ix.catalog.families[i].family, &q.tags)));
     }
     let inst = installed(state);
     let limit = q.limit.unwrap_or(100).clamp(1, MAX_PAGE) as usize;

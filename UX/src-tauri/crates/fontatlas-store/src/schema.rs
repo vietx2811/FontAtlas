@@ -494,7 +494,22 @@ UPDATE faces SET has_color = 1 WHERE face_id IN (
 DROP TABLE latest_meta8;
 "#;
 
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8];
+/// Library v9 (tag Google Fonts): bảng dẫn xuất, dựng lại từ danh mục + file tag nên không đụng user.db.
+pub(crate) const LIBRARY_V9: &str = r#"
+CREATE TABLE gf_face_tags (
+  hash       BLOB    NOT NULL CHECK (length(hash) = 32),
+  face_index INTEGER NOT NULL,
+  path       TEXT    NOT NULL,
+  score      INTEGER NOT NULL,
+  exact      INTEGER NOT NULL,
+  PRIMARY KEY (hash, face_index, path)
+) WITHOUT ROWID;
+CREATE INDEX gf_face_tags_path ON gf_face_tags(path, hash, face_index);
+CREATE TABLE gf_file_sha (hash BLOB PRIMARY KEY, sha256 TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE gf_tags_state (id INTEGER PRIMARY KEY CHECK (id = 1), sig TEXT NOT NULL);
+"#;
+
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8, LIBRARY_V9];
 /// Chỉ cho test: library.db ở v4 (trước năm phát hành/ngày tạo file).
 #[doc(hidden)]
 pub fn create_library_v4_for_test(c: &Connection) {

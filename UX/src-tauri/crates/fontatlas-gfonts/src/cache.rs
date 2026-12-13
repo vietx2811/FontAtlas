@@ -100,7 +100,7 @@ impl CatalogCache {
     }
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), RefreshError> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), RefreshError> {
     let tmp = path.with_extension("part");
     std::fs::write(&tmp, bytes).and_then(|_| std::fs::rename(&tmp, path)).map_err(|e| RefreshError::Io(e.to_string()))
 }

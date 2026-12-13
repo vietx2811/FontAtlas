@@ -5,7 +5,11 @@ export type GfSearchDto = { query: string | null, category: Array<string>, subse
 /**
  * Phải có đủ các trục này (AND).
  */
-axes: Array<string>, license: string | null, state: Array<GfStateDto>, 
+axes: Array<string>, 
+/**
+ * Đường dẫn tag Google Fonts: hoặc trong cùng nhóm, và giữa các nhóm.
+ */
+tags: Array<string>, license: string | null, state: Array<GfStateDto>, 
 /**
  * Chỉ các họ đã tải mà danh mục có bản mới.
  */

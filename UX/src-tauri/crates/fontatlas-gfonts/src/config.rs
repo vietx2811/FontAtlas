@@ -8,11 +8,14 @@ pub const ENV_RAW_BASE: &str = "FONTATLAS_GF_RAW_BASE";
 pub const ENV_TTL_SECS: &str = "FONTATLAS_GF_CATALOG_TTL_SECS";
 pub const ENV_LOCAL_ONLY: &str = "FONTATLAS_NET_LOCALONLY";
 pub const ENV_FALLBACK_BASE: &str = "FONTATLAS_GF_FALLBACK_BASE";
+pub const ENV_TAGS_URL: &str = "FONTATLAS_GF_TAGS_URL";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetConfig {
     pub catalog_url: String,
     pub raw_base: String,
+    /// `families.csv` của tag Google Fonts; `None` = không tải (mock của test chưa dựng file này).
+    pub tags_url: Option<String>,
     /// Nguồn dự phòng (`<base><commit>/<path>`); mặc định jsDelivr. `None` = không dự phòng.
     pub fallback_base: Option<String>,
     /// Hạn làm mới danh mục (giây); `None` = mặc định 24 giờ.
@@ -23,7 +26,7 @@ pub struct NetConfig {
 
 impl NetConfig {
     pub fn production() -> Self {
-        Self { catalog_url: DEFAULT_CATALOG_URL.into(), raw_base: DEFAULT_RAW_BASE.into(), fallback_base: crate::fetch::FALLBACK_ENABLED.then(|| crate::fetch::DEFAULT_FALLBACK_BASE.into()), ttl_secs: None, local_only: false }
+        Self { catalog_url: DEFAULT_CATALOG_URL.into(), raw_base: DEFAULT_RAW_BASE.into(), tags_url: Some(crate::tags::DEFAULT_TAGS_URL.into()), fallback_base: crate::fetch::FALLBACK_ENABLED.then(|| crate::fetch::DEFAULT_FALLBACK_BASE.into()), ttl_secs: None, local_only: false }
     }
 
     /// `allow_override` = bản debug. Bản release gọi với `false` nên biến môi trường bị bỏ qua hoàn toàn.
@@ -48,6 +51,8 @@ impl NetConfig {
             None if c.local_only => c.fallback_base = None,
             None => {}
         }
+        // đã trỏ danh mục sang mock hoặc chốt loopback mà không chỉ file tag: không tải, để không bao giờ ra mạng thật
+        c.tags_url = nonempty(ENV_TAGS_URL).or_else(|| (nonempty(ENV_CATALOG_URL).is_none() && !c.local_only).then_some(c.tags_url.take()).flatten());
         c
     }
 
