@@ -32,10 +32,14 @@ fn state(root: &Path) -> Arc<AppState> {
     st
 }
 
+/// Phải dài hơn `RETRY_AFTER` (60 s) của `services::langs`: face ghi trượt vì `database is locked` lúc máy tải nặng
+/// được thử lại đúng sau từng đó, job vẫn xong. Hạn 60 s từng làm test đỏ chập chờn.
+const DEADLINE: Duration = Duration::from_secs(150);
+
 fn until(what: &str, mut f: impl FnMut() -> bool) {
     let t = Instant::now();
     while !f() {
-        assert!(t.elapsed() < Duration::from_secs(60), "quá hạn: {what}");
+        assert!(t.elapsed() < DEADLINE, "quá hạn: {what}");
         std::thread::sleep(Duration::from_millis(50));
     }
 }
@@ -112,7 +116,7 @@ fn using_the_app_does_not_stop_the_job_but_the_tray_pause_button_does() {
         if s.phase == AnatomyPhaseDto::Idle && st.tasks.list().tasks.is_empty() {
             break;
         }
-        assert!(t.elapsed() < Duration::from_secs(60), "job không chạy khi đang dùng app: {s:?}");
+        assert!(t.elapsed() < DEADLINE, "job không chạy khi đang dùng app: {s:?} passes={} scan_busy={} running={}", st.langs.passes(), st.scans.is_busy(), st.langs.is_running());
         std::thread::sleep(Duration::from_millis(20));
     }
     assert_eq!(st.with_store(|s| Ok(s.traits_progress(TRAITS_VERSION)?)).unwrap().0, 0);
