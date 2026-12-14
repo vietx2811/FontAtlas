@@ -15,6 +15,7 @@ mod gftags;
 mod ingest;
 mod langs;
 mod library;
+mod makers;
 mod name_clash;
 mod legacy;
 mod open;

@@ -1,0 +1,113 @@
+//! Hãng chữ / người thiết kế (library v10): bảng dẫn xuất `face_makers`, dựng lại được từ cột của `faces`.
+use fontatlas_core::makers::{MAKERS_VERSION, designers, foundry};
+use rusqlite::{Connection, params};
+
+use crate::error::StoreError;
+use crate::fold::vi_fold;
+use crate::open::Store;
+
+const BACKFILL_KEY: &str = "makers_backfill";
+const BATCH: i64 = 2000;
+
+/// Ghi lại dòng 'file' của một face. Dòng designer từ Google Fonts (`gf`) được giữ và thay cho designer trong file;
+/// dòng 'vendor' bị thay khi file có hãng.
+pub(crate) fn write(conn: &Connection, face_id: i64, manufacturer: Option<&str>, designer: Option<&str>) -> rusqlite::Result<()> {
+    conn.prepare_cached("DELETE FROM face_makers WHERE face_id = ?1 AND source <> 'gf'")?.execute([face_id])?;
+    let has_gf: bool = conn
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM face_makers WHERE face_id = ?1 AND kind = 'designer')")?
+        .query_row([face_id], |r| r.get(0))?;
+    let mut ins = conn.prepare_cached(
+        "INSERT OR IGNORE INTO face_makers(face_id, kind, key, name, source) VALUES (?1, ?2, ?3, ?4, 'file')",
+    )?;
+    if let Some(name) = manufacturer.and_then(foundry) {
+        ins.execute(params![face_id, "foundry", vi_fold(&name), name])?;
+    }
+    if !has_gf {
+        for name in designer.map(designers).unwrap_or_default() {
+            ins.execute(params![face_id, "designer", vi_fold(&name), name])?;
+        }
+    }
+    Ok(())
+}
+
+/// Dựng `face_makers` (và điền `vendor_id` từ bản phân tích đã lưu, không đọc file) cho mọi face, một lần cho mỗi `MAKERS_VERSION`.
+pub(crate) fn backfill(conn: &Connection) -> Result<usize, StoreError> {
+    let done: Option<i64> = conn.query_row("SELECT value FROM meta WHERE key = ?1", [BACKFILL_KEY], |r| r.get(0)).ok();
+    if done == Some(i64::from(MAKERS_VERSION)) {
+        return Ok(0);
+    }
+    let mut last = 0i64;
+    let mut n = 0;
+    loop {
+        let rows: Vec<(i64, Option<String>, Option<String>)> = {
+            let mut st = conn.prepare_cached(
+                "SELECT face_id, manufacturer, designer FROM faces WHERE face_id > ?1 ORDER BY face_id LIMIT ?2",
+            )?;
+            st.query_map(params![last, BATCH], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?
+        };
+        let Some(&(max_id, _, _)) = rows.last() else { break };
+        let tx = conn.unchecked_transaction()?;
+        tx.execute(
+            "UPDATE faces SET vendor_id = (
+                 SELECT CASE WHEN json_valid(a.metadata_json) THEN json_extract(a.metadata_json, '$.vendor_id') END
+                   FROM files fi JOIN analyses a ON a.hash = fi.hash
+                  WHERE fi.file_id = faces.file_id AND a.face_index = faces.face_index AND a.source = 'local'
+                  ORDER BY a.analyzed_at DESC, a.rowid DESC LIMIT 1)
+             WHERE face_id > ?1 AND face_id <= ?2 AND vendor_id IS NULL",
+            params![last, max_id],
+        )?;
+        for (id, manufacturer, designer) in &rows {
+            write(&tx, *id, manufacturer.as_deref(), designer.as_deref())?;
+            n += 1;
+        }
+        tx.commit()?;
+        last = max_id;
+    }
+    refresh_vendor(conn)?;
+    conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![BACKFILL_KEY, MAKERS_VERSION])?;
+    Ok(n)
+}
+
+/// Face không có hãng trong file: mượn tên phổ biến nhất của cùng `vendor_id` trong thư viện, không có thì hiện mã.
+/// Dựng lại toàn bộ dòng 'vendor'. Trả số dòng đã ghi.
+fn refresh_vendor(conn: &Connection) -> Result<usize, StoreError> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM face_makers WHERE source = 'vendor'", [])?;
+    let mut names: std::collections::HashMap<String, (String, String)> = Default::default();
+    {
+        let mut st = tx.prepare(
+            "SELECT f.vendor_id, m.key, m.name FROM faces f JOIN face_makers m ON m.face_id = f.face_id
+              WHERE m.kind = 'foundry' AND m.source = 'file' AND f.vendor_id IS NOT NULL
+              GROUP BY f.vendor_id, m.key ORDER BY f.vendor_id, count(*) DESC, m.key",
+        )?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            names.entry(r.get(0)?).or_insert((r.get(1)?, r.get(2)?));
+        }
+    }
+    let missing: Vec<(i64, String)> = tx
+        .prepare(
+            "SELECT face_id, vendor_id FROM faces f
+              WHERE upper(trim(coalesce(vendor_id, ''))) NOT IN ('', 'UKWN', 'NONE')
+                AND NOT EXISTS (SELECT 1 FROM face_makers m WHERE m.face_id = f.face_id AND m.kind = 'foundry')",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    {
+        let mut ins =
+            tx.prepare("INSERT INTO face_makers(face_id, kind, key, name, source) VALUES (?1, 'foundry', ?2, ?3, 'vendor')")?;
+        for (id, vendor) in &missing {
+            let (key, name) = names.get(vendor).cloned().unwrap_or_else(|| (vi_fold(vendor), vendor.clone()));
+            ins.execute(params![id, key, name])?;
+        }
+    }
+    tx.commit()?;
+    Ok(missing.len())
+}
+
+impl Store {
+    /// Gọi sau mỗi lượt quét có đổi thư viện.
+    pub fn refresh_vendor_makers(&mut self) -> Result<usize, StoreError> {
+        refresh_vendor(&self.conn)
+    }
+}

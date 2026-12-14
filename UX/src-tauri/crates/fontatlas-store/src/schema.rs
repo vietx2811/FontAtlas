@@ -509,7 +509,21 @@ CREATE TABLE gf_file_sha (hash BLOB PRIMARY KEY, sha256 TEXT NOT NULL) WITHOUT R
 CREATE TABLE gf_tags_state (id INTEGER PRIMARY KEY CHECK (id = 1), sig TEXT NOT NULL);
 "#;
 
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8, LIBRARY_V9];
+/// Library v10: hãng chữ / người thiết kế. `face_makers` là bảng dẫn xuất (xem `makers.rs`).
+pub(crate) const LIBRARY_V10: &str = r#"
+ALTER TABLE faces ADD COLUMN vendor_id TEXT;
+CREATE TABLE face_makers (
+  face_id INTEGER NOT NULL REFERENCES faces ON DELETE CASCADE,
+  kind    TEXT NOT NULL CHECK (kind IN ('foundry','designer')),
+  key     TEXT NOT NULL,
+  name    TEXT NOT NULL,
+  source  TEXT NOT NULL CHECK (source IN ('file','vendor','gf')),
+  PRIMARY KEY (face_id, kind, key)
+) WITHOUT ROWID;
+CREATE INDEX face_makers_key ON face_makers(kind, key, face_id);
+"#;
+
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8, LIBRARY_V9, LIBRARY_V10];
 /// Chỉ cho test: library.db ở v4 (trước năm phát hành/ngày tạo file).
 #[doc(hidden)]
 pub fn create_library_v4_for_test(c: &Connection) {

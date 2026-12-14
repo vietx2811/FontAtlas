@@ -1,0 +1,88 @@
+//! Bảng dẫn xuất `face_makers` (hãng chữ / người thiết kế).
+mod common;
+use common::*;
+use fontatlas_store::{SourceKind, Store};
+
+/// Mỗi phần tử: (manufacturer, designer, vendor_id) → một face riêng.
+fn library(dir: &std::path::Path, faces: &[(&str, &str, &str)]) -> Store {
+    let mut s = open_store(dir);
+    let src = s.add_source(SourceKind::Directory, "x", Some(std::path::Path::new("/x"))).unwrap();
+    let base = report("roboto.ttf");
+    let items = faces
+        .iter()
+        .enumerate()
+        .map(|(i, (m, d, v))| {
+            let mut r = fake_report(&base, &format!("f{i}"), &format!("Fam{i}"));
+            let meta = &mut r.faces[0].metadata;
+            let opt = |x: &str| (!x.is_empty()).then(|| x.to_string());
+            (meta.manufacturer, meta.designer, meta.vendor_id) = (opt(m), opt(d), opt(v));
+            item(src, &format!("/x/{i}.ttf"), &r)
+        })
+        .collect();
+    s.ingest(items, 1).unwrap();
+    s
+}
+
+/// (family, kind, key, name, source)
+fn rows(s: &Store) -> Vec<(String, String, String, String, String)> {
+    s.conn()
+        .prepare("SELECT f.family_name, m.kind, m.key, m.name, m.source FROM face_makers m JOIN faces f USING(face_id) ORDER BY 1,2,3")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn row(f: &str, k: &str, key: &str, name: &str, src: &str) -> (String, String, String, String, String) {
+    (f.into(), k.into(), key.into(), name.into(), src.into())
+}
+
+#[test]
+fn ingest_writes_foundry_and_each_designer() {
+    let d = tmp();
+    let s = library(d.path(), &[("Monotype Imaging Inc.", "Đỗ Văn, B", "MONO")]);
+    assert_eq!(
+        rows(&s),
+        [
+            row("Fam0", "designer", "b", "B", "file"),
+            row("Fam0", "designer", "do van", "Đỗ Văn", "file"),
+            row("Fam0", "foundry", "monotype", "Monotype", "file"),
+        ]
+    );
+    let v: Option<String> = s.conn().query_row("SELECT vendor_id FROM faces", [], |r| r.get(0)).unwrap();
+    assert_eq!(v.as_deref(), Some("MONO"));
+}
+
+#[test]
+fn backfill_fills_makers_for_faces_ingested_before_v10_without_reading_files() {
+    let d = tmp();
+    {
+        let s = library(d.path(), &[("Linotype GmbH", "A", "LINO")]);
+        s.conn()
+            .execute_batch("DELETE FROM face_makers; UPDATE faces SET vendor_id=NULL; DELETE FROM meta WHERE key='makers_backfill';")
+            .unwrap();
+    }
+    let s = open_store(d.path());
+    assert_eq!(rows(&s), [row("Fam0", "designer", "a", "A", "file"), row("Fam0", "foundry", "linotype", "Linotype", "file")]);
+    let v: Option<String> = s.conn().query_row("SELECT vendor_id FROM faces", [], |r| r.get(0)).unwrap();
+    assert_eq!(v.as_deref(), Some("LINO"));
+}
+
+#[test]
+fn vendor_fallback_uses_the_majority_manufacturer_of_the_same_vendor_id() {
+    let d = tmp();
+    let mut s = library(d.path(), &[("Alpha", "", "ALPH"), ("Alpha", "", "ALPH"), ("Beta", "", "ALPH"), ("", "", "ALPH")]);
+    s.refresh_vendor_makers().unwrap();
+    s.refresh_vendor_makers().unwrap(); // chạy lại không nhân đôi
+    let got: Vec<_> = rows(&s).into_iter().filter(|r| r.0 == "Fam3").collect();
+    assert_eq!(got, [row("Fam3", "foundry", "alpha", "Alpha", "vendor")]);
+}
+
+#[test]
+fn vendor_fallback_skips_placeholders_and_shows_unknown_codes_as_is() {
+    let d = tmp();
+    let mut s = library(d.path(), &[("", "", "UKWN"), ("", "", "NONE"), ("", "", ""), ("", "", "ABCD")]);
+    assert_eq!(s.refresh_vendor_makers().unwrap(), 1);
+    assert_eq!(rows(&s), [row("Fam3", "foundry", "abcd", "ABCD", "vendor")]);
+}

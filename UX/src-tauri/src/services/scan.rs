@@ -513,6 +513,11 @@ fn after_idle(state: &Arc<AppState>, library_changed: bool) {
     boot::mark_analyzer_seen_if_current(state);
     crate::services::activation::reconcile_now(state, false);
     let _ = crate::services::embed::ensure_started(state);
+    if library_changed
+        && let Err(e) = state.with_store(|s| Ok(s.refresh_vendor_makers()?))
+    {
+        eprintln!("refresh_vendor_makers: {e:?}");
+    }
     state.langs.bump();
     crate::services::langs::ensure_started(state);
     if library_changed {
