@@ -44,7 +44,7 @@ export function restrictsFaces(q: FaceQuery): boolean {
   const some = (a: unknown[] | undefined) => !!a?.length;
   return !!(q.vi || q.variable != null || q.italic != null || q.collectionId != null || q.faceKeys || q.weightClass || q.widthClass || q.color != null || q.minConfidence != null || q.confidentOnly)
     || some(q.tagIds)
-    || [q.license, q.sourceIds, q.rawAxisRanges, q.classes, q.subclasses, q.traits, q.langs, q.anatomy, q.otFeatures, q.formats, q.gfTags].some(some);
+    || [q.license, q.sourceIds, q.rawAxisRanges, q.classes, q.subclasses, q.traits, q.langs, q.anatomy, q.otFeatures, q.formats, q.gfTags, q.foundries, q.designers].some(some);
 }
 /** Truy vấn face (bộ lọc của thanh lọc) → truy vấn họ của một nguồn. */
 export function familyQueryOf(source: 'library' | 'google', q: FaceQuery, text: string | undefined, favorites = false): Partial<FamilyQueryDto> {

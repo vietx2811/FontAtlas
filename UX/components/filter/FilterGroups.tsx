@@ -18,7 +18,7 @@ import { FULL_FIT, fitFilters } from './fitFilters';
 import './filterGroups.css';
 import './filterBar.css';
 
-const WIDTH: Record<GroupId, number> = { category: 336, properties: 520, anatomy: 560, language: 460, google: 860, more: 640 };
+const WIDTH: Record<GroupId, number> = { category: 336, properties: 520, anatomy: 560, language: 460, google: 860, more: 1060 };
 const LABEL: Record<GroupId, 'fgrp.category' | 'fgrp.properties' | 'fgrp.anatomy' | 'fgrp.language' | 'gft.button' | 'fgrp.more'> = { category: 'fgrp.category', properties: 'fgrp.properties', anatomy: 'fgrp.anatomy', language: 'fgrp.language', google: 'gft.button', more: 'fgrp.more' };
 const ICON: Record<GroupId, IconName> = { category: 'all', properties: 'sliders', anatomy: 'anchor', language: 'lang', google: 'tag', more: 'more' };
 /** Mục ghim → loại chip nó phủ (để đếm trên nút ghim). */

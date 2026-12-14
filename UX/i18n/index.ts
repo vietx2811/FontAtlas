@@ -23,6 +23,7 @@ import { DETAIL_I18N } from './detail';
 import { UI_I18N } from './ui';
 import { FACES_I18N } from './faces';
 import { GF_TAGS_I18N } from './gfTags';
+import { MAKERS_I18N } from './makers';
 import { SIDEBAR_I18N } from './sidebar';
 import { NOTIF_I18N } from './notif';
 import { getLocale, formatNumber } from './locale';
@@ -145,6 +146,7 @@ export const vi = {
   ...UI_I18N,
   ...FACES_I18N,
   ...GF_TAGS_I18N,
+  ...MAKERS_I18N,
   ...SIDEBAR_I18N,
   ...NOTIF_I18N,
   ...ONBOARDING_I18N,
