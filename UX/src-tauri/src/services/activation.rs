@@ -673,7 +673,7 @@ pub fn activate_collection(
 ) -> Result<ActivationReportDto, CmdError> {
     writable(state)?;
     // ảnh chụp theo luật LÚC BẤM: không đồng bộ được thì báo lỗi, không bật theo danh sách cũ
-    crate::services::smart_sets::sync(state)?;
+    crate::services::smart_sets::sync_set(state, collection_id)?;
     let task = track(state, "task.activate");
     let r = state.activation.activate_collection(state.store()?, collection_id, scope.map(Into::into), policy(proceed), &mut |p| tracked(&task, progress, &p))?;
     task.end(TaskOutcome::Done);

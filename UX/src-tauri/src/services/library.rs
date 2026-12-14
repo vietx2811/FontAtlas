@@ -139,8 +139,8 @@ pub fn filter_facets(state: &AppState, q: &FaceQueryDto) -> Result<crate::dto::l
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
     // thành viên Smart Set được ghi sẵn: đồng bộ trước khi lọc theo set
-    if q.collection_id.is_some() {
-        crate::services::smart_sets::refresh(state);
+    if let Some(id) = q.collection_id {
+        crate::services::smart_sets::refresh_set(state, id);
     }
     // lọc theo tag / designer đọc bảng dẫn xuất từ Google Fonts: khớp lại trước khi giữ khoá Store
     if !q.gf_tags.is_empty() || !q.designers.is_empty() {

@@ -261,6 +261,18 @@ impl Store {
                 out.insert(r.get(0)?);
             }
         }
+        // bản thua ở màn Trùng lặp (mọi vị trí bị ẩn) không vào set, như mọi bộ lọc khác
+        if !out.is_empty() {
+            let mut st = self.conn.prepare(&format!(
+                "SELECT f.face_id FROM faces f
+                  WHERE EXISTS (SELECT 1 FROM file_locations l WHERE l.file_id = f.file_id AND {HIDDEN_LOC})
+                    AND NOT EXISTS (SELECT 1 FROM file_locations l WHERE l.file_id = f.file_id AND NOT {HIDDEN_LOC})"
+            ))?;
+            let mut rows = st.query([])?;
+            while let Some(r) = rows.next()? {
+                out.remove(&r.get(0)?);
+            }
+        }
         Ok(out)
     }
 

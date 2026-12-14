@@ -359,3 +359,54 @@ fn preview_counts_without_creating_a_set() {
     assert_eq!((n.faces, n.families), (1, 1));
     assert!(library::list_collections(&st).unwrap().is_empty());
 }
+
+fn stored_items(st: &Arc<AppState>, id: i64) -> i64 {
+    st.with_store(|s| Ok(s.conn().query_row("SELECT count(*) FROM u.collection_items WHERE collection_id = ?1", [id], |r| r.get(0)).unwrap())).unwrap()
+}
+
+#[test]
+fn a_resolved_duplicate_stays_out_of_text_rules() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    st.with_store(|s| {
+        s.conn()
+            .execute(
+                "INSERT INTO u.dup_resolutions(batch_id,kind,group_key,keeper_hash,keeper_face,keeper_path,loser_hash,loser_face,loser_path,action,reason,created_at)
+                 SELECT 'b','versions','g', zeroblob(32), 0, '/keep.ttf', fi.hash, f.face_index, l.path, 'hide', 'x', 1
+                 FROM faces f JOIN files fi ON fi.file_id = f.file_id JOIN file_locations l ON l.file_id = f.file_id WHERE f.family_name = 'Roboto'",
+                [],
+            )
+            .unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let id = smart(&st, &group("all", vec![cond("family", "contains", "o")]));
+    assert_eq!(members(&st, id), set(&["Open Sans"]));
+    assert_eq!(stored_items(&st, id), 1, "bản thua không được ghi vào set (bật set sẽ bật nó)");
+}
+
+#[test]
+fn turning_on_or_opening_a_normal_set_leaves_smart_sets_alone() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    let id = smart(&st, &group("all", vec![cond("family", "contains", "roboto")]));
+    let plain = library::create_collection(&st, "Thường", None).unwrap().id;
+    library::add_to_collection(&st, plain, &[key_of(&st, "Open Sans")]).unwrap();
+    assert_eq!(members(&st, plain), set(&["Open Sans"]));
+    let _ = app_lib::services::activation::activate_collection(&st, plain, None, false, &mut |_| {});
+    assert_eq!(stored_items(&st, id), 0, "không tính lại Smart Set khác (lỗi của nó sẽ chặn Set thường)");
+}
+
+#[test]
+fn a_maker_rule_accepts_the_display_name() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    st.with_store(|s| {
+        s.conn()
+            .execute("INSERT OR REPLACE INTO face_makers(face_id,kind,key,name,source) SELECT face_id,'designer','do van','Đỗ Văn','file' FROM faces WHERE family_name = 'Roboto'", [])
+            .unwrap();
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(matched(&st, vec![cond("designer", "is", "Đỗ Văn")], "all"), set(&["Roboto"]));
+}

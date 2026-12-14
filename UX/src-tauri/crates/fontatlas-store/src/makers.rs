@@ -69,41 +69,48 @@ pub(crate) fn backfill(conn: &Connection) -> Result<usize, StoreError> {
     Ok(n)
 }
 
-/// Face không có hãng trong file: mượn tên phổ biến nhất của cùng `vendor_id` trong thư viện, không có thì hiện mã.
-/// Dựng lại toàn bộ dòng 'vendor'. Trả số dòng đã ghi.
+/// Mã vendor dùng chung cho nhiều hãng hoặc mã rác: không bao giờ mượn tên qua chúng.
+const SHARED_VENDORS: &[&str] = &["GOOG", "NONE", "UKWN", "ALTS", "PFED"];
+
+fn borrowable(vendor: &str) -> bool {
+    let v = vendor.trim();
+    !v.is_empty() && !vendor.contains('\0') && !SHARED_VENDORS.iter().any(|s| s.eq_ignore_ascii_case(v))
+}
+
+/// Face không có hãng trong file: mượn tên của cùng `vendor_id` chỉ khi MỌI face có tên ở mã đó cùng một hãng và có từ 2 face.
+/// Không đủ điều kiện thì để trống ("không rõ"), không hiện mã thô. Dựng lại toàn bộ dòng 'vendor'. Trả số dòng đã ghi.
 fn refresh_vendor(conn: &Connection) -> Result<usize, StoreError> {
     let tx = conn.unchecked_transaction()?;
     tx.execute("DELETE FROM face_makers WHERE source = 'vendor'", [])?;
-    let mut names: std::collections::HashMap<String, (String, String)> = Default::default();
-    {
-        let mut st = tx.prepare(
-            "SELECT f.vendor_id, m.key, m.name FROM faces f JOIN face_makers m ON m.face_id = f.face_id
+    let names: std::collections::HashMap<String, (String, String)> = tx
+        .prepare(
+            "SELECT f.vendor_id, min(m.key), min(m.name) FROM faces f JOIN face_makers m ON m.face_id = f.face_id
               WHERE m.kind = 'foundry' AND m.source = 'file' AND f.vendor_id IS NOT NULL
-              GROUP BY f.vendor_id, m.key ORDER BY f.vendor_id, count(*) DESC, m.key",
-        )?;
-        let mut rows = st.query([])?;
-        while let Some(r) = rows.next()? {
-            names.entry(r.get(0)?).or_insert((r.get(1)?, r.get(2)?));
-        }
-    }
+              GROUP BY f.vendor_id HAVING count(DISTINCT m.key) = 1 AND count(DISTINCT m.face_id) >= 2",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
+        .collect::<rusqlite::Result<_>>()?;
     let missing: Vec<(i64, String)> = tx
         .prepare(
             "SELECT face_id, vendor_id FROM faces f
-              WHERE upper(trim(coalesce(vendor_id, ''))) NOT IN ('', 'UKWN', 'NONE')
+              WHERE vendor_id IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM face_makers m WHERE m.face_id = f.face_id AND m.kind = 'foundry')",
         )?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
+    let mut n = 0;
     {
         let mut ins =
             tx.prepare("INSERT INTO face_makers(face_id, kind, key, name, source) VALUES (?1, 'foundry', ?2, ?3, 'vendor')")?;
         for (id, vendor) in &missing {
-            let (key, name) = names.get(vendor).cloned().unwrap_or_else(|| (vi_fold(vendor), vendor.clone()));
-            ins.execute(params![id, key, name])?;
+            if let Some((key, name)) = names.get(vendor).filter(|_| borrowable(vendor)) {
+                ins.execute(params![id, key, name])?;
+                n += 1;
+            }
         }
     }
     tx.commit()?;
-    Ok(missing.len())
+    Ok(n)
 }
 
 impl Store {

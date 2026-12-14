@@ -1,7 +1,7 @@
 //! Chuẩn hoá tên hãng chữ (name ID 8) và người thiết kế (name ID 9). Khoá tìm/gộp do `fontatlas-store` tính bằng `vi_fold`.
 
 /// Tăng khi đổi luật chuẩn hoá: store dựng lại `face_makers`.
-pub const MAKERS_VERSION: u32 = 1;
+pub const MAKERS_VERSION: u32 = 2;
 
 /// Đuôi pháp nhân bị cắt (so chữ thường, bỏ dấu chấm cuối). KHÔNG có "type foundry": "Indian Type Foundry" sẽ thành "Indian".
 const LEGAL: &[&str] = &["sdn. bhd", "sdn bhd", "incorporated", "inc", "limited", "ltd", "gmbh", "corporation", "corp", "llc", "co", "ag", "gbr"];
@@ -40,12 +40,17 @@ fn strip_legal(raw: &str) -> &str {
     }
 }
 
+/// Bỏ byte 0 và ký tự điều khiển (bảng name hỏng).
+fn clean(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control() || c.is_whitespace()).collect()
+}
+
 fn collapse(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 pub fn foundry(manufacturer: &str) -> Option<String> {
-    let name = collapse(strip_legal(manufacturer));
+    let name = collapse(strip_legal(&clean(manufacturer)));
     let name = match name.get(..4) {
         Some(the) if the.eq_ignore_ascii_case("the ") => name[4..].to_string(),
         _ => name,
@@ -59,7 +64,8 @@ pub fn foundry(manufacturer: &str) -> Option<String> {
 
 pub fn designers(raw: &str) -> Vec<String> {
     let mut parts: Vec<String> = Vec::new();
-    for chunk in strip_legal(raw).split([',', '&', '/']) {
+    let raw = clean(raw);
+    for chunk in strip_legal(&raw).split([',', '&', '/']) {
         let words: Vec<&str> = chunk.split_whitespace().collect();
         for person in words.split(|w| w.eq_ignore_ascii_case("and")) {
             let joined = person.join(" ");

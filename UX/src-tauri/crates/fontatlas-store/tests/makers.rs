@@ -70,21 +70,43 @@ fn backfill_fills_makers_for_faces_ingested_before_v10_without_reading_files() {
 }
 
 #[test]
-fn vendor_fallback_uses_the_majority_manufacturer_of_the_same_vendor_id() {
+fn vendor_fallback_borrows_only_from_a_unanimous_vendor_with_two_named_faces() {
     let d = tmp();
-    let mut s = library(d.path(), &[("Alpha", "", "ALPH"), ("Alpha", "", "ALPH"), ("Beta", "", "ALPH"), ("", "", "ALPH")]);
+    let mut s = library(
+        d.path(),
+        &[
+            // đồng nhất, 2 face có tên → mượn
+            ("Alpha Inc.", "", "ALPH"), ("Alpha", "", "ALPH"), ("", "", "ALPH"),
+            // hai hãng khác nhau → không mượn dù một bên nhiều hơn
+            ("Beta", "", "MIXD"), ("Beta", "", "MIXD"), ("Gamma", "", "MIXD"), ("", "", "MIXD"),
+            // chỉ 1 face có tên → không mượn
+            ("Delta", "", "ONE1"), ("", "", "ONE1"),
+            // mã không tra được → không rõ, không hiện mã
+            ("", "", "ADBO"), ("", "", "pyrs"),
+        ],
+    );
     s.refresh_vendor_makers().unwrap();
     s.refresh_vendor_makers().unwrap(); // chạy lại không nhân đôi
-    let got: Vec<_> = rows(&s).into_iter().filter(|r| r.0 == "Fam3").collect();
-    assert_eq!(got, [row("Fam3", "foundry", "alpha", "Alpha", "vendor")]);
+    let got: Vec<_> = rows(&s).into_iter().filter(|r| r.4 == "vendor").collect();
+    assert_eq!(got, [row("Fam2", "foundry", "alpha", "Alpha", "vendor")]);
 }
 
 #[test]
-fn vendor_fallback_skips_placeholders_and_shows_unknown_codes_as_is() {
+fn vendor_fallback_never_borrows_through_shared_or_junk_codes() {
     let d = tmp();
-    let mut s = library(d.path(), &[("", "", "UKWN"), ("", "", "NONE"), ("", "", ""), ("", "", "ABCD")]);
-    assert_eq!(s.refresh_vendor_makers().unwrap(), 1);
-    assert_eq!(rows(&s), [row("Fam3", "foundry", "abcd", "ABCD", "vendor")]);
+    let mut faces: Vec<(&str, &str, &str)> = Vec::new();
+    for code in ["GOOG", "NONE", "UKWN", "ALTS", "PfEd", "pfed", "", "AB\0\0"] {
+        faces.extend([("Colophon Foundry", "", code), ("Colophon Foundry", "", code), ("", "", code)]);
+    }
+    let mut s = library(d.path(), &faces);
+    assert_eq!(s.refresh_vendor_makers().unwrap(), 0);
+}
+
+#[test]
+fn maker_names_drop_nul_and_control_characters() {
+    let d = tmp();
+    let s = library(d.path(), &[("FTH\0", "Ann\0\u{1}", "")]);
+    assert_eq!(rows(&s), [row("Fam0", "designer", "ann", "Ann", "file"), row("Fam0", "foundry", "fth", "FTH", "file")]);
 }
 
 fn q(foundries: &[&str], designers: &[&str]) -> fontatlas_store::FaceQuery {

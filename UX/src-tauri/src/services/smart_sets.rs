@@ -22,7 +22,17 @@ pub fn refresh(state: &AppState) {
 
 /// Tính lại các Smart Set có dữ liệu đã đổi kể từ lần trước; trả id các set đổi thành viên.
 pub fn sync(state: &AppState) -> Result<Vec<i64>, CmdError> {
-    let rows = state.with_store(|s| Ok(s.smart_sets()?))?;
+    sync_where(state, None)
+}
+
+/// Chỉ đồng bộ set `id` (Set thường: không làm gì) — bật/xem một set không phụ thuộc Smart Set khác.
+pub fn sync_set(state: &AppState, id: i64) -> Result<Vec<i64>, CmdError> {
+    sync_where(state, Some(id))
+}
+
+fn sync_where(state: &AppState, only: Option<i64>) -> Result<Vec<i64>, CmdError> {
+    let mut rows = state.with_store(|s| Ok(s.smart_sets()?))?;
+    rows.retain(|r| only.is_none_or(|id| r.id == id));
     // luật do bản mới hơn ghi: để nguyên thành viên, không đoán
     let sets: Vec<_> = rows.into_iter().filter_map(|r| Some((parse_rules(&r.rules).ok()?, r))).collect();
     if sets.is_empty() {
@@ -46,6 +56,13 @@ pub fn sync(state: &AppState) -> Result<Vec<i64>, CmdError> {
         }
     }
     Ok(changed)
+}
+
+/// Như `refresh`, chỉ cho một set.
+pub fn refresh_set(state: &AppState, id: i64) {
+    if let Err(e) = sync_set(state, id) {
+        log::warn!("smart set sync: {e:?}");
+    }
 }
 
 /// DTO → luật đã kiểm (cùng một bộ kiểm với JSON đang lưu).
@@ -183,8 +200,8 @@ fn facet_query(field: &str, op: RuleOp, value: &Value) -> FaceQueryDto {
         "vi" => q.vi = Some(if value == "full" { ViFilterDto::Full } else { ViFilterDto::Supported }),
         "ot_feature" => q.ot_features = vec![text()],
         "gf_tag" => q.gf_tags = vec![text()],
-        "foundry" => q.foundries = vec![text()],
-        "designer" => q.designers = vec![text()],
+        "foundry" => q.foundries = vec![fontatlas_store::vi_fold(&text())],
+        "designer" => q.designers = vec![fontatlas_store::vi_fold(&text())],
         "source" => q.source_ids = vec![id],
         "set" => q.collection_id = Some(id),
         "favorite" => q.favorites_only = true,
