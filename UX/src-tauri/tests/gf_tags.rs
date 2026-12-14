@@ -61,12 +61,14 @@ fn lib() -> Lib {
     let ps = |file: &str| fontatlas_core::analyze_path(&fixture(file)).unwrap().faces[0].metadata.postscript_name.clone().unwrap();
     let bytes = std::fs::read(fixture("roboto.ttf")).unwrap();
     let sha: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
-    let families = vec![
+    let mut families = vec![
         family("Alpha Only Online", "Alpha-Regular", "1".repeat(64), 10),
         family("Open Sans", &ps("open_sans.ttf"), "2".repeat(64), 10),
         family("Playfair Display", "PlayfairDisplay-KhacHan", "3".repeat(64), 10),
         family("Roboto", "Roboto-KhacPostScript", sha, bytes.len() as u64),
     ];
+    families[1].designers = vec!["Not Applied".into()]; // Open Sans: chỉ trùng tên, không phải đúng file
+    families[3].designers = vec!["Gf Person A".into(), "Gf Person B".into()]; // Roboto: đúng file
     gf::set_catalog_for_test(&st, Catalog { schema_version: 1, repo_commit: "0".repeat(40), families });
     Lib { _d: d, st, faces }
 }
@@ -150,4 +152,31 @@ fn family_cards_filter_by_tag_for_local_and_online_families() {
     };
     assert_eq!(cards("/Sans/Humanist"), [(false, "Open Sans".to_string()), (true, "Open Sans".to_string())]);
     assert_eq!(cards("/Theme/Brush"), [(true, "Alpha Only Online".to_string())]);
+}
+
+/// (tên designer, nguồn) của một họ.
+fn designers(l: &Lib, family: &str) -> Vec<(String, String)> {
+    l.st.with_store(|s| {
+        let mut st = s
+            .conn()
+            .prepare("SELECT m.name, m.source FROM face_makers m JOIN faces f USING(face_id) WHERE f.family_name = ?1 AND m.kind = 'designer' ORDER BY 1")
+            .unwrap();
+        let rows = st.query_map([family], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+        Ok(rows)
+    })
+    .unwrap()
+}
+
+#[test]
+fn an_exact_google_fonts_match_uses_the_catalogue_designers_and_others_keep_the_file_ones() {
+    let l = lib();
+    let (roboto, open) = (designers(&l, "Roboto"), designers(&l, "Open Sans"));
+    l.write_tags();
+    gf_tags::sync(&l.st).unwrap();
+    assert_eq!(designers(&l, "Roboto"), [("Gf Person A".to_string(), "gf".to_string()), ("Gf Person B".to_string(), "gf".to_string())]);
+    assert_eq!(designers(&l, "Open Sans"), open);
+    // không còn trong danh mục → trở lại designer trong file
+    gf::set_catalog_for_test(&l.st, Catalog { schema_version: 1, repo_commit: "1".repeat(40), families: vec![] });
+    gf_tags::sync(&l.st).unwrap();
+    assert_eq!(designers(&l, "Roboto"), roboto);
 }

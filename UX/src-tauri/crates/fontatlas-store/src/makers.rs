@@ -3,6 +3,7 @@ use fontatlas_core::makers::{MAKERS_VERSION, designers, foundry};
 use rusqlite::{Connection, params};
 
 use crate::error::StoreError;
+use crate::ingest::FaceKey;
 use crate::fold::vi_fold;
 use crate::open::Store;
 
@@ -109,5 +110,44 @@ impl Store {
     /// Gọi sau mỗi lượt quét có đổi thư viện.
     pub fn refresh_vendor_makers(&mut self) -> Result<usize, StoreError> {
         refresh_vendor(&self.conn)
+    }
+
+    /// Thay toàn bộ designer nguồn Google Fonts: face trong `rows` dùng danh sách này, face không còn khớp trở lại
+    /// designer trong file.
+    pub fn set_gf_designers(&mut self, rows: &[(FaceKey, Vec<String>)]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let old: Vec<(i64, Option<String>, Option<String>)> = tx
+            .prepare(
+                "SELECT face_id, manufacturer, designer FROM faces
+                  WHERE face_id IN (SELECT face_id FROM face_makers WHERE source = 'gf')",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        tx.execute("DELETE FROM face_makers WHERE source = 'gf'", [])?;
+        for (id, manufacturer, designer) in &old {
+            write(&tx, *id, manufacturer.as_deref(), designer.as_deref())?;
+        }
+        {
+            let mut face = tx.prepare(
+                "SELECT f.face_id FROM faces f JOIN files fi ON fi.file_id = f.file_id WHERE fi.hash = ?1 AND f.face_index = ?2",
+            )?;
+            let mut del = tx.prepare("DELETE FROM face_makers WHERE face_id = ?1 AND kind = 'designer'")?;
+            let mut ins = tx.prepare(
+                "INSERT OR IGNORE INTO face_makers(face_id, kind, key, name, source) VALUES (?1, 'designer', ?2, ?3, 'gf')",
+            )?;
+            for (key, names) in rows {
+                let ids: Vec<i64> =
+                    face.query_map(params![&key.hash[..], key.face_index], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+                for id in ids {
+                    del.execute([id])?;
+                    for name in names.iter().flat_map(|n| designers(n)) {
+                        ins.execute(params![id, vi_fold(&name), name])?;
+                    }
+                }
+            }
+        }
+        tx.commit()?;
+        refresh_vendor(&self.conn)?;
+        Ok(())
     }
 }
