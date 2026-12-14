@@ -223,6 +223,8 @@ export type { LibraryStatusDto } from './LibraryStatusDto';
 export type { LibrarySyncPreviewDto } from './LibrarySyncPreviewDto';
 export type { LicenseNoteDto } from './LicenseNoteDto';
 export type { LockedSlotDto } from './LockedSlotDto';
+export type { MakerCountDto } from './MakerCountDto';
+export type { MakerKindDto } from './MakerKindDto';
 export type { MatchedTermDto } from './MatchedTermDto';
 export type { MetadataDto } from './MetadataDto';
 export type { ModelEvent } from './ModelEvent';
