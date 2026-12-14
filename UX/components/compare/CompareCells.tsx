@@ -184,7 +184,7 @@ export function ClassCell({ face }: { face: CompareFace }): React.JSX.Element {
       {uncertain && c.candidate && <span className="s">{t('class.maybe', { label: classLabel(c.candidate) })}</span>}
       {!uncertain && c.subclass && <TermTip term={subclassTermKey(c.subclass)}><span className="s" data-term={subclassTermKey(c.subclass)}>{subclassLabel(c.subclass)}</span></TermTip>}
       {traits.length > 0 && <span className="s">{traits.map(traitLabel).join(' · ')}</span>}
-      {usage.length > 0 && <span className="s">{usage.map(u => tr(`class.usage.${u}`, u)).join(' · ')}</span>}
+      {usage.length > 0 && <Tooltip label={usage.map(u => `${tr(`class.usage.${u}`, u)}: ${tr(`class.usage.${u}.gloss`, u)}`).join(' · ')}><span className="s" tabIndex={0}>{usage.map(u => tr(`class.usage.${u}`, u)).join(' · ')}</span></Tooltip>}
       {conf !== null && <div className="cmp-conf" role="img" aria-label={`${conf}%`}><i style={{ width: `${conf}%` }} /></div>}
     </div>
   );

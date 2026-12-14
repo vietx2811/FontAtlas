@@ -18,7 +18,8 @@ const signalSource = (s: string) => {
   if (import.meta.env?.DEV) console.debug('[ClassChip] unknown signal source:', s);
   return tr('class.signal.other', '');
 };
-const usageLabel = (u: string) => tr(`class.usage.${u}`, u);
+// Trong tooltip của chip: tên tiếng Anh kèm nghĩa theo ngôn ngữ.
+const usageLabel = (u: string) => { const gloss = tr(`class.usage.${u}.gloss`, ''); return gloss ? `${tr(`class.usage.${u}`, u)} (${gloss})` : tr(`class.usage.${u}`, u); };
 
 type Props = { api: Api; face: FaceKeyDto; info: ClassificationDto; onChanged(): void };
 
