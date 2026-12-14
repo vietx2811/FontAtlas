@@ -755,6 +755,18 @@ fn catalogue_match(c: &FamilyCardDto, m: &Measured, skip: Skip) -> Match {
     if !m.query.gf_tags.is_empty() && !m.tags.as_ref().is_some_and(|t| t.family_matches(&c.family, &m.query.gf_tags)) {
         return Match::No;
     }
+    // họ online chưa tải: hãng không rõ, designer lấy từ danh mục
+    if !m.query.foundries.is_empty() && !m.query.foundries.iter().any(String::is_empty) {
+        return Match::No;
+    }
+    if !m.query.designers.is_empty() {
+        let keys: Vec<String> =
+            c.designers.iter().flat_map(|d| fontatlas_core::makers::designers(d)).map(|d| fontatlas_store::vi_fold(&d)).collect();
+        let hit = m.query.designers.iter().any(|d| if d.is_empty() { keys.is_empty() } else { keys.contains(d) });
+        if !hit {
+            return Match::No;
+        }
+    }
     // chỉ chép truy vấn khi facet class cần bỏ bộ lọc của chính nó (hàm chạy cho từng thẻ)
     if skip == Skip::Class {
         let q = FaceQueryDto { classes: Vec::new(), subclasses: Vec::new(), ..m.query.clone() };
@@ -862,6 +874,8 @@ fn filters_membership(m: &FaceQueryDto) -> bool {
         || !m.classes.is_empty()
         || m.style_count.is_some()
         || !m.gf_tags.is_empty()
+        || !m.foundries.is_empty()
+        || !m.designers.is_empty()
 }
 
 struct Measured {

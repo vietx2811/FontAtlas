@@ -97,6 +97,10 @@ pub struct FaceQuery {
     pub anatomy_group: AnatomyGroup,
     /// Đường dẫn tag Google Fonts: hoặc trong cùng nhóm (đoạn đầu đường dẫn), và giữa các nhóm.
     pub gf_tags: Vec<String>,
+    /// Khoá hãng chữ (`face_makers`): OR trong nhóm, AND với `designers`; `""` = không rõ.
+    pub foundries: Vec<String>,
+    /// Khoá người thiết kế, cùng quy tắc.
+    pub designers: Vec<String>,
     /// Thẻ OpenType GSUB/GPOS (liga, ss01, smcp, onum…): xem `ot_any`.
     pub ot_features: Vec<String>,
     /// true = có ÍT NHẤT MỘT thẻ trong `ot_features`; false (mặc định) = có ĐỦ mọi thẻ.
@@ -107,6 +111,28 @@ pub struct FaceQuery {
     pub formats: Vec<String>,
     /// Số kiểu của family (face còn hiện diện, chưa bị ẩn), khoảng đóng [min, max].
     pub style_count: Option<[u32; 2]>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MakerKind {
+    Foundry,
+    Designer,
+}
+
+impl MakerKind {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Foundry => "foundry",
+            Self::Designer => "designer",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MakerCount {
+    pub key: String,
+    pub name: String,
+    pub families: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -190,6 +216,8 @@ impl FaceQuery {
             && self.tag_ids.is_empty()
             && self.weight_class.is_none()
             && self.width_class.is_none()
+            && self.foundries.is_empty()
+            && self.designers.is_empty()
             && self.ot_features.is_empty()
             && self.color.is_none()
             && self.formats.is_empty()
@@ -397,8 +425,28 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
         let c = width_cond(r, q.var_width, &mut p);
         w.push(c);
     }
+    for (kind, keys) in [(MakerKind::Foundry, &q.foundries), (MakerKind::Designer, &q.designers)] {
+        if !keys.is_empty() {
+            w.push(maker_cond(kind, keys, &mut p));
+        }
+    }
     feature_conds(q, &mut w, &mut p);
     (w.join(" AND "), p)
+}
+
+fn maker_cond(kind: MakerKind, keys: &[String], p: &mut Vec<Value>) -> String {
+    let kind = kind.as_str();
+    let any = format!("EXISTS (SELECT 1 FROM face_makers m WHERE m.face_id = f.face_id AND m.kind = '{kind}'");
+    let mut parts = Vec::new();
+    let known: Vec<&String> = keys.iter().filter(|k| !k.is_empty()).collect();
+    if !known.is_empty() {
+        parts.push(format!("{any} AND m.key IN ({}))", vec!["?"; known.len()].join(",")));
+        p.extend(known.iter().map(|k| Value::Text((*k).clone())));
+    }
+    if known.len() < keys.len() {
+        parts.push(format!("NOT {any})"));
+    }
+    format!("({})", parts.join(" OR "))
 }
 
 /// Biểu thức SQL định dạng file của face (container + outline), cùng quy tắc `file_format` khi file không có đuôi.
@@ -696,6 +744,54 @@ impl Store {
             out.formats = st
                 .query_map(refs.as_slice(), |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as u32)))?
                 .collect::<rusqlite::Result<_>>()?;
+            Ok(out)
+        })();
+        if scope.is_some() {
+            self.clear_scope();
+        }
+        out
+    }
+
+    /// Số family theo hãng hoặc người thiết kế trên tập `q` (cùng scope với `query_faces`), bỏ lựa chọn của chính `kind`.
+    /// Nhiều family nhất trước; dòng "không rõ" (`key` rỗng) luôn cuối.
+    pub fn maker_facets(&self, q: &FaceQuery, scope: Option<&[(i64, f32)]>, kind: MakerKind) -> Result<Vec<MakerCount>, StoreError> {
+        let mut q = q.clone();
+        match kind {
+            MakerKind::Foundry => q.foundries.clear(),
+            MakerKind::Designer => q.designers.clear(),
+        }
+        let from = if scope.is_some() {
+            "faces f JOIN files fi ON fi.file_id = f.file_id JOIN temp.scope sc ON sc.face_id = f.face_id"
+        } else {
+            "faces f JOIN files fi ON fi.file_id = f.file_id"
+        };
+        if let Some(sc) = scope {
+            self.load_scope(sc)?;
+        }
+        let out = (|| -> Result<Vec<MakerCount>, StoreError> {
+            let (w, p) = where_clause(&q);
+            let refs: Vec<&dyn ToSql> = p.iter().map(|v| v as &dyn ToSql).collect();
+            let k = kind.as_str();
+            let mut out = self
+                .conn
+                .prepare(&format!(
+                    "SELECT m.key, max(m.name), count(DISTINCT f.family_key) AS n FROM {from}
+                       JOIN face_makers m ON m.face_id = f.face_id AND m.kind = '{k}' WHERE {w}
+                      GROUP BY m.key ORDER BY n DESC, m.key"
+                ))?
+                .query_map(refs.as_slice(), |r| Ok(MakerCount { key: r.get(0)?, name: r.get(1)?, families: r.get(2)? }))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            let unknown: u32 = self.conn.query_row(
+                &format!(
+                    "SELECT count(DISTINCT f.family_key) FROM {from} WHERE {w}
+                        AND NOT EXISTS (SELECT 1 FROM face_makers m WHERE m.face_id = f.face_id AND m.kind = '{k}')"
+                ),
+                refs.as_slice(),
+                |r| r.get(0),
+            )?;
+            if unknown > 0 {
+                out.push(MakerCount { key: String::new(), name: String::new(), families: unknown });
+            }
             Ok(out)
         })();
         if scope.is_some() {

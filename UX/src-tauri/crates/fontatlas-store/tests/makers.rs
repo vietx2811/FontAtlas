@@ -86,3 +86,54 @@ fn vendor_fallback_skips_placeholders_and_shows_unknown_codes_as_is() {
     assert_eq!(s.refresh_vendor_makers().unwrap(), 1);
     assert_eq!(rows(&s), [row("Fam3", "foundry", "abcd", "ABCD", "vendor")]);
 }
+
+fn q(foundries: &[&str], designers: &[&str]) -> fontatlas_store::FaceQuery {
+    fontatlas_store::FaceQuery {
+        foundries: foundries.iter().map(|s| s.to_string()).collect(),
+        designers: designers.iter().map(|s| s.to_string()).collect(),
+        include_missing: true,
+        limit: 100,
+        ..Default::default()
+    }
+}
+
+fn families(s: &Store, q: &fontatlas_store::FaceQuery) -> Vec<String> {
+    let mut v: Vec<String> = s.query_faces(q).unwrap().items.into_iter().map(|r| r.family).collect();
+    v.sort();
+    v
+}
+
+fn three(d: &std::path::Path) -> Store {
+    library(d, &[("Alpha", "Ann", ""), ("Beta", "Ann, Bob", ""), ("", "", "")])
+}
+
+#[test]
+fn maker_filters_are_or_within_a_kind_and_and_across_kinds() {
+    let d = tmp();
+    let s = three(d.path());
+    assert_eq!(families(&s, &q(&["alpha", "beta"], &[])), ["Fam0", "Fam1"]);
+    assert_eq!(families(&s, &q(&["alpha", "beta"], &["bob"])), ["Fam1"]);
+    assert!(!q(&["alpha"], &[]).is_unfiltered() && !q(&[], &["ann"]).is_unfiltered());
+}
+
+#[test]
+fn the_empty_key_selects_faces_without_a_maker() {
+    let d = tmp();
+    let s = three(d.path());
+    assert_eq!(families(&s, &q(&[""], &[])), ["Fam2"]);
+    assert_eq!(families(&s, &q(&["", "alpha"], &[])), ["Fam0", "Fam2"]);
+    assert_eq!(families(&s, &q(&[], &[""])), ["Fam2"]);
+}
+
+#[test]
+fn maker_facets_count_families_ignore_their_own_selection_and_put_unknown_last() {
+    use fontatlas_store::MakerKind;
+    let d = tmp();
+    let s = three(d.path());
+    let got = |q: &fontatlas_store::FaceQuery, kind| -> Vec<(String, String, u32)> {
+        s.maker_facets(q, None, kind).unwrap().into_iter().map(|m| (m.key, m.name, m.families)).collect()
+    };
+    let t = |k: &str, n: &str, c: u32| (k.to_string(), n.to_string(), c);
+    assert_eq!(got(&q(&[], &["bob"]), MakerKind::Designer), [t("ann", "Ann", 2), t("bob", "Bob", 1), t("", "", 1)]);
+    assert_eq!(got(&q(&[], &["bob"]), MakerKind::Foundry), [t("beta", "Beta", 1)]);
+}

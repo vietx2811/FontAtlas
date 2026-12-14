@@ -113,6 +113,8 @@ import type { LibraryLocationCheckDto } from './LibraryLocationCheckDto';
 import type { LibraryQueueDto } from './LibraryQueueDto';
 import type { LibraryStatusDto } from './LibraryStatusDto';
 import type { LibrarySyncPreviewDto } from './LibrarySyncPreviewDto';
+import type { MakerCountDto } from './MakerCountDto';
+import type { MakerKindDto } from './MakerKindDto';
 import type { ModelEvent } from './ModelEvent';
 import type { ModelStatusDto } from './ModelStatusDto';
 import type { NameClashDto } from './NameClashDto';
@@ -435,6 +437,7 @@ export interface TauriCommandMap {
   gf_face_tags: { args: { face: FaceKeyDto }; result: GfFaceTagsDto | null };
   gf_family_tags: { args: { family: string }; result: GfTagDto[] };
   gf_tag_facets: { args: { q: FaceQueryDto }; result: GfTagCountDto[] };
+  maker_facets: { args: { q: FaceQueryDto; kind: MakerKindDto; search: string | null }; result: MakerCountDto[] };
   gf_preview_fetch: { args: { families: string[] }; result: GfPreviewDto[] };
   gf_measure_status: { args: Record<string, never>; result: GfMeasureStatusDto };
   gf_measure_set: { args: { on: boolean }; result: GfMeasureStatusDto };

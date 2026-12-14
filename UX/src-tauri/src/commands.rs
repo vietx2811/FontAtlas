@@ -324,6 +324,7 @@ macro_rules! command_list {
             async gf_face_tags(face: FaceKeyDto) -> Result<Option<GfFaceTagsDto>, CmdError>;
             async gf_family_tags(family: String) -> Result<Vec<GfTagDto>, CmdError>;
             async gf_tag_facets(q: FaceQueryDto) -> Result<Vec<GfTagCountDto>, CmdError>;
+            async maker_facets(q: FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Result<Vec<MakerCountDto>, CmdError>;
             async gf_preview_fetch(families: Vec<String>) -> Result<Vec<GfPreviewDto>, CmdError>;
             async gf_measure_status() -> Result<GfMeasureStatusDto, CmdError>;
             async gf_measure_set(on: bool) -> Result<GfMeasureStatusDto, CmdError>;
@@ -576,6 +577,7 @@ cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s,
 cmd!(gf_face_tags(face: FaceKeyDto) -> Option<GfFaceTagsDto> => |s| crate::services::gf_tags::face_tags(s, &face));
 cmd!(gf_family_tags(family: String) -> Vec<GfTagDto> => |s| Ok(crate::services::gf_tags::family_tags(s, &family)));
 cmd!(gf_tag_facets(q: FaceQueryDto) -> Vec<GfTagCountDto> => |s| crate::services::gf_tags::facets(s, &q));
+cmd!(maker_facets(q: FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Vec<MakerCountDto> => |s| library::maker_facets(s, &q, kind, search));
 cmd!(gf_measure_status() -> GfMeasureStatusDto => |s| crate::services::gf_measure::status(s));
 cmd!(gf_measure_set(on: bool) -> GfMeasureStatusDto => |s| crate::services::gf_measure::set_consent(s, on));
 cmd!(gf_measure_clear_cache() -> () => |s| crate::services::gf_measure::clear_cache(s));

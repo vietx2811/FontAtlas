@@ -448,6 +448,25 @@ pub struct AnatomyFilterDto {
     pub codes: Vec<String>,
 }
 
+/// Loại facet người làm chữ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MakerKindDto {
+    Foundry,
+    Designer,
+}
+
+/// Một hãng / người thiết kế và số family; `key` rỗng = không rõ.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MakerCountDto {
+    pub key: String,
+    pub name: String,
+    pub families: u32,
+}
+
 /// Mọi trường `FaceQuery` của store + lọc theo trục + `faceKeys` ("Gần đây", "Đang bật").
 #[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -517,6 +536,10 @@ pub struct FaceQueryDto {
     pub anatomy_group: AnatomyGroupDto,
     /// Tag Google Fonts (đường dẫn): hoặc trong cùng nhóm, và giữa các nhóm. Đếm bằng `gfTagFacets`.
     pub gf_tags: Vec<String>,
+    /// Khoá hãng chữ: OR trong nhóm, AND với `designers`; `""` = không rõ. Danh sách: `makerFacets`.
+    pub foundries: Vec<String>,
+    /// Khoá người thiết kế, cùng quy tắc.
+    pub designers: Vec<String>,
     /// Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
     pub ot_features: Vec<String>,
     /// `all` (mặc định): có đủ mọi thẻ trong `otFeatures`; `any`: có ít nhất một.

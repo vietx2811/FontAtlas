@@ -180,3 +180,32 @@ fn an_exact_google_fonts_match_uses_the_catalogue_designers_and_others_keep_the_
     gf_tags::sync(&l.st).unwrap();
     assert_eq!(designers(&l, "Roboto"), roboto);
 }
+
+#[test]
+fn maker_facets_search_folds_vietnamese_and_family_cards_filter_online_families_by_designer() {
+    use app_lib::dto::library::MakerKindDto;
+    let l = lib();
+    l.write_tags();
+    gf::set_catalog_for_test(&l.st, {
+        let mut online = family("Alpha Only Online", "Alpha-Regular", "1".repeat(64), 10);
+        online.designers = vec!["Đỗ Văn".into()];
+        Catalog { schema_version: 1, repo_commit: "2".repeat(40), families: vec![online] }
+    });
+    let cards = |foundries: &[&str], designers: &[&str]| -> Vec<String> {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let measured = FaceQueryDto { foundries: s(foundries), designers: s(designers), ..Default::default() };
+        let q = FamilyQueryDto { measured: Some(measured), limit: Some(100), ..Default::default() };
+        family_cards::query_families(&l.st, &q).unwrap().items.into_iter().map(|c| c.family).collect()
+    };
+    assert_eq!(cards(&[], &["do van"]), ["Alpha Only Online"], "họ online: designer từ danh mục");
+    assert!(cards(&["google"], &["do van"]).is_empty(), "họ online chưa tải không có hãng");
+    assert_eq!(cards(&[""], &["do van"]), ["Alpha Only Online"]);
+
+    let all = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Foundry, None).unwrap();
+    assert!(!all.is_empty());
+    let name = all.iter().find(|m| !m.key.is_empty()).unwrap().name.clone();
+    let found = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Foundry, Some(name.to_uppercase())).unwrap();
+    assert!(found.iter().any(|m| m.name == name) && found.iter().all(|m| !m.key.is_empty()));
+    let none = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Designer, Some("khong-co-ai".into())).unwrap();
+    assert!(none.is_empty());
+}
