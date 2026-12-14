@@ -2,9 +2,13 @@ import type { GF_TAGS_I18N } from '../gfTags';
 
 export const GF_TAGS_EN: Record<keyof typeof GF_TAGS_I18N, string> = {
   'gft.group.feeling': 'Feeling',
+  'gft.group.feeling.tip': 'How the font feels',
   'gft.group.style': 'Style',
+  'gft.group.style.tip': 'Letterform structure',
   'gft.group.theme': 'Theme',
+  'gft.group.theme.tip': 'Visual theme',
   'gft.group.seasonal': 'Seasonal',
+  'gft.group.seasonal.tip': 'Holidays and festivals',
   'gft.source': 'A Google Fonts tag',
   'gft.button': 'Google tags',
   'gft.button.tip': 'Filter by Google Fonts tags',

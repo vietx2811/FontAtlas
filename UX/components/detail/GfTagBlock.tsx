@@ -32,7 +32,7 @@ export function GfTagBlock({ api, face }: { api: Api; face: FaceKeyDto }): React
         const mine = tags.filter(tag => g.tags.some(x => x.path === tag.path));
         return mine.length ? (
           <div key={g.id} className="fa-gftb-row" data-gft-group={g.id}>
-            <span>{t(`gft.group.${g.id}`)}</span>
+            <Tooltip label={t(`gft.group.${g.id}.tip`)}><span tabIndex={0}>{t(`gft.group.${g.id}`)}</span></Tooltip>
             <ul>{mine.map(tag => <li key={tag.path}><GfTagTip tag={tag}><span tabIndex={0}>{tag.label}</span></GfTagTip></li>)}</ul>
           </div>
         ) : null;

@@ -7,11 +7,16 @@ import { t, formatNumber } from '../../i18n';
 import { useScanStore } from '../../store/scan';
 import { toMetadataQuery, useUiStore } from '../../store/ui';
 import { GfTagTip } from '../ui/GfTagTip';
+import { classTermKey, TermTip } from '../ui/terms';
+import { Tooltip } from '../ui/Tooltip';
 import { HISTOGRAM_DEBOUNCE_MS } from './useAxisHistograms';
 import './gfTags.css';
 
 const tagsOf = (id: GfGroupId): readonly GfTag[] => GF_TAG_GROUPS.find(g => g.id === id)!.tags;
 const SUBS = ['Sans', 'Serif', 'Slab', 'Script'] as const;
+
+/** Tên nhóm tiếng Anh, nghĩa ở tooltip. */
+const GroupTitle = ({ id }: { id: GfGroupId }): React.JSX.Element => <h4><Tooltip label={t(`gft.group.${id}.tip`)}><span tabIndex={0}>{t(`gft.group.${id}`)}</span></Tooltip></h4>;
 
 /** Số đếm theo tag; null khi chưa về hoặc backend lỗi. */
 function useGfTagCounts(api: Api): Map<string, number> | null {
@@ -58,17 +63,17 @@ export function GfTagsPanel({ api }: { api: Api }): React.JSX.Element {
     <>
       {counts?.size === 0 && !selected?.length && <p className="fa-gft-empty" data-testid="gft-empty">{t('gft.empty')}</p>}
       <div className="fa-gft-cols">
-        <section><h4>{t('gft.group.feeling')}</h4>{chips(tagsOf('feeling'))}</section>
+        <section><GroupTitle id="feeling" />{chips(tagsOf('feeling'))}</section>
         <section>
-          <h4>{t('gft.group.style')}</h4>
+          <GroupTitle id="style" />
           {SUBS.map(sub => {
             const tags = style.filter(tag => tag.path.startsWith(`/${sub}/`));
-            return tags.length ? <div key={sub} className="fa-gft-sub" data-gft-sub={sub}><span>{sub}</span>{chips(tags)}</div> : null;
+            return tags.length ? <div key={sub} className="fa-gft-sub" data-gft-sub={sub}><TermTip term={classTermKey(sub.toLowerCase())}><span tabIndex={0}>{sub}</span></TermTip>{chips(tags)}</div> : null;
           })}
         </section>
         <section>
-          <h4>{t('gft.group.theme')}</h4>{chips(tagsOf('theme'))}
-          <button type="button" className="fa-gft-more" data-testid="gft-seasonal" aria-expanded={seasonal} onClick={() => setSeasonal(v => !v)}><span aria-hidden>{seasonal ? '▾' : '▸'}</span>{t('gft.group.seasonal')}</button>
+          <GroupTitle id="theme" />{chips(tagsOf('theme'))}
+          <Tooltip label={t('gft.group.seasonal.tip')}><button type="button" className="fa-gft-more" data-testid="gft-seasonal" aria-expanded={seasonal} onClick={() => setSeasonal(v => !v)}><span aria-hidden>{seasonal ? '▾' : '▸'}</span>{t('gft.group.seasonal')}</button></Tooltip>
           {seasonal && chips(tagsOf('seasonal'))}
         </section>
       </div>

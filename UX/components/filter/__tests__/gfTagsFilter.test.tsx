@@ -67,6 +67,16 @@ describe('lọc theo tag Google Fonts', () => {
     expect(chip('/Seasonal/Diwali')).toBeTruthy();
   });
 
+  it('tên nhóm tiếng Anh; nghĩa tiếng Việt ở tooltip, cả tên Sans/Serif/Slab/Script', async () => {
+    await open();
+    expect([...document.querySelectorAll('.fa-gft-cols h4')].map(h => h.textContent)).toEqual(['Feeling', 'Style', 'Theme']);
+    expect(screen.getByTestId('gft-seasonal').textContent).toContain('Seasonal');
+    const tipOf = async (el: Element) => { await act(async () => { (el as HTMLElement).focus(); }); const text = (await screen.findByRole('tooltip')).textContent; await act(async () => { (el as HTMLElement).blur(); }); return text; };
+    expect(await tipOf(screen.getByText('Feeling'))).toBe('Cảm xúc');
+    expect(await tipOf(screen.getByTestId('gft-seasonal'))).toBe('Theo mùa');
+    expect(await tipOf(within(document.querySelector<HTMLElement>('[data-gft-sub="Sans"]')!).getByText('Sans'))).toContain('Không chân');
+  });
+
   it('đang lọc theo tag mùa thì mục "Theo mùa" mở sẵn', async () => {
     useUiStore.getState().setFilters({ gfTags: ['/Seasonal/Diwali'] });
     await open();

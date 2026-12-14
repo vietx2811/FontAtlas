@@ -1,9 +1,13 @@
-/** Chuỗi của tag Google Fonts. Tên tag luôn tiếng Anh (features/gf-tags); ở đây chỉ có tiêu đề và nghĩa cho tooltip. */
+/** Chuỗi của tag Google Fonts. Tên tag và tên nhóm luôn tiếng Anh; nghĩa theo ngôn ngữ giao diện nằm ở tooltip. */
 export const GF_TAGS_I18N = {
-  'gft.group.feeling': 'Cảm xúc',
-  'gft.group.style': 'Kiểu',
-  'gft.group.theme': 'Chủ đề',
-  'gft.group.seasonal': 'Theo mùa',
+  'gft.group.feeling': 'Feeling',
+  'gft.group.feeling.tip': 'Cảm xúc',
+  'gft.group.style': 'Style',
+  'gft.group.style.tip': 'Kiểu dáng',
+  'gft.group.theme': 'Theme',
+  'gft.group.theme.tip': 'Chủ đề',
+  'gft.group.seasonal': 'Seasonal',
+  'gft.group.seasonal.tip': 'Theo mùa',
   'gft.source': 'Nhãn của Google Fonts',
   'gft.button': 'Google tags',
   'gft.button.tip': 'Lọc theo tag Google Fonts',

@@ -24,6 +24,12 @@ describe('khối Google Fonts tags ở panel chi tiết', () => {
     expect(screen.queryByTestId('gft-likely')).toBeNull();
   });
 
+  it('tên nhóm tiếng Anh, tooltip nghĩa tiếng Việt', async () => {
+    await show({ exact: true, tags: [{ path: '/Expressive/Calm', score: 90 }] });
+    await act(async () => { screen.getByText('Feeling').focus(); });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Cảm xúc');
+  });
+
   it('khớp theo tên họ ("khả năng cao") thì có note-mark xám', async () => {
     await show({ exact: false, tags: [{ path: '/Expressive/Calm', score: 90 }] });
     expect(screen.getByTestId('gft-likely').dataset.kind).toBe('info');

@@ -39,9 +39,12 @@ describe('Google Fonts tag dictionary', () => {
     expect(Object.keys(GF_TAGS_EN).sort()).toEqual(Object.keys(GF_TAGS_I18N).sort());
     for (const tag of all.filter(x => !x.term)) expect(GF_TAGS_I18N, tag.path).toHaveProperty([tag.hint!]);
   });
-  it('keeps the group titles in the interface language', () => {
-    expect([GF_TAGS_I18N['gft.group.seasonal'], GF_TAGS_EN['gft.group.seasonal']]).toEqual(['Theo mùa', 'Seasonal']);
-    expect([GF_TAGS_I18N['gft.group.feeling'], GF_TAGS_EN['gft.group.feeling']]).toEqual(['Cảm xúc', 'Feeling']);
+  it('names the groups in English in both languages, with the meaning in a tooltip', () => {
+    for (const [id, name, vi] of [['feeling', 'Feeling', 'Cảm xúc'], ['style', 'Style', 'Kiểu dáng'], ['theme', 'Theme', 'Chủ đề'], ['seasonal', 'Seasonal', 'Theo mùa']] as const) {
+      expect([GF_TAGS_I18N[`gft.group.${id}`], GF_TAGS_EN[`gft.group.${id}`]], id).toEqual([name, name]);
+      expect(GF_TAGS_I18N[`gft.group.${id}.tip`], id).toBe(vi);
+      expect(GF_TAGS_EN[`gft.group.${id}.tip`], id).not.toBe(name);
+    }
   });
 });
 
