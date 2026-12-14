@@ -1,10 +1,14 @@
 //! Smart Set: Font Set có luật. Thành viên được GHI RA `u.collection_items` (xem `services/smart_sets.rs`),
 //! nên lọc, đếm, kích hoạt, xuất chạy như Set thường.
+use std::collections::HashSet;
+
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::dup_resolve::HIDDEN_LOC;
 use crate::error::StoreError;
+use crate::fold::vi_fold;
 use crate::open::{Store, now_ms};
 
 /// Phiên bản của JSON luật; luật lạ (bản mới hơn) bị từ chối, không đoán.
@@ -61,6 +65,20 @@ pub enum Rule {
 pub struct RuleGroup {
     pub r#match: RuleMatch,
     pub rules: Vec<Rule>,
+}
+
+/// Một Smart Set như đang lưu (luật chưa phân tích: bản mới hơn có thể ghi dạng ta chưa hiểu).
+#[derive(Debug, Clone)]
+pub struct SmartRow {
+    pub id: i64,
+    pub rules: String,
+    pub synced_stamp: Option<String>,
+}
+
+impl RuleGroup {
+    pub fn conditions(&self) -> Vec<&RuleCond> {
+        conditions(self)
+    }
 }
 
 pub fn parse_rules(json: &str) -> Result<RuleGroup, StoreError> {
@@ -191,5 +209,92 @@ impl Store {
             .query_row("SELECT rules FROM u.smart_rules WHERE collection_id=?1", [id], |r| r.get(0))
             .optional()?;
         json.map(|j| parse_rules(&j)).transpose()
+    }
+
+    pub fn smart_sets(&self) -> Result<Vec<SmartRow>, StoreError> {
+        let mut st = self.conn.prepare("SELECT collection_id, rules, synced_stamp FROM u.smart_rules ORDER BY collection_id")?;
+        let v = st
+            .query_map([], |r| Ok(SmartRow { id: r.get(0)?, rules: r.get(1)?, synced_stamp: r.get(2)? }))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// Đổi khi dữ liệu mà luật đọc đã đổi (bộ đếm do trigger tăng ở cả hai DB).
+    pub fn smart_data_stamp(&self) -> Result<String, StoreError> {
+        Ok(self.conn.query_row(
+            "SELECT (SELECT value FROM meta WHERE key='smart_epoch') || '.' || (SELECT value FROM meta WHERE key='smart_rev') \
+             || '.' || (SELECT n FROM u.smart_rev)",
+            [],
+            |r| r.get(0),
+        )?)
+    }
+
+    /// Face khớp phép chữ (`op` là dạng khẳng định: Contains / BeginsWith / EndsWith), so sau khi bỏ dấu, hoa thường.
+    pub fn face_ids_where_text(&self, field: &str, op: RuleOp, value: &str) -> Result<HashSet<i64>, StoreError> {
+        let sql = match field {
+            "name" => "SELECT face_id, coalesce(full_name, family_name || ' ' || coalesce(subfamily,'')) FROM faces".to_string(),
+            "family" => "SELECT face_id, family_name FROM faces".to_string(),
+            "postscript_name" => "SELECT face_id, postscript_name FROM faces".to_string(),
+            "style" => "SELECT face_id, subfamily FROM faces".to_string(),
+            "path" => format!("SELECT f.face_id, l.path FROM faces f JOIN file_locations l ON l.file_id = f.file_id WHERE NOT {HIDDEN_LOC}"),
+            "foundry" => "SELECT face_id, name FROM face_makers WHERE kind = 'foundry'".to_string(),
+            "designer" => "SELECT face_id, name FROM face_makers WHERE kind = 'designer'".to_string(),
+            other => return Err(StoreError::Invalid(format!("trường chữ không hỗ trợ: {other}"))),
+        };
+        let needle = vi_fold(value);
+        let mut out = HashSet::new();
+        if needle.is_empty() {
+            return Ok(out);
+        }
+        let mut st = self.conn.prepare(&sql)?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            let Some(hay) = r.get::<_, Option<String>>(1)? else { continue };
+            let hay = vi_fold(&hay);
+            let hit = match op {
+                RuleOp::Contains => hay.contains(&needle),
+                RuleOp::BeginsWith => hay.starts_with(&needle),
+                RuleOp::EndsWith => hay.ends_with(&needle),
+                _ => false,
+            };
+            if hit {
+                out.insert(r.get(0)?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Ghi phần CHÊNH giữa thành viên đang lưu và `face_ids` (thành viên còn lại giữ `added_at`), đóng dấu `stamp`.
+    /// Trả `true` nếu danh sách thành viên đổi.
+    pub fn set_smart_members(&mut self, id: i64, face_ids: &HashSet<i64>, stamp: &str) -> Result<bool, StoreError> {
+        let scope: Vec<(i64, f32)> = face_ids.iter().map(|&f| (f, 0.0)).collect();
+        self.load_scope(&scope)?;
+        let now = now_ms();
+        let out = (|| -> Result<bool, StoreError> {
+            let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            tx.execute_batch(
+                "CREATE TEMP TABLE IF NOT EXISTS smart_members(hash BLOB, face_index INTEGER, PRIMARY KEY (hash, face_index)) WITHOUT ROWID;
+                 DELETE FROM temp.smart_members;
+                 INSERT OR IGNORE INTO temp.smart_members
+                   SELECT fi.hash, f.face_index FROM temp.scope sc JOIN faces f ON f.face_id = sc.face_id JOIN files fi ON fi.file_id = f.file_id;",
+            )?;
+            // Set vừa bị xoá giữa lúc tính: không ghi gì
+            if tx.execute("UPDATE u.smart_rules SET synced_stamp=?2 WHERE collection_id=?1", params![id, stamp])? == 0 {
+                return Ok(false);
+            }
+            let removed = tx.execute(
+                "DELETE FROM u.collection_items WHERE collection_id=?1 AND NOT EXISTS \
+                 (SELECT 1 FROM temp.smart_members m WHERE m.hash = collection_items.hash AND m.face_index = collection_items.face_index)",
+                [id],
+            )?;
+            let added = tx.execute(
+                "INSERT OR IGNORE INTO u.collection_items(collection_id,hash,face_index,added_at) SELECT ?1, hash, face_index, ?2 FROM temp.smart_members",
+                params![id, now],
+            )?;
+            tx.commit()?;
+            Ok(removed + added > 0)
+        })();
+        self.clear_scope();
+        out
     }
 }

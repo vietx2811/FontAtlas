@@ -422,6 +422,7 @@ fn run_job(state: &Arc<AppState>, inner: &Arc<Inner>, store: &mut Result<Store, 
             let dto = RescanStatsDto::from(&stats);
             lock(&inner.last).insert(id, dto.clone());
             let outcome = if stats.status == fontatlas_store::RescanStatus::Cancelled { TaskOutcome::Cancelled } else { TaskOutcome::Done };
+            crate::services::smart_sets::refresh(state);
             state.hubs.scan.emit(ScanEvent::Finished { source_id: id, stats: dto, changed, trigger });
             state.tasks.finish(&task, outcome, None);
             if pending_absent > 0 {

@@ -944,6 +944,9 @@ fn sort_cards(v: &mut [&FamilyCardDto], q: &FamilyQueryDto) {
 }
 
 pub fn query_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyPageDto, CmdError> {
+    if q.measured.as_ref().is_some_and(|m| m.collection_id.is_some()) {
+        crate::services::smart_sets::refresh(state);
+    }
     let built = build_cards(state)?;
     let cards = &built.cards;
     let ok = measured_set(state, q, &built)?;

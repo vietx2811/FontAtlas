@@ -138,6 +138,10 @@ pub fn filter_facets(state: &AppState, q: &FaceQueryDto) -> Result<crate::dto::l
 }
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
+    // thành viên Smart Set được ghi sẵn: đồng bộ trước khi lọc theo set
+    if q.collection_id.is_some() {
+        crate::services::smart_sets::refresh(state);
+    }
     // lọc theo tag / designer đọc bảng dẫn xuất từ Google Fonts: khớp lại trước khi giữ khoá Store
     if !q.gf_tags.is_empty() || !q.designers.is_empty() {
         crate::services::gf_tags::sync(state)?;
@@ -489,6 +493,7 @@ pub fn set_favorite(state: &Arc<AppState>, face: &FaceKeyDto, on: bool) -> Resul
 use fontatlas_store::FaceKey;
 
 pub fn list_collections(state: &AppState) -> Result<Vec<CollectionDto>, CmdError> {
+    crate::services::smart_sets::refresh(state);
     state.with_user(|u| Ok(u.collections()?.into_iter().map(Into::into).collect()))
 }
 

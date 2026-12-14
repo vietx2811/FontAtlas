@@ -47,7 +47,7 @@ pub use dup_resolve::{MemberInfo, NewResolution, ResolutionRow};
 pub use embed::{EmbedJob, EmbedReader, EnqueueStats, JobResult, SETTING_EMBED_ENABLED, SETTING_LICENSE_NOTICE_ACK};
 pub use error::StoreError;
 pub use fold::vi_fold;
-pub use smart::{Rule, RuleCond, RuleGroup, RuleMatch, RuleOp, parse_rules, rules_to_json};
+pub use smart::{Rule, RuleCond, RuleGroup, RuleMatch, RuleOp, SmartRow, parse_rules, rules_to_json};
 pub use gftags::{GfCandidate, GfFaceTags};
 pub use gf_measure::{GfMeasureDb, GfMeasuredFace};
 pub use legacy::{LEGACY_DB_FILE, LegacyImport, LegacyPreview, LegacyResolve, legacy_preview};
