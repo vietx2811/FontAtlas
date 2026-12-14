@@ -322,12 +322,12 @@ describe('PairingDesk', () => {
     fireEvent.keyDown(desk, { key: '1' }); await settle();
     expect(spy).toHaveBeenCalled(); expect(spy.mock.calls.at(-1)![1].styles).toEqual([]);
     const row = screen.getAllByTestId('desk-cand').find(c => c.querySelector('[data-testid=cand-style]'))!;
-    expect(row.querySelector('[data-testid=cand-style]')!.textContent).toMatch(/Serif \+ Sans|Superfamily|Cùng cấu trúc/);
+    expect(row.querySelector('[data-testid=cand-style]')!.textContent).toMatch(/Serif \+ Sans|Superfamily|Same structure/);
     expect(row.textContent).not.toMatch(/\d\.\d|%/);
     vi.spyOn(api, 'modelStatus').mockResolvedValue({ state: 'ready' } as never);
     fireEvent.click(screen.getByTestId('method-harmony')); await settle();
     expect(spy.mock.calls.at(-1)![1].styles).toEqual(['harmony']);
-    expect(screen.getAllByTestId('cand-style').every(x => x.textContent === 'Hài hoà')).toBe(true);
+    expect(screen.getAllByTestId('cand-style').every(x => x.textContent === 'Harmony')).toBe(true);
   });
 
   it('Weight / Width: mỗi face một thẻ, kể cả cùng họ với font mốc; vai nội dung bỏ nét quá mảnh', async () => {
@@ -338,7 +338,7 @@ describe('PairingDesk', () => {
     vi.spyOn(api, 'suggestPartners').mockImplementation(async () => ({ total: picks.length, unavailable: [], items: picks.map(r => ({ face: { hashHex: r.hashHex, faceIndex: r.faceIndex }, row: r, gate: 'safe', styles: ['weight_width'], roleFit: 'ok', styleFit: 'ok', reasons: [], warnings: [] })) }) as never);
     fireEvent.keyDown(desk, { key: '1' }); await settle();
     fireEvent.click(screen.getByTestId('tray-more')); await settle();
-    fireEvent.click(await screen.findByText('Độ đậm / bề ngang')); await settle();
+    fireEvent.click(await screen.findByText('Weight / width')); await settle();
     expect(screen.getAllByTestId('desk-cand')).toHaveLength(3);
   });
 
