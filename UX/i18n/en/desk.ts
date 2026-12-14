@@ -415,7 +415,7 @@ export const EN_DESK: Record<keyof typeof DESK_I18N, string> = {
   'basis.p.excitement': 'Excitement',
   'basis.p.competence': 'Competence',
   'basis.p.sophistication': 'Sophistication',
-  'basis.p.ruggedness': 'Rugged',
+  'basis.p.ruggedness': 'Ruggedness',
   'basis.languages': 'Languages',
   'basis.lang.vi': 'Full Vietnamese',
   'basis.reset': 'Reset',
