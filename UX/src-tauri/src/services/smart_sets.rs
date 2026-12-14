@@ -6,7 +6,8 @@ use fontatlas_store::{FaceQuery, Rule, RuleCond, RuleGroup, RuleOp, parse_rules}
 use serde_json::Value;
 
 use crate::dto::langs::{LangFilterDto, LangLevelDto};
-use crate::dto::library::{FaceQueryDto, ViFilterDto};
+use crate::dto::library::{CollectionDto, FaceQueryDto, ViFilterDto};
+use crate::dto::smart::{RuleGroupDto, SmartPreviewDto};
 use crate::error::CmdError;
 use crate::index_bundle::IndexBundle;
 use crate::services::library::{scope_of, to_store_query};
@@ -45,6 +46,54 @@ pub fn sync(state: &AppState) -> Result<Vec<i64>, CmdError> {
         }
     }
     Ok(changed)
+}
+
+/// DTO → luật đã kiểm (cùng một bộ kiểm với JSON đang lưu).
+fn rules_of(dto: &RuleGroupDto) -> Result<RuleGroup, CmdError> {
+    let mut v = serde_json::to_value(dto).map_err(|e| CmdError::invalid_arg(format!("rules: {e}")))?;
+    v["v"] = 1.into();
+    Ok(parse_rules(&v.to_string())?)
+}
+
+fn collection(state: &AppState, id: i64) -> Result<CollectionDto, CmdError> {
+    crate::services::library::list_collections(state)?.into_iter().find(|c| c.id == id).ok_or_else(|| CmdError::not_found("Smart Set"))
+}
+
+pub fn create(state: &AppState, name: &str, color: Option<&str>, rules: &RuleGroupDto) -> Result<CollectionDto, CmdError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(CmdError::invalid_arg("tên collection trống"));
+    }
+    let rules = rules_of(rules)?;
+    let id = state.with_store(|s| Ok(s.create_smart_set(name, color, &rules)?))?;
+    collection(state, id)
+}
+
+pub fn update(state: &AppState, id: i64, rules: &RuleGroupDto) -> Result<CollectionDto, CmdError> {
+    let rules = rules_of(rules)?;
+    state.with_store(|s| Ok(s.set_smart_rules(id, &rules)?))?;
+    collection(state, id)
+}
+
+/// `None` = Set thường.
+pub fn rules(state: &AppState, id: i64) -> Result<Option<RuleGroupDto>, CmdError> {
+    let Some(g) = state.with_store(|s| Ok(s.smart_rules(id)?))? else { return Ok(None) };
+    let v = serde_json::to_value(&g).map_err(|e| CmdError::internal(&format!("rules: {e}")))?;
+    serde_json::from_value(v).map(Some).map_err(|e| CmdError::internal(&format!("rules: {e}")))
+}
+
+pub fn preview_dto(state: &AppState, rules: &RuleGroupDto) -> Result<SmartPreviewDto, CmdError> {
+    preview(state, &rules_of(rules)?)
+}
+
+/// Đếm font khớp mà không tạo gì.
+pub fn preview(state: &AppState, rules: &RuleGroup) -> Result<SmartPreviewDto, CmdError> {
+    if rules.conditions().iter().any(|c| matches!(c.field.as_str(), "gf_tag" | "designer")) {
+        crate::services::gf_tags::sync(state)?;
+    }
+    let ids = evaluate(state, rules)?;
+    let families = state.with_store(|s| Ok(s.count_families(&ids)?))?;
+    Ok(SmartPreviewDto { faces: ids.len() as u32, families })
 }
 
 /// Đổi mỗi khi Index phân tích được dựng lại (luật class đọc Index, không đọc bảng). Duy nhất giữa các lần chạy app.

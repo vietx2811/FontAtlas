@@ -270,3 +270,92 @@ fn perf_10k_faces() {
     let without = insert(100_000);
     println!("sync lần đầu {first:?}, không đổi {noop:?}, chèn 10k: có trigger {with_triggers:?}, không {without:?}");
 }
+
+// ---------- Task 7: kích hoạt ----------
+
+use app_lib::services::activation;
+use fontatlas_activate::{ActivationService, FakeEngine};
+
+fn setup_live(root: &Path, names: &[&str]) -> Arc<AppState> {
+    let st = AppState::new(AppDirs::under(&root.join("data")), Box::new(ActivationService::new(FakeEngine::new())));
+    boot::run_boot(&st);
+    let dir = root.join("Fonts");
+    std::fs::create_dir_all(&dir).unwrap();
+    for n in names {
+        std::fs::copy(fixture(n), dir.join(n)).unwrap();
+    }
+    sources::add_source(&st, dir.to_str().unwrap()).unwrap();
+    assert!(st.scans.wait_idle(Duration::from_secs(60)));
+    st
+}
+
+fn active(st: &Arc<AppState>) -> BTreeSet<String> {
+    let q = FaceQueryDto { limit: 500, ..Default::default() };
+    let rows = library::query_faces(st, &q).unwrap().items;
+    let on: BTreeSet<String> = activation::state_list(st).unwrap().into_iter().filter(|s| !s.reasons.is_empty()).map(|s| s.hash_hex).collect();
+    rows.into_iter().filter(|r| on.contains(&r.hash_hex)).map(|r| r.family).collect()
+}
+
+fn dto(st: &Arc<AppState>, id: i64) -> app_lib::dto::library::CollectionDto {
+    library::list_collections(st).unwrap().into_iter().find(|c| c.id == id).unwrap()
+}
+
+/// Bộ Smart Set theo tag, Roboto đã gắn tag và đã bật.
+fn tagged_and_on(root: &Path) -> (Arc<AppState>, i64, i64) {
+    let st = setup_live(root, &["roboto.ttf", "open_sans.ttf"]);
+    let tag = library::create_tag(&st, "T").unwrap().id;
+    library::tag_faces(&st, tag, &[key_of(&st, "Roboto")]).unwrap();
+    let id = smart(&st, &group("all", vec![cond("tag", "is", tag)]));
+    assert_eq!(dto(&st, id).new_matches, 0, "set chưa bật không mời 'bật thêm'");
+    activation::activate_collection(&st, id, None, false, &mut |_| {}).unwrap();
+    assert_eq!(active(&st), set(&["Roboto"]));
+    (st, id, tag)
+}
+
+#[test]
+fn activating_a_smart_set_takes_a_snapshot() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, id, tag) = tagged_and_on(d.path());
+    // font rời khỏi set: VẪN bật (không được tự tắt vì lý do collection), kể cả sau reconcile
+    library::untag_faces(&st, tag, &[key_of(&st, "Roboto")]).unwrap();
+    assert_eq!(members(&st, id), set(&[]));
+    activation::reconcile_now(&st, true);
+    assert_eq!(active(&st), set(&["Roboto"]));
+    // font mới khớp KHÔNG tự bật, chỉ được đếm
+    library::tag_faces(&st, tag, &[key_of(&st, "Open Sans")]).unwrap();
+    assert_eq!(dto(&st, id).new_matches, 1);
+    activation::reconcile_now(&st, true);
+    assert_eq!(active(&st), set(&["Roboto"]));
+    activation::activate_collection(&st, id, None, false, &mut |_| {}).unwrap();
+    assert_eq!(active(&st), set(&["Open Sans", "Roboto"]));
+    assert_eq!(dto(&st, id).new_matches, 0);
+}
+
+#[test]
+fn deactivating_releases_every_face_it_turned_on_even_after_it_left_the_set() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, id, tag) = tagged_and_on(d.path());
+    library::untag_faces(&st, tag, &[key_of(&st, "Roboto")]).unwrap();
+    assert_eq!(members(&st, id), set(&[]));
+    activation::deactivate_collection(&st, id, &mut |_| {}).unwrap();
+    assert_eq!(active(&st), set(&[]));
+}
+
+#[test]
+fn deleting_a_smart_set_releases_its_fonts() {
+    let d = tempfile::tempdir().unwrap();
+    let (st, id, tag) = tagged_and_on(d.path());
+    library::untag_faces(&st, tag, &[key_of(&st, "Roboto")]).unwrap();
+    assert_eq!(members(&st, id), set(&[]));
+    library::delete_collection(&st, id).unwrap();
+    assert_eq!(active(&st), set(&[]));
+}
+
+#[test]
+fn preview_counts_without_creating_a_set() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    let n = smart_sets::preview(&st, &group("all", vec![cond("family", "contains", "rob")])).unwrap();
+    assert_eq!((n.faces, n.families), (1, 1));
+    assert!(library::list_collections(&st).unwrap().is_empty());
+}

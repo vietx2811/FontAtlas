@@ -551,6 +551,17 @@ WHEN OLD.missing IS NOT NEW.missing OR OLD.path IS NOT NEW.path OR OLD.source_id
 "#;
 
 pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8, LIBRARY_V9, LIBRARY_V10, LIBRARY_V11];
+/// Chỉ cho test nâng cấp: hai DB đúng như bản phát hành 0.9.3 để lại (library v8, user 26 migration), còn trống.
+#[doc(hidden)]
+pub fn create_v093_for_test(library: &Connection, user: &Connection) {
+    for (c, migrations) in [(library, &LIBRARY_MIGRATIONS[..8]), (user, &USER_MIGRATIONS[..26])] {
+        for m in migrations {
+            c.execute_batch(m).expect("migration");
+        }
+        c.execute_batch(&format!("PRAGMA user_version = {}", migrations.len())).expect("user_version");
+    }
+}
+
 /// Chỉ cho test: library.db ở v4 (trước năm phát hành/ngày tạo file).
 #[doc(hidden)]
 pub fn create_library_v4_for_test(c: &Connection) {

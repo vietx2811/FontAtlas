@@ -639,6 +639,18 @@ pub struct CollectionDto {
     pub name: String,
     pub color: Option<String>,
     pub item_count: u32,
+    /// Font Set động theo luật (Smart Set): không thêm/bỏ font tay. Thiếu = Set thường.
+    #[ts(as = "Option<bool>", optional)]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub smart: bool,
+    /// Smart Set đang bật: số font khớp luật nhưng chưa bật (nút "Bật thêm N" = gọi lại `activate_collection`). Thiếu = 0.
+    #[ts(as = "Option<u32>", optional)]
+    #[serde(skip_serializing_if = "is_zero")]
+    pub new_matches: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// Kết quả `delete_font_list`. `restore_font_list(token)` dựng lại cùng id nhưng KHÔNG bật lại font; đóng app thì mất hoàn tác.
@@ -656,6 +668,8 @@ impl From<Collection> for CollectionDto {
             name: c.name,
             color: c.color,
             item_count: c.item_count,
+            smart: c.smart,
+            new_matches: 0,
         }
     }
 }

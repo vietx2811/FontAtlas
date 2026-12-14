@@ -297,4 +297,30 @@ impl Store {
         self.clear_scope();
         out
     }
+
+    /// Với Smart Set ĐANG BẬT: số font khớp luật mà chưa được set này bật (file còn trên đĩa). Đọc cả library và user.
+    pub fn smart_new_matches(&self) -> Result<std::collections::HashMap<i64, u32>, StoreError> {
+        let mut st = self.conn.prepare(
+            "SELECT i.collection_id, count(*) FROM u.smart_rules s JOIN u.collection_items i ON i.collection_id = s.collection_id
+             WHERE EXISTS (SELECT 1 FROM u.activation_reasons r WHERE r.reason = 'collection:' || s.collection_id)
+               AND NOT EXISTS (SELECT 1 FROM u.activation_reasons r WHERE r.hash = i.hash AND r.reason = 'collection:' || s.collection_id)
+               AND EXISTS (SELECT 1 FROM files fi JOIN file_locations l ON l.file_id = fi.file_id WHERE fi.hash = i.hash AND l.missing = 0)
+             GROUP BY i.collection_id",
+        )?;
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// Số họ của một tập face.
+    pub fn count_families(&self, face_ids: &HashSet<i64>) -> Result<u32, StoreError> {
+        let scope: Vec<(i64, f32)> = face_ids.iter().map(|&f| (f, 0.0)).collect();
+        self.load_scope(&scope)?;
+        let n = self.conn.query_row(
+            "SELECT count(DISTINCT f.family_key) FROM temp.scope sc JOIN faces f ON f.face_id = sc.face_id",
+            [],
+            |r| r.get(0),
+        );
+        self.clear_scope();
+        Ok(n?)
+    }
 }
