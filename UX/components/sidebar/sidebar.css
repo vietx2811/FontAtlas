@@ -4,7 +4,7 @@
 :root[data-theme="dark"] .fa-side { --fly-line: rgba(255,255,255,.18); --fly-near: rgba(0,0,0,.55); --fly-far: rgba(0,0,0,.75); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fa-side { --fly-line: rgba(255,255,255,.18); --fly-near: rgba(0,0,0,.55); --fly-far: rgba(0,0,0,.75); } }
 
-.fa-rail { width: 52px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 2px 0 8px; box-sizing: border-box; border-right: 1px solid var(--border); }
+.fa-rail { width: var(--rail-w, 52px); flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 2px 0 8px; box-sizing: border-box; border-right: 1px solid var(--border); }
 .fa-rail-add { width: 36px; height: 36px; flex: none; display: grid; place-items: center; margin-bottom: 8px; border-radius: 999px; border: 1px solid var(--glass-line); background: linear-gradient(180deg, var(--glass-hi), var(--glass-lo)); box-shadow: inset 0 1px 0 var(--glass-shine), 0 1px 3px rgba(0,0,0,.14), 0 4px 10px rgba(0,0,0,.07); color: var(--fg); }
 .fa-rail-item { position: relative; width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; color: var(--muted); }
 .fa-rail-item:hover { background: var(--nav-hover); color: var(--fg); }
@@ -21,7 +21,7 @@
 .fa-side-panel { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .fa-side-panel[data-shown="false"] { display: none; }
 /* Bảng nổi khi thu gọn: thẻ rời khỏi mép và đèn giao thông, nền đặc, viền + bóng đủ rõ để không lẫn với lưới font phía sau. */
-.fa-side-panel[data-fly="true"] { position: fixed; z-index: 60; left: 58px; top: 40px; bottom: 8px; width: 232px; border-radius: 12px; overflow: hidden; background: var(--float);
+.fa-side-panel[data-fly="true"] { position: fixed; z-index: 60; left: calc(var(--rail-w, 52px) + 6px); top: 58px; bottom: 8px; width: 232px; border-radius: 12px; overflow: hidden; background: var(--float);
   border: 1px solid var(--fly-line); box-shadow: 0 2px 8px var(--fly-near), 0 18px 56px var(--fly-far), 0 0 40px var(--fly-near); }
 .fa-side-panel[data-fly="true"] .fa-nav:hover { background: var(--chrome-hover); }
 .fa-side-panel[data-fly="true"] .fa-nav[aria-current="true"] { background: var(--chrome-active); }

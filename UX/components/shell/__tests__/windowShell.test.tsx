@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RAIL_WIDTH, SIDEBAR_WIDTH, TRAFFIC_LIGHT_INSET, TITLEBAR_HEIGHT, WindowShell } from '../WindowShell';
+import { setOsForTest } from '../../../platform';
+import { MAC_COLLAPSED_WIDTH, RAIL_WIDTH, SIDEBAR_WIDTH, TRAFFIC_LIGHT_INSET, TITLEBAR_HEIGHT, WindowShell } from '../WindowShell';
 
 const css = readFileSync(resolve(__dirname, '../windowShell.css'), 'utf8');
 
@@ -18,11 +19,15 @@ describe('WindowShell', () => {
     expect(shell.style.getPropertyValue('--sidebar-w')).toBe(`${SIDEBAR_WIDTH}px`);
   });
 
-  it('keeps room for the macOS traffic lights and a tall enough drag row', () => {
+  it('gives the macOS traffic lights their own 52px band above the whole sidebar', () => {
     expect(TRAFFIC_LIGHT_INSET).toBe(78);
-    expect(TITLEBAR_HEIGHT).toBeGreaterThanOrEqual(38);
+    expect(TITLEBAR_HEIGHT).toBe(52);
     expect(css).toMatch(/\.fa-shell-titlebar\s*{[^}]*padding-left:\s*78px/);
-    expect(css).toMatch(/\.fa-shell-titlebar\s*{[^}]*height:\s*38px/);
+    expect(css).toMatch(/\.fa-shell-titlebar\s*{[^}]*height:\s*52px/);
+    // Không vạch, nền hay viền nào chạy qua dải.
+    expect(css.match(/\.fa-shell-titlebar\s*{[^}]*}/)![0]).not.toMatch(/border|background|box-shadow/);
+    // Không phải macOS: không có đèn, giữ hàng kéo thấp như cũ.
+    expect(css).toMatch(/:not\(\[data-os="mac"\]\)\s+\.fa-shell-titlebar\s*{[^}]*height:\s*38px/);
   });
 
   it('lets the window effect show through: transparent page, opaque sheet', () => {
@@ -32,10 +37,16 @@ describe('WindowShell', () => {
     expect(css).toMatch(/\.fa-shell\s*{[^}]*grid-template-columns:\s*var\(--sidebar-w\)\s+minmax\(0,\s*1fr\)/);
   });
 
-  it('collapses to a 52px rail that stays in the layout, animated at 220ms', () => {
+  it('collapses to a rail that clears the traffic lights on macOS, and stays 52px elsewhere', () => {
+    const width = () => screen.getByTestId('window-shell').style.getPropertyValue('--sidebar-w');
+    const { unmount } = render(<WindowShell collapsed sidebar={<nav>x</nav>}><p>y</p></WindowShell>);
+    expect([RAIL_WIDTH, MAC_COLLAPSED_WIDTH]).toEqual([52, 72]);
+    expect(width()).toBe('72px');
+    expect(screen.getByTestId('window-shell').style.getPropertyValue('--rail-w')).toBe('72px');
+    unmount();
+    setOsForTest('windows');
     render(<WindowShell collapsed sidebar={<nav>x</nav>}><p>y</p></WindowShell>);
-    expect(RAIL_WIDTH).toBe(52);
-    expect(screen.getByTestId('window-shell').style.getPropertyValue('--sidebar-w')).toBe('52px');
+    expect(width()).toBe('52px');
     expect(css).toMatch(/\.fa-shell\s*{[^}]*transition:\s*grid-template-columns\s+220ms/);
   });
 });
