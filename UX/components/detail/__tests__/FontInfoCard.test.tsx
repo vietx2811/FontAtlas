@@ -3,12 +3,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import type { FaceDetailDto } from '../../../api';
 import { FontInfoCard } from '../FontInfoCard';
+import { useMakersStore } from '../../../store/makers';
+import { useUiStore } from '../../../store/ui';
 
-async function detail(over: Partial<FaceDetailDto['metadata']> = {}): Promise<FaceDetailDto> {
+const initial = useUiStore.getState();
+
+async function detail(over: Partial<FaceDetailDto['metadata']> = {}, makers: Pick<FaceDetailDto, 'foundry' | 'designers'> = {}): Promise<FaceDetailDto> {
   const api = createMockApi();
   const r = (await api.queryFaces({ limit: 1 })).items[0];
   const d = await api.getFace({ hashHex: r.hashHex, faceIndex: 0 }, 'vi');
-  return { ...d, metadata: { ...d.metadata, ...over } };
+  return { ...d, foundry: undefined, designers: undefined, ...makers, metadata: { ...d.metadata, ...over } };
 }
 
 describe('FontInfoCard', () => {
@@ -45,6 +49,28 @@ describe('FontInfoCard', () => {
     fireEvent.contextMenu(screen.getByText(d.file.path!));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Hiện trong Finder' }));
     expect(onReveal).toHaveBeenCalled();
+  });
+
+  it('tên hãng và từng designer là nút; bấm thì lọc theo đúng khoá, giữ bộ lọc khác', async () => {
+    useUiStore.setState(initial, true);
+    useUiStore.getState().setFilters({ italic: true, designers: ['other'] });
+    const d = await detail({}, { foundry: { key: 'klim', name: 'Klim' }, designers: [{ key: 'ann', name: 'Ann' }, { key: 'bo', name: 'Bo' }] });
+    render(<FontInfoCard detail={d} expanded onToggle={() => {}} onReveal={() => {}} />);
+    expect(screen.getByText('Foundry')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Bo' }));
+    expect(useUiStore.getState().filters).toEqual({ italic: true, designers: ['bo'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Klim' }));
+    expect(useUiStore.getState().filters).toEqual({ italic: true, designers: ['bo'], foundries: ['klim'] });
+    expect(useMakersStore.getState().names).toMatchObject({ 'designer:bo': 'Bo', 'foundry:klim': 'Klim' });
+  });
+
+  it('đang ở Google Fonts (không lọc được theo hãng) thì về Library rồi lọc', async () => {
+    useUiStore.setState(initial, true);
+    useUiStore.getState().setView('gf');
+    render(<FontInfoCard detail={await detail({}, { designers: [{ key: 'ann', name: 'Ann' }] })} expanded={false} onToggle={() => {}} onReveal={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ann' }));
+    expect(useUiStore.getState().view).toBe('all');
+    expect(useUiStore.getState().filters).toEqual({ designers: ['ann'] });
   });
 
   it('renders nothing while there is no detail', () => {

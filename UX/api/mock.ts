@@ -1,5 +1,5 @@
 import { matchesGfTags, mockGfTags } from './mockGfTags';
-import { matchesMakers, mockMakerFacets } from './mockMakers';
+import { matchesMakers, mockMakerFacets, mockMakerRefs } from './mockMakers';
 // Backend giả cho dev (trình duyệt/`cargo tauri dev` không có 6a) và Vitest. Hành vi bám bảng lệnh 6a.
 import { createMockUpdate, type MockUpdateOptions } from './mockUpdate';
 import { ANATOMY_ORDER, anatomyCodes } from '../components/filter/anatomyTraits';
@@ -634,7 +634,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     async getFace(k, _lang): Promise<FaceDetailDto> {
       const row = findRow(k);
       return ok({
-        row, derivedFrom: null, summary: `${row.family} ${row.subfamily ?? ''}`.trim(), classification: /Serif|Didone|Fraunces|Cormorant|Abril|Playfair/.test(row.family) ? 'Serif' : /Mono/.test(row.family) ? 'Mono' : 'Sans', source: 'axes', hasImage: false,
+        row, ...mockMakerRefs(row.family), derivedFrom: null, summary: `${row.family} ${row.subfamily ?? ''}`.trim(), classification: /Serif|Didone|Fraunces|Cormorant|Abril|Playfair/.test(row.family) ? 'Serif' : /Mono/.test(row.family) ? 'Mono' : 'Sans', source: 'axes', hasImage: false,
         classificationInfo: mockClassification(row.family, classOver.get(keyOf(row))),
         file: { format: 'ttf', container: null, outline: 'glyf', numGlyphs: 1200 + row.faceId * 7, sizeBytes: row.fileSize, path: row.path },
         // Library: vị trí gốc + (nếu đã vào Library) bản chép `isLibrary`.

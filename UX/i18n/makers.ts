@@ -7,4 +7,6 @@ export const MAKERS_I18N = {
   'maker.less': 'Thu gọn',
   'maker.none': 'Không thấy',
   'maker.chip': '{kind}: {name}',
+  'maker.count': '{families} họ · {faces} kiểu',
+  'maker.show': 'Xem font của {name}',
 } as const;

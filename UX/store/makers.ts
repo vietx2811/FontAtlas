@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import type { MakerCountDto, MakerKindDto } from '../bindings';
 
-type State = { names: Record<string, string>; remember(kind: MakerKindDto, rows: readonly MakerCountDto[]): void };
+type State = { names: Record<string, string>; remember(kind: MakerKindDto, rows: readonly Pick<MakerCountDto, 'key' | 'name'>[]): void };
 
 export const useMakersStore = create<State>(set => ({
   names: {},

@@ -8,6 +8,7 @@ import { useMakersStore } from '../../store/makers';
 import { useScanStore } from '../../store/scan';
 import { toMetadataQuery, useUiStore } from '../../store/ui';
 import { NoteMark } from '../ui/noteMark';
+import { Tooltip } from '../ui/Tooltip';
 import { MAKER_LABEL } from './filterTypes';
 import { HISTOGRAM_DEBOUNCE_MS } from './useAxisHistograms';
 import './makers.css';
@@ -40,7 +41,7 @@ export function MakerColumn({ api, kind }: { api: Api; kind: MakerKindDto }): Re
   const unknown = rows.find(r => !r.key);
   let shown = all || got?.search ? named : named.filter((r, i) => i < TOP || selected.includes(r.key));
   // Không tìm gì mà mục đang chọn không còn trong facet (bộ lọc khác loại hết): vẫn giữ để bỏ chọn được.
-  if (got && !got.search) shown = [...shown, ...selected.filter(k => k && !named.some(r => r.key === k)).map(k => ({ key: k, name: known[`${kind}:${k}`] ?? k, families: 0 }))];
+  if (got && !got.search) shown = [...shown, ...selected.filter(k => k && !named.some(r => r.key === k)).map(k => ({ key: k, name: known[`${kind}:${k}`] ?? k, faces: 0, families: 0 }))];
   const hidden = all || got?.search ? 0 : named.filter(r => !shown.includes(r)).length;
   const toggle = (key: string) => {
     const { filters, setFilters } = useUiStore.getState();
@@ -49,17 +50,19 @@ export function MakerColumn({ api, kind }: { api: Api; kind: MakerKindDto }): Re
     const { [FIELD[kind]]: _, ...rest } = filters;
     setFilters(next.length ? { ...rest, [FIELD[kind]]: next } : rest);
   };
-  const row = (r: { key: string; families: number }, label: string) => (
+  const row = (r: { key: string; faces: number; families: number }, label: string) => (
     <li key={r.key} data-maker={r.key}>
-      <label>
-        <input type="checkbox" checked={selected.includes(r.key)} onChange={() => toggle(r.key)} />
-        <span>{label}</span>
-        <span className="fa-maker-n">{formatNumber(r.families)}</span>
-      </label>
+      <Tooltip label={t('maker.count', { families: formatNumber(r.families), faces: formatNumber(r.faces) })}>
+        <label>
+          <input type="checkbox" aria-description={t('maker.count', { families: formatNumber(r.families), faces: formatNumber(r.faces) })} checked={selected.includes(r.key)} onChange={() => toggle(r.key)} />
+          <span>{label}</span>
+          <span className="fa-maker-n">{formatNumber(r.faces)}</span>
+        </label>
+      </Tooltip>
     </li>
   );
   const name = MAKER_LABEL[kind];
-  const unknownRow = unknown ?? (got && !got.search && selected.includes('') ? { key: '', families: 0 } : undefined);
+  const unknownRow = unknown ?? (got && !got.search && selected.includes('') ? { key: '', faces: 0, families: 0 } : undefined);
   return (
     <section className="fa-maker" data-testid={`makers-${kind}`}>
       <div className="fa-maker-head">

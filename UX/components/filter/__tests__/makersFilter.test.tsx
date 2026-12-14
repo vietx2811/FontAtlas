@@ -17,8 +17,8 @@ const filters = () => useUiStore.getState().filters;
 const col = (kind: string) => screen.getByTestId(`makers-${kind}`);
 const names = (kind: string) => [...col(kind).querySelectorAll('[data-maker]')].map(el => el.getAttribute('data-maker'));
 const box = (kind: string, key: string) => col(kind).querySelector<HTMLInputElement>(`[data-maker="${key}"] input`)!;
-const many = Array.from({ length: 11 }, (_, i) => ({ key: `f${i}`, name: `Foundry ${i}`, families: 20 - i }));
-const rows = [...many, { key: '', name: '', families: 3 }];
+const many = Array.from({ length: 11 }, (_, i) => ({ key: `f${i}`, name: `Foundry ${i}`, faces: 40 - i, families: 20 - i }));
+const rows = [...many, { key: '', name: '', faces: 5, families: 3 }];
 const open = async () => {
   const api = createMockApi();
   const spy = vi.spyOn(api, 'makerFacets').mockImplementation(async (_q, _kind, search) => (search ? many.filter(m => m.name.includes(search)) : rows));
@@ -43,6 +43,14 @@ describe('lọc theo Foundry / Designer trong "Thêm"', () => {
     expect(names('foundry')).toEqual([...many.map(m => m.key), '']);
   });
 
+  it('số trên dòng là số kiểu; số họ nằm ở tooltip', async () => {
+    await open();
+    const n = col('foundry').querySelector<HTMLElement>('[data-maker="f0"] .fa-maker-n')!;
+    expect(n.textContent).toBe('40');
+    await act(async () => { fireEvent.pointerEnter(box('foundry', 'f0').closest('label')!); await new Promise(r => setTimeout(r, 600)); });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('20 họ · 40 kiểu');
+  });
+
   it('bấm một dòng để bật/tắt; chip mang tên, "" mang nhãn Không rõ; tính vào nhóm "Thêm"', async () => {
     await open();
     fireEvent.click(box('foundry', 'f1'));
@@ -62,7 +70,7 @@ describe('lọc theo Foundry / Designer trong "Thêm"', () => {
 
   it('mục đang chọn luôn hiện, kể cả ngoài 8 mục đầu hoặc hết khớp', async () => {
     useUiStore.getState().setFilters({ foundries: ['f10', 'gone'] });
-    useMakersStore.getState().remember('foundry', [{ key: 'gone', name: 'Gone Type', families: 1 }]);
+    useMakersStore.getState().remember('foundry', [{ key: 'gone', name: 'Gone Type' }]);
     await open();
     expect(box('foundry', 'f10').checked).toBe(true);
     expect(box('foundry', 'gone').checked).toBe(true);
@@ -94,19 +102,30 @@ describe('lọc theo Foundry / Designer trong "Thêm"', () => {
 });
 
 describe('mock Foundry / Designer', () => {
-  it('đếm theo họ, giảm dần, "không rõ" cuối; facet bỏ qua lựa chọn của chính nó', async () => {
+  it('đếm theo kiểu (kèm số họ), giảm dần, "không rõ" cuối; facet bỏ qua lựa chọn của chính nó', async () => {
     const api = createMockApi();
     const all = await api.makerFacets({}, 'foundry', null);
     expect(all.length).toBeGreaterThan(1);
     expect(all[all.length - 1]!.key).toBe('');
     const known = all.filter(m => m.key);
-    expect(known.map(m => m.families)).toEqual([...known].sort((a, b) => b.families - a.families || a.key.localeCompare(b.key)).map(m => m.families));
-    const { key, families } = known[0]!;
+    expect(known.map(m => m.faces)).toEqual([...known].sort((a, b) => b.faces - a.faces || a.key.localeCompare(b.key)).map(m => m.faces));
+    const { key, faces, families } = known[0]!;
     const page = await api.queryFaces({ foundries: [key], offset: 0, limit: 1000 });
+    expect(page.total).toBe(faces);
     expect(new Set(page.items.map(r => r.family)).size).toBe(families);
     expect(await api.makerFacets({ foundries: [key] }, 'foundry', null)).toEqual(all);
     const others = await api.makerFacets({ foundries: [key] }, 'designer', null);
-    expect(others.reduce((n, m) => n + m.families, 0)).toBeGreaterThanOrEqual(families);
+    expect(others.reduce((n, m) => n + m.faces, 0)).toBe(faces);
+  });
+
+  it('chi tiết một font trả khoá hãng khớp bộ lọc', async () => {
+    const api = createMockApi();
+    const rows_ = (await api.queryFaces({ offset: 0, limit: 1000 })).items;
+    for (const r of rows_.slice(0, 40)) {
+      const d = await api.getFace({ hashHex: r.hashHex, faceIndex: r.faceIndex }, 'vi');
+      const hit = await api.queryFaces({ foundries: [d.foundry?.key ?? ''], designers: [d.designers?.[0]?.key ?? ''], offset: 0, limit: 1000 });
+      expect(hit.items.map(x => x.family)).toContain(r.family);
+    }
   });
 
   it('tìm không phân biệt dấu, ẩn dòng không rõ; trong một loại là OR, hai loại là AND', async () => {

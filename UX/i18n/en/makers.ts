@@ -8,4 +8,6 @@ export const MAKERS_EN: Record<keyof typeof MAKERS_I18N, string> = {
   'maker.less': 'Show less',
   'maker.none': 'No match',
   'maker.chip': '{kind}: {name}',
+  'maker.count': 'Families: {families} · Styles: {faces}',
+  'maker.show': 'Show fonts by {name}',
 };
