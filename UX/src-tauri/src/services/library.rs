@@ -165,7 +165,7 @@ pub fn maker_facets(state: &AppState, q: &FaceQueryDto, kind: MakerKindDto, sear
     Ok(rows
         .into_iter()
         .filter(|m| needle.as_ref().is_none_or(|n| m.key.contains(n.as_str())))
-        .map(|m| MakerCountDto { key: m.key, name: m.name, families: m.families })
+        .map(|m| MakerCountDto { key: m.key, name: m.name, faces: m.faces, families: m.families })
         .collect())
 }
 

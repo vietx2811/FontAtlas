@@ -114,6 +114,13 @@ impl Store {
 
     /// Thay toàn bộ designer nguồn Google Fonts: face trong `rows` dùng danh sách này, face không còn khớp trở lại
     /// designer trong file.
+    /// (kind, key, name) của một face, designer theo tên.
+    pub fn face_makers(&self, face_id: i64) -> Result<Vec<(String, String, String)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT kind, key, name FROM face_makers WHERE face_id=?1 ORDER BY kind, key")?;
+        let v = st.query_map([face_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
     pub fn set_gf_designers(&mut self, rows: &[(FaceKey, Vec<String>)]) -> Result<(), StoreError> {
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let old: Vec<(i64, Option<String>, Option<String>)> = tx

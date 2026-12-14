@@ -126,6 +126,10 @@ pub struct GfDetailDto {
     pub family: String,
     pub styles: Vec<GfStyleDto>,
     pub provenance: Option<GfProvenanceDto>,
+    /// Người thiết kế theo danh mục (khoá lọc `FaceQueryDto.designers`); thiếu = không rõ.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub designers: Option<Vec<crate::dto::library::MakerRefDto>>,
     /// Tổng dung lượng các file phải tải (byte).
     #[ts(type = "number")]
     pub download_bytes: u64,

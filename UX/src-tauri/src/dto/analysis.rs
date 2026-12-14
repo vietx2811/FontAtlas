@@ -419,6 +419,14 @@ pub struct FaceDetailDto {
     pub has_image: bool,
     pub file: FileInfoDto,
     pub metadata: MetadataDto,
+    /// Hãng chữ đã chuẩn hoá (khoá lọc); thiếu = không rõ.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub foundry: Option<crate::dto::library::MakerRefDto>,
+    /// Người thiết kế đã tách từng người (khoá lọc); thiếu = không rõ.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub designers: Option<Vec<crate::dto::library::MakerRefDto>>,
     pub vietnamese: VietnameseDto,
     pub axes: Vec<AxisReadingDto>,
     pub similar_top: Vec<SimilarHitDto>,

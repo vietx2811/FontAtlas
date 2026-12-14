@@ -137,3 +137,30 @@ fn maker_facets_count_families_ignore_their_own_selection_and_put_unknown_last()
     assert_eq!(got(&q(&[], &["bob"]), MakerKind::Designer), [t("ann", "Ann", 2), t("bob", "Bob", 1), t("", "", 1)]);
     assert_eq!(got(&q(&[], &["bob"]), MakerKind::Foundry), [t("beta", "Beta", 1)]);
 }
+
+#[test]
+fn maker_facets_count_styles_and_sort_by_them() {
+    use fontatlas_store::MakerKind;
+    let d = tmp();
+    let mut s = open_store(d.path());
+    let src = s.add_source(SourceKind::Directory, "x", Some(std::path::Path::new("/x"))).unwrap();
+    let base = report("roboto.ttf");
+    // Alpha: 1 họ 3 kiểu; Beta: 2 họ 2 kiểu
+    let items = [("Duo", "Alpha"), ("Duo", "Alpha"), ("Duo", "Alpha"), ("B1", "Beta"), ("B2", "Beta")]
+        .iter()
+        .enumerate()
+        .map(|(i, (family, maker))| {
+            let mut r = fake_report(&base, &format!("s{i}"), family);
+            r.faces[0].metadata.manufacturer = Some(maker.to_string());
+            r.faces[0].metadata.designer = None;
+            r.faces[0].metadata.vendor_id = None;
+            item(src, &format!("/x/{i}.ttf"), &r)
+        })
+        .collect();
+    s.ingest(items, 1).unwrap();
+    let got = |kind| -> Vec<(String, u32, u32)> {
+        s.maker_facets(&q(&[], &[]), None, kind).unwrap().into_iter().map(|m| (m.key, m.faces, m.families)).collect()
+    };
+    assert_eq!(got(MakerKind::Foundry), [("alpha".to_string(), 3, 1), ("beta".to_string(), 2, 2)]);
+    assert_eq!(got(MakerKind::Designer), [(String::new(), 5, 3)]);
+}

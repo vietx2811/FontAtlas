@@ -1152,8 +1152,14 @@ fn get_face_with(
             .ok()
             .flatten()
     });
+    let makers = state.with_store(|s| Ok(s.face_makers(row.face_id)?)).unwrap_or_default();
+    let of = |kind: &str| makers.iter().filter(|m| m.0 == kind).map(|m| crate::dto::library::MakerRefDto { key: m.1.clone(), name: m.2.clone() }).collect::<Vec<_>>();
+    let foundry = of("foundry").into_iter().next();
+    let designers = Some(of("designer")).filter(|v| !v.is_empty());
     Ok(FaceDetailDto {
         locations,
+        foundry,
+        designers,
         derived_from,
         row,
         summary: summarize_face(profile, reference, l),

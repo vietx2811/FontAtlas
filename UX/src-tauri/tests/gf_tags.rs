@@ -209,3 +209,32 @@ fn maker_facets_search_folds_vietnamese_and_family_cards_filter_online_families_
     let none = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Designer, Some("khong-co-ai".into())).unwrap();
     assert!(none.is_empty());
 }
+
+#[test]
+fn face_and_gf_details_carry_the_maker_keys_the_filters_use() {
+    use app_lib::dto::analysis::LangDto;
+    let l = lib();
+    l.write_tags();
+    gf_tags::sync(&l.st).unwrap();
+    let key = l.faces.iter().find(|(f, _)| f == "Roboto").unwrap().1.clone();
+    l.st.with_store(|s| {
+        s.conn().execute("INSERT OR REPLACE INTO face_makers(face_id,kind,key,name,source) SELECT face_id,'foundry','do chu','Đỗ Chữ','file' FROM faces WHERE family_name='Roboto'", []).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let det = loop {
+        match app_lib::services::analysis::get_face(&l.st, &key, LangDto::Vi) {
+            Ok(d) => break d,
+            Err(e) => assert!(std::time::Instant::now() < deadline, "{e:?}"),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let pairs = |v: Option<Vec<app_lib::dto::library::MakerRefDto>>| v.unwrap_or_default().into_iter().map(|m| (m.key, m.name)).collect::<Vec<_>>();
+    let p = |k: &str, n: &str| (k.to_string(), n.to_string());
+    assert_eq!(det.foundry.map(|m| (m.key, m.name)), Some(p("do chu", "Đỗ Chữ")));
+    assert_eq!(pairs(det.designers), [p("gf person a", "Gf Person A"), p("gf person b", "Gf Person B")]);
+    // họ online chưa tải: khoá designer từ danh mục
+    let online = gf::family_detail(&l.st, "Open Sans").unwrap();
+    assert_eq!(pairs(online.designers), [p("not applied", "Not Applied")]);
+}

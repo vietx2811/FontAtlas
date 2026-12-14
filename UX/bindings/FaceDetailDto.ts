@@ -6,6 +6,7 @@ import type { FaceExtrasDto } from "./FaceExtrasDto";
 import type { FaceRowDto } from "./FaceRowDto";
 import type { FileInfoDto } from "./FileInfoDto";
 import type { FileLocationDto } from "./FileLocationDto";
+import type { MakerRefDto } from "./MakerRefDto";
 import type { MetadataDto } from "./MetadataDto";
 import type { SimilarHitDto } from "./SimilarHitDto";
 import type { VietnameseDto } from "./VietnameseDto";
@@ -26,7 +27,15 @@ classificationInfo: ClassificationDto,
 /**
  * "axes" | "axes_and_image"
  */
-source: string, hasImage: boolean, file: FileInfoDto, metadata: MetadataDto, vietnamese: VietnameseDto, axes: Array<AxisReadingDto>, similarTop: Array<SimilarHitDto>, 
+source: string, hasImage: boolean, file: FileInfoDto, metadata: MetadataDto, 
+/**
+ * Hãng chữ đã chuẩn hoá (khoá lọc); thiếu = không rõ.
+ */
+foundry?: MakerRefDto, 
+/**
+ * Người thiết kế đã tách từng người (khoá lọc); thiếu = không rõ.
+ */
+designers?: Array<MakerRefDto>, vietnamese: VietnameseDto, axes: Array<AxisReadingDto>, similarTop: Array<SimilarHitDto>, 
 /**
  * Dữ liệu D2 (vendor, năm, nhóm feature, kerning, cấu trúc style, fsType). Rỗng với phân tích cũ (chưa chạy lại).
  */
