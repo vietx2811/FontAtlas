@@ -225,6 +225,7 @@ export type { LicenseNoteDto } from './LicenseNoteDto';
 export type { LockedSlotDto } from './LockedSlotDto';
 export type { MakerCountDto } from './MakerCountDto';
 export type { MakerKindDto } from './MakerKindDto';
+export type { MakerRefDto } from './MakerRefDto';
 export type { MatchedTermDto } from './MatchedTermDto';
 export type { MetadataDto } from './MetadataDto';
 export type { ModelEvent } from './ModelEvent';

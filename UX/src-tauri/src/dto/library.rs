@@ -458,12 +458,23 @@ pub enum MakerKindDto {
 }
 
 /// Một hãng / người thiết kế và số family; `key` rỗng = không rõ.
+/// Một hãng chữ / người thiết kế của font: `key` dùng cho `FaceQueryDto.foundries` / `designers`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MakerRefDto {
+    pub key: String,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MakerCountDto {
     pub key: String,
     pub name: String,
+    /// Số kiểu khớp bộ lọc đang bật (số chính). `families`: số họ, cho tooltip.
+    pub faces: u32,
     pub families: u32,
 }
 

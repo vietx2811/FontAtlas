@@ -132,6 +132,8 @@ impl MakerKind {
 pub struct MakerCount {
     pub key: String,
     pub name: String,
+    /// Số kiểu (face) khớp: số chính, cùng đơn vị với các facet khác.
+    pub faces: u32,
     pub families: u32,
 }
 
@@ -775,22 +777,22 @@ impl Store {
             let mut out = self
                 .conn
                 .prepare(&format!(
-                    "SELECT m.key, max(m.name), count(DISTINCT f.family_key) AS n FROM {from}
+                    "SELECT m.key, max(m.name), count(DISTINCT f.face_id) AS n, count(DISTINCT f.family_key) AS fam FROM {from}
                        JOIN face_makers m ON m.face_id = f.face_id AND m.kind = '{k}' WHERE {w}
-                      GROUP BY m.key ORDER BY n DESC, m.key"
+                      GROUP BY m.key ORDER BY n DESC, fam DESC, m.key"
                 ))?
-                .query_map(refs.as_slice(), |r| Ok(MakerCount { key: r.get(0)?, name: r.get(1)?, families: r.get(2)? }))?
+                .query_map(refs.as_slice(), |r| Ok(MakerCount { key: r.get(0)?, name: r.get(1)?, faces: r.get(2)?, families: r.get(3)? }))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
-            let unknown: u32 = self.conn.query_row(
+            let (faces, families): (u32, u32) = self.conn.query_row(
                 &format!(
-                    "SELECT count(DISTINCT f.family_key) FROM {from} WHERE {w}
+                    "SELECT count(DISTINCT f.face_id), count(DISTINCT f.family_key) FROM {from} WHERE {w}
                         AND NOT EXISTS (SELECT 1 FROM face_makers m WHERE m.face_id = f.face_id AND m.kind = '{k}')"
                 ),
                 refs.as_slice(),
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
-            if unknown > 0 {
-                out.push(MakerCount { key: String::new(), name: String::new(), families: unknown });
+            if faces > 0 {
+                out.push(MakerCount { key: String::new(), name: String::new(), faces, families });
             }
             Ok(out)
         })();

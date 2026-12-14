@@ -523,7 +523,34 @@ CREATE TABLE face_makers (
 CREATE INDEX face_makers_key ON face_makers(kind, key, face_id);
 "#;
 
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8, LIBRARY_V9, LIBRARY_V10];
+/// Library v11: bộ đếm thay đổi cho Smart Set (điều kiện đọc các bảng dưới đây).
+pub(crate) const LIBRARY_V11: &str = r#"
+INSERT INTO meta(key, value) VALUES ('smart_rev', 0), ('smart_epoch', abs(random() % 1000000000000));
+CREATE TRIGGER smart_faces_i AFTER INSERT ON faces BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_faces_d AFTER DELETE ON faces BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_faces_u AFTER UPDATE ON faces BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_langs_i AFTER INSERT ON face_langs BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_langs_d AFTER DELETE ON face_langs BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_langs_u AFTER UPDATE ON face_langs BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_traits_i AFTER INSERT ON face_traits BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_traits_d AFTER DELETE ON face_traits BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_traits_u AFTER UPDATE ON face_traits BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_features_i AFTER INSERT ON face_features BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_features_d AFTER DELETE ON face_features BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_features_u AFTER UPDATE ON face_features BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_makers_i AFTER INSERT ON face_makers BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_makers_d AFTER DELETE ON face_makers BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_makers_u AFTER UPDATE ON face_makers BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_gf_face_tags_i AFTER INSERT ON gf_face_tags BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_gf_face_tags_d AFTER DELETE ON gf_face_tags BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_gf_face_tags_u AFTER UPDATE ON gf_face_tags BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_loc_i AFTER INSERT ON file_locations BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_loc_d AFTER DELETE ON file_locations BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_loc_u AFTER UPDATE ON file_locations
+WHEN OLD.missing IS NOT NEW.missing OR OLD.path IS NOT NEW.path OR OLD.source_id IS NOT NEW.source_id OR OLD.file_id IS NOT NEW.file_id BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+"#;
+
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8, LIBRARY_V9, LIBRARY_V10, LIBRARY_V11];
 /// Chỉ cho test: library.db ở v4 (trước năm phát hành/ngày tạo file).
 #[doc(hidden)]
 pub fn create_library_v4_for_test(c: &Connection) {
@@ -971,7 +998,36 @@ ALTER TABLE ai_share_log_new RENAME TO ai_share_log;
 CREATE INDEX ai_share_log_ts ON ai_share_log(ts);
 "#;
 
-pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS, USER_AI_LOG, USER_AI_SHARE_LOG, USER_PAIRING_V2, USER_AI_SHARE_SPECIMEN];
+/// Smart Set (0.9.5): luật của Font Set động. Thành viên vẫn nằm ở `collection_items`.
+pub(crate) const USER_SMART_SETS: &str = r#"
+CREATE TABLE smart_rules (
+  collection_id INTEGER PRIMARY KEY REFERENCES collections ON DELETE CASCADE,
+  rules         TEXT NOT NULL,
+  synced_stamp  TEXT,
+  updated_at    INTEGER NOT NULL
+);
+CREATE TABLE smart_rev (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL);
+INSERT INTO smart_rev VALUES (1, 0);
+CREATE TRIGGER smart_face_tags_i AFTER INSERT ON face_tags BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_face_tags_d AFTER DELETE ON face_tags BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_face_tags_u AFTER UPDATE ON face_tags BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_favorites_i AFTER INSERT ON favorites BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_favorites_d AFTER DELETE ON favorites BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_classification_overrides_i AFTER INSERT ON classification_overrides BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_classification_overrides_d AFTER DELETE ON classification_overrides BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_classification_overrides_u AFTER UPDATE ON classification_overrides BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_dup_resolutions_i AFTER INSERT ON dup_resolutions BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_dup_resolutions_d AFTER DELETE ON dup_resolutions BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_dup_resolutions_u AFTER UPDATE ON dup_resolutions BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_rules_i AFTER INSERT ON smart_rules BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_rules_u AFTER UPDATE OF rules ON smart_rules BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_items_i AFTER INSERT ON collection_items
+WHEN NOT EXISTS (SELECT 1 FROM smart_rules s WHERE s.collection_id = NEW.collection_id) BEGIN UPDATE smart_rev SET n = n + 1; END;
+CREATE TRIGGER smart_items_d AFTER DELETE ON collection_items
+WHEN NOT EXISTS (SELECT 1 FROM smart_rules s WHERE s.collection_id = OLD.collection_id) BEGIN UPDATE smart_rev SET n = n + 1; END;
+"#;
+
+pub(crate) const USER_MIGRATIONS: &[&str] = &[USER_V1, USER_V2, USER_V3, USER_V4, USER_V5, USER_V6, USER_TAXONOMY_V2, USER_DUP_RESOLVE, USER_REPLACED, USER_AUTO_ACTIVATION, USER_COMBO_ROLES, USER_RECENT_FACES, USER_SOURCE_KINDS, USER_CASE_APPS, USER_ORGANIZED, USER_DERIVED_FONTS, USER_DERIVED_REMOVALS, USER_CASE_APPS_BY_CASE, USER_CASE_REASON, USER_LIBRARY_KIND, USER_LIBRARY_QUEUE, USER_FAMILY_MARKS, USER_AI_LOG, USER_AI_SHARE_LOG, USER_PAIRING_V2, USER_AI_SHARE_SPECIMEN, USER_SMART_SETS];
 
 /// Chỉ cho test: user.db ngay TRƯỚC migration Pairing v2.
 #[doc(hidden)]

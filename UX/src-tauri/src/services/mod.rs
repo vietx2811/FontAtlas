@@ -60,6 +60,7 @@ pub mod pairs;
 pub mod reanalyze;
 pub mod scan;
 pub mod settings;
+pub mod smart_sets;
 pub mod sources;
 pub mod suggest;
 pub mod suggest_pair;

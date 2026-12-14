@@ -638,8 +638,16 @@ pub fn family_detail(state: &AppState, name: &str) -> Result<GfDetailDto, GfErro
         let f = p.files.first()?;
         Some(GfProvenanceDto { repo_commit: p.repo_commit.clone(), url: f.url.clone(), sha256: f.sha256.clone(), date: p.downloaded_at.saturating_mul(1000) })
     });
+    // cùng cách tách tên và tạo khoá như bộ lọc (một chuỗi có thể chứa nhiều người)
+    let designers: Vec<_> = fam
+        .designers
+        .iter()
+        .flat_map(|d| fontatlas_core::makers::designers(d))
+        .map(|name| crate::dto::library::MakerRefDto { key: fontatlas_store::vi_fold(&name), name })
+        .collect();
     Ok(GfDetailDto {
         family: fam.family.clone(),
+        designers: Some(designers).filter(|v| !v.is_empty()),
         styles: fam
             .styles
             .iter()

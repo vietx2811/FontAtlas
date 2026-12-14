@@ -78,6 +78,8 @@ pub struct DeletedCollection {
     /// (hash, face_index, added_at)
     items: Vec<(Vec<u8>, u32, i64)>,
     pairs: Vec<i64>,
+    /// Luật (JSON) nếu là Smart Set.
+    rules: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -87,6 +89,8 @@ pub struct Collection {
     pub name: String,
     pub color: Option<String>,
     pub item_count: u32,
+    /// Font Set động theo luật (Smart Set): thành viên không thêm/bỏ tay được.
+    pub smart: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -277,6 +281,7 @@ impl Store {
                         updated_at: r.get(5)?,
                         items: Vec::new(),
                         pairs: Vec::new(),
+                        rules: None,
                     })
                 },
             )
@@ -290,6 +295,7 @@ impl Store {
             .prepare("SELECT pair_id FROM u.pairs WHERE collection_id=?1")?
             .query_map([id], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
+        snap.rules = tx.query_row("SELECT rules FROM u.smart_rules WHERE collection_id=?1", [id], |r| r.get(0)).optional()?;
         tx.execute("DELETE FROM u.activation_reasons WHERE reason = ?1", [format!("collection:{id}")])?;
         tx.execute("DELETE FROM u.collections WHERE collection_id=?1", [id])?;
         tx.commit()?;
@@ -309,6 +315,9 @@ impl Store {
                 params![c.id, hash, face, at],
             )?;
         }
+        if let Some(rules) = &c.rules {
+            tx.execute("INSERT INTO u.smart_rules(collection_id,rules,updated_at) VALUES (?1,?2,?3)", params![c.id, rules, now_ms()])?;
+        }
         for p in &c.pairs {
             tx.execute("UPDATE u.pairs SET collection_id=?1 WHERE pair_id=?2 AND collection_id IS NULL", params![c.id, p])?;
         }
@@ -316,7 +325,16 @@ impl Store {
         Ok(())
     }
 
+    /// Thành viên của Smart Set do luật quyết định: thêm/bỏ tay sẽ mất ở lần đồng bộ sau.
+    fn reject_smart(&self, id: i64) -> Result<(), StoreError> {
+        if self.is_smart_set(id)? {
+            return Err(StoreError::Invalid("Smart Set: thành viên theo luật, không thêm/bỏ tay".into()));
+        }
+        Ok(())
+    }
+
     pub fn add_to_collection(&mut self, id: i64, keys: &[FaceKey]) -> Result<usize, StoreError> {
+        self.reject_smart(id)?;
         let now = now_ms();
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut n = 0;
@@ -331,6 +349,7 @@ impl Store {
     }
 
     pub fn remove_from_collection(&mut self, id: i64, keys: &[FaceKey]) -> Result<usize, StoreError> {
+        self.reject_smart(id)?;
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut n = 0;
         for k in keys {
@@ -346,12 +365,13 @@ impl Store {
     pub fn collections(&self) -> Result<Vec<Collection>, StoreError> {
         let mut st = self.conn.prepare(
             "SELECT c.collection_id, c.name, c.color,
-                    (SELECT count(*) FROM u.collection_items i WHERE i.collection_id = c.collection_id)
+                    (SELECT count(*) FROM u.collection_items i WHERE i.collection_id = c.collection_id),
+                    EXISTS (SELECT 1 FROM u.smart_rules s WHERE s.collection_id = c.collection_id)
              FROM u.collections c ORDER BY c.position, c.name, c.collection_id",
         )?;
         let v = st
             .query_map([], |r| {
-                Ok(Collection { id: r.get(0)?, name: r.get(1)?, color: r.get(2)?, item_count: r.get(3)? })
+                Ok(Collection { id: r.get(0)?, name: r.get(1)?, color: r.get(2)?, item_count: r.get(3)?, smart: r.get(4)? })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)
