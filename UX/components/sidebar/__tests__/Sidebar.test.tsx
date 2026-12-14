@@ -9,7 +9,7 @@ import { useCloudDownloadStore } from '../../../store/cloudDownload';
 import { useScanStore } from '../../../store/scan';
 import { useUiStore } from '../../../store/ui';
 import { useFaceDragStore } from '../../../store/faceDrag';
-import { Sidebar, SidebarToggle } from '../Sidebar';
+import { Sidebar } from '../Sidebar';
 import { tipOf } from '../../../test/tip';
 
 const initial = useUiStore.getState();
@@ -219,8 +219,7 @@ describe('Sidebar', () => {
 
   it('collapses to icons only with the toggle, keeping labels as accessible names', async () => {
     await mount();
-    render(<SidebarToggle />);
-    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn thanh bên' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn thanh bên' })); // nút nằm cuối rail
     expect(useUiStore.getState().sidebarCollapsed).toBe(true);
     expect(screen.getByTestId('sidebar').getAttribute('data-collapsed')).toBe('true');
     expect(screen.getByRole('button', { name: /Tất cả/ })).toBeTruthy();

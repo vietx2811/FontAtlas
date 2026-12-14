@@ -3,9 +3,9 @@ import { getOs, isMac } from '../../platform';
 import './windowShell.css';
 
 /** Bề rộng sidebar (px). Plan 6b G2: sidebar luôn nằm trong layout, không đè nội dung. */
-export const SIDEBAR_WIDTH = 248;
+export const SIDEBAR_WIDTH = 268;
 /** Chỗ chừa cho nút đèn giao thông của macOS khi titleBarStyle = Overlay. */
-export const RAIL_WIDTH = 56;
+export const RAIL_WIDTH = 52;
 export const TRAFFIC_LIGHT_INSET = 78;
 /** Chiều cao hàng kéo cửa sổ ở đầu sidebar. */
 export const TITLEBAR_HEIGHT = 38;

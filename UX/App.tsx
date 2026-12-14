@@ -13,7 +13,7 @@ import { PairThesePage } from './components/pair/PairThesePage';
 import { PairingDesk } from './components/desk/PairingDesk';
 import { PairingStudioEmpty } from './components/desk/PairingStudioEmpty';
 import { FontListsPage } from './components/fontlists/FontListsPage';
-import { Sidebar, SidebarToggle } from './components/sidebar/Sidebar';
+import { Sidebar } from './components/sidebar/Sidebar';
 import { WindowShell } from './components/shell/WindowShell';
 import { SettingsOverlay } from './components/settings/SettingsOverlay';
 import { SettingsShortcut } from './components/settings/SettingsShortcut';
@@ -124,7 +124,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
 
     return (
         <FaceActionsProvider api={api}>
-        <WindowShell collapsed={collapsed} sidebar={<Sidebar api={api} />} titlebarAccessory={<SidebarToggle />}>
+        <WindowShell collapsed={collapsed} sidebar={<Sidebar api={api} />}>
             <div className="h-full flex text-[var(--foreground)] relative">
                 {/* Thư viện và Trùng lặp giữ nguyên (ẩn) khi đang Compare/Desk/Pair these: quay lại không mất trạng thái. */}
                 <div style={{ display: compare || pairThese || desk || studio ? 'none' : 'contents' }}>

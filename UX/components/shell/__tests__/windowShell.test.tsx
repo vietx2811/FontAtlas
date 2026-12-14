@@ -32,10 +32,10 @@ describe('WindowShell', () => {
     expect(css).toMatch(/\.fa-shell\s*{[^}]*grid-template-columns:\s*var\(--sidebar-w\)\s+minmax\(0,\s*1fr\)/);
   });
 
-  it('collapses to a 56px rail that stays in the layout, animated at 220ms', () => {
+  it('collapses to a 52px rail that stays in the layout, animated at 220ms', () => {
     render(<WindowShell collapsed sidebar={<nav>x</nav>}><p>y</p></WindowShell>);
-    expect(RAIL_WIDTH).toBe(56);
-    expect(screen.getByTestId('window-shell').style.getPropertyValue('--sidebar-w')).toBe('56px');
+    expect(RAIL_WIDTH).toBe(52);
+    expect(screen.getByTestId('window-shell').style.getPropertyValue('--sidebar-w')).toBe('52px');
     expect(css).toMatch(/\.fa-shell\s*{[^}]*transition:\s*grid-template-columns\s+220ms/);
   });
 });

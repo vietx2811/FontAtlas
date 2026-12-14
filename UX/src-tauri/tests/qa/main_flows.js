@@ -26,6 +26,8 @@
   // Khi thả không nhận (over != 'ok'): ghi phần tử thật sự nằm dưới con trỏ để biết đích bị che hay khuất.
   const dropHit = (x, y, target) => { const h = document.elementFromPoint(x, y), r = target.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y), view: [window.innerWidth, window.innerHeight], rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], inTarget: !!h && target.contains(h), hit: h ? `${h.tagName.toLowerCase()}.${String(h.className?.baseVal ?? h.className).trim().split(/\s+/).slice(0, 3).join('.')}` : null, drop: Object.keys(h?.closest('[data-drop-col],[data-drop-case],[data-testid]')?.dataset ?? {}).slice(0, 3), stack: document.elementsFromPoint(x, y).slice(0, 5).map(n => `${n.tagName.toLowerCase()}.${String(n.className?.baseVal ?? n.className).trim().split(/\s+/).slice(0, 2).join('.')}:${getComputedStyle(n).pointerEvents}`), pointer: [Math.round(x), Math.round(y)], lastRealPtr: lastReal, nowMs: Math.round(performance.now()) }; };
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
+  // Thanh bên rail + bảng: mục ở bảng đang ẩn không có khung, phải mở đúng bảng trước khi đo hoặc thả vào.
+  const reveal = async el => { const p = el?.closest('[data-pane]')?.dataset.pane; if (p) { document.querySelector(`[data-rail-area="${p}"]`)?.click(); await sleep(150); } };
   // Tooltip đang mở nuốt Esc đầu (Tooltip.tsx: capture trên document + stopPropagation; chủ ý). Đóng nó trước để Esc của bước đi tới popover/màn cần đóng.
   // Chỉ gửi Esc khi có tooltip thật (không có thì Esc thừa sẽ lọt vào app). Trả nhãn các tooltip đã thấy để bước ghi vào detail.
   const dropTips = async step => {
@@ -1540,6 +1542,7 @@
       const pick2 = async () => { const cs2 = cells(); cs2[0]?.click(); await wait(() => cells()[0]?.getAttribute('aria-selected') === 'true', 5000); cs2[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })); return !!(await wait(() => /^2 đã chọn$/.test(document.querySelector('[data-testid=selection-count]')?.textContent ?? ''), 5000)); };
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const dragTo = async target => {
+        await reveal(target);
         await ensureActive('drag');
         const m0 = realMoves;
         target.scrollIntoView({ block: 'nearest' }); // cửa sổ thấp (viewport 700): đích có thể khuất sau .fa-side-foot, thả sẽ hụt
@@ -1587,6 +1590,7 @@
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const side = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
       const drag = async (cell, target, meta = false) => {
+        await reveal(target);
         await ensureActive('drag');
         const m0 = realMoves;
         const cr = cell.getBoundingClientRect(), tr = target.getBoundingClientRect();
@@ -1984,6 +1988,7 @@
       await forceWin();
       const nav = [...document.querySelectorAll('[data-testid=sidebar] .fa-nav')].find(b => /Gần đây/.test(b.textContent));
       if (nav) {
+        await reveal(nav);
         const viewBefore = document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent;
         const r = nav.getBoundingClientRect();
         nav.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 }));

@@ -93,7 +93,7 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   const [undoable, setUndoable] = useState<ReadonlySet<string>>(new Set());
   const autoDone = useMemo(() => finished.map(autoFamily).filter((x): x is string => x !== null).join('|'), [finished]);
   useEffect(() => { if (autoDone) void api.gfAutoRecent().then(r => setUndoable(new Set(r.filter(x => x.faceCount > 0).map(x => x.family))), () => undefined); }, [api, autoDone]);
-  // Sidebar thu gọn có overflow:hidden → popover vẽ ra ngoài bằng portal + position:fixed cạnh nút.
+  // Trong sidebar (nút nằm ở rail hẹp) popover vẽ ra ngoài bằng portal + position:fixed cạnh nút.
   const [fixedAt, setFixedAt] = useState<{ left: number; bottom: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -135,7 +135,7 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
   return (
     <div className="fa-taskwrap">
       <Tooltip label={`${label} · ${head}`} disabled={open}>
-        <button ref={btn} type="button" className="fa-iconbtn fa-taskbtn" data-testid="task-button" onContextMenu={e => { e.preventDefault(); setOpen(false); setMenu({ x: e.clientX, y: e.clientY }); }} onKeyDown={e => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); setOpen(false); setMenu({ rect: e.currentTarget.getBoundingClientRect() }); } }} aria-label={label} aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={() => { if (!open) { const r = btn.current?.getBoundingClientRect(); const col = !!btn.current?.closest('.fa-side[data-collapsed="true"]'); setFixedAt(col && r ? { left: r.right + 6, bottom: Math.max(8, window.innerHeight - r.bottom) } : null); } setOpen(o => !o); }}>
+        <button ref={btn} type="button" className="fa-iconbtn fa-taskbtn" data-testid="task-button" onContextMenu={e => { e.preventDefault(); setOpen(false); setMenu({ x: e.clientX, y: e.clientY }); }} onKeyDown={e => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); setOpen(false); setMenu({ rect: e.currentTarget.getBoundingClientRect() }); } }} aria-label={label} aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={() => { if (!open) { const r = btn.current?.getBoundingClientRect(); const col = !!btn.current?.closest('.fa-side'); setFixedAt(col && r ? { left: r.right + 6, bottom: Math.max(8, window.innerHeight - r.bottom) } : null); } setOpen(o => !o); }}>
           {running.length === 0 ? <Icon name="check" size={16} /> : <Ring value={sum.progress} />}
           {num && <span className="fa-task-count" data-testid="task-count">{num}</span>}
         </button>
