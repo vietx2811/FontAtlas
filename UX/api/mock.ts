@@ -731,7 +731,7 @@ const MOCK_AUTO: Array<[RegExp, string, string | null, number]> = [
   [/Bebas/, 'unclassified', null, 0],
   [/Oswald/, 'sans', 'grotesque', 0.9],
 ];
-const CLASS_LABEL: Record<string, string> = { serif: 'Serif', slab: 'Slab', sans: 'Sans', mono: 'Mono', script: 'Script', handwriting: 'Handwriting', display: 'Display', blackletter: 'Blackletter', symbol: 'Symbol', uncertain: 'Uncertain', unclassified: 'Chưa phân loại' };
+const CLASS_LABEL: Record<string, string> = { serif: 'Serif', slab: 'Slab', sans: 'Sans', mono: 'Mono', script: 'Script', handwriting: 'Handwriting', display: 'Display', blackletter: 'Blackletter', symbol: 'Symbol', uncertain: 'Uncertain', unclassified: 'Unclassified' };
 /** Như backend: ghi đè nhãn v1 được nhận nhưng LƯU thành v2 (serif/slab → slab, handwritten/script cũ → handwriting, formal → formal_copperplate…). */
 const V1_SUB: Record<string, string> = { humanist_oldstyle: 'venetian_oldstyle', old_style: 'garalde', formal: 'formal_copperplate', casual_brush: 'brush', handwritten: 'casual_print' };
 export function v2Override(cls: string, sub: string | null): { class: string; subclass: string | null } {

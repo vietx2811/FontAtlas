@@ -122,7 +122,7 @@ describe('filter facets', () => {
   it('Uncertain and Unclassified chosen together are one Unknown chip; alone each keeps its label', () => {
     useUiStore.getState().setFilters({ classes: ['uncertain', 'unclassified'] });
     expect(filterChips(useUiStore.getState().filters).map(c => c.label)).toEqual(['Chưa rõ']);
-    expect(filterChips({ classes: ['unclassified'] }).map(c => c.label)).toEqual(['Chưa phân loại']);
+    expect(filterChips({ classes: ['unclassified'] }).map(c => c.label)).toEqual(['Unclassified']);
   });
 
   it('the Unknown tile covers both the unclassified and uncertain buckets of the backend', async () => {
