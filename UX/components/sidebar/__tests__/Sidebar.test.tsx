@@ -1,4 +1,4 @@
-import { useSmartSetEntry } from '../../../features/smartsets/entry';
+import { useSmartEditor } from '../../../store/smartEditor';
 import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
@@ -106,15 +106,15 @@ describe('Sidebar', () => {
   });
 
   it('menu + có "Smart Set mới…" mở hộp soạn (điểm vào cho 05)', async () => {
-    useSmartSetEntry.getState().closeEditor();
+    useSmartEditor.getState().close();
     await mount();
     fireEvent.click(screen.getByRole('button', { name: 'Thêm Font Set' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Smart Set mới…' }));
-    expect(useSmartSetEntry.getState().editor).toEqual({ id: null });
+    expect(useSmartEditor.getState().req).toEqual({});
   });
 
   it('Smart Set: icon riêng và "Sửa điều kiện…" trong menu chuột phải; Font Set thường không có', async () => {
-    useSmartSetEntry.getState().closeEditor();
+    useSmartEditor.getState().close();
     const api = createMockApi();
     const smart = await api.createCollection('Serif đọc dài', null);
     const plain = await api.createCollection('Tạp chí', null);
@@ -129,7 +129,7 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: /^Tạp chí/ }).querySelector('.fa-swatch')).not.toBeNull();
     fireEvent.contextMenu(row);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Sửa điều kiện…' }));
-    expect(useSmartSetEntry.getState().editor).toEqual({ id: smart.id });
+    expect(useSmartEditor.getState().req).toEqual({ id: smart.id, name: 'Serif đọc dài' });
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Tạp chí/ }));
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Sửa điều kiện…' })).toBeNull();

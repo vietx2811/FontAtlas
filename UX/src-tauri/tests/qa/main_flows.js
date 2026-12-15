@@ -2854,6 +2854,17 @@
       await snap('sidebar-smart-set-menu');
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle(300);
       await log('sidebar-smart-set-row', flag && noSwatch && noDrop && menuOk, { flag, noSwatch, noDrop, items });
+      // Hộp soạn mở từ "Smart Set mới…" (cổng openSmartSetEditor) và trang Smart Set (chip luật, nút Bật N font).
+      document.querySelector('[data-testid=side-add-set]')?.click(); await settle(400);
+      [...document.querySelectorAll('[role=menuitem]')].find(x => /Smart Set mới/.test(x.textContent))?.click();
+      const ed = await wait(() => document.querySelector('.fa-smart-editor'), 6000); await settle(900);
+      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await settle(500); await snap('sidebar-smart-editor-' + th); }
+      if (wasT === undefined) delete rootT.dataset.theme; else rootT.dataset.theme = wasT;
+      [...document.querySelectorAll('.fa-smart-editor button')].find(b => /^(Huỷ|Hủy)$/.test(b.textContent.trim()))?.click(); await settle(500);
+      rowS()?.click(); const page = await wait(() => document.querySelector('[data-testid=smart-bar]'), 10000); await settle(1200);
+      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await settle(500); await snap('sidebar-smart-page-' + th); }
+      if (wasT === undefined) delete rootT.dataset.theme; else rootT.dataset.theme = wasT;
+      await log('sidebar-smart-editor-page', !!ed && !!page, { editor: !!ed, page: !!page, activate: document.querySelector('[data-testid=smart-activate]')?.textContent });
       try { await inv('delete_collection', { id: sm.id }); } catch (e) {}
     } catch (e) { await log('khối-lỗi: sidebar smart set', false, String(e && e.stack || e).slice(0, 400)); }
     await log('done', true, '');

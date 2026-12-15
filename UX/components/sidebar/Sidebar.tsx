@@ -37,7 +37,7 @@ import { importPathsIntoTarget } from '../dnd/importDrop';
 import './sidebar.css';
 import { Tooltip } from '../ui/Tooltip';
 import { Menu, type MenuAnchor } from '../ui/Menu';
-import { useSmartSetEntry } from '../../features/smartsets/entry';
+import { openSmartSetEditor } from '../../store/smartEditor';
 import { Modal } from '../Modal';
 import { TagColourDialog, useTagColours } from './TagColour';
 import { CONFIRM_ACTIVATE_FROM, CONFIRM_DEACTIVATE_FROM, CONFIRM_REANALYZE_FROM, buildSidebarMenu, type SidebarMenuKind } from './sidebarMenu';
@@ -434,7 +434,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       removeSource: () => { if (src) setRemovingSrc(src); },
       rename: () => { if (col) setRenaming(col.id); else if (c.kind === 'case') setRenamingCase(c.id as number); },
       smart: !!col?.smart,
-      editCriteria: col?.smart ? () => useSmartSetEntry.getState().openEditor(col.id) : undefined,
+      editCriteria: col?.smart ? () => openSmartSetEditor({ id: col.id, name: col.name }) : undefined,
       colActive: c.colActive, colSize: col?.itemCount,
       activateAll: () => { if (col) { const n = col.itemCount; if (n > CONFIRM_ACTIVATE_FROM) setConfirm({ title: t('act.all.title', { n }), body: t('act.all.body'), ok: t('act.all.ok'), run: () => activation.activateCollection(col.id) }); else void activation.activateCollection(col.id); } },
       deactivateAll: c.kind === 'active' ? () => deactivate(activeCount ?? 0, () => api.activationDeactivateAll()) : () => { if (col) deactivate(c.colActive ?? 0, () => api.activationDeactivateCollection(col.id)); },
@@ -711,7 +711,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       }} />}
     {addMenu && <Menu anchor={{ rect: addMenu.rect }} label={t('side.addProject')} focusFirst returnFocus={addMenu.el} onClose={() => setAddMenu(null)} entries={[
       { id: 'newSet', label: t('side.newSet'), onSelect: () => { if (!open.col) toggleSection('col'); setAdding(true); } },
-      { id: 'newSmartSet', label: t('side.newSmartSet'), onSelect: () => useSmartSetEntry.getState().openEditor(null) },
+      { id: 'newSmartSet', label: t('side.newSmartSet'), onSelect: () => openSmartSetEditor() },
     ]} />}
     {ctx && <Menu entries={menuEntries(ctx)} anchor={ctx.anchor} label={t('smenu.menuOf', { name: ctx.name })} focusFirst={ctx.keyboard} returnFocus={ctx.el} onClose={() => setCtx(null)} />}
     {colouring && <TagColourDialog tag={colouring} current={tagColours[String(colouring.id)]} onPick={c => setTagColour(colouring.id, c)} onClose={() => setColouring(null)} />}
