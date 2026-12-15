@@ -15,6 +15,8 @@ import { useFaceActions } from '../faces/FaceActions';
 import { useLibrarySelection } from './useLibrarySelection';
 import { SimilarHeader, SimilarSkeleton } from './SimilarHeader';
 import { ZeroState } from '../zero/ZeroState';
+import { useSmartSetOf } from '../../features/smart-sets/useSmartSetOf';
+import { openSmartSetEditor } from '../../store/smartEditor';
 import { downloadTargets, libraryEmpty, notDownloadedOf, type Empty } from '../zero/zeroStates';
 import { copyToLibrary, downloadAll } from '../zero/CloudBanner';
 import { useCloudDownloadStore } from '../../store/cloudDownload';
@@ -157,7 +159,8 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   }, [api, actions]);
 
   const filtered = !!(filters.variable != null || filters.italic != null || filters.rawAxisRanges?.length || familyScope || similarScope);
-  const empty: Empty = libraryEmpty({ view, tag, query, viOnly, sources, scanning, access, cloud, filtered, familyName: familyScope?.name });
+  const smartSet = useSmartSetOf(api, view);
+  const empty: Empty = libraryEmpty({ view, tag, query, viOnly, sources, scanning, access, cloud, filtered, familyName: familyScope?.name, smartSet: smartSet ?? undefined });
   // Font trên đám mây ở "Tất cả" / Library: đã có font khác → dải nhỏ; chưa có font nào → chính trạng thái trống nói, đang tải thì thay nút bằng tiến độ.
   const aggregate = view === 'all' || sources.some(x => x.kind === 'library' && view === `src:${x.id}`);
   // Đích của dải = đúng nguồn của view đang xem; nguồn đang tải vẫn tính dù số còn lại đã về 0.
@@ -168,6 +171,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
     const ui = useUiStore.getState();
     if (id === 'add-folder') ui.requestAddFolder();
     else if (id === 'go-all') ui.setView('all');
+    else if (id === 'edit-smart' && smartSet) openSmartSetEditor({ id: smartSet.id, name: smartSet.name });
     else if (id === 'clear-filters') { ui.setQuery(''); ui.setViOnly(false); ui.setTag(null); ui.setFilters({}); useFilterBar.getState().clear(); }
     else if (id === 'grant') void openPrivacySettings();
     else if (id === 'download') void downloadAll(api, downloadTargets(view, sources, cloud));

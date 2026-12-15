@@ -58,7 +58,7 @@ export function projectEntries(rows: readonly FaceRow[], ctx: Pick<FaceMenuCtx, 
   const here = ctx.view.startsWith('col:') ? Number(ctx.view.slice(4)) : null;
   const list: MenuEntry[] = collections === null
     ? [{ id: 'loading', label: t('faces.loading'), disabled: true }]
-    : collections.map(c => ({ id: `col-${c.id}`, label: c.name, hint: String(c.itemCount), disabled: c.id === here, reason: t('faces.hereReason'), onSelect: () => actions.addToProject(rows, c.id, c.name) }));
+    : collections.filter(c => !c.smart).map(c => ({ id: `col-${c.id}`, label: c.name, hint: String(c.itemCount), disabled: c.id === here, reason: t('faces.hereReason'), onSelect: () => actions.addToProject(rows, c.id, c.name) }));
   const addCase = actions.addToCase;
   const caseList: MenuEntry[] = addCase && ctx.cases && ctx.cases.length
     ? [{ type: 'sep' as const, id: 'sep-case' }, { type: 'label' as const, id: 'lbl-case', text: 'Pairing' }, ...ctx.cases.map(c => ({ id: `case-${c.id}`, label: c.name, hint: String(c.faceCount), onSelect: () => addCase(rows, c.id, c.name) }))]
@@ -114,7 +114,8 @@ export function buildFaceMenu(rows: readonly FaceRow[], ctx: FaceMenuCtx): MenuE
     onSelect: () => { if (one) a.reveal(one); },
   }));
   body.push(menuItem('copy', { onSelect: () => a.copyNames(rows) }));
-  if (ctx.view.startsWith('col:')) {
+  // Smart Set tự tính thành viên từ luật: không gỡ từng font ra được.
+  if (ctx.view.startsWith('col:') && !ctx.collections?.find(c => `col:${c.id}` === ctx.view)?.smart) {
     const id = Number(ctx.view.slice(4));
     tail.push({ id: 'unproject', icon: ico('minus'), label: t('faces.removeFromProject'), onSelect: () => a.removeFromProject(rows, id) });
   }

@@ -3,12 +3,12 @@ import type { AccessProblem } from '../../store/scan';
 import type { View } from '../../store/ui';
 import { t, tn } from '../../i18n';
 
-export type EmptyAction = { id: 'add-folder' | 'download' | 'rescan' | 'clear-filters' | 'go-all' | 'grant' | 'lib-copy'; label: string };
+export type EmptyAction = { id: 'add-folder' | 'download' | 'rescan' | 'clear-filters' | 'go-all' | 'edit-smart' | 'grant' | 'lib-copy'; label: string };
 export type EmptyKind =
   | 'no-sources' | 'scanning' | 'sources-empty' | 'no-match' | 'no-match-vi' | 'favorites-empty' | 'recent-empty' | 'active-empty'
   | 'project-empty' | 'tag-empty' | 'source-unplugged' | 'source-empty' | 'source-access' | 'source-cloud';
 export type Empty = { kind: EmptyKind; glyph: string; text: string; action?: EmptyAction; /** Hành động phụ (ví dụ Thử lại bên cạnh Cấp quyền). */ secondary?: EmptyAction };
-export type EmptyCtx = { view: View; tag: string | null; query: string; viOnly: boolean; sources: SourceDto[]; filtered?: boolean; familyName?: string; scanning: boolean; access: Record<number, AccessProblem>; /** Đếm trực tiếp trong lúc quét, theo nguồn. */ cloud: Record<number, number> };
+export type EmptyCtx = { view: View; tag: string | null; query: string; viOnly: boolean; sources: SourceDto[]; filtered?: boolean; familyName?: string; /** Đang xem một Smart Set: trạng thái trống nói về luật chứ không mời thêm font. */ smartSet?: { id: number; name: string }; scanning: boolean; access: Record<number, AccessProblem>; /** Đếm trực tiếp trong lúc quét, theo nguồn. */ cloud: Record<number, number> };
 
 /** Thư viện (lưới) trống: ít chữ (một dòng, một hành động), mỗi tình huống một chữ minh hoạ nhỏ. */
 /** Số file placeholder đám mây của một nguồn: đếm trực tiếp nếu đang quét, nếu không thì theo lần quét cuối. */
@@ -75,6 +75,7 @@ export function libraryEmpty(c: EmptyCtx): Empty {
   if (c.view === 'star') return { kind: 'favorites-empty', glyph: 'ẫ', text: t('zero.favEmpty') };
   if (c.view === 'recent') return { kind: 'recent-empty', glyph: 'ơ', text: t('zero.recentEmpty') };
   if (c.view === 'active') return { kind: 'active-empty', glyph: 'Ư', text: t('zero.activeEmpty') };
+  if (c.view.startsWith('col:') && c.smartSet) return { kind: 'project-empty', glyph: 'đ', text: t('smart.page.empty'), action: { id: 'edit-smart', label: t('smart.page.edit') } };
   if (c.view.startsWith('col:')) return { kind: 'project-empty', glyph: 'đ', text: t('zero.projectEmpty'), action: { id: 'go-all', label: t('zero.addFonts') } };
   return { kind: 'sources-empty', glyph: 'A', text: t('zero.sourcesEmpty'), action: { id: 'rescan', label: t('zero.rescan') } };
 }

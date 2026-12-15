@@ -49,6 +49,8 @@ describe('libraryEmpty', () => {
   });
   it('an empty project sends you back to the library to add fonts', () => {
     expect(libraryEmpty(ctx({ view: 'col:3' }))).toMatchObject({ kind: 'project-empty', action: { id: 'go-all', label: 'Thêm font' } });
+    // Smart Set trống: không mời thêm font (không thêm tay được) mà dẫn về điều kiện.
+    expect(libraryEmpty(ctx({ view: 'col:3', smartSet: { id: 3, name: 'S' } }))).toMatchObject({ kind: 'project-empty', text: 'Smart Set này chưa có font nào khớp.', action: { id: 'edit-smart', label: 'Sửa điều kiện' } });
   });
   it('an empty tag offers to drop the tag', () => {
     expect(libraryEmpty(ctx({ tag: '4' }))).toMatchObject({ kind: 'tag-empty', action: { id: 'clear-filters', label: 'Bỏ thẻ' } });
