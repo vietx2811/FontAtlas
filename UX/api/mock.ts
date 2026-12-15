@@ -1,5 +1,6 @@
 import { matchesGfTags, mockGfTags } from './mockGfTags';
 import { matchesMakers, mockMakerFacets, mockMakerRefs } from './mockMakers';
+import { matchesPersonality, mockPersonality, mockPersonalityFacets, mockPersonalityInfo } from './mockPersonality';
 // Backend giả cho dev (trình duyệt/`cargo tauri dev` không có 6a) và Vitest. Hành vi bám bảng lệnh 6a.
 import { createMockUpdate, type MockUpdateOptions } from './mockUpdate';
 import { ANATOMY_ORDER, anatomyCodes } from '../components/filter/anatomyTraits';
@@ -250,7 +251,7 @@ export function createMockApi(o: MockOptions = {}): Api {
         (!q.tagIds?.length || q.tagIds.every(id => tags.get(id)?.faces.has(keyOf(r)))) &&
         (!q.langs?.length || matchesLangs(r, q.langs, q.langMode)) &&
         (!q.gfTags?.length || matchesGfTags(r.family, q.gfTags)) &&
-        matchesMakers(r.family, q) &&
+        matchesMakers(r.family, q) && matchesPersonality(r.family, q.personality) &&
         (q.vi !== 'full' || r.viMissing === 0) && (q.vi !== 'supported' || r.supportsVi));
       if (q.sort === 'match' && wanted) hits = hits.sort((a, b) => wanted.get(keyOf(a))! - wanted.get(keyOf(b))!);
       else if (q.sort === 'released' || q.sort === 'file_created') {
@@ -519,6 +520,11 @@ export function createMockApi(o: MockOptions = {}): Api {
       for (const r of items) for (const tag of mockGfTags(r.family)?.tags ?? []) counts.set(tag.path, (counts.get(tag.path) ?? 0) + 1);
       return [...counts].map(([path, count]) => ({ path, count }));
     },
+    async personalityInfo() { return mockPersonalityInfo(); },
+    async personalityFacets(q = {}) {
+      const { items } = await this.queryFaces({ ...q, personality: [], offset: 0, limit: Infinity });
+      return mockPersonalityFacets(items);
+    },
     async makerFacets(q, kind, search) {
       const { items } = await this.queryFaces({ ...q, [kind === 'foundry' ? 'foundries' : 'designers']: [], offset: 0, limit: Infinity });
       return mockMakerFacets(items.map(r => r.family), kind, search);
@@ -634,7 +640,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     async getFace(k, _lang): Promise<FaceDetailDto> {
       const row = findRow(k);
       return ok({
-        row, ...mockMakerRefs(row.family), derivedFrom: null, summary: `${row.family} ${row.subfamily ?? ''}`.trim(), classification: /Serif|Didone|Fraunces|Cormorant|Abril|Playfair/.test(row.family) ? 'Serif' : /Mono/.test(row.family) ? 'Mono' : 'Sans', source: 'axes', hasImage: false,
+        row, ...mockMakerRefs(row.family), personality: mockPersonality(row.family), derivedFrom: null, summary: `${row.family} ${row.subfamily ?? ''}`.trim(), classification: /Serif|Didone|Fraunces|Cormorant|Abril|Playfair/.test(row.family) ? 'Serif' : /Mono/.test(row.family) ? 'Mono' : 'Sans', source: 'axes', hasImage: false,
         classificationInfo: mockClassification(row.family, classOver.get(keyOf(row))),
         file: { format: 'ttf', container: null, outline: 'glyf', numGlyphs: 1200 + row.faceId * 7, sizeBytes: row.fileSize, path: row.path },
         // Library: vị trí gốc + (nếu đã vào Library) bản chép `isLibrary`.

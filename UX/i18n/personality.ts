@@ -1,0 +1,22 @@
+/** Tính cách (Aaker). Tên chiều luôn tiếng Anh; nghĩa tiếng Việt ở tooltip. Ruggedness = "thô ráp", không dùng "mạnh mẽ". */
+export const PERSONALITY_I18N = {
+  'per.title': 'Personality',
+  'per.title.tip': 'Tính cách thương hiệu (Aaker): chỉ liệt kê chiều mà font đạt mức Cao. Máy ước lượng, chưa phải đánh giá của người.',
+  'per.beta': 'Beta',
+  'per.dim.sincerity': 'Sincerity',
+  'per.dim.excitement': 'Excitement',
+  'per.dim.competence': 'Competence',
+  'per.dim.sophistication': 'Sophistication',
+  'per.dim.ruggedness': 'Ruggedness',
+  'per.dim.sincerity.tip': 'Chân thành: gần gũi, thật thà, ấm áp.',
+  'per.dim.excitement.tip': 'Sôi nổi: táo bạo, nhiều năng lượng, giàu trí tưởng tượng.',
+  'per.dim.competence.tip': 'Năng lực: đáng tin, rõ ràng, chuyên nghiệp.',
+  'per.dim.sophistication.tip': 'Tinh tế: sang trọng, cuốn hút.',
+  'per.dim.ruggedness.tip': 'Thô ráp: gồ ghề, cứng cáp, mộc mạc.',
+  'per.facets': 'Facet Aaker: {list}',
+  'per.source': 'Nguồn: {src} · tin cậy {conf}%',
+  'per.src.claude': 'Claude chấm theo họ Google Fonts',
+  'per.src.head': 'mô hình đo trên chữ trong app',
+  'per.beta.validated': 'Ước lượng · Beta',
+  'per.beta.unvalidated': 'Ước lượng của máy, chưa kiểm chứng · Beta',
+} as const;

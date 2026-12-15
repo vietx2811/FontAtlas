@@ -1,4 +1,4 @@
-import type { AnatomyFilterDto, AnatomyGroupDto, LangBadgeDto, LangFilterDto, RawAxisRangeDto } from '../../bindings';
+import type { AnatomyFilterDto, AnatomyGroupDto, LangBadgeDto, LangFilterDto, PersonalityDimDto, RawAxisRangeDto } from '../../bindings';
 // Kiểu dữ liệu lưới thư viện — gương fontatlas-store (serde camelCase) trên dev/mvp.
 
 export type FaceQuery = {
@@ -32,6 +32,8 @@ export type FaceQuery = {
   gfTags?: string[];
   /** Khoá hãng chữ / người thiết kế: OR trong nhóm, AND giữa hai nhóm; '' = không rõ. Danh sách: lệnh `maker_facets`. */
   foundries?: string[]; designers?: string[];
+  /** Tính cách (Aaker): chỉ face đạt mức Cao ở MỌI chiều chọn. Đếm: lệnh `personality_facets`. */
+  personality?: PersonalityDimDto[];
   /** 0.8.0 (bộ lọc nhóm kiểu): thẻ OpenType GSUB/GPOS (`otMode` all mặc định | any), font màu, định dạng file (OR), số kiểu của family [min, max]. Đếm: lệnh `filter_facets`. */
   otFeatures?: string[]; otMode?: 'all' | 'any'; color?: boolean; formats?: string[]; styleCount?: [number, number];
 };
