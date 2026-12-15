@@ -14,6 +14,21 @@ const ctx = (over: Partial<FaceMenuCtx> = {}): FaceMenuCtx => ({
 const ids = (e: MenuEntry[]) => e.flatMap(x => ('id' in x && x.id && x.type !== 'sep' ? [x.id] : []));
 const find = (e: MenuEntry[], id: string) => e.find(x => 'id' in x && x.id === id) as Extract<MenuEntry, { label: string }>;
 
+describe('Smart Set trong menu chuột phải', () => {
+  const smart = { id: 9, name: 'Serif động', color: null, itemCount: 4, smart: true };
+  it('không liệt kê Smart Set làm đích «Thêm vào Font Set»', () => {
+    const e = projectEntries([makeRow(1)], ctx({ collections: [{ id: 7, name: 'Menu quán', color: null, itemCount: 3 }, smart] }));
+    expect(ids(e)).toContain('col-7');
+    expect(ids(e)).not.toContain('col-9');
+  });
+  it('đang xem Smart Set thì không có «Gỡ khỏi Font Set»; Font Set thường vẫn có', () => {
+    const inSmart = buildFaceMenu([makeRow(1)], ctx({ view: 'col:9', collections: [smart] }));
+    expect(ids(inSmart)).not.toContain('unproject');
+    const inPlain = buildFaceMenu([makeRow(1)], ctx({ view: 'col:7' }));
+    expect(ids(inPlain)).toContain('unproject');
+  });
+});
+
 describe('buildFaceMenu', () => {
   it('re-analyze takes only the fonts that still have a file', () => {
     const ok = makeRow(1); const c = ctx();

@@ -2,6 +2,7 @@
 import { useShallow } from 'zustand/react/shallow';
 import { t, type I18nKey } from '../../i18n';
 import { filtersToRules } from '../../features/smart-sets/rules';
+import { useFilterBar } from '../../store/filterBar';
 import { openSmartSetEditor } from '../../store/smartEditor';
 import { toMetadataQuery, useUiStore } from '../../store/ui';
 import { Tooltip } from '../ui/Tooltip';
@@ -17,7 +18,7 @@ export function SaveAsSmartSet(): React.JSX.Element | null {
   const what = blockers.map(b => t(`smart.blocker.${b}` as I18nKey)).join(', ');
   const btn = (
     <button type="button" className="fa-fb-clear fa-sm-save" data-testid="save-smart-set" disabled={blocked}
-      onClick={() => openSmartSetEditor({ rules: rules!, onSaved: c => useUiStore.getState().setView(`col:${c.id}`) })}>{t('smart.fromfilter')}</button>
+      onClick={() => openSmartSetEditor({ rules: rules!, onSaved: c => { const ui = useUiStore.getState(); ui.setView(`col:${c.id}`); ui.setFilters({}); useFilterBar.getState().clear(); } })}>{t('smart.fromfilter')}</button>
   );
   return blocked ? <Tooltip label={t('smart.fromfilter.blocked', { what })}><span>{btn}</span></Tooltip> : btn;
 }
