@@ -26,6 +26,8 @@
   // Khi thả không nhận (over != 'ok'): ghi phần tử thật sự nằm dưới con trỏ để biết đích bị che hay khuất.
   const dropHit = (x, y, target) => { const h = document.elementFromPoint(x, y), r = target.getBoundingClientRect(); return { x: Math.round(x), y: Math.round(y), view: [window.innerWidth, window.innerHeight], rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], inTarget: !!h && target.contains(h), hit: h ? `${h.tagName.toLowerCase()}.${String(h.className?.baseVal ?? h.className).trim().split(/\s+/).slice(0, 3).join('.')}` : null, drop: Object.keys(h?.closest('[data-drop-col],[data-drop-case],[data-testid]')?.dataset ?? {}).slice(0, 3), stack: document.elementsFromPoint(x, y).slice(0, 5).map(n => `${n.tagName.toLowerCase()}.${String(n.className?.baseVal ?? n.className).trim().split(/\s+/).slice(0, 2).join('.')}:${getComputedStyle(n).pointerEvents}`), pointer: [Math.round(x), Math.round(y)], lastRealPtr: lastReal, nowMs: Math.round(performance.now()) }; };
   const wait = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = fn(); if (v) return v; } catch (e) {} await sleep(150); } return null; };
+  // Thanh bên rail + bảng: mục ở bảng đang ẩn không có khung, phải mở đúng bảng trước khi đo hoặc thả vào.
+  const reveal = async el => { const p = el?.closest('[data-pane]')?.dataset.pane; if (p) { document.querySelector(`[data-rail-area="${p}"]`)?.click(); await sleep(150); } };
   // Tooltip đang mở nuốt Esc đầu (Tooltip.tsx: capture trên document + stopPropagation; chủ ý). Đóng nó trước để Esc của bước đi tới popover/màn cần đóng.
   // Chỉ gửi Esc khi có tooltip thật (không có thì Esc thừa sẽ lọt vào app). Trả nhãn các tooltip đã thấy để bước ghi vào detail.
   const dropTips = async step => {
@@ -1540,6 +1542,7 @@
       const pick2 = async () => { const cs2 = cells(); cs2[0]?.click(); await wait(() => cells()[0]?.getAttribute('aria-selected') === 'true', 5000); cs2[1]?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })); return !!(await wait(() => /^2 đã chọn$/.test(document.querySelector('[data-testid=selection-count]')?.textContent ?? ''), 5000)); };
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const dragTo = async target => {
+        await reveal(target);
         await ensureActive('drag');
         const m0 = realMoves;
         target.scrollIntoView({ block: 'nearest' }); // cửa sổ thấp (viewport 700): đích có thể khuất sau .fa-side-foot, thả sẽ hụt
@@ -1587,6 +1590,7 @@
       const ptr = (type, x, y, extra = {}) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...extra });
       const side = () => [...document.querySelectorAll('[aria-label="Thanh bên"] button')];
       const drag = async (cell, target, meta = false) => {
+        await reveal(target);
         await ensureActive('drag');
         const m0 = realMoves;
         const cr = cell.getBoundingClientRect(), tr = target.getBoundingClientRect();
@@ -1906,17 +1910,23 @@
         .map(r => [...r.querySelectorAll('[role=gridcell][data-face-id]')].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width * 10) / 10]; }))
         .filter(r => r.length);
       let found = null; const tried = [];
+      const resize = async r => { try { return await inv('glass_probe', { resize: r }); } catch (e) { return {}; } };
+      const size0 = (await resize(null)).contentBounds;
       if (grid() && scroller()) {
-        for (const max of ['', '1000px', '820px', '640px', '1160px']) {
-          grid().style.maxWidth = max; await settle(600);
-          for (let i = 0; i < 3; i++) { scroller().scrollTop = scroller().scrollHeight; await settle(500); }
-          const cols = Number(grid().getAttribute('aria-colcount')); const rs = rows(); const last = rs.at(-1) ?? [];
-          const full = rs.filter(r => r.length === cols).at(-1);
-          tried.push({ max, cols, last: last.length });
-          if (full && last.length && last.length < cols) { found = { cols, full: full.slice(0, last.length), last }; await snap('grid-last-row'); break; }
+        widths: for (const win of [null, [1400, 900], [1700, 1000]]) {
+          if (win) { await resize(win); await settle(700); }
+          for (const max of ['', '1000px', '820px', '640px', '1160px']) {
+            grid().style.maxWidth = max; await settle(600);
+            for (let i = 0; i < 3; i++) { scroller().scrollTop = scroller().scrollHeight; await settle(500); }
+            const cols = Number(grid().getAttribute('aria-colcount')); const rs = rows(); const last = rs.at(-1) ?? [];
+            const full = rs.filter(r => r.length === cols).at(-1);
+            tried.push({ win, max, cols, last: last.length });
+            if (full && last.length && last.length < cols) { found = { cols, full: full.slice(0, last.length), last }; await snap('grid-last-row'); break widths; }
+          }
         }
         grid().style.maxWidth = ''; scroller().scrollTop = 0; await settle(400);
       }
+      if (size0) { await resize([size0[0], size0[1]]); await settle(500); }
       await log('grid-last-row-aligned', !!found && found.last.every((c, i) => Math.abs(c[0] - found.full[i][0]) <= 1 && Math.abs(c[1] - found.full[i][1]) < 1), found ?? { tried });
     } catch (e) { await log('khối-lỗi: lưới face hàng cuối', false, String(e && e.stack || e).slice(0, 400)); }
 
@@ -1984,6 +1994,7 @@
       await forceWin();
       const nav = [...document.querySelectorAll('[data-testid=sidebar] .fa-nav')].find(b => /Gần đây/.test(b.textContent));
       if (nav) {
+        await reveal(nav);
         const viewBefore = document.querySelector('[data-testid=sidebar] .fa-nav[aria-current=true]')?.textContent;
         const r = nav.getBoundingClientRect();
         nav.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 }));
@@ -2625,7 +2636,7 @@
       await log('093-goto-from-similar', !!g1 && !!inLib && (el1?.getAttribute('aria-selected') === 'true' || el1?.dataset.selected === 'true' || el1?.matches('[aria-selected=true], [data-selected], .fa-sel, .fa-selected')), { gid, selected: el1 && [el1.getAttribute('aria-selected'), el1.dataset.selected, el1.className.slice(0, 60)], header: !!document.querySelector('[data-testid=similar-header]') });
       await snap('093-goto-from-similar');
       // Library đang lọc: gõ ô tìm không khớp → Đi đến font bỏ lọc + toast
-      const search = document.querySelector('input[type=search], [data-testid=search] input, .fa-topbar input');
+      const search = document.querySelector('[data-testid=search] input, .fa-topbar input');
       if (search) {
         const setV = (el, v) => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
         const selFam = document.querySelector('aside.fa-panel')?.textContent ?? '';
@@ -2796,6 +2807,33 @@
       if (note) { note.click(); dupOpen = !!(await wait(() => side93().find(b => /Trùng lặp/.test(b.textContent) && b.getAttribute('aria-current') === 'true') || document.querySelector('[data-testid=duplicates]'), 6000)); await snap('093-same-name-dups'); }
       await log('093-same-name-note', pair.length >= 1 && !!note && !!bolder && dupOpen, { chips: pair.length, samename: pair.slice(0, 3).map(p => p.dataset.samename), note: !!note, weights: [fw(pair[0]), fw(plain)], colors: [cl(pair[0]), cl(plain)], dupOpen });
     } catch (e) { await log('khối-lỗi: 093 anatomy/same-name', false, String(e && e.stack || e).slice(0, 400)); }
+    // Sidebar rail + bảng (1.0): ảnh mở / thu gọn / bảng nổi, sáng + tối (chỉ nội dung webview; đèn giao thông không nằm trong ảnh snapshot).
+    try {
+      const rootS = document.documentElement, wasS = rootS.dataset.theme;
+      const toggle = () => document.querySelector('.fa-rail button[aria-label="Thu gọn thanh bên"], .fa-rail button[aria-label="Mở rộng thanh bên"]');
+      const collapsed = () => document.querySelector('.fa-side')?.dataset.collapsed === 'true';
+      document.querySelector('[data-nav-id=all]')?.click(); await settle(400);
+      document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
+      let okS = true;
+      for (const th of ['light', 'dark']) {
+        rootS.dataset.theme = th; await settle(500);
+        if (collapsed()) { toggle()?.click(); await settle(600); }
+        document.querySelector('[data-rail-area=library]')?.click(); await settle(300);
+        await snap('sidebar-open-' + th);
+        toggle()?.click(); await settle(600);
+        okS = okS && collapsed();
+        await snap('sidebar-collapsed-' + th);
+        document.querySelector('[data-rail-area=sets]')?.click(); await settle(500);
+        const fly = document.querySelector('[data-testid=side-panel]')?.dataset.fly === 'true';
+        okS = okS && fly;
+        await snap('sidebar-fly-' + th);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle(300);
+        okS = okS && document.querySelector('[data-testid=side-panel]')?.dataset.fly === 'false';
+        toggle()?.click(); await settle(600);
+      }
+      if (wasS === undefined) delete rootS.dataset.theme; else rootS.dataset.theme = wasS;
+      await log('sidebar-rail-states', okS && !collapsed(), { collapsedAtEnd: collapsed() });
+    } catch (e) { await log('khối-lỗi: sidebar rail', false, String(e && e.stack || e).slice(0, 400)); }
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
 })();

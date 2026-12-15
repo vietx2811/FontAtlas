@@ -27,9 +27,12 @@ import { newPairing, openPairing } from '../desk/openPairing';
 import { t, tn } from '../../i18n';
 import { NavSection } from './NavSection';
 import { Icon } from './icons';
+import { Rail, type AreaDot } from './Rail';
+import { groupSets, searchSets } from './setsGroups';
+import { SIDEBAR_AREAS, areaForView, loadSetPrefs, useSidebarStore, type SidebarArea } from '../../store/sidebar';
 import { exportFaces } from './exportFonts';
 import { isFontFile, parentDir, pickFolderWithDialog, useDropPaths, type DropAt } from './useDropPaths';
-import { hoverFinderDrop } from '../../store/finderDrop';
+import { hoverFinderDrop, useFinderDropStore } from '../../store/finderDrop';
 import { importPathsIntoTarget } from '../dnd/importDrop';
 import './sidebar.css';
 import { Tooltip } from '../ui/Tooltip';
@@ -77,11 +80,17 @@ export function watchedLabel(s: { name: string; path: string | null }, hasLibrar
   return parent ? `${s.name} · ${parent}` : s.name;
 }
 
+/** Kéo lướt qua mục rail: chuyển bảng ngay (thu gọn thì mở bảng nổi), không cần thả tay. */
+function springRail(x: number, y: number): void {
+  const a = document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-rail-area]')?.dataset.railArea as SidebarArea | undefined;
+  if (a) useSidebarStore.setState({ area: a, fly: useUiStore.getState().sidebarCollapsed });
+}
+
 export function SidebarToggle(): React.JSX.Element {
   const collapsed = useUiStore(s => s.sidebarCollapsed);
   const toggle = useUiStore(s => s.toggleSidebar);
   return (
-    <Tooltip label={collapsed ? t('side.expand') : t('side.collapse')}>
+    <Tooltip label={collapsed ? t('side.expand') : t('side.collapse')} side="right">
       <button type="button" className="fa-iconbtn" aria-pressed={collapsed} aria-label={collapsed ? t('side.expand') : t('side.collapse')} onClick={toggle}>
         <Icon name="panel" />
       </button>
@@ -251,7 +260,6 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     const dir = parentDir(first);
     setNotice({ text: t('side.addFolder', { dir: String(dir.split(/[\\/]/).pop()) }), action: { label: t('side.add'), run: () => { setNotice(null); void addPath(dir); } } });
   }, [addPath, addFolder, library, api, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
-  useDropPaths(onDrop, hoverFinderDrop);
 
   /** Bấm Case: mở trong Pairing Desk ở Combo chính (không có Combo chính thì Combo đầu). */
   const openCaseInDesk = async (id: number) => {
@@ -450,6 +458,66 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     });
   };
 
+  const area = useSidebarStore(s => s.area);
+  const fly = useSidebarStore(s => s.fly);
+  const pins = useSidebarStore(s => s.pins);
+  const openedSets = useSidebarStore(s => s.opened);
+  const activeReasons = useUiStore(s => s.activeReasons);
+  const shown = !collapsed || fly;
+  const [query, setQuery] = useState('');
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { void loadSetPrefs(api); }, [api]);
+  // Bảng đi theo vùng nội dung khi nó đổi từ nơi khác (mở Pairing, bấm Nguồn trong toast…). Bấm rail thì không đổi view.
+  const followed = areaForView(view, studioOpen, library?.id ?? null);
+  useEffect(() => { useSidebarStore.getState().setArea(followed); }, [followed, view]);
+  useEffect(() => { if (view.startsWith('col:')) useSidebarStore.getState().markOpened(Number(view.slice(4))); }, [view]);
+  useEffect(() => { if (!collapsed) useSidebarStore.getState().closeFly(); }, [collapsed]);
+  const pick = (a: SidebarArea) => useSidebarStore.getState().pick(a, useUiStore.getState().sidebarCollapsed);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const a = SIDEBAR_AREAS[Number(e.key) - 1];
+      if (!a) return;
+      e.preventDefault();
+      pick(a);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // Bảng nổi: đóng khi bấm ra ngoài hoặc Esc. Menu, hộp thoại và tooltip của chính nó nằm ngoài cây DOM nên không tính là "ngoài".
+  useEffect(() => {
+    if (!collapsed || !fly) return;
+    const close = () => useSidebarStore.getState().closeFly();
+    const outside = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (!el || panelRef.current?.contains(el) || el.closest('[data-testid=side-rail], [role=menu], [role=dialog], .fa-modal-scrim, [data-sonner-toaster]')) return;
+      close();
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role=menu], [role=dialog]')) close(); };
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('keydown', esc);
+    return () => { window.removeEventListener('pointerdown', outside, true); window.removeEventListener('keydown', esc); };
+  }, [collapsed, fly]);
+  // Đang kéo font (hoặc file từ Finder) lướt qua một mục rail → mở bảng đó để thả được vào Set / Pairing / Thẻ.
+  const dragX = useFaceDragStore(s => s.drag?.x ?? null);
+  const dragY = useFaceDragStore(s => s.drag?.y ?? null);
+  useEffect(() => { if (dragX !== null && dragY !== null) springRail(dragX, dragY); }, [dragX, dragY]);
+  const onFinderHover = useCallback((at: DropAt | null) => { hoverFinderDrop(at); if (at) springRail(at.x, at.y); }, []);
+
+  useDropPaths(onDrop, onFinderHover);
+
+  const offline = watched.filter(s => !s.available).length;
+  const dots: Partial<Record<SidebarArea, AreaDot>> = {};
+  if (counts.dups) dots.library = { kind: 'note', why: t('side.dot.dups') };
+  if (offline) dots.sources = { kind: 'note', why: t('side.dot.offline') };
+  if (scanningNow) dots.sources = { kind: 'run', why: t('side.dot.scan') };
+  else if (Object.keys(dlRuns).length) dots.sources = { kind: 'run', why: t('side.dot.download') };
+
+  const activeSets = new Set<number>();
+  for (const rs of activeReasons.values()) for (const r of rs) if (r.kind === 'collection') activeSets.add(r.collectionId);
+  const groups = groupSets(cols, { pins, opened: openedSets, active: activeSets, now: Date.now() });
+  const hits = searchSets(cols, query);
+
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const saved = savedTheme();
@@ -460,6 +528,24 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const toggleTheme = () => setDark(toggleDark());
 
   const cur = (v: string) => !studioOpen && view === v; // đang ở Pairing Studio thì chỉ mục Studio được tô
+  const setRow = (c: CollectionDto, match?: { from: number; to: number }) => (renaming === c.id
+    ? <input key={c.id} className="fa-inline-input" aria-label={t('side.renameProject')} autoFocus defaultValue={c.name}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitRename(c, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(c.id, true); } }} onBlur={e => void commitRename(c, e.currentTarget.value, e.currentTarget, 'blur')} />
+    : <NavItem key={c.id} swatch={c.color} label={c.name} count={c.itemCount || null} drop={{ id: c.id, name: c.name, here: cur(`col:${c.id}`) }} current={cur(`col:${c.id}`)} onClick={() => setView(`col:${c.id}`)}
+        labelNode={match ? <>{c.name.slice(0, match.from)}<mark>{c.name.slice(match.from, match.to)}</mark>{c.name.slice(match.to)}</> : undefined}
+        status={activeSets.has(c.id) ? <span className="fa-on" role="img" aria-label={t('side.setOn')} /> : undefined}
+        navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRename={() => setRenaming(c.id)} context={ctx?.kind === 'collection' && ctx.id === c.id}
+        more={<span className="fa-mores">
+          <Tooltip label={t(pins.includes(c.id) ? 'side.unpin' : 'side.pin', { name: c.name })}><button type="button" className="fa-more" aria-label={t(pins.includes(c.id) ? 'side.unpin' : 'side.pin', { name: c.name })} aria-pressed={pins.includes(c.id)} onClick={() => useSidebarStore.getState().togglePin(c.id)}><Icon name="pin" size={14} /></button></Tooltip>
+          <Tooltip label={t('side.options', { name: c.name })}><button type="button" className="fa-more" aria-label={t('side.options', { name: c.name })} aria-haspopup="menu" aria-expanded={ctx?.kind === 'collection' && ctx.id === c.id}
+            onClick={e => { const el = e.currentTarget; openCtx('collection', c.id, c.name)({ x: 0, y: 0, keyboard: true, el }); }}><Icon name="more" size={14} /></button></Tooltip>
+        </span>} />);
+  const pane = (id: SidebarArea, title: string, action: React.ReactNode, body: React.ReactNode) => (
+    <section className="fa-pane" data-pane={id} data-active={area === id} aria-label={title}>
+      <div className="fa-pane-head"><h2>{title}</h2>{action}</div>
+      <div className="fa-side-scroll" data-drag-scroll>{body}</div>
+    </section>
+  );
   /** Icon + số "n chưa vào Library" (chỉ khi n > 0; chi tiết ở tooltip). */
   const libMark = (s: SourceDto) => ((s.notInLibrary ?? 0) > 0
     ? <Tooltip label={t('lib.notIn.tip', { n: formatNumber(s.notInLibrary!) })}><span className="fa-status" data-testid="src-notin" role="img" tabIndex={0} aria-label={t('lib.notIn', { n: formatNumber(s.notInLibrary!) })}><Icon name="book" size={12} />{s.notInLibrary}</span></Tooltip>
@@ -470,8 +556,19 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     {nested && <NestedSourceDialog {...nested} onCancel={() => setNested(null)} onReplace={() => void replaceSource(nested)}
       onCreateCollection={name => { setNested(null); void createCollection(name); }} />}
     <nav className="fa-side" data-testid="sidebar" data-collapsed={collapsed} aria-label={t('side.nav')}>
-      <div className="fa-side-scroll" data-drag-scroll>
-        <NavItem icon="plus" label={t('side.addFont')} onClick={onAddFont} />
+      <Rail area={area} lit={shown} dots={dots} onPick={pick} onAdd={() => void onAddFont()}>
+        {collapsed && <ModelProgress api={api} />}
+        <div className="fa-foot-actions">
+        <SidebarToggle />
+        <AiPresence api={api} />
+        <TaskTray api={api} />
+        <NotificationBell />
+        <Tooltip label={dark ? t('side.themeLight') : t('side.themeDark')} side="right"><button type="button" className="fa-iconbtn" aria-label={t('side.themeToggle')} aria-pressed={dark} onClick={toggleTheme}><Icon name="moon" /></button></Tooltip>
+        <Tooltip label={t('side.settings')} shortcut="⌘," side="right"><button type="button" className="fa-iconbtn" aria-label={t('side.settings')} onClick={() => (onOpenSettings ?? useUiStore.getState().toggleSettings)()}><Icon name="gear" /></button></Tooltip>
+        </div>
+      </Rail>
+      <div className="fa-side-panel" data-testid="side-panel" data-fly={collapsed && fly} data-shown={shown} inert={!shown} ref={panelRef}>
+        {pane('library', t('side.area.library'), null, <>
         <div className="fa-cloudrow">
           <NavItem icon="all" label={t('side.all')} count={counts.all} navId="all" current={cur('all')} onClick={() => setView('all')} />
           <span className="fa-cloudrow-slot" style={{ right: `calc(${String(counts.all ?? '').length}ch + 16px)` }}><CloudChip api={api} view="all" /></span>
@@ -491,11 +588,55 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           </div>
         )}
 
-        {/* Pairing Studio là nhóm riêng, ngang hàng Font Sets; các Pairing nằm ngay dưới mục này. */}
+        <NavSection title={t('side.tags')} open={open.tag} onToggle={() => toggleSection('tag')}>
+          <div className="fa-tags">
+            {tags.map(t => renamingTag === t.id
+              ? <input key={t.id} className="fa-inline-input fa-tag-input" data-testid="tag-rename" aria-label={tl('smenu.tag.renameLabel')} autoFocus defaultValue={t.name}
+                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTagRename(t.id, true); } }}
+                  onBlur={e => void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'blur')} />
+              : (
+              <button key={t.id} data-tag-id={t.id} data-drop-tag={isSystemTag(t.name) ? undefined : t.id} data-drop-name={t.name} data-drop-over={tagOver(t.id)} data-drop-armed={dragging && !isSystemTag(t.name) ? 'true' : undefined} type="button" className="fa-tag" style={tagColours[String(t.id)] ? ({ '--tag-c': tagColours[String(t.id)] } as React.CSSProperties) : undefined} data-coloured={tagColours[String(t.id)] ? 'true' : undefined} aria-pressed={tag === String(t.id)} data-context={ctx?.kind === 'tag' && ctx.id === t.id ? 'true' : undefined}
+                onContextMenu={e => { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); }}
+                onKeyDown={e => { if (e.key === 'F2' && !isSystemTag(t.name)) { e.preventDefault(); setRenamingTag(t.id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: 0, y: 0, keyboard: true, el: e.currentTarget }); } }} onClick={() => setTag(tag === String(t.id) ? null : String(t.id))}>{t.name}</button>
+            ))}
+          </div>
+        </NavSection>
+        </>)}
+        {pane('sets', t('side.area.sets'),
+          <Tooltip label={t('side.addProject')}><button type="button" className="fa-pane-add" aria-label={t('side.addProject')} onClick={() => { if (!open.col) toggleSection('col'); setAdding(true); }}><Icon name="plus" size={14} /></button></Tooltip>, <>
+          <div className="fa-setsearch">
+            <Icon name="search" size={13} />
+            <input type="search" aria-label={t('side.sets.search')} placeholder={t('side.sets.search')} value={query} onChange={e => setQuery(e.currentTarget.value)}
+              onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); } }} />
+          </div>
+          {adding && <input className="fa-inline-input" aria-label={t('side.projectName')} autoFocus placeholder={t('side.projectName')}
+            onKeyDown={e => { if (e.key === 'Enter') void createCollection(e.currentTarget.value); if (e.key === 'Escape') setAdding(false); }} onBlur={() => setAdding(false)} />}
+          {query.trim()
+            ? <div data-testid="set-results">
+                {hits.map(h => setRow(h.set, h))}
+                {hits.length === 0 && <div className="fa-empty"><b>{t('side.sets.none')}</b><p>{t('side.sets.noneHint')}</p></div>}
+              </div>
+            : <>
+                <NavItem icon="list" label={t('fl.all')} count={cols.length} title={t('side.projects.tip')} navId="fontlists" current={cur('fontlists')} onClick={() => setView('fontlists')} />
+                {groups.pinned.length > 0 && <div data-testid="sets-pinned"><h3 className="fa-side-group">{t('side.pinned')}</h3>{groups.pinned.map(c => setRow(c))}</div>}
+                {groups.inUse.length > 0 && <div data-testid="sets-inuse"><Tooltip label={t('side.inUse.tip')}><h3 className="fa-side-group">{t('side.inUse')}</h3></Tooltip>{groups.inUse.map(c => setRow(c))}</div>}
+                <NavSection title={t('side.projects')} tip={t('side.projects.tip')} open={open.col} onToggle={() => toggleSection('col')}>
+                  {groups.rest.map(c => setRow(c))}
+                </NavSection>
+              </>}
+        </>)}
+        {pane('pairing', t('side.area.pairing'),
+          <Tooltip label={t('desk.newPairing')}><button type="button" className="fa-pane-add" data-testid="side-new-pairing" aria-label={t('desk.newPairing')} onClick={() => void newPairing(api)}><Icon name="plus" size={14} /></button></Tooltip>, <>
         <div className="fa-studio-group" data-testid="studio-group">
         <NavItem icon="pair" label={t('side.studio')} count={cases.length} title={t('side.studio.tip')} navId="studio" current={studioOpen}
-          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }}
-          more={<Tooltip label={t('desk.newPairing')}><button type="button" className="fa-more fa-studio-add" data-testid="side-new-pairing" aria-label={t('desk.newPairing')} onClick={() => void newPairing(api)}><Icon name="plus" size={14} /></button></Tooltip>} />
+          onClick={() => { if (cases[0]) void openCaseInDesk(cases[0].id); else useUiStore.getState().openStudio(); }} />
+          {cases.length === 0 && (
+            <div className="fa-empty">
+              <b>{t('side.pairing.none')}</b>
+              <p>{t('side.pairing.noneHint')}</p>
+              <button type="button" className="fa-glass" onClick={() => void newPairing(api)}>{t('side.pairing.create')}</button>
+            </div>
+          )}
           <div className="fa-studio-sub">
             {cases.map(c => renamingCase === c.id ? (
               <input key={c.id} className="fa-inline-input" data-testid="case-rename" aria-label={t('side.renamePairing')} autoFocus defaultValue={c.name} onFocus={e => e.currentTarget.select()}
@@ -507,19 +648,9 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
           </div>
         </div>
 
-        <NavSection title={t('side.projects')} tip={t('side.projects.tip')} open={open.col} onToggle={() => toggleSection('col')} addLabel={t('side.addProject')} onAdd={() => { if (!open.col) toggleSection('col'); setAdding(true); }}>
-          <NavItem icon="list" label={t('fl.all')} count={cols.length} title={t('side.projects.tip')} navId="fontlists" current={cur('fontlists')} onClick={() => setView('fontlists')} />
-          {adding && <input className="fa-inline-input" aria-label={t('side.projectName')} autoFocus placeholder={t('side.projectName')}
-            onKeyDown={e => { if (e.key === 'Enter') void createCollection(e.currentTarget.value); if (e.key === 'Escape') setAdding(false); }} onBlur={() => setAdding(false)} />}
-          {cols.map(c => renaming === c.id
-            ? <input key={c.id} className="fa-inline-input" aria-label={t('side.renameProject')} autoFocus defaultValue={c.name}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitRename(c, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(c.id, true); } }} onBlur={e => void commitRename(c, e.currentTarget.value, e.currentTarget, 'blur')} />
-            : <NavItem key={c.id} swatch={c.color} label={c.name} count={c.itemCount} drop={{ id: c.id, name: c.name, here: cur(`col:${c.id}`) }} current={cur(`col:${c.id}`)} onClick={() => setView(`col:${c.id}`)}
-navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRename={() => setRenaming(c.id)} context={ctx?.kind === 'collection' && ctx.id === c.id}
-                more={<Tooltip label={t('side.options', { name: c.name })}><button type="button" className="fa-more" aria-label={t('side.options', { name: c.name })} aria-haspopup="menu" aria-expanded={ctx?.kind === 'collection' && ctx.id === c.id}
-                  onClick={e => { const el = e.currentTarget; openCtx('collection', c.id, c.name)({ x: 0, y: 0, keyboard: true, el }); }}><Icon name="more" size={14} /></button></Tooltip>} />)}
-        </NavSection>
-
+        </>)}
+        {pane('sources', t('side.area.sources'),
+          <Tooltip label={t('side.addSource')}><button type="button" className="fa-pane-add" aria-label={t('side.addSource')} onClick={() => void onAddFont()}><Icon name="plus" size={14} /></button></Tooltip>, <>
         {onlineSupported && online && (
           <NavSection title={t('on.group')} open={open.online} onToggle={() => toggleSection('online')}>
             <NavItem icon="srcGoogle" label={t('on.gf')} count={online.familyCount > 0 ? formatNumber(online.familyCount) : null} unavailable={!online.enabled}
@@ -540,7 +671,7 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
               // Mặc định hàng Folder chỉ có tên + số + (nếu cần) 1 icon trạng thái. ☁N/✓M/tải về/gợi ý chỉ hiện khi CHỌN nguồn hoặc đang tải.
               status={<>{notDownloadedOf(s, cloud) > 0 && !cur(`src:${s.id}`) && !(s.id in dlRuns)
                 ? <Tooltip label={`${cloudTip()} · ${tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}`}><span className="fa-status" data-testid="src-cloud-status" role="img" aria-label={tn('side.notDownloaded', { n: notDownloadedOf(s, cloud) })}><Icon name="cloud" size={12} />{notDownloadedOf(s, cloud)}</span></Tooltip>
-                : null}{libMark(s)}</>}
+                : null}{libMark(s)}{!s.available && <span className="fa-gone" aria-hidden>!</span>}</>}
               more={library && (s.notInLibrary ?? 0) > 0 && s.available ? <Tooltip label={t('lib.sync.tip')}><button type="button" className="fa-more" data-testid="src-sync" aria-label={t('lib.sync.aria', { name: s.name })} onClick={() => setSyncing(s)}><Icon name="download" size={14} /></button></Tooltip> : undefined}
               // Khối phụ là đúng MỘT dòng, cao cố định ở mọi trạng thái (chưa tải / đang tải / huỷ / xong) để các nguồn bên dưới không giật.
               sub={(cur(`src:${s.id}`) || s.id in dlRuns) && (notDownloadedOf(s, cloud) > 0 || cloudHint(s) || s.id in dlRuns || keepsLine(s))
@@ -556,30 +687,11 @@ navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRena
           ))}
         </NavSection>
 
-        <NavSection title={t('side.tags')} open={open.tag} onToggle={() => toggleSection('tag')}>
-          <div className="fa-tags">
-            {tags.map(t => renamingTag === t.id
-              ? <input key={t.id} className="fa-inline-input fa-tag-input" data-testid="tag-rename" aria-label={tl('smenu.tag.renameLabel')} autoFocus defaultValue={t.name}
-                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTagRename(t.id, true); } }}
-                  onBlur={e => void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'blur')} />
-              : (
-              <button key={t.id} data-tag-id={t.id} data-drop-tag={isSystemTag(t.name) ? undefined : t.id} data-drop-name={t.name} data-drop-over={tagOver(t.id)} data-drop-armed={dragging && !isSystemTag(t.name) ? 'true' : undefined} type="button" className="fa-tag" style={tagColours[String(t.id)] ? ({ '--tag-c': tagColours[String(t.id)] } as React.CSSProperties) : undefined} data-coloured={tagColours[String(t.id)] ? 'true' : undefined} aria-pressed={tag === String(t.id)} data-context={ctx?.kind === 'tag' && ctx.id === t.id ? 'true' : undefined}
-                onContextMenu={e => { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); }}
-                onKeyDown={e => { if (e.key === 'F2' && !isSystemTag(t.name)) { e.preventDefault(); setRenamingTag(t.id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: 0, y: 0, keyboard: true, el: e.currentTarget }); } }} onClick={() => setTag(tag === String(t.id) ? null : String(t.id))}>{t.name}</button>
-            ))}
-          </div>
-        </NavSection>
-      </div>
-      <div className="fa-side-foot">
-        {/* Khay Tác vụ nền là chỗ duy nhất báo việc nền (quét…); ở đây chỉ còn cảnh báo font chưa tải về trong lúc quét. */}
-        {scanning && cloudNow > 0 && <div className="fa-scan"><Tooltip label={cloudTip()}><span className="fa-scan-cloud" data-testid="scan-not-downloaded"><Icon name="cloud" size={12} />{tn('side.notDownloaded', { n: cloudNow })}</span></Tooltip></div>}
-        <ModelProgress api={api} />
-        <div className="fa-foot-actions">
-          <AiPresence api={api} />
-          <TaskTray api={api} />
-          <NotificationBell />
-          <Tooltip label={dark ? t('side.themeLight') : t('side.themeDark')}><button type="button" className="fa-iconbtn" aria-label={t('side.themeToggle')} aria-pressed={dark} onClick={toggleTheme}><Icon name="moon" /></button></Tooltip>
-          <Tooltip label={t('side.settings')} shortcut="⌘,"><button type="button" className="fa-iconbtn" aria-label={t('side.settings')} onClick={() => (onOpenSettings ?? useUiStore.getState().toggleSettings)()}><Icon name="gear" /></button></Tooltip>
+        </>)}
+        <div className="fa-side-foot">
+          {/* Khay Tác vụ nền là chỗ duy nhất báo việc nền (quét…); ở đây chỉ còn cảnh báo font chưa tải về trong lúc quét. */}
+          {scanning && cloudNow > 0 && <div className="fa-scan"><Tooltip label={cloudTip()}><span className="fa-scan-cloud" data-testid="scan-not-downloaded"><Icon name="cloud" size={12} />{tn('side.notDownloaded', { n: cloudNow })}</span></Tooltip></div>}
+          {!collapsed && <ModelProgress api={api} />}
         </div>
       </div>
     </nav>

@@ -22,10 +22,10 @@ html, body, #root { overflow: hidden; overscroll-behavior: none; }
   overflow: hidden;
 }
 
-/* Hàng trên của sidebar: kéo cửa sổ được, chừa chỗ cho đèn giao thông (titleBarStyle Overlay). */
+/* Dải đầu sidebar, trải cả rail lẫn bảng: chỉ cho đèn giao thông (titleBarStyle Overlay) và kéo cửa sổ. */
 .fa-shell-titlebar {
   flex: none;
-  height: 38px;
+  height: 52px;
   padding-left: 78px;
   display: flex;
   align-items: center;
@@ -46,7 +46,7 @@ html, body, #root { overflow: hidden; overscroll-behavior: none; }
 }
 
 /* Windows/Linux: không có đèn giao thông ở góc trái (không dùng titleBarStyle Overlay), và vật liệu vibrancy chỉ có trên macOS → nền đặc như bản mock (data-native=false). */
-.fa-shell:not([data-os="mac"]) .fa-shell-titlebar { padding-left: 12px; }
+.fa-shell:not([data-os="mac"]) .fa-shell-titlebar { height: 38px; padding-left: 12px; }
 
 /* Trình duyệt mock không có vật liệu windowEffects phía sau sidebar. */
 .fa-shell[data-native="false"] { background: var(--sheet); }

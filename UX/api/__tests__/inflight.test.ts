@@ -24,4 +24,15 @@ describe('withInflightDedupe', () => {
     await Promise.all([first, second]);
     expect(spy).toHaveBeenCalledTimes(2);
   });
+
+  it('đọc cài đặt (getSetting) không phải lệnh ghi: không làm bỏ bản đọc đang bay', async () => {
+    const base = createMockApi();
+    const spy = vi.spyOn(base, 'listSources');
+    const api = withInflightDedupe(base);
+    const first = api.listSources();
+    void api.getSetting('ui.sidebar_sets');
+    const second = api.listSources();
+    await Promise.all([first, second]);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
 });

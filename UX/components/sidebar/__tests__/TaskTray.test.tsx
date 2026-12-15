@@ -175,6 +175,14 @@ describe('TaskTray', () => {
     expect(pop.className).toContain('fixed');
   });
 
+  it('sidebar mở rộng: nút nằm ở rail hẹp nên popover cũng ra ngoài', () => {
+    const store = createTaskHubStore();
+    render(<div className="fa-side" data-collapsed="false"><TaskTray api={createMockApi()} store={store} /></div>);
+    put(store, task('a'));
+    fireEvent.click(screen.getByTestId('task-button'));
+    expect(screen.getByTestId('task-popover').parentElement).toBe(document.body);
+  });
+
   it('menu chuột phải: "Huỷ tất cả" huỷ mọi việc huỷ được; xám khi không còn việc nào', () => {
     const api = createMockApi(); const cancel = vi.spyOn(api, 'taskCancel').mockResolvedValue(undefined as never);
     const store = createTaskHubStore();
