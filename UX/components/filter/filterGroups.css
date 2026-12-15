@@ -119,3 +119,7 @@
 
 /* Nhóm có nhãn: bỏ mũi tên (nút đã có icon + aria-haspopup) để 5 nút vừa trong khoảng ≥1280; mũi tên chỉ còn ở nút ghim và nút gộp. */
 .fa-fgroups .fa-fg-btn:not([data-pin]):not([data-group="overflow"]) > .fa-fg-caret { display: none; }
+.fa-fg-footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.fa-fg-footer .fa-fg-active { margin: 0; }
+.fa-fg-footer .fa-sm-save { border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: var(--text-xs); color: var(--fg); white-space: nowrap; }
+.fa-fg-footer .fa-sm-save:disabled { color: var(--muted); opacity: .6; }

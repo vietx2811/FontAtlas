@@ -24,6 +24,7 @@ import { UI_I18N } from './ui';
 import { FACES_I18N } from './faces';
 import { GF_TAGS_I18N } from './gfTags';
 import { PERSONALITY_I18N } from './personality';
+import { SMART_I18N } from './smart';
 import { MAKERS_I18N } from './makers';
 import { SIDEBAR_I18N } from './sidebar';
 import { NOTIF_I18N } from './notif';
@@ -149,6 +150,7 @@ export const vi = {
   ...FACES_I18N,
   ...GF_TAGS_I18N,
   ...PERSONALITY_I18N,
+  ...SMART_I18N,
   ...MAKERS_I18N,
   ...SIDEBAR_I18N,
   ...NOTIF_I18N,

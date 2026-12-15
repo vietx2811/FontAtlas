@@ -3,7 +3,7 @@ import type { GfFaceTagsDto, GfTagCountDto, MakerCountDto, MakerKindDto, Persona
 // Cài đặt thật: api/tauri.ts (invoke + Channel). Cài đặt giả: api/mock.ts (dev không có Tauri, Vitest).
 import type { SimilarFacePage } from './types';
 import type { FaceAnatomyDto } from './anatomyTypes';
-import type { AiPresenceDto, UpdateStatusDto } from '../bindings';
+import type { AiPresenceDto, UpdateStatusDto, RuleGroupDto, SmartPreviewDto } from '../bindings';
 export type { UpdateStatusDto } from '../bindings';
 import type { AiActivationApi } from './aiActivation';
 import type { FamilyCardsApi } from './familyCards';
@@ -125,6 +125,12 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   createCollection(name: string, color: string | null): Promise<CollectionDto>;
   renameCollection(id: number, name: string): Promise<void>;
   deleteCollection(id: number): Promise<void>;
+  /** Smart Set = Font Set động theo luật. Lưu luật; danh sách tự cập nhật, bật font là ảnh chụp lúc bấm. */
+  createSmartSet(name: string, color: string | null, rules: RuleGroupDto): Promise<CollectionDto>;
+  updateSmartSet(id: number, rules: RuleGroupDto): Promise<CollectionDto>;
+  smartSetRules(id: number): Promise<RuleGroupDto | null>;
+  /** Số font/họ khớp luật đang soạn (chưa lưu). */
+  previewSmartRules(rules: RuleGroupDto): Promise<SmartPreviewDto>;
   /** Xoá có hoàn tác (tắt font trước). Token dùng một lần, mất khi đóng app; khôi phục KHÔNG bật lại font. */
   deleteFontList(id: number): Promise<DeletedFontListDto>;
   restoreFontList(token: string): Promise<CollectionDto>;
