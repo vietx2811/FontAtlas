@@ -1910,17 +1910,23 @@
         .map(r => [...r.querySelectorAll('[role=gridcell][data-face-id]')].map(c => { const b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.width * 10) / 10]; }))
         .filter(r => r.length);
       let found = null; const tried = [];
+      const resize = async r => { try { return await inv('glass_probe', { resize: r }); } catch (e) { return {}; } };
+      const size0 = (await resize(null)).contentBounds;
       if (grid() && scroller()) {
-        for (const max of ['', '1000px', '820px', '640px', '1160px']) {
-          grid().style.maxWidth = max; await settle(600);
-          for (let i = 0; i < 3; i++) { scroller().scrollTop = scroller().scrollHeight; await settle(500); }
-          const cols = Number(grid().getAttribute('aria-colcount')); const rs = rows(); const last = rs.at(-1) ?? [];
-          const full = rs.filter(r => r.length === cols).at(-1);
-          tried.push({ max, cols, last: last.length });
-          if (full && last.length && last.length < cols) { found = { cols, full: full.slice(0, last.length), last }; await snap('grid-last-row'); break; }
+        widths: for (const win of [null, [1400, 900], [1700, 1000]]) {
+          if (win) { await resize(win); await settle(700); }
+          for (const max of ['', '1000px', '820px', '640px', '1160px']) {
+            grid().style.maxWidth = max; await settle(600);
+            for (let i = 0; i < 3; i++) { scroller().scrollTop = scroller().scrollHeight; await settle(500); }
+            const cols = Number(grid().getAttribute('aria-colcount')); const rs = rows(); const last = rs.at(-1) ?? [];
+            const full = rs.filter(r => r.length === cols).at(-1);
+            tried.push({ win, max, cols, last: last.length });
+            if (full && last.length && last.length < cols) { found = { cols, full: full.slice(0, last.length), last }; await snap('grid-last-row'); break widths; }
+          }
         }
         grid().style.maxWidth = ''; scroller().scrollTop = 0; await settle(400);
       }
+      if (size0) { await resize([size0[0], size0[1]]); await settle(500); }
       await log('grid-last-row-aligned', !!found && found.last.every((c, i) => Math.abs(c[0] - found.full[i][0]) <= 1 && Math.abs(c[1] - found.full[i][1]) < 1), found ?? { tried });
     } catch (e) { await log('khối-lỗi: lưới face hàng cuối', false, String(e && e.stack || e).slice(0, 400)); }
 
@@ -2630,7 +2636,7 @@
       await log('093-goto-from-similar', !!g1 && !!inLib && (el1?.getAttribute('aria-selected') === 'true' || el1?.dataset.selected === 'true' || el1?.matches('[aria-selected=true], [data-selected], .fa-sel, .fa-selected')), { gid, selected: el1 && [el1.getAttribute('aria-selected'), el1.dataset.selected, el1.className.slice(0, 60)], header: !!document.querySelector('[data-testid=similar-header]') });
       await snap('093-goto-from-similar');
       // Library đang lọc: gõ ô tìm không khớp → Đi đến font bỏ lọc + toast
-      const search = document.querySelector('input[type=search], [data-testid=search] input, .fa-topbar input');
+      const search = document.querySelector('[data-testid=search] input, .fa-topbar input');
       if (search) {
         const setV = (el, v) => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
         const selFam = document.querySelector('aside.fa-panel')?.textContent ?? '';
