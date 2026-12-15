@@ -23,6 +23,8 @@ import { Splash } from './components/splash/Splash';
 import { readSplashEnabled } from './components/splash/splashState';
 import { AiActivationToasts } from './components/settings/AiActivationToasts';
 import { NoticeStack } from './components/NoticeStack';
+import { SmartSetBar } from './components/smartsets/SmartSetBar';
+import { SmartSetEditorHost } from './components/smartsets/SmartSetEditor';
 import { UpdateOverlay } from './components/update/UpdateOverlay';
 import { FaceActionsProvider } from './components/faces/FaceActions';
 import { ActivationDialogHost } from './components/activation/ActivationDialogHost';
@@ -136,6 +138,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
                   </> : <>
                     <main className="fa-main flex-1 min-w-0 h-full flex flex-col relative">
                         <TopBar api={api} />
+                        <SmartSetBar api={api} />
                         <div className="flex-1 min-h-0"><Library api={api} /></div>
                         <SampleComposer />
                         <SelectionPill api={api} />
@@ -181,6 +184,7 @@ const App: React.FC = () => {
             {/* Phần dưới inert + ẩn với trình đọc màn hình khi splash hiện: không focus, không phím, không đọc nhầm. */}
             <div style={{ display: 'contents' }} inert={splash} aria-hidden={splash || undefined}>
                 <NoticeStack />
+                <SmartSetEditorHost api={api} />
                 <AiActivationToasts api={api} />
                 <SettingsShortcut />
                 <ShortcutsHelp />

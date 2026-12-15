@@ -10,6 +10,7 @@ import { modKey, shortcutText } from '../../platform';
 import { filterChips, type Chip } from '../main/FilterChips';
 import { Tooltip } from '../ui/Tooltip';
 import { Icon, type IconName } from '../sidebar/icons';
+import { SaveAsSmartSet } from '../smartsets/SaveAsSmartSet';
 import { GroupPanel, Section } from './GroupPanels';
 import { FilterPopover } from './FilterPopover';
 import { NoteMark } from '../ui/noteMark';
@@ -195,10 +196,13 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
       {open && (
         <FilterPopover key={open} bar={bar} anchor={`[data-group="${isOut(open) ? 'overflow' : open}"]`} inside=".fa-fgroups" testId="group-popover" type={open}
           label={open.startsWith('pin:') ? typeLabel(open.slice(4)) : t(LABEL[open as GroupId])} width={open.startsWith('pin:') ? 300 : WIDTH[open as GroupId]} onClose={close}
-          footer={open.startsWith('pin:') ? undefined : chips.some(c => groupOfChip(c.id) === open) ? (
-            <ul className="fa-fg-active" aria-label={t('fgrp.active')} data-testid="group-active">
-              {chips.filter(c => groupOfChip(c.id) === open).map(c => <li key={c.id}><span>{c.label}</span><button type="button" data-chip-remove={c.id} aria-label={t('fbar.remove', { name: c.label })} onClick={() => remove(c)}>×</button></li>)}
-            </ul>) : null}>
+          footer={open.startsWith('pin:') ? undefined : chips.length ? (
+            <div className="fa-fg-footer">
+              {chips.some(c => groupOfChip(c.id) === open) ? <ul className="fa-fg-active" aria-label={t('fgrp.active')} data-testid="group-active">
+                {chips.filter(c => groupOfChip(c.id) === open).map(c => <li key={c.id}><span>{c.label}</span><button type="button" data-chip-remove={c.id} aria-label={t('fbar.remove', { name: c.label })} onClick={() => remove(c)}>×</button></li>)}
+              </ul> : <span />}
+              <SaveAsSmartSet />
+            </div>) : null}>
           {open.startsWith('pin:')
             ? <Section api={api} id={open.slice(4)} />
             : <>

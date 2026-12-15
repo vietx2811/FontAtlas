@@ -1,0 +1,16 @@
+.fa-smb { position: relative; z-index: 5; flex: none; margin-top: var(--topbar-h, 48px); background: var(--bg); padding: 8px 20px 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); }
+.fa-smb-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fa-smb-title { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fa-smb-actions { display: flex; gap: 8px; }
+.fa-smb-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--fg); font-size: 13px; }
+.fa-smb-btn.primary { background: var(--accent-ink); border-color: transparent; color: var(--sheet); }
+.fa-smb-btn:disabled { opacity: .45; }
+.fa-smb-rules { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; }
+.fa-smb-item, .fa-smb-group { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fa-smb-group { padding: 2px 8px; border-radius: 999px; background: var(--surface-2); }
+.fa-smb-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); }
+.fa-smb-chip .k, .fa-smb .o, .fa-smb .j { color: var(--muted); }
+.fa-smb-chip .v { color: var(--fg); font-weight: 500; }
+.fa-smb-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+/* Thanh nổi chiếm chỗ dưới topbar: lưới bên dưới không cần chừa thêm chỗ cho topbar nữa. */
+.fa-main:has(.fa-smb) [data-testid="library-grid-scroller"], .fa-main:has(.fa-smb) .fa-fam-grid { padding-top: 8px; scroll-padding-top: 8px; }
