@@ -205,12 +205,12 @@ function SmartSetEditor({ api }: { api: Api }): React.JSX.Element {
           <div className="fa-sm-foot">
             {err ? <span className="fa-sm-err" role="alert">{t('smart.err.save')}</span> : (
               <span className="fa-sm-count" aria-live="polite">
-                {preview
-                  ? (preview.faces === 0
-                    ? <>0<NoteMark kind="warn" inline text={t('smart.zero.tip')} /></>
-                    : <>{formatNumber(preview.faces)} {t('smart.matches', { families: formatNumber(preview.families) })}</>)
-                  : t(group.items.length && !valid ? 'smart.preview.invalid' : 'smart.preview.empty')}
-                <NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} />
+                {preview && preview.faces === 0
+                  ? <>{t('smart.count.zero')}<NoteMark kind="warn" inline text={`${t('smart.zero.tip')} ${t('smart.live.short')}`} /></>
+                  : <>
+                    {preview ? <>{formatNumber(preview.faces)} {t('smart.matches', { families: formatNumber(preview.families) })}</> : t(group.items.length && !valid ? 'smart.preview.invalid' : 'smart.preview.empty')}
+                    <NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} />
+                  </>}
               </span>
             )}
             <button type="button" onClick={close}>{t('smart.cancel')}</button>
