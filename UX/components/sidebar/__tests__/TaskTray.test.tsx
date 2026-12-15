@@ -129,6 +129,7 @@ describe('TaskTray', () => {
     const store = createTaskHubStore();
     render(<TaskTray api={createMockApi()} store={store} />);
     act(() => { store.setState({ done: { a: task('a') } }); });
+    expect(screen.getByTestId('task-button')).toHaveAccessibleName('Đã xong 1 tác vụ nền · bấm để xem');
     fireEvent.click(screen.getByTestId('task-button'));
     expect(screen.getByText('Xong')).toBeInTheDocument();
     act(() => { store.setState({ done: {} }); });
