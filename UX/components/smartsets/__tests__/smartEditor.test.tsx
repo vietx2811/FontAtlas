@@ -36,6 +36,22 @@ describe('hộp soạn Smart Set', () => {
     expect(useSmartEditor.getState().req).toBeNull();
   });
 
+  it('0 kết quả: "0 font" + một dấu ! (tooltip gộp), không có dấu ?, Lưu không bị khoá', async () => {
+    const api = mount();
+    vi.spyOn(api, 'previewSmartRules').mockResolvedValue({ faces: 0, families: 0 });
+    act(() => openSmartSetEditor());
+    fireEvent.click(screen.getByRole('button', { name: /\+ Điều kiện/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn trường' }));
+    fireEvent.click(document.querySelector<HTMLElement>('[data-field="italic"]')!);
+    await wait();
+    const count = document.querySelector('.fa-sm-count')!;
+    expect(count.textContent).toContain('0 font');
+    expect(count.querySelectorAll('.fa-note')).toHaveLength(1);
+    expect(count.querySelector('.fa-note')?.getAttribute('data-kind')).toBe('warn');
+    expect(count.querySelector('.fa-note')?.getAttribute('aria-label')).toMatch(/vẫn lưu được.*tự cập nhật|Vẫn lưu được.*Tự cập nhật/i);
+    expect((screen.getByRole('button', { name: 'Lưu Smart Set' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('tạo mới không có onSaved (vd. từ thanh bên): mở luôn Smart Set vừa tạo; sửa thì giữ nguyên trang đang xem', async () => {
     const api = mount();
     useUiStore.getState().setView('all');
