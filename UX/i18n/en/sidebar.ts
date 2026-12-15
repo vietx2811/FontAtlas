@@ -68,6 +68,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'task.title': 'Background tasks',
   'task.btn': '{n} background tasks',
   'task.btnOne': '1 background task',
+  'task.doneBtn': '{n} background tasks done · click to see',
   'task.kind.scan': 'Scan',
   'task.kind.analyze': 'Analyze',
   'task.kind.embed': 'Embed',

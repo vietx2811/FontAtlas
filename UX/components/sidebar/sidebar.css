@@ -57,6 +57,7 @@
 .fa-nav[aria-current="true"] { background: var(--nav-active); color: var(--fg); font-weight: 500; }
 .fa-nav .fa-ico { opacity: .78; flex: none; }
 .fa-lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fa-split + .fa-n, .fa-lbl + .fa-n { margin-inline-start: 8px; }
 .fa-n { font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .fa-kbd { font-size: var(--text-2xs); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px; }
 .fa-swatch { width: 9px; height: 9px; border-radius: 3px; margin-inline: 4px; flex: none; }

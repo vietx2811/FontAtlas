@@ -117,7 +117,7 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
 
   if (idle) return null;
   const sum = summarize(running);
-  const label = running.length === 0 ? t('task.title') : sum.count === 1 ? t('task.btnOne') : tn('task.btn', { n: sum.count });
+  const label = running.length === 0 ? t('task.doneBtn', { n: formatNumber(finished.length) }) : sum.count === 1 ? t('task.btnOne') : tn('task.btn', { n: sum.count });
   const head = running.length === 1 ? taskTitle(running[0]) : kindLabel(running[0]?.kind ?? 'other');
   const num = running.length === 0 ? '' : sum.single && sum.total !== null ? progressText({ done: sum.done, total: sum.total, unit: running[0].unit }) : sum.count > 1 ? formatNumber(sum.count) : '';
   const cancellable = running.filter(x => x.cancellable && x.state !== 'cancelling');
@@ -134,7 +134,7 @@ export function TaskTray({ api, store = useTaskHubStore }: { api: Api; store?: T
 
   return (
     <div className="fa-taskwrap">
-      <Tooltip label={`${label} · ${head}`} disabled={open}>
+      <Tooltip label={running.length === 0 ? label : `${label} · ${head}`} disabled={open}>
         <button ref={btn} type="button" className="fa-iconbtn fa-taskbtn" data-testid="task-button" onContextMenu={e => { e.preventDefault(); setOpen(false); setMenu({ x: e.clientX, y: e.clientY }); }} onKeyDown={e => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); setOpen(false); setMenu({ rect: e.currentTarget.getBoundingClientRect() }); } }} aria-label={label} aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={() => { if (!open) { const r = btn.current?.getBoundingClientRect(); const col = !!btn.current?.closest('.fa-side'); setFixedAt(col && r ? { left: r.right + 6, bottom: Math.max(8, window.innerHeight - r.bottom) } : null); } setOpen(o => !o); }}>
           {running.length === 0 ? <Icon name="check" size={16} /> : <Ring value={sum.progress} />}
           {num && <span className="fa-task-count" data-testid="task-count">{num}</span>}

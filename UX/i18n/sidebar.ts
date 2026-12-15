@@ -67,6 +67,7 @@ export const SIDEBAR_I18N = {
   'task.title': 'Tác vụ nền',
   'task.btn': '{n} tác vụ nền',
   'task.btnOne': '1 tác vụ nền',
+  'task.doneBtn': 'Đã xong {n} tác vụ nền · bấm để xem',
   'task.kind.scan': 'Quét',
   'task.kind.analyze': 'Phân tích',
   'task.kind.embed': 'Embed',
