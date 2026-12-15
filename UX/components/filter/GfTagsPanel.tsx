@@ -7,6 +7,7 @@ import { t, formatNumber } from '../../i18n';
 import { useScanStore } from '../../store/scan';
 import { toMetadataQuery, useUiStore } from '../../store/ui';
 import { GfTagTip } from '../ui/GfTagTip';
+import { NoteMark } from '../ui/noteMark';
 import { classTermKey, TermTip } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
 import { HISTOGRAM_DEBOUNCE_MS } from './useAxisHistograms';
@@ -32,9 +33,16 @@ function useGfTagCounts(api: Api): Map<string, number> | null {
   return counts;
 }
 
+/** Khi đang lọc theo tag: số font không phải Google Fonts (không có tag) bị ẩn. Icon + số, motif "!" xám; ẩn khi 0 hoặc chưa biết. */
+export function GfHiddenNote({ n }: { n: number | null }): React.JSX.Element | null {
+  if (!n) return null;
+  return <p className="fa-gft-hidden" data-testid="gft-hidden"><NoteMark kind="warn" inline text={t('gft.hidden.tip', { n: formatNumber(n) })} /><span>{formatNumber(n)}</span></p>;
+}
+
 export function GfTagsPanel({ api }: { api: Api }): React.JSX.Element {
   const selected = useUiStore(s => s.filters.gfTags);
   const counts = useGfTagCounts(api);
+  const hiddenNoData: number | null = null; // TODO(02): nối với trường "face không có dữ liệu GF tag" của gf_tag_facets khi có
   const seasonalOn = tagsOf('seasonal').some(tag => selected?.includes(tag.path));
   const [seasonal, setSeasonal] = useState(seasonalOn);
   const toggle = (path: string) => {
@@ -61,6 +69,7 @@ export function GfTagsPanel({ api }: { api: Api }): React.JSX.Element {
   const style = tagsOf('style');
   return (
     <>
+      {!!selected?.length && <GfHiddenNote n={hiddenNoData} />}
       {counts?.size === 0 && !selected?.length && <p className="fa-gft-empty" data-testid="gft-empty">{t('gft.empty')}</p>}
       <div className="fa-gft-cols">
         <section><GroupTitle id="feeling" />{chips(tagsOf('feeling'))}</section>

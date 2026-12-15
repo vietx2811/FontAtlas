@@ -13,6 +13,7 @@ export const GF_TAGS_EN: Record<keyof typeof GF_TAGS_I18N, string> = {
   'gft.button': 'Google tags',
   'gft.button.tip': 'Filter by Google Fonts tags',
   'gft.chip': 'Google: {name}',
+  'gft.hidden.tip': 'Tags only apply to Google Fonts · {n} other fonts are hidden',
   'gft.empty': 'No tags to filter by yet. Tags come from the Google Fonts catalog: open the Google Fonts page while online.',
   'gft.title': 'Google Fonts tags',
   'gft.title.tip': 'Tags assigned by Google Fonts, read-only; kept apart from your own Tags.',
