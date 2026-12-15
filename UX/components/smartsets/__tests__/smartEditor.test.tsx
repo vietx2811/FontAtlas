@@ -28,7 +28,7 @@ describe('hộp soạn Smart Set', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chọn trường' }));
     fireEvent.click(document.querySelector<HTMLElement>('[data-field="italic"]')!);
     await wait();
-    expect(document.querySelector('.fa-sm-big')?.textContent).toMatch(/\d/);
+    expect(document.querySelector('.fa-sm-count')?.textContent).toMatch(/\d /);
     fireEvent.click(screen.getByRole('button', { name: 'Lưu Smart Set' }));
     await wait(50);
     expect(create).toHaveBeenCalledWith('Smart Set mới', null, { match: 'all', rules: [{ field: 'italic', op: 'is', value: true }] });

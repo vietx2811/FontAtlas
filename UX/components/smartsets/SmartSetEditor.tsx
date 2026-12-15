@@ -203,17 +203,21 @@ function SmartSetEditor({ api }: { api: Api }): React.JSX.Element {
             )}
           </div>
           <div className="fa-sm-foot">
-            {err && <span className="fa-sm-err" role="alert">{t('smart.err.save')}</span>}
+            {err ? <span className="fa-sm-err" role="alert">{t('smart.err.save')}</span> : (
+              <span className="fa-sm-count" aria-live="polite">
+                {preview
+                  ? (preview.faces === 0
+                    ? <>0<NoteMark kind="warn" inline text={t('smart.zero.tip')} /></>
+                    : <>{formatNumber(preview.faces)} {t('smart.matches', { families: formatNumber(preview.families) })}</>)
+                  : t(group.items.length && !valid ? 'smart.preview.invalid' : 'smart.preview.empty')}
+                <NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} />
+              </span>
+            )}
             <button type="button" onClick={close}>{t('smart.cancel')}</button>
             <button type="button" className="primary" disabled={!canSave} onClick={() => void save()}
               title={!name.trim() ? t('smart.save.disabled.name') : !valid ? t('smart.save.disabled.rules') : undefined}>{t('smart.save')}</button>
           </div>
         </div>
-        <aside className="fa-sm-right" aria-live="polite">
-          {preview
-            ? <><div className="fa-sm-big">{formatNumber(preview.faces)}</div><div className="fa-sm-sub">{t('smart.matches', { families: formatNumber(preview.families) })}<NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} /></div></>
-            : <p className="fa-sm-hint">{t(group.items.length && !valid ? 'smart.preview.invalid' : 'smart.preview.empty')}<NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} /></p>}
-        </aside>
       </div>
     </Modal>
   );
