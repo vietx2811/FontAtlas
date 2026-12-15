@@ -124,6 +124,8 @@ describe('Sidebar', () => {
     await settle();
     const row = await screen.findByRole('button', { name: /^Serif đọc dài/ });
     expect(row.querySelector('.fa-swatch')).toBeNull();
+    expect(row.closest('.fa-nav-wrap')?.hasAttribute('data-drop-col')).toBe(false); // Smart Set không nhận font thả vào
+    expect(screen.getByRole('button', { name: /^Tạp chí/ }).closest('.fa-nav-wrap')?.hasAttribute('data-drop-col')).toBe(true);
     expect(screen.getByRole('button', { name: /^Tạp chí/ }).querySelector('.fa-swatch')).not.toBeNull();
     fireEvent.contextMenu(row);
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Sửa điều kiện…' }));

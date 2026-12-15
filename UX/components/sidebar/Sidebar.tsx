@@ -535,7 +535,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const setRow = (c: CollectionDto, match?: { from: number; to: number }) => (renaming === c.id
     ? <input key={c.id} className="fa-inline-input" aria-label={t('side.renameProject')} autoFocus defaultValue={c.name}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitRename(c, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(c.id, true); } }} onBlur={e => void commitRename(c, e.currentTarget.value, e.currentTarget, 'blur')} />
-    : <NavItem key={c.id} {...(c.smart ? { icon: 'listSpark' as const, title: `${c.name} · ${t('side.smartSet')}` } : { swatch: c.color })} label={c.name} count={c.itemCount || null} drop={{ id: c.id, name: c.name, here: cur(`col:${c.id}`) }} current={cur(`col:${c.id}`)} onClick={() => setView(`col:${c.id}`)}
+    : <NavItem key={c.id} {...(c.smart ? { icon: 'listSpark' as const, title: `${c.name} · ${t('side.smartSet')}` } : { swatch: c.color })} label={c.name} count={c.itemCount || null} drop={c.smart ? undefined : { id: c.id, name: c.name, here: cur(`col:${c.id}`) }} current={cur(`col:${c.id}`)} onClick={() => setView(`col:${c.id}`)}
         labelNode={match ? <>{c.name.slice(0, match.from)}<mark>{c.name.slice(match.from, match.to)}</mark>{c.name.slice(match.to)}</> : undefined}
         status={activeSets.has(c.id) ? <span className="fa-on" role="img" aria-label={t('side.setOn')} /> : undefined}
         navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRename={() => setRenaming(c.id)} context={ctx?.kind === 'collection' && ctx.id === c.id}
