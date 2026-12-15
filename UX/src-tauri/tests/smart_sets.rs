@@ -410,3 +410,84 @@ fn a_maker_rule_accepts_the_display_name() {
     .unwrap();
     assert_eq!(matched(&st, vec![cond("designer", "is", "Đỗ Văn")], "all"), set(&["Roboto"]));
 }
+
+// ---- sửa trước 1.0: nhóm lồng chỉ có điều kiện chưa hiểu, Undo xoá Set được tham chiếu, "Bật thêm" sau khi có font bị bỏ qua, weight/width ngoài dải ----
+
+#[test]
+fn a_nested_group_of_only_unsupported_conditions_is_ignored_not_empty() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    let nested = json!({ "match": "any", "rules": [cond("unsupported", "is", "RightFont: glyph count > 500")] });
+    // All: nhóm lồng không tính được thì bị bỏ qua, phần còn lại vẫn quyết định
+    assert_eq!(matched(&st, vec![cond("family", "contains", "rob"), nested.clone()], "all"), set(&["Roboto"]));
+    // Any: cũng không thêm gì
+    assert_eq!(matched(&st, vec![cond("family", "contains", "rob"), nested.clone()], "any"), set(&["Roboto"]));
+    // chỉ có nhóm đó: vẫn rỗng, không bao giờ là cả thư viện
+    assert_eq!(matched(&st, vec![nested], "all"), set(&[]));
+}
+
+#[test]
+fn undoing_the_delete_of_a_set_a_rule_points_at_brings_the_smart_members_back() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    let plain = library::create_collection(&st, "P", None).unwrap().id;
+    library::add_to_collection(&st, plain, &[key_of(&st, "Roboto")]).unwrap();
+    let is = smart(&st, &group("all", vec![cond("set", "is", plain)]));
+    let is_not = smart(&st, &group("all", vec![cond("set", "is_not", plain)]));
+    assert_eq!((members(&st, is), members(&st, is_not)), (set(&["Roboto"]), set(&["Open Sans"])));
+    let token = library::delete_font_list(&st, plain).unwrap().token;
+    // Set không còn: không ai khớp "là P"; "không là P" là mọi font
+    let _ = library::list_collections(&st).unwrap();
+    assert_eq!(members(&st, is), set(&[]));
+    library::restore_font_list(&st, &token).unwrap();
+    assert_eq!((members(&st, is), members(&st, is_not)), (set(&["Roboto"]), set(&["Open Sans"])));
+}
+
+#[test]
+fn weight_and_width_outside_the_scale_are_rejected_not_clamped() {
+    for (field, op, v, ok) in [("weight", "is", 950, false), ("weight", "gte", 1000, false), ("weight", "is", 900, true), ("weight", "is", 0, false), ("width", "is", 10, false), ("width", "lte", 9, true), ("style_count", "gte", 1000, true)] {
+        let r = parse_rules(&json!({ "v": 1, "match": "all", "rules": [cond(field, op, v)] }).to_string());
+        assert_eq!(r.is_ok(), ok, "{field} {op} {v}");
+    }
+}
+
+#[test]
+fn undoing_the_delete_of_a_smart_set_that_points_at_a_set_restores_it_and_its_members() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    let plain = library::create_collection(&st, "P", None).unwrap().id;
+    library::add_to_collection(&st, plain, &[key_of(&st, "Roboto")]).unwrap();
+    let is = smart(&st, &group("all", vec![cond("set", "is", plain)]));
+    assert_eq!(members(&st, is), set(&["Roboto"]));
+    let t_smart = library::delete_font_list(&st, is).unwrap().token;
+    let t_plain = library::delete_font_list(&st, plain).unwrap().token;
+    // hoàn tác theo thứ tự ngược và thứ tự xuôi đều phải ra cùng kết quả
+    library::restore_font_list(&st, &t_smart).unwrap();
+    assert_eq!(members(&st, is), set(&[]), "P chưa về: không ai khớp");
+    library::restore_font_list(&st, &t_plain).unwrap();
+    assert_eq!(members(&st, is), set(&["Roboto"]));
+}
+
+#[test]
+fn fonts_the_activation_could_not_turn_on_do_not_keep_inviting_turn_on_more() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup_live(d.path(), &["roboto.ttf", "open_sans.ttf"]);
+    let tag = library::create_tag(&st, "T").unwrap().id;
+    library::tag_faces(&st, tag, &[key_of(&st, "Roboto"), key_of(&st, "Open Sans")]).unwrap();
+    let id = smart(&st, &group("all", vec![cond("tag", "is", tag)]));
+    // file đổi nội dung sau khi quét: bật sẽ báo lỗi cho font này (không thể bật được)
+    let path = d.path().join("Fonts/open_sans.ttf");
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes.push(0);
+    std::fs::write(&path, bytes).unwrap();
+    let r = activation::activate_collection(&st, id, None, false, &mut |_| {}).unwrap();
+    assert_eq!(r.failed, 1, "Open Sans không bật được");
+    assert_eq!(active(&st), set(&["Roboto"]));
+    assert_eq!(dto(&st, id).new_matches, 0, "font đã thử mà không bật được thì không mời 'bật thêm'");
+    // bật lại làm mới danh sách bỏ qua: font hết lỗi thì lại được mời
+    std::fs::write(&path, std::fs::read(fixture("open_sans.ttf")).unwrap()).unwrap();
+    assert_eq!(dto(&st, id).new_matches, 0, "chưa bấm bật lại thì chưa mời");
+    let r = activation::activate_collection(&st, id, None, false, &mut |_| {}).unwrap();
+    assert_eq!(r.failed, 0);
+    assert_eq!(active(&st), set(&["Roboto", "Open Sans"]));
+}
