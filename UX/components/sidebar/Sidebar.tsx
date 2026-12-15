@@ -37,6 +37,7 @@ import { importPathsIntoTarget } from '../dnd/importDrop';
 import './sidebar.css';
 import { Tooltip } from '../ui/Tooltip';
 import { Menu, type MenuAnchor } from '../ui/Menu';
+import { openSmartSetEditor } from '../../store/smartEditor';
 import { Modal } from '../Modal';
 import { TagColourDialog, useTagColours } from './TagColour';
 import { CONFIRM_ACTIVATE_FROM, CONFIRM_DEACTIVATE_FROM, CONFIRM_REANALYZE_FROM, buildSidebarMenu, type SidebarMenuKind } from './sidebarMenu';
@@ -337,6 +338,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     useNoticeStore.getState().push({ kind: 'info', text: t('smenu.delTag.done', { name: tg.name, n }) });
     await refresh();
   };
+  const [addMenu, setAddMenu] = useState<{ rect: DOMRect; el: HTMLElement } | null>(null);
   const at = (e: { x: number; y: number; keyboard: boolean; el: HTMLElement }): MenuAnchor => (e.keyboard ? { rect: e.el.getBoundingClientRect() } : { x: e.x, y: e.y });
   const openCtx = (kind: SidebarMenuKind, id: number | null, name: string) => (e: { x: number; y: number; keyboard: boolean; el: HTMLElement }) => {
     setCtx({ kind, id, name, anchor: at(e), el: e.el, keyboard: e.keyboard });
@@ -431,10 +433,12 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       cancelDownload: () => { if (src) void cancelSourceDownload(api, src.id); },
       removeSource: () => { if (src) setRemovingSrc(src); },
       rename: () => { if (col) setRenaming(col.id); else if (c.kind === 'case') setRenamingCase(c.id as number); },
+      smart: !!col?.smart,
+      editCriteria: col?.smart ? () => openSmartSetEditor({ id: col.id, name: col.name }) : undefined,
       colActive: c.colActive, colSize: col?.itemCount,
       activateAll: () => { if (col) { const n = col.itemCount; if (n > CONFIRM_ACTIVATE_FROM) setConfirm({ title: t('act.all.title', { n }), body: t('act.all.body'), ok: t('act.all.ok'), run: () => activation.activateCollection(col.id) }); else void activation.activateCollection(col.id); } },
       deactivateAll: c.kind === 'active' ? () => deactivate(activeCount ?? 0, () => api.activationDeactivateAll()) : () => { if (col) deactivate(c.colActive ?? 0, () => api.activationDeactivateCollection(col.id)); },
-      remove: () => { if (col) setConfirm({ title: t('smenu.delCol.title', { name: col.name }), body: t('smenu.delCol.body'), ok: t('smenu.delCol.ok'), run: () => removeCollection(col.id, col.name) }); },
+      remove: () => { if (col) setConfirm({ title: t(col.smart ? 'smenu.delSmart.title' : 'smenu.delCol.title', { name: col.name }), body: t(col.smart ? 'smenu.delSmart.body' : 'smenu.delCol.body'), ok: t(col.smart ? 'smenu.delSmart.ok' : 'smenu.delCol.ok'), run: () => removeCollection(col.id, col.name) }); },
       filterByTag: () => setTag(tag === String(c.id) ? null : String(c.id)), tagOn: c.kind === 'tag' && tag === String(c.id),
       renameTag: tg && !isSystemTag(tg.name) ? () => setRenamingTag(tg.id) : undefined,
       deleteTag: tg && isSystemTag(tg.name) ? undefined : () => { if (tg) setConfirm({ title: t('smenu.delTag.title', { name: tg.name }), body: t('smenu.delTag.body', { n: tg.faceCount }), ok: t('smenu.delTag.ok'), run: () => removeTag(tg).catch(warn) }); },
@@ -444,7 +448,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
       activateSource: () => { if (src) void activateQuery({ sourceIds: [src.id] }); },
       deactivateSource: () => { if (src) deactivateQuery({ sourceIds: [src.id] }, c.srcActive ?? 0); },
       syncToLibrary: library && src && src.id !== library.id && src.kind !== 'loose' ? () => setSyncing(src) : undefined, syncCount: src?.notInLibrary ?? 0,
-      duplicate: col ? () => void duplicateCollection(col) : c.kind === 'case' && c.id !== null ? () => void duplicateCase(c.id as number, c.name) : undefined,
+      duplicate: col && !col.smart ? () => void duplicateCollection(col) : c.kind === 'case' && c.id !== null ? () => void duplicateCase(c.id as number, c.name) : undefined,
       exportFonts: col ? () => void exportCollection(col) : undefined,
       exportZip: col ? () => void exportCollection(col, true) : undefined,
       activateCase: () => { if (c.kind === 'case' && c.id !== null) void activation.activateCase(c.id); },
@@ -531,7 +535,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const setRow = (c: CollectionDto, match?: { from: number; to: number }) => (renaming === c.id
     ? <input key={c.id} className="fa-inline-input" aria-label={t('side.renameProject')} autoFocus defaultValue={c.name}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitRename(c, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(c.id, true); } }} onBlur={e => void commitRename(c, e.currentTarget.value, e.currentTarget, 'blur')} />
-    : <NavItem key={c.id} swatch={c.color} label={c.name} count={c.itemCount || null} drop={{ id: c.id, name: c.name, here: cur(`col:${c.id}`) }} current={cur(`col:${c.id}`)} onClick={() => setView(`col:${c.id}`)}
+    : <NavItem key={c.id} {...(c.smart ? { icon: 'listSpark' as const, title: `${c.name} · ${t('side.smartSet')}` } : { swatch: c.color })} label={c.name} count={c.itemCount || null} drop={c.smart ? undefined : { id: c.id, name: c.name, here: cur(`col:${c.id}`) }} current={cur(`col:${c.id}`)} onClick={() => setView(`col:${c.id}`)}
         labelNode={match ? <>{c.name.slice(0, match.from)}<mark>{c.name.slice(match.from, match.to)}</mark>{c.name.slice(match.to)}</> : undefined}
         status={activeSets.has(c.id) ? <span className="fa-on" role="img" aria-label={t('side.setOn')} /> : undefined}
         navId={`col:${c.id}`} onContextMenu={openCtx('collection', c.id, c.name)} onRename={() => setRenaming(c.id)} context={ctx?.kind === 'collection' && ctx.id === c.id}
@@ -603,7 +607,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         </NavSection>
         </>)}
         {pane('sets', t('side.area.sets'),
-          <Tooltip label={t('side.addProject')}><button type="button" className="fa-pane-add" aria-label={t('side.addProject')} onClick={() => { if (!open.col) toggleSection('col'); setAdding(true); }}><Icon name="plus" size={14} /></button></Tooltip>, <>
+          <Tooltip label={t('side.addProject')}><button type="button" className="fa-pane-add" data-testid="side-add-set" aria-label={t('side.addProject')} aria-haspopup="menu" aria-expanded={!!addMenu} onClick={e => { const el = e.currentTarget; setAddMenu({ rect: el.getBoundingClientRect(), el }); }}><Icon name="plus" size={14} /></button></Tooltip>, <>
           <div className="fa-setsearch">
             <Icon name="search" size={13} />
             <input type="search" aria-label={t('side.sets.search')} placeholder={t('side.sets.search')} value={query} onChange={e => setQuery(e.currentTarget.value)}
@@ -705,6 +709,10 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         useUiStore.getState().bumpLibrary(true);
         void refresh();
       }} />}
+    {addMenu && <Menu anchor={{ rect: addMenu.rect }} label={t('side.addProject')} focusFirst returnFocus={addMenu.el} onClose={() => setAddMenu(null)} entries={[
+      { id: 'newSet', label: t('side.newSet'), onSelect: () => { if (!open.col) toggleSection('col'); setAdding(true); } },
+      { id: 'newSmartSet', label: t('side.newSmartSet'), onSelect: () => openSmartSetEditor() },
+    ]} />}
     {ctx && <Menu entries={menuEntries(ctx)} anchor={ctx.anchor} label={t('smenu.menuOf', { name: ctx.name })} focusFirst={ctx.keyboard} returnFocus={ctx.el} onClose={() => setCtx(null)} />}
     {colouring && <TagColourDialog tag={colouring} current={tagColours[String(colouring.id)]} onPick={c => setTagColour(colouring.id, c)} onClose={() => setColouring(null)} />}
     {confirm && (

@@ -1,3 +1,4 @@
+import { useSmartEditor } from '../../../store/smartEditor';
 import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
@@ -79,12 +80,62 @@ describe('Sidebar', () => {
   it('creates a collection and selects it', async () => {
     await mount();
     fireEvent.click(screen.getByRole('button', { name: 'Thêm Font Set' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Font Set mới' }));
     const input = screen.getByRole('textbox', { name: 'Tên Font Set' });
     fireEvent.change(input, { target: { value: 'Menu quán' } });
     fireEvent.keyDown(input, { key: 'Enter', currentTarget: { value: 'Menu quán' } });
     await settle();
     expect(screen.getByRole('button', { name: /^Menu quán/ })).toBeTruthy();
     expect(useUiStore.getState().view).toMatch(/^col:/);
+  });
+
+  it('Smart Set: menu ghi Xoá Smart Set…, không có Nhân bản, hộp xác nhận nói chỉ xoá điều kiện', async () => {
+    const api = createMockApi();
+    const smart = await api.createCollection('Serif đọc dài', null);
+    const list = api.listCollections.bind(api);
+    api.listCollections = async () => (await list()).map(c => (c.id === smart.id ? { ...c, smart: true } : c));
+    render(<Sidebar api={api} pickFolder={async () => null} />);
+    await settle();
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^Serif đọc dài/ }));
+    await screen.findByRole('menu');
+    expect(screen.queryByRole('menuitem', { name: 'Nhân bản' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Xoá Font Set…' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá Smart Set…' }));
+    expect(await screen.findByText(/Chỉ xoá Smart Set và điều kiện của nó; các font vẫn còn/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Xoá Smart Set' })).toBeTruthy();
+  });
+
+  it('menu + có "Smart Set mới…" mở hộp soạn (điểm vào cho 05)', async () => {
+    useSmartEditor.getState().close();
+    await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm Font Set' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Smart Set mới…' }));
+    expect(useSmartEditor.getState().req).toEqual({});
+  });
+
+  it('Smart Set: icon riêng và "Sửa điều kiện…" trong menu chuột phải; Font Set thường không có', async () => {
+    useSmartEditor.getState().close();
+    const api = createMockApi();
+    const smart = await api.createCollection('Serif đọc dài', null);
+    const plain = await api.createCollection('Tạp chí', null);
+    const list = api.listCollections.bind(api);
+    api.listCollections = async () => (await list()).map(c => (c.id === smart.id ? { ...c, smart: true } : c));
+    render(<Sidebar api={api} pickFolder={async () => null} />);
+    await settle();
+    const row = await screen.findByRole('button', { name: /^Serif đọc dài/ });
+    expect(row.querySelector('.fa-swatch')).toBeNull();
+    expect(row.closest('.fa-nav-wrap')?.hasAttribute('data-drop-col')).toBe(false); // Smart Set không nhận font thả vào
+    expect(screen.getByRole('button', { name: /^Tạp chí/ }).closest('.fa-nav-wrap')?.hasAttribute('data-drop-col')).toBe(true);
+    expect(screen.getByRole('button', { name: /^Tạp chí/ }).querySelector('.fa-swatch')).not.toBeNull();
+    fireEvent.contextMenu(row);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Sửa điều kiện…' }));
+    expect(useSmartEditor.getState().req).toEqual({ id: smart.id, name: 'Serif đọc dài' });
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^Tạp chí/ }));
+    await screen.findByRole('menu');
+    expect(screen.queryByRole('menuitem', { name: 'Sửa điều kiện…' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Nhân bản' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Xoá Font Set…' })).toBeTruthy();
+    void plain;
   });
 
   it('renames and deletes a collection from its menu', async () => {
