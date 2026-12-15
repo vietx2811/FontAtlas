@@ -79,7 +79,7 @@ describe('Sidebar', () => {
 
   it('creates a collection and selects it', async () => {
     await mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm Font Set' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm set' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Font Set mới' }));
     const input = screen.getByRole('textbox', { name: 'Tên Font Set' });
     fireEvent.change(input, { target: { value: 'Menu quán' } });
@@ -108,7 +108,7 @@ describe('Sidebar', () => {
   it('menu + có "Smart Set mới…" mở hộp soạn (điểm vào cho 05)', async () => {
     useSmartEditor.getState().close();
     await mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Thêm Font Set' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm set' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Smart Set mới…' }));
     expect(useSmartEditor.getState().req).toEqual({});
   });

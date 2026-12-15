@@ -2846,25 +2846,33 @@
       const noSwatch = !!gotRow && !gotRow.querySelector('.fa-swatch') && !!gotRow.querySelector('svg');
       const noDrop = !!gotRow && !gotRow.closest('.fa-nav-wrap')?.hasAttribute('data-drop-col');
       const rootT = document.documentElement, wasT = rootT.dataset.theme;
-      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await settle(500); await snap('sidebar-smart-set-' + th); }
+      // Chờ mọi chuyển động hữu hạn (đổi theme, mở hộp, mờ dần) kết thúc trước khi chụp, để ảnh không dính nửa chừng.
+      const calm = async () => { await settle(300); for (let k = 0; k < 30 && document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity); k++) await sleep(100); await settle(300); };
+      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await calm(); await snap('sidebar-smart-set-' + th); }
       if (wasT === undefined) delete rootT.dataset.theme; else rootT.dataset.theme = wasT;
-      gotRow?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 140 })); await settle(500);
-      const items = [...document.querySelectorAll('[role=menuitem]')].map(x => x.textContent);
+      let items = [];
+      for (const th of ['light', 'dark']) {
+        rootT.dataset.theme = th; await calm();
+        rowS()?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 140 })); await calm();
+        items = [...document.querySelectorAll('[role=menuitem]')].map(x => x.textContent);
+        await snap('sidebar-smart-set-menu-' + th);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await calm();
+      }
+      if (wasT === undefined) delete rootT.dataset.theme; else rootT.dataset.theme = wasT;
       const menuOk = items.some(x => /Sửa điều kiện/.test(x)) && items.some(x => /Xoá Smart Set/.test(x)) && !items.some(x => /Nhân bản/.test(x));
-      await snap('sidebar-smart-set-menu');
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle(300);
       await log('sidebar-smart-set-row', flag && noSwatch && noDrop && menuOk, { flag, noSwatch, noDrop, items });
       // Hộp soạn mở từ "Smart Set mới…" (cổng openSmartSetEditor) và trang Smart Set (chip luật, nút Bật N font).
       document.querySelector('[data-testid=side-add-set]')?.click(); await settle(400);
       [...document.querySelectorAll('[role=menuitem]')].find(x => /Smart Set mới/.test(x.textContent))?.click();
-      const ed = await wait(() => document.querySelector('.fa-smart-editor'), 6000); await settle(900);
-      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await settle(500); await snap('sidebar-smart-editor-' + th); }
+      const ed = await wait(() => document.querySelector('.fa-smart-editor'), 6000); await calm();
+      let edBg = '';
+      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await calm(); const cs = ed ? getComputedStyle(ed) : null; edBg = cs ? `${cs.opacity} ${cs.backgroundColor}` : ''; await snap('sidebar-smart-editor-' + th); }
       if (wasT === undefined) delete rootT.dataset.theme; else rootT.dataset.theme = wasT;
-      [...document.querySelectorAll('.fa-smart-editor button')].find(b => /^(Huỷ|Hủy)$/.test(b.textContent.trim()))?.click(); await settle(500);
-      rowS()?.click(); const page = await wait(() => document.querySelector('[data-testid=smart-bar]'), 10000); await settle(1200);
-      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await settle(500); await snap('sidebar-smart-page-' + th); }
+      [...document.querySelectorAll('.fa-smart-editor button')].find(b => /^(Huỷ|Hủy)$/.test(b.textContent.trim()))?.click(); await calm();
+      rowS()?.click(); const page = await wait(() => document.querySelector('[data-testid=smart-bar]'), 10000); await calm();
+      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await calm(); await snap('sidebar-smart-page-' + th); }
       if (wasT === undefined) delete rootT.dataset.theme; else rootT.dataset.theme = wasT;
-      await log('sidebar-smart-editor-page', !!ed && !!page, { editor: !!ed, page: !!page, activate: document.querySelector('[data-testid=smart-activate]')?.textContent });
+      await log('sidebar-smart-editor-page', !!ed && !!page, { editor: !!ed, edBg, page: !!page, activate: document.querySelector('[data-testid=smart-activate]')?.textContent });
       try { await inv('delete_collection', { id: sm.id }); } catch (e) {}
     } catch (e) { await log('khối-lỗi: sidebar smart set', false, String(e && e.stack || e).slice(0, 400)); }
     await log('done', true, '');
