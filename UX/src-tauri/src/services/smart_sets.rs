@@ -95,8 +95,8 @@ pub fn update(state: &AppState, id: i64, rules: &RuleGroupDto) -> Result<Collect
 /// `None` = Set thường.
 pub fn rules(state: &AppState, id: i64) -> Result<Option<RuleGroupDto>, CmdError> {
     let Some(g) = state.with_store(|s| Ok(s.smart_rules(id)?))? else { return Ok(None) };
-    let v = serde_json::to_value(&g).map_err(|e| CmdError::internal(&format!("rules: {e}")))?;
-    serde_json::from_value(v).map(Some).map_err(|e| CmdError::internal(&format!("rules: {e}")))
+    let v = serde_json::to_value(&g).map_err(|e| CmdError::internal(format!("rules: {e}")))?;
+    serde_json::from_value(v).map(Some).map_err(|e| CmdError::internal(format!("rules: {e}")))
 }
 
 pub fn preview_dto(state: &AppState, rules: &RuleGroupDto) -> Result<SmartPreviewDto, CmdError> {

@@ -201,8 +201,13 @@ fn maker_facets_search_folds_vietnamese_and_family_cards_filter_online_families_
     assert!(cards(&["google"], &["do van"]).is_empty(), "họ online chưa tải không có hãng");
     assert_eq!(cards(&[""], &["do van"]), ["Alpha Only Online"]);
 
+    // font fixture không ghi tên hãng (mã vendor thô không còn được hiện) → ghi một hãng cho Roboto
+    l.st.with_store(|s| {
+        s.conn().execute("INSERT OR REPLACE INTO face_makers(face_id,kind,key,name,source) SELECT face_id,'foundry','do chu','Đỗ Chữ','file' FROM faces WHERE family_name='Roboto'", []).unwrap();
+        Ok(())
+    })
+    .unwrap();
     let all = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Foundry, None).unwrap();
-    assert!(!all.is_empty());
     let name = all.iter().find(|m| !m.key.is_empty()).unwrap().name.clone();
     let found = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Foundry, Some(name.to_uppercase())).unwrap();
     assert!(found.iter().any(|m| m.name == name) && found.iter().all(|m| !m.key.is_empty()));
