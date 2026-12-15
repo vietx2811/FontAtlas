@@ -41,6 +41,15 @@ describe('isRulesValid', () => {
     expect(ok(cond('favorite', 'is_not', true))).toBe(false);
     expect(ok(cond('weight', 'gte', 400))).toBe(true);
     expect(ok(cond('weight', 'gte', 4000))).toBe(false);
+    expect(ok(cond('weight', 'gte', 100))).toBe(true);
+    expect(ok(cond('weight', 'gte', 900))).toBe(true);
+    expect(ok(cond('weight', 'gte', 0))).toBe(false);
+    expect(ok(cond('weight', 'lte', 950))).toBe(false);
+    expect(ok(cond('width', 'is', 9))).toBe(true);
+    expect(ok(cond('width', 'is', 1))).toBe(true);
+    expect(ok(cond('width', 'is', 10))).toBe(false);
+    expect(ok(cond('width', 'is', 0))).toBe(false);
+    expect(ok(cond('style_count', 'gte', 0))).toBe(true);
     expect(ok(cond('foundry', 'is', ''))).toBe(true);
     expect(ok(cond('name', 'contains', ' '))).toBe(false);
     expect(ok(cond('ruggedness', 'is', 'high'))).toBe(true);
