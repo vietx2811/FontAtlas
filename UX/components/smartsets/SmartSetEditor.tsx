@@ -5,7 +5,7 @@ import type { Api } from '../../api';
 import type { RuleOpDto, RuleGroupDto } from '../../bindings';
 import { formatNumber, t, type I18nKey } from '../../i18n';
 import { FIELDS, defaultValues, fieldDef, fieldLabel, opLabel } from '../../features/smart-sets/fields';
-import { fromDto, isRulesValid, rowAllowsMulti, toDto, type RuleValue, type UiGroup, type UiRow } from '../../features/smart-sets/rules';
+import { fromDto, isRulesValid, numberRange, rowAllowsMulti, toDto, type RuleValue, type UiGroup, type UiRow } from '../../features/smart-sets/rules';
 import { useOptions, valueLabel } from '../../features/smart-sets/useOptions';
 import { useScanStore } from '../../store/scan';
 import { useSmartEditor } from '../../store/smartEditor';
@@ -105,7 +105,7 @@ function RowEditor({ api, row, parent, nested, onChange, onRemove }: { api: Api;
           <span className="fa-sm-seg" role="group">{[true, false].map(b => <button key={String(b)} type="button" aria-pressed={row.values[0] === b} onClick={() => onChange({ ...row, values: [b] })}>{t(b ? 'smart.val.yes' : 'smart.val.no')}</button>)}</span>
         )}
         {f.kind === 'personality' && <span className="fa-sm-chip">{t('smart.val.high')}<NoteMark kind="info" inline text={t('smart.val.personality.tip')} /></span>}
-        {f.kind === 'number' && <input type="number" min={0} max={1000} className="fa-sm-input" aria-label={fieldLabel(row.field)} placeholder={t('smart.val.number')} value={typeof row.values[0] === 'number' ? row.values[0] : ''} onChange={e => onChange({ ...row, values: e.target.value === '' ? [] : [Math.round(Number(e.target.value))] })} />}
+        {f.kind === 'number' && <input type="number" min={numberRange(row.field).min} max={numberRange(row.field).max} className="fa-sm-input" aria-label={fieldLabel(row.field)} placeholder={t('smart.val.number')} value={typeof row.values[0] === 'number' ? row.values[0] : ''} onChange={e => onChange({ ...row, values: e.target.value === '' ? [] : [Math.round(Number(e.target.value))] })} />}
         {f.kind === 'text' && <input type="text" className="fa-sm-input" aria-label={fieldLabel(row.field)} placeholder={t('smart.val.text')} value={String(row.values[0] ?? '')} onChange={e => onChange({ ...row, values: e.target.value === '' ? [] : [e.target.value] })} />}
         {(f.kind === 'choice' || f.kind === 'maker') && (
           <>

@@ -93,7 +93,10 @@ export function isCondValid(c: RuleCondDto): boolean {
     case 'vi': return choice && (v === 'full' || v === 'supported');
     case 'tag': case 'source': case 'set': return choice && typeof v === 'number' && Number.isInteger(v);
     case 'favorite': case 'variable': case 'italic': case 'color': return c.op === 'is' && typeof v === 'boolean';
-    case 'weight': case 'width': case 'style_count': return ['is', 'gte', 'lte'].includes(c.op) && typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1000;
+    case 'weight': case 'width': case 'style_count': {
+      const r = numberRange(c.field);
+      return ['is', 'gte', 'lte'].includes(c.op) && typeof v === 'number' && Number.isInteger(v) && v >= r.min && v <= r.max;
+    }
     case 'name': case 'family': case 'postscript_name': case 'style': case 'path': return TEXT_OPS.includes(c.op) && filled(v);
     case 'foundry': case 'designer': return (choice && typeof v === 'string') || (TEXT_OPS.includes(c.op) && filled(v));
     case 'unsupported': return true;
@@ -143,4 +146,11 @@ export function filtersToRules(q: FaceQuery): { rules: RuleGroupDto | null; bloc
   if (!items.length) return { rules: null, blockers };
   const rules = toDto({ match: 'all', items });
   return { rules: blockers.length ? null : rules, blockers };
+}
+
+/** Thang số hợp lệ của từng trường số (khớp backend: weight 100..900, width 1..9). */
+export function numberRange(field: string): { min: number; max: number } {
+  if (field === 'weight') return { min: 100, max: 900 };
+  if (field === 'width') return { min: 1, max: 9 };
+  return { min: 0, max: 1000 };
 }
