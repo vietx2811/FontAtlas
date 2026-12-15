@@ -20,5 +20,7 @@ export const PERSONALITY_EN: Record<keyof typeof PERSONALITY_I18N, string> = {
   'per.src.claude': 'Claude, per Google Fonts family',
   'per.src.head': 'in-app model measured on the letters',
   'per.beta.validated': 'Estimate · Beta',
+  'per.chip': 'Personality: {name}',
+  'per.filter.tip': 'Only fonts that reach High on this dimension; with several chosen, a font must reach all of them. The number counts styles (faces) under the current filters.',
   'per.beta.unvalidated': 'Machine estimate, not yet validated · Beta',
 };

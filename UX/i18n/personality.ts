@@ -18,5 +18,7 @@ export const PERSONALITY_I18N = {
   'per.src.claude': 'Claude chấm theo họ Google Fonts',
   'per.src.head': 'mô hình đo trên chữ trong app',
   'per.beta.validated': 'Ước lượng · Beta',
+  'per.chip': 'Personality: {name}',
+  'per.filter.tip': 'Chỉ font đạt mức Cao ở chiều này; chọn nhiều chiều thì font phải đạt cả hai. Số = số kiểu (face) theo bộ lọc hiện tại.',
   'per.beta.unvalidated': 'Ước lượng của máy, chưa kiểm chứng · Beta',
 } as const;

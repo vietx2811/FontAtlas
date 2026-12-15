@@ -12,6 +12,7 @@ import { FilterEditor, SlantQuick } from './FilterEditor';
 import { useFilterFacets } from './useFilterFacets';
 import { GfTagsPanel } from './GfTagsPanel';
 import { MakerColumn } from './MakerColumn';
+import { PersonalityColumn } from './PersonalityColumn';
 import { typeLabel, typeTerm, type GroupId } from './filterTypes';
 
 /** Mục đã có chỗ riêng trong Properties; phần còn lại nằm ở "Số đo khác". */
@@ -89,9 +90,10 @@ function More({ api }: { api: Api }): React.JSX.Element {
   // Họ chưa tải chưa biết hãng: trang Google Fonts không có hai cột người làm chữ.
   const catalog = useUiStore(s => s.view === 'gf');
   return (
-    <div className="fa-fg-cols" data-cols={catalog ? 3 : 5}>
+    <div className="fa-fg-cols" data-cols={catalog ? 3 : 6}>
       {!catalog && <div className="fa-fg-col"><MakerColumn api={api} kind="foundry" /></div>}
       {!catalog && <div className="fa-fg-col"><MakerColumn api={api} kind="designer" /></div>}
+      {!catalog && <div className="fa-fg-col"><PersonalityColumn api={api} /></div>}
       <div className="fa-fg-col">{hasOt && <Section api={api} id="ot" />}</div>
       <div className="fa-fg-col">
         <Section api={api} id="tech" />
