@@ -138,6 +138,8 @@ fn validate_cond(c: &RuleCond) -> Result<(), StoreError> {
         "name" | "family" | "postscript_name" | "style" | "path" => c.op.is_text() && filled,
         // `""` với Is/IsNot = "không rõ", như facet
         "foundry" | "designer" => (choice && c.value.is_string()) || (c.op.is_text() && filled),
+        // chiều tính cách: chỉ có nhãn "cao"
+        f if fontatlas_core::personality::DIMS.contains(&f) => choice && c.value.as_str() == Some("high"),
         // điều kiện nhập từ app khác mà Font Atlas chưa hiểu: giữ nguyên, không tính
         "unsupported" => true,
         _ => false,

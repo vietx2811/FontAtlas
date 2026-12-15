@@ -204,6 +204,7 @@ fn on_progress(state: &Arc<AppState>, p: Progress) {
         Progress::Finished { total_done } => {
             sup.running.store(false, Ordering::SeqCst);
             request_rebuild(state, RebuildWhy::QueueEmpty);
+            crate::services::personality::spawn(state);
             state.hubs.embed.emit(EmbedEvent::Finished { total_done: total_done as u64 });
         }
         Progress::Error { code, .. } => {

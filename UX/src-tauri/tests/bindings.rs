@@ -153,6 +153,7 @@ fn detail() -> FaceDetailDto {
         locations: None,
         foundry: None,
         designers: None,
+        personality: None,
         derived_from: None,
         row: row(3, 3, "Playfair Display", "Regular", 400, false),
         summary: "Serif, tương phản cao, x-height thấp. Đủ 134 ký tự Việt.".into(),

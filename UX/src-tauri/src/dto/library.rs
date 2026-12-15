@@ -386,6 +386,12 @@ pub enum SortKeyDto {
     Released,
     /// Ngày tạo file sớm nhất; không đọc được luôn cuối bất kể chiều.
     FileCreated,
+    /// Điểm tính cách; face chưa có điểm luôn cuối bất kể chiều.
+    Sincerity,
+    Excitement,
+    Competence,
+    Sophistication,
+    Ruggedness,
     Match,
 }
 
@@ -398,6 +404,11 @@ impl From<SortKeyDto> for SortKey {
             SortKeyDto::Added => SortKey::Added,
             SortKeyDto::Released => SortKey::Released,
             SortKeyDto::FileCreated => SortKey::FileCreated,
+            SortKeyDto::Sincerity => SortKey::Sincerity,
+            SortKeyDto::Excitement => SortKey::Excitement,
+            SortKeyDto::Competence => SortKey::Competence,
+            SortKeyDto::Sophistication => SortKey::Sophistication,
+            SortKeyDto::Ruggedness => SortKey::Ruggedness,
             SortKeyDto::Match => SortKey::Match,
         }
     }
@@ -551,6 +562,9 @@ pub struct FaceQueryDto {
     pub foundries: Vec<String>,
     /// Khoá người thiết kế, cùng quy tắc.
     pub designers: Vec<String>,
+    /// Chỉ face đạt mức cao ở MỌI chiều tính cách được chọn. Đếm bằng `personalityFacets`.
+    #[ts(optional)]
+    pub personality: Option<Vec<crate::dto::personality::PersonalityDimDto>>,
     /// Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
     pub ot_features: Vec<String>,
     /// `all` (mặc định): có đủ mọi thẻ trong `otFeatures`; `any`: có ít nhất một.

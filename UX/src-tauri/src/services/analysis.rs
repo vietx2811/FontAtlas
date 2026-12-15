@@ -345,6 +345,18 @@ pub fn is_hidden_family(family: &str) -> bool {
     family.starts_with('.')
 }
 
+/// Chiều tính cách mức cao của face; không có thì `None`.
+pub(crate) fn personality_of(state: &AppState, hash_hex: &str, face_index: u32) -> Option<Vec<crate::dto::personality::PersonalityDto>> {
+    use crate::dto::personality::{PersonalityDimDto, PersonalityDto};
+    let key = fontatlas_store::FaceKey::from_hex(hash_hex, face_index).ok()?;
+    let rows = state.with_store(|s| Ok(s.face_personality(&key)?)).ok()?;
+    let out: Vec<_> = rows
+        .into_iter()
+        .filter_map(|p| Some(PersonalityDto { dim: PersonalityDimDto::from_key(&p.dim)?, score: p.score, confidence: p.confidence, source: p.source }))
+        .collect();
+    Some(out).filter(|v| !v.is_empty())
+}
+
 #[cfg(test)]
 mod hidden_family_tests {
     #[test]
@@ -1156,10 +1168,12 @@ fn get_face_with(
     let of = |kind: &str| makers.iter().filter(|m| m.0 == kind).map(|m| crate::dto::library::MakerRefDto { key: m.1.clone(), name: m.2.clone() }).collect::<Vec<_>>();
     let foundry = of("foundry").into_iter().next();
     let designers = Some(of("designer")).filter(|v| !v.is_empty());
+    let personality = personality_of(state, &row.hash_hex, row.face_index);
     Ok(FaceDetailDto {
         locations,
         foundry,
         designers,
+        personality,
         derived_from,
         row,
         summary: summarize_face(profile, reference, l),

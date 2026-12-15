@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use app_lib::dto::library::*;
+use app_lib::dto::personality::PersonalityDimDto;
 use app_lib::index_bundle::wait_rebuilt;
 use app_lib::services::activation::NoActivation;
 use app_lib::dto::suggest::*;
@@ -713,11 +714,27 @@ fn partners_carry_basis_and_contrast_axes_filter_by_level() {
     assert!(f.items.iter().all(|i| i.basis.class.is_some_and(|c| c.level == ContrastLevelDto::Contrast)));
     assert!(f.total <= all.total);
     assert_eq!(f.applied.contrast_axes, want);
-    // personality chưa tính: báo rõ, không lọc
-    let pw = ContrastAxesDto { personality: Some(ContrastLevelDto::Contrast), ..Default::default() };
-    let p = ps(&st, &a, &SuggestPartnersReqDto { limit: 100, contrast_axes: Some(pw), ..Default::default() }).unwrap();
-    assert_eq!(p.applied.unavailable_axes, vec!["personality".to_string()]);
-    assert_eq!(p.total, all.total);
+    // personality: chỉ giữ đối tác đạt mức cao ở chiều đó (chưa face nào có điểm → rỗng)
+    let pw = ContrastAxesDto { personality: Some(ContrastPersonalityDto { dim: PersonalityDimDto::Competence }), ..Default::default() };
+    let req = SuggestPartnersReqDto { limit: 100, contrast_axes: Some(pw), ..Default::default() };
+    let p = ps(&st, &a, &req).unwrap();
+    assert!(p.applied.unavailable_axes.is_empty());
+    assert_eq!(p.total, 0);
+    let pick = all.items[0].face.clone();
+    let hash = blake3::Hash::from_hex(&pick.hash_hex).unwrap().as_bytes().to_vec();
+    st.with_store(|s| {
+        s.conn()
+            .execute(
+                "INSERT INTO face_personality(hash,face_index,dim,score,confidence,level,model_version,source)
+                 VALUES (?1,?2,'competence',0.9,0.9,'high','t','head')",
+                rusqlite::params![hash, pick.face_index],
+            )
+            .unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let p = ps(&st, &a, &req).unwrap();
+    assert_eq!(p.items.iter().map(|i| i.face.clone()).collect::<Vec<_>>(), [pick]);
 }
 
 #[test]

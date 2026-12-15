@@ -60,6 +60,7 @@ pub(crate) fn to_store_query(q: &FaceQueryDto) -> FaceQuery {
         gf_tags: q.gf_tags.clone(),
         foundries: q.foundries.clone(),
         designers: q.designers.clone(),
+        personality: q.personality.iter().flatten().map(|d| d.key().to_string()).collect(),
         anatomy_group: match q.anatomy_group {
             crate::dto::library::AnatomyGroupDto::Face => fontatlas_store::AnatomyGroup::Face,
             crate::dto::library::AnatomyGroupDto::Family => fontatlas_store::AnatomyGroup::Family,
@@ -143,7 +144,10 @@ pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, Cm
         crate::services::smart_sets::refresh_set(state, id);
     }
     // lọc theo tag / designer đọc bảng dẫn xuất từ Google Fonts: khớp lại trước khi giữ khoá Store
-    if !q.gf_tags.is_empty() || !q.designers.is_empty() {
+    // nhãn tính cách của họ Google Fonts cũng ghi cùng lượt khớp này
+    let by_dim = q.personality.as_ref().is_some_and(|p| !p.is_empty())
+        || matches!(q.sort, SortKeyDto::Sincerity | SortKeyDto::Excitement | SortKeyDto::Competence | SortKeyDto::Sophistication | SortKeyDto::Ruggedness);
+    if !q.gf_tags.is_empty() || !q.designers.is_empty() || by_dim {
         crate::services::gf_tags::sync(state)?;
     }
     query_faces_within(state, q, None)

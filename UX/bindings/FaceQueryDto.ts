@@ -5,6 +5,7 @@ import type { AxisFilterDto } from "./AxisFilterDto";
 import type { FaceKeyDto } from "./FaceKeyDto";
 import type { LangFilterDto } from "./LangFilterDto";
 import type { LangModeDto } from "./LangModeDto";
+import type { PersonalityDimDto } from "./PersonalityDimDto";
 import type { RawAxisRangeDto } from "./RawAxisRangeDto";
 import type { SortKeyDto } from "./SortKeyDto";
 import type { VarAxisMatchDto } from "./VarAxisMatchDto";
@@ -102,6 +103,10 @@ foundries: Array<string>,
  * Khoá người thiết kế, cùng quy tắc.
  */
 designers: Array<string>, 
+/**
+ * Chỉ face đạt mức cao ở MỌI chiều tính cách được chọn. Đếm bằng `personalityFacets`.
+ */
+personality?: Array<PersonalityDimDto>, 
 /**
  * Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
  */

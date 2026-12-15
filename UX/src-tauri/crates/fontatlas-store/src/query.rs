@@ -27,6 +27,12 @@ pub enum SortKey {
     Released,
     /// Ngày tạo file sớm nhất trong các vị trí còn thấy; không có thì xếp cuối bất kể chiều.
     FileCreated,
+    /// Điểm tính cách (xem `personality.rs`); face chưa có điểm luôn xếp cuối bất kể chiều.
+    Sincerity,
+    Excitement,
+    Competence,
+    Sophistication,
+    Ruggedness,
     /// Điểm khớp trong scope (cao trước); không có scope: khớp đầu từ trước, rồi theo tên (chiều không áp dụng).
     Match,
 }
@@ -111,6 +117,8 @@ pub struct FaceQuery {
     pub formats: Vec<String>,
     /// Số kiểu của family (face còn hiện diện, chưa bị ẩn), khoảng đóng [min, max].
     pub style_count: Option<[u32; 2]>,
+    /// Chiều tính cách mà face phải đạt mức `high` (AND); chiều lạ không khớp face nào.
+    pub personality: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -224,6 +232,7 @@ impl FaceQuery {
             && self.color.is_none()
             && self.formats.is_empty()
             && self.style_count.is_none()
+            && self.personality.is_empty()
     }
 }
 
@@ -433,6 +442,14 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
         }
     }
     feature_conds(q, &mut w, &mut p);
+    for dim in &q.personality {
+        w.push(
+            "EXISTS (SELECT 1 FROM face_personality pf WHERE pf.hash = fi.hash AND pf.face_index = f.face_index \
+             AND pf.dim = ? AND pf.level = 'high')"
+                .into(),
+        );
+        p.push(Value::Text(dim.clone()));
+    }
     (w.join(" AND "), p)
 }
 
@@ -544,18 +561,37 @@ fn grouped_order(q: &FaceQuery, scoped: bool, window: bool) -> (String, Vec<Valu
         SortKey::Released => nulls_last(agg(ext, "f.release_year")),
         SortKey::FileCreated => nulls_last(agg(ext, FILE_CREATED_SQL)),
         SortKey::Match if scoped => format!("{} DESC", agg("MAX", "sc.score")),
+        SortKey::Sincerity | SortKey::Excitement | SortKey::Competence | SortKey::Sophistication | SortKey::Ruggedness => {
+            nulls_last(agg(ext, "ps.score"))
+        }
         SortKey::Auto | SortKey::Family | SortKey::Match => format!("f.family_key {dir}"),
     };
     (format!("{head}{key}, f.family_key"), params)
 }
 
-/// Khoá sắp xếp "ngày tạo file sớm nhất" của face: cột `fc.m` của phép JOIN [`file_created_join`] (tính MỘT lần cho cả
+/// Khoá sắp xếp "ngày tạo file sớm nhất" của face: cột `fc.m` của phép JOIN [`sort_join`] (tính MỘT lần cho cả
 /// thư viện bằng GROUP BY, không phải subquery tương quan cho từng hàng).
 const FILE_CREATED_SQL: &str = "fc.m";
 
-/// JOIN cho `SortKey::FileCreated`: MIN(created_ns) trên các vị trí chưa missing; vị trí bị ẩn bởi Trùng lặp không tính trừ
+/// Chiều tính cách của khoá sắp xếp.
+fn personality_dim(sort: SortKey) -> Option<&'static str> {
+    match sort {
+        SortKey::Sincerity => Some("sincerity"),
+        SortKey::Excitement => Some("excitement"),
+        SortKey::Competence => Some("competence"),
+        SortKey::Sophistication => Some("sophistication"),
+        SortKey::Ruggedness => Some("ruggedness"),
+        _ => None,
+    }
+}
+
+/// JOIN mà khoá sắp xếp cần.
+/// `FileCreated`: MIN(created_ns) trên các vị trí chưa missing; vị trí bị ẩn bởi Trùng lặp không tính trừ
 /// khi `include_hidden` — CÙNG điều kiện với cột `file_created_at` trả về, nên khoá sort và giá trị hiển thị không lệch.
-fn file_created_join(q: &FaceQuery) -> String {
+fn sort_join(q: &FaceQuery) -> String {
+    if let Some(dim) = personality_dim(q.sort) {
+        return format!(" LEFT JOIN face_personality ps ON ps.hash = fi.hash AND ps.face_index = f.face_index AND ps.dim = '{dim}'");
+    }
     if q.sort != SortKey::FileCreated {
         return String::new();
     }
@@ -576,6 +612,9 @@ fn user_order(q: &FaceQuery, scoped: bool) -> String {
         SortKey::FileCreated => format!("({FILE_CREATED_SQL} IS NULL), {FILE_CREATED_SQL} {dir}, f.family_key, f.weight_class, f.is_italic, f.face_id"),
         SortKey::Match if scoped => "sc.score DESC, f.family_key, f.face_id".to_string(),
         SortKey::Match => "f.family_key, f.weight_class, f.is_italic, f.face_id".to_string(),
+        SortKey::Sincerity | SortKey::Excitement | SortKey::Competence | SortKey::Sophistication | SortKey::Ruggedness => {
+            format!("(ps.score IS NULL), ps.score {dir}, f.family_key, f.weight_class, f.is_italic, f.face_id")
+        }
     }
 }
 
@@ -816,7 +855,7 @@ impl Store {
             } else {
                 "faces f JOIN files fi ON fi.file_id = f.file_id"
             },
-            file_created_join(q)
+            sort_join(q)
         );
         // tham số: WHERE trước, ORDER BY sau (đúng thứ tự `?` trong câu lệnh)
         let all: Vec<&dyn ToSql> = p.iter().chain(order_params.iter()).map(|v| v as &dyn ToSql).collect();
@@ -967,12 +1006,12 @@ impl Store {
             } else {
                 "faces f JOIN files fi ON fi.file_id = f.file_id"
             },
-            file_created_join(q)
+            sort_join(q)
         );
         let (w, p) = where_clause(q);
         let refs: Vec<&dyn ToSql> = p.iter().map(|v| v as &dyn ToSql).collect();
         let total: i64 = self.conn.query_row(
-            &format!("SELECT count(*) FROM {} WHERE {w}", from.replace(&file_created_join(q), "")),
+            &format!("SELECT count(*) FROM {} WHERE {w}", from.replace(&sort_join(q), "")),
             refs.as_slice(),
             |r| r.get(0),
         )?;

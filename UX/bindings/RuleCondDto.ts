@@ -3,7 +3,8 @@ import type { RuleOpDto } from "./RuleOpDto";
 
 /**
  * `field`: class | subclass | tag | license | format | lang | vi | ot_feature | gf_tag | foundry | designer | source | set |
- * favorite | variable | italic | color | weight | width | style_count | name | family | postscript_name | style | path | unsupported.
+ * favorite | variable | italic | color | weight | width | style_count | name | family | postscript_name | style | path | sincerity | excitement | competence |
+ * sophistication | ruggedness (tính cách: chỉ `is`/`is_not` với value "high") | unsupported.
  * `value`: mã/khoá tiếng Anh (chuỗi), id (số: tag, source, set), số, hoặc bool.
  */
 export type RuleCondDto = { field: string, op: RuleOpDto, value: string | number | boolean, };

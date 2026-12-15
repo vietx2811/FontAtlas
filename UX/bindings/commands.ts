@@ -136,6 +136,8 @@ import type { PartnerPageDto } from './PartnerPageDto';
 import type { PathRemapDto } from './PathRemapDto';
 import type { PeekOpenDto } from './PeekOpenDto';
 import type { PeekOpenResultDto } from './PeekOpenResultDto';
+import type { PersonalityFacetDto } from './PersonalityFacetDto';
+import type { PersonalityInfoDto } from './PersonalityInfoDto';
 import type { PreviewCacheInfoDto } from './PreviewCacheInfoDto';
 import type { PreviewInfoDto } from './PreviewInfoDto';
 import type { PreviewItemDto } from './PreviewItemDto';
@@ -444,6 +446,8 @@ export interface TauriCommandMap {
   gf_family_tags: { args: { family: string }; result: GfTagDto[] };
   gf_tag_facets: { args: { q: FaceQueryDto }; result: GfTagCountDto[] };
   maker_facets: { args: { q: FaceQueryDto; kind: MakerKindDto; search: string | null }; result: MakerCountDto[] };
+  personality_info: { args: Record<string, never>; result: PersonalityInfoDto };
+  personality_facets: { args: { q: FaceQueryDto }; result: PersonalityFacetDto[] };
   gf_preview_fetch: { args: { families: string[] }; result: GfPreviewDto[] };
   gf_measure_status: { args: Record<string, never>; result: GfMeasureStatusDto };
   gf_measure_set: { args: { on: boolean }; result: GfMeasureStatusDto };

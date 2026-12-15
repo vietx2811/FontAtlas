@@ -8,6 +8,7 @@ use fontatlas_core::pairing::{self, Fit, PairCtx, PairStyle, Reason, Role, Trait
 use fontatlas_index::{FaceKey as IxKey, FaceProfile, Gate, Role as IxRole};
 use unicode_normalization::UnicodeNormalization;
 
+use crate::dto::library::FaceQueryDto;
 use crate::dto::library::FaceKeyDto;
 use crate::dto::suggest::*;
 use crate::error::CmdError;
@@ -136,7 +137,8 @@ fn basis_of(a: &Traits, c: &Traits) -> BasisDto {
     BasisDto { class, weight, x_height, reasons }
 }
 
-/// Ứng viên đạt mức mong muốn trên MỌI trục được yêu cầu (trục chưa đo được thì không đạt). `personality` chưa lọc được.
+/// Ứng viên đạt mức mong muốn trên MỌI trục được yêu cầu (trục chưa đo được thì không đạt). `personality` lọc trước
+/// bằng `personality_set`.
 fn meets(b: &BasisDto, want: &ContrastAxesDto) -> bool {
     let ok = |w: Option<ContrastLevelDto>, got: Option<AxisBasisDto>| w.is_none_or(|w| got.is_some_and(|g| g.level == w));
     ok(want.class, b.class) && ok(want.weight, b.weight) && ok(want.x_height, b.x_height)
@@ -144,7 +146,17 @@ fn meets(b: &BasisDto, want: &ContrastAxesDto) -> bool {
 
 /// Trục được yêu cầu mà lõi chưa tính được.
 fn unavailable_axes(want: &ContrastAxesDto) -> Vec<String> {
-    if want.personality.is_some() { vec!["personality".into()] } else { vec![] }
+    let shown = crate::services::personality::shown_dims();
+    if want.personality.is_some_and(|p| !shown.contains(&p.dim)) { vec!["personality".into()] } else { vec![] }
+}
+
+/// Face đạt chiều tính cách được yêu cầu; `None` = không ràng buộc (không yêu cầu, hoặc chiều không hiển thị).
+fn personality_set(state: &AppState, want: Option<&ContrastAxesDto>) -> Result<Option<HashSet<IxKey>>, CmdError> {
+    let shown = crate::services::personality::shown_dims();
+    let Some(p) = want.and_then(|w| w.personality).filter(|p| shown.contains(&p.dim)) else { return Ok(None) };
+    crate::services::gf_tags::sync(state)?;
+    let q = FaceQueryDto { include_missing: true, personality: Some(vec![p.dim]), ..Default::default() };
+    Ok(Some(matching_keys(state, &q)?))
 }
 
 /// Face phủ đủ các chữ viết yêu cầu. `Latn` bị bỏ qua (mọi ứng viên Latin-primary đã được giữ). `None` = không ràng buộc.
@@ -401,6 +413,7 @@ pub fn suggest_partners(state: &AppState, anchor: &FaceKeyDto, req: &SuggestPart
     let eff = effective_classes(state)?;
     let allowed = req.filter.as_ref().map(|q| matching_keys(state, q)).transpose()?;
     let allowed = intersect(allowed, covering_scripts(state, req.languages.as_deref().unwrap_or_default())?);
+    let allowed = intersect(allowed, personality_set(state, req.contrast_axes.as_ref())?);
     let ap = b.index.profile(&key).ok_or_else(|| CmdError::not_found("face"))?;
     let scan = Scan::new(state, &b, &eff)?;
     let all = scan.partners(ap, ar, tr, &styles, req.project_vi, false, allowed.as_ref(), &HashSet::new(), &req.contrast_axes.clone().unwrap_or_default(), 0);
@@ -602,6 +615,7 @@ pub(crate) fn suggest_combos_within(state: &AppState, req: &SuggestCombosReqDto,
         (a, w) => a.or_else(|| w.cloned()),
     };
     let allowed = intersect(allowed, covering_scripts(state, req.languages.as_deref().unwrap_or_default())?);
+    let allowed = intersect(allowed, personality_set(state, req.contrast_axes.as_ref())?);
 
     // Mọi font khoá đều bị chiếm trước: không vai nào khác (kể cả neo tự chọn) được lấy lại. Một font khoá ở hai vai là lỗi.
     let mut locked_keys: HashSet<IxKey> = HashSet::new();
