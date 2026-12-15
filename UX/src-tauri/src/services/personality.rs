@@ -26,6 +26,8 @@ pub fn shown_dims() -> Vec<PersonalityDimDto> {
 
 /// Ghi nhãn Claude (qua khớp Google Fonts) rồi chấm mọi face còn lại đã có vector. Trả số face chấm bằng head.
 pub fn run(state: &AppState) -> Result<usize, CmdError> {
+    // Không gọi gf_tags::sync ở đây: lượt này chạy lúc khởi động và sync đọc `gf.net()` (OnceLock) trước khi test gọi `use_net`,
+    // nên đóng băng cấu hình mạng mặc định (gốc lỗi 17 bài online_sources). Nhãn Claude ghi sau khi danh mục làm mới / khi truy vấn.
     let model = Model::bundled();
     let raw = fontatlas_embed::raw_version(&state.deps.manifest.sha256);
     if model.embedding_version != raw {
