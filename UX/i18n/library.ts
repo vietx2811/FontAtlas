@@ -1,5 +1,9 @@
 /** Chuỗi tiếng Việt cho các tuỳ chọn thư viện (R2/R3 UI). Bản tiếng Anh: i18n/en-pending/library.en.ts. */
 export const LIBRARY_I18N = {
+  'view.sort.personality': 'Personality: {name}',
+  'view.sort.personality.desc': 'Cao → Thấp',
+  'view.sort.personality.asc': 'Thấp → Cao',
+  'view.sort.src.personality': 'Điểm tính cách (Aaker) do máy ước lượng. Font không có điểm ở chiều này luôn xếp cuối.',
   'view.sort.released': 'Năm phát hành (ước lượng)',
   'view.sort.file_created': 'Ngày tạo file',
   'view.sort.released.asc': 'Cũ → Mới',

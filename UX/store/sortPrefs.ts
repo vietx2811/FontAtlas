@@ -1,5 +1,8 @@
 /** Sắp xếp thư viện (spec library-view-options B5). `released` = năm phát hành ước lượng, `file_created` = ngày tạo file (R2). */
-export const SORT_FIELDS = ['family', 'added', 'released', 'file_created', 'weight', 'match'] as const;
+export const SORT_FIELDS = ['family', 'added', 'released', 'file_created', 'weight', 'sincerity', 'excitement', 'competence', 'sophistication', 'ruggedness', 'match'] as const;
+/** Sắp theo điểm tính cách (Aaker): cao → thấp; chỉ hiện chiều mô hình đang hiển thị. */
+export const PERSONALITY_SORTS = ['sincerity', 'excitement', 'competence', 'sophistication', 'ruggedness'] as const;
+export const isPersonalitySort = (by: string): by is (typeof PERSONALITY_SORTS)[number] => (PERSONALITY_SORTS as readonly string[]).includes(by);
 export type SortField = (typeof SORT_FIELDS)[number];
 /** `explicit`: người dùng đã chọn (kể cả đúng mặc định Tên A→Z) → xếp THUẦN theo trường; chưa chọn mà đang tìm → Khớp. */
 /** `group`: nhóm theo Family (R3); lưu cùng `ui.sort`, mặc định tắt. */
@@ -7,7 +10,7 @@ export type SortPrefs = { by: SortField; desc: boolean; explicit?: boolean; grou
 export const SORT_KEY = 'ui.sort'; // 6a: ^ui\.[a-z0-9_.-]{1,60}$
 export const DEFAULT_SORT: SortPrefs = { by: 'family', desc: false };
 /** Đổi trường thì chiều về mặc định của trường đó: tên và độ đậm tăng dần, các trường ngày/năm mới → cũ. */
-export const defaultDesc = (by: SortField): boolean => by === 'added' || by === 'released' || by === 'file_created';
+export const defaultDesc = (by: SortField): boolean => by === 'added' || by === 'released' || by === 'file_created' || isPersonalitySort(by);
 export const isDefaultSort = (s: SortPrefs): boolean => s.by === DEFAULT_SORT.by && s.desc === DEFAULT_SORT.desc;
 /** Còn đúng mặc định cả trường sắp xếp lẫn nhóm theo Family. */
 export const isDefaultPrefs = (s: SortPrefs): boolean => isDefaultSort(s) && !s.explicit && !s.group;

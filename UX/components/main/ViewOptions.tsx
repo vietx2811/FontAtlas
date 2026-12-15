@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { Api } from '../../api';
 import { t, type I18nKey } from '../../i18n';
-import { SORT_FIELDS, effectiveSort, isDefaultPrefs, type SortField } from '../../store/sortPrefs';
+import { SORT_FIELDS, effectiveSort, isDefaultPrefs, isPersonalitySort, type SortField } from '../../store/sortPrefs';
+import { usePersonalityDims } from '../../store/personality';
+import { dimName } from '../../features/personality/personality';
 import { useUiStore } from '../../store/ui';
 import { CARD_FIELD_ORDER, DEFAULT_CARD_DENSITY, DEFAULT_CARD_FIELDS, useCardFields, type CardField } from '../../store/cardFields';
 import { Icon } from '../sidebar/icons';
@@ -18,11 +21,14 @@ const gloss = (k: CardField) => t(`view.field.${k}.gloss` as I18nKey);
 /** Nguồn trực tuyến: cách sắp xếp riêng (lưới luôn theo họ nên không có mục gộp). */
 export type SourceSort = { by: string; desc: boolean; options: Array<{ id: string; label: string; asc: string; desc: string }>; set(by: string, desc: boolean): void; reset(): void; changed: boolean };
 
-export function ViewOptions({ source }: { source?: SourceSort } = {}): React.JSX.Element {
+export function ViewOptions({ source, api }: { source?: SourceSort; api?: Api } = {}): React.JSX.Element {
   const [open, setOpen] = useState(false);
+  // Chiều tính cách chỉ tải khi mở popover (không thêm lệnh lúc khởi động).
+  useEffect(() => { if (open && api) void usePersonalityDims.getState().load(api); }, [open, api]);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ right: number; top: number } | null>(null);
+  const shownDims = usePersonalityDims(s => s.dims).map(d => d.dim) as string[];
   const fields = useCardFields(s => s.fields);
   const toggle = useCardFields(s => s.toggle);
   const reset = useCardFields(s => s.reset);
@@ -114,14 +120,14 @@ export function ViewOptions({ source }: { source?: SourceSort } = {}): React.JSX
             <legend>{t('view.sort')}</legend>
             {locked ? <p id="view-sort-lock" className="fa-viewpop-lock" data-testid="view-sort-locked">{t(view === 'recent' ? 'view.sort.locked.recent' : 'view.sort.locked.active')}</p> : <>
               <select data-testid="view-sort-by" aria-label={t('view.sort')} value={by} onChange={e => setSortBy(e.target.value as SortField)}>
-                {SORT_FIELDS.filter(f => f !== 'match' || hasQuery).map(f => <option key={f} value={f}>{t(`view.sort.${f}` as I18nKey)}</option>)}
+                {SORT_FIELDS.filter(f => (f !== 'match' || hasQuery) && (!isPersonalitySort(f) || shownDims.includes(f) || f === by)).map(f => <option key={f} value={f}>{isPersonalitySort(f) ? t('view.sort.personality', { name: dimName(f) }) : t(`view.sort.${f}` as I18nKey)}</option>)}
               </select>
               {by !== 'match' && <div className="fa-viewpop-dir" role="radiogroup" aria-label={t('view.sort.dir')}>
                 {([false, true] as const).map(d => (
-                  <button key={String(d)} type="button" role="radio" aria-checked={desc === d} data-testid={d ? 'view-sort-desc' : 'view-sort-asc'} onClick={() => setSortDesc(d)}>{t(`view.sort.${by}.${d ? 'desc' : 'asc'}` as I18nKey)}</button>
+                  <button key={String(d)} type="button" role="radio" aria-checked={desc === d} data-testid={d ? 'view-sort-desc' : 'view-sort-asc'} onClick={() => setSortDesc(d)}>{isPersonalitySort(by) ? t(`view.sort.personality.${d ? 'desc' : 'asc'}`) : t(`view.sort.${by}.${d ? 'desc' : 'asc'}` as I18nKey)}</button>
                 ))}
               </div>}
-              <p className="fa-viewpop-src" data-testid="view-sort-src">{t(`view.sort.src.${by}` as I18nKey)}{(by === 'released' || by === 'file_created') && <> <NoteMark inline kind={by === 'file_created' ? 'warn' : 'info'} text={t(`view.sort.note.${by}` as I18nKey)} testId="view-sort-note" /></>}</p>
+              <p className="fa-viewpop-src" data-testid="view-sort-src">{isPersonalitySort(by) ? t('view.sort.src.personality') : t(`view.sort.src.${by}` as I18nKey)}{(by === 'released' || by === 'file_created') && <> <NoteMark inline kind={by === 'file_created' ? 'warn' : 'info'} text={t(`view.sort.note.${by}` as I18nKey)} testId="view-sort-note" /></>}</p>
             </>}
           </fieldset>
           <fieldset data-testid="view-group">

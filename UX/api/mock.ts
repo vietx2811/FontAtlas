@@ -254,6 +254,12 @@ export function createMockApi(o: MockOptions = {}): Api {
         matchesMakers(r.family, q) && matchesPersonality(r.family, q.personality) &&
         (q.vi !== 'full' || r.viMissing === 0) && (q.vi !== 'supported' || r.supportsVi));
       if (q.sort === 'match' && wanted) hits = hits.sort((a, b) => wanted.get(keyOf(a))! - wanted.get(keyOf(b))!);
+      else if (q.sort === 'sincerity' || q.sort === 'excitement' || q.sort === 'competence' || q.sort === 'sophistication' || q.sort === 'ruggedness') {
+        const dim = q.sort;
+        const score = (r: FaceRow) => mockPersonality(r.family).find(x => x.dim === dim)?.score ?? null;
+        const byFamily = (a: FaceRow, b: FaceRow) => fold(a.family).localeCompare(fold(b.family)) || (a.weightClass ?? 0) - (b.weightClass ?? 0) || +a.isItalic - +b.isItalic;
+        hits = hits.sort((a, b) => { const x = score(a), y = score(b); if (x == null || y == null) return x == null && y == null ? byFamily(a, b) : x == null ? 1 : -1; return (x - y) * (q.descending ? -1 : 1) || byFamily(a, b); });
+      }
       else if (q.sort === 'released' || q.sort === 'file_created') {
         // không rõ luôn cuối bất kể chiều, rồi cùng bậc theo Family → Weight → nghiêng (như store)
         const val = (r: FaceRow) => (q.sort === 'released' ? r.releaseYear : r.fileCreatedAt);
