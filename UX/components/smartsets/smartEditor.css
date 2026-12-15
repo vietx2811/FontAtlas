@@ -1,4 +1,6 @@
 /* Hộp soạn điều kiện Smart Set. Điều khiển là kính nhẹ, nội dung (danh sách giá trị) phẳng; không hộp dài: trái luật, phải số khớp. */
+/* Hộp soạn là NỘI DUNG (lưới điều kiện, số khớp), không phải bề mặt kính: nền đặc, không làm mờ phía sau (đè quy tắc kính chung của .fa-modal). */
+:root .fa-modal.fa-smart-editor { background: var(--float); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .fa-modal.fa-smart-editor { width: min(1040px, calc(100vw - 48px)); max-height: calc(100vh - 64px); padding: 0; gap: 0; overflow: visible; }
 .fa-smart-editor > h2 { padding: 18px 24px 0; }
 .fa-sm-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; min-height: 420px; }
