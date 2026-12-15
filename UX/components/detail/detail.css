@@ -36,6 +36,9 @@
 .fa-meta-card dt { font-size: var(--text-2xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .fa-meta-card dd { margin: 0; min-width: 0; font-size: var(--text-xs); line-height: 1.45; overflow-wrap: anywhere; color: color-mix(in srgb, var(--fg) 72%, var(--muted)); }
 .fa-meta-card dd.long { white-space: pre-line; }
+/* Hãng / người thiết kế: mỗi tên là một nút lọc, xuống dòng khi nhiều người. */
+.fa-meta-card dd.fa-meta-makers { display: flex; flex-wrap: wrap; column-gap: 10px; }
+.fa-meta-card dd.fa-meta-makers button { padding: 0; font-size: inherit; text-align: left; }
 .fa-meta-card dd.soft { color: var(--muted); font-size: var(--text-xs); }
 .fa-meta-card dd.mono, .fa-meta-card dd.mono-lib { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: var(--text-2xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fa-meta-card .meta-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-top: 1px solid var(--border); font-size: var(--text-xs); color: var(--muted); }

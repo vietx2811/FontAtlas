@@ -1,4 +1,5 @@
 import { matchesGfTags, mockGfTags } from './mockGfTags';
+import { matchesMakers, mockMakerFacets, mockMakerRefs } from './mockMakers';
 // Backend giả cho dev (trình duyệt/`cargo tauri dev` không có 6a) và Vitest. Hành vi bám bảng lệnh 6a.
 import { createMockUpdate, type MockUpdateOptions } from './mockUpdate';
 import { ANATOMY_ORDER, anatomyCodes } from '../components/filter/anatomyTraits';
@@ -249,6 +250,7 @@ export function createMockApi(o: MockOptions = {}): Api {
         (!q.tagIds?.length || q.tagIds.every(id => tags.get(id)?.faces.has(keyOf(r)))) &&
         (!q.langs?.length || matchesLangs(r, q.langs, q.langMode)) &&
         (!q.gfTags?.length || matchesGfTags(r.family, q.gfTags)) &&
+        matchesMakers(r.family, q) &&
         (q.vi !== 'full' || r.viMissing === 0) && (q.vi !== 'supported' || r.supportsVi));
       if (q.sort === 'match' && wanted) hits = hits.sort((a, b) => wanted.get(keyOf(a))! - wanted.get(keyOf(b))!);
       else if (q.sort === 'released' || q.sort === 'file_created') {
@@ -517,6 +519,10 @@ export function createMockApi(o: MockOptions = {}): Api {
       for (const r of items) for (const tag of mockGfTags(r.family)?.tags ?? []) counts.set(tag.path, (counts.get(tag.path) ?? 0) + 1);
       return [...counts].map(([path, count]) => ({ path, count }));
     },
+    async makerFacets(q, kind, search) {
+      const { items } = await this.queryFaces({ ...q, [kind === 'foundry' ? 'foundries' : 'designers']: [], offset: 0, limit: Infinity });
+      return mockMakerFacets(items.map(r => r.family), kind, search);
+    },
     async filterFacets() {
       return { otFeatures: [{ value: 'liga', count: 60 }, { value: 'kern', count: 58 }, { value: 'onum', count: 14 }, { value: 'lnum', count: 22 }, { value: 'smcp', count: 9 }, { value: 'ss01', count: 7 }], colorNo: 90, colorYes: 4, formats: [{ value: 'ttf', count: 70 }, { value: 'otf', count: 22 }, { value: 'woff2', count: 2 }] };
     },
@@ -628,7 +634,7 @@ export function createMockApi(o: MockOptions = {}): Api {
     async getFace(k, _lang): Promise<FaceDetailDto> {
       const row = findRow(k);
       return ok({
-        row, derivedFrom: null, summary: `${row.family} ${row.subfamily ?? ''}`.trim(), classification: /Serif|Didone|Fraunces|Cormorant|Abril|Playfair/.test(row.family) ? 'Serif' : /Mono/.test(row.family) ? 'Mono' : 'Sans', source: 'axes', hasImage: false,
+        row, ...mockMakerRefs(row.family), derivedFrom: null, summary: `${row.family} ${row.subfamily ?? ''}`.trim(), classification: /Serif|Didone|Fraunces|Cormorant|Abril|Playfair/.test(row.family) ? 'Serif' : /Mono/.test(row.family) ? 'Mono' : 'Sans', source: 'axes', hasImage: false,
         classificationInfo: mockClassification(row.family, classOver.get(keyOf(row))),
         file: { format: 'ttf', container: null, outline: 'glyf', numGlyphs: 1200 + row.faceId * 7, sizeBytes: row.fileSize, path: row.path },
         // Library: vị trí gốc + (nếu đã vào Library) bản chép `isLibrary`.
@@ -725,7 +731,7 @@ const MOCK_AUTO: Array<[RegExp, string, string | null, number]> = [
   [/Bebas/, 'unclassified', null, 0],
   [/Oswald/, 'sans', 'grotesque', 0.9],
 ];
-const CLASS_LABEL: Record<string, string> = { serif: 'Serif', slab: 'Slab', sans: 'Sans', mono: 'Mono', script: 'Script', handwriting: 'Handwriting', display: 'Display', blackletter: 'Blackletter', symbol: 'Symbol', uncertain: 'Uncertain', unclassified: 'Chưa phân loại' };
+const CLASS_LABEL: Record<string, string> = { serif: 'Serif', slab: 'Slab', sans: 'Sans', mono: 'Mono', script: 'Script', handwriting: 'Handwriting', display: 'Display', blackletter: 'Blackletter', symbol: 'Symbol', uncertain: 'Uncertain', unclassified: 'Unclassified' };
 /** Như backend: ghi đè nhãn v1 được nhận nhưng LƯU thành v2 (serif/slab → slab, handwritten/script cũ → handwriting, formal → formal_copperplate…). */
 const V1_SUB: Record<string, string> = { humanist_oldstyle: 'venetian_oldstyle', old_style: 'garalde', formal: 'formal_copperplate', casual_brush: 'brush', handwritten: 'casual_print' };
 export function v2Override(cls: string, sub: string | null): { class: string; subclass: string | null } {

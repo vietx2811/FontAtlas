@@ -11,6 +11,7 @@ import { AXIS_GROUPS } from './axisGroups';
 import { FilterEditor, SlantQuick } from './FilterEditor';
 import { useFilterFacets } from './useFilterFacets';
 import { GfTagsPanel } from './GfTagsPanel';
+import { MakerColumn } from './MakerColumn';
 import { typeLabel, typeTerm, type GroupId } from './filterTypes';
 
 /** Mục đã có chỗ riêng trong Properties; phần còn lại nằm ở "Số đo khác". */
@@ -85,8 +86,12 @@ function More({ api }: { api: Api }): React.JSX.Element {
   // Chỉ hiện mục có dữ liệu thật (hoặc đang lọc, để bỏ được).
   const hasOt = !!filters.otFeatures?.length || !!facets?.otFeatures.length;
   const hasFormat = !!filters.formats?.length || !!facets?.formats.length;
+  // Họ chưa tải chưa biết hãng: trang Google Fonts không có hai cột người làm chữ.
+  const catalog = useUiStore(s => s.view === 'gf');
   return (
-    <div className="fa-fg-cols" data-cols="3">
+    <div className="fa-fg-cols" data-cols={catalog ? 3 : 5}>
+      {!catalog && <div className="fa-fg-col"><MakerColumn api={api} kind="foundry" /></div>}
+      {!catalog && <div className="fa-fg-col"><MakerColumn api={api} kind="designer" /></div>}
       <div className="fa-fg-col">{hasOt && <Section api={api} id="ot" />}</div>
       <div className="fa-fg-col">
         <Section api={api} id="tech" />
