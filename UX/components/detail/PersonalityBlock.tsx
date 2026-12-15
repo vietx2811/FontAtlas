@@ -7,6 +7,7 @@ import { dimName, personalityChips, personalityTip } from '../../features/person
 import { t } from '../../i18n';
 import { TermTip } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
+import '../ui/personality.css';
 import './personalityBlock.css';
 
 export function PersonalityBlock({ api, detail }: { api: Api; detail: FaceDetailDto }): React.JSX.Element | null {

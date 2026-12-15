@@ -14,7 +14,7 @@ export const AAKER_FACETS: Record<PersonalityDimDto, string[]> = {
 
 export const dimName = (d: PersonalityDimDto): string => t(`per.dim.${d}` as I18nKey);
 
-export type PersonalityChip = { dim: PersonalityDimDto; validated: boolean; score: number; confidence: number; source: string };
+export type PersonalityChip = { dim: PersonalityDimDto; validated: boolean; score?: number; confidence?: number; source?: string };
 
 /** Chiều font đạt mức Cao và nằm trong danh sách hiển thị của mô hình, theo thứ tự mô hình. Rỗng = ẩn cả khối. */
 export function personalityChips(info: PersonalityDimInfoDto[] | null | undefined, got: PersonalityDto[] | undefined): PersonalityChip[] {
@@ -33,7 +33,7 @@ export function personalityTip(c: PersonalityChip): string {
   return [
     t(`per.dim.${c.dim}.tip` as I18nKey),
     tn('per.facets', { list: AAKER_FACETS[c.dim].join(', ') }),
-    tn('per.source', { src, conf: Math.round(c.confidence * 100) }),
+    ...(c.confidence === undefined ? [] : [tn('per.source', { src, conf: Math.round(c.confidence * 100) })]),
     c.validated ? t('per.beta.validated') : t('per.beta.unvalidated'),
   ].join('\n');
 }
