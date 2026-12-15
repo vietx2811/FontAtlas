@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { setLocale } from '../../../i18n';
 import { openSmartSetEditor, useSmartEditor } from '../../../store/smartEditor';
+import { useUiStore } from '../../../store/ui';
 import { SmartSetEditorHost } from '../SmartSetEditor';
 
 const wait = (ms = 400) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
@@ -33,6 +34,26 @@ describe('hộp soạn Smart Set', () => {
     expect(create).toHaveBeenCalledWith('Smart Set mới', null, { match: 'all', rules: [{ field: 'italic', op: 'is', value: true }] });
     expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ smart: true }));
     expect(useSmartEditor.getState().req).toBeNull();
+  });
+
+  it('tạo mới không có onSaved (vd. từ thanh bên): mở luôn Smart Set vừa tạo; sửa thì giữ nguyên trang đang xem', async () => {
+    const api = mount();
+    useUiStore.getState().setView('all');
+    act(() => openSmartSetEditor());
+    fireEvent.click(screen.getByRole('button', { name: /\+ Điều kiện/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn trường' }));
+    fireEvent.click(document.querySelector<HTMLElement>('[data-field="italic"]')!);
+    await wait();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu Smart Set' }));
+    await wait(50);
+    const made = (await api.listCollections()).find(c => c.smart)!;
+    expect(useUiStore.getState().view).toBe(`col:${made.id}`);
+    useUiStore.getState().setView('all');
+    act(() => openSmartSetEditor({ id: made.id, name: made.name }));
+    await wait();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu Smart Set' }));
+    await wait(50);
+    expect(useUiStore.getState().view).toBe('all');
   });
 
   it('Personality: chỉ mức Cao, kèm nhãn Beta trong menu trường', async () => {
