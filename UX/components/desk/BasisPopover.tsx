@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
+import type { PersonalityDimInfoDto } from '../../bindings';
+import { dimName, personalityTip } from '../../features/personality/personality';
 import { t } from '../../i18n';
 import { Icon } from '../sidebar/icons';
 import { TermTip } from '../ui/terms';
 import { Tooltip } from '../ui/Tooltip';
-import { AXES, EMPTY_BASIS, LEVELS, setAxis, toggleLanguage, type AxisId, type Basis } from './basis';
+import '../ui/personality.css';
+import { AXES, EMPTY_BASIS, LEVELS, setAxis, toggleLanguage, togglePersonality, type AxisId, type Basis } from './basis';
 
 const LANGS: Array<{ code: string; label: string }> = [
   { code: 'latn', label: 'Latin' }, { code: 'vietnamese', label: '' }, { code: 'cyrl', label: 'Cyrillic' }, { code: 'grek', label: 'Greek' },
@@ -14,8 +17,10 @@ const AXIS_TERM: Record<AxisId, string> = { class: 'class', weight: 'weight_clas
  * "Cơ sở ghép": cho người dùng thấy và sửa căn cứ của gợi ý — vai, font neo, kiểu tương phản (3 nấc), tính cách (Aaker), ngôn ngữ.
  * Mở xuống dưới từ nút; Esc đóng; "Đặt lại" xoá mọi chỉnh sửa, "Gợi ý lại" chạy lại với cơ sở hiện tại.
  */
-export function BasisPopover({ basis, onBasis, roles, anchor, onApply, onClose }: {
+export function BasisPopover({ basis, onBasis, roles, anchor, onApply, onClose, personalityDims }: {
   basis: Basis; onBasis(b: Basis): void;
+  /** Chiều tính cách lấy từ mô hình (kèm cờ validated); rỗng/thiếu = ẩn cả mục. */
+  personalityDims?: PersonalityDimInfoDto[];
   roles: { from: string; to: string };
   anchor: { name: string; role: string } | null;
   onApply(): void; onClose(): void;
@@ -42,7 +47,14 @@ export function BasisPopover({ basis, onBasis, roles, anchor, onApply, onClose }
             </span>
           </div>))}
       </section>
-      {/* Tính cách (Aaker): ẩn ở 0.9.3 — lõi chưa đo 5 chiều cho từng font; làm ở 0.9.4. */}
+      {!!personalityDims?.length && (
+        <section><h4>{t('basis.personality')} <span className="fa-pers-beta">{t('per.beta')}</span></h4>
+          <div className="fa-basis-chips" role="group" aria-label={t('basis.personality')} data-testid="basis-personality">
+            {personalityDims.map(d => (
+              <Tooltip key={d.dim} side="bottom" label={<span className="fa-ptip">{personalityTip({ dim: d.dim, validated: d.validated }, true)}</span>}>
+                <button type="button" className="fa-tray-chip" aria-pressed={basis.personality === d.dim} data-dim={d.dim} data-validated={d.validated ? 'true' : 'false'} onClick={() => onBasis(togglePersonality(basis, d.dim))}>{dimName(d.dim)}</button>
+              </Tooltip>))}
+          </div></section>)}
       <section><h4>{t('basis.languages')}</h4>
         <div className="fa-basis-chips" role="group" aria-label={t('basis.languages')} data-testid="basis-languages">
           {LANGS.map(l => <button key={l.code} type="button" className="fa-tray-chip" aria-pressed={basis.languages.includes(l.code)} data-lang={l.code} onClick={() => onBasis(toggleLanguage(basis, l.code))}>{l.label || t('basis.lang.vi')}</button>)}

@@ -6,7 +6,7 @@ import { newPairing } from './openPairing';
 import { Modal } from '../Modal';
 import { useActivationFlow } from '../activation/useActivationFlow';
 import type { Api, FaceKeyDto, PairCandidateDto } from '../../api';
-import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto, StyleUnavailableDto } from '../../bindings';
+import type { CaseDto, ComboDto, ComboRoleDto, FaceRowDto, PersonalityDimInfoDto, StyleUnavailableDto } from '../../bindings';
 import { t, tn, formatNumber } from '../../i18n';
 import { useNoticeStore } from '../../store/notices';
 import { COMPARE_MAX, COMPARE_MIN, defaultSample, useUiStore, type DeskState } from '../../store/ui';
@@ -222,6 +222,8 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
   useEffect(() => { if (source !== 'pin') lastSmart.current = source; }, [source]);
   const [trayView, setTrayView] = useState<TrayView>('fonts');
   const [basisOpen, setBasisOpen] = useState(false);
+  const [personalityDims, setPersonalityDims] = useState<PersonalityDimInfoDto[]>([]);
+  useEffect(() => { let alive = true; api.personalityInfo().then(r => { if (alive) setPersonalityDims(r.dims); }, () => {}); return () => { alive = false; }; }, [api]);
   const [comboNonce, setComboNonce] = useState(0);
   const disabledSources: Partial<Record<PickSource, string>> = {
     ...(!anchor ? { pair: t('pick.needAnchor', { role: roleName(anchorRoles(role)[0]) }) } : {}),
@@ -508,7 +510,7 @@ export function PairingDesk({ api, desk }: { api: Api; desk: DeskState }): React
           <TrayHead roleName={roleName(role)} view={trayView} onView={setTrayView} source={source} onSource={chooseSource} disabled={disabledSources}
             counts={{ pin: pinnedKeys.size, ...(!loading && source !== 'pin' ? { [source]: cands.length } : {}) }}
             style={pairStyle} onStyle={setPairStyle} unavailable={unavailable} basisCount={basisCount(basis)} basisOpen={basisOpen} onBasis={() => setBasisOpen(o => !o)} onCollapse={() => setTrayHidden(true)} tools={trayTools} />
-          {basisOpen && <BasisPopover basis={basis} onBasis={setBasis} roles={(([a, b]) => ({ from: roleName(a), to: roleName(b) }))(isHeadingLike(role) ? [role, anchorRoles(role)[0]] : [anchorRoles(role)[0], role])} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); setComboNonce(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
+          {basisOpen && <BasisPopover personalityDims={personalityDims} basis={basis} onBasis={setBasis} roles={(([a, b]) => ({ from: roleName(a), to: roleName(b) }))(isHeadingLike(role) ? [role, anchorRoles(role)[0]] : [anchorRoles(role)[0], role])} anchor={anchor ? { name: nameOf(anchor.row), role: roleName(anchor.role) } : null} onApply={() => { setBasisOpen(false); setRetry(n => n + 1); setComboNonce(n => n + 1); }} onClose={() => setBasisOpen(false)} />}
           {trayView === 'combo' && combo && data ? (
             <ComboGrid api={api} combo={combo} extra={basisRequest(basis)} caseVi={!!data.settings.vi} pinned={pinnedRoles} style={pairStyle || null} nonce={comboNonce} onUse={s => void useStarter(s).then(() => setTrayView('fonts'))} />
           ) : (<>

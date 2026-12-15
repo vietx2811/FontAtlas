@@ -1,4 +1,4 @@
-import type { GfFaceTagsDto, GfTagCountDto, MakerCountDto, MakerKindDto } from '../bindings';
+import type { GfFaceTagsDto, GfTagCountDto, MakerCountDto, MakerKindDto, PersonalityFacetDto, PersonalityInfoDto } from '../bindings';
 // Mọi lệnh backend đi qua một interface; tên phương thức = tên lệnh 6a (camelCase).
 // Cài đặt thật: api/tauri.ts (invoke + Channel). Cài đặt giả: api/mock.ts (dev không có Tauri, Vitest).
 import type { SimilarFacePage } from './types';
@@ -322,6 +322,10 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   gfFaceTags(face: FaceKeyDto): Promise<GfFaceTagsDto | null>;
   /** Số face theo tag, cùng bộ lọc `q` (bỏ chính lựa chọn tag). Rỗng khi chưa có danh mục Google Fonts. */
   gfTagFacets(q?: FaceQuery): Promise<GfTagCountDto[]>;
+  /** Chiều tính cách hiển thị (lấy từ mô hình, kèm cờ validated); `dims` rỗng = ẩn mọi UI tính cách. */
+  personalityInfo(): Promise<PersonalityInfoDto>;
+  /** Số face đạt mức Cao theo chiều, cùng bộ lọc `q` (bỏ chính lựa chọn tính cách). */
+  personalityFacets(q?: FaceQuery): Promise<PersonalityFacetDto[]>;
   /** Hãng chữ / người thiết kế kèm số họ; bỏ qua lựa chọn của chính loại đó, `key` rỗng = không rõ (cuối, ẩn khi `search`). */
   makerFacets(q: FaceQuery, kind: MakerKindDto, search: string | null): Promise<MakerCountDto[]>;
   /** Tải style Regular vào bộ nhớ đệm xem trước (không cài, không bật, không lập chỉ mục). FE giữ tối đa 4 yêu cầu cùng lúc. */

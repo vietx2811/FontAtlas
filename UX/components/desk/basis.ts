@@ -15,7 +15,7 @@ export type Basis = {
 export const EMPTY_BASIS: Basis = { axes: {}, personality: null, languages: [] };
 
 /** Số mục đã chỉnh (hiện trên nút Cơ sở ghép). */
-export const basisCount = (b: Basis): number => Object.keys(b.axes).length + (b.languages.length ? 1 : 0);
+export const basisCount = (b: Basis): number => Object.keys(b.axes).length + (b.languages.length ? 1 : 0) + (b.personality ? 1 : 0);
 
 export const setAxis = (b: Basis, axis: AxisId, level: Level | null): Basis => {
   const axes = { ...b.axes };
@@ -32,13 +32,13 @@ export function keepLanguages<T extends { row: { scripts?: string[] } }>(items: 
 }
 
 const ISO_15924: Record<string, string> = { cyrl: 'Cyrl', grek: 'Grek', arab: 'Arab', hebr: 'Hebr', deva: 'Deva', thai: 'Thai', jpan: 'Jpan', hans: 'Hans', hang: 'Hang' };
-/** Phần cơ sở gửi cho backend: ngôn ngữ (ISO 15924; Latn và Việt không gửi vì Latn không lọc, Việt đã có projectVi/viOnly) và 3 trục tương phản. Aaker chưa có engine (02) nên chưa gửi. */
-export function basisRequest(b: Basis): { languages?: string[]; contrastAxes?: { class: Level | null; weight: Level | null; xHeight: Level | null; personality: null } } {
+/** Phần cơ sở gửi cho backend: ngôn ngữ (ISO 15924; Latn và Việt không gửi vì Latn không lọc, Việt đã có projectVi/viOnly) và 3 trục tương phản. Tính cách (Aaker): một chiều, gửi `{dim}`; chiều không có trong mô hình thì backend không lọc và báo unavailableAxes. */
+export function basisRequest(b: Basis): { languages?: string[]; contrastAxes?: { class: Level | null; weight: Level | null; xHeight: Level | null; personality: { dim: Personality } | null } } {
   const languages = b.languages.flatMap(l => (ISO_15924[l] ? [ISO_15924[l]] : []));
   const a = b.axes;
-  const any = a.class || a.weight || a.xheight;
+  const any = a.class || a.weight || a.xheight || b.personality;
   return {
     ...(languages.length ? { languages } : {}),
-    ...(any ? { contrastAxes: { class: a.class ?? null, weight: a.weight ?? null, xHeight: a.xheight ?? null, personality: null } } : {}),
+    ...(any ? { contrastAxes: { class: a.class ?? null, weight: a.weight ?? null, xHeight: a.xheight ?? null, personality: b.personality ? { dim: b.personality } : null } } : {}),
   };
 }

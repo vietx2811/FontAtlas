@@ -33,6 +33,16 @@ describe('Tooltip', () => {
     expect(tip()!.style.top).toBe('210px');
   });
 
+  it("side='bottom' goes under the element even when there is room above", async () => {
+    render(<Tooltip label="Dưới" side="bottom"><button type="button">x</button></Tooltip>);
+    const btn = screen.getByRole('button');
+    btn.getBoundingClientRect = () => ({ left: 100, right: 140, top: 400, bottom: 420, width: 40, height: 20, x: 100, y: 400, toJSON: () => ({}) }) as DOMRect;
+    fireEvent.pointerEnter(btn);
+    await advance(TOOLTIP_DELAY_MS + 10);
+    expect(tip()!.dataset.placement).toBe('bottom');
+    expect(Number(tip()!.style.top.replace('px', ''))).toBeGreaterThan(420);
+  });
+
   it('stays inside the nearest data-tip-bounds ancestor (the detail panel), not just the window', async () => {
     vi.stubGlobal('innerWidth', 1280);
     render(<div data-testid="box" data-tip-bounds><Tooltip label="Tooltip rộng"><button type="button">x</button></Tooltip></div>);

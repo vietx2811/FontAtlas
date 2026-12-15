@@ -50,7 +50,7 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
       <span className="fa-tools-sep" aria-hidden />
       {/* Nhóm "Hiển thị" ở mép phải: tuỳ chọn thẻ (mắt) + kiểu lưới/danh sách, một viên. */}
       <div className="fa-display" role="group" aria-label={t('main.displayGroup')}>
-      <ViewOptions />
+      <ViewOptions api={api} />
       <div className="fa-seg" role="group" aria-label={t('main.layoutGroup')}>
         <Tooltip label={t('main.gridTip')}><button type="button" className="fa-iconbtn" aria-pressed={layout === 'grid'} aria-label={t('main.grid')} onClick={() => setLayout('grid')}><Icon name="grid" size={16} /></button></Tooltip>
         <Tooltip label={t('main.listTip')}><button type="button" className="fa-iconbtn" aria-pressed={layout === 'list'} aria-label={t('main.list')} onClick={() => setLayout('list')}><Icon name="list" size={16} /></button></Tooltip>

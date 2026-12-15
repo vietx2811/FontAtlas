@@ -2,6 +2,10 @@
 import type { LIBRARY_I18N } from '../library';
 
 export const LIBRARY_EN: Record<keyof typeof LIBRARY_I18N, string> = {
+  'view.sort.personality': 'Personality: {name}',
+  'view.sort.personality.desc': 'High → Low',
+  'view.sort.personality.asc': 'Low → High',
+  'view.sort.src.personality': 'Machine-estimated personality score (Aaker). Fonts with no score on this dimension always go last.',
   'view.sort.released': 'Release year (estimated)',
   'view.sort.file_created': 'File created',
   'view.sort.released.asc': 'Old → New',

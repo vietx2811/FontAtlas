@@ -13,3 +13,6 @@
 .fa-maker-unknown { margin-top: 4px !important; padding-top: 4px !important; border-top: 1px solid var(--border); color: var(--muted); }
 .fa-maker-none { margin: 4px 2px; font-size: var(--text-xs); color: var(--muted); }
 .fa-fg-cols[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.fa-fg-cols[data-cols="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.fa-pers-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.fa-pers-chips .fa-tray-chip { display: inline-flex; align-items: center; gap: 6px; }

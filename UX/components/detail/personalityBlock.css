@@ -1,0 +1,5 @@
+.fa-pers { margin: 10px 0 2px; }
+.fa-pers-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.fa-pers-head h3 { margin: 0; font-size: 12px; color: var(--muted); }
+.fa-pers ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.fa-pers li > span { display: inline-block; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--fg) 6%, transparent); }

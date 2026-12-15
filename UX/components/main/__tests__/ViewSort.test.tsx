@@ -2,6 +2,7 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { DEFAULT_SORT, parseSort, serializeSort, SORT_KEY } from '../../../store/sortPrefs';
+import { usePersonalityDims } from '../../../store/personality';
 import { toGridQuery, useUiStore } from '../../../store/ui';
 import { ViewOptions } from '../ViewOptions';
 import { useGroupShortcut } from '../useGroupShortcut';
@@ -120,6 +121,20 @@ describe('sort in the View popover', () => {
     expect(n.getAttribute('aria-label')).toMatch(/đồng bộ đám mây/);
     fireEvent.change(screen.getByTestId('view-sort-by'), { target: { value: 'weight' } });
     expect(screen.queryByTestId('view-sort-note')).toBeNull();
+  });
+  it('Personality: chỉ chiều của mô hình có trong danh sách, cao → thấp mặc định, vào truy vấn; không có chiều thì không có mục', () => {
+    open();
+    expect([...(screen.getByTestId('view-sort-by') as HTMLSelectElement).options].some(o => o.value === 'sincerity')).toBe(false);
+    act(() => { usePersonalityDims.setState({ dims: [{ dim: 'sincerity', validated: true }, { dim: 'ruggedness', validated: false }] }); });
+    const opts = [...(screen.getByTestId('view-sort-by') as HTMLSelectElement).options].filter(o => /^(sincerity|excitement|competence|sophistication|ruggedness)$/.test(o.value));
+    expect(opts.map(o => o.value)).toEqual(['sincerity', 'ruggedness']);
+    expect(opts[0]!.textContent).toBe('Personality: Sincerity');
+    fireEvent.change(screen.getByTestId('view-sort-by'), { target: { value: 'ruggedness' } });
+    expect(useUiStore.getState().sort).toEqual({ by: 'ruggedness', desc: true, explicit: true });
+    expect(q()).toMatchObject({ sort: 'ruggedness', descending: true });
+    expect(screen.getByTestId('view-sort-desc').textContent).toBe('Cao → Thấp');
+    expect(parseSort('{"v":1,"by":"excitement"}')).toEqual({ by: 'excitement', desc: true });
+    act(() => { usePersonalityDims.setState({ dims: [] }); });
   });
   it('Nhóm theo Family: checkbox in the popover, goes into the grid query, survives a sort change, and Đặt lại clears it', () => {
     open();

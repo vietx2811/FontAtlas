@@ -46,7 +46,7 @@ export function createMockSuggest(deps: { rows: () => FaceRowDto[]; caseFaces: (
     async suggestPartners(anchor, req) {
       for (const s of req.styles) if (!PAIR_STYLES.includes(s)) throw bad('style_unknown');
       const target = profileOf(req.targetRole.name, req.targetRole.profile);
-      const applied = { anchorRole: req.anchorRole.profile ?? req.anchorRole.name, targetRole: req.targetRole.profile ?? req.targetRole.name, styles: req.styles, languages: req.languages ?? [], contrastAxes: { class: null, weight: null, xHeight: null, personality: null, ...req.contrastAxes }, unavailableAxes: req.contrastAxes?.personality ? ['personality'] : [] };
+      const applied = { anchorRole: req.anchorRole.profile ?? req.anchorRole.name, targetRole: req.targetRole.profile ?? req.targetRole.name, styles: req.styles, languages: req.languages ?? [], contrastAxes: { class: null, weight: null, xHeight: null, personality: null, ...req.contrastAxes }, unavailableAxes: [] };
       if (target === null) return { items: [], total: 0, applied, unavailable: [] };
       const pool = mocksort(usable().filter(r => r.family !== deps.rows().find(x => kOf(key(x)) === kOf(anchor))?.family && passFilter(r, req.filter as never, req.projectVi)));
       const items = pool.slice(req.offset, req.offset + req.limit).map((r, i) => ({
