@@ -1,5 +1,5 @@
 import { matchesGfTags, mockGfTags } from './mockGfTags';
-import { matchesMakers, mockMakerFacets, mockMakerRefs } from './mockMakers';
+import { matchesMakers, mockMakerFacets, mockMakerRefs, mockMakers } from './mockMakers';
 import { matchesPersonality, mockPersonality, mockPersonalityFacets, mockPersonalityInfo } from './mockPersonality';
 // Backend giả cho dev (trình duyệt/`cargo tauri dev` không có 6a) và Vitest. Hành vi bám bảng lệnh 6a.
 import { createMockUpdate, type MockUpdateOptions } from './mockUpdate';
@@ -12,6 +12,9 @@ import type { Api } from './index';
 import { createActivationSim } from './mockActivation';
 import { createModelSim } from './mockModel';
 import { classBins, matchesWeight, matchesWidth, measuredHistogram } from './mockFilters';
+import { smartMatches, type SmartFacts } from './mockSmart';
+import { isRulesValid } from '../features/smart-sets/rules';
+import type { RuleGroupDto } from '../bindings';
 import { VI_TOTAL, axesFor, MEASURED_AXES, MOCK_UNITS, pairFor, comboAssessment, similarFor, viMissingFor } from './mockAnalysis';
 import {
   CmdError, DEFAULT_UI_STATE, type ActivationStateDto, type CollectionDto, type FaceDetailDto, type FaceKeyDto,
@@ -149,6 +152,19 @@ export function createMockApi(o: MockOptions = {}): Api {
   const resolveMock = createMockResolve({ baseGroups: allDupGroups, sourceIds: () => sources.filter(s => s.kind !== 'library').map(s => s.id) });
 
   const collections = new Map<number, CollectionDto & { faces: Set<string> }>();
+  const smartRules = new Map<number, RuleGroupDto>();
+  const smartFacts = (r: FaceRow): SmartFacts => {
+    const c = effClass(r), m = mockMakers(r.family);
+    return {
+      class: [c.class], subclass: c.subclass ? [c.subclass] : [], license: [r.licenseClass], vi: r.viMissing === 0 ? ['full', 'supported'] : r.supportsVi ? ['supported'] : [],
+      variable: [r.isVariable], italic: [r.isItalic], favorite: [r.isFavorite], color: [false], weight: r.weightClass ? [r.weightClass] : [], width: r.widthClass ? [r.widthClass] : [],
+      family: [r.family], name: [r.fullName ?? r.family], style: [r.subfamily ?? ''], foundry: [m.foundry], designer: [m.designer],
+      gf_tag: (mockGfTags(r.family)?.tags ?? []).map(t => t.path), source: [sourceOf(r)],
+      tag: [...tags.values()].filter(t => t.faces.has(keyOf(r))).map(t => t.id),
+      ...Object.fromEntries(['sincerity', 'excitement', 'competence', 'sophistication', 'ruggedness'].map(d => [d, mockPersonality(r.family).some(p => p.dim === d) ? ['high'] : []])),
+    };
+  };
+  const smartFaces = (g: RuleGroupDto) => rows.filter(r => !r.missing && smartMatches(g, smartFacts(r)));
   const deletedLists = new Map<string, typeof collections extends Map<number, infer V> ? V : never>();
   const tags = new Map<number, TagDto & { faces: Set<string> }>();
   let nextId = 10;
@@ -247,7 +263,7 @@ export function createMockApi(o: MockOptions = {}): Api {
         (!q.weightClass || matchesWeight(r, q.weightClass, q.varAxisMatch?.wght ?? true)) &&
         (!q.widthClass || matchesWidth(r, q.widthClass, q.varAxisMatch?.wdth ?? true)) &&
         (!q.rawAxisRanges?.length || q.rawAxisRanges.every(f => { const a = axesFor(r).find(a => a.key === f.axis); return a && a.quality !== 'failed' && a.rawValue !== null && a.rawValue >= f.range[0] && a.rawValue <= f.range[1]; })) &&
-        (q.collectionId == null || !!col?.faces.has(keyOf(r))) &&
+        (q.collectionId == null || (smartRules.has(q.collectionId) ? smartMatches(smartRules.get(q.collectionId)!, smartFacts(r)) : !!col?.faces.has(keyOf(r)))) &&
         (!q.tagIds?.length || q.tagIds.every(id => tags.get(id)?.faces.has(keyOf(r)))) &&
         (!q.langs?.length || matchesLangs(r, q.langs, q.langMode)) &&
         (!q.gfTags?.length || matchesGfTags(r.family, q.gfTags)) &&
@@ -402,8 +418,24 @@ export function createMockApi(o: MockOptions = {}): Api {
       return ok(out);
     },
     async setFavorite(k, on) { findRow(k).isFavorite = on; },
-    listCollections: () => ok([...collections.values()].map(({ faces, ...c }) => ({ ...c, itemCount: faces.size }))),
+    listCollections: () => ok([...collections.values()].map(({ faces, ...c }) => ({ ...c, itemCount: smartRules.has(c.id) ? smartFaces(smartRules.get(c.id)!).length : faces.size }))),
     async createCollection(name, color) { const id = nextId++; const c = { id, name, color, itemCount: 0, faces: new Set<string>() }; collections.set(id, c); return ok({ id, name, color, itemCount: 0 }); },
+    async createSmartSet(name, color, rules) {
+      if (!isRulesValid(rules)) throw new CmdError('invalid_arg', 'rules');
+      const id = nextId++; smartRules.set(id, rules);
+      const c = { id, name, color, itemCount: 0, smart: true, faces: new Set<string>() }; collections.set(id, c);
+      return ok({ id, name, color, itemCount: smartFaces(rules).length, smart: true });
+    },
+    async updateSmartSet(id, rules) {
+      const c = collections.get(id); if (!c || !smartRules.has(id)) throw new CmdError('not_found', 'smart set');
+      if (!isRulesValid(rules)) throw new CmdError('invalid_arg', 'rules');
+      smartRules.set(id, rules); const { faces, ...rest } = c; return ok({ ...rest, itemCount: smartFaces(rules).length });
+    },
+    async smartSetRules(id) { return smartRules.get(id) ?? null; },
+    async previewSmartRules(rules) {
+      if (!isRulesValid(rules)) throw new CmdError('invalid_arg', 'rules');
+      const hit = smartFaces(rules); return { faces: hit.length, families: new Set(hit.map(r => r.family)).size };
+    },
     async renameCollection(id, name) { const c = collections.get(id); if (!c) throw new CmdError('not_found', 'collection'); c.name = name; },
     async deleteCollection(id) {
       const faces = [...(collections.get(id)?.faces ?? [])].map(k => { const [h, i] = k.split(':'); return { hashHex: h, faceIndex: Number(i) }; });
