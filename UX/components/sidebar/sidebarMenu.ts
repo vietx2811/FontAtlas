@@ -13,7 +13,7 @@ export type SidebarMenuCtx = {
   /** Đọc lại và đo lại mọi font của nguồn / Library. */
   reanalyze?(): void;
   /** Dự án */
-  rename?(): void; activateAll?(): void; /** Số font trong dự án (itemCount). */ colSize?: number; deactivateAll?(): void; /** Số font ĐANG BẬT trong dự án; chưa biết (đang đếm) → undefined. */ colActive?: number; remove?(): void;
+  rename?(): void; /** Smart Set: mở hộp soạn điều kiện. */ editCriteria?(): void; activateAll?(): void; /** Số font trong dự án (itemCount). */ colSize?: number; deactivateAll?(): void; /** Số font ĐANG BẬT trong dự án; chưa biết (đang đếm) → undefined. */ colActive?: number; remove?(): void;
   /** Nguồn: bật / tắt mọi font của nguồn; số font của nguồn (faceCount); nguồn có font chưa vào Library → Đồng bộ. */
   srcSize?: number; srcActive?: number; activateSource?(): void; deactivateSource?(): void; syncToLibrary?(): void; syncCount?: number;
   /** Font Set / Pairing: nhân bản, xuất. Pairing: bật các font, xoá. */
@@ -61,6 +61,7 @@ export function buildSidebarMenu(kind: SidebarMenuKind, c: SidebarMenuCtx): Menu
     case 'collection': return [
       open(c), sep,
       { id: 'rename', label: t('smenu.rename'), hint: 'F2', onSelect: c.rename },
+      ...(c.editCriteria ? [{ id: 'editCriteria', label: t('smenu.editCriteria'), onSelect: c.editCriteria }] : []),
       ...(c.duplicate ? [{ id: 'duplicate', label: t('smenu.duplicate'), onSelect: c.duplicate }] : []),
       sep,
       activateAllItem(c.colSize, c.activateAll, t('smenu.activateAll.empty')),
