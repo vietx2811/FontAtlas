@@ -38,7 +38,7 @@ export const SIDEBAR_I18N = {
   'side.projects': 'Font Sets',
   'side.projects.tip': 'Font Set — Bộ font: các font bạn gom để bật cùng lúc.', 'side.cases.tip': 'Pairing — Bộ ghép font: các font ghép theo vai (Display, Body…).',
   'side.cases': 'Pairings', 'side.caseTip': 'Mở Pairing «{name}» trong Pairing Studio. Kéo font vào đây để thêm vào Pairing.', 'side.caseEmpty': 'Pairing này chưa có Combo nào để mở',
-  'side.addProject': 'Thêm Font Set',
+  'side.addProject': 'Thêm set',
   'side.newSet': 'Font Set mới',
   'side.newSmartSet': 'Smart Set mới…',
   'side.smartSet': 'Smart Set: danh sách tự cập nhật theo điều kiện',

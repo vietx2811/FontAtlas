@@ -39,7 +39,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'side.projects': 'Font Sets',
   'side.projects.tip': 'Font Set — fonts you group to activate together.', 'side.cases.tip': 'Pairing — a font pairing set: fonts matched by role (Display, Body…).',
   'side.cases': 'Pairings', 'side.caseTip': 'Open Pairing “{name}” in the Pairing Studio. Drag fonts here to add them to the Pairing.', 'side.caseEmpty': 'This Pairing has no Combo to open',
-  'side.addProject': 'Add Font Set',
+  'side.addProject': 'Add set',
   'side.newSet': 'New Font Set',
   'side.newSmartSet': 'New Smart Set…',
   'side.smartSet': 'Smart Set: a list that updates itself from its conditions',
