@@ -53,6 +53,13 @@ describe('trang Smart Set', () => {
     render(<SmartSetBar api={api} />); await wait();
     expect(screen.getByTestId('smart-activate').textContent).toContain('Bật thêm 5');
   });
+  it('0 font khớp: không có nút Bật, ghi chú vẫn là danh sách tự cập nhật (câu "chưa khớp" chỉ ở trạng thái trống)', async () => {
+    await setup({ match: 'all', rules: [{ field: 'class', op: 'is', value: 'serif' }, { field: 'weight', op: 'gte', value: 999 }] } as never);
+    expect(screen.queryByTestId('smart-activate')).toBeNull();
+    expect(screen.getByText(/Danh sách tự cập nhật/)).toBeTruthy();
+    expect(screen.queryByText(/chưa có font nào khớp/)).toBeNull();
+    expect(screen.getByTestId('smart-edit')).toBeTruthy();
+  });
   it('English', async () => {
     setLocale('en'); await setup();
     expect(screen.getByTestId('smart-edit').textContent).toContain('Edit conditions');
