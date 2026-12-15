@@ -19,6 +19,7 @@ export const SMART_I18N = {
   'smart.preview.empty': 'Chưa có điều kiện',
   'smart.preview.invalid': 'Điền nốt điều kiện',
   'smart.live.note': 'Danh sách tự cập nhật. Bấm Bật chỉ bật các font đang khớp lúc đó; font khớp sau không tự bật.',
+  'smart.zero.tip': 'Chưa có font nào khớp. Vẫn lưu được.',
   'smart.live.short': 'Tự cập nhật. Bật chỉ bật font đang khớp lúc đó.',
   'smart.live.tip': 'Smart Set là danh sách động theo điều kiện: thêm hay bớt font bằng tay không áp dụng.',
   'smart.group.font': 'Font',

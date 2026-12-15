@@ -1,16 +1,16 @@
-/* Hộp soạn điều kiện Smart Set. Điều khiển là kính nhẹ, nội dung (danh sách giá trị) phẳng; không hộp dài: trái luật, phải số khớp. */
+/* Hộp soạn điều kiện Smart Set. Điều khiển là kính nhẹ, nội dung (danh sách giá trị) phẳng; không hộp dài: một cột; số khớp ở chân hộp. */
 /* Hộp soạn là NỘI DUNG (lưới điều kiện, số khớp), không phải bề mặt kính: nền đặc, không làm mờ phía sau (đè quy tắc kính chung của .fa-modal). */
 :root .fa-modal.fa-smart-editor { background: var(--float); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.fa-modal.fa-smart-editor { width: min(720px, calc(100vw - 48px)); max-height: calc(100vh - 64px); padding: 0; gap: 0; overflow: visible; }
+.fa-modal.fa-smart-editor { width: min(540px, calc(100vw - 48px)); max-height: calc(100vh - 64px); padding: 0; gap: 0; overflow: visible; }
 .fa-smart-editor > h2 { padding: 18px 24px 0; }
-.fa-sm-body { display: grid; grid-template-columns: minmax(0, 1fr) 190px; min-height: 300px; }
-.fa-sm-left { padding: 14px 24px 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.fa-sm-right { border-left: 1px solid var(--border); padding: 18px 18px; display: flex; flex-direction: column; gap: 6px; border-radius: 0 14px 14px 0; background: var(--surface-2); }
-.fa-sm-big { font-size: 34px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.fa-sm-sub, .fa-sm-hint { margin: 0; font-size: 13px; color: var(--muted); }
-.fa-sm-note { margin-top: auto; }
+.fa-sm-body { display: block; }
+.fa-sm-left { padding: 14px 24px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fa-sm-name { max-width: none !important; }
+.fa-sm-count { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fa-sm-opts { display: inline-block; position: relative; }
-.fa-sm-opts summary { list-style: none; cursor: pointer; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 999px; font-size: 13px; color: var(--muted); }
+.fa-sm-opts summary { list-style: none; cursor: pointer; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; color: var(--fg); }
+.fa-sm-opts summary:hover { background: var(--surface-2); }
+.fa-sm-opts summary::after { content: '⌄'; font-size: 12px; color: var(--muted); }
 .fa-sm-opts summary::-webkit-details-marker { display: none; }
 .fa-sm-opts[open] summary { display: none; }
 .fa-sm-opts button { height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--fg); font-size: 13px; }
@@ -20,7 +20,7 @@
 .fa-sm-seg button { height: 24px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12.5px; }
 .fa-sm-seg button[aria-pressed="true"] { background: var(--sheet); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
 .fa-sm-rows { display: flex; flex-direction: column; gap: 10px; }
-.fa-sm-row { display: grid; grid-template-columns: 150px 96px minmax(0, 1fr) 24px; gap: 10px; align-items: start; }
+.fa-sm-row { display: grid; grid-template-columns: 128px 92px minmax(0, 1fr) 24px; gap: 10px; align-items: start; }
 .fa-sm-group { margin-left: 4px; padding: 10px 0 10px 14px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
 .fa-sm-select, .fa-sm-input { height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--sheet); color: var(--fg); font-size: 13px; text-align: left; width: 100%; }
 .fa-sm-op { height: 32px; display: inline-flex; align-items: center; padding: 0 10px; font-size: 13px; color: var(--muted); }
@@ -51,4 +51,4 @@
 .fa-sm-unknown { margin-top: 6px !important; padding-top: 6px !important; border-top: 1px solid var(--border); color: var(--muted); }
 .fa-sm-more { border: 0; background: transparent; color: var(--accent-ink); font-size: 13px; padding: 4px; }
 .fa-sm-none { margin: 4px; font-size: 12.5px; color: var(--muted); }
-@media (max-width: 760px) { .fa-sm-body { grid-template-columns: 1fr; } .fa-sm-row { grid-template-columns: 1fr 1fr 24px; } .fa-sm-vals { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .fa-sm-row { grid-template-columns: 1fr 1fr 24px; } .fa-sm-vals { grid-column: 1 / -1; } }

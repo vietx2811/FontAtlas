@@ -21,6 +21,7 @@ export const SMART_EN: Record<keyof typeof SMART_I18N, string> = {
   'smart.preview.empty': 'No conditions yet',
   'smart.preview.invalid': 'Finish the conditions',
   'smart.live.note': 'The list updates itself. Activate only turns on the fonts matching at that moment; fonts matching later are not turned on automatically.',
+  'smart.zero.tip': 'No font matches yet. You can still save.',
   'smart.live.short': 'Updates itself. Activate turns on only the fonts matching right now.',
   'smart.live.tip': 'A Smart Set is a dynamic list built from conditions: you cannot add or remove fonts by hand.',
   'smart.group.font': 'Font',
