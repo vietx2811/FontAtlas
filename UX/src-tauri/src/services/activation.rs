@@ -677,6 +677,14 @@ pub fn activate_collection(
     let task = track(state, "task.activate");
     let r = state.activation.activate_collection(state.store()?, collection_id, scope.map(Into::into), policy(proceed), &mut |p| tracked(&task, progress, &p))?;
     task.end(TaskOutcome::Done);
+    // Smart Set: font đã thử mà không bật được (xung đột chưa xác nhận, lỗi) thôi được mời "Bật thêm" tới lần bật sau
+    let skipped: Vec<[u8; 32]> = r
+        .results
+        .iter()
+        .filter(|x| matches!(x.outcome, fontatlas_activate::FileOutcome::NeedsConfirmation { .. } | fontatlas_activate::FileOutcome::Failed { .. }))
+        .filter_map(|x| blake3::Hash::from_hex(&x.hash_hex).ok().map(|h| *h.as_bytes()))
+        .collect();
+    let _ = state.with_store(|s| Ok(s.set_smart_skipped(collection_id, &skipped)?));
     Ok(finish(state, r))
 }
 

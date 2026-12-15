@@ -283,6 +283,7 @@ fn every_tool_answers_over_stdio_without_paths_and_without_changing_a_byte() {
     assert_eq!(m.ok("list_active_fonts", json!({}))["items"][0]["scope"], "session");
     assert!(m.ok("get_library_health", json!({}))["problems"].as_u64().unwrap() >= 1);
     assert_eq!(m.ok("list_font_sets", json!({}))["items"][0]["count"], 2);
+    assert_eq!(m.ok("list_font_sets", json!({}))["items"][0]["smart"], false, "Set thường: smart=false");
     let case_id = m.ok("list_pairings", json!({}))["items"][0]["id"].clone();
     let case = m.ok("get_pairing", json!({ "pairingId": case_id }));
     // tên và tham số cũ vẫn gọi được, trả đúng như tên mới, nhưng không nằm trong tools/list

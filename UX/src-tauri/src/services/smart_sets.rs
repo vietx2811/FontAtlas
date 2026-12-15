@@ -134,25 +134,31 @@ fn index_stamp(state: &AppState) -> Result<String, CmdError> {
     Ok(id.to_string())
 }
 
-/// Tập face khớp luật. Nhóm không còn điều kiện nào tính được → rỗng (không bao giờ là cả thư viện).
+/// Tập face khớp luật. Không còn điều kiện nào tính được → rỗng (không bao giờ là cả thư viện).
 pub fn evaluate(state: &AppState, group: &RuleGroup) -> Result<HashSet<i64>, CmdError> {
+    Ok(evaluate_group(state, group)?.unwrap_or_default())
+}
+
+/// `None` = nhóm không có điều kiện nào tính được (chỉ `unsupported`, hoặc rỗng): nhóm cha bỏ qua nó như một điều kiện chưa hiểu,
+/// không coi là "không khớp font nào" (không thì một nhóm lồng như vậy làm rỗng cả set All).
+fn evaluate_group(state: &AppState, group: &RuleGroup) -> Result<Option<HashSet<i64>>, CmdError> {
     let mut parts = Vec::new();
     for r in &group.rules {
         match r {
-            Rule::Group(g) => parts.push(evaluate(state, g)?),
+            Rule::Group(g) => parts.extend(evaluate_group(state, g)?),
             Rule::Cond(c) if c.field == "unsupported" => {}
             Rule::Cond(c) => parts.push(eval_cond(state, c)?),
         }
     }
     let mut parts = parts.into_iter();
-    let Some(mut out) = parts.next() else { return Ok(HashSet::new()) };
+    let Some(mut out) = parts.next() else { return Ok(None) };
     for p in parts {
         match group.r#match {
             fontatlas_store::RuleMatch::All => out.retain(|x| p.contains(x)),
             fontatlas_store::RuleMatch::Any => out.extend(p),
         }
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
 fn eval_cond(state: &AppState, c: &RuleCond) -> Result<HashSet<i64>, CmdError> {

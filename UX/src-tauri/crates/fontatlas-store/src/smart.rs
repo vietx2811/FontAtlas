@@ -134,7 +134,10 @@ fn validate_cond(c: &RuleCond) -> Result<(), StoreError> {
         "vi" => choice && matches!(c.value.as_str(), Some("full" | "supported")),
         "tag" | "source" | "set" => choice && c.value.as_i64().is_some(),
         "favorite" | "variable" | "italic" | "color" => c.op == Is && c.value.is_boolean(),
-        "weight" | "width" | "style_count" => matches!(c.op, Is | Gte | Lte) && c.value.as_u64().is_some_and(|n| n <= 1000),
+        // đúng thang bộ lọc: weight 100..=900, width 1..=9 (ngoài thang không bị kẹp ngầm vào biên rồi khớp nhầm)
+        "weight" => matches!(c.op, Is | Gte | Lte) && c.value.as_u64().is_some_and(|n| (100..=900).contains(&n)),
+        "width" => matches!(c.op, Is | Gte | Lte) && c.value.as_u64().is_some_and(|n| (1..=9).contains(&n)),
+        "style_count" => matches!(c.op, Is | Gte | Lte) && c.value.as_u64().is_some_and(|n| n <= 1000),
         "name" | "family" | "postscript_name" | "style" | "path" => c.op.is_text() && filled,
         // `""` với Is/IsNot = "không rõ", như facet
         "foundry" | "designer" => (choice && c.value.is_string()) || (c.op.is_text() && filled),
@@ -318,11 +321,23 @@ impl Store {
             "SELECT i.collection_id, count(*) FROM u.smart_rules s JOIN u.collection_items i ON i.collection_id = s.collection_id
              WHERE EXISTS (SELECT 1 FROM u.activation_reasons r WHERE r.reason = 'collection:' || s.collection_id)
                AND NOT EXISTS (SELECT 1 FROM u.activation_reasons r WHERE r.hash = i.hash AND r.reason = 'collection:' || s.collection_id)
+               AND NOT EXISTS (SELECT 1 FROM u.smart_skipped k WHERE k.collection_id = i.collection_id AND k.hash = i.hash)
                AND EXISTS (SELECT 1 FROM files fi JOIN file_locations l ON l.file_id = fi.file_id WHERE fi.hash = i.hash AND l.missing = 0)
              GROUP BY i.collection_id",
         )?;
         let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         Ok(v)
+    }
+
+    /// Thay danh sách font lần bật gần nhất của set này không bật được (rỗng = xoá).
+    pub fn set_smart_skipped(&mut self, id: i64, hashes: &[[u8; 32]]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute("DELETE FROM u.smart_skipped WHERE collection_id=?1", [id])?;
+        for h in hashes {
+            tx.execute("INSERT OR IGNORE INTO u.smart_skipped(collection_id,hash) VALUES (?1,?2)", params![id, &h[..]])?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// Số họ của một tập face.
