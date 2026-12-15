@@ -22,6 +22,17 @@ describe('Tooltip', () => {
     expect(tip()).toBeNull();
   });
 
+  it("side='right' anchors to the right of the element, vertically centred", async () => {
+    render(<Tooltip label="2 họ · 2 kiểu" side="right"><button type="button">x</button></Tooltip>);
+    const btn = screen.getByRole('button');
+    btn.getBoundingClientRect = () => ({ left: 100, right: 300, top: 200, bottom: 220, width: 200, height: 20, x: 100, y: 200, toJSON: () => ({}) }) as DOMRect;
+    fireEvent.pointerEnter(btn);
+    await advance(TOOLTIP_DELAY_MS + 10);
+    expect(tip()!.dataset.placement).toBe('right');
+    expect(tip()!.style.left).toBe('308px');
+    expect(tip()!.style.top).toBe('210px');
+  });
+
   it('stays inside the nearest data-tip-bounds ancestor (the detail panel), not just the window', async () => {
     vi.stubGlobal('innerWidth', 1280);
     render(<div data-testid="box" data-tip-bounds><Tooltip label="Tooltip rộng"><button type="button">x</button></Tooltip></div>);

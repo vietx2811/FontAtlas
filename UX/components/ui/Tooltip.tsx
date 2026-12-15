@@ -18,8 +18,8 @@ type Props = {
   /** Chỉ hiện khi nội dung của phần tử thật sự bị cắt (ellipsis). */
   onlyIfTruncated?: boolean;
   delay?: number;
-  /** 'left': hiện bên trái phần tử (thanh công cụ dọc sát mép phải); thiếu chỗ thì quay về trên/dưới. */
-  side?: 'left';
+  /** 'left': hiện bên trái phần tử (thanh công cụ dọc sát mép phải); 'right': bên phải (dòng trong danh sách). Thiếu chỗ thì quay về trên/dưới. */
+  side?: 'left' | 'right';
 };
 
 type Handlers = {
@@ -83,10 +83,11 @@ export function Tooltip({ label, shortcut, children, disabled, onlyIfTruncated, 
     const r = t.getBoundingClientRect();
     const w = el.offsetWidth; const h = el.offsetHeight;
     const toLeft = side === 'left' && r.left - w - GAP >= EDGE;
-    if (toLeft) {
-      el.style.left = `${Math.round(r.left - w - GAP)}px`;
+    const toRight = side === 'right' && r.right + GAP + w <= window.innerWidth - EDGE;
+    if (toLeft || toRight) {
+      el.style.left = `${Math.round(toLeft ? r.left - w - GAP : r.right + GAP)}px`;
       el.style.top = `${Math.round(Math.min(Math.max(EDGE, r.top + r.height / 2 - h / 2), window.innerHeight - h - EDGE))}px`;
-      el.dataset.placement = 'left'; el.style.visibility = 'visible';
+      el.dataset.placement = toLeft ? 'left' : 'right'; el.style.visibility = 'visible';
       return;
     }
     const above = r.top - h - GAP >= EDGE;
