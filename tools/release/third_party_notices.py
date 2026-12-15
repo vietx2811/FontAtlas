@@ -76,6 +76,11 @@ DATA_ITEMS = [
      "license": "Font Atlas's own work", "origin": "Font Atlas project",
      "note": "Descriptor dictionary, superfamily table (family names), and localisation strings.",
      "texts": []},
+    {"name": "Personality scores (personality-model.json, personality-gf.json, personality-words.json)",
+     "files": ["UX/src-tauri/resources/personality-model.json", "UX/src-tauri/resources/personality-gf.json", "UX/src-tauri/resources/personality-words.json"],
+     "license": "Font Atlas's own data (derived statistics)", "origin": "Computed by Font Atlas: a small linear head fitted on image embeddings of the open font collection google/fonts, per-family labels written by Claude from specimen images against Font Atlas's own rubric, and a word list from that rubric",
+     "note": "Numbers, family names and words only; they contain no font outlines or font files.",
+     "texts": []},
 ]
 DATA_GLOBS = ["UX/public/*", "UX/src-tauri/crates/*/data/*", "UX/src-tauri/resources/*"]
 DATA_IGNORE = {"UX/src-tauri/resources/THIRD-PARTY-NOTICES.txt"}
