@@ -211,9 +211,8 @@ function SmartSetEditor({ api }: { api: Api }): React.JSX.Element {
         </div>
         <aside className="fa-sm-right" aria-live="polite">
           {preview
-            ? <><div className="fa-sm-big">{formatNumber(preview.faces)}</div><div className="fa-sm-sub">{t('smart.matches', { families: formatNumber(preview.families) })}</div></>
-            : <p className="fa-sm-hint">{t(group.items.length && !valid ? 'smart.preview.invalid' : 'smart.preview.empty')}</p>}
-          <NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} className="fa-sm-note" />
+            ? <><div className="fa-sm-big">{formatNumber(preview.faces)}</div><div className="fa-sm-sub">{t('smart.matches', { families: formatNumber(preview.families) })}<NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} /></div></>
+            : <p className="fa-sm-hint">{t(group.items.length && !valid ? 'smart.preview.invalid' : 'smart.preview.empty')}<NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} /></p>}
         </aside>
       </div>
     </Modal>
