@@ -90,4 +90,13 @@ export const SMART_I18N = {
   'smart.blocker.traits': 'đặc điểm hình',
   'smart.blocker.confidentOnly': 'chỉ nhãn chắc chắn',
   'smart.blocker.faceKeys': 'danh sách font chọn tay',
+  'smart.page.edit': 'Sửa điều kiện',
+  'smart.page.activate': 'Bật {n} font',
+  'smart.page.activateMore': 'Bật thêm {n}',
+  'smart.page.activateMore.tip': '{n} font mới khớp luật nhưng chưa bật. Bật chỉ bật các font đang khớp lúc bấm.',
+  'smart.join.all': 'và',
+  'smart.join.any': 'hoặc',
+  'smart.oneof': 'một trong:',
+  'smart.page.empty': 'Smart Set này chưa có font nào khớp.',
+  'smart.kind': 'Smart Set',
 } as const;

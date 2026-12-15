@@ -92,4 +92,13 @@ export const SMART_EN: Record<keyof typeof SMART_I18N, string> = {
   'smart.blocker.traits': 'traits',
   'smart.blocker.confidentOnly': 'confident labels only',
   'smart.blocker.faceKeys': 'a hand-picked font list',
+  'smart.page.edit': 'Edit conditions',
+  'smart.page.activate': 'Activate {n} fonts',
+  'smart.page.activateMore': 'Activate {n} more',
+  'smart.page.activateMore.tip': '{n} fonts now match the rules but are not on. Activate only turns on what matches at the moment you click.',
+  'smart.join.all': 'and',
+  'smart.join.any': 'or',
+  'smart.oneof': 'one of:',
+  'smart.page.empty': 'No fonts match this Smart Set yet.',
+  'smart.kind': 'Smart Set',
 };

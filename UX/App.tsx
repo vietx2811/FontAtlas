@@ -23,6 +23,7 @@ import { Splash } from './components/splash/Splash';
 import { readSplashEnabled } from './components/splash/splashState';
 import { AiActivationToasts } from './components/settings/AiActivationToasts';
 import { NoticeStack } from './components/NoticeStack';
+import { SmartSetBar } from './components/smartsets/SmartSetBar';
 import { SmartSetEditorHost } from './components/smartsets/SmartSetEditor';
 import { UpdateOverlay } from './components/update/UpdateOverlay';
 import { FaceActionsProvider } from './components/faces/FaceActions';
@@ -137,6 +138,7 @@ const Library_: React.FC<{ api: Api }> = ({ api }) => {
                   </> : <>
                     <main className="fa-main flex-1 min-w-0 h-full flex flex-col relative">
                         <TopBar api={api} />
+                        <SmartSetBar api={api} />
                         <div className="flex-1 min-h-0"><Library api={api} /></div>
                         <SampleComposer />
                         <SelectionPill api={api} />
