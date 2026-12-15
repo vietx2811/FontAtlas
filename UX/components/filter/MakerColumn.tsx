@@ -52,7 +52,7 @@ export function MakerColumn({ api, kind }: { api: Api; kind: MakerKindDto }): Re
   };
   const row = (r: { key: string; faces: number; families: number }, label: string) => (
     <li key={r.key} data-maker={r.key}>
-      <Tooltip label={t('maker.count', { families: formatNumber(r.families), faces: formatNumber(r.faces) })}>
+      <Tooltip side="right" label={t('maker.count', { families: formatNumber(r.families), faces: formatNumber(r.faces) })}>
         <label>
           <input type="checkbox" aria-description={t('maker.count', { families: formatNumber(r.families), faces: formatNumber(r.faces) })} checked={selected.includes(r.key)} onChange={() => toggle(r.key)} />
           <span>{label}</span>
