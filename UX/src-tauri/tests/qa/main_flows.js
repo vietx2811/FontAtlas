@@ -2807,6 +2807,33 @@
       if (note) { note.click(); dupOpen = !!(await wait(() => side93().find(b => /Trùng lặp/.test(b.textContent) && b.getAttribute('aria-current') === 'true') || document.querySelector('[data-testid=duplicates]'), 6000)); await snap('093-same-name-dups'); }
       await log('093-same-name-note', pair.length >= 1 && !!note && !!bolder && dupOpen, { chips: pair.length, samename: pair.slice(0, 3).map(p => p.dataset.samename), note: !!note, weights: [fw(pair[0]), fw(plain)], colors: [cl(pair[0]), cl(plain)], dupOpen });
     } catch (e) { await log('khối-lỗi: 093 anatomy/same-name', false, String(e && e.stack || e).slice(0, 400)); }
+    // Sidebar rail + bảng (1.0): ảnh mở / thu gọn / bảng nổi, sáng + tối (chỉ nội dung webview; đèn giao thông không nằm trong ảnh snapshot).
+    try {
+      const rootS = document.documentElement, wasS = rootS.dataset.theme;
+      const toggle = () => document.querySelector('.fa-rail button[aria-label="Thu gọn thanh bên"], .fa-rail button[aria-label="Mở rộng thanh bên"]');
+      const collapsed = () => document.querySelector('.fa-side')?.dataset.collapsed === 'true';
+      document.querySelector('[data-nav-id=all]')?.click(); await settle(400);
+      document.querySelectorAll('.fa-toast > button:last-child').forEach(b => b.click());
+      let okS = true;
+      for (const th of ['light', 'dark']) {
+        rootS.dataset.theme = th; await settle(500);
+        if (collapsed()) { toggle()?.click(); await settle(600); }
+        document.querySelector('[data-rail-area=library]')?.click(); await settle(300);
+        await snap('sidebar-open-' + th);
+        toggle()?.click(); await settle(600);
+        okS = okS && collapsed();
+        await snap('sidebar-collapsed-' + th);
+        document.querySelector('[data-rail-area=sets]')?.click(); await settle(500);
+        const fly = document.querySelector('[data-testid=side-panel]')?.dataset.fly === 'true';
+        okS = okS && fly;
+        await snap('sidebar-fly-' + th);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle(300);
+        okS = okS && document.querySelector('[data-testid=side-panel]')?.dataset.fly === 'false';
+        toggle()?.click(); await settle(600);
+      }
+      if (wasS === undefined) delete rootS.dataset.theme; else rootS.dataset.theme = wasS;
+      await log('sidebar-rail-states', okS && !collapsed(), { collapsedAtEnd: collapsed() });
+    } catch (e) { await log('khối-lỗi: sidebar rail', false, String(e && e.stack || e).slice(0, 400)); }
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
 })();
