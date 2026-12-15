@@ -89,6 +89,22 @@ describe('Sidebar', () => {
     expect(useUiStore.getState().view).toMatch(/^col:/);
   });
 
+  it('Smart Set: menu ghi Xoá Smart Set…, không có Nhân bản, hộp xác nhận nói chỉ xoá điều kiện', async () => {
+    const api = createMockApi();
+    const smart = await api.createCollection('Serif đọc dài', null);
+    const list = api.listCollections.bind(api);
+    api.listCollections = async () => (await list()).map(c => (c.id === smart.id ? { ...c, smart: true } : c));
+    render(<Sidebar api={api} pickFolder={async () => null} />);
+    await settle();
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^Serif đọc dài/ }));
+    await screen.findByRole('menu');
+    expect(screen.queryByRole('menuitem', { name: 'Nhân bản' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Xoá Font Set…' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá Smart Set…' }));
+    expect(await screen.findByText(/Chỉ xoá Smart Set và điều kiện của nó; các font vẫn còn/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Xoá Smart Set' })).toBeTruthy();
+  });
+
   it('menu + có "Smart Set mới…" mở hộp soạn (điểm vào cho 05)', async () => {
     useSmartSetEntry.getState().closeEditor();
     await mount();
@@ -115,6 +131,8 @@ describe('Sidebar', () => {
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Tạp chí/ }));
     await screen.findByRole('menu');
     expect(screen.queryByRole('menuitem', { name: 'Sửa điều kiện…' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Nhân bản' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Xoá Font Set…' })).toBeTruthy();
     void plain;
   });
 

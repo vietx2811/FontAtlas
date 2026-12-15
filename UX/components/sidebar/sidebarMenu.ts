@@ -13,7 +13,7 @@ export type SidebarMenuCtx = {
   /** Đọc lại và đo lại mọi font của nguồn / Library. */
   reanalyze?(): void;
   /** Dự án */
-  rename?(): void; /** Smart Set: mở hộp soạn điều kiện. */ editCriteria?(): void; activateAll?(): void; /** Số font trong dự án (itemCount). */ colSize?: number; deactivateAll?(): void; /** Số font ĐANG BẬT trong dự án; chưa biết (đang đếm) → undefined. */ colActive?: number; remove?(): void;
+  rename?(): void; /** Smart Set: mở hộp soạn điều kiện; `smart` đổi nhãn Xoá. */ editCriteria?(): void; smart?: boolean; activateAll?(): void; /** Số font trong dự án (itemCount). */ colSize?: number; deactivateAll?(): void; /** Số font ĐANG BẬT trong dự án; chưa biết (đang đếm) → undefined. */ colActive?: number; remove?(): void;
   /** Nguồn: bật / tắt mọi font của nguồn; số font của nguồn (faceCount); nguồn có font chưa vào Library → Đồng bộ. */
   srcSize?: number; srcActive?: number; activateSource?(): void; deactivateSource?(): void; syncToLibrary?(): void; syncCount?: number;
   /** Font Set / Pairing: nhân bản, xuất. Pairing: bật các font, xoá. */
@@ -68,7 +68,7 @@ export function buildSidebarMenu(kind: SidebarMenuKind, c: SidebarMenuCtx): Menu
       deactivateAllItem(c.colActive, c.deactivateAll),
       sep,
       ...(c.exportFonts ? [{ id: 'export', label: t('smenu.export'), disabled: c.colSize === 0, reason: t('smenu.export.none'), onSelect: c.exportFonts }, ...(c.exportZip ? [{ id: 'exportZip', label: t('smenu.exportZip'), disabled: c.colSize === 0, reason: t('smenu.export.none'), onSelect: c.exportZip }] : []), sep] : []),
-      { id: 'delete', label: t('smenu.deleteCollection'), danger: true, onSelect: c.remove },
+      { id: 'delete', label: t(c.smart ? 'smenu.deleteSmartSet' : 'smenu.deleteCollection'), danger: true, onSelect: c.remove },
     ];
     case 'tag': return [
       { id: 'filter', label: c.tagOn ? t('smenu.clearTag') : t('smenu.filterTag'), onSelect: c.filterByTag },
