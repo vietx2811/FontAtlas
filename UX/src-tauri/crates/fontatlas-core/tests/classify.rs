@@ -457,3 +457,33 @@ fn cosmos_bq_like_measures_classify_as_sans_not_uncertain() {
     assert!(c.confidence >= CONF_MIN - 0.04, "{c:?}");
     assert!(c.candidate.is_none());
 }
+
+/// Hồi quy "Futura Condensed Italic": sans italic hẹp, sidebearing thu nhỏ, nối nét đo cao chỉ vì nghiêng.
+/// Số đo lấy từ Barlow/Fira Sans Condensed Italic (GF); dựng trên fixture Fira Sans, không dùng file font thương mại.
+fn italic_condensed(italic: bool) -> ClassifyInput {
+    let mut i = inp("fira_sans_regular.ttf");
+    i.italic = italic;
+    i.m.slant_abs = Some(8.0);
+    i.m.spacing = Some(0.006);
+    i.m.connect = Some(0.85);
+    i.m.width = Some(0.79);
+    i
+}
+
+#[test]
+fn italic_condensed_sans_is_not_pushed_toward_script_by_slant_tight_spacing_or_connect() {
+    let c = classify(&italic_condensed(true));
+    let keys: Vec<&str> = c.signals.iter().filter(|s| s.vote == Some(Class::Script)).map(|s| s.key.as_str()).collect();
+    assert!(!keys.iter().any(|k| k.starts_with("connect_") || k.starts_with("spacing_") || *k == "slant"), "{keys:?}");
+    assert_ne!(best(&c), Class::Script, "{c:?}");
+    assert_eq!(c.likely(), None, "{c:?}");
+    assert_eq!(c.class, Class::Sans, "sans italic sạch phải được gán, không phải Unknown: {c:?}");
+}
+
+#[test]
+fn the_same_measures_on_an_upright_face_still_count_as_script_evidence() {
+    // đối chứng: bỏ phiếu chỉ tắt cho mặt italic; chữ viết thẳng đứng nối nét + sidebearing nhỏ vẫn bị tính
+    let c = classify(&italic_condensed(false));
+    assert!(c.signals.iter().any(|s| s.vote == Some(Class::Script) && s.key.starts_with("connect_")), "{c:?}");
+    assert!(c.signals.iter().any(|s| s.vote == Some(Class::Script) && s.key == "spacing_tiny"), "{c:?}");
+}

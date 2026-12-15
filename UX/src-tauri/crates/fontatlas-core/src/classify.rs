@@ -418,7 +418,9 @@ fn gather(i: &ClassifyInput, nm: &Nm) -> Votes {
             v.add_k(key, args, what, vote, w);
         }
     }
-    if let Some(x) = m.spacing {
+    // Mặt italic/oblique: nghiêng làm hộp các chữ hẹp chạm cả hai mép advance và thu sidebearing, nên "nối nét" và "sidebearing nhỏ" đo
+    // trên italic condensed/đậm (Futura, Barlow, Fira Sans Condensed Italic) là hệ quả của kiểu chữ, không phải dấu hiệu Script.
+    if let Some(x) = m.spacing.filter(|_| !i.italic) {
         cue(&mut v, x < 0.04, "spacing_tiny", &[x], format!("sidebearing rất nhỏ ({x:.2})"), Class::Script, 1.5);
         cue(&mut v, (0.04..0.06).contains(&x), "spacing_small", &[x], format!("sidebearing nhỏ ({x:.2})"), Class::Script, 0.7);
     }
@@ -426,7 +428,7 @@ fn gather(i: &ClassifyInput, nm: &Nm) -> Votes {
         cue(&mut v, x >= 5.0, "slant", &[x], format!("nghiêng {x:.0}°"), Class::Script, 1.5);
         cue(&mut v, (3.0..5.0).contains(&x), "slant_mild", &[x], format!("nghiêng nhẹ {x:.0}°"), Class::Script, 0.5);
     }
-    if let Some(x) = m.connect {
+    if let Some(x) = m.connect.filter(|_| !i.italic) {
         cue(&mut v, x >= 0.8, "connect_high", &[x*100.0], format!("{:.0}% chữ a–z chạm cả hai mép advance (nối nét)", x * 100.0), Class::Script, 1.5);
         cue(&mut v, (0.5..0.8).contains(&x), "connect_mid", &[x*100.0], format!("{:.0}% chữ a–z chạm cả hai mép advance", x * 100.0), Class::Script, 0.8);
     }
@@ -772,7 +774,9 @@ fn calibrate(v: &Votes, i: &ClassifyInput, class: Class, conf: f32) -> (Class, f
     let z = CAL_B + (0..15).map(|k| CAL_W[k] * (x[k] - CAL_MU[k]) / CAL_SD[k]).sum::<f32>();
     let p = 1.0 / (1.0 + (-z).exp());
     // Hiệu chỉnh fit trên mặt Regular; mặt italic (cue hình học lệch) đòi ngưỡng cao hơn. Chọn trên tune (mọi mặt).
-    let mut min = if i.italic { CONF_MIN + ITALIC_EXTRA } else { CONF_MIN };
+    // Ngưỡng nâng cho italic không áp cho Sans hoàn toàn không có phiếu Serif (Sans nghiêng đã không còn phiếu Script từ nghiêng/nối);
+    // còn Sans lẫn phiếu Serif (Lisu Bosa Italic: serif nghiêng) giữ ngưỡng nâng. Nếu vẫn đòi +0.06 cho mọi Sans italic thì gần 70% sans italic của GF thành Uncertain (đo: docs/team/eval/classify-italic-sans-2026-12-16.md).
+    let mut min = if i.italic && !(class == Class::Sans && sc[0] == 0.0) { CONF_MIN + ITALIC_EXTRA } else { CONF_MIN };
     // Sans có bằng chứng nhất quán (số đo chân phẳng ≥ 2 điểm, không phiếu Serif/Mono, không Script ≥ 1.0 hay Display ≥ 1.0):
     // ngưỡng nới nhẹ — hồi quy chung phạt các mặt đậm/hẹp (aperture, counter nhỏ) dù chúng vẫn là Sans.
     if class == Class::Sans && !i.italic && sc[1] >= 2.0 && sc[0] == 0.0 && sc[3] == 0.0 && sc[2] < SCRIPT_NOISE_MIN {
