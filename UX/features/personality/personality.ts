@@ -28,7 +28,8 @@ export function personalityChips(info: PersonalityDimInfoDto[] | null | undefine
 }
 
 /** Tooltip của một chiều: nghĩa + facet Aaker + nguồn + độ tin cậy + trạng thái Beta. */
-export function personalityTip(c: PersonalityChip): string {
+export function personalityTip(c: PersonalityChip, short = false): string {
+  if (short) return [t(`per.dim.${c.dim}.tip` as I18nKey), c.validated ? t('per.beta.validated') : t('per.beta.unvalidated')].join('\n');
   const src = c.source === 'claude' ? t('per.src.claude') : t('per.src.head');
   return [
     t(`per.dim.${c.dim}.tip` as I18nKey),

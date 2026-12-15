@@ -51,7 +51,7 @@ export function BasisPopover({ basis, onBasis, roles, anchor, onApply, onClose, 
         <section><h4>{t('basis.personality')} <span className="fa-pers-beta">{t('per.beta')}</span></h4>
           <div className="fa-basis-chips" role="group" aria-label={t('basis.personality')} data-testid="basis-personality">
             {personalityDims.map(d => (
-              <Tooltip key={d.dim} label={<span className="fa-ptip">{personalityTip({ dim: d.dim, validated: d.validated })}</span>}>
+              <Tooltip key={d.dim} side="bottom" label={<span className="fa-ptip">{personalityTip({ dim: d.dim, validated: d.validated }, true)}</span>}>
                 <button type="button" className="fa-tray-chip" aria-pressed={basis.personality === d.dim} data-dim={d.dim} data-validated={d.validated ? 'true' : 'false'} onClick={() => onBasis(togglePersonality(basis, d.dim))}>{dimName(d.dim)}</button>
               </Tooltip>))}
           </div></section>)}

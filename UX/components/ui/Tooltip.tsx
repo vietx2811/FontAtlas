@@ -19,7 +19,7 @@ type Props = {
   onlyIfTruncated?: boolean;
   delay?: number;
   /** 'left': hiện bên trái phần tử (thanh công cụ dọc sát mép phải); 'right': bên phải (dòng trong danh sách). Thiếu chỗ thì quay về trên/dưới. */
-  side?: 'left' | 'right';
+  side?: 'left' | 'right' | 'bottom';
 };
 
 type Handlers = {
@@ -90,7 +90,7 @@ export function Tooltip({ label, shortcut, children, disabled, onlyIfTruncated, 
       el.dataset.placement = toLeft ? 'left' : 'right'; el.style.visibility = 'visible';
       return;
     }
-    const above = r.top - h - GAP >= EDGE;
+    const above = side !== 'bottom' && r.top - h - GAP >= EDGE;
     const top = above ? r.top - h - GAP : r.bottom + GAP;
     // Tổ tiên có data-tip-bounds (vd panel chi tiết) thì tooltip không tràn ra ngoài khung đó.
     const b = t.closest('[data-tip-bounds]')?.getBoundingClientRect();
