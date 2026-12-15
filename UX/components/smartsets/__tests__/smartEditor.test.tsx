@@ -16,7 +16,7 @@ describe('hộp soạn Smart Set', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect((screen.getByLabelText('Tên Smart Set') as HTMLInputElement).value).toBe('Smart Set mới');
     expect((screen.getByRole('button', { name: 'Lưu Smart Set' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('Thêm điều kiện để xem số font khớp.')).toBeTruthy();
+    expect(screen.getByText('Chưa có điều kiện')).toBeTruthy();
   });
 
   it('thêm điều kiện Yêu thích=Có → xem trước số font → lưu gọi createSmartSet với luật đúng', async () => {

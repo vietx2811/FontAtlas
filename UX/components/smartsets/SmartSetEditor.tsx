@@ -126,10 +126,10 @@ function RowEditor({ api, row, parent, nested, onChange, onRemove }: { api: Api;
 function MatchToggle({ value, onChange }: { value: 'all' | 'any'; onChange(v: 'all' | 'any'): void }): React.JSX.Element {
   return (
     <div className="fa-sm-match"><span>{t('smart.match')}</span>
-      <span className="fa-sm-seg" role="group" aria-label={t('smart.match')}>
+      <span className="fa-sm-seg" role="group" aria-label={t('smart.match')} title={t('smart.match.tip')}>
         {(['all', 'any'] as const).map(m => <button key={m} type="button" aria-pressed={value === m} onClick={() => onChange(m)}>{t(`smart.${m}`)}</button>)}
       </span>
-      <span>{t('smart.match.tail')}</span></div>
+    </div>
   );
 }
 
@@ -196,7 +196,11 @@ function SmartSetEditor({ api }: { api: Api }): React.JSX.Element {
           <div className="fa-sm-rows">{rowsOf(group.items, null, group.match)}</div>
           <div className="fa-sm-adds">
             <button type="button" onClick={() => setItems(null, xs => [...xs, newRow()])}>+ {t('smart.add.cond')}</button>
-            {!group.items.some(isGroup) && <button type="button" onClick={() => setItems(null, xs => [...xs, { match: 'any', items: [newRow()] }])}>+ {t('smart.add.group')}</button>}
+            {!group.items.some(isGroup) && (
+              <details className="fa-sm-opts"><summary>{t('smart.more')}</summary>
+                <button type="button" onClick={() => setItems(null, xs => [...xs, { match: 'any', items: [newRow()] }])}>+ {t('smart.add.group')}</button>
+              </details>
+            )}
           </div>
           <div className="fa-sm-foot">
             {err && <span className="fa-sm-err" role="alert">{t('smart.err.save')}</span>}
@@ -209,7 +213,7 @@ function SmartSetEditor({ api }: { api: Api }): React.JSX.Element {
           {preview
             ? <><div className="fa-sm-big">{formatNumber(preview.faces)}</div><div className="fa-sm-sub">{t('smart.matches', { families: formatNumber(preview.families) })}</div></>
             : <p className="fa-sm-hint">{t(group.items.length && !valid ? 'smart.preview.invalid' : 'smart.preview.empty')}</p>}
-          <p className="fa-sm-note">{t('smart.live.note')}</p>
+          <NoteMark kind="info" glyph="?" inline text={t('smart.live.short')} className="fa-sm-note" />
         </aside>
       </div>
     </Modal>
