@@ -34,6 +34,8 @@
 .fa-gf-page { position: relative; }
 .fa-gf-page > .fa-topbar { position: absolute; top: 0; left: 0; right: 0; }
 .fa-gf-page .fa-fam-grid { box-sizing: border-box; padding-top: var(--topbar-h, 48px); scroll-padding-top: var(--topbar-h, 48px); }
+/* Panel chi tiết (một họ hoặc nhiều họ) nằm dưới thanh trên, không để thanh che tên và nút đóng. */
+.fa-gf-body > :not(.fa-gf-main) { margin-top: var(--topbar-h, 48px); }
 .dup { position: relative; }
 .dup > .dup-h { position: absolute; top: 0; left: 0; right: 0; box-sizing: border-box; }
 .dup .dup-body { padding-top: calc(var(--topbar-h, 48px) + 4px); scroll-padding-top: var(--topbar-h, 48px); }
