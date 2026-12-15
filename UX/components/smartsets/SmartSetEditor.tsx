@@ -1,4 +1,5 @@
 // Hộp soạn điều kiện Smart Set (mock Smart Sets, màn 3–4): trái = tên + luật, phải = số font khớp.
+import { useUiStore } from '../../store/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Api } from '../../api';
 import type { RuleOpDto, RuleGroupDto } from '../../bindings';
@@ -181,7 +182,9 @@ function SmartSetEditor({ api }: { api: Api }): React.JSX.Element {
       const c = req.id != null ? await api.updateSmartSet(req.id, dto) : await api.createSmartSet(name.trim(), null, dto);
       if (req.id != null && name.trim() !== (req.name ?? name.trim())) await api.renameCollection(req.id, name.trim());
       useScanStore.getState().bump(); // sidebar nạp lại danh sách Font Sets
-      req.onSaved?.(c); close();
+      // Tạo mới mà không ai dặn đi đâu (vd. từ nút + ở thanh bên): mở luôn Smart Set vừa tạo để thấy kết quả.
+      if (req.onSaved) req.onSaved(c); else if (!editing) useUiStore.getState().setView(`col:${c.id}`);
+      close();
     } catch { setErr(true); setBusy(false); }
   };
   return (

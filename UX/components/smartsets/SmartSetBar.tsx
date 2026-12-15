@@ -15,10 +15,6 @@ import { Icon } from '../sidebar/icons';
 import { CONFIRM_ACTIVATE_FROM } from '../sidebar/sidebarMenu';
 import './smartBar.css';
 
-/** Danh sách + tia sáng: Smart Set. (Icon dòng sidebar do 06 thêm vào bộ icon chung.) */
-const SmartIcon = (): React.JSX.Element => (
-  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h9M4 12h6M4 17h9M17.5 4.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" /></svg>
-);
 const isGroup = (x: UiRow | UiGroup): x is UiGroup => 'items' in x;
 
 function RowChip({ row }: { row: UiRow }): React.JSX.Element {
@@ -75,16 +71,16 @@ export function SmartSetBar({ api }: { api: Api }): React.JSX.Element | null {
   return (
     <section className="fa-smb" aria-label={col.name} data-testid="smart-bar">
       <div className="fa-smb-top">
-        <span className="fa-smb-title"><SmartIcon /><span>{t('smart.kind')}</span></span>
+        <span className="fa-smb-title"><Icon name="listSpark" size={16} /><span>{t('smart.kind')}</span></span>
         <div className="fa-smb-actions">
           <button type="button" className="fa-smb-btn" data-testid="smart-edit" onClick={() => openSmartSetEditor({ id: col.id, name: col.name })}><Icon name="sliders" size={14} />{t('smart.page.edit')}</button>
-          <button type="button" className="fa-smb-btn primary" data-testid="smart-activate" disabled={col.itemCount === 0} title={more > 0 ? t('smart.page.activateMore.tip', { n: formatNumber(more) }) : undefined} onClick={activate}>
+          {(col.itemCount > 0 || more > 0) && <button type="button" className="fa-smb-btn primary" data-testid="smart-activate" title={more > 0 ? t('smart.page.activateMore.tip', { n: formatNumber(more) }) : undefined} onClick={activate}>
             <Icon name="play" size={13} />{more > 0 ? t('smart.page.activateMore', { n: formatNumber(more) }) : t('smart.page.activate', { n: formatNumber(col.itemCount) })}
-          </button>
+          </button>}
         </div>
       </div>
       {rules && <RuleChips group={rules} />}
-      <p className="fa-smb-note">{col.itemCount === 0 ? t('smart.page.empty') : t('smart.live.note')}</p>
+      <p className="fa-smb-note">{t('smart.live.note')}</p>
       {confirm && (
         <Modal title={t('act.all.title', { n: col.itemCount })} onClose={() => setConfirm(false)}>
           <p>{t('act.all.body')}</p>
