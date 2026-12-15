@@ -2834,6 +2834,28 @@
       if (wasS === undefined) delete rootS.dataset.theme; else rootS.dataset.theme = wasS;
       await log('sidebar-rail-states', okS && !collapsed(), { collapsedAtEnd: collapsed() });
     } catch (e) { await log('khối-lỗi: sidebar rail', false, String(e && e.stack || e).slice(0, 400)); }
+    // Smart Set thật (create_smart_set trên dữ liệu tạm): dòng ở sidebar có icon riêng (không chấm màu), kéo thả không thả vào được, menu có Sửa điều kiện.
+    try {
+      const sm = await inv('create_smart_set', { name: 'QA Smart Serif', color: null, rules: { match: 'all', rules: [{ field: 'format', op: 'is', value: 'ttf' }] } });
+      window.dispatchEvent(new Event('focus')); await settle(900);
+      document.querySelector('[data-rail-area=sets]')?.click(); await settle(500);
+      const rowS = () => [...document.querySelectorAll('[data-pane=sets] .fa-nav')].find(b => /QA Smart Serif/.test(b.getAttribute('aria-label') || ''));
+      const gotRow = await wait(() => rowS(), 8000);
+      const list = await inv('list_collections');
+      const flag = list.find(c => c.id === sm.id)?.smart === true;
+      const noSwatch = !!gotRow && !gotRow.querySelector('.fa-swatch') && !!gotRow.querySelector('svg');
+      const noDrop = !!gotRow && !gotRow.closest('.fa-nav-wrap')?.hasAttribute('data-drop-col');
+      const rootT = document.documentElement, wasT = rootT.dataset.theme;
+      for (const th of ['light', 'dark']) { rootT.dataset.theme = th; await settle(500); await snap('sidebar-smart-set-' + th); }
+      if (wasT === undefined) delete rootT.dataset.theme; else rootT.dataset.theme = wasT;
+      gotRow?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 140 })); await settle(500);
+      const items = [...document.querySelectorAll('[role=menuitem]')].map(x => x.textContent);
+      const menuOk = items.some(x => /Sửa điều kiện/.test(x)) && items.some(x => /Xoá Smart Set/.test(x)) && !items.some(x => /Nhân bản/.test(x));
+      await snap('sidebar-smart-set-menu');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle(300);
+      await log('sidebar-smart-set-row', flag && noSwatch && noDrop && menuOk, { flag, noSwatch, noDrop, items });
+      try { await inv('delete_collection', { id: sm.id }); } catch (e) {}
+    } catch (e) { await log('khối-lỗi: sidebar smart set', false, String(e && e.stack || e).slice(0, 400)); }
     await log('done', true, '');
   } catch (e) { await log('error', false, String(e && e.stack || e)); }
 })();
