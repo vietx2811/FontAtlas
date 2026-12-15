@@ -3,6 +3,9 @@ import { Modal } from '../Modal';
 import type { FaceDetailDto } from '../../api';
 import { Tooltip } from '../ui/Tooltip';
 import { t } from '../../i18n';
+import type { MakerKindDto, MakerRefDto } from '../../bindings';
+import { filterByMaker } from '../../features/goto/filterByMaker';
+import { MAKER_LABEL } from '../filter/filterTypes';
 
 type Props = { detail: FaceDetailDto | null; expanded: boolean; onToggle(): void; onReveal(): void };
 const clean = (v: string | null | undefined): string | null => (v && v.trim() ? v.trim() : null);
@@ -15,10 +18,14 @@ export function FontInfoCard({ detail, expanded, onToggle, onReveal }: Props): R
   const [licOpen, setLicOpen] = useState(false);
   if (!detail) return null;
   const m = detail.metadata;
-  type Row = { id: string; label: string; value: string | null; cls?: string };
-  const base: Row[] = [{ id: 'designer', label: t('info.designer'), value: clean(m.designer) }];
+  type Row = { id: string; label: string; value: string | null; cls?: string; makers?: { kind: MakerKindDto; refs: MakerRefDto[] } };
+  const makerRow = (id: string, label: string, kind: MakerKindDto, refs: MakerRefDto[], plain: string | null): Row =>
+    refs.length ? { id, label, value: refs.map(r => r.name).join(', '), makers: { kind, refs } } : { id, label, value: plain };
+  const base: Row[] = [
+    makerRow('designer', t('info.designer'), 'designer', detail.designers ?? [], clean(m.designer)),
+  ];
   const more: Row[] = [
-    { id: 'license', label: t('info.license'), value: paras(m.license), cls: 'long' }, { id: 'manufacturer', label: t('info.manufacturer'), value: clean(m.manufacturer) },
+    { id: 'license', label: t('info.license'), value: paras(m.license), cls: 'long' }, makerRow('manufacturer', detail.foundry ? MAKER_LABEL.foundry : t('info.manufacturer'), 'foundry', detail.foundry ? [detail.foundry] : [], clean(m.manufacturer)),
     { id: 'version', label: t('info.version'), value: clean(m.version) }, { id: 'copyright', label: t('info.copyright'), value: paras(m.copyright), cls: 'soft long' }, { id: 'file', label: t('info.file'), value: clean(detail.file.path), cls: 'mono' },
   ];
   // Library: gọn một dòng (Đã có / Chưa có); mở rộng thì liệt kê từng vị trí bản chép. Thiếu `locations` = BE chưa có Library.
@@ -33,10 +40,14 @@ export function FontInfoCard({ detail, expanded, onToggle, onReveal }: Props): R
   const rows = [...base, ...(expanded ? more : [])].filter(r => r.value);
   return (
     <dl className="fa-meta-card">
-      {rows.map(({ id, label, value: v, cls }) => (
+      {rows.map(({ id, label, value: v, cls, makers }) => (
         <div key={id} data-row={id}>
           <dt>{label}</dt>
-          {id === 'license' && isLong(v!) ? (
+          {makers ? (
+            <dd className="fa-meta-makers">
+              {makers.refs.map(r => <Tooltip key={r.key} label={t('maker.show', { name: r.name })}><button type="button" className="fa-linkbtn" onClick={() => filterByMaker(makers.kind, r)}>{r.name}</button></Tooltip>)}
+            </dd>
+          ) : id === 'license' && isLong(v!) ? (
             <dd className="long clamp">
               <span className="fa-clamp3" data-testid="license-text">{v}</span>
               <button type="button" className="fa-linkbtn" data-testid="license-full" onClick={() => setLicOpen(true)}>{t('info.licenseFull')}</button>

@@ -81,6 +81,7 @@ export function toFaceQueryDto(q: FaceQuery): FaceQueryDto {
     anatomy: q.anatomy ?? [],
     anatomyGroup: q.anatomyGroup ?? 'face',
     gfTags: q.gfTags ?? [],
+    foundries: q.foundries ?? [], designers: q.designers ?? [],
     otFeatures: q.otFeatures ?? [], otMode: q.otMode ?? 'all', color: q.color ?? null, formats: q.formats ?? [], styleCount: q.styleCount ?? null,
   };
 }
@@ -261,6 +262,7 @@ export function createTauriApi(): Api {
     classFacets: (q = {}) => call('class_facets', { q: toFaceQueryDto(q) }),
     anatomyFacets: (q = {}) => call('anatomy_facets', { q: toFaceQueryDto(q) }),
     filterFacets: (q = {}) => call('filter_facets', { q: toFaceQueryDto(q) }),
+    makerFacets: (q, kind, search) => call('maker_facets', { q: toFaceQueryDto(q), kind, search }),
     setClassificationOverride: over => none(call('set_classification_override', { over })),
     clearClassificationOverride: face => none(call('clear_classification_override', { face })),
     pairCandidates: (face, opts) => call('pair_candidates', { face, opts }),

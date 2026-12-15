@@ -67,7 +67,8 @@ pub fn facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<GfTagCountDto>, 
 pub fn sync(state: &AppState) -> Result<(), CmdError> {
     let (Some(ix), Some(table)) = (gf::index(state), gf::tag_table(state)) else { return Ok(()) };
     let _one = state.gf.tag_sync.lock().unwrap_or_else(|e| e.into_inner());
-    let sig = format!("{}|{}|{}", ix.catalog.repo_commit, gf::tags_stamp(state), state.with_store(|s| Ok(s.gf_faces_stamp()?))?);
+    // "d1": đổi khi luật gắn designer đổi, để thư viện đã khớp tag được khớp lại
+    let sig = format!("d1|{}|{}|{}", ix.catalog.repo_commit, gf::tags_stamp(state), state.with_store(|s| Ok(s.gf_faces_stamp()?))?);
     if state.with_store(|s| Ok(s.gf_tags_sig()?))?.as_deref() == Some(sig.as_str()) {
         return Ok(());
     }
@@ -75,24 +76,28 @@ pub fn sync(state: &AppState) -> Result<(), CmdError> {
     let families: HashMap<String, &Family> = ix.catalog.families.iter().map(|f| (norm(&f.family), f)).collect();
     let installed = gf::installed(state);
     let mut rows = Vec::new();
+    let mut designers = Vec::new();
     for c in state.with_store(|s| Ok(s.gf_candidates()?))? {
         let name = norm(&c.family);
         let Some(fam) = families.get(&name) else { continue };
         let tags = table.family(&fam.family);
-        if tags.is_empty() {
-            continue;
-        }
         let downloaded = installed.get(&name).is_some_and(|(dir, p)| {
             let file = Path::new(&c.path);
             file.parent() == Some(dir) && p.files.iter().any(|f| file.file_name().is_some_and(|n| n == f.name.as_str()))
         });
         let exact = downloaded || same_file(state, &c, fam)?;
         let same_name = c.postscript_name.as_deref().is_some_and(|ps| fam.styles.iter().any(|s| s.post_script_name == ps));
-        if exact || same_name {
+        if exact && !fam.designers.is_empty() {
+            designers.push((c.key, fam.designers.clone()));
+        }
+        if (exact || same_name) && !tags.is_empty() {
             rows.push((c.key, GfFaceTags { exact, tags: tags.to_vec() }));
         }
     }
-    state.with_store(|s| Ok(s.gf_replace_tags(&sig, &rows)?))
+    state.with_store(|s| {
+        s.set_gf_designers(&designers)?;
+        Ok(s.gf_replace_tags(&sig, &rows)?)
+    })
 }
 
 /// Size + sha256 bằng một file của họ trong danh mục. Chỉ băm khi size khớp; sha256 được nhớ theo nội dung.

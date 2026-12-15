@@ -12,6 +12,7 @@ pub mod langdata;
 pub mod pairing;
 pub mod rename;
 mod load;
+pub mod makers;
 mod metadata;
 mod metric;
 mod vietnamese;

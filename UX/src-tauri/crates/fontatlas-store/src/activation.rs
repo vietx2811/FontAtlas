@@ -425,6 +425,8 @@ impl Store {
                      SELECT 1 FROM u.collection_items ci
                      WHERE ci.hash = r.hash
                        AND ci.collection_id = CAST(substr(r.reason, 12) AS INTEGER))
+                   -- Smart Set: face rời set vì dữ liệu đổi KHÔNG được tự tắt font; chỉ tắt/xoá set mới gỡ lý do
+                   AND NOT EXISTS (SELECT 1 FROM u.smart_rules s WHERE s.collection_id = CAST(substr(r.reason, 12) AS INTEGER))
                  ORDER BY r.hash",
             )?;
             st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?

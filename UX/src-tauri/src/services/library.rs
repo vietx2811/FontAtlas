@@ -58,6 +58,8 @@ pub(crate) fn to_store_query(q: &FaceQueryDto) -> FaceQuery {
         style_count: q.style_count,
         badge_lang: Some(q.badge_lang.clone().unwrap_or_else(|| crate::services::langs::DEFAULT_BADGE_LANG.to_string())),
         gf_tags: q.gf_tags.clone(),
+        foundries: q.foundries.clone(),
+        designers: q.designers.clone(),
         anatomy_group: match q.anatomy_group {
             crate::dto::library::AnatomyGroupDto::Face => fontatlas_store::AnatomyGroup::Face,
             crate::dto::library::AnatomyGroupDto::Family => fontatlas_store::AnatomyGroup::Family,
@@ -136,11 +138,35 @@ pub fn filter_facets(state: &AppState, q: &FaceQueryDto) -> Result<crate::dto::l
 }
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
-    // lọc theo tag đọc bảng dẫn xuất: khớp lại trước khi giữ khoá Store
-    if !q.gf_tags.is_empty() {
+    // thành viên Smart Set được ghi sẵn: đồng bộ trước khi lọc theo set
+    if let Some(id) = q.collection_id {
+        crate::services::smart_sets::refresh_set(state, id);
+    }
+    // lọc theo tag / designer đọc bảng dẫn xuất từ Google Fonts: khớp lại trước khi giữ khoá Store
+    if !q.gf_tags.is_empty() || !q.designers.is_empty() {
         crate::services::gf_tags::sync(state)?;
     }
     query_faces_within(state, q, None)
+}
+
+/// Danh sách hãng hoặc người thiết kế kèm số family trong tập thoả các bộ lọc khác; `search` không phân biệt hoa thường, dấu.
+pub fn maker_facets(state: &AppState, q: &FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Result<Vec<MakerCountDto>, CmdError> {
+    if kind == MakerKindDto::Designer || !q.designers.is_empty() {
+        crate::services::gf_tags::sync(state)?;
+    }
+    let scope = scope_of(state, q)?;
+    let sq = to_store_query(q);
+    let kind = match kind {
+        MakerKindDto::Foundry => fontatlas_store::MakerKind::Foundry,
+        MakerKindDto::Designer => fontatlas_store::MakerKind::Designer,
+    };
+    let needle = search.map(|s| fontatlas_store::vi_fold(&s)).filter(|s| !s.is_empty());
+    let rows = state.with_store(|s| Ok(s.maker_facets(&sq, scope.as_deref(), kind)?))?;
+    Ok(rows
+        .into_iter()
+        .filter(|m| needle.as_ref().is_none_or(|n| m.key.contains(n.as_str())))
+        .map(|m| MakerCountDto { key: m.key, name: m.name, faces: m.faces, families: m.families })
+        .collect())
 }
 
 /// Trạng thái Library của từng hàng (theo hash hex), cùng thứ tự; lỗi → rỗng (trường bị bỏ, giao diện coi là chưa biết).
@@ -467,7 +493,15 @@ pub fn set_favorite(state: &Arc<AppState>, face: &FaceKeyDto, on: bool) -> Resul
 use fontatlas_store::FaceKey;
 
 pub fn list_collections(state: &AppState) -> Result<Vec<CollectionDto>, CmdError> {
-    state.with_user(|u| Ok(u.collections()?.into_iter().map(Into::into).collect()))
+    crate::services::smart_sets::refresh(state);
+    let mut list: Vec<CollectionDto> = state.with_user(|u| Ok(u.collections()?.into_iter().map(Into::into).collect()))?;
+    if list.iter().any(|c| c.smart) {
+        let new = state.with_store(|s| Ok(s.smart_new_matches()?))?;
+        for c in &mut list {
+            c.new_matches = new.get(&c.id).copied().unwrap_or(0);
+        }
+    }
+    Ok(list)
 }
 
 pub fn create_collection(

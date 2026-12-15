@@ -106,6 +106,8 @@ describe('thanh công cụ kính liền + scroll edge', () => {
   it('trang Google Fonts và Trùng lặp cũng cho nội dung cuộn dưới thanh', () => {
     expect(find('.fa-gf-page > .fa-topbar', 'position: absolute')).toBeDefined();
     expect(find('.fa-gf-page .fa-fam-grid', 'padding-top: var(--topbar-h')).toBeDefined();
+    // Panel chi tiết bên phải nằm dưới thanh trên: thanh không được che tên họ và nút đóng.
+    expect(find('.fa-gf-body > :not(.fa-gf-main)', 'margin-top: var(--topbar-h')).toBeDefined();
     expect(find('.dup > .dup-h', 'position: absolute')).toBeDefined();
     expect(find('.dup .dup-body', 'padding-top: calc(var(--topbar-h')).toBeDefined();
     expect(read('../../online/GoogleFontsPage.tsx')).toContain('useTopbarHeight(');

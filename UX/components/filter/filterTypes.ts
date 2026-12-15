@@ -9,10 +9,14 @@ import { AXIS_GROUPS } from './axisGroups';
 export const isAxisType = (id: string): boolean => AXIS_GROUPS.some(g => g.axes.includes(id));
 
 /** Mục không áp được cho họ chưa tải (cần đo hình chữ / đọc file): ẩn ở trang Google Fonts. Weight, Width lọc được theo danh mục. */
-export const catalogHidden = (id: string): boolean => id === 'anatomy' || id === 'ot' || id === 'gftags' || (isAxisType(id) && id !== 'weight_class' && id !== 'width_class' && id !== 'contrast');
+export const catalogHidden = (id: string): boolean => id === 'anatomy' || id === 'ot' || id === 'gftags' || id === 'foundry' || id === 'designer' || (isAxisType(id) && id !== 'weight_class' && id !== 'width_class' && id !== 'contrast');
+
+/** Thuật ngữ, luôn tiếng Anh. */
+export const MAKER_LABEL = { foundry: 'Foundry', designer: 'Designer' } as const;
 
 export function typeLabel(id: string): string {
   switch (id) {
+    case 'foundry': case 'designer': return MAKER_LABEL[id];
     case 'gftags': return t('gft.title');
     case 'class': return t('adv.class');
     case 'style': return t('adv.style');
@@ -52,6 +56,7 @@ export function typeOfChip(id: string): string {
   if (head === 'ot') return 'ot';
   if (head === 'format') return 'format';
   if (head === 'gftag') return 'gftags';
+  if (head === 'foundry' || head === 'designer') return head;
   if (id === 'styleCount') return 'styles';
   return id;
 }

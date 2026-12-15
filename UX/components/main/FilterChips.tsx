@@ -16,6 +16,8 @@ import { termName } from '../ui/terms';
 import { AXIS_META, numberText, plainAxisValue, unitText } from '../detail/tabs/measurements';
 import { PLAIN_AXIS_NAMES } from '../ui/termNames';
 import { gfTagId } from '../../features/gf-tags/gfTags';
+import { useMakersStore } from '../../store/makers';
+import { MAKER_LABEL } from '../filter/filterTypes';
 
 export type Chip = { id: string; label: string; remove(f: LibraryFilters): LibraryFilters };
 
@@ -61,6 +63,9 @@ export function filterChips(f: LibraryFilters, sources: SourceDto[] = [], view =
   for (const v of f.formats ?? []) out.push({ id: `format:${v}`, label: v.toUpperCase(), remove: x => { const next = (x.formats ?? []).filter(a => a !== v); const { formats: _, ...rest } = x; return next.length ? { ...rest, formats: next } : rest; } });
   if (f.styleCount) out.push({ id: 'styleCount', label: t('filter.styles', { range: styleRangeLabel(f.styleCount) }), remove: drop('styleCount') });
   for (const path of f.gfTags ?? []) out.push({ id: `gftag:${path}`, label: t('gft.chip', { name: gfTagId(path)?.label ?? path }), remove: x => { const next = (x.gfTags ?? []).filter(a => a !== path); const { gfTags: _, ...rest } = x; return next.length ? { ...rest, gfTags: next } : rest; } });
+  for (const [kind, field] of [['foundry', 'foundries'], ['designer', 'designers']] as const) {
+    for (const key of f[field] ?? []) out.push({ id: `${kind}:${key}`, label: t('maker.chip', { kind: MAKER_LABEL[kind], name: key ? useMakersStore.getState().names[`${kind}:${key}`] ?? key : t('maker.unknown') }), remove: x => { const next = (x[field] ?? []).filter(a => a !== key); const { [field]: _, ...rest } = x; return next.length ? { ...rest, [field]: next } : rest; } });
+  }
   return out;
 }
 
