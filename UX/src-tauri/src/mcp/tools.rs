@@ -399,7 +399,7 @@ pub fn specs() -> Vec<Spec> {
             schema: object(json!({}), &[]),
             output: returns(&[("duplicateGroups", "integer"), ("missingFiles", "integer"), ("nameClashes", "array"), ("problems", "integer")]),
         },
-        Spec { name: "list_font_sets", description: "Font Sets, the user's saved groups of fonts (only when sharing Pairings and Font Sets is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
+        Spec { name: "list_font_sets", description: "Font Sets, the user's saved groups of fonts (only when sharing Pairings and Font Sets is turned on in FontAtlas). Each item has smart: true for a Smart Set, whose members follow its rules.", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec { name: "list_tags", description: "Tags (only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec { name: "list_pairings", description: "Pairings (client or project font sets; only when sharing is turned on in FontAtlas).", schema: object(paging(json!({})), &[]), output: page_schema() },
         Spec {
@@ -1387,8 +1387,18 @@ fn paged_names(c: &Ctx, a: &Args, all: Vec<(i64, String)>, tags: bool) -> Result
 
 fn list_collections(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     c.require_sharing()?;
-    let all = library::list_collections(&c.r.state)?.into_iter().map(|x| (x.id, x.name)).collect();
-    paged_names(c, a, all, false)
+    let list = library::list_collections(&c.r.state)?;
+    let smart: std::collections::HashSet<i64> = list.iter().filter(|x| x.smart).map(|x| x.id).collect();
+    let all = list.into_iter().map(|x| (x.id, x.name)).collect();
+    let mut out = paged_names(c, a, all, false)?;
+    // Smart Set: thành viên theo luật (không thêm/bỏ tay)
+    if let Some(items) = out.get_mut("items").and_then(Value::as_array_mut) {
+        for it in items {
+            let on = it.get("id").and_then(Value::as_i64).is_some_and(|id| smart.contains(&id));
+            it["smart"] = json!(on);
+        }
+    }
+    Ok(out)
 }
 
 fn list_tags(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
