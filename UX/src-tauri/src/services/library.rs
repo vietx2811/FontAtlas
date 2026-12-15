@@ -148,7 +148,7 @@ fn sync_for_query(state: &AppState, q: &FaceQueryDto) -> Result<(), CmdError> {
     // nhãn tính cách của họ Google Fonts cũng ghi cùng lượt khớp này
     let by_dim = q.personality.as_ref().is_some_and(|p| !p.is_empty())
         || matches!(q.sort, SortKeyDto::Sincerity | SortKeyDto::Excitement | SortKeyDto::Competence | SortKeyDto::Sophistication | SortKeyDto::Ruggedness);
-    if !q.gf_tags.is_empty() || !q.designers.is_empty() || !q.classes.is_empty() || !q.subclasses.is_empty() || by_dim {
+    if !q.gf_tags.is_empty() || !q.designers.is_empty() || !q.classes.is_empty() || !q.subclasses.is_empty() || by_dim || personality_word(q).is_some() {
         crate::services::gf_tags::sync(state)?;
     }
     Ok(())
@@ -156,7 +156,22 @@ fn sync_for_query(state: &AppState, q: &FaceQueryDto) -> Result<(), CmdError> {
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
     sync_for_query(state, q)?;
-    query_faces_within(state, q, None)
+    let page = query_faces_within(state, q, None)?;
+    // ô tìm kiếm là một từ tính cách ("thô ráp", "rugged") mà không font nào mang tên đó → lọc theo chiều ấy
+    if page.total == 0
+        && let Some(dim) = personality_word(q)
+    {
+        let mut by_word = q.clone();
+        by_word.text = None;
+        by_word.personality.get_or_insert_with(Vec::new).push(dim);
+        return query_faces_within(state, &by_word, None);
+    }
+    Ok(page)
+}
+
+fn personality_word(q: &FaceQueryDto) -> Option<crate::dto::personality::PersonalityDimDto> {
+    let dim = fontatlas_core::personality::dim_of_word(q.text.as_deref()?)?;
+    crate::dto::personality::PersonalityDimDto::from_key(dim)
 }
 
 /// Danh sách hãng hoặc người thiết kế kèm số family trong tập thoả các bộ lọc khác; `search` không phân biệt hoa thường, dấu.

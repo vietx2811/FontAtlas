@@ -458,3 +458,23 @@ fn family_facets_count_google_tags_exactly_as_the_filter_returns() {
     assert!(counts(&q(&[Library], &[])).is_empty(), "trang Library không tính");
     assert!(counts(&q(&[], &[])).is_empty());
 }
+
+#[test]
+fn a_personality_word_in_the_search_box_filters_by_that_dimension_only_when_no_name_matches() {
+    use app_lib::services::personality;
+    let l = lib();
+    l.write_tags();
+    app_lib::services::gf_tags::sync(&l.st).unwrap();
+    personality::run(&l.st).unwrap();
+    let fams = |t: &str| {
+        let q = FaceQueryDto { text: Some(t.into()), limit: 100, ..Default::default() };
+        library::query_faces(&l.st, &q).unwrap().items.into_iter().map(|r| r.family).collect::<Vec<_>>()
+    };
+    // Roboto và Open Sans có nhãn Competence; "đáng tin cậy" không nằm trong tên font nào
+    assert_eq!(fams("đáng tin cậy"), ["Open Sans", "Roboto"]);
+    assert_eq!(fams("DANG TIN CAY"), ["Open Sans", "Roboto"], "không phân biệt hoa thường và dấu");
+    // từ không thuộc bảng, hoặc chỉ một phần cụm → vẫn tìm theo tên
+    assert!(fams("đáng tin").is_empty());
+    // tên font khớp thì giữ nguyên tìm theo tên
+    assert_eq!(fams("roboto"), ["Roboto"]);
+}
