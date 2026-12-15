@@ -8,6 +8,7 @@ import type { FileInfoDto } from "./FileInfoDto";
 import type { FileLocationDto } from "./FileLocationDto";
 import type { MakerRefDto } from "./MakerRefDto";
 import type { MetadataDto } from "./MetadataDto";
+import type { PersonalityDto } from "./PersonalityDto";
 import type { SimilarHitDto } from "./SimilarHitDto";
 import type { VietnameseDto } from "./VietnameseDto";
 
@@ -32,6 +33,10 @@ source: string, hasImage: boolean, file: FileInfoDto, metadata: MetadataDto,
  * Hãng chữ đã chuẩn hoá (khoá lọc); thiếu = không rõ.
  */
 foundry?: MakerRefDto, 
+/**
+ * Chiều tính cách mà font đạt mức cao; thiếu = không có nhãn.
+ */
+personality?: Array<PersonalityDto>, 
 /**
  * Người thiết kế đã tách từng người (khoá lọc); thiếu = không rõ.
  */

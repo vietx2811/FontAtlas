@@ -243,3 +243,64 @@ fn face_and_gf_details_carry_the_maker_keys_the_filters_use() {
     let online = gf::family_detail(&l.st, "Open Sans").unwrap();
     assert_eq!(pairs(online.designers), [p("not applied", "Not Applied")]);
 }
+
+#[test]
+fn google_fonts_families_get_claude_personality_that_filters_facets_and_smart_sets_use() {
+    use app_lib::dto::library::SortKeyDto;
+    use app_lib::dto::personality::PersonalityDimDto::{Competence, Sincerity};
+    use app_lib::dto::smart::{RuleCondDto, RuleDto, RuleGroupDto, RuleMatchDto, RuleOpDto};
+    use app_lib::services::{analysis, personality, smart_sets};
+    let l = lib();
+    l.write_tags();
+    app_lib::services::gf_tags::sync(&l.st).unwrap(); // nhãn Claude (đường chạy thật: sau khi danh mục làm mới)
+    personality::run(&l.st).unwrap(); // chưa có vector: chỉ nhãn Claude
+    let detail = |f: &str| analysis::get_face(&l.st, l.key(f), app_lib::dto::analysis::LangDto::En).unwrap().personality;
+    let roboto = detail("Roboto").expect("Roboto khớp đúng file");
+    assert_eq!(roboto.iter().map(|p| (p.dim, p.source.as_str())).collect::<Vec<_>>(), [(Competence, "claude")]);
+    assert!(detail("Open Sans").is_some(), "trùng họ và PostScript");
+    assert!(detail("Playfair Display").is_none());
+
+    let fams = |q: FaceQueryDto| library::query_faces(&l.st, &q).unwrap().items.into_iter().map(|r| r.family).collect::<Vec<_>>();
+    let with = |d| FaceQueryDto { personality: Some(vec![d]), limit: 100, ..Default::default() };
+    assert_eq!(fams(with(Competence)), ["Open Sans", "Roboto"]);
+    assert!(fams(with(Sincerity)).is_empty());
+    let sorted = fams(FaceQueryDto { sort: SortKeyDto::Competence, descending: true, limit: 100, ..Default::default() });
+    assert_eq!(sorted.last().unwrap(), "Playfair Display", "chưa có điểm đứng cuối");
+
+    let facets = personality::facets(&l.st, &FaceQueryDto::default()).unwrap();
+    assert_eq!(facets.iter().map(|f| (f.dim, f.faces, f.families)).filter(|f| f.1 > 0).collect::<Vec<_>>(), [(Competence, 2, 2)]);
+    let info = personality::info(&l.st).unwrap();
+    assert_eq!((info.dims.len(), info.scored, info.total), (5, 2, 3));
+    assert_eq!(info.dims.iter().filter(|d| d.validated).map(|d| d.dim).collect::<Vec<_>>(), [Sincerity]);
+
+    let rules = |op, value: &str| RuleGroupDto {
+        r#match: RuleMatchDto::All,
+        rules: vec![RuleDto::Cond(RuleCondDto { field: "competence".into(), op, value: value.into() })],
+    };
+    let count = |r| smart_sets::preview_dto(&l.st, &r).map(|p| p.faces);
+    assert_eq!(count(rules(RuleOpDto::Is, "high")).unwrap(), 2);
+    assert_eq!(count(rules(RuleOpDto::IsNot, "high")).unwrap(), 1);
+    assert!(count(rules(RuleOpDto::Is, "low")).is_err());
+}
+
+#[test]
+fn the_head_scores_embedded_faces_that_have_no_claude_label() {
+    use app_lib::services::personality;
+    let l = lib();
+    l.write_tags();
+    let raw = fontatlas_embed::raw_version(&fontatlas_embed::bundled_manifest().sha256);
+    assert_eq!(fontatlas_core::personality::Model::bundled().embedding_version, raw, "mô hình phải học trên đúng phiên bản vector");
+    let blob: Vec<u8> = (0..768).flat_map(|i| ((i as f32 % 7.0) - 3.0).to_le_bytes()).collect();
+    l.st.with_store(|s| {
+        s.conn().execute(
+            "INSERT OR REPLACE INTO embeddings(hash,face_index,model_version,source,dim,dtype,vec,created_at)
+             SELECT fi.hash, f.face_index, ?1, 'local', 768, 'f32', ?2, 0 FROM faces f JOIN files fi USING(file_id)",
+            rusqlite::params![raw, blob],
+        ).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    app_lib::services::gf_tags::sync(&l.st).unwrap();
+    assert_eq!(personality::run(&l.st).unwrap(), 1, "chỉ Playfair; hai họ kia đã có nhãn Claude");
+    assert_eq!(personality::info(&l.st).unwrap().scored, 3);
+}

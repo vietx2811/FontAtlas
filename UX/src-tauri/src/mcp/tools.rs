@@ -217,8 +217,8 @@ pub fn specs() -> Vec<Spec> {
     let level = json!({ "type": "string", "enum": ["similar", "moderate", "contrast"] });
     let contrast_axes = json!({
         "type": "object",
-        "description": "Wanted contrast against the anchor, per axis: class, weight (steps of 100), xHeight, personality (not computed yet: reported in applied.unavailableAxes).",
-        "properties": { "class": level, "weight": level, "xHeight": level, "personality": level },
+        "description": "Wanted contrast against the anchor, per axis: class, weight (steps of 100), xHeight, personality ({dim}: partner is rated high on that Aaker dimension: sincerity, excitement, competence, sophistication or ruggedness).",
+        "properties": { "class": level, "weight": level, "xHeight": level, "personality": { "type": "object", "properties": { "dim": { "type": "string", "enum": fontatlas_core::personality::DIMS } }, "required": ["dim"], "additionalProperties": false } },
         "additionalProperties": false
     });
     let scripts = json!({ "type": "array", "items": { "type": "string", "enum": ["Latn", "Cyrl", "Grek", "Arab", "Hebr", "Deva", "Thai", "Jpan", "Hans", "Hang"] }, "description": "ISO 15924 scripts every partner must cover fully." });
@@ -612,6 +612,10 @@ impl<'a> Ctx<'a> {
         });
         if let Some(sub) = class.and_then(|c| c.sub.as_ref()) {
             v["subclass"] = json!(sub);
+        }
+        // chỉ chiều đạt mức cao; không có thì bỏ trường
+        if let Some(p) = analysis::personality_of(&self.r.state, &f.hash_hex, f.face_index) {
+            v["personality"] = p.iter().map(|p| json!({ "dim": p.dim.key(), "score": p.score, "confidence": p.confidence })).collect();
         }
         v
     }

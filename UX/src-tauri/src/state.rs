@@ -163,6 +163,8 @@ pub struct AppState {
     pub deps: Deps,
     pub model: ModelRuntime,
     pub embed: EmbedSupervisor,
+    /// Một luồng chấm tính cách một lúc.
+    pub personality_running: std::sync::atomic::AtomicBool,
     pub langs: crate::services::langs::LangSupervisor,
     /// App có đang được dùng không (việc nền nặng chờ).
     pub activity: crate::services::activity::Activity,
@@ -219,6 +221,7 @@ impl AppState {
             deps,
             model: ModelRuntime::default(),
             embed: EmbedSupervisor::default(),
+            personality_running: Default::default(),
             langs: Default::default(),
             activity: Default::default(),
             preview: OnceLock::new(),

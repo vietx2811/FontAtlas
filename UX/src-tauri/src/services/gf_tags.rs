@@ -68,7 +68,9 @@ pub fn sync(state: &AppState) -> Result<(), CmdError> {
     let (Some(ix), Some(table)) = (gf::index(state), gf::tag_table(state)) else { return Ok(()) };
     let _one = state.gf.tag_sync.lock().unwrap_or_else(|e| e.into_inner());
     // "d1": đổi khi luật gắn designer đổi, để thư viện đã khớp tag được khớp lại
-    let sig = format!("d1|{}|{}|{}", ix.catalog.repo_commit, gf::tags_stamp(state), state.with_store(|s| Ok(s.gf_faces_stamp()?))?);
+    let labels = fontatlas_core::personality::GfLabels::bundled();
+    // "p": nhãn tính cách mới thì khớp lại
+    let sig = format!("d1|p{}|{}|{}|{}", labels.model_version, ix.catalog.repo_commit, gf::tags_stamp(state), state.with_store(|s| Ok(s.gf_faces_stamp()?))?);
     if state.with_store(|s| Ok(s.gf_tags_sig()?))?.as_deref() == Some(sig.as_str()) {
         return Ok(());
     }
@@ -77,6 +79,7 @@ pub fn sync(state: &AppState) -> Result<(), CmdError> {
     let installed = gf::installed(state);
     let mut rows = Vec::new();
     let mut designers = Vec::new();
+    let mut personality = Vec::new();
     for c in state.with_store(|s| Ok(s.gf_candidates()?))? {
         let name = norm(&c.family);
         let Some(fam) = families.get(&name) else { continue };
@@ -90,12 +93,16 @@ pub fn sync(state: &AppState) -> Result<(), CmdError> {
         if exact && !fam.designers.is_empty() {
             designers.push((c.key, fam.designers.clone()));
         }
+        if let Some(scores) = labels.family(&fam.family).filter(|_| exact || same_name) {
+            personality.push((c.key, scores));
+        }
         if (exact || same_name) && !tags.is_empty() {
             rows.push((c.key, GfFaceTags { exact, tags: tags.to_vec() }));
         }
     }
     state.with_store(|s| {
         s.set_gf_designers(&designers)?;
+        s.set_claude_personality(&labels.model_version, &personality)?;
         Ok(s.gf_replace_tags(&sig, &rows)?)
     })
 }

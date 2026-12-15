@@ -550,7 +550,23 @@ CREATE TRIGGER smart_loc_u AFTER UPDATE ON file_locations
 WHEN OLD.missing IS NOT NEW.missing OR OLD.path IS NOT NEW.path OR OLD.source_id IS NOT NEW.source_id OR OLD.file_id IS NOT NEW.file_id BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
 "#;
 
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8, LIBRARY_V9, LIBRARY_V10, LIBRARY_V11];
+/// Điểm tính cách Aaker theo nội dung file (dẫn xuất; xem `personality.rs`).
+pub(crate) const LIBRARY_V12: &str = r#"
+CREATE TABLE face_personality (
+  hash BLOB NOT NULL, face_index INTEGER NOT NULL,
+  dim TEXT NOT NULL CHECK (dim IN ('sincerity','excitement','competence','sophistication','ruggedness')),
+  score REAL NOT NULL, confidence REAL NOT NULL,
+  level TEXT NOT NULL CHECK (level IN ('high','mid','low','none')),
+  model_version TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('claude','head')),
+  PRIMARY KEY (hash, face_index, dim)) WITHOUT ROWID;
+CREATE INDEX face_personality_dim ON face_personality(dim, level, score);
+CREATE TRIGGER smart_face_personality_i AFTER INSERT ON face_personality BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_personality_d AFTER DELETE ON face_personality BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+CREATE TRIGGER smart_face_personality_u AFTER UPDATE ON face_personality BEGIN UPDATE meta SET value = value + 1 WHERE key = 'smart_rev'; END;
+"#;
+
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[LIBRARY_V1, LIBRARY_V2, LIBRARY_V3, LIBRARY_V4, LIBRARY_V5, LIBRARY_V6, LIBRARY_V7, LIBRARY_V8, LIBRARY_V9, LIBRARY_V10, LIBRARY_V11, LIBRARY_V12];
 /// Chỉ cho test nâng cấp: hai DB đúng như bản phát hành 0.9.3 để lại (library v8, user 26 migration), còn trống.
 #[doc(hidden)]
 pub fn create_v093_for_test(library: &Connection, user: &Connection) {

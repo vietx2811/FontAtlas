@@ -198,7 +198,15 @@ pub enum ContrastLevelDto {
     Contrast,
 }
 
-/// Mức mong muốn trên từng trục; `None` = không ràng buộc. `personality` (Aaker) CHƯA tính được ở lõi: nhận nhưng không lọc,
+/// Tính cách mong muốn ở đối tác: đạt mức cao ở chiều này.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct ContrastPersonalityDto {
+    pub dim: crate::dto::personality::PersonalityDimDto,
+}
+
+/// Mức mong muốn trên từng trục; `None` = không ràng buộc. `personality`: chiều không được hiển thị thì không lọc,
 /// kết quả báo `unavailableAxes: ["personality"]`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -207,7 +215,7 @@ pub struct ContrastAxesDto {
     pub class: Option<ContrastLevelDto>,
     pub weight: Option<ContrastLevelDto>,
     pub x_height: Option<ContrastLevelDto>,
-    pub personality: Option<ContrastLevelDto>,
+    pub personality: Option<ContrastPersonalityDto>,
 }
 
 /// Mức đo được của một cặp (neo, ứng viên) trên một trục, kèm số để vẽ icon + số.

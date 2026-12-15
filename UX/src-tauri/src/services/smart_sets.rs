@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, Weak};
 use fontatlas_store::{FaceQuery, Rule, RuleCond, RuleGroup, RuleOp, parse_rules};
 use serde_json::Value;
 
+use crate::dto::personality::PersonalityDimDto;
 use crate::dto::langs::{LangFilterDto, LangLevelDto};
 use crate::dto::library::{CollectionDto, FaceQueryDto, ViFilterDto};
 use crate::dto::smart::{RuleGroupDto, SmartPreviewDto};
@@ -38,7 +39,7 @@ fn sync_where(state: &AppState, only: Option<i64>) -> Result<Vec<i64>, CmdError>
     if sets.is_empty() {
         return Ok(Vec::new());
     }
-    if sets.iter().any(|(g, _)| g.conditions().iter().any(|c| matches!(c.field.as_str(), "gf_tag" | "designer"))) {
+    if sets.iter().any(|(g, _)| needs_gf(g)) {
         crate::services::gf_tags::sync(state)?;
     }
     // đọc TRƯỚC khi tính: thay đổi xảy ra giữa chừng làm dấu lệch nên lần sau tính lại
@@ -63,6 +64,11 @@ pub fn refresh_set(state: &AppState, id: i64) {
     if let Err(e) = sync_set(state, id) {
         log::warn!("smart set sync: {e:?}");
     }
+}
+
+/// Luật đọc bảng dẫn xuất từ khớp Google Fonts.
+fn needs_gf(g: &RuleGroup) -> bool {
+    g.conditions().iter().any(|c| matches!(c.field.as_str(), "gf_tag" | "designer") || PersonalityDimDto::from_key(&c.field).is_some())
 }
 
 /// DTO → luật đã kiểm (cùng một bộ kiểm với JSON đang lưu).
@@ -105,7 +111,7 @@ pub fn preview_dto(state: &AppState, rules: &RuleGroupDto) -> Result<SmartPrevie
 
 /// Đếm font khớp mà không tạo gì.
 pub fn preview(state: &AppState, rules: &RuleGroup) -> Result<SmartPreviewDto, CmdError> {
-    if rules.conditions().iter().any(|c| matches!(c.field.as_str(), "gf_tag" | "designer")) {
+    if needs_gf(rules) {
         crate::services::gf_tags::sync(state)?;
     }
     let ids = evaluate(state, rules)?;
@@ -218,6 +224,7 @@ fn facet_query(field: &str, op: RuleOp, value: &Value) -> FaceQueryDto {
                 _ => [n, n],
             });
         }
+        f if PersonalityDimDto::from_key(f).is_some() => q.personality = PersonalityDimDto::from_key(f).map(|d| vec![d]),
         // trường chưa biết đã bị `parse_rules` chặn; không để lọt thành "không lọc"
         _ => q.face_keys = Some(Vec::new()),
     }

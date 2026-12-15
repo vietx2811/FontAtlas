@@ -1230,6 +1230,10 @@ pub fn refresh_in_background(state: &Arc<AppState>) -> bool {
         for c in conts {
             c(&st);
         }
+        // nhãn tính cách của họ Google Fonts đã cài theo danh mục mới
+        if crate::services::gf_tags::sync(&st).is_ok() {
+            crate::services::personality::spawn(&st);
+        }
     });
     if spawned.is_err() {
         state.gf.refreshing.store(false, Ordering::SeqCst);

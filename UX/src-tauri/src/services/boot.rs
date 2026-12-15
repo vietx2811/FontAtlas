@@ -133,6 +133,7 @@ fn after_ready(state: &Arc<AppState>) {
     }
     state.cloud_watch.sync_in_background(state);
     let _ = crate::services::embed::ensure_started(state);
+    crate::services::personality::spawn(state);
     crate::services::langs::ensure_started(state);
     crate::services::cases::purge_trash(state);
 }

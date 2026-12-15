@@ -423,6 +423,10 @@ pub struct FaceDetailDto {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub foundry: Option<crate::dto::library::MakerRefDto>,
+    /// Chiều tính cách mà font đạt mức cao; thiếu = không có nhãn.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub personality: Option<Vec<crate::dto::personality::PersonalityDto>>,
     /// Người thiết kế đã tách từng người (khoá lọc); thiếu = không rõ.
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]

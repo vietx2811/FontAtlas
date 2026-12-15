@@ -55,6 +55,7 @@ pub mod notify;
 pub mod onboarding;
 pub mod online;
 pub mod organized;
+pub mod personality;
 pub mod preview;
 pub mod pairs;
 pub mod reanalyze;

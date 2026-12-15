@@ -17,6 +17,7 @@ pub mod library;
 pub mod library_home;
 pub mod model;
 pub mod organized;
+pub mod personality;
 pub mod preview;
 pub mod settings;
 pub mod smart;
