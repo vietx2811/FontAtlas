@@ -95,6 +95,14 @@ anatomyGroup: AnatomyGroupDto,
  */
 gfTags: Array<string>, 
 /**
+ * Khoá hãng chữ: OR trong nhóm, AND với `designers`; `""` = không rõ. Danh sách: `makerFacets`.
+ */
+foundries: Array<string>, 
+/**
+ * Khoá người thiết kế, cùng quy tắc.
+ */
+designers: Array<string>, 
+/**
  * Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
  */
 otFeatures: Array<string>, 

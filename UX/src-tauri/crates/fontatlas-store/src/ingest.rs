@@ -192,8 +192,8 @@ pub(crate) fn write_report(tx: &Transaction, file_id: i64, hash: &[u8; 32], r: &
         tx.execute(
             "INSERT INTO faces(file_id,face_index,family_name,subfamily,full_name,postscript_name,manufacturer,designer,
                 weight_class,width_class,is_italic,is_variable,outline_format,license_class,vi_status,supports_vi,
-                vi_missing,num_glyphs,family_key,search_text,wght_min,wght_max,wdth_min,wdth_max,release_year,release_year_src)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26)
+                vi_missing,num_glyphs,family_key,search_text,wght_min,wght_max,wdth_min,wdth_max,release_year,release_year_src,vendor_id)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27)
              ON CONFLICT(file_id,face_index) DO UPDATE SET family_name=excluded.family_name, subfamily=excluded.subfamily,
                 full_name=excluded.full_name, postscript_name=excluded.postscript_name, manufacturer=excluded.manufacturer,
                 designer=excluded.designer, weight_class=excluded.weight_class, width_class=excluded.width_class,
@@ -202,7 +202,7 @@ pub(crate) fn write_report(tx: &Transaction, file_id: i64, hash: &[u8; 32], r: &
                 vi_missing=excluded.vi_missing, num_glyphs=excluded.num_glyphs, family_key=excluded.family_key,
                 search_text=excluded.search_text, wght_min=excluded.wght_min, wght_max=excluded.wght_max,
                 wdth_min=excluded.wdth_min, wdth_max=excluded.wdth_max,
-                release_year=excluded.release_year, release_year_src=excluded.release_year_src",
+                release_year=excluded.release_year, release_year_src=excluded.release_year_src, vendor_id=excluded.vendor_id",
             params![
                 file_id,
                 f.index as i64,
@@ -230,9 +230,13 @@ pub(crate) fn write_report(tx: &Transaction, file_id: i64, hash: &[u8; 32], r: &
                 axis_span(m, "wdth").map(|x| x.1),
                 ry.0,
                 ry.1,
+                m.vendor_id,
             ],
         )?;
         write_features(tx, file_id, f.index as i64, m)?;
+        let face_id: i64 =
+            tx.query_row("SELECT face_id FROM faces WHERE file_id=?1 AND face_index=?2", params![file_id, f.index as i64], |r| r.get(0))?;
+        crate::makers::write(tx, face_id, m.manufacturer.as_deref(), m.designer.as_deref())?;
         tx.execute(
             "INSERT OR REPLACE INTO analyses(hash,face_index,analyzer_version,source,snapshot_id,metadata_json,
                 vietnamese_json,anatomy_json,analyzed_at) VALUES (?1,?2,?3,'local',NULL,?4,?5,?6,?7)",

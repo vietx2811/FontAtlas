@@ -26,6 +26,7 @@ use crate::dto::tasks::{TaskEvent, TaskListDto};
 use crate::dto::update::UpdateStatusDto;
 use crate::dto::langs::*;
 use crate::dto::library::*;
+use crate::dto::smart::{RuleGroupDto, SmartPreviewDto};
 use crate::dto::library_home::{LibraryEnqueueDto, LibraryImportDto, LibraryLocationCheckDto, LibraryQueueDto, LibraryStatusDto, LibrarySyncPreviewDto};
 use crate::dto::model::*;
 use crate::dto::organized::*;
@@ -122,6 +123,10 @@ macro_rules! command_list {
             async list_font_lists() -> Result<Vec<CollectionDto>, CmdError>;
             async create_collection(name: String, color: Option<String>) -> Result<CollectionDto, CmdError>;
             async create_font_list(name: String, color: Option<String>) -> Result<CollectionDto, CmdError>;
+            async create_smart_set(name: String, color: Option<String>, rules: RuleGroupDto) -> Result<CollectionDto, CmdError>;
+            async update_smart_set(id: i64, rules: RuleGroupDto) -> Result<CollectionDto, CmdError>;
+            async smart_set_rules(id: i64) -> Result<Option<RuleGroupDto>, CmdError>;
+            async preview_smart_rules(rules: RuleGroupDto) -> Result<SmartPreviewDto, CmdError>;
             async rename_collection(id: i64, name: String) -> Result<(), CmdError>;
             async rename_font_list(id: i64, name: String) -> Result<(), CmdError>;
             async delete_collection(id: i64) -> Result<(), CmdError>;
@@ -324,6 +329,7 @@ macro_rules! command_list {
             async gf_face_tags(face: FaceKeyDto) -> Result<Option<GfFaceTagsDto>, CmdError>;
             async gf_family_tags(family: String) -> Result<Vec<GfTagDto>, CmdError>;
             async gf_tag_facets(q: FaceQueryDto) -> Result<Vec<GfTagCountDto>, CmdError>;
+            async maker_facets(q: FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Result<Vec<MakerCountDto>, CmdError>;
             async gf_preview_fetch(families: Vec<String>) -> Result<Vec<GfPreviewDto>, CmdError>;
             async gf_measure_status() -> Result<GfMeasureStatusDto, CmdError>;
             async gf_measure_set(on: bool) -> Result<GfMeasureStatusDto, CmdError>;
@@ -522,6 +528,10 @@ cmd!(list_collections() -> Vec<CollectionDto> => |s| library::list_collections(s
 cmd!(list_font_lists() -> Vec<CollectionDto> => |s| library::list_collections(s));
 cmd!(create_collection(name: String, color: Option<String>) -> CollectionDto => |s| library::create_collection(s, &name, color.as_deref()));
 cmd!(create_font_list(name: String, color: Option<String>) -> CollectionDto => |s| library::create_collection(s, &name, color.as_deref()));
+cmd!(create_smart_set(name: String, color: Option<String>, rules: RuleGroupDto) -> CollectionDto => |s| crate::services::smart_sets::create(s, &name, color.as_deref(), &rules));
+cmd!(update_smart_set(id: i64, rules: RuleGroupDto) -> CollectionDto => |s| crate::services::smart_sets::update(s, id, &rules));
+cmd!(smart_set_rules(id: i64) -> Option<RuleGroupDto> => |s| crate::services::smart_sets::rules(s, id));
+cmd!(preview_smart_rules(rules: RuleGroupDto) -> SmartPreviewDto => |s| crate::services::smart_sets::preview_dto(s, &rules));
 cmd!(rename_collection(id: i64, name: String) -> () => |s| library::rename_collection(s, id, &name));
 cmd!(rename_font_list(id: i64, name: String) -> () => |s| library::rename_collection(s, id, &name));
 cmd!(delete_collection(id: i64) -> () => |s| library::delete_collection(s, id));
@@ -576,6 +586,7 @@ cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s,
 cmd!(gf_face_tags(face: FaceKeyDto) -> Option<GfFaceTagsDto> => |s| crate::services::gf_tags::face_tags(s, &face));
 cmd!(gf_family_tags(family: String) -> Vec<GfTagDto> => |s| Ok(crate::services::gf_tags::family_tags(s, &family)));
 cmd!(gf_tag_facets(q: FaceQueryDto) -> Vec<GfTagCountDto> => |s| crate::services::gf_tags::facets(s, &q));
+cmd!(maker_facets(q: FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Vec<MakerCountDto> => |s| library::maker_facets(s, &q, kind, search));
 cmd!(gf_measure_status() -> GfMeasureStatusDto => |s| crate::services::gf_measure::status(s));
 cmd!(gf_measure_set(on: bool) -> GfMeasureStatusDto => |s| crate::services::gf_measure::set_consent(s, on));
 cmd!(gf_measure_clear_cache() -> () => |s| crate::services::gf_measure::clear_cache(s));

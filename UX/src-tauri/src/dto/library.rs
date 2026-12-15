@@ -448,6 +448,36 @@ pub struct AnatomyFilterDto {
     pub codes: Vec<String>,
 }
 
+/// Loại facet người làm chữ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MakerKindDto {
+    Foundry,
+    Designer,
+}
+
+/// Một hãng / người thiết kế và số family; `key` rỗng = không rõ.
+/// Một hãng chữ / người thiết kế của font: `key` dùng cho `FaceQueryDto.foundries` / `designers`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MakerRefDto {
+    pub key: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MakerCountDto {
+    pub key: String,
+    pub name: String,
+    /// Số kiểu khớp bộ lọc đang bật (số chính). `families`: số họ, cho tooltip.
+    pub faces: u32,
+    pub families: u32,
+}
+
 /// Mọi trường `FaceQuery` của store + lọc theo trục + `faceKeys` ("Gần đây", "Đang bật").
 #[derive(Debug, Clone, Default, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -517,6 +547,10 @@ pub struct FaceQueryDto {
     pub anatomy_group: AnatomyGroupDto,
     /// Tag Google Fonts (đường dẫn): hoặc trong cùng nhóm, và giữa các nhóm. Đếm bằng `gfTagFacets`.
     pub gf_tags: Vec<String>,
+    /// Khoá hãng chữ: OR trong nhóm, AND với `designers`; `""` = không rõ. Danh sách: `makerFacets`.
+    pub foundries: Vec<String>,
+    /// Khoá người thiết kế, cùng quy tắc.
+    pub designers: Vec<String>,
     /// Thẻ OpenType GSUB/GPOS cần có (liga, ss01–ss20, smcp, onum, lnum, tnum, frac, swsh, calt…); xem `otMode`. Figures Lining/Oldstyle dùng onum/lnum.
     pub ot_features: Vec<String>,
     /// `all` (mặc định): có đủ mọi thẻ trong `otFeatures`; `any`: có ít nhất một.
@@ -605,6 +639,18 @@ pub struct CollectionDto {
     pub name: String,
     pub color: Option<String>,
     pub item_count: u32,
+    /// Font Set động theo luật (Smart Set): không thêm/bỏ font tay. Thiếu = Set thường.
+    #[ts(as = "Option<bool>", optional)]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub smart: bool,
+    /// Smart Set đang bật: số font khớp luật nhưng chưa bật (nút "Bật thêm N" = gọi lại `activate_collection`). Thiếu = 0.
+    #[ts(as = "Option<u32>", optional)]
+    #[serde(skip_serializing_if = "is_zero")]
+    pub new_matches: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// Kết quả `delete_font_list`. `restore_font_list(token)` dựng lại cùng id nhưng KHÔNG bật lại font; đóng app thì mất hoàn tác.
@@ -622,6 +668,8 @@ impl From<Collection> for CollectionDto {
             name: c.name,
             color: c.color,
             item_count: c.item_count,
+            smart: c.smart,
+            new_matches: 0,
         }
     }
 }

@@ -30,6 +30,8 @@ export type FaceQuery = {
   anatomyGroup?: AnatomyGroupDto;
   /** Tag Google Fonts (đường dẫn): hoặc trong nhóm, và giữa các nhóm. Đếm: lệnh `gf_tag_facets`. */
   gfTags?: string[];
+  /** Khoá hãng chữ / người thiết kế: OR trong nhóm, AND giữa hai nhóm; '' = không rõ. Danh sách: lệnh `maker_facets`. */
+  foundries?: string[]; designers?: string[];
   /** 0.8.0 (bộ lọc nhóm kiểu): thẻ OpenType GSUB/GPOS (`otMode` all mặc định | any), font màu, định dạng file (OR), số kiểu của family [min, max]. Đếm: lệnh `filter_facets`. */
   otFeatures?: string[]; otMode?: 'all' | 'any'; color?: boolean; formats?: string[]; styleCount?: [number, number];
 };

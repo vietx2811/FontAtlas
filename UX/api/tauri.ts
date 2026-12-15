@@ -81,6 +81,7 @@ export function toFaceQueryDto(q: FaceQuery): FaceQueryDto {
     anatomy: q.anatomy ?? [],
     anatomyGroup: q.anatomyGroup ?? 'face',
     gfTags: q.gfTags ?? [],
+    foundries: q.foundries ?? [], designers: q.designers ?? [],
     otFeatures: q.otFeatures ?? [], otMode: q.otMode ?? 'all', color: q.color ?? null, formats: q.formats ?? [], styleCount: q.styleCount ?? null,
   };
 }

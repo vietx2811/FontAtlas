@@ -61,12 +61,14 @@ fn lib() -> Lib {
     let ps = |file: &str| fontatlas_core::analyze_path(&fixture(file)).unwrap().faces[0].metadata.postscript_name.clone().unwrap();
     let bytes = std::fs::read(fixture("roboto.ttf")).unwrap();
     let sha: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
-    let families = vec![
+    let mut families = vec![
         family("Alpha Only Online", "Alpha-Regular", "1".repeat(64), 10),
         family("Open Sans", &ps("open_sans.ttf"), "2".repeat(64), 10),
         family("Playfair Display", "PlayfairDisplay-KhacHan", "3".repeat(64), 10),
         family("Roboto", "Roboto-KhacPostScript", sha, bytes.len() as u64),
     ];
+    families[1].designers = vec!["Not Applied".into()]; // Open Sans: chỉ trùng tên, không phải đúng file
+    families[3].designers = vec!["Gf Person A".into(), "Gf Person B".into()]; // Roboto: đúng file
     gf::set_catalog_for_test(&st, Catalog { schema_version: 1, repo_commit: "0".repeat(40), families });
     Lib { _d: d, st, faces }
 }
@@ -150,4 +152,94 @@ fn family_cards_filter_by_tag_for_local_and_online_families() {
     };
     assert_eq!(cards("/Sans/Humanist"), [(false, "Open Sans".to_string()), (true, "Open Sans".to_string())]);
     assert_eq!(cards("/Theme/Brush"), [(true, "Alpha Only Online".to_string())]);
+}
+
+/// (tên designer, nguồn) của một họ.
+fn designers(l: &Lib, family: &str) -> Vec<(String, String)> {
+    l.st.with_store(|s| {
+        let mut st = s
+            .conn()
+            .prepare("SELECT m.name, m.source FROM face_makers m JOIN faces f USING(face_id) WHERE f.family_name = ?1 AND m.kind = 'designer' ORDER BY 1")
+            .unwrap();
+        let rows = st.query_map([family], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+        Ok(rows)
+    })
+    .unwrap()
+}
+
+#[test]
+fn an_exact_google_fonts_match_uses_the_catalogue_designers_and_others_keep_the_file_ones() {
+    let l = lib();
+    let (roboto, open) = (designers(&l, "Roboto"), designers(&l, "Open Sans"));
+    l.write_tags();
+    gf_tags::sync(&l.st).unwrap();
+    assert_eq!(designers(&l, "Roboto"), [("Gf Person A".to_string(), "gf".to_string()), ("Gf Person B".to_string(), "gf".to_string())]);
+    assert_eq!(designers(&l, "Open Sans"), open);
+    // không còn trong danh mục → trở lại designer trong file
+    gf::set_catalog_for_test(&l.st, Catalog { schema_version: 1, repo_commit: "1".repeat(40), families: vec![] });
+    gf_tags::sync(&l.st).unwrap();
+    assert_eq!(designers(&l, "Roboto"), roboto);
+}
+
+#[test]
+fn maker_facets_search_folds_vietnamese_and_family_cards_filter_online_families_by_designer() {
+    use app_lib::dto::library::MakerKindDto;
+    let l = lib();
+    l.write_tags();
+    gf::set_catalog_for_test(&l.st, {
+        let mut online = family("Alpha Only Online", "Alpha-Regular", "1".repeat(64), 10);
+        online.designers = vec!["Đỗ Văn".into()];
+        Catalog { schema_version: 1, repo_commit: "2".repeat(40), families: vec![online] }
+    });
+    let cards = |foundries: &[&str], designers: &[&str]| -> Vec<String> {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let measured = FaceQueryDto { foundries: s(foundries), designers: s(designers), ..Default::default() };
+        let q = FamilyQueryDto { measured: Some(measured), limit: Some(100), ..Default::default() };
+        family_cards::query_families(&l.st, &q).unwrap().items.into_iter().map(|c| c.family).collect()
+    };
+    assert_eq!(cards(&[], &["do van"]), ["Alpha Only Online"], "họ online: designer từ danh mục");
+    assert!(cards(&["google"], &["do van"]).is_empty(), "họ online chưa tải không có hãng");
+    assert_eq!(cards(&[""], &["do van"]), ["Alpha Only Online"]);
+
+    // font fixture không ghi tên hãng (mã vendor thô không còn được hiện) → ghi một hãng cho Roboto
+    l.st.with_store(|s| {
+        s.conn().execute("INSERT OR REPLACE INTO face_makers(face_id,kind,key,name,source) SELECT face_id,'foundry','do chu','Đỗ Chữ','file' FROM faces WHERE family_name='Roboto'", []).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let all = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Foundry, None).unwrap();
+    let name = all.iter().find(|m| !m.key.is_empty()).unwrap().name.clone();
+    let found = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Foundry, Some(name.to_uppercase())).unwrap();
+    assert!(found.iter().any(|m| m.name == name) && found.iter().all(|m| !m.key.is_empty()));
+    let none = library::maker_facets(&l.st, &FaceQueryDto::default(), MakerKindDto::Designer, Some("khong-co-ai".into())).unwrap();
+    assert!(none.is_empty());
+}
+
+#[test]
+fn face_and_gf_details_carry_the_maker_keys_the_filters_use() {
+    use app_lib::dto::analysis::LangDto;
+    let l = lib();
+    l.write_tags();
+    gf_tags::sync(&l.st).unwrap();
+    let key = l.faces.iter().find(|(f, _)| f == "Roboto").unwrap().1.clone();
+    l.st.with_store(|s| {
+        s.conn().execute("INSERT OR REPLACE INTO face_makers(face_id,kind,key,name,source) SELECT face_id,'foundry','do chu','Đỗ Chữ','file' FROM faces WHERE family_name='Roboto'", []).unwrap();
+        Ok(())
+    })
+    .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let det = loop {
+        match app_lib::services::analysis::get_face(&l.st, &key, LangDto::Vi) {
+            Ok(d) => break d,
+            Err(e) => assert!(std::time::Instant::now() < deadline, "{e:?}"),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let pairs = |v: Option<Vec<app_lib::dto::library::MakerRefDto>>| v.unwrap_or_default().into_iter().map(|m| (m.key, m.name)).collect::<Vec<_>>();
+    let p = |k: &str, n: &str| (k.to_string(), n.to_string());
+    assert_eq!(det.foundry.map(|m| (m.key, m.name)), Some(p("do chu", "Đỗ Chữ")));
+    assert_eq!(pairs(det.designers), [p("gf person a", "Gf Person A"), p("gf person b", "Gf Person B")]);
+    // họ online chưa tải: khoá designer từ danh mục
+    let online = gf::family_detail(&l.st, "Open Sans").unwrap();
+    assert_eq!(pairs(online.designers), [p("not applied", "Not Applied")]);
 }

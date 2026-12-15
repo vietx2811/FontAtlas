@@ -104,6 +104,10 @@ impl Store {
         if let Err(e) = crate::release::backfill(&conn) {
             eprintln!("release_year backfill: {e}");
         }
+        // library v10: hãng / người thiết kế cho face đã có (không đọc file)
+        if let Err(e) = crate::makers::backfill(&conn) {
+            eprintln!("makers backfill: {e}");
+        }
         Ok((Store { conn, dir: dir.to_path_buf(), claim: Default::default(), absent: Default::default() }, rep))
     }
 

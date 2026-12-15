@@ -422,6 +422,7 @@ fn run_job(state: &Arc<AppState>, inner: &Arc<Inner>, store: &mut Result<Store, 
             let dto = RescanStatsDto::from(&stats);
             lock(&inner.last).insert(id, dto.clone());
             let outcome = if stats.status == fontatlas_store::RescanStatus::Cancelled { TaskOutcome::Cancelled } else { TaskOutcome::Done };
+            crate::services::smart_sets::refresh(state);
             state.hubs.scan.emit(ScanEvent::Finished { source_id: id, stats: dto, changed, trigger });
             state.tasks.finish(&task, outcome, None);
             if pending_absent > 0 {
@@ -513,6 +514,11 @@ fn after_idle(state: &Arc<AppState>, library_changed: bool) {
     boot::mark_analyzer_seen_if_current(state);
     crate::services::activation::reconcile_now(state, false);
     let _ = crate::services::embed::ensure_started(state);
+    if library_changed
+        && let Err(e) = state.with_store(|s| Ok(s.refresh_vendor_makers()?))
+    {
+        eprintln!("refresh_vendor_makers: {e:?}");
+    }
     state.langs.bump();
     crate::services::langs::ensure_started(state);
     if library_changed {

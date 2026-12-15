@@ -19,6 +19,7 @@ pub mod model;
 pub mod organized;
 pub mod preview;
 pub mod settings;
+pub mod smart;
 pub mod suggest;
 pub mod tasks;
 pub mod update;
