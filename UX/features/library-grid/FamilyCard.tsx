@@ -41,12 +41,14 @@ type Props = {
   onToggleActive?(card: FamilyCardDto): void;
   /** Dấu trạng thái nguồn trực tuyến (thay nhãn nguồn khi cả lưới cùng một nguồn). */
   mark?: React.ReactNode;
+  /** Lưới đang lướt nhanh: chưa xin mẫu chữ. */
+  defer?: boolean;
 };
 
 const NO_NAMES: ReadonlyMap<number, string> = new Map();
 const NO_FILTER: ReadonlySet<number> = new Set();
 
-export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, boxHeight, fontSize, loadFormat, lang, mark, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
+export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, boxHeight, fontSize, loadFormat, lang, mark, defer, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
   useLocale();
   const fields = useCardFields(s => s.fields);
   const compact = useCardFields(s => s.density === 'compact');
@@ -82,6 +84,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
 
   const shownKey = useRef('');
   useEffect(() => {
+    if (defer) return;
     let alive = true;
     const gone = new AbortController();
     const load = () => {
@@ -100,7 +103,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     if (timer === null) load();
     return () => { alive = false; gone.abort(); if (timer !== null) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keyId, si, preview]);
+  }, [keyId, si, preview, defer]);
   // Trả font CŨ chỉ sau khi font mới đã lên màn hình (hoặc khi thẻ bị gỡ).
   useEffect(() => () => loaded?.font.release?.(), [loaded]);
 
@@ -186,7 +189,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
         style={{ ...(fontSize ? { fontSize } : {}), ...(font ? fontStyleOf(font) : {}) }}>
         {error
           ? <span className="fa-fam-err" data-testid="family-error">{t(error === 'offline' ? 'fam.offline' : 'fam.noPreview')}</span>
-          : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" dir="auto" lang={sampleSetOf(sample ?? '')?.lang} data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={sample || t('fam.sample')} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
+          : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" dir="auto" lang={sampleSetOf(sample ?? '')?.lang} data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={font ? sample || t('fam.sample') : card.family} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
         {!error && ghost?.key === keyId && <span className="fa-fam-ghost" data-testid="family-ghost" aria-hidden="true" data-text={sample || t('fam.sample')} style={fontStyleOf(ghost.font)} />}
       </div>
       {stops.length > 1 && (

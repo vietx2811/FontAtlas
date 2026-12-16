@@ -12,6 +12,7 @@ import { markReady } from '../../store/readiness';
 import { defaultStyleIndex } from '../../features/library-grid/useHoverScrub';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import { useLate } from '../../features/library-grid/useLate';
+import { useFastScroll } from '../../features/library-grid/useFastScroll';
 import '../../features/library-grid/gridPending.css';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
 import { t, tn, formatNumber } from '../../i18n';
@@ -108,6 +109,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const [confirm, setConfirm] = useState<{ cards: FamilyCardDto[]; files: number } | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const scrolling = useFastScroll();
   const [size, setSize] = useState({ w: width ?? 0, h: height ?? 0 });
   const gen = useRef(0);
   const asked = useRef(new Set<number>());
@@ -506,7 +508,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
 
   return (
     <div ref={box} className="fa-fam-grid" data-testid="family-grid" data-pending={late || undefined} aria-busy={late || undefined} style={{ width: width ?? '100%', height: height ?? '100%', overflowY: 'auto' }}
-      onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
+      onScroll={e => { setScrollTop(e.currentTarget.scrollTop); scrolling.onScroll(e.currentTarget.scrollTop); }}
 >
       <span className="fa-grid-status" role="status" aria-live="polite" data-testid="grid-status">{late ? t('grid.loading') : ''}</span>
       {loadError && total === 0 && (
@@ -539,7 +541,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
                       const rect = e.currentTarget.getBoundingClientRect();
                       setMenu({ at: { rect }, targets: targetsOf(c), el: e.target as HTMLElement });
                     }}>
-                    <FamilyCard card={c} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} mark={scope?.mark(c)} boxHeight={boxHeight} fontSize={fontSize} lang={query.badgeLang ?? query.langs?.[0]?.code} loadFormat={showFormat ? loadFormat : undefined}
+                    <FamilyCard card={c} defer={scrolling.fast} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} mark={scope?.mark(c)} boxHeight={boxHeight} fontSize={fontSize} lang={query.badgeLang ?? query.langs?.[0]?.code} loadFormat={showFormat ? loadFormat : undefined}
                       onOpen={open} onToggleFavorite={x => void favorite([x], !x.isFavorite)} onToggleActive={x => void (x.availability === 'active' ? deactivate([x]) : activate([x]))} />
                   </div>
                 );
