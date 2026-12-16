@@ -6,7 +6,7 @@
 # (4) failover / failover404: như good nhưng feed thứ nhất chết (cổng đóng) hoặc trả 404 → app lấy bản mới từ feed thứ hai (hai repo phát hành).
 # App "đã cài" nằm trong thư mục mktemp riêng ở ~/Applications (không đụng /Applications, không đổi quyền TCC); ghi lại nếu có yêu cầu App Management.
 # (upgrade) nâng cấp THẬT: bản cũ build từ tag FONTATLAS_QA_OLD_REF (mặc định v0.9.3), tạo dữ liệu người dùng, cập nhật qua giao diện lên bản đang làm,
-#   rồi so dữ liệu trước/sau và số migration. Chạy riêng: FONTATLAS_QA_UPDATE_CASES=upgrade FONTATLAS_QA_NEW=1.0.0 FONTATLAS_QA_NEWER=1.0.1
+#   rồi so dữ liệu trước/sau và số migration; sau đó khôi phục bản sao lưu và mở lại bản cũ (upgrade_case.sh). Chạy riêng: FONTATLAS_QA_UPDATE_CASES=upgrade FONTATLAS_QA_NEW=1.0.0 FONTATLAS_QA_NEWER=1.0.1
 # Không dùng khoá thật, không build/chạy bản release, không ra mạng ngoài. CARGO_TARGET_DIR tuỳ chọn.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -32,22 +32,28 @@ SERVER=""
 # Chỉ dừng tiến trình có file chạy nằm trong thư mục tạm của chính lượt này (app mở lại mang PID khác).
 stop_apps() { local p i; for p in $(pgrep -f "^$APPS/" || true); do kill "$p" 2>/dev/null || true; done; for i in $(seq 1 20); do pgrep -f "^$APPS/" >/dev/null || return 0; sleep 1; done; for p in $(pgrep -f "^$APPS/" || true); do kill -9 "$p" 2>/dev/null || true; done; sleep 1; }  # chờ app thật sự thoát: app còn sống thì lần mở kế chỉ đánh thức nó
 LOCK="${FONTATLAS_QA_LOCK:-/tmp/fontatlas-native-qa.lock}"
-finish() { stop_apps; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -f "$QA"/key-*; rm -rf "$APPS"; [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"; true; }
+finish() { stop_apps; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -f "$QA"/key-*; rm -rf "$APPS" "$QA/target"; [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"; true; }
 trap finish EXIT
 
 build() { # <phiên bản> <nơi chép> [thư mục UX]
+  # nguồn chép từ git mang mtime của commit: cargo sẽ coi thư viện build từ nguồn KHÁC là còn mới và dùng nhầm. Đặt mtime = bây giờ để biên dịch lại.
+  [ "${3:-$UX}" = "$UX" ] || find "$3/src-tauri" -type f -exec touch {} +
   ( cd "${3:-$UX}" && cargo tauri build --debug --bundles app --config src-tauri/tauri.dev.conf.json --config "{\"version\":\"$1\"}" ) > "$QA/build-$1.log" 2>&1 || { tail -20 "$QA/build-$1.log"; exit 1; }
   bash "$ROOT/tools/ci/assert_dev_bundle.sh" "$BUILT"
   mkdir -p "$(dirname "$2")"; ditto "$BUILT" "$2"
 }
-( cd "$UX" && [ -d node_modules ] || npm ci >/dev/null )
-build "$NEW" "$QA/new/Font Atlas.app"
-OLD_UX="$UX"
+OLD_UX="$UX" NEW_UX="$UX"
 case " $CASES " in *" upgrade "*)
+  # Bản cũ (từ tag) và bản mới (từ HEAD) đều build từ bản chép đã thay engine bật font bằng engine giả.
   [ "$CASES" = upgrade ] || { echo "ca upgrade chạy riêng (bản cũ build từ $OLD_REF)"; exit 1; }
-  mkdir -p "$QA/oldsrc"; git -C "$ROOT" archive "$OLD_REF" | tar -x -C "$QA/oldsrc"; OLD_UX="$QA/oldsrc/UX"
-  ( cd "$OLD_UX" && npm ci >/dev/null ) ;;
+  . "$HERE/upgrade_case.sh"
+  # thư mục build riêng, xoá khi xong: artifact của bản chép (đã thay engine) không được lẫn vào thư mục build dùng chung
+  TARGET="$QA/target"; export CARGO_TARGET_DIR="$TARGET"; BUILT="$TARGET/debug/bundle/macos/Font Atlas.app"
+  prepare_source "$OLD_REF" "$QA/oldsrc"; prepare_source HEAD "$QA/newsrc"
+  OLD_UX="$QA/oldsrc/UX" NEW_UX="$QA/newsrc/UX" ;;
+*) ( cd "$UX" && [ -d node_modules ] || npm ci >/dev/null ) ;;
 esac
+build "$NEW" "$QA/new/Font Atlas.app" "$NEW_UX"
 build "$OLD" "$QA/old/Font Atlas.app" "$OLD_UX"
 
 PW="qa-$$-$RANDOM$RANDOM"
@@ -184,39 +190,6 @@ scenario_skip() {
   launch_phase skip3 "$data" "$app" newer; stop_apps; sleep 1  # feed bản mới hơn: toast hiện lại
   check "skip: bundle không đổi (không cài)" '[ "$(version_of "$app")" = "$OLD" ] && [ "$(leftovers "$dir")" = 0 ]'
   check "skip: không tải gói nào" '! tail -n +$((http0 + 1)) "$QA/http.log" | grep -q "FontAtlas_${NEW}_aarch64.app.tar.gz"'
-}
-# Dữ liệu người dùng (user.db) theo nội dung, không theo số hàng: phải y nguyên sau nâng cấp.
-user_dump() {
-  local db="file:$1/user.db?mode=ro" q
-  for q in "select 'set',collection_id,name from collections order by 1,2" "select 'item',collection_id,hex(hash),face_index from collection_items order by 2,3,4" \
-    "select 'tag',tag_id,name from tags order by 2" "select 'facetag',tag_id,hex(hash),face_index from face_tags order by 2,3,4" \
-    "select 'fav',hex(hash),face_index from favorites order by 2,3" "select 'source',path from sources order by 2"; do sqlite3 "$db" "$q" || return 1; done
-}
-user_version() { sqlite3 "file:$1?mode=ro" 'pragma user_version'; }
-migrations_in_source() { python3 -I -c 'import re,sys; s=open(sys.argv[1]).read(); print(len(re.search(sys.argv[2]+r": &\[&str\] = &\[(.*?)\];", s, re.S).group(1).split(",")))' "$UX/src-tauri/crates/fontatlas-store/src/schema.rs" "$1"; }
-scenario_upgrade() {
-  local dir="$APPS/up" data="$QA/data-up" seed="$QA/userfonts" app f lib ENVPHASE=0
-  mkdir -p "$dir" "$data" "$seed"; app="$dir/Font Atlas.app"; ditto "$QA/old/Font Atlas.app" "$app"
-  codesign --force --deep --sign - --preserve-metadata=entitlements "$app" 2>/dev/null
-  for f in roboto open_sans playfair_display libre_baskerville source_code_pro bebas_neue; do cp "$UX/src-tauri/crates/fontatlas-core/tests/fixtures/$f.ttf" "$seed/"; done
-  sed -e "s#__SEED_DIR__#$seed#g" -e "s/__SEED_N__/6/g" "$HERE/upgrade_seed.js" > "$QA/flow-seed.js"
-  echo "== pha seed (bản $OLD từ $OLD_REF)"
-  FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-seed.js" FONTATLAS_UPDATE_URL="http://127.0.0.1:$PORT/none/latest.json" FONTATLAS_UPDATE_PUBKEY="$PUB" "$app/Contents/MacOS/app" > "$QA/app-seed.log" 2>&1 &
-  for i in $(seq 1 120); do sleep 2; [ -n "$(sqlite3 "file:$data/user.db?mode=ro" "select 1 from settings where key like 'ui.qa.%' and json_extract(value,'\$.step')='done-seed' limit 1" 2>/dev/null)" ] && break; done
-  sqlite3 "file:$data/user.db?mode=ro" "select value from settings where key like 'ui.qa.%' order by key" | python3 -I "$HERE/report.py" | sed 's/^/[seed] /' || FAILS=$((FAILS + 1))
-  stop_apps; sleep 1
-  user_dump "$data" > "$QA/before.txt" || FAILS=$((FAILS + 1))
-  lib="$(find "$data" -name library.db | head -1)"
-  check "upgrade: dữ liệu trước nâng cấp có đủ (3 set, 6 mục, 2 tag, 3 gắn tag, 2 yêu thích)" '[ "$(grep -c "^set|" "$QA/before.txt")" = 3 ] && [ "$(grep -c "^item|" "$QA/before.txt")" = 6 ] && [ "$(grep -c "^tag|" "$QA/before.txt")" = 2 ] && [ "$(grep -c "^facetag|" "$QA/before.txt")" = 3 ] && [ "$(grep -c "^fav|" "$QA/before.txt")" = 2 ]'
-  check "upgrade: bản cũ là user 26 / library 8" '[ "$(user_version "$data/user.db")" = 26 ] && [ "$(user_version "$lib")" = 8 ]'
-  launch_phase ui "$data" "$app" good
-  ui_check "upgrade: bundle đã là bản $NEW" '[ "$(version_of "$app")" = "$NEW" ]'
-  stop_apps; sleep 1
-  user_dump "$data" > "$QA/after.txt" || FAILS=$((FAILS + 1))
-  ui_check "upgrade: user.db lên $(migrations_in_source USER_MIGRATIONS)" '[ "$(user_version "$data/user.db")" = "$(migrations_in_source USER_MIGRATIONS)" ]'
-  ui_check "upgrade: library.db lên $(migrations_in_source LIBRARY_MIGRATIONS)" '[ "$(user_version "$lib")" = "$(migrations_in_source LIBRARY_MIGRATIONS)" ]'
-  check "upgrade: Set, tag, yêu thích, nguồn y nguyên" 'diff "$QA/before.txt" "$QA/after.txt"'
-  check "upgrade: cả hai DB qua integrity_check" '[ "$(sqlite3 "file:$data/user.db?mode=ro" "pragma integrity_check")" = ok ] && [ "$(sqlite3 "file:$lib?mode=ro" "pragma integrity_check")" = ok ]'
 }
 for c in $CASES; do case "$c" in badsig|busy|good|failover|failover404) scenario "$c" ;; ui) scenario_ui ;; skip) scenario_skip ;; upgrade) scenario_upgrade ;; *) echo "ca không biết: $c"; FAILS=$((FAILS + 1)) ;; esac; done
 echo "log và dữ liệu: $QA"
