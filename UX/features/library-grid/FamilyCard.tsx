@@ -172,12 +172,12 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
             </Tooltip>
           )}
           <span className="fa-fam-style" data-testid="family-style" aria-live="polite">{fields.includes('style') ? styleName : null}</span>
-          <CardTagChips tags={fields.includes('tags') ? tags : []} />
-          <span className="fa-fam-right">
+          <span className="fa-fam-badges">
             {fields.includes('license') && <Tooltip label={t('fam.license.tip', { license: card.license })}><span className="fa-fmt" data-testid="family-license" tabIndex={0}>{licenseLabel(card.license)}</span></Tooltip>}
             {fields.includes('variable') && card.axes.length > 0 && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="family-variable">VAR</span></Tooltip>}
             {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
           </span>
+          <CardTagChips tags={fields.includes('tags') ? tags : []} />
         </div>
       </div>
       {onToggleFavorite && (

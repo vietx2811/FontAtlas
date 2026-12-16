@@ -235,13 +235,13 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
           </div>
           <div className="fa-fam-info">
             <span className="fa-fam-style" data-testid="face-style">{fields.includes('style') ? row.subfamily : null}</span>
-            <CardTagChips tags={fields.includes('tags') ? chips : []} />
-            <span className="fa-fam-right">
+            <span className="fa-fam-badges">
               {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
               {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
               {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format" data-samename={sameName || undefined}>{format}</span></Tooltip>}
               <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
             </span>
+            <CardTagChips tags={fields.includes('tags') ? chips : []} />
           </div>
         </div>
         <CompareWithSource row={row} />
