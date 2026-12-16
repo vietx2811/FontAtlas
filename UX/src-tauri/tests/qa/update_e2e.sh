@@ -5,6 +5,8 @@
 # (3) good: thấy bản mới → tải → kiểm chữ ký → sao lưu → cài → mở lại đúng bản mới (cả hai bản ký ad-hoc với dấu băm khác nhau).
 # (4) failover / failover404: như good nhưng feed thứ nhất chết (cổng đóng) hoặc trả 404 → app lấy bản mới từ feed thứ hai (hai repo phát hành).
 # App "đã cài" nằm trong thư mục mktemp riêng ở ~/Applications (không đụng /Applications, không đổi quyền TCC); ghi lại nếu có yêu cầu App Management.
+# (upgrade) nâng cấp THẬT: bản cũ build từ tag FONTATLAS_QA_OLD_REF (mặc định v0.9.3), tạo dữ liệu người dùng, cập nhật qua giao diện lên bản đang làm,
+#   rồi so dữ liệu trước/sau và số migration; sau đó khôi phục bản sao lưu và mở lại bản cũ (upgrade_case.sh). Chạy riêng: FONTATLAS_QA_UPDATE_CASES=upgrade FONTATLAS_QA_NEW=1.0.0 FONTATLAS_QA_NEWER=1.0.1
 # Không dùng khoá thật, không build/chạy bản release, không ra mạng ngoài. CARGO_TARGET_DIR tuỳ chọn.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -21,6 +23,8 @@ if [ -f "$HOME/.fontatlas-ci/env" ]; then . "$HOME/.fontatlas-ci/env"; fi
 QA="$(mktemp -d "${FONTATLAS_QA_TMP:-${TMPDIR:-/tmp}}/upd.XXXXXX")"
 QA="$(cd "$QA" && pwd -P)"
 TARGET="${CARGO_TARGET_DIR:-$UX/src-tauri/target}"
+export CARGO_TARGET_DIR="$TARGET"  # bản cũ build từ nguồn khác vẫn phải ra cùng chỗ
+OLD_REF="${FONTATLAS_QA_OLD_REF:-v0.9.3}"
 mkdir -p "$HOME/Applications"
 APPS="$(mktemp -d "$HOME/Applications/QA-FontAtlas-XXXXXX")"; APPS="$(cd "$APPS" && pwd -P)"
 BUILT="$TARGET/debug/bundle/macos/Font Atlas.app"
@@ -28,17 +32,29 @@ SERVER=""
 # Chỉ dừng tiến trình có file chạy nằm trong thư mục tạm của chính lượt này (app mở lại mang PID khác).
 stop_apps() { local p i; for p in $(pgrep -f "^$APPS/" || true); do kill "$p" 2>/dev/null || true; done; for i in $(seq 1 20); do pgrep -f "^$APPS/" >/dev/null || return 0; sleep 1; done; for p in $(pgrep -f "^$APPS/" || true); do kill -9 "$p" 2>/dev/null || true; done; sleep 1; }  # chờ app thật sự thoát: app còn sống thì lần mở kế chỉ đánh thức nó
 LOCK="${FONTATLAS_QA_LOCK:-/tmp/fontatlas-native-qa.lock}"
-finish() { stop_apps; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -f "$QA"/key-*; rm -rf "$APPS"; [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"; true; }
+finish() { stop_apps; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -f "$QA"/key-*; rm -rf "$APPS" "$QA/target"; [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ] && rm -rf "$LOCK"; true; }
 trap finish EXIT
 
-build() { # <phiên bản> <nơi chép>
-  ( cd "$UX" && cargo tauri build --debug --bundles app --config src-tauri/tauri.dev.conf.json --config "{\"version\":\"$1\"}" ) > "$QA/build-$1.log" 2>&1 || { tail -20 "$QA/build-$1.log"; exit 1; }
+build() { # <phiên bản> <nơi chép> [thư mục UX]
+  # nguồn chép từ git mang mtime của commit: cargo sẽ coi thư viện build từ nguồn KHÁC là còn mới và dùng nhầm. Đặt mtime = bây giờ để biên dịch lại.
+  [ "${3:-$UX}" = "$UX" ] || find "$3/src-tauri" -type f -exec touch {} +
+  ( cd "${3:-$UX}" && cargo tauri build --debug --bundles app --config src-tauri/tauri.dev.conf.json --config "{\"version\":\"$1\"}" ) > "$QA/build-$1.log" 2>&1 || { tail -20 "$QA/build-$1.log"; exit 1; }
   bash "$ROOT/tools/ci/assert_dev_bundle.sh" "$BUILT"
   mkdir -p "$(dirname "$2")"; ditto "$BUILT" "$2"
 }
-( cd "$UX" && [ -d node_modules ] || npm ci >/dev/null )
-build "$NEW" "$QA/new/Font Atlas.app"
-build "$OLD" "$QA/old/Font Atlas.app"
+OLD_UX="$UX" NEW_UX="$UX"
+case " $CASES " in *" upgrade "*)
+  # Bản cũ (từ tag) và bản mới (từ HEAD) đều build từ bản chép đã thay engine bật font bằng engine giả.
+  [ "$CASES" = upgrade ] || { echo "ca upgrade chạy riêng (bản cũ build từ $OLD_REF)"; exit 1; }
+  . "$HERE/upgrade_case.sh"
+  # thư mục build riêng, xoá khi xong: artifact của bản chép (đã thay engine) không được lẫn vào thư mục build dùng chung
+  TARGET="$QA/target"; export CARGO_TARGET_DIR="$TARGET"; BUILT="$TARGET/debug/bundle/macos/Font Atlas.app"
+  prepare_source "$OLD_REF" "$QA/oldsrc"; prepare_source HEAD "$QA/newsrc"
+  OLD_UX="$QA/oldsrc/UX" NEW_UX="$QA/newsrc/UX" ;;
+*) ( cd "$UX" && [ -d node_modules ] || npm ci >/dev/null ) ;;
+esac
+build "$NEW" "$QA/new/Font Atlas.app" "$NEW_UX"
+build "$OLD" "$QA/old/Font Atlas.app" "$OLD_UX"
 
 PW="qa-$$-$RANDOM$RANDOM"
 for k in good other; do cargo tauri signer generate --ci -p "$PW" -w "$QA/key-$k" >/dev/null 2>&1 || { echo "không sinh được khoá thử"; exit 1; }; done
@@ -175,6 +191,6 @@ scenario_skip() {
   check "skip: bundle không đổi (không cài)" '[ "$(version_of "$app")" = "$OLD" ] && [ "$(leftovers "$dir")" = 0 ]'
   check "skip: không tải gói nào" '! tail -n +$((http0 + 1)) "$QA/http.log" | grep -q "FontAtlas_${NEW}_aarch64.app.tar.gz"'
 }
-for c in $CASES; do case "$c" in badsig|busy|good|failover|failover404) scenario "$c" ;; ui) scenario_ui ;; skip) scenario_skip ;; *) echo "ca không biết: $c"; FAILS=$((FAILS + 1)) ;; esac; done
+for c in $CASES; do case "$c" in badsig|busy|good|failover|failover404) scenario "$c" ;; ui) scenario_ui ;; skip) scenario_skip ;; upgrade) scenario_upgrade ;; *) echo "ca không biết: $c"; FAILS=$((FAILS + 1)) ;; esac; done
 echo "log và dữ liệu: $QA"
 verdict
