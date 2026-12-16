@@ -43,12 +43,14 @@ type Props = {
   mark?: React.ReactNode;
   /** Lưới đang lướt nhanh: chưa xin mẫu chữ. */
   defer?: boolean;
+  /** Thẻ nằm trong khung nhìn: mẫu chữ tải trước thẻ dự phòng. */
+  inView?: boolean;
 };
 
 const NO_NAMES: ReadonlyMap<number, string> = new Map();
 const NO_FILTER: ReadonlySet<number> = new Set();
 
-export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, boxHeight, fontSize, loadFormat, lang, mark, defer, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
+export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filteredTags = NO_FILTER, boxHeight, fontSize, loadFormat, lang, mark, defer, inView, active = card.availability === 'active', onOpen, onToggleFavorite, onToggleActive }: Props): React.JSX.Element {
   useLocale();
   const fields = useCardFields(s => s.fields);
   const compact = useCardFields(s => s.density === 'compact');
@@ -89,7 +91,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
     const gone = new AbortController();
     const load = () => {
       // Giữ font cũ (và quyền giữ nó) cho tới khi font mới sẵn sàng: không chớp khi lướt.
-      preview(card, si, { signal: gone.signal, urgent: scrub.scrubbing || undefined }).then(
+      preview(card, si, { signal: gone.signal, urgent: scrub.scrubbing || inView || undefined }).then(
         f => {
           if (!alive) { f?.release?.(); return; }
           if (f) { setLoaded({ key: keyId, font: f }); setFailed(null); } else if (f === null) setFailed({ key: keyId, why: 'none' });

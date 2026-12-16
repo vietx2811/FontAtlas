@@ -546,7 +546,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
                       const rect = e.currentTarget.getBoundingClientRect();
                       setMenu({ at: { rect }, targets: targetsOf(c), el: e.target as HTMLElement });
                     }}>
-                    <FamilyCard card={c} defer={scrolling.fast} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} mark={scope?.mark(c)} boxHeight={boxHeight} fontSize={fontSize} lang={query.badgeLang ?? query.langs?.[0]?.code} loadFormat={showFormat ? loadFormat : undefined}
+                    <FamilyCard card={c} defer={scrolling.fast} inView={(r + 1) * ROW_H > scrollTop && r * ROW_H < scrollTop + (size.h || 800)} preview={preview} sample={sample} tagNames={tagNames} filteredTags={filtered} mark={scope?.mark(c)} boxHeight={boxHeight} fontSize={fontSize} lang={query.badgeLang ?? query.langs?.[0]?.code} loadFormat={showFormat ? loadFormat : undefined}
                       onOpen={open} onToggleFavorite={x => void favorite([x], !x.isFavorite)} onToggleActive={x => void (x.availability === 'active' ? deactivate([x]) : activate([x]))} />
                   </div>
                 );

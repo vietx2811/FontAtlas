@@ -23,6 +23,13 @@ describe('thẻ khi đang lướt', () => {
   let asked = 0;
   const preview: PreviewSource = async () => { asked++; return { family: 'fa-x', weight: null, italic: false }; };
   beforeEach(() => { asked = 0; });
+  it('thẻ đang thấy xin mẫu với urgent để chen trước hàng dự phòng', async () => {
+    const seen: (boolean | undefined)[] = [];
+    const p: PreviewSource = async (_c, _i, o) => { seen.push(o?.urgent); return { family: 'fa-x', weight: null, italic: false }; };
+    await act(async () => { render(<FamilyCard card={card} preview={p} inView />); });
+    await act(async () => { render(<FamilyCard card={card} preview={p} />); });
+    expect(seen).toEqual([true, undefined]);
+  });
   it('không xin mẫu, hiện tên họ; hết lướt thì xin và vẽ mẫu', async () => {
     const { rerender } = render(<FamilyCard card={card} preview={preview} sample="Xin chào" defer />);
     expect(asked).toBe(0);
