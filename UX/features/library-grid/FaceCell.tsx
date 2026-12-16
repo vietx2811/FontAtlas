@@ -236,8 +236,8 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
           <div className="fa-fam-info">
             <span className="fa-fam-style" data-testid="face-style">{fields.includes('style') ? row.subfamily : null}</span>
             <span className="fa-fam-badges">
-              {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
               {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
+              {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
               {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format" data-samename={sameName || undefined}>{format}</span></Tooltip>}
               <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
             </span>
@@ -339,9 +339,9 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
           <div className="fa-meta-r2">
             {row.subfamily && <span className="fa-sty" data-testid="face-style">{row.subfamily}</span>}
             {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
+            {extras}
             {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format" data-samename={sameName || undefined}>{format}</span></Tooltip>}
             <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} scripts={row.scripts} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
-            {extras}
             <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
             {notes}
           </div>
@@ -353,9 +353,9 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
             <span className="fa-name" data-testid="face-name">{name}</span>
           </Tooltip>
           {fields.includes('license') && <span className="fa-fmt" data-testid="face-license">{licenseLabel(row.licenseClass)}</span>}
+          {extras}
           {format && fields.includes('format') && <Tooltip label={t('cell.format', { format })}><span className="fa-fmt" data-testid="face-format" data-samename={sameName || undefined}>{format}</span></Tooltip>}
           <SimilarScore row={row} />{fields.includes('langMissing') && <ScriptNote text={text} family={live} scripts={row.scripts} />}{fields.includes('langMissing') && <LangMissingNote badge={row.langBadge ?? viBadgeFromMissing(row.viMissing)} />}
-          {extras}
           <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
         </div>
       )}

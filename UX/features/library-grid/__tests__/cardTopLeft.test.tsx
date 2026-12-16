@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FamilyCard } from '../FamilyCard';
+import { FaceCell } from '../FaceCell';
 import { useCardFields } from '../../../store/cardFields';
 
 const styles = [{ name: 'Regular', weight: 400, italic: false, availability: 'installed', coords: [] }, { name: 'Bold', weight: 700, italic: false, availability: 'installed', coords: [] }];
@@ -25,5 +26,19 @@ describe('card extras stay in the top-left cluster', () => {
     expect(rule('.fa-fam-notes')).not.toMatch(/margin-left:\s*auto/);
     expect(rule('.fa-fam-badges')).not.toBe('');
     expect(rule('.fa-fam-badges')).not.toMatch(/margin-left:\s*auto/);
+  });
+
+  it('badges have one order on every card: licence, VAR, then file format', () => {
+    useCardFields.getState().set(['license', 'variable', 'format']);
+    const row = { faceId: 1, hashHex: 'ab', faceIndex: 0, family: 'Fraunces', subfamily: 'Regular', path: '/f/a.ttf', missing: false, viMissing: 0, isVariable: true, licenseClass: 'ofl', libraryState: null, onCloudOnly: false, scripts: [] } as never;
+    for (const layout of ['grid', 'list'] as const) {
+      const { container, unmount } = render(<FaceCell row={row} url={null} px={64} text="Ag" selected={false} mode="img" blobs={{} as never} loader={null} onSelect={() => {}} layout={layout} />);
+      expect([...container.querySelectorAll('[data-testid^="face-license"],[data-testid="face-variable"],[data-testid="face-format"]')].map(e => e.getAttribute('data-testid'))).toEqual(['face-license', 'face-variable', 'face-format']);
+      unmount();
+    }
+  });
+
+  it('compact sample fades out before the star in the bottom-right corner', () => {
+    expect(rule('.fa-fam[data-density="compact"] .fa-fam-preview')).toMatch(/mask-image:[^;]*transparent calc\(100% - 30px\)/);
   });
 });

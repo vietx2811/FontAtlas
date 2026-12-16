@@ -80,7 +80,9 @@
 .fa-fam[data-density="compact"] { padding-bottom: 6px; }
 .fa-fam[data-density="compact"] .fa-fam-head { gap: 1px; padding: 7px 8px 0 var(--pad-l); }
 .fa-fam[data-density="compact"] .fa-fam-name .fa-state { top: 4px; }
-.fa-fam[data-density="compact"] .fa-fam-preview { padding-right: 8px; }
+/* Thẻ gọn thấp: sao ở góc dưới phải nằm ngang tầm chữ mẫu, nên chữ mờ hết trước khi tới sao. */
+.fa-fam[data-density="compact"] .fa-fam-preview { padding-right: 8px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent calc(100% - 30px)); mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent calc(100% - 30px)); }
+.fa-fam[data-density="compact"] .fa-fam-preview:has(.fa-fam-err, .fa-spec-error) { -webkit-mask-image: none; mask-image: none; }
 .fa-fam[data-density="compact"] .fa-fam-ticks { bottom: 1px; }
 .fa-fam[data-density="compact"] .fa-fam-step { bottom: 10px; }
 .fa-fam[data-density="compact"] .fa-fam-step.next { right: 30px; }
