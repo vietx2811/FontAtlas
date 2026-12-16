@@ -2,7 +2,7 @@ import type { FexAdapter, FexReport } from './fex';
 import type { Api } from './index';
 
 /** Dữ liệu giả cùng hình với fixture tổng hợp của 07 (tests/common/fex.rs). Có `api` thì nhập/hoàn tác tạo và xoá Set thật trong mock, để màn phía sau đổi theo. */
-export function createMockFex(opts: { api?: Api; empty?: boolean; already?: boolean; edited?: string[] } = {}): FexAdapter {
+export function createMockFex(opts: { api?: Api; empty?: boolean; already?: boolean; edited?: string[]; /** Giả lập máy có FontExplorer X. */ detect?: boolean } = {}): FexAdapter {
   const all = ['Khách A', 'Dự án Tết – Đặc biệt', 'InDesign · Poster', 'Rất lớn'];
   const sets = opts.empty || opts.already ? [] : all;
   const report: FexReport = {
@@ -11,6 +11,7 @@ export function createMockFex(opts: { api?: Api; empty?: boolean; already?: bool
   };
   let made: number[] = [];
   return {
+    detect: async () => (opts.detect ? { path: '/demo/FontExplorer X.db', sets: sets.length, tags: report.tags.length } : null),
     pickFile: async () => 'FontDatabase.db',
     preview: async () => report,
     import: async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Api, OnboardingDto, ScanEvent, SettingsDto, SourceDto } from '../../api';
 import { aiActivateOn } from '../../api/aiActivation';
@@ -6,7 +6,9 @@ import { AiConnect } from '../settings/AiConnect';
 import { AiShareSwitch } from '../settings/AiShareFiles';
 import '../settings/settings.css';
 import { CmdError } from '../../api';
-import { DONE, estimateAnalysisMinutes, isAiStepOnly, nextStep, prevStep, startStep, visibleSteps, type Step } from '../../store/onboarding';
+import { DONE, STEPS, estimateAnalysisMinutes, isAiStepOnly, nextStep, prevStep, startStep, visibleSteps, type Step } from '../../store/onboarding';
+import { defaultFex, type FexAdapter, type FexFound } from '../../api/fex';
+import { FexOnboardStep } from '../fex/FexOnboardStep';
 import { applyTheme, setNativeGlassShown, type ThemeMode } from '../../theme';
 import { Illustration, type ArtData } from './Illustrations';
 import { ScanBlocks } from './ScanBlocks';
@@ -24,11 +26,18 @@ import { ShortcutsOverlay } from '../help/ShortcutsOverlay';
 import { isMac } from '../../platform';
 
 /** Phần mở đầu là Splash của App, không nằm ở đây; bước cuối vào thẳng thư viện. */
-type Props = { api: Api; pickFolder?: () => Promise<string | null>; pickFolders?: () => Promise<string[]>; onDone(): void };
+type Props = { api: Api; pickFolder?: () => Promise<string | null>; pickFolders?: () => Promise<string[]>; onDone(): void ; /** Nhập FontExplorer X; mặc định theo bản build, null = tắt. */ fex?: FexAdapter | null};
 const MB = 1024 * 1024;
 const kindOf = (p: string | null) => t(!p ? 'onb.kind.local' : p.startsWith('/Volumes/') ? 'onb.kind.external' : /iCloud|Mobile Documents/.test(p) ? 'onb.kind.icloud' : 'onb.kind.local');
 
-export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialog, onDone }: Props): React.JSX.Element | null {
+export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialog, onDone, fex: givenFex }: Props): React.JSX.Element | null {
+  const fex = useMemo(() => (givenFex === undefined ? defaultFex(api) : givenFex), [api, givenFex]);
+  const [found, setFound] = useState<FexFound | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    (fex ? fex.detect() : Promise.resolve(null)).then(f => { if (alive) setFound(f); }, () => { if (alive) setFound(null); });
+    return () => { alive = false; };
+  }, [fex]);
   const [dropping, setDropping] = useState(false);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -64,7 +73,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
       if (!alive) return;
       setState(s);
       const dev = import.meta.env.DEV ? new URLSearchParams(location.hash.replace(/^#/, '')).get('ob') : null; // chỉ cho QA
-      setStep(dev && (['o1', 'o2', 'o3', 'o4', 'o6', 'o7', 'o8', 'end'] as string[]).includes(dev) ? (dev as Step) : startStep(s));
+      setStep(dev && (STEPS as readonly string[]).includes(dev) ? (dev as Step) : startStep(s));
       // Người nâng cấp chỉ thấy o8 một lần: đánh dấu ngay khi hiện (thoát app giữa chừng cũng không hiện lại).
       if (!dev && isAiStepOnly(s)) void api.setOnboardingStep(DONE).catch(() => undefined);
     }).catch(e => { if (alive) setLoadError(String(e)); });
@@ -94,14 +103,18 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
     return () => document.removeEventListener('keydown', on);
   }, []);
 
-  if (!state) return <div className="fa-onb" data-loading="true" data-native={native} data-glass={glass}><section className="fa-onb-left"><main className="fa-onb-body"><p role={loadError ? "alert" : "status"}>{loadError ? t('onb.loadFail', { msg: loadError }) : t('onb.loading')}</p>{loadError && <button type="button" onClick={() => location.reload()}>{t('onb.retry')}</button>}</main></section></div>;
-  const steps = visibleSteps(state);
+  // Đang dở ở bước FEX mà máy không còn FEX: sang bước kế, không để trống.
+  useEffect(() => { if (state && found === null && step === 'fx') void go(nextStep('fx', state, false)); }, [state, found, step, go]);
+
+  if (!state || found === undefined) return <div className="fa-onb" data-loading="true" data-native={native} data-glass={glass}><section className="fa-onb-left"><main className="fa-onb-body"><p role={loadError ? "alert" : "status"}>{loadError ? t('onb.loadFail', { msg: loadError }) : t('onb.loading')}</p>{loadError && <button type="button" onClick={() => location.reload()}>{t('onb.retry')}</button>}</main></section></div>;
+  const hasFex = !!found;
+  const steps = visibleSteps(state, hasFex);
   // Số chấm cố định suốt hướng dẫn: bước quét (o4) luôn có chấm, kể cả trước khi thêm nguồn,
   // để chấm không tăng giữa chừng. Màn "Xong" tô hết.
-  const dots: Step[] = steps.filter(x => x !== 'end').concat(steps.includes('o4') ? [] : ['o4']).sort((a, b) => a.localeCompare(b));
+  const dots: Step[] = steps.filter(x => x !== 'end').concat(steps.includes('o4') ? [] : ['o4']).sort((a, b) => STEPS.indexOf(a) - STEPS.indexOf(b));
   const idx = step === 'end' ? dots.length - 1 : Math.max(0, dots.indexOf(step));
-  const next = () => go(nextStep(step, state));
-  const back = prevStep(step, state);
+  const next = () => go(nextStep(step, state, hasFex));
+  const back = prevStep(step, state, hasFex);
   const ctx = { api, state, reload, next, finish, stage, setDropping, pickFolders: pickFolder ? async () => { const p = await pickFolder(); return p ? [p] : []; } : pickFolders, setWorking };
 
   return (
@@ -122,6 +135,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
             {step === 'o2' && <O2 {...ctx} />}
             {step === 'o3' && <O3 {...ctx} />}
             {step === 'o4' && <O4 {...ctx} />}
+            {step === 'fx' && fex && found && <FexOnboardStep api={api} fex={fex} found={found} next={next} />}
             {step === 'o6' && <O6 {...ctx} />}
             {step === 'o7' && <O7 {...ctx} />}
             {step === 'o8' && <O8 {...ctx} />}
@@ -132,7 +146,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
       {/* Mảng phải: minh hoạ phủ kín, đổi theo bước (key = bước → vào cảnh mới có chuyển cảnh nhẹ). */}
       <div className="fa-onb-art">
         <div className="fa-onb-art-bg" aria-hidden />
-        <Illustration key={step} step={step} slotRef={setStage} data={art} />
+        <Illustration key={step} step={step === 'fx' ? 'o3' : step} slotRef={setStage} data={art} />
       </div>
     </div>
   );

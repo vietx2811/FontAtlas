@@ -2,6 +2,8 @@ import type { FEX_I18N } from '../fex';
 
 /** Import from FontExplorer X. */
 export const FEX_EN: Record<keyof typeof FEX_I18N, string> = {
+  'fex.found.title': 'Found FontExplorer X',
+  'fex.found.reading': 'Reading fonts…',
   'fex.entry': 'Import from FontExplorer X',
   'fex.title': 'Import from FontExplorer X',
   'fex.pick.hint': 'Choose FontDatabase.db. The file is only read.',

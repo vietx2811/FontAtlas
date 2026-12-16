@@ -1,5 +1,7 @@
 /** Nhập từ FontExplorer X. */
 export const FEX_I18N = {
+  'fex.found.title': 'Đã tìm thấy FontExplorer X',
+  'fex.found.reading': 'Đang đọc font…',
   'fex.entry': 'Nhập từ FontExplorer X',
   'fex.title': 'Nhập từ FontExplorer X',
   'fex.pick.hint': 'Chọn tệp FontDatabase.db. Tệp chỉ được đọc.',

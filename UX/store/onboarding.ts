@@ -2,7 +2,7 @@
 import type { OnboardingDto } from '../api';
 
 // Bước Giấy phép (o5 cũ) đã gộp vào o4 "Đang đọc font"; id còn lại giữ nguyên để chấm bước và bản đang dở vẫn hợp lệ.
-export const STEPS = ['o1', 'o2', 'o3', 'o4', 'o6', 'o7', 'o8', 'end'] as const;
+export const STEPS = ['o1', 'o2', 'o3', 'o4', 'fx', 'o6', 'o7', 'o8', 'end'] as const;
 export type Step = typeof STEPS[number];
 /** Giá trị `onboarding_step` khi đã xong hoặc đã bỏ qua hướng dẫn (6a lưu null và "" như nhau nên cần dấu riêng). */
 export const DONE = 'done';
@@ -20,17 +20,18 @@ export const isAiStepOnly = (s: OnboardingDto): boolean => !s.aiStepSeen && (s.s
 export const needsOnboarding = (s: OnboardingDto): boolean => (s.step !== null && s.step !== DONE) || isFirstRun(s) || isAiStepOnly(s);
 export const startStep = (s: OnboardingDto): Step => isAiStepOnly(s) ? 'o8' : s.step === 'o5' ? 'o4' : (STEPS as readonly string[]).includes(s.step ?? '') ? (s.step as Step) : 'o1';
 
-export function visibleSteps(s: OnboardingDto): Step[] {
+/** `fex`: máy có FontExplorer X → thêm bước 'fx' (sau khi đã đọc font, vì nhập cần thư viện để khớp). */
+export function visibleSteps(s: OnboardingDto, fex = false): Step[] {
   if (isAiStepOnly(s)) return ['o8'];
   const legacyPending = s.legacy.found && !s.legacy.imported && !s.legacy.resolved;
-  return STEPS.filter(step => (step === 'o2' ? legacyPending : true));
+  return STEPS.filter(step => (step === 'o2' ? legacyPending : step === 'fx' ? fex : true));
 }
-export function nextStep(cur: Step, s: OnboardingDto): Step | null {
-  const list = STEPS.filter(x => x === cur || visibleSteps(s).includes(x));
+export function nextStep(cur: Step, s: OnboardingDto, fex = false): Step | null {
+  const list = STEPS.filter(x => x === cur || visibleSteps(s, fex).includes(x));
   return list[list.indexOf(cur) + 1] ?? null;
 }
-export function prevStep(cur: Step, s: OnboardingDto): Step | null {
-  const list = STEPS.filter(x => x === cur || visibleSteps(s).includes(x));
+export function prevStep(cur: Step, s: OnboardingDto, fex = false): Step | null {
+  const list = STEPS.filter(x => x === cur || visibleSteps(s, fex).includes(x));
   return list[list.indexOf(cur) - 1] ?? null;
 }
 

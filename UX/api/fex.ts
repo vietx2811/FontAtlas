@@ -25,9 +25,13 @@ export type FexReport = {
   /** Mã hoàn tác; null ở preview và khi không tạo gì. */
   undo: string | null;
 };
+/** FontExplorer X tìm thấy trên máy (đề xuất gửi 02; chưa có trong bản build). */
+export type FexFound = { path: string; sets: number; tags: number };
 export type FexUndone = { removed: string[]; edited: string[] };
 
 export interface FexAdapter {
+  /** null = máy không có FEX (hoặc không đọc được). */
+  detect(): Promise<FexFound | null>;
   pickFile(): Promise<string | null>;
   preview(path: string): Promise<FexReport>;
   import(path: string): Promise<FexReport>;
@@ -42,6 +46,7 @@ export function createTauriFex(): FexAdapter {
     return invoke<T>(cmd, args).catch(e => { throw toCmdError(e); });
   };
   return {
+    detect: () => call('fex_detect', {}),
     pickFile: async () => {
       const { open } = await import('@tauri-apps/plugin-dialog');
       const path = await open({ multiple: false, directory: false, filters: [{ name: 'FontExplorer X', extensions: ['db'] }] });
@@ -55,6 +60,6 @@ export function createTauriFex(): FexAdapter {
 
 /** null = chưa có backend thì không hiện lối vào; ngoài Tauri (dev trên trình duyệt) dùng mock. */
 export function defaultFex(api?: Api): FexAdapter | null {
-  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return createMockFex({ api });
+  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return createMockFex({ api, detect: typeof location !== 'undefined' && /[#&]fex=1\b/.test(location.hash) });
   return FEX_BACKEND_READY ? createTauriFex() : null;
 }

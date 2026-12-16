@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FexAdapter, FexReport, FexUndone } from '../../api/fex';
 import { formatNumber, t, tn, type I18nKey } from '../../i18n';
 import { Modal } from '../Modal';
@@ -76,7 +76,7 @@ const skippedOf = (r: FexReport): Stat[] => [
   { id: 'already', icon: 'clock', n: r.alreadyImported.length, names: r.alreadyImported, note: 'fex.note.already' },
 ];
 
-export function FexImportDialog({ fex, onClose, onChanged, onView }: { fex: FexAdapter; onClose(): void; /** Sau khi nhập hoặc hoàn tác: danh sách Set/tag đã đổi. */ onChanged(): void; /** "Xem Set": đóng hộp và chỉ ra các Set vừa tạo. */ onView?(sets: string[]): void }): React.JSX.Element {
+export function FexImportDialog({ fex, path: initial, onClose, onChanged, onView }: { fex: FexAdapter; /** Tệp đã biết (onboarding): vào thẳng bước xem trước. */ path?: string; onClose(): void; /** Sau khi nhập hoặc hoàn tác: danh sách Set/tag đã đổi. */ onChanged(report?: FexReport): void; /** "Xem Set": đóng hộp và chỉ ra các Set vừa tạo. */ onView?(sets: string[]): void }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ at: 'pick' });
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<Step | null>, fail: (error: string) => Step) => {
@@ -89,9 +89,15 @@ export function FexImportDialog({ fex, onClose, onChanged, onView }: { fex: FexA
     const path = await fex.pickFile();
     return path ? { at: 'preview', path, report: await fex.preview(path) } : null;
   }, error => ({ at: 'pick', error }));
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!initial || opened.current) return;
+    opened.current = true;
+    void run(async () => ({ at: 'preview', path: initial, report: await fex.preview(initial) }), error => ({ at: 'pick', error }));
+  }, [initial]);
   const doImport = (path: string, preview: FexReport) => run(async () => {
     const report = await fex.import(path);
-    onChanged();
+    onChanged(report);
     return { at: 'done', report };
   }, error => ({ at: 'preview', path, report: preview, error }));
   const undo = (report: FexReport, token: string) => run(async () => {
