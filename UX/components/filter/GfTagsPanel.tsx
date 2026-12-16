@@ -33,6 +33,21 @@ function useGfTagCounts(api: Api): Map<string, number> | null {
   return counts;
 }
 
+/** Số font không có tag GF theo bộ lọc hiện tại; chỉ hỏi khi đang lọc tag, null khi chưa về hoặc lỗi. */
+function useGfUntagged(api: Api, on: boolean): number | null {
+  const ui = useUiStore(useShallow(s => ({ view: s.view, query: s.query, viOnly: s.viOnly, filters: s.filters })));
+  const query = useMemo(() => toMetadataQuery(ui), [ui.view, ui.query, ui.viOnly, ui.filters]); // eslint-disable-line react-hooks/exhaustive-deps
+  const version = useScanStore(s => s.version);
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    if (!on) { setN(null); return; }
+    let alive = true;
+    const timer = setTimeout(() => { api.gfUntaggedCount(query).then(r => { if (alive) setN(r); }, () => { if (alive) setN(null); }); }, HISTOGRAM_DEBOUNCE_MS);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [api, on, query, version]);
+  return n;
+}
+
 /** Khi đang lọc theo tag: số font không phải Google Fonts (không có tag) bị ẩn. Icon + số, motif "!" xám; ẩn khi 0 hoặc chưa biết. */
 export function GfHiddenNote({ n }: { n: number | null }): React.JSX.Element | null {
   if (!n) return null;
@@ -42,7 +57,7 @@ export function GfHiddenNote({ n }: { n: number | null }): React.JSX.Element | n
 export function GfTagsPanel({ api }: { api: Api }): React.JSX.Element {
   const selected = useUiStore(s => s.filters.gfTags);
   const counts = useGfTagCounts(api);
-  const hiddenNoData: number | null = null; // TODO(02): nối với trường "face không có dữ liệu GF tag" của gf_tag_facets khi có
+  const hiddenNoData = useGfUntagged(api, !!selected?.length);
   const seasonalOn = tagsOf('seasonal').some(tag => selected?.includes(tag.path));
   const [seasonal, setSeasonal] = useState(seasonalOn);
   const toggle = (path: string) => {

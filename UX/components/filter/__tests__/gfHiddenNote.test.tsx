@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMockApi } from '../../../api/mock';
+import { useUiStore } from '../../../store/ui';
 import { setLocale } from '../../../i18n';
-import { GfHiddenNote } from '../GfTagsPanel';
+import { GfHiddenNote, GfTagsPanel } from '../GfTagsPanel';
 
 afterEach(() => setLocale('vi'));
 
@@ -24,5 +26,21 @@ describe('cảnh báo font không phải Google Fonts bị ẩn', () => {
     expect(screen.queryByTestId('gft-hidden')).toBeNull();
     rerender(<GfHiddenNote n={null} />);
     expect(screen.queryByTestId('gft-hidden')).toBeNull();
+  });
+});
+
+describe('GfTagsPanel nối số font không có tag', () => {
+  const wait = () => act(async () => { await new Promise(r => setTimeout(r, 400)); });
+  it('đang lọc tag: hiện số từ backend; bỏ lọc thì ẩn', async () => {
+    const api = createMockApi();
+    const spy = vi.spyOn(api, 'gfUntaggedCount').mockResolvedValue(37);
+    useUiStore.getState().setFilters({ gfTags: ['/Expressive/Calm'] });
+    render(<GfTagsPanel api={api} />);
+    await wait();
+    expect(screen.getByTestId('gft-hidden').textContent).toContain('37');
+    act(() => useUiStore.getState().setFilters({}));
+    await wait();
+    expect(screen.queryByTestId('gft-hidden')).toBeNull();
+    expect(spy).toHaveBeenCalled();
   });
 });

@@ -328,6 +328,8 @@ export interface Api extends LibraryApi, FamilyCardsApi {
   gfFaceTags(face: FaceKeyDto): Promise<GfFaceTagsDto | null>;
   /** Số face theo tag, cùng bộ lọc `q` (bỏ chính lựa chọn tag). Rỗng khi chưa có danh mục Google Fonts. */
   gfTagFacets(q?: FaceQuery): Promise<GfTagCountDto[]>;
+  /** Số face khớp các bộ lọc khác nhưng không có tag GF (bị ẩn khi lọc tag); backend tự bỏ `gfTags`. */
+  gfUntaggedCount(q?: FaceQuery): Promise<number>;
   /** Chiều tính cách hiển thị (lấy từ mô hình, kèm cờ validated); `dims` rỗng = ẩn mọi UI tính cách. */
   personalityInfo(): Promise<PersonalityInfoDto>;
   /** Số face đạt mức Cao theo chiều, cùng bộ lọc `q` (bỏ chính lựa chọn tính cách). */
