@@ -445,6 +445,7 @@ export interface TauriCommandMap {
   gf_face_tags: { args: { face: FaceKeyDto }; result: GfFaceTagsDto | null };
   gf_family_tags: { args: { family: string }; result: GfTagDto[] };
   gf_tag_facets: { args: { q: FaceQueryDto }; result: GfTagCountDto[] };
+  gf_untagged_count: { args: { q: FaceQueryDto }; result: number };
   maker_facets: { args: { q: FaceQueryDto; kind: MakerKindDto; search: string | null }; result: MakerCountDto[] };
   personality_info: { args: Record<string, never>; result: PersonalityInfoDto };
   personality_facets: { args: { q: FaceQueryDto }; result: PersonalityFacetDto[] };

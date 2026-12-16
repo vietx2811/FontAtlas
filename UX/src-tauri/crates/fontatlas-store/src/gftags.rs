@@ -90,6 +90,18 @@ impl Store {
     }
 
     /// Mọi cặp (tag, face) để đếm facet.
+    /// Khoá các face đã có ít nhất một tag.
+    pub fn gf_tagged_keys(&self) -> Result<std::collections::HashSet<([u8; 32], u32)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT DISTINCT hash, face_index FROM gf_face_tags")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?)))?;
+        let mut out = std::collections::HashSet::new();
+        for r in rows {
+            let (hash, face_index) = r?;
+            out.insert((hash_from_blob(hash)?, face_index));
+        }
+        Ok(out)
+    }
+
     pub fn gf_tag_faces(&self) -> Result<Vec<(String, FaceKey)>, StoreError> {
         let mut st = self.conn.prepare("SELECT path, hash, face_index FROM gf_face_tags")?;
         let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, u32>(2)?)))?;
