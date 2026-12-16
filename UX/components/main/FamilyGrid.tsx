@@ -26,6 +26,7 @@ import { SELECT_MAX, useFavoriteStore, useStarDelta } from '../../store/selectio
 import { useUiStore } from '../../store/ui';
 import { useFaceActions } from '../faces/FaceActions';
 import { Modal } from '../Modal';
+import { NoteMark } from '../ui/noteMark';
 import { Icon, type IconName } from '../sidebar/icons';
 import { Menu, type MenuAnchor, type MenuEntry } from '../ui/Menu';
 import { arrangeMenu, menuItem } from '../faces/menuSpec';
@@ -112,6 +113,10 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const asked = useRef(new Set<number>());
   const swap = useRef(0);
   const [pending, setPending] = useState(false);
+  /** Truy vấn thay thẻ (lọc đổi) bị lỗi: không giữ thẻ của truy vấn trước như thể bộ lọc đã chạy. */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  /** Số họ chưa đo bị bộ lọc đo loại (chỉ lưới Library; trang Online Sources tự hiện qua scope). */
+  const [excluded, setExcluded] = useState(0);
   const late = useLate(pending);
   const anchor = useRef<number | null>(null);
 
@@ -138,7 +143,8 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       if (g !== gen.current) return;
       const first = swap.current === g; // lần đầu của truy vấn mới: thay hẳn, không trộn với thẻ cũ
       scopeRef.current?.onResult(r.total, r.excludedUnmeasured);
-      if (first) { swap.current = 0; setPending(false); if (box.current) box.current.scrollTop = 0; setScrollTop(0); }
+      if (!scopeRef.current) setExcluded(r.excludedUnmeasured ?? 0);
+      if (first) { swap.current = 0; setPending(false); setLoadError(null); if (box.current) box.current.scrollTop = 0; setScrollTop(0); }
       setCards(prev => {
         const next = !first && prev && prev.length === r.total ? prev.slice() : new Array<FamilyCardDto | undefined>(r.total);
         r.items.forEach((c, i) => { next[r.offset + i] = c; });
@@ -146,7 +152,12 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       });
     } catch (e) {
       asked.current.delete(page);
-      if (g === gen.current) { swap.current = 0; setPending(false); setCards(p => p ?? []); console.warn('query_families failed', e); scopeRef.current?.onError(e); }
+      if (g === gen.current) {
+        const first = swap.current === g;
+        swap.current = 0; setPending(false); console.warn('query_families failed', e); scopeRef.current?.onError(e);
+        if (first) { setCards([]); setExcluded(0); setLoadError(e instanceof Error ? e.message : String(e)); } // thẻ cũ thuộc truy vấn khác
+        else setCards(p => p ?? []);
+      }
     }
   }, [api, familyQuery]);
 
@@ -158,6 +169,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     asked.current = new Set();
     pages.forEach(p => void load(p, g));
   }, [load]);
+  const retryLoad = () => { setLoadError(null); asked.current = new Set(); swap.current = gen.current + 1; setPending(true); reload(); };
 
   // Chỉ danh sách thành viên đổi (Gần đây/Đang bật cập nhật ngay khi chọn thẻ) thì đọc lại tại chỗ, không coi là truy vấn mới.
   const queryId = `${view}:${JSON.stringify(familyQuery, (k, v) => (k === 'faceKeys' ? undefined : v))}`;
@@ -497,7 +509,16 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
       onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
 >
       <span className="fa-grid-status" role="status" aria-live="polite" data-testid="grid-status">{late ? t('grid.loading') : ''}</span>
-      {cards && total === 0 && emptyState}
+      {loadError && total === 0 && (
+        <div className="fa-grid-error note-host" data-testid="grid-error" role="alert">
+          <NoteMark inline kind="warn" text={t('grid.loadFail', { msg: loadError })} />
+          <button type="button" data-testid="grid-error-retry" onClick={retryLoad}>{t('grid.retry')}</button>
+        </div>
+      )}
+      {cards && total === 0 && !loadError && emptyState}
+      {excluded > 0 && !scope && (
+        <span className="fa-gf-excluded fa-fam-excluded" data-testid="lib-excluded"><NoteMark inline kind="info" text={t('lib.unmeasured.tip', { n: formatNumber(excluded) })} /><span aria-hidden>{formatNumber(excluded)}</span></span>
+      )}
       {total > 0 && (
         <div style={{ position: 'relative', height: rows * ROW_H + bottomInset + GAP }}>
           {Array.from({ length: Math.max(0, last - first) }, (_, r) => first + r).map(r => (

@@ -113,6 +113,7 @@ export const EN_FACES: Record<keyof typeof FACES_I18N, string> = {
   'grid.retry': 'Try again',
   'grid.loadFail': 'Couldn’t load the library: {msg}',
   'grid.noMatch': 'No fonts match',
+  'lib.unmeasured.tip': '{n} families not measured yet are left out because this filter needs measuring. They appear once analysed.',
   'grid.searching': 'Searching',
   'notice.dismiss': 'Dismiss notice', 'notice.region': 'Notifications',
   'dnd.dropTo': 'Drop to add to “{name}”', 'dnd.here': 'Viewing “{name}”: the fonts are already here',

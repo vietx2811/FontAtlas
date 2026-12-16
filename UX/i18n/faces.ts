@@ -112,6 +112,7 @@ export const FACES_I18N = {
   'grid.retry': 'Thử lại',
   'grid.loadFail': 'Lỗi tải thư viện: {msg}',
   'grid.noMatch': 'Không có font nào khớp',
+  'lib.unmeasured.tip': '{n} họ chưa đo bị loại vì bộ lọc này cần đo hình chữ. Phân tích xong sẽ hiện.',
   'grid.searching': 'Đang tìm',
   'notice.dismiss': 'Đóng thông báo', 'notice.region': 'Thông báo',
   'dnd.dropTo': 'Thả để thêm vào «{name}»', 'dnd.here': 'Đang xem «{name}»: font đã ở đây',

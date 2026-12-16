@@ -253,7 +253,8 @@ export function createUiStore(): UiStore {
     finishSimilar: (face, faces, scores) => set(s => (s.similarScope?.loading && s.similarScope.face.hashHex === face.hashHex && s.similarScope.face.faceIndex === face.faceIndex ? { similarScope: { ...s.similarScope, faces, scores, loading: false, error: undefined } } : {})),
     failSimilar: (face, error) => set(s => (s.similarScope?.loading && s.similarScope.face.hashHex === face.hashHex && s.similarScope.face.faceIndex === face.faceIndex ? { similarScope: { ...s.similarScope, loading: false, error } } : {})),
     setSimilarSource: on => set(s => (s.similarScope ? { similarScope: { ...s.similarScope, includeSource: on } } : {})),
-    closeSimilar: () => set(s => (s.similarScope ? { ...s.similarScope.back, similarScope: null, selectedId: null } : {})),
+    // Bộ lọc / viOnly / sort đổi hay reset TRONG lúc xem Similar là lựa chọn mới nhất: giữ nguyên, không ghi đè bằng ảnh chụp lúc mở.
+    closeSimilar: () => set(s => (s.similarScope ? { ...s.similarScope.back, filters: s.filters, viOnly: s.viOnly, sort: s.sort, similarScope: null, selectedId: null } : {})),
     openFamily: familyScope => set(s => ({ ...swapFilters(s, 'all'), similarScope: null, filters: dropTags(s.view === 'gf' ? s.parkedFilters : s.filters), familyScope, view: 'all', query: '', selectedId: null, style: null, panelTab: 'spec', settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
     setView: v => set(s => ({ ...swapFilters(s, v), view: v, familyScope: null, similarScope: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
     // Mục "Thẻ" ở thanh bên đặt tagIds = [id] (thay mọi thẻ đang chọn); bấm lại thẻ đang là thẻ duy nhất thì bỏ.

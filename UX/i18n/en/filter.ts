@@ -14,6 +14,7 @@ export const EN_FILTER: Record<keyof typeof FILTER_I18N, string> = {
 
 
   'fgroup.clearAll': 'Clear all',
+  'fbar.libBack': 'Library: {n} filters on',
   'fhist.undo': 'Undo',
   'fhist.toast': 'Removed the “{label}” filter',
   'fhist.toastAll': 'Cleared all filters',
