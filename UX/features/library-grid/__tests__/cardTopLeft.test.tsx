@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FamilyCard } from '../FamilyCard';
 import { FaceCell } from '../FaceCell';
@@ -40,5 +40,16 @@ describe('card extras stay in the top-left cluster', () => {
 
   it('compact sample fades out before the star in the bottom-right corner', () => {
     expect(rule('.fa-fam[data-density="compact"] .fa-fam-preview')).toMatch(/mask-image:[^;]*transparent calc\(100% - 30px\)/);
+  });
+
+  it('compact face card keeps the sample high enough that a tall font still shows its descenders', async () => {
+    // thẻ gọn 98px: khung mẫu 48px, ảnh 70px; font ascender 1,3 có đáy nét xuống ở 0,69 ảnh.
+    useCardFields.getState().setDensity('compact');
+    const row = { faceId: 1, hashHex: 'ab', faceIndex: 0, family: 'Fraunces', subfamily: 'Regular', path: '/f/a.ttf', missing: false, viMissing: 0, isVariable: false, licenseClass: 'ofl', libraryState: null, onCloudOnly: false, scripts: [] } as never;
+    const { container } = render(<FaceCell row={row} url="blob:x" px={64} fontSize={30} text="Ag" selected={false} mode="mask" blobs={{ acquire: async () => 'blob:x', release() {}, metricsOf: () => undefined } as never} loader={null} onSelect={() => {}} />);
+    const mask = await waitFor(() => { const m = container.querySelector<HTMLElement>('[data-mask]'); expect(m).not.toBeNull(); return m!; });
+    const ch = parseFloat(mask.style.height);
+    const shift = parseFloat(mask.style.transform.match(/translateY\(([-\d.]+)px\)/)![1]);
+    expect((48 - ch) / 2 + shift + 0.69 * ch).toBeLessThanOrEqual(48);
   });
 });
