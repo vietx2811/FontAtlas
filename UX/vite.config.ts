@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [react(), tailwindcss()],
     define: {
+      // Tay cầm QA native: chỉ bản debug (Tauri CLI đặt TAURI_ENV_DEBUG khi build --debug).
+      'import.meta.env.VITE_FA_QA': JSON.stringify(process.env.TAURI_ENV_DEBUG === 'true' ? '1' : ''),
       'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
     },
