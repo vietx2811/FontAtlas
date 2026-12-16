@@ -150,12 +150,14 @@ fn refresh_loose_fonts(state: &Arc<AppState>) {
     }
 }
 
-/// Quét mọi thư mục khi `all`; không thì chỉ thư mục chưa có vị trí nào (library.db mới/vừa dựng lại).
+/// Quét mọi thư mục khi `all`; không thì chỉ thư mục chưa có vị trí nào (library.db mới/vừa dựng lại). Thư viện được quét khi còn file
+/// chưa lập chỉ mục, bất kể `all`.
 fn scan_on_launch(state: &Arc<AppState>, all: bool) {
     let mut ids = crate::services::scan::directory_source_ids(state).unwrap_or_default();
     if !all {
         ids.retain(|id| state.with_store(|s| Ok(s.source_paths(*id)?.is_empty())).unwrap_or(false));
     }
+    ids.extend(crate::services::scan::unindexed_library_ids(state));
     state.scans.enqueue_as(state, &ids, crate::dto::events::ScanTrigger::Launch);
 }
 

@@ -831,6 +831,17 @@ impl Store {
         Ok(v)
     }
 
+    /// Dưới `root` có file font nào chưa có vị trí trong library.db (ở nguồn bất kỳ)? Chỉ đi cây + stat, không mở file.
+    pub fn has_unindexed_fonts(&self, root: &Path) -> Result<bool, StoreError> {
+        let mut st = self.conn.prepare("SELECT 1 FROM file_locations WHERE path=?1")?;
+        for f in walk_fonts(root) {
+            if !st.exists([f.path.to_string_lossy()])? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// (nguồn, đường dẫn) font lẻ đã lưu ở user.db.
     pub fn loose_record(&self) -> Result<Vec<(i64, String)>, StoreError> {
         let mut st = self.conn.prepare("SELECT source_id, path FROM u.loose_paths ORDER BY source_id, path")?;

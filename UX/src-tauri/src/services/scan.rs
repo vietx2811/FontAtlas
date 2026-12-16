@@ -291,12 +291,22 @@ impl ScanManager {
     }
 }
 
-/// Nguồn quét được theo thư mục: thư mục theo dõi và Thư viện.
+/// Thư viện còn file chưa lập chỉ mục (library.db mất/hỏng, hoặc lượt quét dở): cần quét cùng các thư mục theo dõi.
+pub fn unindexed_library_ids(state: &AppState) -> Vec<i64> {
+    let libs: Vec<(i64, String)> = state
+        .with_user(|u| Ok(u.sources()?.into_iter().filter(|s| s.kind == SourceKind::Library && s.enabled).filter_map(|s| Some((s.id, s.path?))).collect()))
+        .unwrap_or_default();
+    libs.into_iter()
+        .filter(|(_, root)| state.with_store(|s| Ok(s.has_unindexed_fonts(std::path::Path::new(root))?)).unwrap_or(false))
+        .map(|(id, _)| id)
+        .collect()
+}
+
 pub fn directory_source_ids(state: &AppState) -> Result<Vec<i64>, CmdError> {
     state.with_user(|u| {
         Ok(u.sources()?
             .into_iter()
-            .filter(|s| matches!(s.kind, SourceKind::Directory | SourceKind::Library) && s.enabled && s.path.is_some())
+            .filter(|s| s.kind == SourceKind::Directory && s.enabled && s.path.is_some())
             .map(|s| s.id)
             .collect())
     })
