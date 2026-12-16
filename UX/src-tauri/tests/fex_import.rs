@@ -207,10 +207,10 @@ fn import_creates_font_sets_and_tags() {
     assert_eq!(families(&after.sets["Dự án Tết – Đặc biệt"]), ["Chữ Đẹp Việt", "Fex Beta", "Fex Twin"], "bản trùng chỉ lấy một");
     assert_eq!(after.sets["Rất lớn"].len(), 20);
     assert_eq!(families(&after.tags["Rating 4"]), ["Fex Alpha"]);
-    // tên màu ứng với mã labelColorID chưa biết: chỉ đòi đúng một tag "Label …" trên đúng font
-    let labels: Vec<_> = after.tags.iter().filter(|(n, _)| n.starts_with("Label ")).collect();
-    assert_eq!(labels.len(), 1);
-    assert_eq!(families(labels[0].1), ["Fex Beta"]);
+    let labels: Vec<&str> = after.tags.keys().filter(|n| n.starts_with("Label ")).map(String::as_str).collect();
+    assert_eq!(labels, ["Label 2", "Label 5"]);
+    assert_eq!(families(&after.tags["Label 2"]), ["Fex Beta"], "fonts.labelColorID khác 0 thắng containers");
+    assert_eq!(families(&after.tags["Label 5"]), ["Chữ Đẹp Việt"], "fonts = 0 thì lấy containers");
     assert!(!after.tags.contains_key("Rating 5"), "mục không ghép được thì không tạo tag");
     assert_eq!(after.smart_rules, 0, "không tạo Smart Set");
     assert_eq!(after.activations, 0, "không nhập trạng thái bật");
@@ -239,6 +239,20 @@ fn importing_the_same_file_twice_changes_nothing_more() {
     let once = user_state(&st);
     adapter::import(&st, &db).unwrap();
     assert_eq!(user_state(&st), once);
+}
+
+/// Sổ nhập nhớ theo dấu vân tay DB + serialID, không theo tên.
+#[test]
+#[ignore = "chờ API import của 02"]
+fn reimport_after_renaming_an_imported_set_creates_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), 0);
+    let db = fex_db(d.path(), &fex::sample(0));
+    adapter::import(&st, &db).unwrap();
+    library::rename_collection(&st, set_id(&st, "Khách A"), "Khách B").unwrap();
+    let renamed = user_state(&st);
+    adapter::import(&st, &db).unwrap();
+    assert_eq!(user_state(&st), renamed);
 }
 
 #[test]

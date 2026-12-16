@@ -55,16 +55,12 @@ fn name_table(family: &str, style: &str, ps: &str) -> Vec<u8> {
 /// Thay bảng `name`: nối bảng mới vào cuối file rồi trỏ mục thư mục bảng sang đó.
 pub fn renamed(font: &[u8], family: &str, style: &str, ps: &str) -> Vec<u8> {
     let mut out = font.to_vec();
-    while out.len() % 4 != 0 {
-        out.push(0);
-    }
+    out.resize(out.len().next_multiple_of(4), 0);
     let table = name_table(family, style, ps);
     let offset = out.len() as u32;
     let len = table.len() as u32;
     out.extend_from_slice(&table);
-    while out.len() % 4 != 0 {
-        out.push(0);
-    }
+    out.resize(out.len().next_multiple_of(4), 0);
     let sum = out[offset as usize..].chunks(4).fold(0u32, |a, c| a.wrapping_add(u32::from_be_bytes([c[0], c[1], c[2], c[3]])));
     let tables = u16::from_be_bytes([out[4], out[5]]) as usize;
     let at = (0..tables).map(|i| 12 + i * 16).find(|&at| &out[at..at + 4] == b"name").expect("font mẫu có bảng name");
@@ -118,6 +114,8 @@ pub struct Container {
     pub fonts: Vec<Font>,
     pub activated: bool,
     pub broken: bool,
+    /// `containers.labelColorID`; chỉ dùng khi `fonts.labelColorID` = 0.
+    pub label: u8,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -152,19 +150,21 @@ fn font((family, style, ps): (&str, &str, &str), rating: u8, label: u8) -> Font 
 
 fn container(fonts: Vec<Font>, activated: bool) -> Container {
     let path = format!("/Volumes/KhongTonTai/Phông chữ/{}.ttf", fonts[0].ps);
-    Container { path, fonts, activated, broken: false }
+    Container { path, fonts, activated, broken: false, label: 0 }
 }
 
-/// Mã `labelColorID` bất kỳ khác 0; tên màu tương ứng chưa biết.
-pub const LABEL: u8 = 1;
+/// `labelColorID` → tag "Label <id>". `fonts` khác 0 thì thắng; bằng 0 thì lấy của `containers`.
+pub const LABEL_FONT: u8 = 2;
+pub const LABEL_FILE: u8 = 5;
 
 /// Thư viện FEX mẫu. containerID: 1 = Alpha (2 face), 2 = Beta, 3 = tên Việt, 4 = Gamma, 5 = Twin,
 /// 6 = `GONE`, 7 = file hỏng, từ 8 là hàng loạt.
 pub fn sample(bulk: usize) -> Library {
     let mut containers = vec![
         container(vec![font(NAMED[0], 4, 0), font(NAMED[1], 0, 0)], true),
-        container(vec![font(NAMED[2], 0, LABEL)], false),
-        container(vec![font(NAMED[3], 0, 0)], false),
+        // Beta: nhãn ở cả hai nơi (của font thắng); tên Việt: chỉ ở file
+        Container { label: 3, ..container(vec![font(NAMED[2], 0, LABEL_FONT)], false) },
+        Container { label: LABEL_FILE, ..container(vec![font(NAMED[3], 0, 0)], false) },
         container(vec![font(NAMED[4], 0, 0)], false),
         container(vec![font(NAMED[5], 0, 0)], false),
         container(vec![font(GONE, 5, 0)], true),
@@ -209,7 +209,7 @@ pub fn write_fex_db(lib: &Library, path: &Path) {
         let first = &k.fonts[0];
         tx.execute(
             "INSERT INTO containers(containerID, count, path, familyName, isBroken, isMultifile, activate, labelColorID) VALUES (?1,?2,?3,?4,?5,0,?6,?7)",
-            params![id, k.fonts.len() as i64, k.path, first.family, k.broken, k.activated, first.label],
+            params![id, k.fonts.len() as i64, k.path, first.family, k.broken, k.activated, k.label],
         )
         .unwrap();
         for f in &k.fonts {
