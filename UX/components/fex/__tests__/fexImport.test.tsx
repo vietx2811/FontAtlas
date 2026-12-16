@@ -13,6 +13,7 @@ const open = (fex: FexAdapter, onChanged = vi.fn(), onClose = vi.fn()) => {
   return { onChanged, onClose };
 };
 const value = (id: string) => screen.getByTestId(`fex-stat-${id}`).querySelector('b')!.textContent;
+const text = (id: string) => screen.getByTestId(`fex-stat-${id}`).textContent;
 
 describe('Nhập từ FontExplorer X', () => {
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -23,7 +24,11 @@ describe('Nhập từ FontExplorer X', () => {
     open(fex);
     expect(screen.queryByTestId('fex-import')).toBeNull();
     await click('fex-pick');
-    expect([value('sets'), value('tags'), value('matched'), value('unmatched'), value('smart'), value('empty')]).toEqual(['4', '3', '26', '1', '2', '1']);
+    expect(['sets', 'tags', 'matched'].map(value)).toEqual(['4', '3', '26']);
+    expect(text('matched')).toBe('26font có trong thư viện');
+    // phần bị bỏ qua: một hàng phụ, câu có danh từ, không phải ô số to
+    expect(['unmatched', 'smart', 'empty'].map(text)).toEqual(['1 font không tìm thấy', '2 Smart Set bỏ qua', '1 Set rỗng bỏ qua']);
+    expect(screen.getByTestId('fex-skipped').querySelector('b')).toBeNull();
     expect(imp).not.toHaveBeenCalled();
   });
 
@@ -34,7 +39,8 @@ describe('Nhập từ FontExplorer X', () => {
     expect(screen.getByTestId('fex-stat-unmatched').parentElement!.querySelector('.fa-note')).not.toBeNull();
     expect(screen.getByTestId('fex-stat-sets').parentElement!.querySelector('.fa-note')).toBeNull();
     await click('fex-stat-unmatched');
-    expect(screen.getByTestId('fex-detail').textContent).toContain('FexGone-Regular');
+    expect(screen.getByTestId('fex-detail').querySelector('h3')!.textContent).toBe('font không tìm thấy · 1');
+    expect(screen.getByTestId('fex-detail').querySelector('ul')!.textContent).toContain('FexGone-Regular');
     await click('fex-stat-unmatched');
     expect(screen.queryByTestId('fex-detail')).toBeNull();
   });
@@ -45,12 +51,13 @@ describe('Nhập từ FontExplorer X', () => {
     const { onChanged } = open(fex);
     await click('fex-pick');
     await click('fex-import');
-    expect(screen.getByTestId('fex-done')).not.toBeNull();
+    expect(screen.getByTestId('fex-done').textContent).toBe('Đã tạo 4 Set · 3 tag');
+    expect(screen.queryByTestId('fex-stat-matched')).toBeNull(); // khác màn xem trước
     expect(onChanged).toHaveBeenCalledTimes(1);
     await click('fex-undo');
     expect(undo).toHaveBeenCalledWith('mock-fex-1');
-    expect(value('removed')).toBe('4');
-    expect(value('edited')).toBe('1');
+    expect(screen.getByTestId('fex-undone').textContent).toBe('Đã hoàn tác: xoá 4 Set');
+    expect(text('edited')).toBe('1 Set đã sửa sau khi nhập');
     expect(onChanged).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId('fex-undo')).toBeNull();
   });
@@ -100,6 +107,20 @@ describe('Nhập từ FontExplorer X', () => {
     await click('fex-import');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('demo: nhập xong trang có Set mới; "Xem Set" đóng hộp và đánh dấu chúng; hoàn tác gỡ đi', async () => {
+    const api = createMockApi();
+    const before = (await api.listCollections()).length;
+    render(<FontListsPage api={api} fex={createMockFex({ api })} />); await settle();
+    await click('fl-fex'); await click('fex-pick'); await click('fex-import');
+    expect((await api.listCollections()).length).toBe(before + 4);
+    await click('fex-view');
+    expect(screen.queryByTestId('fex-view')).toBeNull();
+    const fresh = screen.getAllByTestId('fl-row').filter(r => r.hasAttribute('data-new'));
+    expect(fresh.map(r => r.querySelector('[data-testid=fl-open]')!.textContent).sort()).toEqual(['Dự án Tết – Đặc biệt', 'InDesign · Poster', 'Khách A', 'Rất lớn']);
+    await click('fl-fex'); await click('fex-pick'); await click('fex-import'); await click('fex-undo');
+    expect((await api.listCollections()).length).toBe(before + 4); // chỉ gỡ lần nhập thứ hai
   });
 
   it('trang Font Sets chỉ có nút nhập khi có backend', async () => {

@@ -56,4 +56,12 @@ export const EN_ONE: Record<string, string> = {
   'det.glyphs': '{n} glyph',
   'reanalyze.done': 'Re-analyzed {n} file',
   'peek.faces': '{n} style',
+  'fex.noun.sets': 'set',
+  'fex.noun.tags': 'tag',
+  'fex.noun.matched': 'font found in your library',
+  'fex.noun.unmatched': 'font not found',
+  'fex.noun.smart': 'Smart Set skipped',
+  'fex.noun.empty': 'empty set skipped',
+  'fex.noun.already': 'set imported earlier',
+  'fex.noun.edited': 'set edited after import',
 };

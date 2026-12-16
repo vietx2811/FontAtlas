@@ -1,3 +1,4 @@
+import type { Api } from './index';
 import { createMockFex } from './mockFex';
 import { toCmdError } from './tauri';
 
@@ -51,7 +52,7 @@ export function createTauriFex(): FexAdapter {
 }
 
 /** null = chưa có backend thì không hiện lối vào; ngoài Tauri (dev trên trình duyệt) dùng mock. */
-export function defaultFex(): FexAdapter | null {
-  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return createMockFex();
+export function defaultFex(api?: Api): FexAdapter | null {
+  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return createMockFex({ api });
   return FEX_BACKEND_READY ? createTauriFex() : null;
 }
