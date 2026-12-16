@@ -93,15 +93,16 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
     const at = GROUPS.indexOf('google');
     const shrunk = at < 0 ? undefined : full.map((w, i) => (i === at ? w - labelW('google') - caretW('google') : w));
     const clear = el.querySelector<HTMLElement>('.fa-fg-clear');
+    // Chip tính cách không thu được: trừ hẳn khỏi chỗ còn lại, nếu không mọi mức thu gọn đều tính thiếu.
+    const persona = width('.fa-fg-persona');
     const next = fitFilters({
-      available,
+      available: persona ? available - persona - GAP : available,
       groups: full,
       shrunk,
       compact: frame ? GROUPS.map((g, i) => full[i]! - labelW(g)) : undefined,
       compactBonus: bonus,
       pins: pins.map(p => width(`[data-group="pin:${p}"]`)),
-      // Chip tính cách nằm cạnh nút ×: tính chung vào chỗ của nó.
-      clear: (clear ? clear.offsetWidth + (clear.dataset.icon === 'true' ? width('.fa-fg-cleartext') : 0) : 0) + (width('.fa-fg-persona') ? width('.fa-fg-persona') + GAP : 0),
+      clear: clear ? clear.offsetWidth + (clear.dataset.icon === 'true' ? width('.fa-fg-cleartext') : 0) : 0,
       clearIcon: CLEAR_ICON_W, more: MORE_W, gap: GAP, sep: SEP_W,
     });
     setFit(f => (f.clearIcon === next.clearIcon && f.iconOnly === next.iconOnly && f.hiddenPins === next.hiddenPins && f.merged === next.merged && f.shrunk === next.shrunk ? f : next));
