@@ -19,7 +19,7 @@ import { useNoticeStore } from '../../store/notices';
 import { ModelProgress } from './ModelProgress';
 import { TaskTray } from './TaskTray';
 import { NotificationBell } from './NotificationBell';
-import { markReady } from '../../store/readiness';
+import { markReady, whenViewReady } from '../../store/readiness';
 import { NestedSourceDialog, type Nesting } from './NestedSourceDialog';
 import { CloudAsk } from './CloudAsk';
 import { NavItem } from './NavItem';
@@ -165,7 +165,6 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     const live = () => alive.current;
     const core = Promise.all([
       api.listSources().then(x => { if (live()) setSources(x); }),
-      api.listCollections().then(x => { if (live()) setCols(x); }),
       api.listTags().then(t => {
         if (!live()) return;
         setTags(t); useTagsStore.getState().set(t);
@@ -174,16 +173,18 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         if (cur.tagIds?.some(id => !have.has(id))) useUiStore.getState().setFilters(cur.tagIds.every(id => !have.has(id)) ? dropTags(cur) : { ...cur, tagIds: cur.tagIds.filter(id => have.has(id)) });
       }),
     ]);
-    const rest = [
+    // Splash chỉ chờ nguồn và tag. Font Set (đọc nó tính lại Smart Set), số đếm, đếm trùng và Pairing đợi trang đầu của lưới: ở 100k chúng tranh khoá Store với nó.
+    await core; markReady('sidebar');
+    await whenViewReady();
+    if (!live()) return;
+    await Promise.all([
+      api.listCollections().then(x => { if (live()) setCols(x); }),
       api.queryFaces({ limit: 1 }).then(r => { if (live()) setCounts(c => ({ ...c, all: r.total })); }, () => undefined),
       api.queryFaces({ favoritesOnly: true, limit: 1 }).then(r => { if (live()) { setCounts(c => ({ ...c, star: r.total })); useStarDelta.getState().reset(); } }, () => undefined),
       // Lỗi đọc trùng không làm hỏng thanh bên; chưa có số thì giữ số cũ (null lúc đầu → "…", lỗi lần đầu → 0).
       api.duplicateSummary({}).then(d => { if (live()) setCounts(c => ({ ...c, dups: d.total })); }, () => { if (live()) setCounts(c => (c.dups === null ? { ...c, dups: 0 } : c)); }),
       api.listCases().then(cs => { if (live()) setCases([...cs].sort((a, b) => b.openedAt - a.openedAt)); }, () => undefined), // Case lỗi không làm hỏng thanh bên
-    ];
-    // Splash chờ danh sách + số "Tất cả"/"Yêu thích"; đếm trùng và Case có thể chậm khi đang quét nên không chờ.
-    await core; await Promise.all(rest.slice(0, 2)); markReady('sidebar');
-    await Promise.all(rest);
+    ]);
   }, [api]);
   const refresh = useCallback(async () => {
     if (running.current) { again.current = true; return; }

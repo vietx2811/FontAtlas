@@ -41,7 +41,7 @@ import { useModelStore } from './store/model';
 import { useUiStore } from './store/ui';
 import { hydrateCardFields } from './store/cardFields';
 import { watchReduceTransparency } from './store/reduceTransparency';
-import { isReady, markLate, markReady, useReadiness, watchFirstScreenFonts } from './store/readiness';
+import { isReady, expectFirstPage, markLate, markReady, useReadiness, watchFirstScreenFonts } from './store/readiness';
 import { sharedFontLoader } from './features/library-grid/sharedLoader';
 import { t } from './i18n';
 import './components/ui/glassButtons.css';
@@ -70,6 +70,8 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
 
 /** Thư viện: chỉ dựng sau khi backend sẵn sàng và onboarding xong (BootGate). */
 const Library_: React.FC<{ api: Api }> = ({ api }) => {
+    // Trước khi thanh bên và thanh trên chạy effect đầu: chúng nhường trang đầu của lưới.
+    useState(expectFirstPage);
     const collapsed = useUiStore(s => s.sidebarCollapsed);
     const compare = useUiStore(s => s.compare);
     const pairThese = useUiStore(s => s.pairThese);

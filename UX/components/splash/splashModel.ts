@@ -7,25 +7,21 @@ export const SANS_PART = 'Atlas';
 export const WORD = `${SERIF_PART}${SANS_PART}`;
 /** Mọi chữ cái của wordmark: font ngẫu nhiên phải có đủ các glyph này (ở đây là Latin cơ bản; kiểm bằng lọc ngôn ngữ `eng` đủ). */
 export const NEEDED_GLYPHS = [...new Set(WORD)].join('');
-export const SPLASH_MS = 1800;
-/** App chưa sẵn sàng sau từng này: nói đang chuẩn bị thư viện. */
+/** Không có thời gian tối thiểu: app dùng được là splash đi. Trong khoảng này chưa đảo font (khởi động nhanh chỉ mờ đi). */
+export const QUIET_MS = 300;
+/** Chờ quá mức này thì nói đang chuẩn bị. */
 export const SLOW_MS = 8000;
-/** …và sau từng này thì vẫn cho vào, phần còn lại báo ở khay tác vụ. */
+/** Hết kiên nhẫn: cho vào app dù chưa xong. */
 export const GIVE_UP_MS = 20000;
-/** Kết thúc: từng chữ chuyển sang nét viền rồi biến mất, lần lượt trái sang phải. */
-export const EXIT_STAGGER_MS = 45;
-export const EXIT_LETTER_MS = 300;
+/** Chuỗi nét viền từng chữ rồi mờ nền: cả hai ~0,33 s. */
+export const EXIT_STAGGER_MS = 10;
+export const EXIT_LETTER_MS = 130;
 export const EXIT_MS = EXIT_STAGGER_MS * 8 + EXIT_LETTER_MS;
-/** Bỏ qua / chờ quá lâu: vẫn từng chữ ra nét viền rồi mất, chỉ rút ngắn nhịp. */
-export const EXIT_QUICK_STAGGER_MS = 14;
-export const EXIT_QUICK_LETTER_MS = 170;
-export const EXIT_QUICK_MS = EXIT_QUICK_STAGGER_MS * 8 + EXIT_QUICK_LETTER_MS;
-/** Chữ nào còn đang đảo mà bị chốt font cuối (bỏ qua, máy bận): chờ từng này để nó kịp morph xong rồi mới ra nét viền. */
-export const MORPH_LOCK_MS = 160;
-/** Morph giữa hai font của một ký tự kéo dài bằng đúng độ trễ của nhịp đó (nhịp nhanh nhất vẫn nhìn ra), không dài quá. */
+export const FADE_MS = 120;
+/** Morph giữa hai font của một ký tự kéo dài bằng đúng nhịp đảo (vẫn nhìn ra), không dài quá. */
 export const morphMs = (tickDelay: number): number => Math.max(40, Math.min(tickDelay, 260));
-export const FADE_MS = 220;
-export const REDUCED_HOLD_MS = 900;
+/** Một nhịp đảo font. */
+export const SHUFFLE_MS = 110;
 export const MAX_USER_FONTS = 14;
 export const MAX_FONT_BYTES = 6 * 1024 * 1024;
 
@@ -81,28 +77,16 @@ export function pickFonts<T extends Cand>(rows: readonly T[], rand: () => number
   return out;
 }
 
-export const TICKS = 12;
-/** Độ trễ giữa các nhịp: chậm dần (nhân `growth` mỗi nhịp). Tổng ≈ 1,5 s với mặc định. */
-export function tickDelays(count = TICKS, firstMs = 45, growth = 1.17): number[] {
-  return Array.from({ length: count }, (_, i) => Math.round(firstMs * growth ** i));
-}
-/** Ký tự i khoá vào font cuối ở nhịp này (trái sang phải, lệch nhịp), nhịp cuối khoá nốt. */
-export const lockTick = (i: number, count = TICKS): number => Math.min(count, Math.round(6 + i * 0.75));
-
 /** Chọn một font từ pool, tránh lặp ngay font vừa dùng cho ký tự đó. */
 export function pickFrom(pool: readonly PoolFont[], rand: () => number, avoid?: PoolFont): PoolFont {
   const cand = pool.length > 1 && avoid ? pool.filter(p => p !== avoid) : pool;
   return cand[Math.floor(rand() * cand.length)];
 }
 
-/** Nhịp `tick` (1…count) cho 9 ký tự: ký tự đã tới lượt khoá → font cuối; còn lại → ngẫu nhiên. */
 export type Slot = { font: PoolFont; locked: boolean };
 export function finalFont(i: number): PoolFont {
   return i < SERIF_PART.length ? { family: SERIF.family, weight: i === 0 ? FINAL_CAP_WEIGHT : SERIF.weight, ratio: xRatio(SERIF), user: false } : { family: SANS.family, weight: SANS.weight, ratio: xRatio(SANS), user: false };
 }
-export function stepSlots(prev: readonly Slot[], tick: number, pool: readonly PoolFont[], rand: () => number, count = TICKS): Slot[] {
-  return Array.from({ length: WORD.length }, (_, i) => {
-    if (tick >= lockTick(i, count)) return { font: finalFont(i), locked: true };
-    return { font: pickFrom(pool, rand, prev[i]?.font), locked: false };
-  });
+export function stepSlots(prev: readonly Slot[], pool: readonly PoolFont[], rand: () => number): Slot[] {
+  return Array.from({ length: WORD.length }, (_, i) => ({ font: pickFrom(pool, rand, prev[i]?.font), locked: false }));
 }

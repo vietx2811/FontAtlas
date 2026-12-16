@@ -4,6 +4,7 @@ import { useScanStore } from '../../store/scan';
 import { toGridQuery, useUiStore, type View } from '../../store/ui';
 import { t, useLocale } from '../../i18n';
 import { useGridTotal } from '../../store/gridTotal';
+import { whenViewReady } from '../../store/readiness';
 
 const FIXED = (): Record<string, string> => ({ all: t('side.all'), star: t('side.favorites'), recent: t('side.recent'), active: t('side.active'), dups: t('main.dups') });
 
@@ -36,7 +37,7 @@ export function useViewSummary(api: Api): { title: string; count: number | null 
   useEffect(() => {
     let alive = true;
     const q = toGridQuery({ view, query, viOnly, recentViews, active, filters, familyScope, similarScope });
-    Promise.all([titleOf(api, view), shared ? null : api.queryFaces({ ...q, limit: 1 }).then(p => p.total)])
+    Promise.all([titleOf(api, view), shared ? null : whenViewReady().then(() => (alive ? api.queryFaces({ ...q, limit: 1 }).then(p => p.total) : null))])
       .then(([title, count]) => { if (alive) setOut({ title: familyScope?.name ?? title, count }); })
       .catch(() => { if (alive) setOut(o => ({ ...o, count: null })); });
     return () => { alive = false; };

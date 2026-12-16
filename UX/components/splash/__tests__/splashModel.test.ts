@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { X_HEIGHT, UPM } from '../../onboarding/glyphOutlines';
-import { BUNDLED_POOL, NEEDED_GLYPHS, SANS_PART, SERIF_PART, TICKS, WORD, finalFont, isSafeFontPath, isSplashCandidate, lockTick, pickFonts, serifSizeFor, sizeForXHeight, stepSlots, tickDelays, xRatio, type Slot } from '../splashModel';
+import { BUNDLED_POOL, NEEDED_GLYPHS, SANS_PART, SERIF_PART, WORD, finalFont, isSafeFontPath, isSplashCandidate, pickFonts, serifSizeFor, sizeForXHeight, stepSlots, xRatio, type Slot } from '../splashModel';
 import { MONO, SANS, SERIF } from '../wordmarkMetrics';
 
 const row = (o: Partial<Parameters<typeof isSplashCandidate>[0]> = {}) => ({ family: 'Fam', faceIndex: 0, fileSize: 120_000, path: '/Library/Fonts/Fam.otf', missing: false, ...o });
@@ -81,30 +81,16 @@ describe('random font candidates (library)', () => {
   });
 });
 
-describe('shuffle rhythm', () => {
-  it('slows down and the whole shuffle lasts about 1.5 s (splash is 2 s in total)', () => {
-    const d = tickDelays();
-    expect(d).toHaveLength(TICKS);
-    for (let i = 1; i < d.length; i++) expect(d[i]).toBeGreaterThanOrEqual(d[i - 1]);
-    const total = d.reduce((a, b) => a + b, 0);
-    expect(total).toBeGreaterThan(1200); expect(total).toBeLessThan(1800);
-  });
-  it('characters lock left to right, staggered, all done by the last tick', () => {
-    const locks = [...WORD].map((_, i) => lockTick(i));
-    for (let i = 1; i < locks.length; i++) expect(locks[i]).toBeGreaterThanOrEqual(locks[i - 1]);
-    expect(new Set(locks).size).toBeGreaterThan(3);
-    expect(Math.max(...locks)).toBeLessThanOrEqual(TICKS);
-  });
-  it('before locking a char takes a random pool font (never the same twice in a row); after the last tick the word is Font|Atlas', () => {
+describe('shuffle', () => {
+  it('every step gives each character a random pool font, never the same twice in a row', () => {
     const rand = seeded(9);
     let slots: Slot[] = [];
     let prevFirst = '';
-    for (let tick = 1; tick <= TICKS; tick++) {
-      slots = stepSlots(slots, tick, BUNDLED_POOL, rand);
-      if (tick < lockTick(0)) { const f = slots[0].font; expect(slots[0].locked).toBe(false); expect(`${f.family}${f.weight}`).not.toBe(prevFirst); prevFirst = `${f.family}${f.weight}`; }
+    for (let n = 0; n < 20; n++) {
+      slots = stepSlots(slots, BUNDLED_POOL, rand);
+      expect(slots).toHaveLength(WORD.length);
+      const f = slots[0].font; expect(slots[0].locked).toBe(false); expect(`${f.family}${f.weight}`).not.toBe(prevFirst); prevFirst = `${f.family}${f.weight}`;
     }
-    expect(slots.every(s => s.locked)).toBe(true);
-    expect(slots.map(s => s.font.family)).toEqual([...WORD].map((_, i) => (i < 4 ? 'Newsreader' : 'Inter')));
   });
 });
 

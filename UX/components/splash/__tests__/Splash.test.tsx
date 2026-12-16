@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Splash } from '../Splash';
 import { isSplashOpen, readSplashEnabled, writeSplashEnabled } from '../splashState';
 import { createMockApi } from '../../../api/mock';
-import { EXIT_MS, EXIT_QUICK_MS, FADE_MS, MORPH_LOCK_MS, SPLASH_MS } from '../splashModel';
-const SKIP_WAIT = MORPH_LOCK_MS + EXIT_QUICK_MS + FADE_MS + 30; // khoá chữ + chuỗi nét viền nhanh + mờ nền
+import { EXIT_MS, FADE_MS, GIVE_UP_MS, QUIET_MS } from '../splashModel';
+const EXIT_WAIT = EXIT_MS + FADE_MS + 30; // chuỗi nét viền + mờ nền
+const FINAL = ['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter'];
 
 function motion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: reduced && q.includes('prefers-reduced-motion'), media: q, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -24,129 +25,102 @@ describe('Splash', () => {
     expect(screen.getByRole('status').getAttribute('aria-label')).toBe('Font Atlas');
   });
 
-  it('shuffles fonts while running, then ends on Font = Newsreader (serif) / Atlas = Inter (sans), x-height matched', async () => {
-    render(<Splash onDone={() => {}} rand={(() => { let s = 7; return () => (s = (s * 48271) % 2147483647) / 2147483647; })()} />);
-    const first = fams().join();
-    await advance(300);
-    expect(fams().join()).not.toBe(first);
-    await advance(1400);
-    expect(screen.getByTestId('splash').getAttribute('data-final')).toBe('true');
-    expect(fams()).toEqual(['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter']);
-    const size = (i: number) => parseFloat(chars()[i].style.fontSize);
-    expect(size(1)).toBeGreaterThan(size(4)); // 'ont' serif cỡ lớn hơn để cùng x-height
-    // Mép phẳng trên nét ngang của 'F' (1352, không tính serif nhô tới 1414) trùng đỉnh 'A'.
-    expect(size(0) * (1352 / 2000)).toBeCloseTo(size(4) * (1490 / 2048), 6);
-    expect(chars()[0].style.fontWeight).toBe('540'); // bù nét vì F đặt cỡ nhỏ hơn 'ont'
-    expect(size(4)).toBeCloseTo(1, 6);
-    expect(chars().every(c => c.getAttribute('data-locked') === 'true')).toBe(true);
+  const root = () => screen.getByTestId('splash');
+  /** Splash đang chờ; `go()` = app đã dùng được. */
+  const waiting = (onDone: () => void = () => {}, extra: Partial<React.ComponentProps<typeof Splash>> = {}) => {
+    const r = render(<Splash onDone={onDone} ready={false} {...extra} />);
+    return { ...r, go: () => act(() => { r.rerender(<Splash onDone={onDone} ready {...extra} />); }) };
+  };
+
+  it('app usable at once: no shuffle, no outline, just fades away', async () => {
+    const onDone = vi.fn(); const w = waiting(onDone);
+    expect(root().getAttribute('data-quiet')).toBe('true');
+    await advance(QUIET_MS - 100);
+    w.go();
+    expect(root().getAttribute('data-exit')).toBe('fade');
+    await advance(FADE_MS + 20);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('khi bắt đầu tan, mọi chữ đã ở font cuối dù nhịp đảo bị chậm', async () => {
-    render(<Splash onDone={() => {}} durationMs={300} />);
-    await advance(320);
-    const final = ['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter'];
-    expect(fams()).toEqual(final); // chốt font cuối TRƯỚC khi ra nét viền
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBeNull();
-    await advance(MORPH_LOCK_MS + 20);
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
-    expect(fams()).toEqual(final);
-    expect(document.querySelectorAll('.fa-wm-ghost')).toHaveLength(0); // chuỗi nét viền: không còn lớp ghost nào (không chữ đôi)
-    await advance(300); // nhịp đảo không được chạy tiếp lúc đang tan
-    expect(fams()).toEqual(final);
-    expect(chars().every(c => c.getAttribute('data-locked') === 'true')).toBe(true);
+  it('shuffles only after the quiet time, and keeps shuffling while the app is not usable', async () => {
+    waiting();
+    const first = fams().join();
+    await advance(QUIET_MS - 20);
+    expect(fams().join()).toBe(first);
+    await advance(20); // hết khoảng yên: hiện chữ (effect đảo gắn sau lượt act này)
+    await advance(300);
+    expect(root().getAttribute('data-quiet')).toBeNull();
+    const a = fams().join(); expect(a).not.toBe(first);
+    await advance(5000);
+    expect(fams().join()).not.toBe(a);
+    expect(chars().every(c => c.getAttribute('data-locked') === 'false')).toBe(true);
+    expect(root().getAttribute('data-leaving')).toBe('false');
+  });
+
+  it('leaves as soon as the app is usable (no minimum time): final fonts, x-height matched, outline sequence, onDone once', async () => {
+    const onDone = vi.fn(); const w = waiting(onDone);
+    await advance(QUIET_MS + 150);
+    w.go();
+    expect(root().getAttribute('data-exit')).toBe('outline');
+    expect(root().getAttribute('data-final')).toBe('true');
+    expect(fams()).toEqual(FINAL);
+    const size = (i: number) => parseFloat(chars()[i].style.fontSize);
+    expect(size(1)).toBeGreaterThan(size(4));
+    expect(size(0) * (1352 / 2000)).toBeCloseTo(size(4) * (1490 / 2048), 6);
+    expect(chars()[0].style.fontWeight).toBe('540');
+    expect(size(4)).toBeCloseTo(1, 6);
+    expect(chars().map(c => c.style.getPropertyValue('--i'))).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8']);
+    expect(document.querySelectorAll('.fa-wm-ghost')).toHaveLength(0);
+    expect(w.container.querySelector('.fa-splash-guide')).toBeNull();
+    expect(EXIT_MS + FADE_MS).toBeLessThanOrEqual(350);
+    await advance(EXIT_WAIT);
+    expect(fams()).toEqual(FINAL);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('every shuffle font is x-height-normalised relative to the Atlas size', async () => {
-    render(<Splash onDone={() => {}} />);
+    waiting();
+    await advance(QUIET_MS);
     await advance(200);
     for (const c of chars()) expect(parseFloat(c.style.fontSize)).toBeGreaterThan(0.5);
   });
 
-  it('ends by itself: letters turn to outline and vanish one after another, then onDone once', async () => {
-    const onDone = vi.fn();
-    const { container } = render(<Splash onDone={onDone} />);
-    await advance(SPLASH_MS - 50);
-    expect(screen.getByTestId('splash').getAttribute('data-leaving')).toBe('false');
-    await advance(100);
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
-    expect(chars().map(c => c.style.getPropertyValue('--i'))).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8']);
-    expect(container.querySelector('.fa-splash-guide')).toBeNull(); // không còn vạch xanh chạy
-    await advance(EXIT_MS - 200);
-    expect(onDone).not.toHaveBeenCalled();
-    await advance(600);
-    expect(onDone).toHaveBeenCalledTimes(1);
-  });
-
-  it('skipping still ends with the per-letter outline, only a shorter sequence (also in the middle of it)', async () => {
-    const onDone = vi.fn(); render(<Splash onDone={onDone} />);
-    await advance(500);
-    fireEvent.pointerDown(document.body);
-    await advance(MORPH_LOCK_MS + 10);
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
-    expect(parseFloat(screen.getByTestId('splash').style.getPropertyValue('--exit-ms'))).toBeLessThan(EXIT_MS);
-    await advance(EXIT_QUICK_MS + FADE_MS + 20);
-    expect(onDone).toHaveBeenCalledTimes(1);
-  });
-
-  it('skip during the shuffle locks every letter to the final font before the outline starts, and stops shuffling', async () => {
-    render(<Splash onDone={() => {}} />);
-    await advance(200);
-    fireEvent.pointerDown(document.body);
-    const final = ['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter'];
-    expect(fams()).toEqual(final);
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBeNull();
-    await advance(MORPH_LOCK_MS + 10);
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('outline');
-    await advance(400);
-    expect(fams()).toEqual(final);
-  });
-
   it('a font switch keeps the old font as a fading ghost layer (morph), gooey filter only while shuffling', async () => {
-    const { container } = render(<Splash onDone={() => {}} />);
-    expect(container.querySelector('.fa-wm-ghost')).toBeNull();
+    const w = waiting();
+    expect(w.container.querySelector('.fa-wm-ghost')).toBeNull();
+    await advance(QUIET_MS);
     await advance(150);
-    expect(container.querySelector('.fa-wm-ghost')).not.toBeNull();
-    expect(screen.getByTestId('splash').getAttribute('data-morph')).toBe('on');
-    expect(container.querySelector('.fa-wm')!.textContent).toBe('FontAtlas'); // ghost vẽ bằng CSS, không nhân đôi chữ
-    await advance(SPLASH_MS + 200);
-    expect(screen.getByTestId('splash').getAttribute('data-morph')).toBeNull();
+    expect(w.container.querySelector('.fa-wm-ghost')).not.toBeNull();
+    expect(root().getAttribute('data-morph')).toBe('on');
+    expect(w.container.querySelector('.fa-wm')!.textContent).toBe('FontAtlas');
+    w.go();
+    expect(root().getAttribute('data-morph')).toBeNull();
   });
 
-  it('any key, or a click, skips it', async () => {
-    const a = vi.fn(); const { unmount } = render(<Splash onDone={a} />);
-    await advance(100);
-    fireEvent.keyDown(document.body, { key: 'x' });
-    await advance(SKIP_WAIT);
-    expect(a).toHaveBeenCalledTimes(1);
-    unmount();
-    const b = vi.fn(); render(<Splash onDone={b} />);
-    await advance(100);
-    fireEvent.pointerDown(document.body);
-    await advance(SKIP_WAIT);
-    expect(b).toHaveBeenCalledTimes(1);
+  it('gives up waiting after 20 s: tells the app, then leaves', async () => {
+    const onDone = vi.fn(); const onLate = vi.fn(); waiting(onDone, { onLate });
+    await advance(GIVE_UP_MS + EXIT_WAIT);
+    expect(onLate).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('a lone modifier key does not skip it', async () => {
-    const onDone = vi.fn(); render(<Splash onDone={onDone} />);
-    await advance(100);
-    fireEvent.keyDown(document.body, { key: 'Shift' });
-    await advance(300);
-    expect(onDone).not.toHaveBeenCalled();
-  });
-
-  it('prefers-reduced-motion: shows the final frame at once, no shuffling, closes after a short hold', async () => {
+  it('prefers-reduced-motion: final frame at once, no shuffling, fades as soon as the app is usable', async () => {
     motion(true);
-    const onDone = vi.fn(); render(<Splash onDone={onDone} />);
-    expect(screen.getByTestId('splash').getAttribute('data-final')).toBe('true');
-    expect(fams()).toEqual(['Newsreader', 'Newsreader', 'Newsreader', 'Newsreader', 'Inter', 'Inter', 'Inter', 'Inter', 'Inter']);
-    await advance(950);
-    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBe('fade'); // giảm chuyển động: chỉ mờ đi
-    await advance(350);
+    const onDone = vi.fn(); const w = waiting(onDone);
+    expect(root().getAttribute('data-final')).toBe('true');
+    expect(root().getAttribute('data-quiet')).toBeNull();
+    expect(fams()).toEqual(FINAL);
+    await advance(2000);
+    expect(root().getAttribute('data-exit')).toBeNull();
+    w.go();
+    expect(root().getAttribute('data-exit')).toBe('fade');
+    await advance(FADE_MS + 20);
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it('hold (QA/screenshots) never ends by itself', async () => {
     const onDone = vi.fn(); render(<Splash onDone={onDone} hold />);
+    expect(screen.getByTestId('splash').getAttribute('data-exit')).toBeNull();
     await advance(10_000);
     expect(onDone).not.toHaveBeenCalled();
   });
@@ -169,63 +143,61 @@ describe('Splash', () => {
         { hashHex: 'a', faceIndex: 0, family: 'Cloudy', fileSize: 100, path: '/Users/me/Library/CloudStorage/OneDrive/a.otf', missing: false },
         { hashHex: 'b', faceIndex: 0, family: 'Gone', fileSize: 100, path: '/Library/Fonts/b.otf', missing: true },
         { hashHex: 'c', faceIndex: 0, family: 'Good', fileSize: 100, path: '/Library/Fonts/c.otf', missing: false }] }));
-    render(<Splash api={{ queryFaces, startupStatus: async () => ({ phase: 'ready' }), fontUrl: () => null } as never} onDone={() => {}} />);
+    render(<Splash api={{ queryFaces, startupStatus: async () => ({ phase: 'ready' }), fontUrl: () => null } as never} onDone={() => {}} ready={false} />);
     await advance(100);
+    expect(queryFaces).not.toHaveBeenCalled(); // khởi động nhanh: không hỏi thư viện, không tranh khoá với trang đầu
+    await advance(QUIET_MS);
     expect(queryFaces).toHaveBeenCalledWith(expect.objectContaining({ langs: [{ code: 'eng', level: 'full' }] }));
   });
 
   it('does not query the library until the backend is ready (it runs alongside BootGate); bundled fonts only meanwhile', async () => {
     const queryFaces = vi.fn().mockResolvedValue({ total: 0, offset: 0, items: [] });
-    render(<Splash api={{ queryFaces, startupStatus: async () => ({ phase: 'scanning' }), fontUrl: () => null } as never} onDone={() => {}} />);
+    render(<Splash api={{ queryFaces, startupStatus: async () => ({ phase: 'scanning' }), fontUrl: () => null } as never} onDone={() => {}} ready={false} />);
+    await advance(QUIET_MS);
     await advance(2100);
     expect(queryFaces).not.toHaveBeenCalled();
     const ready = vi.fn().mockResolvedValue({ total: 0, offset: 0, items: [] });
     let n = 0;
-    render(<Splash api={{ queryFaces: ready, startupStatus: async () => ({ phase: ++n < 3 ? 'indexing' : 'ready' }), fontUrl: () => null } as never} onDone={() => {}} />);
+    render(<Splash api={{ queryFaces: ready, startupStatus: async () => ({ phase: ++n < 3 ? 'indexing' : 'ready' }), fontUrl: () => null } as never} onDone={() => {}} ready={false} />);
+    await advance(QUIET_MS);
     await advance(1500);
     expect(ready).toHaveBeenCalled();
   });
 
-  it('SWALLOWS the key that skips it: Esc/Enter never reach the guide underneath, and the press is cancelled', async () => {
+  it('SWALLOWS keys and clicks while it is up: Esc/Enter never reach the guide underneath, and they do not end it early', async () => {
     const below = vi.fn(); document.addEventListener('keydown', below);
-    const onDone = vi.fn(); render(<Splash onDone={onDone} />);
+    const onDone = vi.fn(); render(<Splash onDone={onDone} ready={false} />);
     await advance(100);
     const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     document.body.dispatchEvent(esc);
     const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-    document.body.dispatchEvent(enter); // trong 220 ms mờ dần vẫn bị nuốt
+    document.body.dispatchEvent(enter);
+    fireEvent.pointerDown(document.body);
     expect(below).not.toHaveBeenCalled();
     expect(esc.defaultPrevented && enter.defaultPrevented).toBe(true);
-    await advance(SKIP_WAIT);
-    expect(onDone).toHaveBeenCalledTimes(1);
+    await advance(2000);
+    expect(onDone).not.toHaveBeenCalled();
     document.removeEventListener('keydown', below);
   });
 
-  it('catches a key dispatched straight at document even when an earlier document listener would swallow it', async () => {
+  it('catches a key dispatched straight at document even when an earlier document listener would swallow it', () => {
     const early = (e: Event) => { e.stopImmediatePropagation(); }; document.addEventListener('keydown', early);
-    const onDone = vi.fn(); render(<Splash onDone={onDone} />);
-    await advance(100);
+    render(<Splash onDone={() => {}} ready={false} />);
     const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     document.dispatchEvent(esc);
     expect(esc.defaultPrevented).toBe(true);
-    await advance(SKIP_WAIT);
-    expect(onDone).toHaveBeenCalledTimes(1);
     document.removeEventListener('keydown', early);
   });
 
-  it('chords (⌘/Ctrl/Alt) are neither a skip nor swallowed; key repeat does not skip but is swallowed', async () => {
+  it('chords (⌘/Ctrl/Alt) and lone modifiers are not swallowed; key repeat is', () => {
     const below = vi.fn(); document.addEventListener('keydown', below);
-    const onDone = vi.fn(); render(<Splash onDone={onDone} />);
-    await advance(100);
+    render(<Splash onDone={() => {}} ready={false} />);
     fireEvent.keyDown(document.body, { key: 'q', metaKey: true });
-    expect(below).toHaveBeenCalledTimes(1);
-    await advance(200);
-    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'Shift' });
+    expect(below).toHaveBeenCalledTimes(2);
     const rep = new KeyboardEvent('keydown', { key: 'a', repeat: true, bubbles: true, cancelable: true });
     document.body.dispatchEvent(rep);
     expect(rep.defaultPrevented).toBe(true);
-    await advance(100);
-    expect(screen.getByTestId('splash').getAttribute('data-leaving')).toBe('false');
     document.removeEventListener('keydown', below);
   });
 
