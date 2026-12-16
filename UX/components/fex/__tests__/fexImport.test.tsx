@@ -75,6 +75,23 @@ describe('Nhập từ FontExplorer X', () => {
     expect((screen.getByTestId('fex-import') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('nhập lại cùng tệp: báo đã nhập rồi, nêu tên Set, nút Nhập tắt', async () => {
+    open(createMockFex({ already: true }));
+    await click('fex-pick');
+    expect(screen.getByTestId('fex-preview').textContent).toContain('đã nhập rồi');
+    expect((screen.getByTestId('fex-import') as HTMLButtonElement).disabled).toBe(true);
+    await click('fex-stat-already');
+    expect(screen.getByTestId('fex-detail').textContent).toContain('Khách A');
+  });
+
+  it('tệp không phải FontExplorer (mã not_fex_db) có câu riêng', async () => {
+    const fex = createMockFex();
+    vi.spyOn(fex, 'preview').mockRejectedValueOnce({ code: 'not_fex_db', message: 'raw' });
+    open(fex);
+    await click('fex-pick');
+    expect(screen.getByRole('alert').textContent).toContain('không phải cơ sở dữ liệu FontExplorer X');
+  });
+
   it('đang nhập thì không đóng được bằng Esc', async () => {
     const fex = createMockFex();
     vi.spyOn(fex, 'import').mockReturnValue(new Promise(() => {}));

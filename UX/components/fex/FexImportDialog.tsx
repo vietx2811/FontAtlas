@@ -14,7 +14,12 @@ type Step =
   | { at: 'done'; report: FexReport; error?: string }
   | { at: 'undone'; undone: FexUndone };
 
-const message = (e: unknown) => (e as { message?: string })?.message ?? String(e);
+const message = (e: unknown) => {
+  const { code, message: msg } = (e ?? {}) as { code?: string; message?: string };
+  return code === 'not_fex_db' ? t('fex.notFex') : t('fex.error', { msg: msg ?? String(e) });
+};
+/** Tệp này đã nhập trước đó và lần này không có gì mới. */
+const alreadyDone = (r: FexReport) => !r.sets.length && r.alreadyImported.length > 0;
 
 /** Số + biểu tượng, tên đầy đủ ở tooltip; bấm vào số mới liệt kê chi tiết. */
 function Stats({ items }: { items: Stat[] }): React.JSX.Element {
@@ -41,7 +46,8 @@ function Stats({ items }: { items: Stat[] }): React.JSX.Element {
 }
 
 const reportStats = (r: FexReport): Stat[] => [
-  { id: 'sets', icon: 'list', n: r.sets.length, names: r.sets.map(s => `${s.name} · ${s.members}`) },
+  { id: 'sets', icon: 'list', n: r.sets.length, names: r.sets },
+  ...(r.alreadyImported.length ? [{ id: 'already', icon: 'clock' as const, n: r.alreadyImported.length, names: r.alreadyImported }] : []),
   { id: 'tags', icon: 'tag', n: r.tags.length, names: r.tags },
   { id: 'matched', icon: 'check', n: r.matched },
   { id: 'unmatched', icon: 'search', n: r.unmatched.length, names: r.unmatched, note: 'fex.note.unmatched' },
@@ -67,8 +73,8 @@ export function FexImportDialog({ fex, onClose, onChanged }: { fex: FexAdapter; 
     onChanged();
     return { at: 'done', report };
   }, error => ({ at: 'preview', path, report: preview, error }));
-  const undo = (report: FexReport) => run(async () => {
-    const undone = await fex.undo(report.undo);
+  const undo = (report: FexReport, token: string) => run(async () => {
+    const undone = await fex.undo(token);
     onChanged();
     return { at: 'undone', undone };
   }, error => ({ at: 'done', report, error }));
@@ -76,7 +82,7 @@ export function FexImportDialog({ fex, onClose, onChanged }: { fex: FexAdapter; 
   return (
     <Modal title={t('fex.title')} onClose={() => { if (!busy) onClose(); }} className="fa-fex">
       {step.at === 'pick' && <p>{t('fex.pick.hint')}</p>}
-      {step.at === 'preview' && <><p data-testid="fex-preview">{t('fex.preview.hint')}</p><Stats key="preview" items={reportStats(step.report)} /></>}
+      {step.at === 'preview' && <><p data-testid="fex-preview">{t(alreadyDone(step.report) ? 'fex.already' : 'fex.preview.hint')}</p><Stats key="preview" items={reportStats(step.report)} /></>}
       {step.at === 'done' && <><p data-testid="fex-done">{t('fex.done')}</p><Stats key="done" items={reportStats(step.report)} /></>}
       {step.at === 'undone' && (
         <>
@@ -87,7 +93,7 @@ export function FexImportDialog({ fex, onClose, onChanged }: { fex: FexAdapter; 
           ]} />
         </>
       )}
-      {error && <p role="alert">{t('fex.error', { msg: error })}</p>}
+      {error && <p role="alert">{error}</p>}
       <div className="fa-modal-actions">
         {busy && <span className="fa-fex-busy" role="status">{t('fex.busy')}</span>}
         {(step.at === 'pick' || step.at === 'preview') && <button type="button" disabled={busy} onClick={onClose}>{t('combo.cancel')}</button>}
@@ -95,10 +101,10 @@ export function FexImportDialog({ fex, onClose, onChanged }: { fex: FexAdapter; 
         {step.at === 'preview' && (
           <>
             <button type="button" data-testid="fex-pick" disabled={busy} onClick={() => void pick()}>{t('fex.pickOther')}</button>
-            <button type="button" className="primary" data-testid="fex-import" disabled={busy || (!step.report.sets.length && !step.report.tags.length)} onClick={() => void doImport(step.path, step.report)}>{t('fex.import')}</button>
+            <button type="button" className="primary" data-testid="fex-import" disabled={busy || alreadyDone(step.report) || (!step.report.sets.length && !step.report.tags.length)} onClick={() => void doImport(step.path, step.report)}>{t('fex.import')}</button>
           </>
         )}
-        {step.at === 'done' && step.report.undo && <button type="button" data-testid="fex-undo" disabled={busy} onClick={() => void undo(step.report)}>{t('fex.undo')}</button>}
+        {step.at === 'done' && step.report.undo && <button type="button" data-testid="fex-undo" disabled={busy} onClick={() => void undo(step.report, step.report.undo!)}>{t('fex.undo')}</button>}
         {(step.at === 'done' || step.at === 'undone') && <button type="button" className="primary" disabled={busy} onClick={onClose}>{t('fex.close')}</button>}
       </div>
     </Modal>
