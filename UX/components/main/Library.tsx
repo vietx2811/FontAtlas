@@ -25,6 +25,7 @@ import { useCloudDownloadStore } from '../../store/cloudDownload';
 import { useFilterBar } from '../../store/filterBar';
 import { COMPOSER_INSET } from './SampleComposer';
 import { useGroupShortcut } from './useGroupShortcut';
+import { useGridTotal } from '../../store/gridTotal';
 import { faceKey, singleTagId, toGridQuery, activeSort, useUiStore } from '../../store/ui';
 import { cancelFaceDrag, registerFaceDropHandler } from '../../store/faceDrag';
 import { FamilyGrid } from './FamilyGrid';
@@ -115,6 +116,10 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const gridQuery = useStableByContent(gridQueryRaw);
   // Vùng chọn gắn với view/truy vấn; "Gần đây"/"Đang bật" đổi thành viên khi bấm chọn nên không tính vào khoá.
   const scopeKey = useMemo(() => JSON.stringify([view, query, viOnly, filters, familyScope?.name ?? null, similarScope?.name ?? null, locked ? null : gridQuery.sort ? [gridQuery.sort, gridQuery.descending ?? false] : null]), [view, query, viOnly, filters, familyScope, similarScope, locked, gridQuery.sort, gridQuery.descending]);
+  const onTotal = useCallback((n: number | null | 'loading' | undefined) => {
+    if (n === undefined) useGridTotal.setState({ present: false, total: null });
+    else useGridTotal.setState(n === 'loading' ? { present: true } : { present: true, total: n });
+  }, []);
   const hiddenRanges = useRef<Ranges>([]);
   const onHiddenRanges = useCallback((r: Ranges) => { hiddenRanges.current = r; }, []);
   // Nhóm Family thu gọn nằm ở store (sống qua lần dựng lại sau quét); truy vấn khác → mở hết.
@@ -204,7 +209,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
         ? <FamilyGrid key={gridRev} fontSize={fontSize} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={personaAware(<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />)} />
         : (
       <LibraryGrid key={gridRev} faceTags={faceTags} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={personaAware(<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />)} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
-        selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
+        selectedKeys={selection.keys} onPick={selection.pick} onTotal={onTotal} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
         )}
       </div>
       <DragLayer />

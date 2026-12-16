@@ -24,6 +24,8 @@ export type LibraryGridProps = {
   width?: number; height?: number;
   /** Cỡ chữ mẫu 18–72: quyết định bucket ảnh, bề rộng ô và hộp ảnh (Plan 6b T6). */
   fontSize?: number; layout?: 'grid' | 'list';
+  /** Tổng kết quả của lưới: số; null = lỗi; 'loading' = đang chờ; undefined = lưới đã gỡ. */
+  onTotal?(total: number | null | 'loading' | undefined): void;
   /** Hàng đệm ở đáy (px) cho ô nổi che thẻ cuối. */
   bottomInset?: number;
   isActive?(row: FaceRow): boolean; isFavorite?(row: FaceRow): boolean; onToggleFavorite?(row: FaceRow): void;
@@ -122,7 +124,7 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>, fixed: { width?: n
 export function LibraryGrid({
   api, query, sampleText = DEFAULT_SAMPLE, px: pxProp = 48, previewMode = DEFAULT_PREVIEW_MODE,
   selectedFaceId = null, selectedKey = null, onSelect = NOOP, loader: loaderProp, velocity: velocityProp, blobs: blobsProp, width, height,
-  fontSize, layout = 'grid', bottomInset = 0, emptyState, refreshKey = 0, scanning = false, faceTags, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, selectedKeys, onPick, onContextMenu, onHiddenRanges, collapsed: collapsedProp, onToggleGroup: onToggleGroupProp,
+  fontSize, layout = 'grid', bottomInset = 0, emptyState, refreshKey = 0, scanning = false, faceTags, isActive, isFavorite, onToggleFavorite, activeScopeOf, onToggleActive, selectedKeys, onPick, onContextMenu, onTotal, onHiddenRanges, collapsed: collapsedProp, onToggleGroup: onToggleGroupProp,
 }: LibraryGridProps): React.JSX.Element {
   const px: PxBucket = fontSize ? bucketFor(fontSize) : pxProp;
   const box = useRef<HTMLDivElement>(null);
@@ -137,13 +139,21 @@ export function LibraryGrid({
     const t = setTimeout(() => setW(wTarget), 200);
     return () => clearTimeout(t);
   }, [wTarget, w]);
-  const { paged, snap } = usePagedFaces(api, query);
+  const prefetchGroups = useRef<((q: GridQuery) => Promise<void>) | null>(null);
+  const { paged, snap } = usePagedFaces(api, query, q => prefetchGroups.current?.(q));
   useLayoutEffect(() => {
     if (layout !== 'list') { setSpecW(0); return; }
     const spec = box.current?.querySelector<HTMLElement>('.fa-cell[data-layout="list"] .fa-spec');
     setSpecW(spec ? Math.round(spec.clientWidth) : 0);
   }, [layout, size.width, snap.total, snap.version]);
   const late = useLate(snap.pending && snap.total !== null);
+  // Tổng cho nơi khác (thanh trên): giữ số cũ khi đang chờ truy vấn mới, lỗi thì null.
+  const report = useRef(onTotal); report.current = onTotal;
+  useEffect(() => () => report.current?.(undefined), []);
+  useEffect(() => {
+    if (snap.error) report.current?.(null);
+    else report.current?.(snap.total ?? 'loading');
+  }, [snap.total, snap.error]);
   const firstPageIn = snap.total !== null || !!snap.error;
   useEffect(() => { if (firstPageIn) markReady('view'); }, [firstPageIn]);
   const seenRefresh = useRef(refreshKey);
@@ -244,6 +254,7 @@ export function LibraryGrid({
   const pagedQuery = snap.query;
   const wantGroups = !!pagedQuery?.groupByFamily;
   const fam = useFamilyGroups(api, pagedQuery ?? query, wantGroups, refreshKey);
+  prefetchGroups.current = fam.prefetch;
   const groups = useMemo(
     () => (wantGroups && fam.queryKey === snap.queryKey && groupsCover(fam.groups, snap.total) ? fam.groups : null),
     [wantGroups, fam.groups, fam.queryKey, snap.queryKey, snap.total],

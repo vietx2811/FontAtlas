@@ -4,6 +4,7 @@ import { createMockApi } from '../../../api/mock';
 import { useUiStore } from '../../../store/ui';
 import { SEARCH_DEBOUNCE_MS, SearchField } from '../SearchField';
 import { TopBar } from '../TopBar';
+import { Library } from '../Library';
 import { tipOf } from '../../../test/tip';
 
 const initial = useUiStore.getState();
@@ -132,5 +133,24 @@ describe('TopBar', () => {
     act(() => useUiStore.getState().setView('active')); await settle();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Đang bật');
     expect(screen.getByTestId('view-count').textContent).toBe('0'); // chưa có font nào đang bật
+  });
+});
+
+describe('TopBar: tổng số lấy từ lưới', () => {
+  beforeEach(() => useUiStore.setState(initial, true));
+
+  it('đang hiện lưới face: đổi chữ tìm không gọi thêm queryFaces chỉ để đếm', async () => {
+    const api = createMockApi();
+    const spy = vi.spyOn(api, 'queryFaces');
+    render(<><TopBar api={api} /><Library api={api} width={1300} height={800} /></>);
+    const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
+    await settle();
+    const all = screen.getByTestId('view-count').textContent;
+    spy.mockClear();
+    act(() => useUiStore.getState().setQuery('Roboto')); await settle();
+    expect(spy.mock.calls.filter(c => c[0].limit === 1)).toHaveLength(0);
+    const hit = (await api.queryFaces({ text: 'Roboto' })).total;
+    expect(screen.getByTestId('view-count').textContent).toBe(String(hit));
+    expect(String(hit)).not.toBe(all);
   });
 });

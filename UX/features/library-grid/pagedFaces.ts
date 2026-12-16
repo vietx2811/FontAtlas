@@ -33,7 +33,8 @@ export class PagedFaces {
   private swapApplied = 0;
   private swapFloor = 0;
 
-  constructor(private api: Pick<LibraryApi, 'queryFaces'>, query: GridQuery) {
+  /** `prepare`: thứ phải về cùng trang 0 trước khi thay lưới đang hiện (chỉ mục nhóm); không bao giờ lỗi. */
+  constructor(private api: Pick<LibraryApi, 'queryFaces'>, query: GridQuery, private prepare?: (q: GridQuery) => Promise<void> | undefined) {
     this.query = query;
     this.snap = { total: null, version: 0, error: null, query, queryKey: JSON.stringify(query), pending: true };
     this.fetchPage(0);
@@ -67,7 +68,9 @@ export class PagedFaces {
     this.failed.clear();
     this.swapping = true;
     this.setPending(true);
-    this.api.queryFaces({ ...q, offset: 0, limit: PAGE_SIZE }).then(
+    const first = this.api.queryFaces({ ...q, offset: 0, limit: PAGE_SIZE });
+    const extra = q.groupByFamily ? this.prepare?.(q) : undefined;
+    (extra ? Promise.all([first, extra]).then(([p]) => p) : first).then(
       page => {
         if (this.disposed || mine < this.swapFloor || mine <= this.swapApplied) return;
         this.swapApplied = mine;
@@ -200,12 +203,13 @@ export class PagedFaces {
 const EMPTY: PagedSnapshot = { total: null, version: 0, error: null, query: null, queryKey: '', pending: false };
 const noopSubscribe = () => () => {};
 
-export function usePagedFaces(api: LibraryApi, query: GridQuery): { paged: PagedFaces | null; snap: PagedSnapshot } {
+export function usePagedFaces(api: LibraryApi, query: GridQuery, prepare?: (q: GridQuery) => Promise<void> | undefined): { paged: PagedFaces | null; snap: PagedSnapshot } {
   const [paged, setPaged] = useState<PagedFaces | null>(null);
   const queryRef = useRef(query);
   queryRef.current = query;
+  const prepareRef = useRef(prepare); prepareRef.current = prepare;
   useEffect(() => {
-    const p = new PagedFaces(api, queryRef.current);
+    const p = new PagedFaces(api, queryRef.current, q => prepareRef.current?.(q));
     setPaged(p);
     return () => p.dispose();
   }, [api]);
