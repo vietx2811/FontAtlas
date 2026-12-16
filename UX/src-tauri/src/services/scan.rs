@@ -291,11 +291,12 @@ impl ScanManager {
     }
 }
 
+/// Nguồn quét được theo thư mục: thư mục theo dõi và Thư viện.
 pub fn directory_source_ids(state: &AppState) -> Result<Vec<i64>, CmdError> {
     state.with_user(|u| {
         Ok(u.sources()?
             .into_iter()
-            .filter(|s| s.kind == SourceKind::Directory && s.enabled && s.path.is_some())
+            .filter(|s| matches!(s.kind, SourceKind::Directory | SourceKind::Library) && s.enabled && s.path.is_some())
             .map(|s| s.id)
             .collect())
     })

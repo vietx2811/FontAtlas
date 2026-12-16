@@ -175,6 +175,7 @@ pub fn import_paths_into(
                 FileImportOutcome::AdobeManaged => skip(&mut skipped, &p, "adobe_managed"),
             }
         }
+        crate::services::recover::remember_loose(state);
         let _ = crate::services::preview::bump_generation(state);
         crate::index_bundle::request_rebuild(state, crate::index_bundle::RebuildWhy::ScanIdle);
     }

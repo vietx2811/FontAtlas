@@ -824,6 +824,38 @@ impl Store {
         Ok(changed)
     }
 
+    /// Đường dẫn mọi vị trí của một nguồn (kể cả đang thiếu).
+    pub fn source_paths(&self, source_id: i64) -> Result<Vec<String>, StoreError> {
+        let mut st = self.conn.prepare("SELECT path FROM file_locations WHERE source_id=?1 ORDER BY path")?;
+        let v = st.query_map([source_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// (nguồn, đường dẫn) font lẻ đã lưu ở user.db.
+    pub fn loose_record(&self) -> Result<Vec<(i64, String)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT source_id, path FROM u.loose_paths ORDER BY source_id, path")?;
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// Thay toàn bộ danh sách font lẻ đã lưu.
+    pub fn set_loose_record(&mut self, rows: &[(i64, String)]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute("DELETE FROM u.loose_paths", [])?;
+        for (id, path) in rows {
+            tx.execute("INSERT OR IGNORE INTO u.loose_paths(source_id, path) VALUES (?1,?2)", params![id, path])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Đường dẫn các bản sao đổi tên đã ghi sổ (user.db): còn lại cả khi library.db mất.
+    pub fn derived_paths(&self) -> Result<Vec<PathBuf>, StoreError> {
+        let mut st = self.conn.prepare("SELECT path FROM u.derived_fonts ORDER BY path")?;
+        let v = st.query_map([], |r| r.get::<_, String>(0).map(PathBuf::from))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
     /// Face (chưa missing) của các vị trí: khớp CHÍNH XÁC `exact` hoặc nằm dưới thư mục `prefixes` (không kèm dấu phân cách cuối).
     /// Trả (đường dẫn vị trí, face), sắp theo đường dẫn rồi `face_index`.
     pub fn faces_at(&self, exact: &[String], prefixes: &[String]) -> Result<Vec<(String, FaceKey)>, StoreError> {

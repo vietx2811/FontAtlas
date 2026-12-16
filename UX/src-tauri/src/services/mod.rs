@@ -59,6 +59,7 @@ pub mod personality;
 pub mod preview;
 pub mod pairs;
 pub mod reanalyze;
+pub mod recover;
 pub mod scan;
 pub mod settings;
 pub mod smart_sets;

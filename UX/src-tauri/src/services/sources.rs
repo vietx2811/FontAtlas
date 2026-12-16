@@ -149,7 +149,7 @@ pub fn rebuild_library(state: &Arc<AppState>) -> Result<RebuildLibraryReportDto,
     })
 }
 
-/// `None` = mọi nguồn thư mục.
+/// `None` = mọi thư mục theo dõi và Thư viện.
 pub fn rescan_sources(state: &Arc<AppState>, ids: Option<Vec<i64>>) -> Result<(), CmdError> {
     let ids = match ids {
         Some(v) => v,

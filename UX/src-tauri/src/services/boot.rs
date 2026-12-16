@@ -107,20 +107,20 @@ fn after_ready(state: &Arc<AppState>) {
         .is_none_or(|v| v != "0" && v != "false");
     let seen = state.with_user(|u| Ok(u.setting(keys::ANALYZER_SEEN)?)).ok().flatten();
     let version_changed = seen.as_deref() != Some(fontatlas_core::ANALYZER_VERSION);
-    if rescan_pref || version_changed {
-        let _ = state.scans.enqueue_all_directories_as(state, crate::dto::events::ScanTrigger::Launch);
-    }
     if version_changed {
         // lượt quét chỉ đi qua nguồn thư mục: Thư viện, font lẻ… phân tích lại riêng
         crate::services::reanalyze::stale_in_background(state);
     }
-    mark_analyzer_seen_if_current(state);
     // dọn đăng ký session mồ côi (sống qua kill/crash): nền, sau khi UI đã lên; không chặn boot
     let st = state.clone();
     let _ = std::thread::Builder::new().name("fontatlas-orphans".into()).spawn(move || crate::services::activation::sweep_orphans(&st));
     refresh_loose_fonts(state);
     crate::services::library_home::on_boot(state);
     crate::services::gf::on_boot(state);
+    // sau Thư viện (nguồn đã có, lần chuyển dở đã xong): library.db mất/hỏng thì dựng lại từ file trên đĩa
+    crate::services::recover::restore_file_sources(state);
+    scan_on_launch(state, rescan_pref || version_changed);
+    mark_analyzer_seen_if_current(state);
     crate::services::backup::on_boot(state);
     crate::services::update::on_boot(state);
     crate::services::library_ops::install_auto_sync(state);
@@ -148,6 +148,15 @@ fn refresh_loose_fonts(state: &Arc<AppState>) {
             log::warn!("làm mới font lẻ lỗi: {}", e.message);
         }
     }
+}
+
+/// Quét mọi thư mục khi `all`; không thì chỉ thư mục chưa có vị trí nào (library.db mới/vừa dựng lại).
+fn scan_on_launch(state: &Arc<AppState>, all: bool) {
+    let mut ids = crate::services::scan::directory_source_ids(state).unwrap_or_default();
+    if !all {
+        ids.retain(|id| state.with_store(|s| Ok(s.source_paths(*id)?.is_empty())).unwrap_or(false));
+    }
+    state.scans.enqueue_as(state, &ids, crate::dto::events::ScanTrigger::Launch);
 }
 
 /// Ghi `analyzer_version_seen` khi mọi face đã có bản phân tích theo phiên bản hiện tại.

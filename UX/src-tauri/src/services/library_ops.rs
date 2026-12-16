@@ -247,6 +247,7 @@ fn index_for_copy(state: &Arc<AppState>, paths: &[PathBuf]) -> Result<(Indexed, 
     }
     let loose = state.with_user(|u| Ok(u.add_source(SourceKind::Loose, LOOSE_NAME, None)?))?;
     let outcomes = state.with_store(|s| Ok(s.import_files(loose, paths)?))?;
+    crate::services::recover::remember_loose(state);
     let mut items: Indexed = Vec::new();
     let mut already = 0u32;
     let mut skipped: Vec<(PathBuf, &'static str)> = Vec::new();
