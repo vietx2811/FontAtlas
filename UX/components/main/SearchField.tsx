@@ -6,6 +6,12 @@ import { t } from '../../i18n';
 import { useFilterHistory } from '../filter/useFilterHistory';
 import { clearAllFilters } from '../../store/filterBar';
 import { shortcutText } from '../../platform';
+import { matchPersonalityWords } from '../../features/personality/words';
+import { dimName, personalityTip } from '../../features/personality/personality';
+import { usePersonalityDims } from '../../store/personality';
+import { applyPersonaWord } from '../../features/personality/applyWord';
+import type { PersonalityDimDto } from '../../bindings';
+import '../ui/personality.css';
 
 /** Chờ ngắn để gộp các phím gõ liền; đây là lần chờ DUY NHẤT trước khi hỏi backend. */
 export const SEARCH_DEBOUNCE_MS = 16;
@@ -50,6 +56,11 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const commit = (v: string) => { clearTimeout(timer.current); setText(v); setQuery(v); };
+  // Gợi ý từ tính cách: chỉ ô tìm của Library, chỉ chiều mô hình đang hiển thị.
+  const dims = usePersonalityDims(s => s.dims);
+  const words = !source && open ? matchPersonalityWords(text, dims.map(d => d.dim)) : [];
+  const applyWord = (dim: PersonalityDimDto) => { commit(''); applyPersonaWord(dim); };
+
   const onChange = (v: string) => {
     setText(v);
     clearTimeout(timer.current);
@@ -64,6 +75,8 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
         // Đổi sang app khác cũng bắn blur nhưng ô vẫn là activeElement: giữ mở.
         onBlur={() => { if (document.activeElement !== input.current) setOpen(false); }}
         onChange={e => onChange(e.target.value)} onKeyDown={e => {
+          const hit = e.key === 'Enter' && words.find(w => w.exact);
+          if (hit) { e.preventDefault(); applyWord(hit.dim); return; }
           if (e.key === 'Escape' && text !== '') { e.preventDefault(); commit(''); return; }
           if (e.key === 'Escape') { setOpen(false); input.current?.blur(); return; } // trống: rời ô, ô thu lại thành icon
           // Ô trống: ⌘⌫ xoá hết bộ lọc.
@@ -72,6 +85,18 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
       {text !== ''
         ? <Tooltip label={t('search.clear')} shortcut="Esc"><button type="button" className="fa-clear" aria-label={t('search.clear')} onClick={() => { commit(''); input.current?.focus(); }}><Icon name="x" size={13} /></button></Tooltip>
         : <span className="fa-kbd">{shortcutText('⌘F')}</span>}
+      {words.length > 0 && (
+        <span className="fa-search-persona">
+          {words.map(w => (
+            <Tooltip key={w.dim} side="bottom" label={<span className="fa-ptip">{`“${w.word}”\n${personalityTip({ dim: w.dim, validated: dims.find(d => d.dim === w.dim)?.validated ?? false })}`}</span>}>
+              {/* preventDefault giữ focus ở ô nhập, chip không biến mất trước khi click */}
+              <button type="button" className="fa-tray-chip" data-testid={`persona-suggest-${w.dim}`} onMouseDown={e => e.preventDefault()} onClick={() => applyWord(w.dim)}>
+                → {dimName(w.dim)} · {t('per.beta')}
+              </button>
+            </Tooltip>
+          ))}
+        </span>
+      )}
     </label>
   );
 }

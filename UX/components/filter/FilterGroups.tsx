@@ -12,6 +12,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { Icon, type IconName } from '../sidebar/icons';
 import { SaveAsSmartSet } from '../smartsets/SaveAsSmartSet';
 import { GroupPanel, Section } from './GroupPanels';
+import { PersonaBarChips } from './PersonaBarChips';
 import { FilterPopover } from './FilterPopover';
 import { NoteMark } from '../ui/noteMark';
 import { GROUPS as ALL_GROUPS, catalogHidden, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
@@ -92,8 +93,10 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
     const at = GROUPS.indexOf('google');
     const shrunk = at < 0 ? undefined : full.map((w, i) => (i === at ? w - labelW('google') - caretW('google') : w));
     const clear = el.querySelector<HTMLElement>('.fa-fg-clear');
+    // Chip tính cách không thu được: trừ hẳn khỏi chỗ còn lại, nếu không mọi mức thu gọn đều tính thiếu.
+    const persona = width('.fa-fg-persona');
     const next = fitFilters({
-      available,
+      available: persona ? available - persona - GAP : available,
       groups: full,
       shrunk,
       compact: frame ? GROUPS.map((g, i) => full[i]! - labelW(g)) : undefined,
@@ -178,6 +181,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
           {fit.merged && <span className="fa-fg-caret" aria-hidden>▾</span>}
         </button>
       )}
+      <PersonaBarChips />
       {chips.length > 0 && <button type="button" className="fa-fb-clear fa-fg-clear" data-testid="filter-clear-all" data-icon={fit.clearIcon} aria-label={t('fgroup.clearAll')} title={`${t('fgroup.clearAll')} · ${shortcutText('⌘⌫')}`} onClick={clearAllFilters}><span aria-hidden>✕</span><span className="fa-fg-cleartext">{t('fgroup.clearAll')}</span></button>}
       {menu && (
         <FilterPopover key="overflow" bar={bar} anchor='[data-group="overflow"]' inside=".fa-fgroups" testId="overflow-menu" type="overflow" label={t('fgrp.all')} width={220}

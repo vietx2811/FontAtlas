@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import type { Api, SourceDto } from '../../api';
 import { LibraryGrid } from '../../features/library-grid';
 import { createFaceTagSource } from '../../features/library-grid/faceTags';
@@ -15,6 +16,7 @@ import { useFaceActions } from '../faces/FaceActions';
 import { useLibrarySelection } from './useLibrarySelection';
 import { SimilarHeader, SimilarSkeleton } from './SimilarHeader';
 import { ZeroState } from '../zero/ZeroState';
+import { PersonaEmpty } from './PersonaEmpty';
 import { useSmartSetOf } from '../../features/smart-sets/useSmartSetOf';
 import { openSmartSetEditor } from '../../store/smartEditor';
 import { downloadTargets, libraryEmpty, notDownloadedOf, type Empty } from '../zero/zeroStates';
@@ -23,7 +25,7 @@ import { useCloudDownloadStore } from '../../store/cloudDownload';
 import { useFilterBar } from '../../store/filterBar';
 import { COMPOSER_INSET } from './SampleComposer';
 import { useGroupShortcut } from './useGroupShortcut';
-import { faceKey, singleTagId, toGridQuery, useUiStore } from '../../store/ui';
+import { faceKey, singleTagId, toGridQuery, activeSort, useUiStore } from '../../store/ui';
 import { cancelFaceDrag, registerFaceDropHandler } from '../../store/faceDrag';
 import { FamilyGrid } from './FamilyGrid';
 import { DragLayer } from '../dnd/DragLayer';
@@ -103,7 +105,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
       });
   }, [api]);
   // "Gần đây": chọn/mở font đẩy nó lên đầu danh sách, nhưng thứ tự trên lưới đứng yên cho tới khi rời view (hoặc mở lại thư viện).
-  const sort = useUiStore(s => s.sort);
+  const sort = useUiStore(useShallow(activeSort));
   const locked = view === 'recent' || view === 'active'; // thứ tự khoá: đổi cách sắp xếp không được xoá vùng chọn
   const inRecent = view === 'recent';
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -167,6 +169,7 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
   const inView = aggregate ? sources.filter(x => view === 'all' || view === `src:${x.id}`) : [];
   const runs = useCloudDownloadStore(s => s.runs);
   const cloudRunning = inView.some(x => runs[x.id]);
+  const personaAware = (zero: React.JSX.Element) => (empty.kind === 'no-match' && query.trim() ? <PersonaEmpty query={query} fallback={zero} /> : zero);
   const onEmptyAction = (id: string) => {
     const ui = useUiStore.getState();
     if (id === 'add-folder') ui.requestAddFolder();
@@ -198,9 +201,9 @@ export function Library({ api, width, height }: Props): React.JSX.Element {
         : similarScope?.error
         ? <p role="alert" className="fa-sim-error" data-testid="similar-error">{similarScope.error}</p>
         : byFamily
-        ? <FamilyGrid key={gridRev} fontSize={fontSize} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />} />
+        ? <FamilyGrid key={gridRev} fontSize={fontSize} api={api} loader={shared.loader} query={gridQuery} sample={sample.trim()} bottomInset={COMPOSER_INSET} width={width} height={height} emptyState={personaAware(<ZeroState glyph={empty.glyph} text={empty.text} action={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.action} secondary={cloudRunning && empty.kind === 'source-cloud' ? undefined : empty.secondary} onAction={onEmptyAction} />)} />
         : (
-      <LibraryGrid key={gridRev} faceTags={faceTags} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
+      <LibraryGrid key={gridRev} faceTags={faceTags} refreshKey={scanVersion + contentRev + (byMembership ? libraryRev : 0)} scanning={scanning} api={api} loader={shared.loader} velocity={shared.velocity} query={gridQuery} sampleText={sample.trim() ? sample : 'Ặa'} bottomInset={COMPOSER_INSET} emptyState={personaAware(<ZeroState glyph={empty.glyph} text={empty.text} action={empty.action} secondary={empty.secondary} onAction={onEmptyAction} />)} fontSize={fontSize} layout={layout === 'list' ? 'list' : 'grid'} isActive={isActive} activeScopeOf={activeScopeOf} onToggleActive={toggleActive} isFavorite={isFavorite} onToggleFavorite={toggleFavorite} width={width} height={height} selectedFaceId={selectedFaceId} selectedKey={selectedKey} onSelect={onSelect}
         selectedKeys={selection.keys} onPick={selection.pick} onHiddenRanges={onHiddenRanges} collapsed={collapsedGroups} onToggleGroup={onToggleGroup} onContextMenu={onContextMenu ?? undefined} />
         )}
       </div>
