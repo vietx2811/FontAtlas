@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Api } from '../../api';
+import { defaultFex, type FexAdapter } from '../../api/fex';
+import { FexImportDialog } from '../fex/FexImportDialog';
 import type { CollectionDto, FaceRowDto } from '../../bindings';
 import { t, tn } from '../../i18n';
 import { useUiStore } from '../../store/ui';
@@ -19,7 +21,8 @@ const SHOWN = 6;
 type Row = { list: CollectionDto; faces: FaceRowDto[] };
 
 /** Font Sets (view riêng ở Sidebar, SPEC pairing-v2 §7): mỗi danh sách một hàng — tên, vài font vẽ bằng chính nó, bật/tắt cả danh sách. */
-export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
+export function FontListsPage({ api, fex = defaultFex() }: { api: Api; fex?: FexAdapter | null }): React.JSX.Element {
+  const [importing, setImporting] = useState(false);
   const rev = useUiStore(s => s.libraryRev);
   const activation = useActivationFlow(api);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -50,6 +53,8 @@ export function FontListsPage({ api }: { api: Api }): React.JSX.Element {
     <div className="fa-fl" data-testid="fontlists-page">
       <h1>{t('side.projects')}</h1>
       <p>{t('side.projects.tip')}</p>
+      {fex && <button type="button" className="fa-fl-import" data-testid="fl-fex" onClick={() => setImporting(true)}><Icon name="download" size={14} />{t('fex.entry')}</button>}
+      {fex && importing && <FexImportDialog fex={fex} onClose={() => setImporting(false)} onChanged={bump} />}
       {err && <p role="alert">{err}</p>}
       {rows?.length === 0 && <p data-testid="fl-empty">{t('fl.empty')}</p>}
       <ul>
