@@ -62,3 +62,7 @@
 .fa-topbar.has-groups.has-family { grid-template-columns: fit-content(320px) minmax(96px, 1fr) auto auto auto; }
 .fa-topbar.has-family.has-groups .fa-ttl { max-width: 320px; }
 .fa-topbar.has-family .fa-ttl h1 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Gợi ý từ tính cách: nổi ngay dưới ô tìm. */
+.fa-search { position: relative; }
+.fa-search-persona { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: flex; gap: 6px; padding: 6px; white-space: nowrap; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }

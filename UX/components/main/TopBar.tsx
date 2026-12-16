@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react';
+import { usePersonalityDims } from '../../store/personality';
 import { useTopbarHeight } from './useTopbarHeight';
 import type { Api } from '../../api';
 import { useUiStore } from '../../store/ui';
@@ -44,6 +45,7 @@ export function TopBar({ api }: { api: Api }): React.JSX.Element {
         <SearchField onWarm={() => {
           // Đệm thẻ bị bỏ khi dữ liệu đổi (kể cả lúc mới mở app): dựng lại trong lúc người dùng còn đang gõ.
           void api.queryFamilies({ sources: ['library'], limit: 1 }).catch(() => {});
+          void usePersonalityDims.getState().load(api);
         }} />
         <FilterGroups api={api} count={count} />
       </div>
