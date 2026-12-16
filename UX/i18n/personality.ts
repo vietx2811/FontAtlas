@@ -19,6 +19,9 @@ export const PERSONALITY_I18N = {
   'per.src.head': 'mô hình đo trên chữ trong app',
   'per.beta.validated': 'Ước lượng · Beta',
   'per.chip': 'Personality: {name}',
+  'per.active': '{name} · Cao',
+  'per.word.hint': 'Bấm để lọc',
+  'per.word.hint.enter': 'Bấm hoặc nhấn Enter',
   'per.filter.tip': 'Chỉ font đạt mức Cao ở chiều này; chọn nhiều chiều thì font phải đạt cả hai. Số = số kiểu (face) theo bộ lọc hiện tại.',
   'per.beta.unvalidated': 'Ước lượng của máy, chưa kiểm chứng · Beta',
 } as const;

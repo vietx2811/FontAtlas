@@ -66,3 +66,8 @@
 /* Gợi ý từ tính cách: nổi ngay dưới ô tìm. */
 .fa-search { position: relative; }
 .fa-search-persona { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: flex; gap: 6px; padding: 6px; white-space: nowrap; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+/* Màn trống khi chữ tìm là từ tính cách: một dòng xám. */
+.fa-persona-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 48px; }
+.fa-persona-empty button { display: inline-flex; gap: 10px; align-items: baseline; color: var(--muted); font-size: 13px; padding: 4px 10px; border-radius: 8px; }
+.fa-persona-empty button:hover { color: var(--fg); background: var(--chrome-active); }
+.fa-persona-empty small { font-size: var(--text-xs); }

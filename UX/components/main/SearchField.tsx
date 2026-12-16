@@ -9,6 +9,7 @@ import { shortcutText } from '../../platform';
 import { matchPersonalityWords } from '../../features/personality/words';
 import { dimName, personalityTip } from '../../features/personality/personality';
 import { usePersonalityDims } from '../../store/personality';
+import { applyPersonaWord } from '../../features/personality/applyWord';
 import type { PersonalityDimDto } from '../../bindings';
 import '../ui/personality.css';
 
@@ -58,13 +59,7 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
   // Gợi ý từ tính cách: chỉ ô tìm của Library, chỉ chiều mô hình đang hiển thị.
   const dims = usePersonalityDims(s => s.dims);
   const words = !source && open ? matchPersonalityWords(text, dims.map(d => d.dim)) : [];
-  const applyWord = (dim: PersonalityDimDto) => {
-    commit('');
-    const { filters, setFilters, setSortBy } = useUiStore.getState();
-    const now = filters.personality ?? [];
-    setFilters({ ...filters, personality: now.includes(dim) ? now : [...now, dim] });
-    setSortBy(dim);
-  };
+  const applyWord = (dim: PersonalityDimDto) => { commit(''); applyPersonaWord(dim); };
 
   const onChange = (v: string) => {
     setText(v);

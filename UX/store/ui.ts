@@ -1,3 +1,4 @@
+import type { PersonalityDimDto } from '../bindings';
 // UI state của app (Plan 6b §3). Lọc không chạy ở client: view/tag/query/viOnly → GridQuery → query_faces.
 import type { FaceRow } from '../features/library-grid/types';
 import { defaultSample, isDefaultSample } from '../i18n/sample';
@@ -46,6 +47,8 @@ export interface UiState {
   parkedFilters: LibraryFilters;
   familyScope: FamilyScope | null;
   similarScope: SimilarScope | null;
+  /** Sắp TẠM theo chiều tính cách vừa chọn từ ô tìm; không lưu, hết khi bỏ lọc chiều đó. Đọc qua `activeSort`. */
+  wordSort: PersonalityDimDto | null;
   view: View;
   query: string;
   viOnly: boolean;
@@ -179,6 +182,12 @@ export function toMetadataQuery(s: Pick<UiState, 'view' | 'query' | 'viOnly'> & 
   return q;
 }
 
+/** Sort đang áp dụng: sort đã lưu, trừ khi đang sắp tạm theo một chiều tính cách vẫn còn được lọc. */
+export function activeSort(s: Pick<UiState, 'sort' | 'wordSort' | 'filters'>): SortPrefs {
+  if (!s.wordSort || !s.filters.personality?.includes(s.wordSort)) return s.sort;
+  return { by: s.wordSort, desc: true, explicit: true, ...(s.sort.group ? { group: true } : {}) };
+}
+
 /** Gần đây/Đang bật/family giới hạn library bằng faceKeys; discovery dùng toMetadataQuery. */
 export function toGridQuery(s: Pick<UiState, 'view' | 'query' | 'viOnly' | 'recentViews' | 'active'> & Partial<Pick<UiState, 'filters' | 'familyScope' | 'similarScope' | 'sort' | 'layout'>>): GridQuery {
   const q = toMetadataQuery(s);
@@ -236,10 +245,10 @@ export function createUiStore(): UiStore {
   const initial = fromDto(DEFAULT_UI_STATE);
   let stop: (() => void) | undefined;
   const store: UiStore = create<UiState & UiActions>()((set, get) => ({
-    filters: {}, parkedFilters: {}, familyScope: null, similarScope: null, view: 'all', query: '', viOnly: false, sample: defaultSample(), sort: { ...DEFAULT_SORT }, groupCollapsed: new Set(), groupScope: '',
+    filters: {}, parkedFilters: {}, familyScope: null, similarScope: null, view: 'all', query: '', viOnly: false, sample: defaultSample(), sort: { ...DEFAULT_SORT }, wordSort: null, groupCollapsed: new Set(), groupScope: '',
     selectedId: null, style: null, panelTab: 'spec', active: new Map<string, readonly number[]>(), activeScope: new Map<string, 'session' | 'persistent'>(), activeReasons: new Map<string, readonly ReasonDto[]>(), activeReasonNames: new Map<string, readonly ReasonNamesDto[]>(), available: new Map<string, { owner: OwnerDto; path: string }>(), recentViews: [], addFolderRequest: 0, settingsOpen: false, compare: null, compareSession: null, pairThese: null, desk: null, deskReturn: null, libraryRev: 0, gridRev: 0, contentRev: 0, studio: false, ...initial,
 
-    setFilters: filters => set({ filters, viOnly: filters.vi === 'full' }),
+    setFilters: filters => set(s => ({ filters, viOnly: filters.vi === 'full', wordSort: s.wordSort && filters.personality?.includes(s.wordSort) ? s.wordSort : null })),
     openSimilar: (scope, scrollTop = 0) => set(s => ({ similarScope: { ...scope, back: { view: s.view, query: s.query, viOnly: s.viOnly, filters: s.filters, familyScope: s.familyScope, sort: s.sort, scrollTop } }, familyScope: null, view: 'all', query: '', selectedId: null, style: null, settingsOpen: false, compare: null, pairThese: null, desk: null, studio: false })),
     finishSimilar: (face, faces, scores) => set(s => (s.similarScope?.loading && s.similarScope.face.hashHex === face.hashHex && s.similarScope.face.faceIndex === face.faceIndex ? { similarScope: { ...s.similarScope, faces, scores, loading: false, error: undefined } } : {})),
     failSimilar: (face, error) => set(s => (s.similarScope?.loading && s.similarScope.face.hashHex === face.hashHex && s.similarScope.face.faceIndex === face.faceIndex ? { similarScope: { ...s.similarScope, loading: false, error } } : {})),
@@ -271,8 +280,8 @@ export function createUiStore(): UiStore {
       const f = faces.slice(0, COMPARE_MAX);
       set({ compare: f, compareSession: { faces: f, pinned: [], overlayOn: false, overlayIds: [] }, pairThese: null, desk: null, studio: false, deskReturn: get().desk, settingsOpen: false });
     },
-    setSortBy: by => set(s => ({ sort: { by, desc: defaultDesc(by), explicit: true, ...(s.sort.group ? { group: true } : {}) } })),
-    setSortDesc: desc => set(s => ({ sort: { ...s.sort, desc, explicit: true } })),
+    setSortBy: by => set(s => ({ wordSort: null, sort: { by, desc: defaultDesc(by), explicit: true, ...(s.sort.group ? { group: true } : {}) } })),
+    setSortDesc: desc => set(s => ({ wordSort: null, sort: { ...activeSort(s), desc, explicit: true } })),
     setGroupByFamily: on => set(s => ({ sort: on ? { ...s.sort, group: true } : (({ group: _g, ...rest }) => rest)(s.sort) })),
     setGroupCollapsed: (family, collapse) => set(s => { if (s.groupCollapsed.has(family) === collapse) return s; const n = new Set(s.groupCollapsed); if (collapse) n.add(family); else n.delete(family); return { groupCollapsed: n }; }),
     syncGroupScope: key => set(s => (s.groupScope === key ? s : { groupScope: key, groupCollapsed: s.groupCollapsed.size ? new Set() : s.groupCollapsed })),

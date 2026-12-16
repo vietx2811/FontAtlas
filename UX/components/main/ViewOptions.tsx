@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import type { Api } from '../../api';
 import { t, type I18nKey } from '../../i18n';
 import { SORT_FIELDS, effectiveSort, isDefaultPrefs, isPersonalitySort, type SortField } from '../../store/sortPrefs';
 import { usePersonalityDims } from '../../store/personality';
 import { dimName } from '../../features/personality/personality';
-import { useUiStore } from '../../store/ui';
+import { activeSort, useUiStore } from '../../store/ui';
 import { CARD_FIELD_ORDER, DEFAULT_CARD_DENSITY, DEFAULT_CARD_FIELDS, useCardFields, type CardField } from '../../store/cardFields';
 import { Icon } from '../sidebar/icons';
 import { shortcutBlocked } from './SelectionPill';
@@ -34,7 +35,7 @@ export function ViewOptions({ source, api }: { source?: SourceSort; api?: Api } 
   const reset = useCardFields(s => s.reset);
   const density = useCardFields(s => s.density);
   const setDensity = useCardFields(s => s.setDensity);
-  const sortPrefs = useUiStore(s => s.sort);
+  const sortPrefs = useUiStore(useShallow(activeSort));
   const view = useUiStore(s => s.view);
   const hasQuery = useUiStore(s => s.query.trim().length > 0);
   const setSortBy = useUiStore(s => s.setSortBy);

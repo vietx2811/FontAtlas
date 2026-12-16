@@ -12,6 +12,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { Icon, type IconName } from '../sidebar/icons';
 import { SaveAsSmartSet } from '../smartsets/SaveAsSmartSet';
 import { GroupPanel, Section } from './GroupPanels';
+import { PersonaBarChips } from './PersonaBarChips';
 import { FilterPopover } from './FilterPopover';
 import { NoteMark } from '../ui/noteMark';
 import { GROUPS as ALL_GROUPS, catalogHidden, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
@@ -99,7 +100,8 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
       compact: frame ? GROUPS.map((g, i) => full[i]! - labelW(g)) : undefined,
       compactBonus: bonus,
       pins: pins.map(p => width(`[data-group="pin:${p}"]`)),
-      clear: clear ? clear.offsetWidth + (clear.dataset.icon === 'true' ? width('.fa-fg-cleartext') : 0) : 0,
+      // Chip tính cách nằm cạnh nút ×: tính chung vào chỗ của nó.
+      clear: (clear ? clear.offsetWidth + (clear.dataset.icon === 'true' ? width('.fa-fg-cleartext') : 0) : 0) + (width('.fa-fg-persona') ? width('.fa-fg-persona') + GAP : 0),
       clearIcon: CLEAR_ICON_W, more: MORE_W, gap: GAP, sep: SEP_W,
     });
     setFit(f => (f.clearIcon === next.clearIcon && f.iconOnly === next.iconOnly && f.hiddenPins === next.hiddenPins && f.merged === next.merged && f.shrunk === next.shrunk ? f : next));
@@ -178,6 +180,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
           {fit.merged && <span className="fa-fg-caret" aria-hidden>▾</span>}
         </button>
       )}
+      <PersonaBarChips />
       {chips.length > 0 && <button type="button" className="fa-fb-clear fa-fg-clear" data-testid="filter-clear-all" data-icon={fit.clearIcon} aria-label={t('fgroup.clearAll')} title={`${t('fgroup.clearAll')} · ${shortcutText('⌘⌫')}`} onClick={clearAllFilters}><span aria-hidden>✕</span><span className="fa-fg-cleartext">{t('fgroup.clearAll')}</span></button>}
       {menu && (
         <FilterPopover key="overflow" bar={bar} anchor='[data-group="overflow"]' inside=".fa-fgroups" testId="overflow-menu" type="overflow" label={t('fgrp.all')} width={220}
