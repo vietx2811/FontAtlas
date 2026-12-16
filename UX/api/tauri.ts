@@ -41,9 +41,16 @@ type Args<K extends CommandName> = TauriCommandMap[K]['args'];
 type Result<K extends CommandName> = TauriCommandMap[K]['result'];
 
 async function call<K extends CommandName>(cmd: K, ...args: Args<K> extends Record<string, never> ? [] : [Args<K>]): Promise<Result<K>> {
+  // Tay cầm đo của QA native (filter_repro.js): ghi lệnh, tham số, độ trễ, kết quả. Không đặt thì không tốn gì.
+  const trace = !(import.meta.env.DEV || import.meta.env.VITE_FA_QA === '1') ? undefined : (window as unknown as { __faTrace?: (c: string, a: unknown, ms: number, r: unknown, err: unknown) => void }).__faTrace;
+  const t0 = trace ? performance.now() : 0;
+  trace?.(cmd, args[0], -1, null, null);
   try {
-    return await invoke<Result<K>>(cmd, (args[0] ?? {}) as Record<string, unknown>);
+    const r = await invoke<Result<K>>(cmd, (args[0] ?? {}) as Record<string, unknown>);
+    trace?.(cmd, args[0], performance.now() - t0, r, null);
+    return r;
   } catch (e) {
+    trace?.(cmd, args[0], performance.now() - t0, null, e);
     throw toCmdError(e);
   }
 }

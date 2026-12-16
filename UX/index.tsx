@@ -11,6 +11,8 @@ import { LocaleBoundary } from './i18n/LocaleBoundary';
 import { chooseLocale, initLocale, hasChosenThisSession } from './i18n';
 import { installScrollFade } from './components/ui/scrollFade';
 import { useNoticeStore } from './store/notices';
+import { useUiStore } from './store/ui';
+import { clearAllFilters } from './store/filterBar';
 
 installScrollFade();
 // Trong cửa sổ Tauri: lệnh thật (UX/bindings). Ngoài Tauri hoặc VITE_FA_API=mock: mock, kèm preset trạng thái cho dev/QA.
@@ -19,8 +21,13 @@ const { api } = createApi(dev ? { initial: devInitial(location.hash), tickMs: 15
 setApi(withPairingsRev(withInflightDedupe(api)));
 // QA native chọn ngôn ngữ xác định (không phụ thuộc ngôn ngữ của máy chạy QA).
 (window as unknown as { __faLocale?: typeof chooseLocale }).__faLocale = chooseLocale;
-// QA native đẩy thông báo thử để kiểm toast (xếp chồng, cập nhật tại chỗ).
-(window as unknown as { __faNotices?: typeof useNoticeStore }).__faNotices = useNoticeStore;
+// Chỉ dev và bản debug: bản release không lộ tay cầm QA.
+if (dev || import.meta.env.VITE_FA_QA === '1') {
+  // QA native đẩy thông báo thử để kiểm toast (xếp chồng, cập nhật tại chỗ).
+  (window as unknown as { __faNotices?: typeof useNoticeStore }).__faNotices = useNoticeStore;
+  // QA native đổi bộ lọc / xoá tất cả đúng như thanh lọc (store thật), để kịch bản chạy nhanh và lặp lại được.
+  (window as unknown as { __faUi?: { store: typeof useUiStore; clearAll: typeof clearAllFilters } }).__faUi = { store: useUiStore, clearAll: clearAllFilters };
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

@@ -2,7 +2,7 @@
 export const FILTER_I18N = {
  'fgroup.tags': 'Thẻ', 'filter.tag': 'Thẻ: {name}', 'filter.hybrid': 'Gồm cả font lai', 'filter.confident': 'Chỉ chắc chắn', 'filter.hybrid.need': 'Chọn một class trước.', 'filter.confident.tip': 'Ẩn các font app chỉ đoán (có dấu ?)', 'fgroup.license': 'Giấy phép',
  'fgroup.clearAll': 'Xoá tất cả',
-  'fhist.undo': 'Hoàn tác', 'fhist.toast': 'Đã bỏ bộ lọc “{label}”', 'fhist.toastAll': 'Đã xoá tất cả bộ lọc',
+  'fbar.libBack': 'Library: {n} bộ lọc đang bật', 'fhist.undo': 'Hoàn tác', 'fhist.toast': 'Đã bỏ bộ lọc “{label}”', 'fhist.toastAll': 'Đã xoá tất cả bộ lọc',
 } as const;
 
 export const FILTER_I18N_2 = {

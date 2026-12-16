@@ -8,6 +8,7 @@ import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import { sharedFontLoader } from '../../features/library-grid/sharedLoader';
 import { formatDate, formatNumber, t } from '../../i18n';
 import { clearAllFilters } from '../../store/filterBar';
+import { noticeLibraryFiltersBack } from '../../store/filtersBack';
 import { useGfView, type GfSort } from '../../store/gfView';
 import { useNoticeStore } from '../../store/notices';
 import { useOnlineStore } from '../../store/online';
@@ -55,6 +56,7 @@ export function GoogleFontsPage({ api }: { api: Api }): React.JSX.Element {
   const [attempt, setAttempt] = useState(0);
   const [quick, setQuick] = useState<FamilyKeyDto | null>(null);
   const many = useFamilySelection(s => s.cards.size > 1);
+  useEffect(() => () => noticeLibraryFiltersBack(), []); // rời GF: bộ lọc Library hiện lại → báo số đang bật
   useEffect(() => { void useOnlineStore.getState().refresh(api); }, [api]); // vào Online Sources: hỏi danh mục mới (BE giới hạn một lần/ngày)
 
   // View 'gf' đặt ở đây chứ không đọc từ store: bộ lọc của Library không bao giờ lọt vào truy vấn danh mục.
