@@ -38,6 +38,7 @@ export const ONBOARDING_I18N = {
   'onb.art.o1': 'Bản vẽ giải phẫu chữ Ặ: đường cap height, x-height, baseline, dấu mũ breve và dấu nặng, kèm số đo',
   'onb.art.o2': 'Bản vẽ chuyển chữ ẫ từ khung phiên bản cũ sang khung phiên bản mới',
   'onb.art.o3': 'Khay mẫu có sáu ô, mỗi ô nhận một chữ khi thư mục được thêm',
+  'onb.art.fx': 'Danh sách Set và các tag đi vào cửa sổ FontAtlas',
   'onb.art.o6': 'Chữ ê được quét thành lưới điểm lấy mẫu, rồi thành vectơ đặc trưng',
   'onb.art.o7': 'Công tắc bật chuyển chữ ă từ ô nguồn sang cửa sổ ứng dụng ở dạng khung dây rồi đặc',
   'onb.art.end': 'Chữ Aa trên đường nền và dấu hoàn tất',

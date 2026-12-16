@@ -41,7 +41,8 @@ describe('Onboarding: bước FontExplorer X', () => {
     expect(dots()).toBe(7);
     await click(screen.getByRole('button', { name: /Đã hiểu/ }));
     expect(heading()).toBe('Đã tìm thấy FontExplorer X');
-    expect(screen.getByTestId('onb-fex').textContent).toBe('~4Set3tag');
+    expect(screen.getByTestId('onb-fex').textContent).toBe('4Set3tag'); // không có "~": nói là ước tính bằng tooltip
+    expect(screen.getByText('Mang Set và tag sang FontAtlas. Không đổi gì trong FontExplorer X.')).toBeTruthy();
     await click(screen.getByRole('button', { name: 'Để sau' }));
     expect(heading()).toBe('So khớp bằng mắt (tuỳ chọn)');
   });
@@ -58,6 +59,19 @@ describe('Onboarding: bước FontExplorer X', () => {
     expect((await api.listCollections()).length).toBe(4);
     await click(screen.getByRole('button', { name: 'Tiếp tục' }));
     expect(heading()).toBe('So khớp bằng mắt (tuỳ chọn)');
+  });
+
+  it('nhập xong: hàng phụ phần bị bỏ qua, và "Hoàn tác" đưa bước về như trước', async () => {
+    const { api } = await mount(true, 'fx');
+    await click(screen.getByRole('button', { name: 'Nhập' }));
+    await click(screen.getByTestId('fex-import'));
+    await click(screen.getByRole('button', { name: 'Xong' }));
+    expect(screen.getByTestId('fex-skipped').textContent).toContain('1 font không tìm thấy');
+    expect(screen.getByTestId('fex-skipped').textContent).toContain('2 Smart Set bỏ qua');
+    await click(screen.getByRole('button', { name: 'Hoàn tác' }));
+    expect((await api.listCollections()).length).toBe(0);
+    expect(screen.queryByTestId('onb-fex-done')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nhập' })).toBeTruthy();
   });
 
   it('còn đang đọc font thì "Nhập" chờ (nhập sớm sẽ thiếu font)', async () => {

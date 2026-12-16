@@ -41,6 +41,7 @@ export const EN_ONBOARDING: Record<keyof typeof ONBOARDING_I18N, string> = {
   'onb.art.o1': 'Blueprint of the letter Ặ: cap height, x-height, baseline, the breve and dot-below marks, with measurements',
   'onb.art.o2': 'Blueprint moving the letter ẫ from the old version’s frame to the new version’s frame',
   'onb.art.o3': 'A sample tray with six wells, each receiving a letter as folders are added',
+  'onb.art.fx': 'A list of Sets and some tags moving into the FontAtlas window',
   'onb.art.o6': 'The letter ê is scanned into a grid of sample points, then into a feature vector',
   'onb.art.o7': 'A switch moves the letter ă from a source box into an app window, first as wireframe and then solid',
   'onb.art.end': 'The letters Aa on a baseline with a completion mark',

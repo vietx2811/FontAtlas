@@ -1,6 +1,8 @@
 /** Nhập từ FontExplorer X. */
 export const FEX_I18N = {
   'fex.found.title': 'Đã tìm thấy FontExplorer X',
+  'fex.found.what': 'Mang Set và tag sang FontAtlas. Không đổi gì trong FontExplorer X.',
+  'fex.found.estimate': 'Số Set ước tính',
   'fex.found.reading': 'Đang đọc font…',
   'fex.entry': 'Nhập từ FontExplorer X',
   'fex.title': 'Nhập từ FontExplorer X',

@@ -21,3 +21,5 @@
 .fa-fex-found .fa-fex-tile { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 6px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); border-radius: 10px; }
 .fa-fex-found .fa-fex-tile > span { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
 .fa-fex-found .fa-fex-tile b, .fa-fex-found .fa-fex-tile svg + b { color: var(--fg); }
+.fa-fex-link { align-self: flex-start; justify-self: start; width: max-content; padding: 0; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.fa-fex-what { text-wrap: balance; }

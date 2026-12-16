@@ -6,7 +6,7 @@ import type { Step } from '../../store/onboarding';
 import { CAP_HEIGHT, GLYPHS, UPM, X_HEIGHT } from './glyphOutlines';
 import { Callout, Dimension, GlyphArt, Guide, Readout, Sheet, VB_SQ, VB_W, circlePath, delay, glyphWidth } from './blueprint';
 
-export const ILLUSTRATED_STEPS = ['o1', 'o2', 'o3', 'o6', 'o7', 'o8', 'end'] as const;
+export const ILLUSTRATED_STEPS = ['o1', 'o2', 'o3', 'fx', 'o6', 'o7', 'o8', 'end'] as const;
 type S = typeof ILLUSTRATED_STEPS[number];
 
 export type ArtData = { legacy?: { sources: number; favorites: number; collections: number; tags: number }; sourceCounts?: number[]; fonts?: number; mins?: number };
@@ -82,6 +82,41 @@ function Tray({ data }: { data?: ArtData }): React.JSX.Element {
       })}
       <path d="M240 36V84M232 76L240 84L248 76" className="bp-flow" pathLength={1} style={delay(300)} />
       {data?.fonts !== undefined && <text x="76" y="116" className="bp-tag bp-dim" style={delay(1600)}>{t('onb.tag.fonts', { n: formatNumber(data.fonts) })}</text>}
+      </Sheet>
+    </>
+  );
+}
+
+/** Nhập từ FontExplorer X: danh sách Set và vài chip tag đi vào cửa sổ FontAtlas. */
+function Import(): React.JSX.Element {
+  const size = 64; const w = glyphWidth('A', size) + glyphWidth('a', size);
+  return (
+    <>
+      <Sheet fig="FIG.05 · IMPORT" h={VB_SQ}>
+      <rect x="40" y="88" width="148" height="112" rx="6" className="bp-frame-box" style={delay(150)} />
+      {[0, 1, 2].map(i => (
+        <g key={i} data-set={i}>
+          <rect x="56" y={108 + i * 30} width="14" height="14" rx="3" className="bp-wire" />
+          <rect x="80" y={112 + i * 30} width={[88, 68, 80][i]} height="6" rx="3" className="bp-bar" style={delay(600 + i * 180)} />
+        </g>
+      ))}
+      {[[40, 56], [104, 42], [154, 34]].map(([x, wd], i) => (
+        <g key={x} data-chip={i}>
+          <rect x={x} y="216" width={wd} height="24" rx="12" className="bp-wire" />
+          <circle cx={x! + 12} cy="228" r="3" className="bp-dot" />
+        </g>
+      ))}
+      <path d="M204 168H262M254 160L262 168L254 176" className="bp-flow" pathLength={1} style={delay(900)} />
+      {[0, 1, 2].map(i => <rect key={i} x="200" y="163" width="8" height="10" rx="1.5" className="bp-packet" style={delay(1300 + i * 420)} />)}
+      <g className="bp-window" style={delay(1100)}>
+        <rect x="272" y="88" width="168" height="160" rx="8" className="bp-wire" />
+        <path d="M272 112H440M328 112V248" className="bp-wire" />
+        {[0, 1, 2].map(i => <circle key={i} cx={286 + i * 13} cy="100" r="3" className="bp-dot" />)}
+        {[0, 1, 2].map(i => <rect key={i} x="282" y={126 + i * 18} width="36" height="5" rx="2.5" className="bp-bar" style={delay(1800 + i * 200)} />)}
+        <GlyphArt ch="A" x={384 - w / 2} y={190} size={size} at={1600} fillAt={2300} />
+        <GlyphArt ch="a" x={384 - w / 2 + glyphWidth('A', size)} y={190} size={size} at={1800} fillAt={2500} />
+        {[[342, 36], [386, 30]].map(([x, wd]) => <rect key={x} x={x} y="212" width={wd} height="16" rx="8" className="bp-wire" />)}
+      </g>
       </Sheet>
     </>
   );
@@ -173,7 +208,7 @@ function Done(): React.JSX.Element {
   );
 }
 
-const ART: Record<S, (p: { data?: ArtData }) => React.JSX.Element> = { o1: Welcome, o2: Legacy, o3: Tray, o6: Embedding, o7: Activate, o8: Connect, end: Done };
+const ART: Record<S, (p: { data?: ArtData }) => React.JSX.Element> = { o1: Welcome, o2: Legacy, o3: Tray, fx: Import, o6: Embedding, o7: Activate, o8: Connect, end: Done };
 
 /** Khung hình (stage) của một bước. `slotRef` chỉ dùng ở o4: nơi ScanBlocks gắn hình quét vào. */
 export function Illustration({ step, slotRef, data }: { step: Step | S; slotRef?: (el: HTMLDivElement | null) => void; data?: ArtData }): React.JSX.Element | null {

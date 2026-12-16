@@ -146,7 +146,7 @@ export function Onboarding({ api, pickFolder, pickFolders = pickFoldersWithDialo
       {/* Mảng phải: minh hoạ phủ kín, đổi theo bước (key = bước → vào cảnh mới có chuyển cảnh nhẹ). */}
       <div className="fa-onb-art">
         <div className="fa-onb-art-bg" aria-hidden />
-        <Illustration key={step} step={step === 'fx' ? 'o3' : step} slotRef={setStage} data={art} />
+        <Illustration key={step} step={step} slotRef={setStage} data={art} />
       </div>
     </div>
   );

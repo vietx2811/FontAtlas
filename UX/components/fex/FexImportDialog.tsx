@@ -25,7 +25,7 @@ const message = (e: unknown) => {
 const alreadyDone = (r: FexReport) => !r.sets.length && r.alreadyImported.length > 0;
 
 /** `main`: việc sẽ xảy ra (ô số to). `side`: phần bỏ qua, một hàng chữ xám. Bấm vào số mới liệt kê tên. */
-function Stats({ main = [], side }: { main?: Stat[]; side: Stat[] }): React.JSX.Element {
+export function Stats({ main = [], side }: { main?: Stat[]; side: Stat[] }): React.JSX.Element {
   const [open, setOpen] = useState<StatId | null>(null);
   const shown = [...main, ...side].find(s => s.id === open);
   const skipped = side.filter(s => s.n > 0);
@@ -69,7 +69,7 @@ const planned = (r: FexReport): Stat[] => [
   { id: 'tags', icon: 'tag', n: r.tags.length, names: r.tags },
   { id: 'matched', icon: 'check', n: r.matchedFonts },
 ];
-const skippedOf = (r: FexReport): Stat[] => [
+export const skippedOf = (r: FexReport): Stat[] => [
   { id: 'unmatched', icon: 'help', n: r.unmatched.length, names: r.unmatched, note: 'fex.note.unmatched' },
   { id: 'smart', icon: 'spark', n: r.skippedSmart.length, names: r.skippedSmart, note: 'fex.note.smart' },
   { id: 'empty', icon: 'minus', n: r.skippedEmpty.length, names: r.skippedEmpty, note: 'fex.note.empty' },
