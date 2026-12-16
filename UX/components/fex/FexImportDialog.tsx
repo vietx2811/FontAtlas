@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FexAdapter, FexReport, FexUndone } from '../../api/fex';
 import { formatNumber, t, tn, type I18nKey } from '../../i18n';
 import { Modal } from '../Modal';
@@ -25,7 +25,7 @@ const message = (e: unknown) => {
 const alreadyDone = (r: FexReport) => !r.sets.length && r.alreadyImported.length > 0;
 
 /** `main`: việc sẽ xảy ra (ô số to). `side`: phần bỏ qua, một hàng chữ xám. Bấm vào số mới liệt kê tên. */
-function Stats({ main = [], side }: { main?: Stat[]; side: Stat[] }): React.JSX.Element {
+export function Stats({ main = [], side }: { main?: Stat[]; side: Stat[] }): React.JSX.Element {
   const [open, setOpen] = useState<StatId | null>(null);
   const shown = [...main, ...side].find(s => s.id === open);
   const skipped = side.filter(s => s.n > 0);
@@ -69,14 +69,14 @@ const planned = (r: FexReport): Stat[] => [
   { id: 'tags', icon: 'tag', n: r.tags.length, names: r.tags },
   { id: 'matched', icon: 'check', n: r.matchedFonts },
 ];
-const skippedOf = (r: FexReport): Stat[] => [
+export const skippedOf = (r: FexReport): Stat[] => [
   { id: 'unmatched', icon: 'help', n: r.unmatched.length, names: r.unmatched, note: 'fex.note.unmatched' },
   { id: 'smart', icon: 'spark', n: r.skippedSmart.length, names: r.skippedSmart, note: 'fex.note.smart' },
   { id: 'empty', icon: 'minus', n: r.skippedEmpty.length, names: r.skippedEmpty, note: 'fex.note.empty' },
   { id: 'already', icon: 'clock', n: r.alreadyImported.length, names: r.alreadyImported, note: 'fex.note.already' },
 ];
 
-export function FexImportDialog({ fex, onClose, onChanged, onView }: { fex: FexAdapter; onClose(): void; /** Sau khi nhập hoặc hoàn tác: danh sách Set/tag đã đổi. */ onChanged(): void; /** "Xem Set": đóng hộp và chỉ ra các Set vừa tạo. */ onView?(sets: string[]): void }): React.JSX.Element {
+export function FexImportDialog({ fex, path: initial, onClose, onChanged, onView }: { fex: FexAdapter; /** Tệp đã biết (onboarding): vào thẳng bước xem trước. */ path?: string; onClose(): void; /** Sau khi nhập hoặc hoàn tác: danh sách Set/tag đã đổi. */ onChanged(report?: FexReport): void; /** "Xem Set": đóng hộp và chỉ ra các Set vừa tạo. */ onView?(sets: string[]): void }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ at: 'pick' });
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<Step | null>, fail: (error: string) => Step) => {
@@ -89,9 +89,15 @@ export function FexImportDialog({ fex, onClose, onChanged, onView }: { fex: FexA
     const path = await fex.pickFile();
     return path ? { at: 'preview', path, report: await fex.preview(path) } : null;
   }, error => ({ at: 'pick', error }));
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!initial || opened.current) return;
+    opened.current = true;
+    void run(async () => ({ at: 'preview', path: initial, report: await fex.preview(initial) }), error => ({ at: 'pick', error }));
+  }, [initial]);
   const doImport = (path: string, preview: FexReport) => run(async () => {
     const report = await fex.import(path);
-    onChanged();
+    onChanged(report);
     return { at: 'done', report };
   }, error => ({ at: 'preview', path, report: preview, error }));
   const undo = (report: FexReport, token: string) => run(async () => {

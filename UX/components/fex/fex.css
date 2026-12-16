@@ -14,6 +14,12 @@
 .fa-fex-detail { border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); border-radius: var(--radius-md); padding: 8px 12px; }
 .fa-fex-detail h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .fa-fex-detail ul { list-style: none; margin: 0; padding: 0; max-height: 132px; overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; font-size: 12px; overflow-wrap: anywhere; }
-.fa-modal p.fa-fex-result { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--fg); }
+.fa-modal p.fa-fex-result, .fa-onb p.fa-fex-result { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--fg); }
 .fa-fex-busy { margin-inline-end: auto; align-self: center; font-size: 12px; color: var(--muted); }
 .fa-fex .fa-modal-actions button:disabled { opacity: .4; }
+.fa-fex-found { grid-template-columns: repeat(2, minmax(0, 128px)); }
+.fa-fex-found .fa-fex-tile { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 6px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); border-radius: 10px; }
+.fa-fex-found .fa-fex-tile > span { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.fa-fex-found .fa-fex-tile b, .fa-fex-found .fa-fex-tile svg + b { color: var(--fg); }
+.fa-fex-link { align-self: flex-start; justify-self: start; width: max-content; padding: 0; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.fa-fex-what { text-wrap: balance; }

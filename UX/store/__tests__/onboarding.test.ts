@@ -40,7 +40,7 @@ describe('who sees onboarding', () => {
 
 describe('step order', () => {
   it('has the 8 steps then the end screen', () => {
-    expect(STEPS).toEqual(['o1', 'o2', 'o3', 'o4', 'o6', 'o7', 'o8', 'end']);
+    expect(STEPS).toEqual(['o1', 'o2', 'o3', 'o4', 'fx', 'o6', 'o7', 'o8', 'end']);
   });
   it('O2 only when legacy data was found and is not yet imported/resolved', () => {
     expect(visibleSteps(base)).not.toContain('o2');
