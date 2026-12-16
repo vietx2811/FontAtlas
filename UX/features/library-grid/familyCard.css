@@ -58,7 +58,11 @@
 .fa-fam-step.next { right: 4px; }
 .fa-fam:focus-within .fa-fam-step { opacity: 1; pointer-events: auto; }
 /* Chip trên dòng info: giữ nguyên bề rộng; chip không vừa rơi xuống hàng ẩn. */
-.fa-fam-tags { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px 5px; height: 16px; overflow: hidden; }
+.fa-fam-tags { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-start; gap: 5px; height: 16px; overflow: hidden; }
+.fa-fam-tags > .fa-fam-tag:first-child { flex: 0 1 auto; min-width: 0; }
+/* Tên style dài nhường chỗ cho chip phân loại. */
+.fa-fam-info:has(.fa-fam-tags) .fa-fam-style { max-width: calc(100% - 84px); }
+.fa-fam-info:has(.fa-fam-count):has(.fa-fam-tags) .fa-fam-style { max-width: calc(100% - 144px); } /* thêm chỗ cho "+3 kiểu" */
 .fa-fam-tag, .fa-fam-more { height: 16px; box-sizing: border-box; line-height: 14px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; font: inherit; color: inherit; background: none; }
 .fa-fam-tag { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .fa-fam-tag[data-hot] { border-color: var(--accent); color: var(--foreground); }

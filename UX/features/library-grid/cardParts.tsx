@@ -33,6 +33,9 @@ const NO_TAGS: readonly CardTag[] = [];
 /** Ước lượng bề rộng chip (chữ 10px + padding + viền), trần theo CSS (max-width 96). */
 const chipWidth = (label: string): number => Math.min(96, 17 + label.length * 5.8);
 const GAP = 5; const MORE_W = 30;
+/** Chip đầu được co (CSS cắt "…") tới bề rộng này. */
+const MIN_CHIP = 40;
+const firstMin = (labels: readonly string[]): number => Math.min(MIN_CHIP, chipWidth(labels[0])) + (labels.length > 1 ? GAP + MORE_W : 0);
 
 /** Số chip vừa trọn trong `room` px; không đủ chỗ cho chip đầu thì 0 (ẩn, không co còn "S…"). `room` null = chưa đo → mặc định. */
 export function chipsThatFit(labels: readonly string[], room: number | null): number {
@@ -44,7 +47,7 @@ export function chipsThatFit(labels: readonly string[], room: number | null): nu
     if (used + need + more > room) break;
     used += need; n += 1;
   }
-  return n;
+  return n || (labels.length && room >= firstMin(labels) ? 1 : 0);
 }
 
 /**
@@ -52,7 +55,9 @@ export function chipsThatFit(labels: readonly string[], room: number | null): nu
  * (tooltip hiện đủ khi chip dài quá trần bị cắt), phần dư nằm sau "+n" mở popover. Popover neo vào thẻ (`.fa-fam` có position: relative),
  * đóng bằng Esc, bấm ra ngoài hoặc khi chuột rời thẻ.
  */
-export function CardTagChips({ tags = NO_TAGS }: { tags?: readonly CardTag[] }): React.JSX.Element | null {
+export function CardTagChips({ tags: given = NO_TAGS }: { tags?: readonly CardTag[] }): React.JSX.Element | null {
+  // Phân loại đứng đầu: nó cho biết font là gì, nên là chip cuối cùng bị ẩn.
+  const tags = [...given].sort((a, b) => Number(!!b.isClass) - Number(!!a.isClass));
   useLocale();
   const [open, setOpen] = useState(false);
   const [room, setRoom] = useState<number | null>(null);
@@ -83,7 +88,8 @@ export function CardTagChips({ tags = NO_TAGS }: { tags?: readonly CardTag[] }):
   }, [open]);
   useEffect(() => { if (!tags.length) setOpen(false); }, [tags.length]);
   if (!tags.length) return null;
-  const fit = chipsThatFit(tags.map(x => (x.likely ? `${x.label} ?` : x.label)), room);
+  const labels = tags.map(x => (x.likely ? `${x.label} ?` : x.label));
+  const fit = chipsThatFit(labels, room);
   const shown = tags.slice(0, fit);
   // Không chip nào vừa vẫn giữ "+n" (tag không được biến mất); hẹp hơn cả nút thì mới ẩn.
   const rest = shown.length || (room ?? 0) >= MORE_W ? tags.length - shown.length : 0;
@@ -95,7 +101,7 @@ export function CardTagChips({ tags = NO_TAGS }: { tags?: readonly CardTag[] }):
   };
   return (
     <>
-      <span ref={box} className="fa-fam-tags" data-testid="card-tags">
+      <span ref={box} className="fa-fam-tags" data-testid="card-tags" style={{ minWidth: firstMin(labels) }}>
         {shown.map(x => chip(x))}
         {rest > 0 && (
           <button ref={more} type="button" className="fa-fam-more" data-testid="card-tags-more" aria-expanded={open} aria-label={t('fam.more', { n: rest })}

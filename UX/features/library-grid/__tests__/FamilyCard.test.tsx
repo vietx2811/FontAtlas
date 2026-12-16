@@ -62,8 +62,10 @@ describe('FamilyCard', () => {
     const names = new Map([[1, 'Brand'], [2, 'Một tag có tên rất dài không xuống dòng'], [3, 'Menu']]);
     render(<FamilyCard card={card({ tagIds: [1, 2, 3] })} preview={preview} tagNames={names} filteredTags={new Set([3])} onToggleActive={() => {}} />);
     const tags = screen.getAllByTestId('card-tag').map(e => e.textContent);
-    expect(tags).toEqual(['Menu', 'Brand']); // tag đang lọc lên đầu, tối đa 2 chip
-    expect(screen.getByTestId('card-tags-more').textContent).toBe('+2'); // tag dài + class
+    expect(tags).toHaveLength(2); // phân loại đứng đầu, rồi tag đang lọc; tối đa 2 chip
+    expect(tags[1]).toBe('Menu');
+    expect(screen.getAllByTestId('card-tag')[0].getAttribute('tabindex')).toBe('0'); // chip phân loại
+    expect(screen.getByTestId('card-tags-more').textContent).toBe('+2'); // Brand + tag dài
     const info = screen.getByTestId('family-card').querySelector('.fa-fam-info')!;
     const order = [screen.getByTestId('family-count'), screen.getByTestId('family-style'), screen.getByTestId('card-tags')];
     expect(order.every(x => info.contains(x))).toBe(true);
