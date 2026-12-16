@@ -558,6 +558,10 @@ export function createMockApi(o: MockOptions = {}): Api {
       for (const r of items) for (const tag of mockGfTags(r.family)?.tags ?? []) counts.set(tag.path, (counts.get(tag.path) ?? 0) + 1);
       return [...counts].map(([path, count]) => ({ path, count }));
     },
+    async gfUntaggedCount(q = {}) {
+      const { items } = await this.queryFaces({ ...q, gfTags: [], offset: 0, limit: Infinity });
+      return items.filter(r => !mockGfTags(r.family)?.tags.length).length;
+    },
     async personalityInfo() { return mockPersonalityInfo(); },
     async personalityFacets(q = {}) {
       const { items } = await this.queryFaces({ ...q, personality: [], offset: 0, limit: Infinity });
