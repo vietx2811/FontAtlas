@@ -3,6 +3,7 @@ import type { Api } from '../../api';
 import { useScanStore } from '../../store/scan';
 import { toGridQuery, useUiStore, type View } from '../../store/ui';
 import { t, useLocale } from '../../i18n';
+import { useGridTotal } from '../../store/gridTotal';
 
 const FIXED = (): Record<string, string> => ({ all: t('side.all'), star: t('side.favorites'), recent: t('side.recent'), active: t('side.active'), dups: t('main.dups') });
 
@@ -27,15 +28,18 @@ export function useViewSummary(api: Api): { title: string; count: number | null 
   const recentViews = useUiStore(s => s.recentViews);
   const locale = useLocale();
   const active = useUiStore(s => s.active);
+  // Lưới face đang hiện thì lấy tổng của nó; không có (lưới theo họ, màn khác) mới tự đếm.
+  const shared = useGridTotal(s => s.present);
+  const gridTotal = useGridTotal(s => s.total);
   const [out, setOut] = useState<{ title: string; count: number | null }>({ title: FIXED()[view] ?? '', count: null });
 
   useEffect(() => {
     let alive = true;
     const q = toGridQuery({ view, query, viOnly, recentViews, active, filters, familyScope, similarScope });
-    Promise.all([titleOf(api, view), api.queryFaces({ ...q, limit: 1 }).then(p => p.total)])
+    Promise.all([titleOf(api, view), shared ? null : api.queryFaces({ ...q, limit: 1 }).then(p => p.total)])
       .then(([title, count]) => { if (alive) setOut({ title: familyScope?.name ?? title, count }); })
       .catch(() => { if (alive) setOut(o => ({ ...o, count: null })); });
     return () => { alive = false; };
-  }, [api, view, query, viOnly, recentViews, active, scanVersion, memberRev, filters, familyScope, similarScope, locale]);
-  return out;
+  }, [api, view, query, viOnly, recentViews, active, scanVersion, memberRev, filters, familyScope, similarScope, locale, shared]);
+  return shared ? { title: out.title, count: gridTotal } : out;
 }

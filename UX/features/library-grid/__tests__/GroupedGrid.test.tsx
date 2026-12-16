@@ -25,6 +25,20 @@ const names = () => screen.queryAllByTestId('face-name');
 afterEach(cleanup);
 
 describe('grid grouped by Family (R3)', () => {
+  it('đổi chữ tìm: giữ tiêu đề nhóm cũ tới khi cả trang lẫn nhóm mới về, không chớp dạng phẳng', async () => {
+    const api = createMockLibraryApi(data);
+    const m = await mount({}, api);
+    const real = api.familyGroups!.bind(api);
+    let release!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    api.familyGroups = async q => { await gate; return real(q); };
+    await m.rerenderWith({ query: { groupByFamily: true, text: 'Gam' } });
+    expect(heads().map(h => h.dataset.family)).toEqual(['Alpha', 'Beta', 'Gamma']); // trang mới đã về, nhóm chưa
+    expect(names()).toHaveLength(10);
+    release(); await settle();
+    expect(heads().map(h => h.dataset.family)).toEqual(['Gamma']);
+    expect(names()).toHaveLength(4);
+  });
   it('shows one header per family with the style count, then that family\'s cards; every face once', async () => {
     await mount();
     expect(heads().map(h => h.dataset.family)).toEqual(['Alpha', 'Beta', 'Gamma']);
