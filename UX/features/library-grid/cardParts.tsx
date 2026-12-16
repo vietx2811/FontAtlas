@@ -85,7 +85,8 @@ export function CardTagChips({ tags = NO_TAGS }: { tags?: readonly CardTag[] }):
   if (!tags.length) return null;
   const fit = chipsThatFit(tags.map(x => (x.likely ? `${x.label} ?` : x.label)), room);
   const shown = tags.slice(0, fit);
-  const rest = shown.length ? tags.length - shown.length : 0; // không còn chỗ cho chip nào thì ẩn cả "+n"
+  // Không chip nào vừa vẫn giữ "+n" (tag không được biến mất); hẹp hơn cả nút thì mới ẩn.
+  const rest = shown.length || (room ?? 0) >= MORE_W ? tags.length - shown.length : 0;
   const chip = (x: CardTag, focusable = false) => {
     const el = <span key={x.label} className="fa-fam-tag" data-hot={x.hot || undefined} data-likely={x.likely || undefined} data-testid="card-tag" tabIndex={focusable || x.isClass ? 0 : undefined}>{x.label}{x.likely && <i className="fa-fam-q" aria-hidden="true"> ?</i>}</span>;
     return x.isClass
