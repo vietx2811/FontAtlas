@@ -330,6 +330,7 @@ macro_rules! command_list {
             async gf_face_tags(face: FaceKeyDto) -> Result<Option<GfFaceTagsDto>, CmdError>;
             async gf_family_tags(family: String) -> Result<Vec<GfTagDto>, CmdError>;
             async gf_tag_facets(q: FaceQueryDto) -> Result<Vec<GfTagCountDto>, CmdError>;
+            async gf_untagged_count(q: FaceQueryDto) -> Result<u32, CmdError>;
             async maker_facets(q: FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Result<Vec<MakerCountDto>, CmdError>;
             async personality_info() -> Result<PersonalityInfoDto, CmdError>;
             async personality_facets(q: FaceQueryDto) -> Result<Vec<PersonalityFacetDto>, CmdError>;
@@ -589,6 +590,7 @@ cmd!(gf_family_detail(family: String) -> GfDetailDto => |s| gf::family_detail(s,
 cmd!(gf_face_tags(face: FaceKeyDto) -> Option<GfFaceTagsDto> => |s| crate::services::gf_tags::face_tags(s, &face));
 cmd!(gf_family_tags(family: String) -> Vec<GfTagDto> => |s| Ok(crate::services::gf_tags::family_tags(s, &family)));
 cmd!(gf_tag_facets(q: FaceQueryDto) -> Vec<GfTagCountDto> => |s| crate::services::gf_tags::facets(s, &q));
+cmd!(gf_untagged_count(q: FaceQueryDto) -> u32 => |s| crate::services::gf_tags::untagged_count(s, &q));
 cmd!(maker_facets(q: FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Vec<MakerCountDto> => |s| library::maker_facets(s, &q, kind, search));
 cmd!(personality_info() -> PersonalityInfoDto => |s| crate::services::personality::info(s));
 cmd!(personality_facets(q: FaceQueryDto) -> Vec<PersonalityFacetDto> => |s| crate::services::personality::facets(s, &q));

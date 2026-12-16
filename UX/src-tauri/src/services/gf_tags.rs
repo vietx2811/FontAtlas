@@ -63,6 +63,20 @@ pub fn facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<GfTagCountDto>, 
     Ok(counts.into_iter().map(|(path, count)| GfTagCountDto { path, count }).collect())
 }
 
+/// Số face trên máy thoả mọi bộ lọc trừ `gf_tags` mà không có tag nào: bộ lọc tag sẽ ẩn chúng.
+pub fn untagged_count(state: &AppState, q: &FaceQueryDto) -> Result<u32, CmdError> {
+    sync(state)?;
+    let mut other = q.clone();
+    other.gf_tags.clear();
+    let keys = crate::services::library::matching_keys(state, &other)?;
+    let tagged: HashSet<(String, u32)> = state
+        .with_store(|s| Ok(s.gf_tagged_keys()?))?
+        .into_iter()
+        .map(|(hash, index)| (blake3::Hash::from_bytes(hash).to_hex().to_string(), index))
+        .collect();
+    Ok(keys.iter().filter(|k| !tagged.contains(&(k.hash.clone(), k.index))).count() as u32)
+}
+
 /// Khớp lại nếu đầu vào đã đổi. Thiếu danh mục hoặc file tag thì giữ kết quả cũ.
 pub fn sync(state: &AppState) -> Result<(), CmdError> {
     let (Some(ix), Some(table)) = (gf::index(state), gf::tag_table(state)) else { return Ok(()) };

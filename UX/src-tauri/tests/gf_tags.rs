@@ -128,6 +128,20 @@ fn facets_count_faces_and_each_group_ignores_its_own_choice() {
 }
 
 #[test]
+fn untagged_count_is_the_local_faces_without_any_tag_within_the_other_filters() {
+    let l = lib();
+    let count = |q: &FaceQueryDto| gf_tags::untagged_count(&l.st, q).unwrap();
+    assert_eq!(count(&query(&[])), 3, "chưa có file tag: mọi face đều chưa có tag");
+    l.write_tags();
+    // Playfair Display chỉ trùng tên họ → không gắn tag; Roboto và Open Sans có tag
+    assert_eq!(count(&query(&[])), 1);
+    assert_eq!(count(&query(&["/Sans/Humanist"])), 1, "lựa chọn tag đang bật bị bỏ qua khi đếm");
+    let by_name = |t: &str| FaceQueryDto { text: Some(t.into()), ..query(&["/Sans/Humanist"]) };
+    assert_eq!(count(&by_name("playfair")), 1);
+    assert_eq!(count(&by_name("roboto")), 0, "các bộ lọc khác vẫn áp dụng");
+}
+
+#[test]
 fn online_families_carry_tags_and_can_be_filtered_and_counted() {
     let l = lib();
     l.write_tags();
