@@ -14,7 +14,7 @@ import type { PersonalityDimDto } from '../../bindings';
 import '../ui/personality.css';
 
 /** Chờ ngắn để gộp các phím gõ liền; đây là lần chờ DUY NHẤT trước khi hỏi backend. */
-export const SEARCH_DEBOUNCE_MS = 16;
+export const SEARCH_DEBOUNCE_MS = 150;
 
 /** `onWarm`: ô vừa được focus, tức sắp tìm. */
 type Props = {
@@ -36,6 +36,7 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
   useFilterHistory();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const applied = useRef(query); applied.current = query;
   // Store đổi từ nơi khác (ví dụ xoá bộ lọc) → đồng bộ ô nhập.
   useEffect(() => { setText(query); }, [query]);
 
@@ -64,7 +65,8 @@ export function SearchField({ onWarm, source }: Props = {}): React.JSX.Element {
   const onChange = (v: string) => {
     setText(v);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setQuery(v), SEARCH_DEBOUNCE_MS);
+    // Gõ rồi xoá về đúng chữ đang lọc: không đặt lại (setQuery còn xoá phạm vi họ/tương tự).
+    timer.current = setTimeout(() => { if (v !== applied.current) setQuery(v); }, SEARCH_DEBOUNCE_MS);
   };
 
   return (

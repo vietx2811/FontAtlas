@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockLibraryApi, makeRow } from '../api';
-import { PAGE_SIZE, PagedFaces } from '../pagedFaces';
+import { MAX_PAGES, PAGE_SIZE, PagedFaces } from '../pagedFaces';
 import type { FacePage, FaceQuery } from '../types';
 
 const rows = Array.from({ length: 1000 }, (_, i) => makeRow(i));
@@ -36,6 +36,20 @@ describe('PagedFaces', () => {
     expect(p.rowAt(250)?.faceId).toBe(251);
   });
 
+  it('cuộn xuyên thư viện lớn: chỉ giữ một số trang, trang đang xem còn nguyên, cuộn về thì đọc lại', async () => {
+    const api = createMockLibraryApi(Array.from({ length: PAGE_SIZE * 40 }, (_, i) => makeRow(i)));
+    const p = new PagedFaces(api, {});
+    await flush();
+    for (let n = 1; n < 40; n++) { p.ensureRange(n * PAGE_SIZE, n * PAGE_SIZE + 30); await flush(); }
+    const held = Array.from({ length: 40 }, (_, n) => n).filter(n => p.rowAt(n * PAGE_SIZE));
+    expect(held.length).toBeLessThanOrEqual(MAX_PAGES);
+    expect(p.rowAt(39 * PAGE_SIZE)).toBeTruthy();
+    expect(p.rowAt(0)).toBeUndefined();
+    p.ensureRange(0, 30);
+    await flush();
+    expect(p.rowAt(0)).toBeTruthy();
+  });
+
   it('drops responses from an older query', async () => {
     const api = deferredApi();
     const p = new PagedFaces(api, { text: 'a' });
@@ -45,6 +59,18 @@ describe('PagedFaces', () => {
     await flush();
     expect(p.getSnapshot().total).toBe(1);
     expect(p.rowAt(0)?.faceId).toBe(43);
+  });
+
+  it('đổi chữ tìm khi đang 0 kết quả: giữ trạng thái rỗng, không quay lại khung chờ', async () => {
+    const api = deferredApi();
+    const p = new PagedFaces(api, { text: 'zz' });
+    api.resolvers[0]({ total: 0, offset: 0, items: [] });
+    await flush();
+    p.setQuery({ text: 'z' });
+    expect(p.getSnapshot()).toMatchObject({ total: 0, pending: true });
+    api.resolvers[1]({ total: 1, offset: 0, items: [makeRow(42)] });
+    await flush();
+    expect(p.getSnapshot()).toMatchObject({ total: 1, pending: false });
   });
 
   it('đổi chữ tìm: hỏi ngay (ô tìm đã debounce), giữ lưới cũ và báo pending tới khi có kết quả', async () => {
