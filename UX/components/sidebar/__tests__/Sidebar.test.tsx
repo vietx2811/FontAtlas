@@ -30,15 +30,16 @@ describe('Sidebar', () => {
   it('counts, duplicates and pairings wait for the first page of the grid; the lists and the splash do not', async () => {
     resetReadiness(); expectFirstPage();
     const api = createMockApi();
-    const faces = vi.spyOn(api, 'queryFaces'); const dups = vi.spyOn(api, 'duplicateSummary'); const cases = vi.spyOn(api, 'listCases');
+    const faces = vi.spyOn(api, 'queryFaces'); const dups = vi.spyOn(api, 'duplicateSummary'); const cases = vi.spyOn(api, 'listCases'); const cols = vi.spyOn(api, 'listCollections');
     render(<Sidebar api={api} pickFolder={async () => null} />);
     await settle();
     expect(screen.getByRole('button', { name: /^Dự án khách/ })).toBeTruthy();
     expect(useReadiness.getState().done.sidebar).toBe(true);
-    expect([faces.mock.calls.length, dups.mock.calls.length, cases.mock.calls.length]).toEqual([0, 0, 0]);
+    expect([faces.mock.calls.length, dups.mock.calls.length, cases.mock.calls.length, cols.mock.calls.length]).toEqual([0, 0, 0, 0]); // Font Set: đọc nó tính lại Smart Set
     act(() => markReady('view'));
     await settle();
     expect(dups).toHaveBeenCalled();
+    expect(cols).toHaveBeenCalled();
     expect(within(screen.getByRole('button', { name: /Tất cả/ })).getByText(/^\d+$/).textContent).not.toBe('0');
     resetReadiness();
   });

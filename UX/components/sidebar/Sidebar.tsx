@@ -165,7 +165,6 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
     const live = () => alive.current;
     const core = Promise.all([
       api.listSources().then(x => { if (live()) setSources(x); }),
-      api.listCollections().then(x => { if (live()) setCols(x); }),
       api.listTags().then(t => {
         if (!live()) return;
         setTags(t); useTagsStore.getState().set(t);
@@ -174,11 +173,12 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
         if (cur.tagIds?.some(id => !have.has(id))) useUiStore.getState().setFilters(cur.tagIds.every(id => !have.has(id)) ? dropTags(cur) : { ...cur, tagIds: cur.tagIds.filter(id => have.has(id)) });
       }),
     ]);
-    // Splash chỉ chờ danh sách. Số đếm, đếm trùng và Pairing đợi trang đầu của lưới: ở 100k chúng tranh khoá Store với nó.
+    // Splash chỉ chờ nguồn và tag. Font Set (đọc nó tính lại Smart Set), số đếm, đếm trùng và Pairing đợi trang đầu của lưới: ở 100k chúng tranh khoá Store với nó.
     await core; markReady('sidebar');
     await whenViewReady();
     if (!live()) return;
     await Promise.all([
+      api.listCollections().then(x => { if (live()) setCols(x); }),
       api.queryFaces({ limit: 1 }).then(r => { if (live()) setCounts(c => ({ ...c, all: r.total })); }, () => undefined),
       api.queryFaces({ favoritesOnly: true, limit: 1 }).then(r => { if (live()) { setCounts(c => ({ ...c, star: r.total })); useStarDelta.getState().reset(); } }, () => undefined),
       // Lỗi đọc trùng không làm hỏng thanh bên; chưa có số thì giữ số cũ (null lúc đầu → "…", lỗi lần đầu → 0).
