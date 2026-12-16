@@ -1325,3 +1325,82 @@ fn type_filters_facet_and_validation() {
     m.ok("search_fonts", json!({ "anatomy": { "apex_a": ["flat", "round"] } }));
     assert_eq!(m.call("search_fonts", json!({ "anatomy": { "apex_a": ["sharp"] } }))["error"]["data"]["code"], "invalid_arg");
 }
+
+#[test]
+fn smart_sets_are_evaluated_from_their_rules_when_read_without_writing() {
+    let lib = library_fixture();
+    setting(&lib, SETTING_CASES, "1");
+    // Smart Set chưa đồng bộ lần nào (chưa ghi thành viên), luật: mang tag "Client A" (2 face trong fixture)
+    let (mut s, _) = Store::open(&lib.data).unwrap();
+    let rules = fontatlas_store::parse_rules(r#"{"v":1,"match":"all","rules":[{"field":"tag","op":"is","value":1}]}"#).unwrap();
+    let id = s.create_smart_set("Luật tag", None, &rules).unwrap();
+    drop(s);
+    let before = db_bytes(&lib.data);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    assert_eq!(m.ok("search_fonts", json!({ "fontSetId": id }))["total"], 2);
+    let sets = m.ok("list_font_sets", json!({}));
+    let set = sets["items"].as_array().unwrap().iter().find(|x| x["id"] == json!(id)).unwrap();
+    assert_eq!((&set["smart"], &set["count"]), (&json!(true), &json!(2)), "{sets}");
+    drop(m);
+    assert_eq!(db_bytes(&lib.data), before, "đọc Smart Set không được ghi DB");
+}
+
+#[test]
+fn every_personality_dimension_is_reported_as_beta() {
+    let lib = library_fixture();
+    let (s, _) = Store::open(&lib.data).unwrap();
+    let (hash, face_index): (Vec<u8>, u32) = s
+        .conn()
+        .query_row("SELECT fi.hash, f.face_index FROM faces f JOIN files fi USING(file_id) WHERE f.family_name = 'Playfair Display' LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    let key = fontatlas_store::FaceKey { hash: hash.try_into().unwrap(), face_index };
+    // Sincerity đã qua kiểm mù, Ruggedness chưa: cả hai đều gắn Beta như giao diện
+    let score = |dim| fontatlas_core::personality::Score { dim, score: 0.9, confidence: 0.8, high: true };
+    s.set_claude_personality("t", &[(key, &[score("sincerity"), score("ruggedness")])]).unwrap();
+    drop(s);
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let found = m.ok("search_fonts", json!({ "query": "Playfair" }));
+    let font = m.ok("get_font", json!({ "ref": found["items"][0]["ref"] }));
+    for v in [&found["items"][0], &font] {
+        let p = v["personality"].as_array().unwrap();
+        assert_eq!(p.len(), 2, "{v}");
+        assert!(p.iter().all(|d| d["beta"] == json!(true)), "{v}");
+    }
+    let listed = m.request("tools/list", json!({}));
+    for name in ["search_fonts", "get_font", "suggest_partners", "suggest_combos"] {
+        let t = listed["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == name).unwrap();
+        let text = t.to_string();
+        assert!(text.contains("personality") && text.contains("Beta"), "{name}: {text}");
+    }
+}
+
+#[test]
+fn smart_set_members_over_mcp_equal_the_app_after_refresh() {
+    let lib = library_fixture();
+    setting(&lib, SETTING_CASES, "1");
+    let (mut s, _) = Store::open(&lib.data).unwrap();
+    // nhiều loại điều kiện và một nhóm lồng
+    let rules = fontatlas_store::parse_rules(
+        r#"{"v":1,"match":"any","rules":[{"field":"tag","op":"is","value":1},{"match":"all","rules":[{"field":"family","op":"contains","value":"source"},{"field":"italic","op":"is","value":false}]}]}"#,
+    )
+    .unwrap();
+    let id = s.create_smart_set("So khớp", None, &rules).unwrap();
+    drop(s);
+    let names = |mut v: Vec<(String, String)>| {
+        v.sort();
+        v
+    };
+    let mut m = Mcp::start(&lib.data, &lib.root);
+    let out = m.ok("search_fonts", json!({ "fontSetId": id, "limit": 50 }));
+    let over_mcp = names(out["items"].as_array().unwrap().iter().map(|x| (x["family"].as_str().unwrap().into(), x["style"].as_str().unwrap_or_default().into())).collect());
+    drop(m);
+
+    let st = AppState::new(AppDirs::under(&lib.data), Box::new(NoActivation));
+    boot::run_boot(&st);
+    app_lib::services::smart_sets::refresh_set(&st, id);
+    let q = FaceQueryDto { collection_id: Some(id), limit: 50, include_missing: true, ..Default::default() };
+    let rows = library::query_faces(&st, &q).unwrap().items;
+    let in_app = names(rows.into_iter().map(|r| (r.family, r.subfamily.unwrap_or_default())).collect());
+    assert!(in_app.len() >= 3, "{in_app:?}");
+    assert_eq!(over_mcp, in_app);
+}
