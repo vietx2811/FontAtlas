@@ -59,6 +59,14 @@ fn sync_where(state: &AppState, only: Option<i64>) -> Result<Vec<i64>, CmdError>
     Ok(changed)
 }
 
+/// Thành viên tính ngay từ luật (cùng `evaluate` mà `sync` dùng), KHÔNG ghi gì: cho tiến trình chỉ đọc (MCP).
+/// `None` = Set thường, hoặc luật do bản mới hơn ghi → dùng thành viên đã lưu.
+pub fn live_members(state: &AppState, id: i64) -> Result<Option<HashSet<i64>>, CmdError> {
+    let row = state.with_store(|s| Ok(s.smart_sets()?))?.into_iter().find(|r| r.id == id);
+    let Some(rules) = row.and_then(|r| parse_rules(&r.rules).ok()) else { return Ok(None) };
+    evaluate(state, &rules).map(Some)
+}
+
 /// Như `refresh`, chỉ cho một set.
 pub fn refresh_set(state: &AppState, id: i64) {
     if let Err(e) = sync_set(state, id) {

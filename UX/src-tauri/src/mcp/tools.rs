@@ -11,7 +11,7 @@ use crate::dto::library::{FaceKeyDto, FaceQueryDto, FaceRowDto};
 use crate::dto::suggest::{LockedSlotDto, RoleRefDto, SuggestCombosReqDto, SuggestPartnersReqDto};
 use crate::error::CmdError;
 use crate::services::library::EffMap;
-use crate::services::{analysis, cases, compare, describe, duplicates, langs, library, sources, suggest, suggest_pair};
+use crate::services::{analysis, cases, compare, describe, duplicates, langs, library, smart_sets, sources, suggest, suggest_pair};
 
 use super::out::{parse_ref, ref_of};
 use super::session::Ready;
@@ -217,7 +217,7 @@ pub fn specs() -> Vec<Spec> {
     let level = json!({ "type": "string", "enum": ["similar", "moderate", "contrast"] });
     let contrast_axes = json!({
         "type": "object",
-        "description": "Wanted contrast against the anchor, per axis: class, weight (steps of 100), xHeight, personality ({dim}: partner is rated high on that Aaker dimension: sincerity, excitement, competence, sophistication or ruggedness).",
+        "description": "Wanted contrast against the anchor, per axis: class, weight (steps of 100), xHeight, personality ({dim}: partner is rated high on that Aaker dimension: sincerity, excitement, competence, sophistication or ruggedness). Personality scores are Beta.",
         "properties": { "class": level, "weight": level, "xHeight": level, "personality": { "type": "object", "properties": { "dim": { "type": "string", "enum": fontatlas_core::personality::DIMS } }, "required": ["dim"], "additionalProperties": false } },
         "additionalProperties": false
     });
@@ -225,7 +225,7 @@ pub fn specs() -> Vec<Spec> {
     vec![
         Spec {
             name: "search_fonts",
-            description: "Search the local font library. Returns metadata only, with an opaque ref per font. All filters are optional and combine with AND.",
+            description: "Search the local font library. Returns metadata only, with an opaque ref per font. All filters are optional and combine with AND. personality (brand personality scores, only dimensions rated high) is Beta: treat it as a hint, not a fact.",
             schema: object(
                 paging(with_filters(json!({
                     "query": { "type": "string", "description": "Family or style name." },
@@ -328,7 +328,7 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "get_font",
-            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies, color font flag, activation state and anatomy (measured details such as zero style, each with code and beta flag; only those that could be measured).",
+            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies, color font flag, activation state, anatomy (measured details such as zero style, each with code and beta flag; only those that could be measured) and personality (brand personality scores, only dimensions rated high; all dimensions are Beta).",
             schema: object(json!({ "ref": font }), &["ref"]),
             output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "object"), ("openType", "array"), ("vietnamese", "object")]),
         },
@@ -615,7 +615,7 @@ impl<'a> Ctx<'a> {
         }
         // chỉ chiều đạt mức cao; không có thì bỏ trường
         if let Some(p) = analysis::personality_of(&self.r.state, &f.hash_hex, f.face_index) {
-            v["personality"] = p.iter().map(|p| json!({ "dim": p.dim.key(), "score": p.score, "confidence": p.confidence })).collect();
+            v["personality"] = p.iter().map(|p| json!({ "dim": p.dim.key(), "score": p.score, "confidence": p.confidence, "beta": true })).collect();
         }
         v
     }
@@ -682,7 +682,12 @@ fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>
     apply_type_filters(a, &mut q)?;
     q.favorites_only = a.flag("favorite")?;
     q.tag_ids = tag.into_iter().collect();
-    q.collection_id = collection;
+    // Smart Set: DB chỉ đọc nên không đồng bộ được thành viên đã lưu → tính từ luật rồi giao vào `within`
+    let smart = match collection {
+        Some(id) => smart_sets::live_members(&c.r.state, id)?,
+        None => None,
+    };
+    q.collection_id = collection.filter(|_| smart.is_none());
     apply_measures(a, &mut q)?;
 
     // giấy phép mở (công tắc), đang bật, chưa tải về: giao các tập face_id
@@ -691,6 +696,9 @@ fn build_filter(c: &Ctx, a: &Args) -> Result<(FaceQueryDto, Option<HashSet<i64>>
         let base: HashSet<i64> = within.take().unwrap_or_else(|| c.ids.values().copied().collect());
         within = Some(base.into_iter().filter(|id| ids.contains(id) == wanted).collect());
     };
+    if let Some(members) = smart {
+        keep(members, true);
+    }
     if let Some(wanted) = a.parsed::<bool>("active")? {
         keep(c.active.keys().filter_map(|k| c.ids.get(k).copied()).collect(), wanted);
     }
@@ -1373,8 +1381,14 @@ fn named_counts(c: &Ctx, items: Vec<(i64, String)>, tags: bool) -> Result<Vec<Va
         .into_iter()
         .map(|(id, name)| {
             let q = c.base_query();
-            let q = if tags { FaceQueryDto { tag_ids: vec![id], ..q } } else { FaceQueryDto { collection_id: Some(id), ..q } };
-            Ok(json!({ "id": id, "name": name, "count": c.count(q)? }))
+            let count = if tags {
+                c.count(FaceQueryDto { tag_ids: vec![id], ..q })?
+            } else if let Some(members) = smart_sets::live_members(&c.r.state, id)? {
+                library::query_faces_within(&c.r.state, &FaceQueryDto { limit: 1, include_missing: true, ..q }, Some(&members))?.total
+            } else {
+                c.count(FaceQueryDto { collection_id: Some(id), ..q })?
+            };
+            Ok(json!({ "id": id, "name": name, "count": count }))
         })
         .collect()
 }
