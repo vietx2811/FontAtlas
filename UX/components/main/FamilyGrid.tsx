@@ -13,6 +13,7 @@ import { defaultStyleIndex } from '../../features/library-grid/useHoverScrub';
 import { createPreviewSource } from '../../features/library-grid/familyPreview';
 import { useLate } from '../../features/library-grid/useLate';
 import { useFastScroll } from '../../features/library-grid/useFastScroll';
+import { pagesFor } from '../../features/library-grid/pageWindow';
 import '../../features/library-grid/gridPending.css';
 import type { FontFaceLoader } from '../../features/library-grid/fontFaceLoader';
 import { t, tn, formatNumber } from '../../i18n';
@@ -110,6 +111,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const [scrollTop, setScrollTop] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const scrolling = useFastScroll();
+  const heading = useRef<{ top: number; dir: -1 | 0 | 1 }>({ top: 0, dir: 0 });
   const [size, setSize] = useState({ w: width ?? 0, h: height ?? 0 });
   const gen = useRef(0);
   const asked = useRef(new Set<number>());
@@ -230,9 +232,8 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
   const last = Math.min(rows, Math.ceil((scrollTop + (size.h || 800)) / ROW_H) + OVERSCAN);
   useEffect(() => {
-    for (let i = first * cols; i < Math.min(total, last * cols); i += 1) {
-      const p = Math.floor(i / PAGE);
-      if (!swap.current && !cards?.[i] && !asked.current.has(p)) void load(p, gen.current);
+    for (const p of pagesFor(first * cols, last * cols, total, heading.current.dir, PAGE)) {
+      if (!swap.current && !cards?.[p * PAGE] && !asked.current.has(p)) void load(p, gen.current);
     }
   }, [first, last, cols, total, cards, load]);
 
@@ -508,7 +509,11 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
 
   return (
     <div ref={box} className="fa-fam-grid" data-testid="family-grid" data-pending={late || undefined} aria-busy={late || undefined} style={{ width: width ?? '100%', height: height ?? '100%', overflowY: 'auto' }}
-      onScroll={e => { setScrollTop(e.currentTarget.scrollTop); scrolling.onScroll(e.currentTarget.scrollTop); }}
+      onScroll={e => {
+        const top = e.currentTarget.scrollTop, h = heading.current;
+        if (top !== h.top) heading.current = { top, dir: top > h.top ? 1 : -1 };
+        setScrollTop(top); scrolling.onScroll(top);
+      }}
 >
       <span className="fa-grid-status" role="status" aria-live="polite" data-testid="grid-status">{late ? t('grid.loading') : ''}</span>
       {loadError && total === 0 && (
