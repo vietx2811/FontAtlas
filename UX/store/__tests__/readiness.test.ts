@@ -34,12 +34,24 @@ describe('readiness', () => {
     expect(state().done.fonts).toBeFalsy(); // dữ liệu chưa về: thẻ chưa đòi font nào
     for (const p of PARTS.filter(p => p !== 'fonts')) markReady(p);
     busy = true;
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(300);
     expect(state().done.fonts).toBeFalsy();
     busy = false;
     vi.advanceTimersByTime(100);
     expect(state().done.fonts).toBeFalsy(); // một lần rảnh chưa đủ
     vi.advanceTimersByTime(100);
+    expect(state().done.fonts).toBe(true);
+    stop();
+  });
+
+  it('fonts stop holding the splash 600 ms after the first page, however busy the loader is', () => {
+    const stop = watchFirstScreenFonts(() => true);
+    vi.advanceTimersByTime(3000);
+    expect(state().done.fonts).toBeFalsy(); // trang đầu chưa về: chưa tính giờ
+    markReady('view');
+    vi.advanceTimersByTime(500);
+    expect(state().done.fonts).toBeFalsy();
+    vi.advanceTimersByTime(200);
     expect(state().done.fonts).toBe(true);
     stop();
   });

@@ -38,14 +38,17 @@ export function whenViewReady(): Promise<void> {
 }
 
 const FONT_POLL_MS = 100;
+/** Font thẻ màn đầu chỉ giữ splash tới mốc này sau khi trang đầu về; còn lại nạp sau (thẻ cao cố định, đổi từ font dự phòng không nhảy bố cục). */
+const FONT_CAP_MS = 600;
 /** Sau khi dữ liệu về, chờ bộ nạp rảnh hai nhịp liền (thẻ đòi font ở effect, ngay sau khi vẽ). */
 export function watchFirstScreenFonts(busy: () => boolean): () => void {
-  let idle = 0;
+  let idle = 0; let sinceView = 0;
   const h = setInterval(() => {
     const { done } = useReadiness.getState();
     if (done.fonts) { clearInterval(h); return; }
     idle = PARTS.every(p => p === 'fonts' || done[p]) && !busy() ? idle + 1 : 0;
-    if (idle >= 2) { clearInterval(h); markReady('fonts'); }
+    if (done.view) sinceView += FONT_POLL_MS;
+    if (idle >= 2 || sinceView >= FONT_CAP_MS) { clearInterval(h); markReady('fonts'); }
   }, FONT_POLL_MS);
   return () => clearInterval(h);
 }
