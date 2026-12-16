@@ -18,6 +18,8 @@ export type FexReport = {
   tags: string[];
   /** Số lượt thành viên ghép được. */
   matched: number;
+  /** Số font duy nhất trong các lượt đó (đã xin 02 thêm vào DTO). */
+  matchedFonts: number;
   /** PostScript name của mục không ghép được. */
   unmatched: string[];
   /** Mã hoàn tác; null ở preview và khi không tạo gì. */

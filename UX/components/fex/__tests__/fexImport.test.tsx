@@ -24,8 +24,8 @@ describe('Nhập từ FontExplorer X', () => {
     open(fex);
     expect(screen.queryByTestId('fex-import')).toBeNull();
     await click('fex-pick');
-    expect(['sets', 'tags', 'matched'].map(value)).toEqual(['4', '3', '26']);
-    expect(text('matched')).toBe('26font có trong thư viện');
+    expect(['sets', 'tags', 'matched'].map(value)).toEqual(['4', '3', '25']); // 26 lượt, 25 font: một font ở 2 Set
+    expect(text('matched')).toBe('25font có trong thư viện');
     // phần bị bỏ qua: một hàng phụ, câu có danh từ, không phải ô số to
     expect(['unmatched', 'smart', 'empty'].map(text)).toEqual(['1 font không tìm thấy', '2 Smart Set bỏ qua', '1 Set rỗng bỏ qua']);
     expect(screen.getByTestId('fex-skipped').querySelector('b')).toBeNull();

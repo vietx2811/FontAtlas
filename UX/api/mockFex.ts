@@ -6,7 +6,7 @@ export function createMockFex(opts: { api?: Api; empty?: boolean; already?: bool
   const all = ['Khách A', 'Dự án Tết – Đặc biệt', 'InDesign · Poster', 'Rất lớn'];
   const sets = opts.empty || opts.already ? [] : all;
   const report: FexReport = {
-    sets, alreadyImported: opts.already ? all : [], tags: sets.length ? ['Rating 4', 'Label 2', 'Label 5'] : [], matched: sets.length ? 26 : 0,
+    sets, alreadyImported: opts.already ? all : [], tags: sets.length ? ['Rating 4', 'Label 2', 'Label 5'] : [], matched: sets.length ? 26 : 0, matchedFonts: sets.length ? 25 : 0,
     unmatched: ['FexGone-Regular'], skippedEmpty: ['Set rỗng'], skippedSmart: ['Smart mặc định', 'Set có luật'], undo: null,
   };
   let made: number[] = [];
@@ -22,7 +22,7 @@ export function createMockFex(opts: { api?: Api; empty?: boolean; already?: bool
         let at = 0;
         for (const [i, name] of sets.entries()) {
           const c = await api.createCollection(name, null);
-          await api.addToCollection(c.id, faces.slice(at, at += sizes[i]));
+          await api.addToCollection(c.id, i === 2 ? faces.slice(0, 1) : faces.slice(at, at += sizes[i]));
           made.push(c.id);
         }
       }

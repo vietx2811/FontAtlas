@@ -67,7 +67,7 @@ function Names({ title, names, testId }: { title: string; names: string[]; testI
 const planned = (r: FexReport): Stat[] => [
   { id: 'sets', icon: 'list', n: r.sets.length, names: r.sets },
   { id: 'tags', icon: 'tag', n: r.tags.length, names: r.tags },
-  { id: 'matched', icon: 'check', n: r.matched },
+  { id: 'matched', icon: 'check', n: r.matchedFonts },
 ];
 const skippedOf = (r: FexReport): Stat[] => [
   { id: 'unmatched', icon: 'help', n: r.unmatched.length, names: r.unmatched, note: 'fex.note.unmatched' },
