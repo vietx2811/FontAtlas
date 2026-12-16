@@ -64,4 +64,5 @@ export const EN_ONE: Record<string, string> = {
   'fex.noun.empty': 'empty set skipped',
   'fex.noun.already': 'set imported earlier',
   'fex.noun.edited': 'set edited after import',
+  'gft.hidden.line': '{n} other font hidden',
 };

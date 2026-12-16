@@ -14,7 +14,6 @@ import { SaveAsSmartSet } from '../smartsets/SaveAsSmartSet';
 import { GroupPanel, Section } from './GroupPanels';
 import { PersonaBarChips } from './PersonaBarChips';
 import { FilterPopover } from './FilterPopover';
-import { NoteMark } from '../ui/noteMark';
 import { GROUPS as ALL_GROUPS, catalogHidden, groupOfChip, typeLabel, typeOfChip, type GroupId } from './filterTypes';
 import { FULL_FIT, fitFilters } from './fitFilters';
 import './filterGroups.css';
@@ -211,7 +210,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
             ? <Section api={api} id={open.slice(4)} />
             : <>
               <div className="fa-fg-head">
-                <h3>{t(open === 'google' ? 'gft.title' : LABEL[open as GroupId])}{open === 'google' && <NoteMark kind="info" inline text={t('gft.title.tip')} />}</h3>
+                <h3>{open === 'google' ? <Tooltip label={t('gft.title.tip')}><span tabIndex={0}>{t('gft.title')}</span></Tooltip> : t(LABEL[open as GroupId])}</h3>
                 <button type="button" className="fa-fb-clear" data-testid="group-reset" disabled={!chips.some(c => groupOfChip(c.id) === open)} onClick={() => reset(open as GroupId)}>{t('fgrp.reset')}</button>
               </div>
               <GroupPanel key={epoch} api={api} group={open as GroupId} />

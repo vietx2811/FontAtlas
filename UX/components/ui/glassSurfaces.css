@@ -5,6 +5,8 @@
   background: var(--material); -webkit-backdrop-filter: var(--material-blur); backdrop-filter: var(--material-blur);
   border: 1px solid var(--material-line); box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-drop);
 }
+/* Popover lọc chứa nội dung (chip, số, danh sách) → không phải kính: nền đặc (chữ mẫu cỡ lớn phía sau vẫn lộ ở 95% khi lớp mờ không vẽ). */
+:root:root .fa-fb-pop { background: var(--float); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root .fa-toast.error { border-color: var(--warn); }
 
 /* Bo đồng tâm: bề mặt lớn bo nhiều, mục bên trong bo 8. */

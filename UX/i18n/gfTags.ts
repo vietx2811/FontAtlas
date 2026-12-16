@@ -13,6 +13,7 @@ export const GF_TAGS_I18N = {
   'gft.button.tip': 'Lọc theo tag Google Fonts',
   'gft.chip': 'Google: {name}',
   'gft.hidden.tip': 'Tag chỉ áp dụng cho font Google Fonts · {n} font khác bị ẩn',
+  'gft.hidden.line': '{n} font khác bị ẩn',
   'gft.empty': 'Chưa có tag nào để lọc. Tag lấy từ danh mục Google Fonts, cần mở trang Google Fonts khi có mạng.',
   'gft.title': 'Google Fonts tags',
   'gft.title.tip': 'Tag do Google Fonts gán, chỉ đọc; không trộn với Tags của bạn.',

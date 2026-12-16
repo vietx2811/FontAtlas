@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Api } from '../../api';
 import { GF_TAG_GROUPS, type GfGroupId, type GfTag } from '../../features/gf-tags/gfTags';
-import { t, formatNumber } from '../../i18n';
+import { t, tn, formatNumber } from '../../i18n';
 import { useScanStore } from '../../store/scan';
 import { toMetadataQuery, useUiStore } from '../../store/ui';
 import { GfTagTip } from '../ui/GfTagTip';
@@ -51,7 +51,7 @@ function useGfUntagged(api: Api, on: boolean): number | null {
 /** Khi đang lọc theo tag: số font không phải Google Fonts (không có tag) bị ẩn. Icon + số, motif "!" xám; ẩn khi 0 hoặc chưa biết. */
 export function GfHiddenNote({ n }: { n: number | null }): React.JSX.Element | null {
   if (!n) return null;
-  return <p className="fa-gft-hidden" data-testid="gft-hidden"><NoteMark kind="warn" inline text={t('gft.hidden.tip', { n: formatNumber(n) })} /><span>{formatNumber(n)}</span></p>;
+  return <p className="fa-gft-hidden" data-testid="gft-hidden"><NoteMark kind="warn" inline text={t('gft.hidden.tip', { n: formatNumber(n) })} /><span>{tn('gft.hidden.line', { n })}</span></p>;
 }
 
 export function GfTagsPanel({ api }: { api: Api }): React.JSX.Element {
