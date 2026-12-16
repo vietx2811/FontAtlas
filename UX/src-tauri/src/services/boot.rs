@@ -155,7 +155,7 @@ fn refresh_loose_fonts(state: &Arc<AppState>) {
 fn scan_on_launch(state: &Arc<AppState>, all: bool) {
     let mut ids = crate::services::scan::directory_source_ids(state).unwrap_or_default();
     if !all {
-        ids.retain(|id| state.with_store(|s| Ok(s.source_paths(*id)?.is_empty())).unwrap_or(false));
+        ids.retain(|id| state.with_store(|s| Ok(!s.has_locations(*id)?)).unwrap_or(false));
     }
     ids.extend(crate::services::scan::unindexed_library_ids(state));
     state.scans.enqueue_as(state, &ids, crate::dto::events::ScanTrigger::Launch);
