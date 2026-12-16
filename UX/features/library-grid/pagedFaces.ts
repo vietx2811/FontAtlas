@@ -4,6 +4,8 @@ import type { LibraryApi } from './api';
 import type { FaceRow, GridQuery } from './types';
 
 export const PAGE_SIZE = 200;
+/** Số trang giữ trong bộ nhớ (thư viện 100k): quá thì bỏ trang lâu không xem nhất. */
+export const MAX_PAGES = 12;
 
 /** `query`/`queryKey`: truy vấn mà `total` và các trang thuộc về (đã áp dụng, không phải prop mới nhất đang chờ debounce); chỉ mục nhóm chỉ ghép khi khớp. */
 export type PagedSnapshot = { total: number | null; version: number; error: string | null; query: GridQuery | null; queryKey: string; pending: boolean };
@@ -48,7 +50,7 @@ export class PagedFaces {
       return;
     }
     // Chỉ đổi chữ tìm (ô tìm đã debounce): hỏi ngay và giữ lưới cũ tới khi có kết quả mới, không chớp trống.
-    if (restKey(q) === restKey(this.query) && (this.snap.total ?? 0) > 0) { this.applyKeepingPages(q); return; }
+    if (restKey(q) === restKey(this.query) && this.snap.total !== null) { this.applyKeepingPages(q); return; }
     this.apply(q); // bộ lọc khác → áp dụng ngay
   }
 
@@ -103,7 +105,9 @@ export class PagedFaces {
     if (total !== null) last = Math.min(last, Math.max(0, Math.floor((total - 1) / PAGE_SIZE)));
     if (total === 0) return;
     for (let n = first; n <= last; n++) {
-      if (!this.pages.has(n) && !this.inflight.has(n) && !this.failed.has(n)) this.fetchPage(n);
+      const held = this.pages.get(n);
+      if (held) { this.pages.delete(n); this.pages.set(n, held); } // vừa xem: đưa xuống cuối hàng bị bỏ
+      else if (!this.inflight.has(n) && !this.failed.has(n)) this.fetchPage(n);
     }
   }
 
@@ -168,6 +172,7 @@ export class PagedFaces {
         if (this.disposed || e !== this.epoch || r !== this.refreshSeq) return; // bắt đầu trước lần làm tươi: dữ liệu cũ, bỏ
         this.inflight.delete(n);
         this.pages.set(n, page.items);
+        for (const old of this.pages.keys()) { if (this.pages.size <= MAX_PAGES) break; this.pages.delete(old); }
         this.emit({ total: page.total, error: null, pending: false });
       },
       err => {

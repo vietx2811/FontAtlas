@@ -14,7 +14,7 @@ describe('SearchField', () => {
   afterEach(() => vi.useRealTimers());
 
   it('debounces typing by one short wait before updating the query', () => {
-    expect(SEARCH_DEBOUNCE_MS).toBe(16);
+    expect(SEARCH_DEBOUNCE_MS).toBe(150);
     render(<SearchField />);
     fireEvent.change(search(), { target: { value: 'pho' } });
     act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1); });
@@ -28,6 +28,16 @@ describe('SearchField', () => {
     for (const v of ['r', 'ro', 'rob']) { fireEvent.change(search(), { target: { value: v } }); act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 8); }); }
     act(() => { vi.advanceTimersByTime(200); });
     expect(useUiStore.getState().query).toBe('rob');
+  });
+
+  it('chữ quay lại đúng như cũ trước khi hết chờ thì không đặt lại truy vấn', () => {
+    render(<SearchField />);
+    const scope = { name: 'Roboto' } as never;
+    act(() => useUiStore.setState({ familyScope: scope }));
+    fireEvent.change(search(), { target: { value: 'x' } });
+    fireEvent.change(search(), { target: { value: '' } });
+    act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS + 1); });
+    expect(useUiStore.getState().familyScope).toBe(scope); // setQuery sẽ xoá phạm vi họ
   });
 
   it('⌘K and Ctrl+K focus and select the field from anywhere', () => {

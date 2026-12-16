@@ -39,6 +39,14 @@ import { compareRows, pairRows, shortcutBlocked } from './SelectionPill';
 import { runReanalyze } from '../faces/reanalyze';
 
 const GAP = 8; const PAGE = 100; const OVERSCAN = 2;
+/** Số trang giữ lại mỗi phía ngoài vùng đang xem; xa hơn thì bỏ khỏi state (thư viện 100k họ), cuộn về đọc lại. */
+const KEEP_PAGES = 3;
+type Slots = (FamilyCardDto | undefined)[];
+const dropPages = (cards: Slots, pages: number[]): Slots => {
+  const next = cards.slice();
+  for (const p of pages) for (let i = p * PAGE; i < Math.min(next.length, (p + 1) * PAGE); i++) delete next[i];
+  return next;
+};
 /**
  * Có bộ lọc hay mục (nguồn, Font Set, thẻ, Gần đây, Đang bật…) thu hẹp tập face không. Chỉ gửi `measured` khi cần: backend khớp một họ
  * khi có ít nhất một face lọt qua (chỉ bộ lọc ĐO mới loại họ chưa đo).
@@ -115,6 +123,8 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const [size, setSize] = useState({ w: width ?? 0, h: height ?? 0 });
   const gen = useRef(0);
   const asked = useRef(new Set<number>());
+  /** Trang đầu và cuối đang vẽ. */
+  const shown = useRef<[number, number]>([0, 0]);
   const swap = useRef(0);
   const [pending, setPending] = useState(false);
   /** Truy vấn thay thẻ (lọc đổi) bị lỗi: không giữ thẻ của truy vấn trước như thể bộ lọc đã chạy. */
@@ -145,6 +155,7 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
     try {
       const r = await api.queryFamilies({ ...familyQuery, offset: page * PAGE, limit: PAGE });
       if (g !== gen.current) return;
+      if (swap.current !== g && !asked.current.has(page)) return; // đã cuộn xa và bỏ trang này trong lúc chờ
       const first = swap.current === g; // lần đầu của truy vấn mới: thay hẳn, không trộn với thẻ cũ
       scopeRef.current?.onResult(r.total, r.excludedUnmeasured);
       if (!scopeRef.current) setExcluded(r.excludedUnmeasured ?? 0);
@@ -169,7 +180,12 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const reload = useCallback(() => {
     const g = ++gen.current;
     if (swap.current) swap.current = g; // đọc lại khi còn chờ truy vấn mới: lượt này mới là lượt thay thẻ
-    const pages = asked.current.size ? [...asked.current] : [0];
+    // Chỉ đọc lại các trang quanh chỗ đang xem; trang khác bỏ đi (dữ liệu cũ), cuộn tới thì đọc.
+    const [a, b] = shown.current;
+    const near = [...asked.current].filter(p => p >= a - 1 && p <= b + 1);
+    const far = [...asked.current].filter(p => !near.includes(p));
+    if (far.length) setCards(prev => prev && dropPages(prev, far));
+    const pages = !asked.current.size ? [0] : near.length ? near : [a];
     asked.current = new Set();
     pages.forEach(p => void load(p, g));
   }, [load]);
@@ -231,6 +247,15 @@ export function FamilyGrid({ scope, api, loader, query, sample, emptyState, widt
   const rows = Math.ceil(total / cols);
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
   const last = Math.min(rows, Math.ceil((scrollTop + (size.h || 800)) / ROW_H) + OVERSCAN);
+  shown.current = [Math.floor((first * cols) / PAGE), Math.floor(Math.max(0, last * cols - 1) / PAGE)];
+  useEffect(() => {
+    if (swap.current) return; // thẻ đang hiện là của truy vấn trước: giữ nguyên tới khi có kết quả mới
+    const [a, b] = shown.current;
+    const far = [...asked.current].filter(p => p < a - KEEP_PAGES || p > b + KEEP_PAGES);
+    if (!far.length) return;
+    far.forEach(p => asked.current.delete(p));
+    setCards(prev => prev && dropPages(prev, far));
+  }, [first, last, cols, cards]);
   useEffect(() => {
     for (const p of pagesFor(first * cols, last * cols, total, heading.current.dir, PAGE)) {
       if (!swap.current && !cards?.[p * PAGE] && !asked.current.has(p)) void load(p, gen.current);
