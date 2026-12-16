@@ -19,6 +19,14 @@ pub const MIN_SCORE: u8 = 50;
 /// Nhóm được hiện; còn lại (Quality, quant, Fontquant, Skip, Purpose…) là số đo nội bộ của Google.
 const GROUPS: [&str; 7] = ["Expressive", "Sans", "Serif", "Slab", "Script", "Theme", "Seasonal"];
 
+/// Nhóm không hiện ở bộ lọc tag GF nhưng engine vẫn dùng (ánh xạ class, custom tag).
+const HIDDEN_GROUPS: [&str; 3] = ["Monospace", "Purpose", "Special use"];
+
+/// Tag thuộc nhóm được hiện ở bộ lọc tag Google Fonts.
+pub fn shown(path: &str) -> bool {
+    path.strip_prefix('/').and_then(|p| p.split_once('/')).is_some_and(|(g, _)| GROUPS.contains(&g))
+}
+
 /// Tag theo họ (khoá = tên đã chuẩn hoá), điểm giảm dần.
 #[derive(Debug, Default)]
 pub struct TagTable {
@@ -38,8 +46,8 @@ impl TagTable {
             }
             valid = true;
             let score = score.round() as u8;
-            let shown = path[1..].split_once('/').is_some_and(|(g, _)| GROUPS.contains(&g));
-            if shown && score >= MIN_SCORE {
+            let used = shown(path) || path[1..].split_once('/').is_some_and(|(g, _)| HIDDEN_GROUPS.contains(&g));
+            if used && score >= MIN_SCORE {
                 let slot = best.entry(norm(family)).or_default().entry(path.to_string()).or_default();
                 *slot = (*slot).max(score);
             }

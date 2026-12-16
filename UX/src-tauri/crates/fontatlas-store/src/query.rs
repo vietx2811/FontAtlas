@@ -444,11 +444,13 @@ pub(crate) fn where_clause(q: &FaceQuery) -> (String, Vec<Value>) {
     feature_conds(q, &mut w, &mut p);
     for dim in &q.personality {
         w.push(
-            "EXISTS (SELECT 1 FROM face_personality pf WHERE pf.hash = fi.hash AND pf.face_index = f.face_index \
-             AND pf.dim = ? AND pf.level = 'high')"
+            "(EXISTS (SELECT 1 FROM face_personality pf WHERE pf.hash = fi.hash AND pf.face_index = f.face_index \
+             AND pf.dim = ? AND pf.level = 'high') \
+             OR EXISTS (SELECT 1 FROM gf_face_tags gp WHERE gp.path = ? AND gp.hash = fi.hash AND gp.face_index = f.face_index))"
                 .into(),
         );
         p.push(Value::Text(dim.clone()));
+        p.push(Value::Text(fontatlas_core::gf_map::feeling_of(dim).unwrap_or_default().to_string()));
     }
     (w.join(" AND "), p)
 }
@@ -590,7 +592,13 @@ fn personality_dim(sort: SortKey) -> Option<&'static str> {
 /// khi `include_hidden` — CÙNG điều kiện với cột `file_created_at` trả về, nên khoá sort và giá trị hiển thị không lệch.
 fn sort_join(q: &FaceQuery) -> String {
     if let Some(dim) = personality_dim(q.sort) {
-        return format!(" LEFT JOIN face_personality ps ON ps.hash = fi.hash AND ps.face_index = f.face_index AND ps.dim = '{dim}'");
+        let feeling = fontatlas_core::gf_map::feeling_of(dim).unwrap_or_default();
+        return format!(
+            " LEFT JOIN (SELECT hash, face_index, COALESCE(max(g), max(e)) AS score FROM (\
+               SELECT hash, face_index, score AS e, NULL AS g FROM face_personality WHERE dim = '{dim}' \
+               UNION ALL SELECT hash, face_index, NULL, score / 100.0 FROM gf_face_tags WHERE path = '{feeling}') \
+             GROUP BY hash, face_index) ps ON ps.hash = fi.hash AND ps.face_index = f.face_index"
+        );
     }
     if q.sort != SortKey::FileCreated {
         return String::new();

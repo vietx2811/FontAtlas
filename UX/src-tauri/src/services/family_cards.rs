@@ -368,6 +368,7 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
         }
     }
 
+    let gf_table = crate::services::gf::tag_table(state);
     if let Some(ix) = &cat {
         for fam in &ix.catalog.families {
             let fk = norm(&fam.family);
@@ -435,7 +436,12 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
                 family: fam.family.clone(),
                 availability,
                 measured: measured_class.is_some(),
-                class: measured_class.or_else(|| class_of_category(&category).map(str::to_string)),
+                class: measured_class
+                    .or_else(|| {
+                        let t = gf_table.as_ref()?;
+                        Some(fontatlas_core::gf_map::class_of(t.family(&fam.family))?.0.to_string())
+                    })
+                    .or_else(|| class_of_category(&category).map(str::to_string)),
                 category: Some(category),
                 designers: fam.designers.clone(),
                 license: gf::license_name(&fam.license),
@@ -549,6 +555,8 @@ impl Drop for InvalGuard {
 #[derive(Clone)]
 struct Stamp {
     dir: std::path::PathBuf,
+    /// File tag Google Fonts (class của thẻ chưa tải).
+    tags: String,
     /// Dấu NỘI DUNG phần thẻ đọc của (library.db, user.db). `PRAGMA data_version` báo khi bất kỳ kết nối nào khác
     /// ghi (quét, migration, tiến trình ngoài), không cần chỗ ghi nhớ báo; chỉ khi đó mới băm lại. So nội dung vì
     /// việc nền và giao diện ghi hai file này liên tục vào những chỗ thẻ không đọc.
@@ -573,7 +581,7 @@ impl PartialEq for Stamp {
                 _ => false,
             }
         }
-        self.dir == o.dir && self.db == o.db && self.gen_ == o.gen_ && self.langs == o.langs && same(&self.catalog, &o.catalog) && same(&self.bundle, &o.bundle) && self.installed == o.installed
+        self.tags == o.tags && self.dir == o.dir && self.db == o.db && self.gen_ == o.gen_ && self.langs == o.langs && same(&self.catalog, &o.catalog) && same(&self.bundle, &o.bundle) && self.installed == o.installed
     }
 }
 
@@ -601,6 +609,7 @@ const LIBRARY_READS: &[&str] = &[
     "SELECT * FROM file_locations",
     "SELECT * FROM faces",
     "SELECT hash, face_index, analyzer_version, source, analyzed_at, length(metadata_json) FROM analyses",
+    "SELECT * FROM gf_face_tags",
 ];
 
 /// Tên các bảng trong `LIBRARY_READS` (test đối chiếu với bảng truy vấn thẻ thật sự đọc).
@@ -684,6 +693,7 @@ fn stamp(state: &AppState) -> Option<Stamp> {
     let modified = std::fs::metadata(&managed).and_then(|m| m.modified()).ok();
     Some(Stamp {
         dir,
+        tags: gf::tags_stamp(state),
         db,
         gen_: GEN.load(std::sync::atomic::Ordering::SeqCst),
         langs: state.langs.cards_epoch(),
@@ -791,6 +801,13 @@ fn catalogue_match(c: &FamilyCardDto, meta: &CardMeta, m: &Measured, skip: Skip)
     let Some(facts) = m.built.facts.get(&meta.id) else { return Match::No };
     if !m.query.gf_tags.is_empty() && !m.tags.as_ref().is_some_and(|t| t.family_matches(&c.family, &m.query.gf_tags)) {
         return Match::No;
+    }
+    // tính cách của họ chưa tải lấy từ tag Feeling
+    for dim in m.query.personality.iter().flatten() {
+        let feeling = fontatlas_core::gf_map::feeling_of(dim.key());
+        if !feeling.is_some_and(|f| m.tags.as_ref().is_some_and(|t| t.family(&c.family).iter().any(|(p, _)| p == f))) {
+            return Match::No;
+        }
     }
     // họ online chưa tải: hãng không rõ, designer lấy từ danh mục
     if !m.query.foundries.is_empty() && !m.query.foundries.iter().any(String::is_empty) {
@@ -911,6 +928,7 @@ fn filters_membership(m: &FaceQueryDto) -> bool {
         || !m.classes.is_empty()
         || m.style_count.is_some()
         || !m.gf_tags.is_empty()
+        || m.personality.as_ref().is_some_and(|p| !p.is_empty())
         || !m.foundries.is_empty()
         || !m.designers.is_empty()
 }
@@ -939,7 +957,7 @@ fn measured_set(state: &AppState, q: &FamilyQueryDto, built: &Arc<Built>) -> Res
     let face_ok = library::matching_face_keys(state, &mq)?;
     // danh sách face ĐẦY ĐỦ (thẻ chỉ mang 64 style)
     let out = built.meta.iter().filter(|m| m.faces.iter().any(|f| face_ok.contains(f))).map(|m| m.id.clone()).collect();
-    let tags = if query.gf_tags.is_empty() { None } else { crate::services::gf::tag_table(state) };
+    let tags = if query.gf_tags.is_empty() && query.personality.as_ref().is_none_or(Vec::is_empty) { None } else { crate::services::gf::tag_table(state) };
     Ok(Some(Measured { ok: out, needs_measure: needs, query, built: built.clone(), tags }))
 }
 

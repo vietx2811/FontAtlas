@@ -148,7 +148,7 @@ fn sync_for_query(state: &AppState, q: &FaceQueryDto) -> Result<(), CmdError> {
     // nhãn tính cách của họ Google Fonts cũng ghi cùng lượt khớp này
     let by_dim = q.personality.as_ref().is_some_and(|p| !p.is_empty())
         || matches!(q.sort, SortKeyDto::Sincerity | SortKeyDto::Excitement | SortKeyDto::Competence | SortKeyDto::Sophistication | SortKeyDto::Ruggedness);
-    if !q.gf_tags.is_empty() || !q.designers.is_empty() || by_dim {
+    if !q.gf_tags.is_empty() || !q.designers.is_empty() || !q.classes.is_empty() || !q.subclasses.is_empty() || by_dim {
         crate::services::gf_tags::sync(state)?;
     }
     Ok(())
@@ -271,6 +271,8 @@ pub(crate) struct EffClass {
     pub secondary: Option<(String, Option<String>)>,
     /// "Có lẽ là" của phân loại TỰ ĐỘNG (chỉ khi `class` = uncertain); ghi đè không có.
     pub likely: Option<String>,
+    /// Lấy từ tag Google Fonts.
+    pub google: bool,
 }
 pub(crate) type EffMap = std::sync::Arc<std::collections::HashMap<i64, EffClass>>;
 static CLASS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -304,8 +306,8 @@ pub(crate) fn effective_classes(state: &AppState) -> Result<EffMap, CmdError> {
         .iter()
         .map(|(k, m)| {
             let eff = match ov.get(&(k.hash.clone(), k.index)) {
-                Some(o) => EffClass { class: o.class.clone(), sub: o.subclass.clone(), conf: 1.0, secondary: None, likely: None },
-                None => EffClass { class: m.auto_class.clone(), sub: m.auto_subclass.clone(), conf: m.auto_confidence, secondary: m.auto_secondary.clone(), likely: m.auto_likely.clone() },
+                Some(o) => EffClass { class: o.class.clone(), sub: o.subclass.clone(), conf: 1.0, secondary: None, likely: None, google: false },
+                None => EffClass { class: m.auto_class.clone(), sub: m.auto_subclass.clone(), conf: m.auto_confidence, secondary: m.auto_secondary.clone(), likely: m.auto_likely.clone(), google: false },
             };
             (m.face_id, eff)
         })
@@ -316,7 +318,17 @@ pub(crate) fn effective_classes(state: &AppState) -> Result<EffMap, CmdError> {
     if !orphans.is_empty() {
         for (k, id) in state.with_store(|s| Ok(s.face_ids_of(&orphans)?))? {
             if let Some(o) = ov.get(&(k.hash_hex(), k.face_index)) {
-                map.insert(id, EffClass { class: o.class.clone(), sub: o.subclass.clone(), conf: 1.0, secondary: None, likely: None });
+                map.insert(id, EffClass { class: o.class.clone(), sub: o.subclass.clone(), conf: 1.0, secondary: None, likely: None, google: false });
+            }
+        }
+    }
+    // font Google: tag do người gắn đứng trên số đo (phân loại tự động vẫn còn nguyên trong Index)
+    let google = google_classes(state)?;
+    if !google.is_empty() {
+        let keys: Vec<FaceKey> = google.keys().copied().collect();
+        for (k, id) in state.with_store(|s| Ok(s.face_ids_of(&keys)?))? {
+            if let Some((class, sub)) = google.get(&k).filter(|_| !ov.contains_key(&(k.hash_hex(), k.face_index))) {
+                map.insert(id, EffClass { class: (*class).to_string(), sub: sub.map(str::to_string), conf: 1.0, secondary: None, likely: None, google: true });
             }
         }
     }
@@ -325,6 +337,15 @@ pub(crate) fn effective_classes(state: &AppState) -> Result<EffMap, CmdError> {
         *g = Some((std::sync::Arc::downgrade(&b), generation, map.clone()));
     }
     Ok(map)
+}
+
+/// Class theo tag Google Fonts của từng face Google.
+pub(crate) fn google_classes(state: &AppState) -> Result<std::collections::HashMap<FaceKey, (&'static str, Option<&'static str>)>, CmdError> {
+    let mut tags: std::collections::HashMap<FaceKey, Vec<(String, u8)>> = Default::default();
+    for (path, score, key) in state.with_store(|s| Ok(s.gf_tag_scores()?))? {
+        tags.entry(key).or_default().push((path, score));
+    }
+    Ok(tags.into_iter().filter_map(|(k, t)| Some((k, fontatlas_core::gf_map::class_of(&t)?))).collect())
 }
 
 pub const TRAITS: [&str; 9] = ["stencil", "inline_outline", "rounded", "fat_face", "pixel", "decorative", "reverse_contrast", "high_contrast", "monoline"];

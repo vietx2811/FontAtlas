@@ -613,9 +613,12 @@ impl<'a> Ctx<'a> {
         if let Some(sub) = class.and_then(|c| c.sub.as_ref()) {
             v["subclass"] = json!(sub);
         }
+        if class.is_some_and(|c| c.google) {
+            v["classSource"] = json!("google");
+        }
         // chỉ chiều đạt mức cao; không có thì bỏ trường
         if let Some(p) = analysis::personality_of(&self.r.state, &f.hash_hex, f.face_index) {
-            v["personality"] = p.iter().map(|p| json!({ "dim": p.dim.key(), "score": p.score, "confidence": p.confidence, "beta": true })).collect();
+            v["personality"] = p.iter().map(|p| json!({ "dim": p.dim.key(), "score": p.score, "confidence": p.confidence, "source": p.source, "beta": true })).collect();
         }
         v
     }
@@ -1417,8 +1420,15 @@ fn list_collections(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
 
 fn list_tags(c: &Ctx, a: &Args) -> Result<Value, ToolError> {
     c.require_sharing()?;
-    let all = library::list_tags(&c.r.state)?.into_iter().map(|x| (x.id, x.name)).collect();
-    paged_names(c, a, all, true)
+    let tags = library::list_tags(&c.r.state)?;
+    let google: std::collections::HashSet<i64> = tags.iter().filter(|t| t.source == "google").map(|t| t.id).collect();
+    let mut out = paged_names(c, a, tags.into_iter().map(|x| (x.id, x.name)).collect(), true)?;
+    for item in out["items"].as_array_mut().into_iter().flatten() {
+        if item["id"].as_i64().is_some_and(|id| google.contains(&id)) {
+            item["source"] = json!("google");
+        }
+    }
+    Ok(out)
 }
 
 fn list_cases(c: &Ctx, a: &Args) -> Result<Value, ToolError> {

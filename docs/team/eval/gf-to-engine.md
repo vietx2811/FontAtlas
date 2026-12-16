@@ -90,3 +90,10 @@ Không đề xuất tạo tag cho `/Quality/*` (điểm chấm chất lượng n
 - Số đo class lấy từ `classify_v2` chạy riêng trên file Regular, chưa qua toàn bộ pipeline của app (chỉnh theo index, ghi đè người dùng).
 - Khớp subclass thấp ở nhiều dòng "cùng định nghĩa" (vd. rounded, slab, pixel, blackletter): ánh xạ sẽ đổi kết quả hiển thị đáng kể so với hiện nay.
 - Head được đo trên mọi họ có tag Expressive, gồm cả họ đã dùng để huấn luyện head.
+
+## Backlog sau 1.0 (chủ dự án duyệt, chưa làm)
+
+- Huấn luyện lại phần chấm Personality (Aaker) của engine, dùng Feeling tag của Google Fonts làm nhãn người gắn; số ở mục 3 là mốc trước khi huấn luyện.
+- Đo lại trên một mẫu blind mới (không dùng lại mẫu cũ).
+- Đánh giá phải tách họ có trong tập huấn luyện khỏi họ để đo.
+- Chỉ dùng gói thuê bao, không dùng API trả phí.

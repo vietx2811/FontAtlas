@@ -37,7 +37,7 @@ traits: Array<string>, signals: Array<ClassSignalDto>,
  */
 usage: Array<string>, 
 /**
- * "auto" | "override"
+ * "auto" | "override" | "google" (tag Google Fonts)
  */
 source: string, 
 /**
