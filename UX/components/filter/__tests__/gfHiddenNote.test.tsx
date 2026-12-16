@@ -11,10 +11,15 @@ describe('cảnh báo font không phải Google Fonts bị ẩn', () => {
   it('có N: icon "!" xám + số, tooltip nêu rõ (VI)', () => {
     render(<GfHiddenNote n={1234} />);
     const box = screen.getByTestId('gft-hidden');
-    expect(box.textContent).toContain('1.234');
+    expect(box.textContent).toContain('1.234 font khác bị ẩn');
     const mark = box.querySelector('.fa-note')!;
     expect(mark.getAttribute('data-kind')).toBe('warn');
     expect(mark.getAttribute('aria-label')).toBe('Tag chỉ áp dụng cho font Google Fonts · 1.234 font khác bị ẩn');
+  });
+  it('EN số ít', () => {
+    setLocale('en');
+    render(<GfHiddenNote n={1} />);
+    expect(screen.getByTestId('gft-hidden').textContent).toContain('1 other font hidden');
   });
   it('EN', () => {
     setLocale('en');

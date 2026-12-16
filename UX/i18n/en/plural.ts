@@ -56,4 +56,5 @@ export const EN_ONE: Record<string, string> = {
   'det.glyphs': '{n} glyph',
   'reanalyze.done': 'Re-analyzed {n} file',
   'peek.faces': '{n} style',
+  'gft.hidden.line': '{n} other font hidden',
 };
