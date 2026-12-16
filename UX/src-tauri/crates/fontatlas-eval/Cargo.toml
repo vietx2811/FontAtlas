@@ -56,3 +56,7 @@ path = "src/bin/similar_auto.rs"
 [[bin]]
 name = "traits_gold"
 path = "src/bin/traits_gold.rs"
+
+[[bin]]
+name = "classify_faces"
+path = "src/bin/classify_faces.rs"
