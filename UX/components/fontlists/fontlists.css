@@ -11,3 +11,4 @@
 .fa-fl li > button[aria-disabled=true] { opacity: .35; }
 .fa-fl-confirm { padding: 0 10px; color: var(--accent-ink); background: var(--accent-soft); font-size: 12px; }
 .fa-fl-import { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; margin-bottom: 14px; border-radius: var(--radius-md); background: var(--surface-2); font-size: 12px; }
+.fa-fl li[data-new] { border-color: var(--accent); }

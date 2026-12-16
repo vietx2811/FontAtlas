@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Api } from '../../api';
 import { defaultFex, type FexAdapter } from '../../api/fex';
 import { FexImportDialog } from '../fex/FexImportDialog';
@@ -21,8 +21,10 @@ const SHOWN = 6;
 type Row = { list: CollectionDto; faces: FaceRowDto[] };
 
 /** Font Sets (view riêng ở Sidebar, SPEC pairing-v2 §7): mỗi danh sách một hàng — tên, vài font vẽ bằng chính nó, bật/tắt cả danh sách. */
-export function FontListsPage({ api, fex = defaultFex() }: { api: Api; fex?: FexAdapter | null }): React.JSX.Element {
+export function FontListsPage({ api, fex: given }: { api: Api; fex?: FexAdapter | null }): React.JSX.Element {
+  const fex = useMemo(() => (given === undefined ? defaultFex(api) : given), [api, given]);
   const [importing, setImporting] = useState(false);
+  const [fresh, setFresh] = useState<string[]>([]); // Set vừa nhập, sau khi bấm "Xem Set"
   const rev = useUiStore(s => s.libraryRev);
   const activation = useActivationFlow(api);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -54,12 +56,12 @@ export function FontListsPage({ api, fex = defaultFex() }: { api: Api; fex?: Fex
       <h1>{t('side.projects')}</h1>
       <p>{t('side.projects.tip')}</p>
       {fex && <button type="button" className="fa-fl-import" data-testid="fl-fex" onClick={() => setImporting(true)}><Icon name="download" size={14} />{t('fex.entry')}</button>}
-      {fex && importing && <FexImportDialog fex={fex} onClose={() => setImporting(false)} onChanged={bump} />}
+      {fex && importing && <FexImportDialog fex={fex} onClose={() => setImporting(false)} onChanged={bump} onView={names => { setImporting(false); setFresh(names); }} />}
       {err && <p role="alert">{err}</p>}
       {rows?.length === 0 && <p data-testid="fl-empty">{t('fl.empty')}</p>}
       <ul>
         {rows?.map(({ list, faces }) => (
-          <li key={list.id} data-testid="fl-row">
+          <li key={list.id} data-testid="fl-row" data-new={fresh.includes(list.name) || undefined} ref={list.name === fresh[0] ? el => el?.scrollIntoView?.({ block: 'nearest' }) : undefined}>
             <button type="button" className="fa-fl-name" data-testid="fl-open" onClick={() => useUiStore.getState().setView(`col:${list.id}`)}>{list.name}</button>
             <span className="fa-fl-fonts">{faces.map(f => <FaceTitle key={f.faceId} api={api} face={f}>{faceLabel(f)}</FaceTitle>)}{list.itemCount > faces.length && <span>+{list.itemCount - faces.length}</span>}</span>
             <small>{tn('fl.fonts', { n: list.itemCount })}</small>

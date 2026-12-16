@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import type { FexAdapter, FexReport, FexUndone } from '../../api/fex';
-import { t, type I18nKey } from '../../i18n';
+import { formatNumber, t, tn, type I18nKey } from '../../i18n';
 import { Modal } from '../Modal';
 import { Icon } from '../sidebar/icons';
 import { NoteMark } from '../ui/noteMark';
-import { Tooltip } from '../ui/Tooltip';
 import './fex.css';
 
-type Stat = { id: string; icon: React.ComponentProps<typeof Icon>['name']; n: number; names?: string[]; /** Có giá trị > 0 thì hiện dấu "!" xám với câu này. */ note?: I18nKey };
+type StatId = 'sets' | 'tags' | 'matched' | 'unmatched' | 'smart' | 'empty' | 'already' | 'edited';
+type Stat = { id: StatId; icon: React.ComponentProps<typeof Icon>['name']; names?: string[]; n: number; /** Câu giải thích cạnh dấu "!" xám. */ note?: I18nKey };
 type Step =
   | { at: 'pick'; error?: string }
   | { at: 'preview'; path: string; report: FexReport; error?: string }
   | { at: 'done'; report: FexReport; error?: string }
   | { at: 'undone'; undone: FexUndone };
+
+const noun = (id: StatId, n: number) => tn(`fex.noun.${id}` as I18nKey, { n });
+const count = (id: 'sets' | 'tags', n: number) => `${formatNumber(n)} ${noun(id, n)}`;
 
 const message = (e: unknown) => {
   const { code, message: msg } = (e ?? {}) as { code?: string; message?: string };
@@ -21,41 +24,59 @@ const message = (e: unknown) => {
 /** Tệp này đã nhập trước đó và lần này không có gì mới. */
 const alreadyDone = (r: FexReport) => !r.sets.length && r.alreadyImported.length > 0;
 
-/** Số + biểu tượng, tên đầy đủ ở tooltip; bấm vào số mới liệt kê chi tiết. */
-function Stats({ items }: { items: Stat[] }): React.JSX.Element {
-  const [open, setOpen] = useState<string | null>(null);
-  const shown = items.find(s => s.id === open);
+/** `main`: việc sẽ xảy ra (ô số to). `side`: phần bỏ qua, một hàng chữ xám. Bấm vào số mới liệt kê tên. */
+function Stats({ main = [], side }: { main?: Stat[]; side: Stat[] }): React.JSX.Element {
+  const [open, setOpen] = useState<StatId | null>(null);
+  const shown = [...main, ...side].find(s => s.id === open);
+  const skipped = side.filter(s => s.n > 0);
+  const button = (s: Stat, children: React.ReactNode) => (
+    <button type="button" data-testid={`fex-stat-${s.id}`} aria-expanded={s.names?.length ? open === s.id : undefined}
+      onClick={() => { if (s.names?.length) setOpen(open === s.id ? null : s.id); }}>{children}</button>
+  );
   return (
     <>
-      <ul className="fa-fex-stats">
-        {items.map(s => (
-          <li key={s.id} className="fa-note-host">
-            <Tooltip label={t(`fex.stat.${s.id}` as I18nKey)}>
-              <button type="button" data-testid={`fex-stat-${s.id}`} aria-label={`${t(`fex.stat.${s.id}` as I18nKey)}: ${s.n}`}
-                aria-expanded={s.names?.length ? open === s.id : undefined} onClick={() => { if (s.names?.length) setOpen(open === s.id ? null : s.id); }}>
-                <Icon name={s.icon} size={14} /><b>{s.n}</b><span>{t(`fex.stat.${s.id}.short` as I18nKey)}</span>
-              </button>
-            </Tooltip>
-            {s.note && s.n > 0 && <NoteMark kind="info" text={t(s.note)} />}
-          </li>
-        ))}
-      </ul>
-      {shown?.names && <ul className="fa-fex-detail" data-testid="fex-detail">{shown.names.map((name, i) => <li key={i}>{name}</li>)}</ul>}
+      {main.length > 0 && (
+        <ul className="fa-fex-stats">
+          {main.map(s => <li key={s.id}>{button(s, <><Icon name={s.icon} size={14} /><b>{formatNumber(s.n)}</b><span>{noun(s.id, s.n)}</span></>)}</li>)}
+        </ul>
+      )}
+      {skipped.length > 0 && (
+        <ul className="fa-fex-skipped" data-testid="fex-skipped">
+          {skipped.map(s => (
+            <li key={s.id}>
+              {button(s, <><Icon name={s.icon} size={12} />{formatNumber(s.n)} {noun(s.id, s.n)}</>)}
+              {s.note && <NoteMark kind="info" inline text={t(s.note)} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {shown?.names && <Names title={`${noun(shown.id, shown.n)} · ${formatNumber(shown.n)}`} names={shown.names} testId="fex-detail" />}
     </>
   );
 }
 
-const reportStats = (r: FexReport): Stat[] => [
+function Names({ title, names, testId }: { title: string; names: string[]; testId: string }): React.JSX.Element {
+  return (
+    <section className="fa-fex-detail" data-testid={testId}>
+      <h3>{title}</h3>
+      <ul>{names.map((name, i) => <li key={i}>{name}</li>)}</ul>
+    </section>
+  );
+}
+
+const planned = (r: FexReport): Stat[] => [
   { id: 'sets', icon: 'list', n: r.sets.length, names: r.sets },
-  ...(r.alreadyImported.length ? [{ id: 'already', icon: 'clock' as const, n: r.alreadyImported.length, names: r.alreadyImported }] : []),
   { id: 'tags', icon: 'tag', n: r.tags.length, names: r.tags },
-  { id: 'matched', icon: 'check', n: r.matched },
-  { id: 'unmatched', icon: 'search', n: r.unmatched.length, names: r.unmatched, note: 'fex.note.unmatched' },
+  { id: 'matched', icon: 'check', n: r.matchedFonts },
+];
+const skippedOf = (r: FexReport): Stat[] => [
+  { id: 'unmatched', icon: 'help', n: r.unmatched.length, names: r.unmatched, note: 'fex.note.unmatched' },
   { id: 'smart', icon: 'spark', n: r.skippedSmart.length, names: r.skippedSmart, note: 'fex.note.smart' },
-  { id: 'empty', icon: 'minus', n: r.skippedEmpty.length, names: r.skippedEmpty },
+  { id: 'empty', icon: 'minus', n: r.skippedEmpty.length, names: r.skippedEmpty, note: 'fex.note.empty' },
+  { id: 'already', icon: 'clock', n: r.alreadyImported.length, names: r.alreadyImported, note: 'fex.note.already' },
 ];
 
-export function FexImportDialog({ fex, onClose, onChanged }: { fex: FexAdapter; onClose(): void; /** Sau khi nhập hoặc hoàn tác: danh sách Set/tag đã đổi. */ onChanged(): void }): React.JSX.Element {
+export function FexImportDialog({ fex, onClose, onChanged, onView }: { fex: FexAdapter; onClose(): void; /** Sau khi nhập hoặc hoàn tác: danh sách Set/tag đã đổi. */ onChanged(): void; /** "Xem Set": đóng hộp và chỉ ra các Set vừa tạo. */ onView?(sets: string[]): void }): React.JSX.Element {
   const [step, setStep] = useState<Step>({ at: 'pick' });
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<Step | null>, fail: (error: string) => Step) => {
@@ -82,15 +103,18 @@ export function FexImportDialog({ fex, onClose, onChanged }: { fex: FexAdapter; 
   return (
     <Modal title={t('fex.title')} onClose={() => { if (!busy) onClose(); }} className="fa-fex">
       {step.at === 'pick' && <p>{t('fex.pick.hint')}</p>}
-      {step.at === 'preview' && <><p data-testid="fex-preview">{t(alreadyDone(step.report) ? 'fex.already' : 'fex.preview.hint')}</p><Stats key="preview" items={reportStats(step.report)} /></>}
-      {step.at === 'done' && <><p data-testid="fex-done">{t('fex.done')}</p><Stats key="done" items={reportStats(step.report)} /></>}
+      {step.at === 'preview' && <><p data-testid="fex-preview">{t(alreadyDone(step.report) ? 'fex.already' : 'fex.preview.hint')}</p><Stats key="preview" main={alreadyDone(step.report) ? [] : planned(step.report)} side={skippedOf(step.report)} /></>}
+      {step.at === 'done' && (
+        <>
+          <p className="fa-fex-result" data-testid="fex-done"><Icon name="check" size={16} />{t('fex.done.created', { sets: count('sets', step.report.sets.length), tags: count('tags', step.report.tags.length) })}</p>
+          {step.report.sets.length > 0 && <Names title={`${noun('sets', step.report.sets.length)} · ${formatNumber(step.report.sets.length)}`} names={step.report.sets} testId="fex-created" />}
+          <Stats key="done" side={skippedOf(step.report)} />
+        </>
+      )}
       {step.at === 'undone' && (
         <>
-          <p data-testid="fex-undone">{t('fex.undone')}</p>
-          <Stats key="undone" items={[
-            { id: 'removed', icon: 'list', n: step.undone.removed.length, names: step.undone.removed },
-            { id: 'edited', icon: 'edit', n: step.undone.edited.length, names: step.undone.edited, note: 'fex.note.edited' },
-          ]} />
+          <p className="fa-fex-result" data-testid="fex-undone">{t('fex.undone', { sets: count('sets', step.undone.removed.length) })}</p>
+          <Stats key="undone" side={[{ id: 'edited', icon: 'edit', n: step.undone.edited.length, names: step.undone.edited, note: 'fex.note.edited' }]} />
         </>
       )}
       {error && <p role="alert">{error}</p>}
@@ -105,6 +129,7 @@ export function FexImportDialog({ fex, onClose, onChanged }: { fex: FexAdapter; 
           </>
         )}
         {step.at === 'done' && step.report.undo && <button type="button" data-testid="fex-undo" disabled={busy} onClick={() => void undo(step.report, step.report.undo!)}>{t('fex.undo')}</button>}
+        {step.at === 'done' && onView && step.report.sets.length > 0 && <button type="button" data-testid="fex-view" disabled={busy} onClick={() => onView(step.report.sets)}>{t('fex.view')}</button>}
         {(step.at === 'done' || step.at === 'undone') && <button type="button" className="primary" disabled={busy} onClick={onClose}>{t('fex.close')}</button>}
       </div>
     </Modal>

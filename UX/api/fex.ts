@@ -1,3 +1,4 @@
+import type { Api } from './index';
 import { createMockFex } from './mockFex';
 import { toCmdError } from './tauri';
 
@@ -17,6 +18,8 @@ export type FexReport = {
   tags: string[];
   /** Số lượt thành viên ghép được. */
   matched: number;
+  /** Số font duy nhất trong các lượt đó (đã xin 02 thêm vào DTO). */
+  matchedFonts: number;
   /** PostScript name của mục không ghép được. */
   unmatched: string[];
   /** Mã hoàn tác; null ở preview và khi không tạo gì. */
@@ -51,7 +54,7 @@ export function createTauriFex(): FexAdapter {
 }
 
 /** null = chưa có backend thì không hiện lối vào; ngoài Tauri (dev trên trình duyệt) dùng mock. */
-export function defaultFex(): FexAdapter | null {
-  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return createMockFex();
+export function defaultFex(api?: Api): FexAdapter | null {
+  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return createMockFex({ api });
   return FEX_BACKEND_READY ? createTauriFex() : null;
 }
