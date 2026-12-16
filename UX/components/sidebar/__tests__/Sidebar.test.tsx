@@ -12,6 +12,7 @@ import { useUiStore } from '../../../store/ui';
 import { useFaceDragStore } from '../../../store/faceDrag';
 import { Sidebar } from '../Sidebar';
 import { tipOf } from '../../../test/tip';
+import { expectFirstPage, markReady, resetReadiness, useReadiness } from '../../../store/readiness';
 
 const initial = useUiStore.getState();
 const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise(r => setTimeout(r, 0)); }); };
@@ -25,6 +26,22 @@ async function mount(over: Partial<React.ComponentProps<typeof Sidebar>> = {}, l
 
 describe('Sidebar', () => {
   beforeEach(() => { useUiStore.setState(initial, true); useNoticeStore.setState({ notices: [] }); });
+
+  it('counts, duplicates and pairings wait for the first page of the grid; the lists and the splash do not', async () => {
+    resetReadiness(); expectFirstPage();
+    const api = createMockApi();
+    const faces = vi.spyOn(api, 'queryFaces'); const dups = vi.spyOn(api, 'duplicateSummary'); const cases = vi.spyOn(api, 'listCases');
+    render(<Sidebar api={api} pickFolder={async () => null} />);
+    await settle();
+    expect(screen.getByRole('button', { name: /^Dự án khách/ })).toBeTruthy();
+    expect(useReadiness.getState().done.sidebar).toBe(true);
+    expect([faces.mock.calls.length, dups.mock.calls.length, cases.mock.calls.length]).toEqual([0, 0, 0]);
+    act(() => markReady('view'));
+    await settle();
+    expect(dups).toHaveBeenCalled();
+    expect(within(screen.getByRole('button', { name: /Tất cả/ })).getByText(/^\d+$/).textContent).not.toBe('0');
+    resetReadiness();
+  });
 
   it('lists nav items with counts and marks the current view', async () => {
     await mount();

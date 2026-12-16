@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PARTS, isReady, markAllReady, markLate, markReady, resetReadiness, useReadiness, watchFirstScreenFonts } from '../readiness';
+import { PARTS, isReady, markAllReady, markLate, markReady, resetReadiness, useReadiness, watchFirstScreenFonts, expectFirstPage, whenViewReady } from '../readiness';
 
 const state = () => useReadiness.getState();
 beforeEach(() => { vi.useFakeTimers(); resetReadiness(); });
@@ -42,5 +42,30 @@ describe('readiness', () => {
     vi.advanceTimersByTime(100);
     expect(state().done.fonts).toBe(true);
     stop();
+  });
+
+  const settled = (p: Promise<void>) => { const s = { done: false }; void p.then(() => { s.done = true; }); return s; };
+
+  it('background work does not wait when no library grid is expected', async () => {
+    const s = settled(whenViewReady());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.done).toBe(true);
+  });
+
+  it('background work waits for the first page of the grid', async () => {
+    expectFirstPage();
+    const s = settled(whenViewReady());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(s.done).toBe(false);
+    markReady('view');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.done).toBe(true);
+  });
+
+  it('background work stops waiting after 20 s even if the page never arrives', async () => {
+    expectFirstPage();
+    const s = settled(whenViewReady());
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(s.done).toBe(true);
   });
 });
