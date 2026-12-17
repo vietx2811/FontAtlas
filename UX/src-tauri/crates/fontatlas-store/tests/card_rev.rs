@@ -23,7 +23,7 @@ fn counter_moves_only_when_card_data_changes() {
     assert_eq!(schemas(&again), schema, "mở lại không tạo lại trigger");
 
     // library.db
-    run("INSERT INTO files(hash, size, container, num_faces, first_seen_at) VALUES (x'01', 1, 'sfnt', 1, 0)");
+    run("INSERT INTO files(hash, size, container, num_faces, first_seen_at) VALUES (zeroblob(32), 1, 'sfnt', 1, 0)");
     let added = rev(&s);
     assert!(added.0 > start.0 && added.1 == start.1);
     run("UPDATE files SET size = 1");
