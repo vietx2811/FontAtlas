@@ -16,7 +16,7 @@ prepare_source() { # <ref> <thư mục>
 
 phase_with() { # <tên> <script> <dữ liệu> <app> <số giây tối đa>
   local m="$1" data="$3" i p0; p0="$(python3 -I -c 'import time; print(int(time.time()*1000))')"
-  sed -e "s#__SEED_DIR__#$QA/userfonts#g" -e "s/__SEED_N__/$SEED_N/g" "$2" > "$QA/flow-$m.js"
+  sed -e "s#__SEED_DIR__#$QA/userfonts#g" -e "s/__SEED_N__/$SEED_N/g" -e "s/__LIB_MIN__/${LIB_MIN:-$SEED_N}/g" "$2" > "$QA/flow-$m.js"
   echo "== pha $m"
   FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="http://127.0.0.1:$PORT/none/latest.json" FONTATLAS_UPDATE_PUBKEY="$PUB" "$4/Contents/MacOS/app" > "$QA/app-$m.log" 2>&1 &
   for i in $(seq 1 $(($5 / 2))); do sleep 2; [ -n "$(sqlite3 "file:$data/user.db?mode=ro" "select 1 from settings where key >= 'ui.qa.u$p0' and json_extract(value,'\$.step')='done-$m' limit 1" 2>/dev/null)" ] && break; done
@@ -67,10 +67,14 @@ rollback() { # <user-only|user-only-rescan|user-and-library> <dữ liệu>
   if [ "$kind" = user-and-library ]; then rm -f "$data/library.db-wal" "$data/library.db-shm"; cp "$l" "$data/library.db"; fi
   new_app "rb-$kind"
   echo "== rollback $kind: library.db đang ở $(user_version "$data/library.db")"
+  # user-only*: KHÔNG theo hướng dẫn (chỉ khôi phục user.db) nên 0.9.3 dựng lại library.db; chỉ đòi điều hướng dẫn hứa
+  local LIB_MIN="$SEED_N" loose=""
+  [ "$kind" = user-and-library ] || loose=--rebuilt
+  [ "$kind" != user-only ] || LIB_MIN=0
   phase_with rollback "$HERE/upgrade_rollback.js" "$data" "$APPS/rb-$kind/Font Atlas.app" 900
   check "rollback $kind: user.db vẫn là 26" '[ "$(user_version "$data/user.db")" = 26 ]'
   local ref="$QA/before-user.db"
   if [ "$kind" = user-only-rescan ]; then ref="$QA/before-rescan.db"; rm -f "$ref"; sqlite3 "file:$QA/before-user.db?mode=ro" ".backup '$ref'"; sqlite3 "$ref" "delete from settings where lower(replace(key, '_', '')) like '%rescanonlaunch'"; fi
-  check "rollback $kind: dữ liệu người dùng như trước nâng cấp" 'python3 -I "$HERE/upgrade_data.py" compare "$ref" "$data/user.db"'
+  check "rollback $kind: dữ liệu người dùng như trước nâng cấp" 'python3 -I "$HERE/upgrade_data.py" compare "$ref" "$data/user.db" $loose'
   grep -i -E "newer|schema|panic|error" "$QA/app-rollback.log" | head -8 | sed "s/^/INFO  [$kind] /"
 }

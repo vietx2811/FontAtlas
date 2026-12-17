@@ -2,6 +2,7 @@
 """Dữ liệu cho ca upgrade của update_e2e.sh.
   fonts <font mẫu> <thư mục> <n>   sinh n font tổng hợp (đổi bảng name)
   compare <trước.db> <sau.db>      mọi bảng/cột có ở bản TRƯỚC phải y nguyên ở bản sau (settings: từng khoá có ở bản trước)
+  compare ... --rebuilt            sau khi bản CŨ dựng lại library.db: trạng thái và đường dẫn font đang bật được đổi (hash, số hàng thì không)
 """
 import os, sqlite3, struct, sys
 
@@ -10,6 +11,8 @@ SKIP_SETTINGS = ('ui.qa.', 'ui.update.', 'update.')
 VOLATILE = {'activation_state': ('verified_at', 'updated_at')}
 # hàng đợi chép vào Thư viện: được phép vơi (app chép xong ở nền), không được có hàng lạ
 QUEUES = ('library_queue',)
+# bản cũ dựng lại thư viện thì tự dò lại font đang bật: Library rỗng → missing_file; quét lại → đường dẫn file gốc thay cho bản chép
+REBUILT = {'activation_state': ('status', 'active_path')}
 
 def renamed(font, family, ps):
     records = [(1, family), (2, 'Regular'), (4, family + ' Regular'), (6, ps)]
@@ -40,11 +43,12 @@ def fonts(base, folder, n):
 def ro(path):
     return sqlite3.connect(f'file:{path}?mode=ro', uri=True)
 
-def compare(before, after):
+def compare(before, after, flag=None):
     a, b, bad = ro(before), ro(after), 0
+    loose = REBUILT if flag == '--rebuilt' else {}
     tables = [r[0] for r in a.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' order by name")]
     for t in tables:
-        cols = [r[1] for r in a.execute(f'pragma table_info("{t}")') if r[1] not in VOLATILE.get(t, ())]
+        cols = [r[1] for r in a.execute(f'pragma table_info("{t}")') if r[1] not in VOLATILE.get(t, ()) + loose.get(t, ())]
         sel = f'select {",".join(chr(34) + c + chr(34) for c in cols)} from "{t}"'
         try:
             old, new = (sorted(map(repr, c.execute(sel))) for c in (a, b))
