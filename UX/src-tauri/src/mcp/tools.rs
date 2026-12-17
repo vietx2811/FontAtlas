@@ -1647,7 +1647,7 @@ pub fn is_open_world(name: &str) -> bool {
 
 const LICENSE_NOTICE: &str = "Fonts may be copyrighted. Handing a font file to an AI service is the user's decision and responsibility.";
 
-/// Vị trí đọc được đầu tiên của font (bỏ vị trí thiếu). Font Adobe CC / Adobe Fonts: `adobe_managed`, không bao giờ trả.
+/// Vị trí đọc được đầu tiên của font (bỏ vị trí thiếu): file gốc của người dùng trước, bản chép trong Thư viện sau cùng. Font Adobe CC / Adobe Fonts: `adobe_managed`, không bao giờ trả.
 fn share_location(c: &Ctx, key: &FaceKeyDto) -> Result<String, ToolError> {
     let hash = blake3::Hash::from_hex(&key.hash_hex).map_err(|_| ToolError::unknown_ref())?;
     // (đường dẫn, nguồn là Adobe Fonts?, đã mất?) — lấy MỌI vị trí kể cả đã mất; lỗi đọc dòng = lỗi (fail closed, dòng đó có thể là Adobe)
@@ -1656,7 +1656,7 @@ fn share_location(c: &Ctx, key: &FaceKeyDto) -> Result<String, ToolError> {
             .conn()
             .prepare(
                 "SELECT l.path, COALESCE(src.kind = 'adobe_fonts', 0), l.missing FROM file_locations l JOIN files f ON f.file_id = l.file_id \
-                 LEFT JOIN u.sources src ON src.source_id = l.source_id WHERE f.hash = ?1 ORDER BY l.last_seen_at DESC",
+                 LEFT JOIN u.sources src ON src.source_id = l.source_id WHERE f.hash = ?1 ORDER BY l.cloud_only, COALESCE(src.kind = 'library', 0), l.location_id",
             )
             .map_err(StoreError::from)?;
         let rows = st.query_map([hash.as_bytes().to_vec()], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?, r.get::<_, bool>(2)?))).map_err(StoreError::from)?;
