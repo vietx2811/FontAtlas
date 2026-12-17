@@ -478,3 +478,36 @@ fn a_personality_word_in_the_search_box_filters_by_that_dimension_only_when_no_n
     // tên font khớp thì giữ nguyên tìm theo tên
     assert_eq!(fams("roboto"), ["Roboto"]);
 }
+
+fn scored_lib() -> Lib {
+    let l = lib();
+    l.write_tags();
+    app_lib::services::gf_tags::sync(&l.st).unwrap();
+    app_lib::services::personality::run(&l.st).unwrap();
+    l
+}
+
+fn word(text: &str) -> FaceQueryDto {
+    FaceQueryDto { text: Some(text.into()), limit: 100, group_by_family: true, ..Default::default() }
+}
+
+#[test]
+fn a_personality_word_shows_the_same_families_grouped_as_face_by_face() {
+    let l = scored_lib();
+    let q = word("đáng tin cậy");
+    let mut faces = library::query_faces(&l.st, &q).unwrap().items.into_iter().map(|r| r.family).collect::<Vec<_>>();
+    faces.dedup();
+    assert_eq!(faces, ["Open Sans", "Roboto"]);
+    let groups = library::family_groups(&l.st, &q).unwrap().into_iter().map(|g| g.family).collect::<Vec<_>>();
+    assert_eq!(groups, faces);
+}
+
+#[test]
+fn a_personality_word_counts_facets_over_the_faces_the_grid_shows() {
+    use app_lib::dto::personality::PersonalityDimDto;
+    let l = scored_lib();
+    let by_dim = FaceQueryDto { personality: Some(vec![PersonalityDimDto::Competence]), limit: 100, ..Default::default() };
+    let count = |q: &FaceQueryDto| gf_tags::facets(&l.st, q).unwrap().into_iter().map(|f| (f.path, f.count)).collect::<Vec<_>>();
+    assert!(!count(&by_dim).is_empty());
+    assert_eq!(count(&word("đáng tin cậy")), count(&by_dim));
+}
