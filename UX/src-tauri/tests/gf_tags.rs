@@ -315,6 +315,14 @@ fn the_head_scores_embedded_faces_that_have_no_claude_label() {
     })
     .unwrap();
     app_lib::services::gf_tags::sync(&l.st).unwrap();
-    assert_eq!(personality::run(&l.st).unwrap(), 1, "chỉ Playfair; hai họ kia đã có nhãn Claude");
+    // Không đếm số `run` trả về: móc sau khi quét (`personality::spawn`) chạy nền và có thể chấm Playfair trước.
+    personality::run(&l.st).unwrap();
     assert_eq!(personality::info(&l.st).unwrap().scored, 3);
+    // Đọc thẳng bảng: `get_face` chỉ trả mức "high", vector giả có thể không đạt.
+    let by_head: Vec<String> = l.st.with_store(|s| {
+        let mut st = s.conn().prepare("SELECT DISTINCT lower(hex(hash)) FROM face_personality WHERE source='head'").unwrap();
+        Ok(st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect())
+    })
+    .unwrap();
+    assert_eq!(by_head, [l.key("Playfair Display").hash_hex.to_lowercase()], "chỉ Playfair; hai họ kia đã có nhãn Claude");
 }
