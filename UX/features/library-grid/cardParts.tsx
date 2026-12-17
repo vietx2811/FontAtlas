@@ -36,8 +36,8 @@ const NO_TAGS: readonly CardTag[] = [];
 /** Ước lượng bề rộng chip (chữ 10px + padding + viền), trần theo CSS (max-width 96). */
 const chipWidth = (label: string): number => Math.min(96, 17 + label.length * 5.8);
 const GAP = 5; const MORE_W = 30;
-/** Chip đầu được co (CSS cắt "…") tới bề rộng này. */
-const MIN_CHIP = 40;
+/** Chip đầu được co (CSS cắt "…") tới bề rộng này: còn đọc được chừng 5–6 chữ, hẹp hơn thì gộp vào "+n". */
+const MIN_CHIP = 52;
 const firstMin = (labels: readonly string[]): number => Math.min(MIN_CHIP, chipWidth(labels[0])) + (labels.length > 1 ? GAP + MORE_W : 0);
 
 /** Số chip vừa trọn trong `room` px; không đủ chỗ cho chip đầu thì 0 (ẩn, không co còn "S…"). `room` null = chưa đo → mặc định. */
@@ -104,7 +104,7 @@ export function CardTagChips({ tags: given = NO_TAGS }: { tags?: readonly CardTa
   };
   return (
     <>
-      <span ref={box} className="fa-fam-tags" data-testid="card-tags" style={{ minWidth: firstMin(labels) }}>
+      <span ref={box} className="fa-fam-tags" data-testid="card-tags" style={{ minWidth: MORE_W }}>
         {shown.map(x => chip(x))}
         {rest > 0 && (
           <button ref={more} type="button" className="fa-fam-more" data-testid="card-tags-more" aria-expanded={open} aria-label={t('fam.more', { n: rest })}
