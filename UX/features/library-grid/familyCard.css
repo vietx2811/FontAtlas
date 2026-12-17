@@ -1,5 +1,5 @@
 /*
- * Bề mặt thẻ chung cho lưới (chuẩn = thẻ family cũ của FamilyGrid): dòng 1 = chấm + tên (+ dấu góc "!"/nguồn); dòng 2 = info (số kiểu · kiểu · chip · định dạng); thân = chữ mẫu.
+ * Bề mặt thẻ chung cho lưới (chuẩn = thẻ family cũ của FamilyGrid): dòng 1 = chấm + tên + dấu "!"/nguồn liền sau tên; dòng 2 = info (số kiểu · kiểu · nhãn · chip). Mọi thứ dồn về góc trên trái; thân = chữ mẫu.
  * Thẻ kiểu đơn (FaceCell) và thẻ family (FamilyCard) dùng đúng các lớp này; thẻ đơn chỉ khác ở chỗ không có số kiểu.
  */
 .fa-fam { position: relative; display: flex; flex-direction: column; height: 178px; box-sizing: border-box; overflow: hidden; background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-md); user-select: none; -webkit-user-select: none; transition: border-color .15s; }
@@ -20,8 +20,8 @@
 .fa-fam-head { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 12px 10px 0 var(--pad-l); min-width: 0; }
 .fa-fam-name { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 13px/18px var(--font-ui); white-space: nowrap; }
 .fa-fam-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-/* Dấu "!" / nguồn / chấm Library: góc phải dòng tên, không đè lên chữ. */
-.fa-fam-notes { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+/* Dấu "!" / nguồn / chấm Library: liền sau tên (không đẩy sang phải: tắt đi thì không để lại góc trống). */
+.fa-fam-notes { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .fa-fam-notes:empty { display: none; }
 .fa-fam-notes .fa-note, .fa-fam-notes .fa-libmark { position: static; margin: 0; }
 /* Dòng info: một hàng cao cố định; mục không đủ chỗ rơi xuống hàng ẩn (không co chữ). Vùng chip có basis 0 nên chip nhường trước. */
@@ -67,8 +67,8 @@
 .fa-fam-tag { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .fa-fam-tag[data-hot] { border-color: var(--accent); color: var(--foreground); }
 .fa-fam-more { flex: none; border-style: dashed; }
-.fa-fam-right { margin-left: auto; flex: none; display: flex; align-items: center; gap: 6px; height: 16px; }
-.fa-fam-right:empty { display: none; }
+.fa-fam-badges { flex: none; display: flex; align-items: center; gap: 6px; height: 16px; }
+.fa-fam-badges:empty { display: none; }
 /* Chấm bật/tắt treo ở góc trên trái, trong lề, ngang tâm dòng tên (không đẩy tên); phẳng, vùng bấm 20×24 nằm trong thẻ. */
 .fa-fam-name .fa-state { position: absolute; left: 0; top: 9px; width: 20px; height: 24px; margin: 0; }
 .fa-fam-name .fa-dot { width: 10px; height: 10px; }
@@ -80,7 +80,9 @@
 .fa-fam[data-density="compact"] { padding-bottom: 6px; }
 .fa-fam[data-density="compact"] .fa-fam-head { gap: 1px; padding: 7px 8px 0 var(--pad-l); }
 .fa-fam[data-density="compact"] .fa-fam-name .fa-state { top: 4px; }
-.fa-fam[data-density="compact"] .fa-fam-preview { padding-right: 8px; }
+/* Thẻ gọn thấp: sao ở góc dưới phải nằm ngang tầm chữ mẫu, nên chữ mờ hết trước khi tới sao. */
+.fa-fam[data-density="compact"] .fa-fam-preview { padding-right: 8px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent calc(100% - 30px)); mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent calc(100% - 30px)); }
+.fa-fam[data-density="compact"] .fa-fam-preview:has(.fa-fam-err, .fa-spec-error) { -webkit-mask-image: none; mask-image: none; }
 .fa-fam[data-density="compact"] .fa-fam-ticks { bottom: 1px; }
 .fa-fam[data-density="compact"] .fa-fam-step { bottom: 10px; }
 .fa-fam[data-density="compact"] .fa-fam-step.next { right: 30px; }
