@@ -8,7 +8,7 @@ use app_lib::dto::family_cards::{FamilyQueryDto, FamilySourceDto};
 use app_lib::dto::gf::GfSearchDto;
 use app_lib::dto::library::{FaceKeyDto, FaceQueryDto};
 use app_lib::services::activation::NoActivation;
-use app_lib::services::{boot, family_cards, gf, gf_tags, library, sources};
+use app_lib::services::{analysis, boot, family_cards, gf, gf_tags, library, sources};
 use app_lib::state::{AppDirs, AppState};
 use fontatlas_gfonts::catalog::{Catalog, Family, FileEntry, Style};
 use sha2::{Digest, Sha256};
@@ -332,4 +332,96 @@ fn the_head_scores_embedded_faces_that_have_no_claude_label() {
     })
     .unwrap();
     assert_eq!(by_head, [l.key("Playfair Display").hash_hex.to_lowercase()], "chỉ Playfair; hai họ kia đã có nhãn Claude");
+}
+
+/// Ghi file tag riêng cho test (cùng định dạng `families.csv`).
+fn write_csv(l: &Lib, csv: &str) {
+    let dir = l.st.dirs.cache.join("gf");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(fontatlas_gfonts::tags::FILE), csv).unwrap();
+    gf::forget_tags_for_test(&l.st);
+}
+
+fn families_where(l: &Lib, q: FaceQueryDto) -> Vec<String> {
+    let mut v: Vec<_> = library::query_faces(&l.st, &FaceQueryDto { limit: 100, ..q }).unwrap().items.into_iter().map(|r| r.family).collect();
+    v.sort();
+    v
+}
+
+// Roboto và Open Sans là font Google (đúng file / trùng tên + PostScript); Playfair Display chỉ trùng tên
+const MAPPED: &str = "Roboto,,/Monospace/Monospace,90\nRoboto,,/Expressive/Rugged,80\nRoboto,,/Expressive/Calm,70\n\
+Open Sans,,/Slab/Clarendon,70\nOpen Sans,,/Expressive/Calm,60\nPlayfair Display,,/Monospace/Monospace,95\nPlayfair Display,,/Expressive/Rugged,95\n\
+Alpha Only Online,,/Sans/Geometric,70\nAlpha Only Online,,/Expressive/Sophisticated,90\n";
+
+#[test]
+fn google_tags_set_type_class_and_personality_of_google_fonts_only() {
+    use app_lib::dto::personality::PersonalityDimDto::Ruggedness;
+    let l = lib();
+    write_csv(&l, MAPPED);
+    let class = |c: &str| families_where(&l, FaceQueryDto { classes: vec![c.into()], ..Default::default() });
+    assert_eq!(class("mono"), ["Roboto"], "Playfair không phải bản Google → giữ số đo của engine");
+    assert_eq!(class("slab"), ["Open Sans"]);
+    let d = analysis::get_face(&l.st, l.key("Roboto"), app_lib::dto::analysis::LangDto::En).unwrap().classification_info;
+    assert_eq!((d.class.as_str(), d.source.as_str()), ("mono", "google"));
+    assert_eq!(families_where(&l, FaceQueryDto { personality: Some(vec![Ruggedness]), ..Default::default() }), ["Roboto"]);
+    let key = fontatlas_store::FaceKey::try_from(l.key("Roboto")).unwrap();
+    let p = l.st.with_store(|s| Ok(s.face_personality(&key)?)).unwrap();
+    assert!(p.iter().any(|d| d.dim == "ruggedness" && d.source == "google"), "{p:?}");
+}
+
+#[test]
+fn online_google_families_filter_by_the_type_class_and_personality_of_their_tags() {
+    use app_lib::dto::personality::PersonalityDimDto::{Ruggedness, Sophistication};
+    let l = lib();
+    // slab khác với category của danh mục, nên chỉ tag mới làm họ này lọt bộ lọc slab
+    write_csv(&l, &MAPPED.replace("/Sans/Geometric", "/Slab/Clarendon"));
+    let online = |q: FaceQueryDto| {
+        let q = FamilyQueryDto { sources: vec![FamilySourceDto::Google], measured: Some(FaceQueryDto { limit: 100, ..q }), ..Default::default() };
+        family_cards::query_families(&l.st, &q).unwrap().items.into_iter().map(|c| c.family).filter(|f| f == "Alpha Only Online").count()
+    };
+    assert_eq!(online(FaceQueryDto { classes: vec!["slab".into()], ..Default::default() }), 1);
+    assert_eq!(online(FaceQueryDto { classes: vec!["sans".into()], ..Default::default() }), 0);
+    assert_eq!(online(FaceQueryDto { personality: Some(vec![Sophistication]), ..Default::default() }), 1);
+    assert_eq!(online(FaceQueryDto { personality: Some(vec![Ruggedness]), ..Default::default() }), 0);
+}
+
+#[test]
+fn unmapped_google_tags_become_tags_that_stay_as_the_user_left_them() {
+    let l = lib();
+    let tags = |l: &Lib| -> Vec<(String, String, u32)> {
+        library::list_tags(&l.st).unwrap().into_iter().map(|t| (t.name, t.source, t.face_count)).collect()
+    };
+    let calm = |name: &str, source: &str, n: u32| vec![(name.to_string(), source.to_string(), n)];
+    write_csv(&l, MAPPED);
+    gf_tags::sync(&l.st).unwrap();
+    assert_eq!(tags(&l), calm("Calm", "google", 2), "tag đã ánh xạ không thành tag; Playfair không phải font Google");
+
+    // bỏ tag khỏi một font, rồi file tag đổi → đồng bộ lại không gắn lại và không tạo trùng
+    let id = library::list_tags(&l.st).unwrap()[0].id;
+    library::untag_faces(&l.st, id, &[l.key("Roboto").clone()]).unwrap();
+    write_csv(&l, &format!("{MAPPED}Alpha Only Online,,/Theme/Brush,70\n"));
+    gf_tags::sync(&l.st).unwrap();
+    assert_eq!(tags(&l), calm("Calm", "google", 1));
+
+    // đổi tên: không tạo lại "Calm"
+    library::rename_tag(&l.st, id, "Quiet").unwrap();
+    write_csv(&l, MAPPED);
+    gf_tags::sync(&l.st).unwrap();
+    assert_eq!(tags(&l), calm("Quiet", "google", 1));
+
+    // xoá: ghi nhớ, không tạo lại
+    library::delete_tag(&l.st, id).unwrap();
+    write_csv(&l, &format!("{MAPPED}Alpha Only Online,,/Theme/Brush,70\n"));
+    gf_tags::sync(&l.st).unwrap();
+    assert!(tags(&l).is_empty());
+}
+
+#[test]
+fn a_user_tag_with_the_same_name_is_reused_and_stays_the_users() {
+    let l = lib();
+    let mine = library::create_tag(&l.st, "calm").unwrap();
+    write_csv(&l, MAPPED);
+    gf_tags::sync(&l.st).unwrap();
+    let got: Vec<_> = library::list_tags(&l.st).unwrap().into_iter().map(|t| (t.id, t.name, t.source, t.face_count)).collect();
+    assert_eq!(got, [(mine.id, "calm".to_string(), "user".to_string(), 2)]);
 }

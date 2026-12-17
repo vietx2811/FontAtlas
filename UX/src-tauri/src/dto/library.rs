@@ -695,6 +695,8 @@ pub struct TagDto {
     #[ts(type = "number")]
     pub id: i64,
     pub name: String,
+    /// "user" | "google" (tạo tự động từ tag Google Fonts)
+    pub source: String,
     pub face_count: u32,
 }
 
@@ -725,6 +727,7 @@ impl From<Tag> for TagDto {
         TagDto {
             id: t.id,
             name: t.name,
+            source: t.source,
             face_count: t.face_count,
         }
     }

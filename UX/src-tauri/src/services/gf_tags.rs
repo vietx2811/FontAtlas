@@ -17,7 +17,7 @@ use crate::services::gf;
 use crate::state::AppState;
 
 fn dtos(tags: &[(String, u8)]) -> Vec<GfTagDto> {
-    tags.iter().map(|(path, score)| GfTagDto { path: path.clone(), score: *score }).collect()
+    tags.iter().filter(|(p, _)| fontatlas_gfonts::tags::shown(p)).map(|(path, score)| GfTagDto { path: path.clone(), score: *score }).collect()
 }
 
 /// Tag của một họ trên Google Fonts (trang online). Chưa tải được file tag → rỗng.
@@ -48,7 +48,8 @@ pub fn facets(state: &AppState, q: &FaceQueryDto) -> Result<Vec<GfTagCountDto>, 
         }
         Ok(())
     };
-    let rows = state.with_store(|s| Ok(s.gf_tag_faces()?))?;
+    let mut rows = state.with_store(|s| Ok(s.gf_tag_faces()?))?;
+    rows.retain(|(p, _)| fontatlas_gfonts::tags::shown(p));
     let slot = |path: &str| { let g = group(path); if chosen.contains(&g) { g } else { String::new() } };
     for (path, _) in &rows {
         keys_for(&slot(path))?;
@@ -84,7 +85,7 @@ pub fn sync(state: &AppState) -> Result<(), CmdError> {
     // "d1": đổi khi luật gắn designer đổi, để thư viện đã khớp tag được khớp lại
     let labels = fontatlas_core::personality::GfLabels::bundled();
     // "p": nhãn tính cách mới thì khớp lại
-    let sig = format!("d1|p{}|{}|{}|{}", labels.model_version, ix.catalog.repo_commit, gf::tags_stamp(state), state.with_store(|s| Ok(s.gf_faces_stamp()?))?);
+    let sig = format!("d2|p{}|{}|{}|{}", labels.model_version, ix.catalog.repo_commit, gf::tags_stamp(state), state.with_store(|s| Ok(s.gf_faces_stamp()?))?);
     if state.with_store(|s| Ok(s.gf_tags_sig()?))?.as_deref() == Some(sig.as_str()) {
         return Ok(());
     }
@@ -118,7 +119,16 @@ pub fn sync(state: &AppState) -> Result<(), CmdError> {
         s.set_gf_designers(&designers)?;
         s.set_claude_personality(&labels.model_version, &personality)?;
         Ok(s.gf_replace_tags(&sig, &rows)?)
-    })
+    })?;
+    // tag không ánh xạ được → tag thường (source=google), chỉ cho font Google
+    let custom: Vec<(String, FaceKey)> = rows
+        .iter()
+        .flat_map(|(key, m)| m.tags.iter().filter_map(|(p, _)| Some((fontatlas_core::gf_map::custom_tag_name(p)?.to_string(), *key))))
+        .collect();
+    state.with_user(|u| Ok(u.apply_gf_tags(&custom)?))?;
+    crate::services::library::bump_class_generation();
+    crate::services::family_cards::invalidate();
+    Ok(())
 }
 
 /// Size + sha256 bằng một file của họ trong danh mục. Chỉ băm khi size khớp; sha256 được nhớ theo nội dung.

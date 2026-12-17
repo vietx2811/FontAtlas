@@ -98,6 +98,8 @@ pub struct Collection {
 pub struct Tag {
     pub id: i64,
     pub name: String,
+    /// "user" | "google"
+    pub source: String,
     pub face_count: u32,
 }
 
@@ -435,7 +437,8 @@ impl Store {
         }
         let face_count = tx.query_row("SELECT count(*) FROM u.face_tags WHERE tag_id=?1", [id], |r| r.get(0))?;
         tx.commit()?;
-        Ok(Tag { id, name: name.to_string(), face_count })
+        let source: String = self.conn.query_row("SELECT source FROM u.tags WHERE tag_id=?1", [id], |r| r.get(0))?;
+        Ok(Tag { id, name: name.to_string(), source, face_count })
     }
 
     /// Xoá Tag và mọi gán thẻ của nó (không đụng font/Collection/Dự án). Trả số face bị bỏ thẻ; id lạ → `NotFound`.
@@ -444,6 +447,8 @@ impl Store {
         let n: u32 = tx.query_row("SELECT (SELECT count(*) FROM u.face_tags WHERE tag_id=?1) + (SELECT count(*) FROM u.family_tags WHERE tag_id=?1)", [id], |r| r.get(0))?;
         tx.execute("DELETE FROM u.face_tags WHERE tag_id=?1", [id])?;
         tx.execute("DELETE FROM u.family_tags WHERE tag_id=?1", [id])?;
+        // tên tag Google đã xoá: giữ dấu (tag_id rỗng) để không tạo lại, kể cả khi SQLite dùng lại id
+        tx.execute("UPDATE u.gf_tag_names SET tag_id=NULL WHERE tag_id=?1", [id])?;
         if tx.execute("DELETE FROM u.tags WHERE tag_id=?1", [id])? == 0 {
             return Err(StoreError::NotFound(format!("tag #{id}")));
         }
@@ -451,26 +456,69 @@ impl Store {
         Ok(n)
     }
 
+    /// Gắn tag từ Google Fonts. Tag người dùng cùng tên được dùng lại; chạy lại không tạo trùng; tag đã bị xoá
+    /// không tạo lại; cặp (tag, face) đã từng gắn mà người dùng gỡ thì không gắn lại.
+    pub fn apply_gf_tags(&mut self, rows: &[(String, FaceKey)]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        {
+            let mut known = tx.prepare("SELECT tag_id FROM u.gf_tag_names WHERE name_key=?1")?;
+            let mut applied = tx.prepare("INSERT OR IGNORE INTO u.gf_tag_applied(name_key,hash,face_index) VALUES (?1,?2,?3)")?;
+            let mut attach = tx.prepare("INSERT OR IGNORE INTO u.face_tags(tag_id,hash,face_index,added_at) VALUES (?1,?2,?3,?4)")?;
+            let mut ids: std::collections::HashMap<String, Option<i64>> = std::collections::HashMap::new();
+            for (name, key) in rows {
+                let name_key = vi_fold(name);
+                let id = match ids.get(&name_key) {
+                    Some(id) => *id,
+                    None => {
+                        let id = match known.query_row([&name_key], |r| r.get::<_, Option<i64>>(0)).optional()? {
+                            Some(id) => id,
+                            None => {
+                                let mine = tx.query_row("SELECT tag_id FROM u.tags WHERE name_key=?1", [&name_key], |r| r.get(0)).optional()?;
+                                let id: i64 = match mine {
+                                    Some(id) => id,
+                                    None => {
+                                        tx.execute("INSERT INTO u.tags(name,name_key,created_at,source) VALUES (?1,?2,?3,'google')", params![name, name_key, now_ms()])?;
+                                        tx.last_insert_rowid()
+                                    }
+                                };
+                                tx.execute("INSERT INTO u.gf_tag_names(name_key,tag_id) VALUES (?1,?2)", params![name_key, id])?;
+                                Some(id)
+                            }
+                        };
+                        ids.insert(name_key.clone(), id);
+                        id
+                    }
+                };
+                let Some(id) = id else { continue };
+                if applied.execute(params![name_key, &key.hash[..], key.face_index])? == 1 {
+                    attach.execute(params![id, &key.hash[..], key.face_index, now_ms()])?;
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn tags(&self) -> Result<Vec<Tag>, StoreError> {
         let mut st = self.conn.prepare(
-            "SELECT t.tag_id, t.name, (SELECT count(*) FROM u.face_tags ft WHERE ft.tag_id = t.tag_id) + (SELECT count(*) FROM u.family_tags fx WHERE fx.tag_id = t.tag_id)
+            "SELECT t.tag_id, t.name, t.source, (SELECT count(*) FROM u.face_tags ft WHERE ft.tag_id = t.tag_id) + (SELECT count(*) FROM u.family_tags fx WHERE fx.tag_id = t.tag_id)
              FROM u.tags t ORDER BY t.name_key",
         )?;
         let v = st
-            .query_map([], |r| Ok(Tag { id: r.get(0)?, name: r.get(1)?, face_count: r.get(2)? }))?
+            .query_map([], |r| Ok(Tag { id: r.get(0)?, name: r.get(1)?, source: r.get(2)?, face_count: r.get(3)? }))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)
     }
 
     pub fn tags_of(&self, key: &FaceKey) -> Result<Vec<Tag>, StoreError> {
         let mut st = self.conn.prepare(
-            "SELECT t.tag_id, t.name, (SELECT count(*) FROM u.face_tags x WHERE x.tag_id = t.tag_id) + (SELECT count(*) FROM u.family_tags fx WHERE fx.tag_id = t.tag_id)
+            "SELECT t.tag_id, t.name, t.source, (SELECT count(*) FROM u.face_tags x WHERE x.tag_id = t.tag_id) + (SELECT count(*) FROM u.family_tags fx WHERE fx.tag_id = t.tag_id)
              FROM u.tags t JOIN u.face_tags ft ON ft.tag_id = t.tag_id
              WHERE ft.hash = ?1 AND ft.face_index = ?2 ORDER BY t.name_key",
         )?;
         let v = st
             .query_map(params![&key.hash[..], key.face_index], |r| {
-                Ok(Tag { id: r.get(0)?, name: r.get(1)?, face_count: r.get(2)? })
+                Ok(Tag { id: r.get(0)?, name: r.get(1)?, source: r.get(2)?, face_count: r.get(3)? })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)

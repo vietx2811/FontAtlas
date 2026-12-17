@@ -31,6 +31,11 @@ fn counter_moves_only_when_card_data_changes() {
     run("UPDATE files SET size = 2");
     assert!(rev(&s).0 > added.0);
 
+    // tag Google Fonts quyết định class/tính cách của thẻ
+    let before = rev(&s);
+    run("INSERT INTO gf_face_tags(hash, face_index, path, score, exact) VALUES (zeroblob(32), 0, '/Feeling/Calm', 50, 1)");
+    assert!(rev(&s).0 > before.0, "đồng bộ tag phải tăng số");
+
     // user.db
     let before = rev(&s);
     run("INSERT INTO u.sources(kind, name, created_at) VALUES ('directory', 'A', 0)");

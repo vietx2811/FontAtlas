@@ -92,12 +92,23 @@ impl Store {
     /// Mọi cặp (tag, face) để đếm facet.
     /// Khoá các face đã có ít nhất một tag.
     pub fn gf_tagged_keys(&self) -> Result<std::collections::HashSet<([u8; 32], u32)>, StoreError> {
-        let mut st = self.conn.prepare("SELECT DISTINCT hash, face_index FROM gf_face_tags")?;
+        let mut st = self.conn.prepare("SELECT DISTINCT hash, face_index FROM gf_face_tags WHERE path NOT LIKE '/Monospace/%' AND path NOT LIKE '/Purpose/%' AND path NOT LIKE '/Special use/%'")?;
         let rows = st.query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, u32>(1)?)))?;
         let mut out = std::collections::HashSet::new();
         for r in rows {
             let (hash, face_index) = r?;
             out.insert((hash_from_blob(hash)?, face_index));
+        }
+        Ok(out)
+    }
+
+    pub fn gf_tag_scores(&self) -> Result<Vec<(String, u8, FaceKey)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT path, score, hash, face_index FROM gf_face_tags")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u8>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, u32>(3)?)))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (path, score, hash, face_index) = r?;
+            out.push((path, score, FaceKey { hash: hash_from_blob(hash)?, face_index }));
         }
         Ok(out)
     }

@@ -1378,14 +1378,19 @@ fn every_personality_dimension_is_reported_as_beta() {
     // Sincerity đã qua kiểm mù, Ruggedness chưa: cả hai đều gắn Beta như giao diện
     let score = |dim| fontatlas_core::personality::Score { dim, score: 0.9, confidence: 0.8, high: true };
     s.set_claude_personality("t", &[(key, &[score("sincerity"), score("ruggedness")])]).unwrap();
+    // chiều lấy từ tag Feeling của Google Fonts không phải số đo đoán: không gắn Beta
+    s.conn()
+        .execute("INSERT INTO gf_face_tags(hash,face_index,path,score,exact) VALUES (?1,?2,?3,90,1)", rusqlite::params![&key.hash[..], key.face_index, fontatlas_core::gf_map::feeling_of("excitement").unwrap()])
+        .unwrap();
     drop(s);
     let mut m = Mcp::start(&lib.data, &lib.root);
     let found = m.ok("search_fonts", json!({ "query": "Playfair" }));
     let font = m.ok("get_font", json!({ "ref": found["items"][0]["ref"] }));
     for v in [&found["items"][0], &font] {
         let p = v["personality"].as_array().unwrap();
-        assert_eq!(p.len(), 2, "{v}");
-        assert!(p.iter().all(|d| d["beta"] == json!(true)), "{v}");
+        assert_eq!(p.len(), 3, "{v}");
+        assert!(p.iter().all(|d| d["beta"] == json!(d["source"] != "google")), "{v}");
+        assert!(p.iter().any(|d| d["dim"] == "excitement" && d["source"] == "google"), "{v}");
     }
     let listed = m.request("tools/list", json!({}));
     for name in ["search_fonts", "get_font", "suggest_partners", "suggest_combos"] {

@@ -498,7 +498,7 @@ pub struct ClassificationDto {
     pub signals: Vec<ClassSignalDto>,
     /// "text" | "display" | "ui". Khoá `display` hiển thị là **"Headline"** ở UI (tránh nhầm với class `display`); đổi tên chỉ ở nhãn, không đổi khoá.
     pub usage: Vec<String>,
-    /// "auto" | "override"
+    /// "auto" | "override" | "google" (tag Google Fonts)
     pub source: String,
     /// Bản tự động khi đang bị ghi đè (để UI hiện "Máy nghĩ: …"); `null` nếu không ghi đè.
     pub auto_class: Option<String>,

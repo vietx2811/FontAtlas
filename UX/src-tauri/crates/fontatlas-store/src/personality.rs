@@ -88,6 +88,14 @@ impl Store {
                 Ok(PersonalityRow { dim: r.get(0)?, score: r.get(1)?, confidence: r.get(2)?, source: r.get(3)? })
             })?
             .collect::<Result<_, _>>()?;
+        // font Google: tag Feeling thay giá trị đo của cùng chiều khi đọc
+        let mut st = self.conn.prepare_cached("SELECT path, score FROM gf_face_tags WHERE hash=?1 AND face_index=?2")?;
+        for row in st.query_map(params![&key.hash[..], key.face_index], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u8>(1)?)))? {
+            let (path, score) = row?;
+            let Some(dim) = fontatlas_core::gf_map::dim_of(&path) else { continue };
+            out.retain(|p| p.dim != dim);
+            out.push(PersonalityRow { dim: dim.to_string(), score: f32::from(score) / 100.0, confidence: 1.0, source: "google".into() });
+        }
         out.sort_by_key(|p| DIMS.iter().position(|d| *d == p.dim));
         Ok(out)
     }

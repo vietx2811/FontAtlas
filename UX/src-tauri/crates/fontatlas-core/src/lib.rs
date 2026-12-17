@@ -15,6 +15,7 @@ mod load;
 pub mod makers;
 mod metadata;
 mod metric;
+pub mod gf_map;
 pub mod personality;
 mod vietnamese;
 pub mod system_tags;

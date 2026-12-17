@@ -1314,6 +1314,26 @@ pub fn classification_of(state: &AppState, key: &FaceKey, meta: &Value, anatomy:
             secondary: None,
         });
     }
+    // font Google: class theo tag do người gắn, máy tính vẫn giữ ở `auto_class`
+    let google = crate::services::library::google_classes(state)?;
+    if let Some((class, sub)) = google.get(key)
+        && let Some(c) = Class::parse(class)
+    {
+        return Ok(ClassificationDto {
+            class: snake(c),
+            label: c.label().into(),
+            subclass: sub.map(str::to_string),
+            confidence: 1.0,
+            candidate: None,
+            likely: None,
+            traits: auto.traits.clone(),
+            signals,
+            usage: usage_str(&usage_for(&input, c)),
+            source: "google".into(),
+            auto_class: Some(snake(auto.class)),
+            secondary: None,
+        });
+    }
     let likely = auto.likely().map(snake);
     Ok(ClassificationDto {
         class: snake(auto.class),

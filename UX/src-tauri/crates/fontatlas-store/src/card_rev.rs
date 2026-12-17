@@ -6,7 +6,7 @@ use rusqlite::{Connection, OptionalExtension};
 use crate::{Store, StoreError};
 
 /// Bảng library.db mà thẻ đọc. Bảng việc nền ghi liên tục (độ phủ ngôn ngữ, giải phẫu, embedding) KHÔNG ở đây.
-pub const CARD_LIBRARY_TABLES: &[&str] = &["files", "file_locations", "faces", "analyses"];
+pub const CARD_LIBRARY_TABLES: &[&str] = &["files", "file_locations", "faces", "analyses", "gf_face_tags"];
 /// user.db: mọi bảng TRỪ những thứ không vào thẻ; bảng thêm sau này tự được tính.
 const USER_IGNORED: &[&str] = &["recent_faces", "ai_log", "ai_share_log", "card_rev"];
 
