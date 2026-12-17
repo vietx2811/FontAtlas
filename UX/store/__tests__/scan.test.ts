@@ -250,6 +250,9 @@ describe('scan store: cardsReady', () => {
     vi.spyOn(api, 'scanSubscribe').mockImplementation(async cb => { push = cb; return () => {}; });
     const s = createScanStore();
     await startScanSync(api, s);
+    const stats = { status: 'ok', seen: 1, unchanged: 0, notDownloaded: 0, relinked: 0, analyzed: 1, failed: 0, missing: 0, purged: 0, unreadable: [] };
+    push({ type: 'finished', sourceId: 1, changed: true, trigger: 'user', stats } as never);
+    push({ type: 'idle' });
     const v0 = s.getState().version;
     push({ type: 'cardsReady' });
     expect(s.getState().version).toBe(v0 + 1);
