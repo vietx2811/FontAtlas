@@ -33,7 +33,7 @@ fn counter_moves_only_when_card_data_changes() {
 
     // user.db
     let before = rev(&s);
-    run("INSERT INTO u.sources(kind, display_name, added_at) VALUES ('directory', 'A', 0)");
+    run("INSERT INTO u.sources(kind, name, created_at) VALUES ('directory', 'A', 0)");
     assert!(rev(&s).1 > before.1 && rev(&s).0 == before.0);
 
     let before = rev(&s);
