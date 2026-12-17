@@ -19,6 +19,9 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 - Google tags cho font Google Fonts.
 - Personality (Beta): gõ từ tả tính cách để lọc và sắp xếp.
 
+#### Thẻ font
+- Thẻ font gọn hơn: mọi thông tin ở góc trên trái, nhãn thẳng hàng.
+
 #### Khởi động và độ bền
 - Mở app nhanh hơn, màn chào đi ngay khi app dùng được.
 - Nếu dữ liệu chỉ mục bị mất hoặc hỏng, app tự dựng lại từ các nguồn.
@@ -43,6 +46,9 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 - Foundry / Designer filter.
 - Google tags for Google Fonts.
 - Personality (Beta): type a personality word to filter and sort.
+
+#### Font cards
+- Cleaner font cards: everything top-left, aligned labels.
 
 #### Startup and reliability
 - Faster launch; the splash leaves as soon as the app is usable.
