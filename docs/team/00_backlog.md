@@ -17,3 +17,7 @@ Chủ sản phẩm duyệt 2 tính năng (Lead chuyển, 2026-12-13). Thứ tự
 - **Smart Sets**: Font Set tự lọc theo điều kiện (như smart folder): classification, tag, nguồn, activated/favourite, ngôn ngữ, tính cách Aaker, tag Google Fonts, giải phẫu…; AND/OR; danh sách tự cập nhật. Nằm cạnh Font Set thường trong sidebar, có biểu tượng riêng. VI + EN.
 - **Import từ FontExplorer X**: Sets → Font Sets; Smart Sets → Smart Sets khi chuyển được điều kiện, không thì thành Font Set tĩnh kèm ghi chú; tag, favourite, rating, note. Chỉ đọc dữ liệu FEX; gộp font trùng.
 - **Bộ lọc Foundry / Designer** (chủ sản phẩm yêu cầu, Lead chuyển 2026-12-13): app chưa có. 02 thiết kế API facet (tên chuẩn hoá, số đếm, nhóm "Không rõ", chọn nhiều). FE: hai facet trong bộ lọc Library (tìm được, có số đếm, thu gọn sau 8 mục đầu); Foundry/Designer là điều kiện trong trình soạn Smart Sets; bấm tên foundry/designer ở FamilyInfo/FontInfoCard thì lọc theo tên đó. VI + EN; "Foundry" giữ tiếng Anh, chú giải VI trong tooltip. Đưa (a) facet và (b) điều kiện Smart Sets vào mock Smart Sets.
+
+## 1.0.1 (ghi nhận khi QA 1.0)
+
+- **02** · QA debug: `qa::run_if_ready` (`UX/src-tauri/src/lib.rs`) bỏ qua lỗi `eval`, script QA thỉnh thoảng không chạy khi máy tải nặng (2 lần ngày 2026-12-17: ca updater failover404 và busy). Cần log lỗi eval và thử lại một lần trong app. Chỉ bản debug; harness vẫn giữ lần mở lại.
