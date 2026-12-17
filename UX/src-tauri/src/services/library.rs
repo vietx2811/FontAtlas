@@ -138,7 +138,8 @@ pub fn filter_facets(state: &AppState, q: &FaceQueryDto) -> Result<crate::dto::l
     Ok(FilterFacetsDto { ot_features: v(f.ot_features), color_no: f.color[0], color_yes: f.color[1], formats: v(f.formats) })
 }
 
-pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
+/// Việc phải làm trước khi lọc theo dữ liệu dẫn xuất.
+fn sync_for_query(state: &AppState, q: &FaceQueryDto) -> Result<(), CmdError> {
     // thành viên Smart Set được ghi sẵn: đồng bộ trước khi lọc theo set
     if let Some(id) = q.collection_id {
         crate::services::smart_sets::refresh_set(state, id);
@@ -150,6 +151,11 @@ pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, Cm
     if !q.gf_tags.is_empty() || !q.designers.is_empty() || by_dim {
         crate::services::gf_tags::sync(state)?;
     }
+    Ok(())
+}
+
+pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
+    sync_for_query(state, q)?;
     query_faces_within(state, q, None)
 }
 
@@ -473,14 +479,23 @@ pub(crate) fn matching_keys(
     state: &AppState,
     q: &FaceQueryDto,
 ) -> Result<std::collections::HashSet<fontatlas_index::FaceKey>, CmdError> {
-    // cùng bộ lọc và scope với `query_faces`, nhưng chỉ lấy khoá một lượt (không phân trang, không dựng hàng hiển thị)
-    let scope = scope_of(state, q)?;
-    let sq = to_store_query(q);
-    let keys = state.with_store(|s| Ok(s.face_keys_scoped(&sq, scope.as_deref())?))?;
-    Ok(keys
+    Ok(raw_face_keys(state, q)?
         .into_iter()
         .map(|(h, i)| fontatlas_index::FaceKey { hash: blake3::Hash::from(h).to_hex().to_string(), index: i })
         .collect())
+}
+
+/// Như `matching_keys` cho thẻ họ: khoá thô, kèm các bước đồng bộ dữ liệu dẫn xuất như `query_faces`.
+pub(crate) fn matching_face_keys(state: &AppState, q: &FaceQueryDto) -> Result<std::collections::HashSet<([u8; 32], u32)>, CmdError> {
+    sync_for_query(state, q)?;
+    Ok(raw_face_keys(state, q)?.into_iter().collect())
+}
+
+fn raw_face_keys(state: &AppState, q: &FaceQueryDto) -> Result<Vec<([u8; 32], u32)>, CmdError> {
+    // cùng bộ lọc và scope với `query_faces`, nhưng chỉ lấy khoá một lượt (không phân trang, không dựng hàng hiển thị)
+    let scope = scope_of(state, q)?;
+    let sq = to_store_query(q);
+    state.with_store(|s| Ok(s.face_keys_scoped(&sq, scope.as_deref())?))
 }
 
 pub fn set_favorite(state: &Arc<AppState>, face: &FaceKeyDto, on: bool) -> Result<(), CmdError> {
