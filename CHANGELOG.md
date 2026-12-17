@@ -16,7 +16,7 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 #### Tìm và lọc
 - Tìm nhanh hơn nhiều và không cần gõ dấu ("trang" tìm được "Trăng").
 - Bộ lọc Foundry / Designer.
-- Google tags cho font Google Fonts.
+- Tag Google Fonts được đưa vào phân loại và tính cách; tag còn lại giữ thành tag riêng (chỉ font Google).
 - Personality (Beta): gõ từ tả tính cách để lọc và sắp xếp.
 
 #### Thẻ font
@@ -45,7 +45,7 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 #### Search and filters
 - Much faster search that ignores Vietnamese accents ("trang" finds "Trăng").
 - Foundry / Designer filter.
-- Google tags for Google Fonts.
+- Google Fonts tags mapped into classification and personality; other tags kept as custom tags (Google fonts only).
 - Personality (Beta): type a personality word to filter and sort.
 
 #### Font cards
