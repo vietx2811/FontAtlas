@@ -594,7 +594,8 @@ struct Cached {
 }
 
 // Đang quét thì dấu đổi theo từng lô file: thư viện lớn mà dựng lại mỗi lượt hỏi thì tìm kiếm mất hàng giây.
-// Lượt dựng đắt (>= SLOW) thì trả bản cũ, làm mới nền theo nhịp thưa (>= REFRESH và >= 10 lần giá dựng); quét xong dựng lại như thường.
+// Lượt dựng đắt (>= SLOW) thì trả bản cũ, làm mới nền theo nhịp thưa (>= REFRESH và >= 10 lần giá dựng).
+// Quét xong vẫn trả bản cũ ("đang lắng"): luồng nền dựng rồi phát `CardsReady`, lượt hỏi không phải chờ.
 static SLOW_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(300);
 static REFRESH_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(30_000);
 /// 0 = hỏi hàng quét; 1 = coi như đang quét; 2 = coi như không (chỉ cho test).
@@ -607,6 +608,25 @@ pub fn stale_policy_for_test(slow: std::time::Duration, refresh: std::time::Dura
     SLOW_MS.store(slow.as_millis() as u64, SeqCst);
     REFRESH_MS.store(refresh.as_millis() as u64, SeqCst);
     SCANNING.store(scanning.map_or(0, |on| if on { 1 } else { 2 }), SeqCst);
+}
+
+/// Có luồng nền chạy nhịp: chỉ khi đó mới được trả bản cũ sau quét (không thì chẳng ai dựng bản mới).
+static TICKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Đang lắng sau quét: `None` = không; `Some(None)` = đang quét; `Some(Some(hạn))` = quét xong, chờ bản mới.
+/// Đã dựng một lượt trong kỳ lắng này mà dữ liệu lại đổi (lượt sau phải giãn).
+static SETTLE_BUILT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SETTLE: std::sync::Mutex<Option<Option<std::time::Instant>>> = std::sync::Mutex::new(None);
+/// Việc nền ghi mãi thì thôi trả bản cũ sau chừng này.
+const SETTLE_MAX: std::time::Duration = std::time::Duration::from_secs(120);
+
+fn settling() -> Option<Option<std::time::Instant>> {
+    SETTLE.lock().ok().and_then(|g| *g)
+}
+
+fn set_settle(v: Option<Option<std::time::Instant>>) {
+    if let Ok(mut g) = SETTLE.lock() {
+        *g = v;
+    }
 }
 
 fn scanning(state: &AppState) -> bool {
@@ -622,12 +642,17 @@ fn scan_active(s: &crate::dto::library::ScanStatusDto) -> bool {
     !s.paused && (s.current_source_id.is_some() || !s.queued.is_empty())
 }
 
-/// Bản cũ dùng tạm được khi đang quét: chỉ khác ở dữ liệu quét/việc nền ghi (DB, độ phủ ngôn ngữ).
+/// Bản cũ dùng tạm được khi đang quét hoặc đang lắng: chỉ khác ở dữ liệu quét/việc nền ghi (DB, độ phủ ngôn ngữ,
+/// chỉ mục phân loại dựng lại từ DB).
 /// Thao tác của người dùng đi qua `invalidate()` (bỏ đệm) nên không bao giờ rơi vào đây.
 /// `due` = đã tới nhịp làm mới nền.
 fn stale(state: &AppState, now: &Stamp) -> Option<(Arc<Built>, bool)> {
     use std::sync::atomic::Ordering::SeqCst;
-    if !scanning(state) {
+    if scanning(state) {
+        if TICKING.load(SeqCst) {
+            set_settle(Some(None));
+        }
+    } else if settling().is_none_or(|until| until.is_some_and(|t| std::time::Instant::now() >= t)) {
         return None;
     }
     let g = CACHE.lock().ok()?;
@@ -635,7 +660,7 @@ fn stale(state: &AppState, now: &Stamp) -> Option<(Arc<Built>, bool)> {
     if c.stamp == *now || c.cost < std::time::Duration::from_millis(SLOW_MS.load(SeqCst)) {
         return None;
     }
-    let only_data = Stamp { db: now.db, langs: now.langs, ..c.stamp.clone() } == *now;
+    let only_data = Stamp { db: now.db, langs: now.langs, bundle: now.bundle.clone(), ..c.stamp.clone() } == *now;
     let every = std::time::Duration::from_millis(REFRESH_MS.load(SeqCst)).max(c.cost * 10);
     only_data.then(|| (c.built.clone(), c.at.elapsed() >= every))
 }
@@ -706,13 +731,24 @@ pub fn warm_in_background(state: &Arc<AppState>) {
     }
 }
 
+/// Chỉ cho test: chạy tay một nhịp nền (app thật: luồng làm ấm).
+#[doc(hidden)]
+pub fn tick_for_test(state: &AppState) -> Result<(), CmdError> {
+    refresh_tick(state, false)
+}
+
 /// Một nhịp nền: tới hạn làm mới trong lúc quét thì dựng bản mới (các lượt hỏi vẫn nhận bản cũ, không phải chờ);
-/// trong giai đoạn làm ấm thì dựng sẵn như một lượt hỏi.
+/// quét xong thì dựng bản mới rồi báo giao diện; trong giai đoạn làm ấm thì dựng sẵn như một lượt hỏi.
 fn refresh_tick(state: &AppState, warming: bool) -> Result<(), CmdError> {
-    let due = scanning(state) && stamp(state).and_then(|now| stale(state, &now)).is_some_and(|(_, due)| due);
-    if due {
-        let _one = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
-        build_and_store(state, stamp(state))?;
+    TICKING.store(true, std::sync::atomic::Ordering::SeqCst);
+    if scanning(state) {
+        set_settle(Some(None));
+        if stamp(state).and_then(|now| stale(state, &now)).is_some_and(|(_, due)| due) {
+            let _one = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
+            build_and_store(state, stamp(state))?;
+        }
+    } else if settling().is_some() {
+        settle_tick(state)?;
     } else if warming {
         let before = builds();
         let t = std::time::Instant::now();
@@ -720,6 +756,49 @@ fn refresh_tick(state: &AppState, warming: bool) -> Result<(), CmdError> {
         if builds() != before {
             crate::boot_trace::done("dựng thẻ (làm ấm)", t);
         }
+    }
+    Ok(())
+}
+
+/// Sau quét: đợi móc sau quét chạy xong rồi dựng một lần. Dữ liệu còn đổi trong lúc dựng thì dựng lại sau
+/// (cách nhau ít nhất một lần giá dựng), tối đa `SETTLE_MAX`.
+fn settle_tick(state: &AppState) -> Result<(), CmdError> {
+    use std::sync::atomic::Ordering::SeqCst;
+    let now_at = std::time::Instant::now();
+    let until = settling().flatten().unwrap_or(now_at + SETTLE_MAX);
+    set_settle(Some(Some(until)));
+    if state.scans.status().running && SCANNING.load(SeqCst) == 0 && now_at < until {
+        return Ok(());
+    }
+    let fresh_or_waiting = |now: &Option<Stamp>| {
+        let g = CACHE.lock().ok()?;
+        let (c, now) = (g.as_ref()?, now.as_ref()?);
+        Some((c.stamp == *now, c.at.elapsed() < c.cost, c.cost))
+    };
+    let Some((fresh, too_soon, cost)) = fresh_or_waiting(&stamp(state)) else {
+        set_settle(None);
+        return Ok(());
+    };
+    if fresh || now_at >= until {
+        set_settle(None);
+        return Ok(());
+    }
+    // lượt đầu sau quét dựng ngay; lượt lặp lại giãn theo giá dựng
+    if too_soon && SETTLE_BUILT.load(SeqCst) {
+        return Ok(());
+    }
+    {
+        let _one = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
+        build_and_store(state, stamp(state))?;
+    }
+    let changed_again = fresh_or_waiting(&stamp(state)).is_some_and(|(fresh, ..)| !fresh);
+    SETTLE_BUILT.store(changed_again, SeqCst);
+    if !changed_again {
+        set_settle(None);
+    }
+    // thư viện nhỏ chưa hề trả bản cũ: khỏi bắt giao diện đọc lại
+    if cost >= std::time::Duration::from_millis(SLOW_MS.load(SeqCst)) {
+        state.hubs.scan.emit(crate::dto::events::ScanEvent::CardsReady);
     }
     Ok(())
 }
