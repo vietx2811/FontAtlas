@@ -137,7 +137,8 @@ pub fn rebuild_library(state: &Arc<AppState>) -> Result<RebuildLibraryReportDto,
     }
     let r = state.with_store(|s| Ok(s.rebuild_library()?))?;
     let _ = crate::services::preview::bump_generation(state);
-    let dirs = crate::services::scan::directory_source_ids(state)?;
+    let mut dirs = crate::services::scan::directory_source_ids(state)?;
+    dirs.extend(crate::services::scan::unindexed_library_ids(state));
     state.scans.enqueue(state, &dirs);
     crate::services::activation::reconcile_now(state, false);
     crate::index_bundle::request_rebuild(state, crate::index_bundle::RebuildWhy::ScanIdle);
@@ -149,11 +150,15 @@ pub fn rebuild_library(state: &Arc<AppState>) -> Result<RebuildLibraryReportDto,
     })
 }
 
-/// `None` = mọi nguồn thư mục.
+/// `None` = mọi thư mục theo dõi, và Thư viện nếu còn file chưa lập chỉ mục.
 pub fn rescan_sources(state: &Arc<AppState>, ids: Option<Vec<i64>>) -> Result<(), CmdError> {
     let ids = match ids {
         Some(v) => v,
-        None => crate::services::scan::directory_source_ids(state)?,
+        None => {
+            let mut v = crate::services::scan::directory_source_ids(state)?;
+            v.extend(crate::services::scan::unindexed_library_ids(state));
+            v
+        }
     };
     state.scans.enqueue(state, &ids);
     Ok(())

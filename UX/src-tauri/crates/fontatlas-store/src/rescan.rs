@@ -1,5 +1,6 @@
 //! Quét lại một nguồn theo diff (path, size, mtime) → BLAKE3 → chỉ phân tích hash chưa có kết quả mới.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::UNIX_EPOCH;
@@ -149,6 +150,27 @@ type Placeholder = (PathBuf, Option<(u64, i64, Option<i64>)>);
 
 fn walk_fonts_report(root: &Path, probe: PlaceholderProbe) -> (Vec<ScannedFile>, Vec<PathBuf>, Vec<Placeholder>) {
     let mut out = Vec::new();
+    let (failed, mut placeholders) = walk_fonts_until(root, probe, &mut |f| {
+        out.push(f);
+        ControlFlow::Continue(())
+    });
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    placeholders.sort_by(|a, b| a.0.cmp(&b.0));
+    (out, failed, placeholders)
+}
+
+/// Có file font nào dưới `root` không nằm trong `known`? Cùng bộ đi cây với lần quét, dừng ở file đầu tiên; không đụng DB.
+pub fn has_font_outside(root: &Path, known: &HashSet<String>) -> bool {
+    let mut found = false;
+    walk_fonts_until(root, &os_placeholder, &mut |f| {
+        found = !known.contains(f.path.to_string_lossy().as_ref());
+        if found { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
+    });
+    found
+}
+
+/// Lõi đi cây: gọi `visit` cho từng font đã tải (chưa sắp xếp) tới khi nó trả `Break`. Trả (thư mục không đọc được, placeholder).
+fn walk_fonts_until(root: &Path, probe: PlaceholderProbe, visit: &mut dyn FnMut(ScannedFile) -> ControlFlow<()>) -> (Vec<PathBuf>, Vec<Placeholder>) {
     let mut placeholders = Vec::new();
     let mut failed = Vec::new();
     let mut stack = vec![root.to_path_buf()];
@@ -202,13 +224,13 @@ fn walk_fonts_report(root: &Path, probe: PlaceholderProbe) -> (Vec<ScannedFile>,
                     placeholders.push((p, Some((m.len(), mtime_ns, created_ns))));
                     continue;
                 }
-                out.push(ScannedFile { path: p, size: m.len(), mtime_ns, created_ns });
+                if visit(ScannedFile { path: p, size: m.len(), mtime_ns, created_ns }).is_break() {
+                    return (failed, placeholders);
+                }
             }
         }
     }
-    out.sort_by(|a, b| a.path.cmp(&b.path));
-    placeholders.sort_by(|a, b| a.0.cmp(&b.0));
-    (out, failed, placeholders)
+    (failed, placeholders)
 }
 
 fn hash_file(p: &Path) -> std::io::Result<[u8; 32]> {
@@ -822,6 +844,52 @@ impl Store {
         }
         tx.commit()?;
         Ok(changed)
+    }
+
+    /// Đường dẫn mọi vị trí của một nguồn (kể cả đang thiếu).
+    pub fn source_paths(&self, source_id: i64) -> Result<Vec<String>, StoreError> {
+        let mut st = self.conn.prepare("SELECT path FROM file_locations WHERE source_id=?1 ORDER BY path")?;
+        let v = st.query_map([source_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// Nguồn này đã có vị trí nào chưa (kể cả đang thiếu).
+    pub fn has_locations(&self, source_id: i64) -> Result<bool, StoreError> {
+        let mut st = self.conn.prepare("SELECT 1 FROM file_locations WHERE source_id=?1 LIMIT 1")?;
+        Ok(st.exists([source_id])?)
+    }
+
+    /// Đường dẫn đã lập chỉ mục nằm dưới `root` (nguồn bất kỳ), lấy một lần để so với cây thư mục ngoài khoá.
+    pub fn indexed_paths_under(&self, root: &Path) -> Result<HashSet<String>, StoreError> {
+        let dir = root.join("").to_string_lossy().into_owned();
+        let mut st = self.conn.prepare("SELECT path FROM file_locations WHERE path >= ?1 AND path < ?2")?;
+        let v = st.query_map([dir.clone(), format!("{dir}\u{10FFFF}")], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// (nguồn, đường dẫn) font lẻ đã lưu ở user.db.
+    pub fn loose_record(&self) -> Result<Vec<(i64, String)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT source_id, path FROM u.loose_paths ORDER BY source_id, path")?;
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
+    }
+
+    /// Thay toàn bộ danh sách font lẻ đã lưu.
+    pub fn set_loose_record(&mut self, rows: &[(i64, String)]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        tx.execute("DELETE FROM u.loose_paths", [])?;
+        for (id, path) in rows {
+            tx.execute("INSERT OR IGNORE INTO u.loose_paths(source_id, path) VALUES (?1,?2)", params![id, path])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Đường dẫn các bản sao đổi tên đã ghi sổ (user.db): còn lại cả khi library.db mất.
+    pub fn derived_paths(&self) -> Result<Vec<PathBuf>, StoreError> {
+        let mut st = self.conn.prepare("SELECT path FROM u.derived_fonts ORDER BY path")?;
+        let v = st.query_map([], |r| r.get::<_, String>(0).map(PathBuf::from))?.collect::<rusqlite::Result<_>>()?;
+        Ok(v)
     }
 
     /// Face (chưa missing) của các vị trí: khớp CHÍNH XÁC `exact` hoặc nằm dưới thư mục `prefixes` (không kèm dấu phân cách cuối).
