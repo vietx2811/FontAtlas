@@ -11,7 +11,7 @@ import { familyStops, variationOf } from './familyStops';
 import { useCardFields } from '../../store/cardFields';
 import './libraryGrid.css';
 import './familyCard.css';
-import { CardTagChips, cardTags, FAMILY_TAGS_SHOWN, licenseLabel, type CardTag } from './cardParts';
+import { CardTagChips, cardTags, FAMILY_TAGS_SHOWN, licenseLabel, ClassChip, type CardTag } from './cardParts';
 import { GreyMissing } from './missingGlyphs';
 import { ScriptNote, SomeStylesNote } from './ScriptNote';
 import { sampleSetOf } from '../../i18n/sampleSets';
@@ -131,6 +131,15 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
   const tags = cardTags(card, tagNames, filteredTags);
   const source = card.key.source;
 
+  const styleCount = !single && (
+            <Tooltip label={t('fam.styles', { n: card.styleCount })}>
+              <span className="fa-fam-count" data-testid="family-count">
+                {!compact && <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>}
+                {compact ? t('fam.moreStyles', { n: formatNumber(card.styleCount - 1) }) : formatNumber(card.styleCount)}
+              </span>
+            </Tooltip>
+            );
+  const cls = tags.find(x => x.isClass);
   return (
     <div className="fa-fam" role="group" tabIndex={0} aria-label={card.family} data-testid="family-card" data-density={compact ? 'compact' : 'comfortable'} data-stack={single ? undefined : card.styleCount > 2 ? '2' : '1'} data-active={active || undefined} style={{ height: boxHeight }}
       onPointerEnter={warm.start} onPointerMove={scrub.onPointerMove} onPointerLeave={() => { scrub.reset(); warm.stop(); }}
@@ -163,21 +172,20 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           </span>
         </div>
         <div className="fa-fam-info">
-          {!single && (
-            <Tooltip label={t('fam.styles', { n: card.styleCount })}>
-              <span className="fa-fam-count" data-testid="family-count">
-                {!compact && <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" /></svg>}
-                {compact ? t('fam.moreStyles', { n: formatNumber(card.styleCount - 1) }) : formatNumber(card.styleCount)}
-              </span>
-            </Tooltip>
+          {fields.includes('style') && (
+            <span className="fa-fam-lead">
+              {styleCount}
+              <Tooltip label={styleName} onlyIfTruncated><span className="fa-fam-style" data-testid="family-style" aria-live="polite">{styleName}</span></Tooltip>
+            </span>
           )}
-          <span className="fa-fam-style" data-testid="family-style" aria-live="polite">{fields.includes('style') ? styleName : null}</span>
+          {fields.includes('tags') && <span className="fa-fam-class">{cls && <ClassChip tag={cls} />}</span>}
           <span className="fa-fam-badges">
+            {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
             {fields.includes('license') && <Tooltip label={t('fam.license.tip', { license: card.license })}><span className="fa-fmt" data-testid="family-license" tabIndex={0}>{licenseLabel(card.license)}</span></Tooltip>}
             {fields.includes('variable') && card.axes.length > 0 && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="family-variable">VAR</span></Tooltip>}
-            {fields.includes('format') && shownFormat && <Tooltip label={t('cell.format', { format: shownFormat })}><span className="fa-fmt" data-testid="family-format">{shownFormat}</span></Tooltip>}
           </span>
-          <CardTagChips tags={fields.includes('tags') ? tags : []} />
+          {!fields.includes('style') && styleCount}
+          <CardTagChips tags={fields.includes('tags') ? tags.filter(x => !x.isClass) : []} />
         </div>
       </div>
       {onToggleFavorite && (

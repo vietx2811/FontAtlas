@@ -61,14 +61,20 @@
 .fa-fam-tags { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-start; gap: 5px; height: 16px; overflow: hidden; }
 .fa-fam-tags > .fa-fam-tag:first-child { flex: 0 1 auto; min-width: 0; }
 /* Tên style dài nhường chỗ cho chip phân loại. */
-.fa-fam-info:has(.fa-fam-tags) .fa-fam-style { max-width: calc(100% - 84px); }
-.fa-fam-info:has(.fa-fam-count):has(.fa-fam-tags) .fa-fam-style { max-width: calc(100% - 144px); } /* thêm chỗ cho "+3 kiểu" */
 .fa-fam-tag, .fa-fam-more { height: 16px; box-sizing: border-box; line-height: 14px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; font: inherit; color: inherit; background: none; }
 .fa-fam-tag { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .fa-fam-tag[data-hot] { border-color: var(--accent); color: var(--foreground); }
 .fa-fam-more { flex: none; border-style: dashed; }
 .fa-fam-badges { flex: none; display: flex; align-items: center; gap: 6px; height: 16px; }
 .fa-fam-badges:empty { display: none; }
+/* Ô rộng cố định, một cỡ cho cả lưới: chip phân loại và nhãn định dạng đứng cùng một chỗ trên mọi thẻ. */
+.fa-fam { --meta-lead: 96px; --meta-class: 54px; }
+.fa-fam-lead { flex: 0 0 var(--meta-lead); min-width: 0; display: flex; align-items: center; gap: 6px; height: 16px; overflow: hidden; }
+.fa-fam-lead > .fa-fam-style { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fa-fam-class { flex: 0 0 var(--meta-class); min-width: 0; display: flex; height: 16px; overflow: hidden; }
+.fa-fam-class > .fa-fam-tag { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fa-fam-info .fa-fmt { display: inline-flex; align-items: center; height: 16px; box-sizing: border-box; padding: 0 7px; border: 1px solid var(--border); border-radius: 999px; font: 500 var(--text-2xs)/14px var(--font-ui); letter-spacing: 0; }
+.fa-fam-info .fa-fmt:not([data-samename]) { background: none; }
 /* Chấm bật/tắt treo ở góc trên trái, trong lề, ngang tâm dòng tên (không đẩy tên); phẳng, vùng bấm 20×24 nằm trong thẻ. */
 .fa-fam-name .fa-state { position: absolute; left: 0; top: 9px; width: 20px; height: 24px; margin: 0; }
 .fa-fam-name .fa-dot { width: 10px; height: 10px; }

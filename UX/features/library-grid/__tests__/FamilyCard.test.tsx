@@ -62,10 +62,10 @@ describe('FamilyCard', () => {
     const names = new Map([[1, 'Brand'], [2, 'Một tag có tên rất dài không xuống dòng'], [3, 'Menu']]);
     render(<FamilyCard card={card({ tagIds: [1, 2, 3] })} preview={preview} tagNames={names} filteredTags={new Set([3])} onToggleActive={() => {}} />);
     const tags = screen.getAllByTestId('card-tag').map(e => e.textContent);
-    expect(tags).toHaveLength(2); // phân loại đứng đầu, rồi tag đang lọc; tối đa 2 chip
+    expect(tags).toHaveLength(3); // chip phân loại ở ô riêng, rồi tới 2 tag người dùng (tag đang lọc đứng đầu)
     expect(tags[1]).toBe('Menu');
     expect(screen.getAllByTestId('card-tag')[0].getAttribute('tabindex')).toBe('0'); // chip phân loại
-    expect(screen.getByTestId('card-tags-more').textContent).toBe('+2'); // Brand + tag dài
+    expect(screen.getByTestId('card-tags-more').textContent).toBe('+1'); // tag dài
     const info = screen.getByTestId('family-card').querySelector('.fa-fam-info')!;
     const order = [screen.getByTestId('family-count'), screen.getByTestId('family-style'), screen.getByTestId('card-tags')];
     expect(order.every(x => info.contains(x))).toBe(true);
@@ -73,7 +73,7 @@ describe('FamilyCard', () => {
     expect(screen.getByTestId('family-active').closest('.fa-fam-name')!.firstElementChild).toBe(screen.getByTestId('family-active')); // chấm đứng đầu dòng tên
     expect(info.contains(screen.getByTestId('family-active'))).toBe(false); // dòng info không có chấm
     fireEvent.click(screen.getByTestId('card-tags-more'));
-    expect(screen.getByTestId('card-tags-pop').querySelectorAll('[data-testid="card-tag"]')).toHaveLength(4);
+    expect(screen.getByTestId('card-tags-pop').querySelectorAll('[data-testid="card-tag"]')).toHaveLength(3); // popover chỉ còn tag người dùng; chip phân loại luôn ở dòng thẻ
   });
   it('chỉ 1 kiểu: như thẻ đơn (nhãn định dạng, không badge); ≥2 kiểu mới có badge', async () => {
     const one = card({ styleCount: 1, styles: [style('Regular', 400)] });

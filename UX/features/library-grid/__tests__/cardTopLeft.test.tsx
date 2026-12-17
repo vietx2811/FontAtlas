@@ -14,11 +14,51 @@ const rule = (sel: string) => css().match(new RegExp(`(^|\\n)${sel.replace(/[.[\
 describe('card extras stay in the top-left cluster', () => {
   afterEach(() => useCardFields.getState().reset());
 
-  it('the info line reads left to right: styles count, style name, badges, then the tag chips', () => {
+  const order = (el: Element) => [...el.querySelector('.fa-fam-info')!.children].map(c => (c.getAttribute('data-testid') ?? c.className).toString());
+  const row = (o: object = {}) => ({ faceId: 1, hashHex: 'ab', faceIndex: 0, family: 'Fraunces', subfamily: 'Regular', path: '/f/a.ttf', missing: false, viMissing: 0, isVariable: true, licenseClass: 'ofl', libraryState: null, onCloudOnly: false, scripts: [], ...o }) as never;
+  const face = (r: never) => <FaceCell row={r} url={null} px={64} text="Ag" selected={false} mode="img" blobs={{} as never} loader={null} onSelect={() => {}} />;
+  const familyCard = (c: object = {}, tagNames = new Map([[1, 'Brand']])) => <FamilyCard card={{ ...(card as object), ...c } as never} preview={async () => null} tagNames={tagNames} />;
+
+  it('family card: style text first, then the classification chip, then badges, then user tags', () => {
     useCardFields.getState().set(['style', 'tags', 'license', 'variable']);
-    const { container } = render(<FamilyCard card={card} preview={async () => null} tagNames={new Map([[1, 'Brand']])} />);
-    const order = [...container.querySelector('.fa-fam-info')!.children].map(c => (c.getAttribute('data-testid') ?? c.className).toString());
-    expect(order).toEqual(['family-count', 'family-style', 'fa-fam-badges', 'card-tags']);
+    const { container } = render(familyCard());
+    expect(order(container)).toEqual(['fa-fam-lead', 'fa-fam-class', 'fa-fam-badges', 'card-tags']);
+    const lead = container.querySelector('.fa-fam-lead')!;
+    expect([...lead.children].map(c => c.getAttribute('data-testid'))).toEqual(['family-count', 'family-style']);
+    expect(container.querySelector('.fa-fam-class')!.textContent).toBe('Serif');
+    expect(container.querySelector('.fa-fam-tags')!.textContent).toBe('Brand');
+  });
+
+  it('the style and class slots stay reserved when a card has nothing for them, so chips keep the same x', () => {
+    useCardFields.getState().set(['style', 'tags', 'format']);
+    const a = render(familyCard({ class: null, styleCount: 1, styles: [styles[0]], tagIds: [] }));
+    expect(order(a.container).slice(0, 3)).toEqual(['fa-fam-lead', 'fa-fam-class', 'fa-fam-badges']);
+    a.unmount();
+    const b = render(face(row({ subfamily: null })));
+    expect(order(b.container)[0]).toBe('fa-fam-lead');
+  });
+
+  it('face card: style text first, then the format badge; no classification slot', () => {
+    useCardFields.getState().set(['style', 'tags', 'format']);
+    const { container } = render(face(row()));
+    expect(order(container).slice(0, 2)).toEqual(['fa-fam-lead', 'fa-fam-badges']);
+  });
+
+  it('with the style field off there is no empty slot, and the style count moves after the chips', () => {
+    useCardFields.getState().set(['tags', 'format']);
+    const { container } = render(familyCard({ tagIds: [] }));
+    expect(order(container)).toEqual(['fa-fam-class', 'fa-fam-badges', 'family-count']);
+  });
+
+  it('the slots have one fixed width for the whole grid and long text ends in an ellipsis', () => {
+    expect(rule('.fa-fam-lead')).toMatch(/flex:\s*0 0 var\(--meta-lead\)/);
+    expect(rule('.fa-fam-class')).toMatch(/flex:\s*0 0 var\(--meta-class\)/);
+    expect(rule('.fa-fam-lead > .fa-fam-style')).toMatch(/text-overflow:\s*ellipsis/);
+  });
+
+  it('format badges look like the classification chip: an outlined pill', () => {
+    expect(rule('.fa-fam-info .fa-fmt')).toMatch(/border:\s*1px solid var\(--border\)/);
+    expect(rule('.fa-fam-info .fa-fmt')).toMatch(/border-radius:\s*999px/);
   });
 
   it('nothing in the head is pushed to the right edge, so hiding one leaves no hole', () => {
@@ -28,12 +68,12 @@ describe('card extras stay in the top-left cluster', () => {
     expect(rule('.fa-fam-badges')).not.toMatch(/margin-left:\s*auto/);
   });
 
-  it('badges have one order on every card: licence, VAR, then file format', () => {
+  it('badges have one order on every card: file format first (it is on every card), then licence, then VAR', () => {
     useCardFields.getState().set(['license', 'variable', 'format']);
     const row = { faceId: 1, hashHex: 'ab', faceIndex: 0, family: 'Fraunces', subfamily: 'Regular', path: '/f/a.ttf', missing: false, viMissing: 0, isVariable: true, licenseClass: 'ofl', libraryState: null, onCloudOnly: false, scripts: [] } as never;
     for (const layout of ['grid', 'list'] as const) {
       const { container, unmount } = render(<FaceCell row={row} url={null} px={64} text="Ag" selected={false} mode="img" blobs={{} as never} loader={null} onSelect={() => {}} layout={layout} />);
-      expect([...container.querySelectorAll('[data-testid^="face-license"],[data-testid="face-variable"],[data-testid="face-format"]')].map(e => e.getAttribute('data-testid'))).toEqual(['face-license', 'face-variable', 'face-format']);
+      expect([...container.querySelectorAll('[data-testid^="face-license"],[data-testid="face-variable"],[data-testid="face-format"]')].map(e => e.getAttribute('data-testid'))).toEqual(['face-format', 'face-license', 'face-variable']);
       unmount();
     }
   });
