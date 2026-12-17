@@ -4,6 +4,58 @@ Mọi thay đổi đáng chú ý của Font Atlas được ghi ở đây.
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/).
 Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 
+## [1.0.0] — 2026-12-17
+
+### Tiếng Việt
+#### Thanh bên mới
+- Rail biểu tượng và bảng theo khu: Fonts, Sets, Pairing, Nguồn. Tự cuộn khi kéo file từ Finder tới mép.
+
+#### Smart Sets
+- Lưu bộ lọc thành Smart Set; danh sách tự cập nhật theo điều kiện.
+
+#### Tìm và lọc
+- Tìm nhanh hơn nhiều và không cần gõ dấu ("trang" tìm được "Trăng").
+- Bộ lọc Foundry / Designer.
+- Google tags cho font Google Fonts.
+- Personality (Beta): gõ từ tả tính cách để lọc và sắp xếp.
+
+#### Khởi động và độ bền
+- Mở app nhanh hơn, màn chào đi ngay khi app dùng được.
+- Nếu dữ liệu chỉ mục bị mất hoặc hỏng, app tự dựng lại từ các nguồn.
+
+#### Khác
+- Tên phân loại font hiển thị bằng tiếng Anh, nghĩa ở chú giải.
+- Sửa lỗi phân loại sans italic, thẻ font hẹp và bộ lọc.
+
+#### Lưu ý
+- Personality là Beta.
+- Bản này ký ad-hoc (chưa notarize): lần đầu mở, bấm chuột phải vào ứng dụng → Mở.
+
+### English
+#### New sidebar
+- Icon rail plus sectioned panel: Fonts, Sets, Pairing, Sources. Scrolls while you drag files from Finder to its edge.
+
+#### Smart Sets
+- Save a filter as a Smart Set; its contents follow the rules.
+
+#### Search and filters
+- Much faster search that ignores Vietnamese accents ("trang" finds "Trăng").
+- Foundry / Designer filter.
+- Google tags for Google Fonts.
+- Personality (Beta): type a personality word to filter and sort.
+
+#### Startup and reliability
+- Faster launch; the splash leaves as soon as the app is usable.
+- If the index is lost or damaged, the app rebuilds it from your sources.
+
+#### Other
+- Classification names are shown in English, with meanings in tooltips.
+- Fixes for italic sans classification, narrow cards and filters.
+
+#### Note
+- Personality is Beta.
+- This build is ad-hoc signed (not notarized): on first launch, right-click the app → Open.
+
 ## [0.9.3] — 2026-12-12
 
 ### Tiếng Việt
