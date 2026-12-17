@@ -1,6 +1,5 @@
 //! Nhập FontExplorer X → Font Sets và tags (kế hoạch spikes/core-engine/100-fex-import-plan.md).
-//! Chỉ dùng dữ liệu tự dựng. Các test import bị `ignore` cho tới khi
-//! `adapter::{preview, import, undo}` được nối vào API của 02.
+//! Chỉ dùng dữ liệu tự dựng. `adapter` nối vào `services::fex_import`.
 #[path = "common/fex.rs"]
 mod fex;
 
@@ -16,6 +15,7 @@ use app_lib::state::{AppDirs, AppState};
 /// Lớp nối giữa test và API thật. 02 chỉ cần sửa trong module này.
 mod adapter {
     use super::*;
+    use app_lib::services::fex_import;
 
     #[derive(Debug)]
     pub struct Report {
@@ -41,16 +41,28 @@ mod adapter {
         pub edited: Vec<String>,
     }
 
-    pub fn preview(_st: &Arc<AppState>, _db: &Path) -> Result<Report, String> {
-        todo!("nối fex_preview")
+    fn report(r: app_lib::dto::fex::FexReportDto) -> Report {
+        Report {
+            sets: r.sets,
+            skipped_empty: r.skipped_empty,
+            skipped_smart: r.skipped_smart,
+            matched: r.matched as usize,
+            unmatched: r.unmatched,
+            undo: r.undo.unwrap_or_default(),
+        }
     }
 
-    pub fn import(_st: &Arc<AppState>, _db: &Path) -> Result<Report, String> {
-        todo!("nối fex_import")
+    pub fn preview(st: &Arc<AppState>, db: &Path) -> Result<Report, String> {
+        fex_import::preview(st, db.to_str().unwrap()).map(report).map_err(|e| format!("{e:?}"))
     }
 
-    pub fn undo(_st: &Arc<AppState>, _token: &str) -> Result<Undone, String> {
-        todo!("nối hoàn tác")
+    pub fn import(st: &Arc<AppState>, db: &Path) -> Result<Report, String> {
+        fex_import::import(st, db.to_str().unwrap()).map(report).map_err(|e| format!("{e:?}"))
+    }
+
+    pub fn undo(st: &Arc<AppState>, token: &str) -> Result<Undone, String> {
+        let u = fex_import::undo(st, token).map_err(|e| format!("{e:?}"))?;
+        Ok(Undone { removed: u.removed, edited: u.edited })
     }
 }
 
@@ -174,7 +186,6 @@ fn large_fex_database_follows_the_schema() {
 // --- Hợp đồng nhập ---
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn preview_reports_and_writes_nothing() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 20);
@@ -193,7 +204,6 @@ fn preview_reports_and_writes_nothing() {
 }
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn import_creates_font_sets_and_tags() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 20);
@@ -217,7 +227,6 @@ fn import_creates_font_sets_and_tags() {
 }
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn import_never_merges_into_an_existing_set() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 0);
@@ -230,7 +239,6 @@ fn import_never_merges_into_an_existing_set() {
 }
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn importing_the_same_file_twice_changes_nothing_more() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 20);
@@ -243,7 +251,6 @@ fn importing_the_same_file_twice_changes_nothing_more() {
 
 /// Sổ nhập nhớ theo dấu vân tay DB + serialID, không theo tên.
 #[test]
-#[ignore = "chờ API import của 02"]
 fn reimport_after_renaming_an_imported_set_creates_nothing() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 0);
@@ -256,7 +263,6 @@ fn reimport_after_renaming_an_imported_set_creates_nothing() {
 }
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn undo_removes_only_what_the_import_added_and_keeps_existing_tags() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 20);
@@ -278,7 +284,6 @@ fn undo_removes_only_what_the_import_added_and_keeps_existing_tags() {
 }
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn undo_keeps_a_tagging_the_user_already_had_on_the_same_face() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 0);
@@ -292,7 +297,6 @@ fn undo_keeps_a_tagging_the_user_already_had_on_the_same_face() {
 }
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn undo_deletes_a_set_edited_after_import_and_reports_it() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 20);
@@ -305,7 +309,6 @@ fn undo_deletes_a_set_edited_after_import_and_reports_it() {
 }
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn undo_twice_is_not_an_error() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 0);
@@ -319,7 +322,6 @@ fn undo_twice_is_not_an_error() {
 }
 
 #[test]
-#[ignore = "chờ API import của 02"]
 fn bad_input_is_an_error_and_writes_nothing() {
     let d = tempfile::tempdir().unwrap();
     let st = setup(d.path(), 0);

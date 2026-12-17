@@ -2,6 +2,7 @@
 pub mod ai;
 pub mod ai_presence;
 pub mod backup;
+pub mod fex;
 pub mod gf;
 pub mod activation;
 pub mod analysis;
