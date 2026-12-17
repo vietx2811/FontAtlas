@@ -552,9 +552,9 @@ struct Stamp {
     /// Dấu NỘI DUNG phần thẻ đọc của (library.db, user.db). `PRAGMA data_version` báo khi bất kỳ kết nối nào khác
     /// ghi (quét, migration, tiến trình ngoài), không cần chỗ ghi nhớ báo; chỉ khi đó mới băm lại. So nội dung vì
     /// việc nền và giao diện ghi hai file này liên tục vào những chỗ thẻ không đọc.
-    db: (u64, u64),
+    db: (i64, i64),
     gen_: u64,
-    /// Thẻ họ mang `scripts` (độ phủ script, bảng việc nền `face_lang_state`/`face_langs` KHÔNG vào `LIBRARY_READS` vì ghi liên tục):
+    /// Thẻ họ mang `scripts` (độ phủ script, bảng việc nền `face_lang_state`/`face_langs` KHÔNG vào `CARD_LIBRARY_TABLES` vì ghi liên tục):
     /// dùng bộ đếm THÔ `LangSupervisor::cards_epoch` (hết lượt tính bù, hoặc mỗi 1000 face), không phải mỗi lần ghi một face.
     langs: u64,
     /// Danh mục Google và chỉ mục phân loại nằm trong bộ nhớ: so theo con trỏ (`Weak` giữ địa chỉ không bị dùng lại).
@@ -582,85 +582,18 @@ struct Cached {
     built: Arc<Built>,
 }
 
-/// Kết nối CHỈ ĐỌC, giữ mở để `data_version` có mốc so sánh.
+/// Kết nối CHỈ ĐỌC, giữ mở để đọc bộ đếm thay đổi (`card_rev`) mà không mở lại mỗi lượt.
 struct Watch {
     dir: std::path::PathBuf,
     store: fontatlas_store::Store,
-    /// (`data_version`, dấu nội dung tính ở phiên bản đó) cho library.db và user.db: chỉ băm lại khi file có ghi.
-    library: Option<(i64, u64)>,
-    user: Option<(i64, u64)>,
 }
 
 static WATCH: std::sync::Mutex<Option<Watch>> = std::sync::Mutex::new(None);
 
-/// Phần library.db mà thẻ đọc. Các bảng việc nền ghi liên tục (độ phủ ngôn ngữ, giải phẫu, embedding) KHÔNG ở đây.
-/// Dựng thẻ đọc thêm bảng library.db nào thì phải thêm vào danh sách này.
-const LIBRARY_READS: &[&str] = &[
-    "SELECT * FROM sources",
-    "SELECT * FROM files",
-    "SELECT * FROM file_locations",
-    "SELECT * FROM faces",
-    "SELECT hash, face_index, analyzer_version, source, analyzed_at, length(metadata_json) FROM analyses",
-];
-
-/// Tên các bảng trong `LIBRARY_READS` (test đối chiếu với bảng truy vấn thẻ thật sự đọc).
+/// Tên các bảng library.db được đếm (test đối chiếu với bảng truy vấn thẻ thật sự đọc).
 #[doc(hidden)]
 pub fn library_read_tables() -> Vec<&'static str> {
-    LIBRARY_READS.iter().filter_map(|q| q.split(" FROM ").nth(1)?.split_whitespace().next()).collect()
-}
-
-/// user.db: mọi bảng TRỪ những thứ không vào thẻ (cài đặt giao diện `ui.*`, lịch sử xem, nhật ký AI).
-/// Bảng mới thêm sau này mặc định được tính (chậm hơn một chút còn hơn hiện dữ liệu cũ).
-fn user_reads(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<String>> {
-    const IGNORED: &[&str] = &["recent_faces", "ai_log", "ai_share_log"];
-    let tables: Vec<String> = conn
-        .prepare("SELECT name FROM u.sqlite_master WHERE type = 'table' ORDER BY name")?
-        .query_map([], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(tables
-        .iter()
-        .filter(|t| !IGNORED.contains(&t.as_str()))
-        .map(|t| {
-            let only = if t == "settings" { " WHERE key NOT LIKE 'ui.%'" } else { "" };
-            format!("SELECT * FROM u.\"{t}\"{only}")
-        })
-        .collect())
-}
-
-fn fingerprint<S: AsRef<str>>(conn: &rusqlite::Connection, queries: &[S]) -> rusqlite::Result<u64> {
-    use rusqlite::types::ValueRef;
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    for q in queries {
-        q.as_ref().hash(&mut h);
-        let mut st = conn.prepare_cached(q.as_ref())?;
-        let columns = st.column_count();
-        let mut rows = st.query([])?;
-        while let Some(row) = rows.next()? {
-            for i in 0..columns {
-                match row.get_ref(i)? {
-                    ValueRef::Null => 0u8.hash(&mut h),
-                    ValueRef::Integer(v) => (1u8, v).hash(&mut h),
-                    ValueRef::Real(v) => (2u8, v.to_bits()).hash(&mut h),
-                    ValueRef::Text(v) => (3u8, v).hash(&mut h),
-                    ValueRef::Blob(v) => (4u8, v).hash(&mut h),
-                }
-            }
-        }
-    }
-    Ok(h.finish())
-}
-
-/// Dấu nội dung của một file DB; băm lại chỉ khi `data_version` đã đổi.
-fn content_of(seen: &mut Option<(i64, u64)>, version: i64, compute: impl FnOnce() -> rusqlite::Result<u64>) -> Option<u64> {
-    match *seen {
-        Some((v, p)) if v == version => Some(p),
-        _ => {
-            let p = compute().ok()?;
-            *seen = Some((version, p));
-            Some(p)
-        }
-    }
+    fontatlas_store::CARD_LIBRARY_TABLES.to_vec()
 }
 
 /// `None` = không lấy được dấu: khi đó không dùng đệm.
@@ -669,15 +602,9 @@ fn stamp(state: &AppState) -> Option<Stamp> {
     let db = {
         let mut g = WATCH.lock().ok()?;
         if g.as_ref().is_none_or(|w| w.dir != dir) {
-            *g = Some(Watch { dir: dir.clone(), store: fontatlas_store::Store::open_reader(&dir).ok()?, library: None, user: None });
+            *g = Some(Watch { dir: dir.clone(), store: fontatlas_store::Store::open_reader(&dir).ok()? });
         }
-        let Watch { store, library, user, .. } = g.as_mut()?;
-        let conn = store.conn();
-        let version = |sql: &str| conn.query_row(sql, [], |r| r.get::<_, i64>(0)).ok();
-        (
-            content_of(library, version("PRAGMA main.data_version")?, || fingerprint(conn, LIBRARY_READS))?,
-            content_of(user, version("PRAGMA u.data_version")?, || fingerprint(conn, &user_reads(conn)?))?,
-        )
+        g.as_ref()?.store.card_revision().ok()?
     };
     let catalog = if gf::enabled(state) { gf::index(state) } else { None };
     let managed = gf::managed_dir(state);
