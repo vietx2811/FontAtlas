@@ -242,3 +242,16 @@ describe('scan store: sourcesRev (chỉ nạp lại danh sách nguồn)', () => 
     expect(s.getState().version).toBe(v0 + 1);
   });
 });
+
+describe('scan store: cardsReady', () => {
+  it('thẻ mới dựng xong sau quét: đọc lại lưới một lần', async () => {
+    const api = createMockApi();
+    let push: (e: import('../../api').ScanEvent) => void = () => {};
+    vi.spyOn(api, 'scanSubscribe').mockImplementation(async cb => { push = cb; return () => {}; });
+    const s = createScanStore();
+    await startScanSync(api, s);
+    const v0 = s.getState().version;
+    push({ type: 'cardsReady' });
+    expect(s.getState().version).toBe(v0 + 1);
+  });
+});
