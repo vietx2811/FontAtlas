@@ -1,5 +1,6 @@
 //! FontAtlas: lớp lệnh Tauri mỏng trên các crate `fontatlas-*`.
 pub mod bindings;
+pub mod boot_trace;
 pub mod commands;
 pub mod dto;
 pub mod error;
@@ -137,6 +138,7 @@ mod qa {
 }
 
 pub fn run() {
+    boot_trace::start();
     #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
     // Lưới an toàn cho bản debug dựng không kèm tauri.dev.conf.json (vd. gõ tay `cargo tauri dev`): thư mục Tauri vẫn theo identifier dev.
@@ -161,6 +163,9 @@ pub fn run() {
         // chỉ lệnh Rust của app dùng plugin này; webview không được cấp quyền nào của nó
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            // giờ tường để đối chiếu với lúc bấm mở app (phần trước `run()` không đo được từ trong tiến trình)
+            let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+            boot_trace::mark(&format!("setup vào (cửa sổ đã tạo) unix_ms={unix}"));
             let dirs = resolve_dirs(app.handle())?;
             let state = AppState::new(dirs, platform_api());
             app.manage(state.clone());
@@ -198,6 +203,7 @@ pub fn run() {
             #[cfg(unix)]
             crate::services::update_tauri::attach(app.handle(), &state); // trước boot: boot kiểm bản mới nếu được bật
             crate::services::boot::start(state);
+            boot_trace::mark("setup xong");
             // QA nội bộ (chỉ bản debug): chạy một tệp JS trong webview thật để đi các luồng chính
             // trên IPC thật, cùng FONTATLAS_DATA_DIR tạm. Không có trong bản release.
             #[cfg(debug_assertions)]
@@ -215,6 +221,10 @@ pub fn run() {
         // QA: chạy script khi trang load xong thay vì sau một khoảng chờ cố định
         // (máy bận → trang load > 4 s → script cũ bị mất, QA treo không ghi bước nào).
         .on_page_load(|_webview, _payload| {
+            boot_trace::mark(match _payload.event() {
+                tauri::webview::PageLoadEvent::Started => "trang bắt đầu tải",
+                tauri::webview::PageLoadEvent::Finished => "trang tải xong",
+            });
             #[cfg(debug_assertions)]
             if _payload.event() == tauri::webview::PageLoadEvent::Finished {
                 qa::PAGE_LOADED.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -235,10 +245,19 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(app_handler!())
+        .invoke_handler({
+            let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(app_handler!());
+            move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+                boot_trace::ipc(invoke.message.command());
+                handler(invoke)
+            }
+        })
         .build(context)
         .expect("không dựng được FontAtlas")
         .run(|app, event| {
+            if let tauri::RunEvent::Ready = event {
+                boot_trace::mark("vòng sự kiện sẵn sàng");
+            }
             if let tauri::RunEvent::Exit = event
                 && let Some(state) = app.try_state::<std::sync::Arc<AppState>>()
             {

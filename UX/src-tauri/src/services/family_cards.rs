@@ -705,10 +705,14 @@ pub fn warm_in_background(state: &Arc<AppState>) {
     let spawned = std::thread::Builder::new().name("fontatlas-cards-warm".into()).spawn(move || {
         let started = std::time::Instant::now();
         while started.elapsed() < WARM_FOR {
-            if st.store.get().is_some()
-                && let Err(e) = build_cards(&st)
-            {
-                log::warn!("làm ấm đệm thẻ lỗi: {}", e.message);
+            if st.store.get().is_some() {
+                let (before, t) = (builds(), std::time::Instant::now());
+                if let Err(e) = build_cards(&st) {
+                    log::warn!("làm ấm đệm thẻ lỗi: {}", e.message);
+                }
+                if builds() != before {
+                    crate::boot_trace::done("dựng thẻ (làm ấm)", t);
+                }
             }
             std::thread::sleep(WARM_EVERY);
         }
