@@ -29,9 +29,9 @@ describe('chip đầu trên thẻ', () => {
     expect(screen.getByTestId('card-tags-more').textContent).toBe('+1');
   });
 
-  it('dòng thông tin chừa bề rộng tối thiểu cho chip đầu + "+n" (license/định dạng xuống dòng ẩn trước)', () => {
+  it('dòng thông tin chỉ chừa chỗ cho "+n": các ô trước nó rộng cố định, đòi rộng hơn thì cả vùng tag rớt xuống dòng ẩn', () => {
     renderWithRoom(90);
-    expect(screen.getByTestId('card-tags').style.minWidth).toBe('75px');
+    expect(screen.getByTestId('card-tags').style.minWidth).toBe('30px');
   });
 
   it('không đủ chỗ cả chip tối thiểu thì còn "+n"; hẹp hơn nút thì không vẽ', () => {

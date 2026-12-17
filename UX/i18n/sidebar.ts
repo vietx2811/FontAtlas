@@ -57,6 +57,7 @@ export const SIDEBAR_I18N = {
   'side.notDownloaded': '{n} mục chưa tải về',
   'side.readyTip': '{n} font đã có trên máy',
   'side.tags': 'Thẻ',
+  'gft.tags.group': 'Google Fonts', 'gft.tags.tip': 'Thẻ lấy từ Google Fonts',
   'side.themeLight': 'Chuyển sang giao diện sáng',
   'side.themeDark': 'Chuyển sang giao diện tối',
   'side.themeToggle': 'Giao diện sáng/tối',

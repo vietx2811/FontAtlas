@@ -23,7 +23,8 @@ export function PersonalityBlock({ api, detail }: { api: Api; detail: FaceDetail
     <section className="fa-pers" data-testid="personality-block">
       <div className="fa-pers-head">
         <TermTip term="aaker" extra={t('per.title.tip')}><h3 tabIndex={0}>{t('per.title')}</h3></TermTip>
-        <span className="fa-pers-beta">{t('per.beta')}</span>
+        {/* giá trị từ tag Google Fonts do người gắn: không phải Beta */}
+        {chips.some(c => c.source !== 'google') && <span className="fa-pers-beta">{t('per.beta')}</span>}
       </div>
       <ul>
         {chips.map(c => (

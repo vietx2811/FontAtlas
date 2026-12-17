@@ -89,6 +89,11 @@
 .fa-tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 9px; }
 .fa-tag { height: 24px; padding: 0 9px; border-radius: 99px; background: var(--chrome-hover); font-size: var(--text-sm); color: var(--muted); }
 .fa-tag:hover { color: var(--fg); }
+.fa-tags-group { flex: 0 0 100%; display: flex; align-items: center; gap: 6px; height: 24px; margin-top: 4px; font-size: var(--text-sm); color: var(--muted); }
+.fa-tags-group:hover { color: var(--fg); }
+.fa-tags-group svg { transition: transform .12s; }
+.fa-tags-group[aria-expanded="true"] svg { transform: rotate(90deg); }
+.fa-tags-group span { margin-left: auto; font-variant-numeric: tabular-nums; }
 .fa-tag[aria-pressed="true"] { background: var(--fg); color: var(--sheet); }
 .fa-inline-input { margin: 2px 9px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--fg); font-size: 13px; }
 

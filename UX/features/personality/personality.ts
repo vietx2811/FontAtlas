@@ -30,10 +30,12 @@ export function personalityChips(info: PersonalityDimInfoDto[] | null | undefine
 /** Tooltip của một chiều: nghĩa + facet Aaker + nguồn + độ tin cậy + trạng thái Beta. */
 export function personalityTip(c: PersonalityChip, short = false): string {
   if (short) return [t(`per.dim.${c.dim}.tip` as I18nKey), c.validated ? t('per.beta.validated') : t('per.beta.unvalidated')].join('\n');
+  const about = [t(`per.dim.${c.dim}.tip` as I18nKey), tn('per.facets', { list: AAKER_FACETS[c.dim].join(', ') })];
+  // tag Feeling của Google Fonts do người gắn: không có độ tin cậy hay trạng thái mô hình
+  if (c.source === 'google') return [...about, t('gft.personality')].join('\n');
   const src = c.source === 'claude' ? t('per.src.claude') : t('per.src.head');
   return [
-    t(`per.dim.${c.dim}.tip` as I18nKey),
-    tn('per.facets', { list: AAKER_FACETS[c.dim].join(', ') }),
+    ...about,
     ...(c.confidence === undefined ? [] : [tn('per.source', { src, conf: Math.round(c.confidence * 100) })]),
     c.validated ? t('per.beta.validated') : t('per.beta.unvalidated'),
   ].join('\n');

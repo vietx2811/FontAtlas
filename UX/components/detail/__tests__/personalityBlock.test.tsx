@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { cleanup, act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import type { FaceDetailDto, PersonalityDto } from '../../../bindings';
@@ -57,5 +57,14 @@ describe('khối Personality · Beta ở panel chi tiết', () => {
       expect(tip).toContain('not yet validated');
       expect(tip).toContain('Aaker facets');
     } finally { setLocale('vi'); }
+  });
+
+  it('mọi chiều lấy từ tag Google Fonts thì không gắn Beta; còn một chiều đo thì vẫn Beta', async () => {
+    const g = (dim: PersonalityDto['dim']): PersonalityDto => ({ dim, score: 0.8, confidence: 1, source: 'google' });
+    await show([g('sincerity')]);
+    expect(screen.getByTestId('personality-block').querySelector('.fa-pers-beta')).toBeNull();
+    cleanup();
+    await show([g('sincerity'), p('ruggedness')]);
+    expect(screen.getByTestId('personality-block').querySelector('.fa-pers-beta')).not.toBeNull();
   });
 });

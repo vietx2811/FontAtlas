@@ -162,3 +162,18 @@ describe('ClassChip: likely (Serif/Script, chưa đủ chắc)', () => {
     expect(screen.getByTestId('class-chip').textContent).toContain('Uncertain');
   });
 });
+
+describe('ClassChip: theo tag Google Fonts', () => {
+  it('says the class comes from Google Fonts and what was measured, without a confidence figure', async () => {
+    mount(info({ source: 'google', autoClass: 'sans', confidence: 1 }));
+    const tip = await tipOf(screen.getByTestId('class-chip'));
+    expect(tip).toContain('Google Fonts');
+    expect(tip).toContain('Sans');
+    expect(tip).not.toContain('100%');
+    expect(screen.getByTestId('class-google')).toBeTruthy();
+  });
+  it('measured classes carry no Google mark', () => {
+    mount(info());
+    expect(screen.queryByTestId('class-google')).toBeNull();
+  });
+});

@@ -86,6 +86,8 @@ export const EN_MAIN: Record<MainKey, string> = {
   'class.maybe': 'probably {label}',
   'class.likely': 'Probably {label}',
   'class.machine': 'Machine says: {label}',
+  'gft.class': 'From Google Fonts tags · Machine says: {label}',
+  'gft.personality': 'Source: Google Fonts tags',
   'class.menu': 'Change class',
   'class.error': 'Couldn’t change the class: {msg}',
   'class.signal.measure': 'Measurements',

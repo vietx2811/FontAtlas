@@ -1,7 +1,7 @@
 import type { FaceRow } from './types';
 
 type Key = Pick<FaceRow, 'hashHex' | 'faceIndex'>;
-type Tag = { id: number; name: string };
+type Tag = { id: number; name: string; source?: string };
 
 /** Nguồn tag cho thẻ kiểu đơn (FaceRow không mang tag). Một bản = một vòng đời dữ liệu: đổi tag/nội dung thì Library tạo bản mới. */
 export type FaceTagSource = { tagsOf(row: Key): Promise<readonly Tag[]>; filtered: ReadonlySet<number> };

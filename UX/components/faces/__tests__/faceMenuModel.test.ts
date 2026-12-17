@@ -9,7 +9,7 @@ const actions = (): FaceMenuActions => ({
 });
 const ctx = (over: Partial<FaceMenuCtx> = {}): FaceMenuCtx => ({
   view: 'all', isFavorite: () => false, isActive: () => false,
-  collections: [{ id: 7, name: 'Menu quán', color: null, itemCount: 3 }], tags: [{ id: 2, name: 'Serif', faceCount: 5 }], actions: actions(), ...over,
+  collections: [{ id: 7, name: 'Menu quán', color: null, itemCount: 3 }], tags: [{ id: 2, name: 'Serif', source: 'user', faceCount: 5 }], actions: actions(), ...over,
 });
 const ids = (e: MenuEntry[]) => e.flatMap(x => ('id' in x && x.id && x.type !== 'sep' ? [x.id] : []));
 const find = (e: MenuEntry[], id: string) => e.find(x => 'id' in x && x.id === id) as Extract<MenuEntry, { label: string }>;
