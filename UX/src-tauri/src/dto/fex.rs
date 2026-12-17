@@ -18,6 +18,8 @@ pub struct FexReportDto {
     pub tags: Vec<String>,
     /// Số lượt thành viên ghép được.
     pub matched: u32,
+    /// Số face khác nhau ghép được (một face ở nhiều Set chỉ đếm một lần).
+    pub matched_fonts: u32,
     /// Tên PostScript không tìm thấy trên máy.
     pub unmatched: Vec<String>,
     /// Mã cho `fexUndo`; null khi xem trước hoặc không thêm gì.
@@ -32,4 +34,16 @@ pub struct FexUndoDto {
     pub removed: Vec<String>,
     /// Trong số đó, Set người dùng đã sửa sau khi nhập.
     pub edited: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct FexDetectDto {
+    /// File FontDatabase tìm thấy.
+    pub path: String,
+    /// Số Font Set trong file có ít nhất một font (chưa đối chiếu với máy).
+    pub sets: u32,
+    /// Số tag khác nhau từ điểm sao và nhãn màu.
+    pub tags: u32,
 }

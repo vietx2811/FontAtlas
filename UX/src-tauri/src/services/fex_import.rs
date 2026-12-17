@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use fontatlas_store::{FaceKey, FexCandidate, FexFont, FexLibrary, FexPlan, FexPlanSet, FexSource};
 use unicode_normalization::UnicodeNormalization;
 
-use crate::dto::fex::{FexReportDto, FexUndoDto};
+use crate::dto::fex::{FexDetectDto, FexReportDto, FexUndoDto};
+use std::ffi::OsString;
 use crate::error::CmdError;
 use crate::state::AppState;
 
@@ -28,19 +29,23 @@ impl Drop for Copy {
     }
 }
 
+fn not_fex_db(message: impl Into<String>) -> CmdError {
+    CmdError::new("not_fex_db", message)
+}
+
 /// Đọc qua bản chép trong cache; trả thư viện FEX, băm nội dung và đường dẫn nguồn.
 fn load(state: &AppState, path: &str) -> Result<(FexLibrary, String, String), CmdError> {
     let src = Path::new(path);
     let meta = std::fs::metadata(src).map_err(|e| CmdError::not_found(format!("không đọc được file: {e}")))?;
     if !meta.is_file() || meta.len() > MAX_DB_BYTES {
-        return Err(CmdError::invalid_arg("không phải FontDatabase của FontExplorer X"));
+        return Err(not_fex_db("không phải FontDatabase của FontExplorer X"));
     }
     let mut head = [0u8; 16];
     std::fs::File::open(src)
         .and_then(|mut f| f.read_exact(&mut head))
-        .map_err(|_| CmdError::invalid_arg("không phải FontDatabase của FontExplorer X"))?;
+        .map_err(|_| not_fex_db("không phải FontDatabase của FontExplorer X"))?;
     if &head != b"SQLite format 3\0" {
-        return Err(CmdError::invalid_arg("không phải FontDatabase của FontExplorer X"));
+        return Err(not_fex_db("không phải FontDatabase của FontExplorer X"));
     }
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -56,7 +61,7 @@ fn load(state: &AppState, path: &str) -> Result<(FexLibrary, String, String), Cm
     let file = std::fs::File::open(&db).map_err(|e| CmdError::internal(e.to_string()))?;
     hasher.update_reader(file).map_err(|e| CmdError::internal(e.to_string()))?;
     let hash = hasher.finalize().to_hex().to_string();
-    let lib = fontatlas_store::read_fex_db(&db).map_err(|e| CmdError::invalid_arg(e.to_string()))?;
+    let lib = fontatlas_store::read_fex_db(&db).map_err(|e| not_fex_db(e.to_string()))?;
     let canonical = std::fs::canonicalize(src).unwrap_or_else(|_| src.to_path_buf());
     Ok((lib, hash, canonical.to_string_lossy().into_owned()))
 }
@@ -81,7 +86,7 @@ impl Matcher {
     fn find(&self, f: &FexFont) -> Option<FaceKey> {
         let list = self.by_name.get(&(fold(&f.ps), fold(&f.family)))?;
         let style = fold(&f.style);
-        list.iter().find(|c| fold(&c.style) == style).or_else(|| list.first()).map(|c| c.key.clone())
+        list.iter().find(|c| fold(&c.style) == style).or_else(|| list.first()).map(|c| c.key)
     }
 }
 
@@ -90,7 +95,15 @@ struct Planned {
     skipped_empty: Vec<String>,
     skipped_smart: Vec<String>,
     matched: u32,
+    matched_fonts: u32,
     unmatched: Vec<String>,
+}
+
+/// Tag của một face: điểm sao và nhãn màu.
+fn tag_names(f: &FexFont) -> impl Iterator<Item = String> {
+    let rating = (f.rating > 0).then(|| format!("Rating {}", f.rating));
+    let label = (f.label > 0).then(|| format!("Label {}", f.label));
+    rating.into_iter().chain(label)
 }
 
 fn plan(lib: FexLibrary, matcher: &Matcher) -> Planned {
@@ -99,7 +112,7 @@ fn plan(lib: FexLibrary, matcher: &Matcher) -> Planned {
         by_container.entry(f.container).or_default().push(f);
     }
     let mut unmatched = BTreeSet::new();
-    let mut out = Planned { plan: FexPlan::default(), skipped_empty: Vec::new(), skipped_smart: lib.smart.clone(), matched: 0, unmatched: Vec::new() };
+    let mut out = Planned { plan: FexPlan::default(), skipped_empty: Vec::new(), skipped_smart: lib.smart.clone(), matched: 0, matched_fonts: 0, unmatched: Vec::new() };
     for s in &lib.sets {
         let mut seen: HashSet<([u8; 32], u32)> = HashSet::new();
         let mut faces = Vec::new();
@@ -127,13 +140,11 @@ fn plan(lib: FexLibrary, matcher: &Matcher) -> Planned {
             unmatched.insert(f.ps.clone());
             continue;
         };
-        if f.rating > 0 {
-            out.plan.tags.push((format!("Rating {}", f.rating), k.clone()));
-        }
-        if f.label > 0 {
-            out.plan.tags.push((format!("Label {}", f.label), k));
-        }
+        out.plan.tags.extend(tag_names(f).map(|t| (t, k)));
     }
+    let fonts: HashSet<([u8; 32], u32)> =
+        out.plan.sets.iter().flat_map(|s| &s.faces).chain(out.plan.tags.iter().map(|t| &t.1)).map(|k| (k.hash, k.face_index)).collect();
+    out.matched_fonts = fonts.len() as u32;
     out.unmatched = unmatched.into_iter().collect();
     out
 }
@@ -142,6 +153,45 @@ fn prepare(state: &AppState, path: &str) -> Result<(Planned, String, String), Cm
     let (lib, hash, canonical) = load(state, path)?;
     let candidates = state.with_store(|s| Ok(s.fex_candidates()?))?;
     Ok((plan(lib, &Matcher::new(candidates)), hash, canonical))
+}
+
+const DIRS: [&str; 2] = ["Library/Application Support/Linotype/FontExplorer X", "Library/Application Support/FontExplorer X"];
+const NAMES: [&str; 3] = ["FontExplorer X.fexsdb", "FontExplorer X.fexdb", "FontDatabase.db"];
+
+/// Nơi cần xét. Bản debug (mọi lượt QA) không bao giờ dò HOME thật: chỉ tệp `FONTATLAS_FEX_DB`.
+/// Bản phát hành bỏ qua biến đó và chỉ xét Application Support.
+fn candidates(debug: bool, qa_db: Option<OsString>, home: Option<OsString>) -> Vec<PathBuf> {
+    if debug {
+        return qa_db.map(PathBuf::from).into_iter().collect();
+    }
+    let Some(home) = home.map(PathBuf::from) else { return Vec::new() };
+    DIRS.iter().flat_map(|d| NAMES.map(|n| home.join(d).join(n))).collect()
+}
+
+/// Tệp đầu tiên đúng schema; tệp đúng tên mà không đọc được thì bỏ qua, không báo lỗi.
+fn probe(state: &AppState, paths: Vec<PathBuf>) -> Option<FexDetectDto> {
+    for path in paths {
+        if !path.is_file() {
+            continue;
+        }
+        let Some(path) = path.to_str() else { continue };
+        let Ok((lib, _, canonical)) = load(state, path) else { continue };
+        let filled: HashSet<i64> = lib.fonts.iter().map(|f| f.container).collect();
+        let sets = lib.sets.iter().filter(|s| s.containers.iter().any(|c| filled.contains(c))).count();
+        let tags: BTreeSet<String> = lib.fonts.iter().flat_map(tag_names).collect();
+        return Some(FexDetectDto { path: canonical, sets: sets as u32, tags: tags.len() as u32 });
+    }
+    None
+}
+
+/// Dò dưới `home` theo quy tắc của bản phát hành.
+pub fn detect(state: &AppState, home: &Path) -> Option<FexDetectDto> {
+    probe(state, candidates(false, None, Some(home.as_os_str().to_owned())))
+}
+
+/// Cho lệnh `fex_detect`: chỉ đọc, không có gì thì `None`.
+pub fn detect_auto(state: &AppState) -> Option<FexDetectDto> {
+    probe(state, candidates(cfg!(debug_assertions), std::env::var_os("FONTATLAS_FEX_DB"), std::env::var_os("HOME")))
 }
 
 /// Xem trước: chưa ghi gì.
@@ -158,6 +208,7 @@ pub fn preview(state: &AppState, path: &str) -> Result<FexReportDto, CmdError> {
         skipped_smart: p.skipped_smart,
         tags: tags.into_iter().collect(),
         matched: p.matched,
+        matched_fonts: p.matched_fonts,
         unmatched: p.unmatched,
         undo: None,
     })
@@ -176,6 +227,7 @@ pub fn import(state: &AppState, path: &str) -> Result<FexReportDto, CmdError> {
         skipped_smart: p.skipped_smart,
         tags: done.tags,
         matched: p.matched,
+        matched_fonts: p.matched_fonts,
         unmatched: p.unmatched,
         undo: (done.import_id != 0).then(|| done.import_id.to_string()),
     })
@@ -189,4 +241,28 @@ pub fn undo(state: &AppState, token: &str) -> Result<FexUndoDto, CmdError> {
     }
     let done = state.with_user(|u| Ok(u.fex_undo(id)?))?;
     Ok(FexUndoDto { removed: done.removed, edited: done.edited })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn os(s: &str) -> Option<OsString> {
+        Some(s.into())
+    }
+
+    /// Bản debug (mọi lượt QA) không bao giờ dò HOME thật; chỉ xét tệp QA chỉ định.
+    #[test]
+    fn debug_builds_only_look_at_the_qa_database() {
+        assert!(candidates(true, None, os("/h")).is_empty());
+        assert_eq!(candidates(true, os("/tmp/x.db"), os("/h")), [PathBuf::from("/tmp/x.db")]);
+    }
+
+    #[test]
+    fn release_ignores_the_qa_variable_and_never_looks_in_downloads() {
+        let found = candidates(false, os("/tmp/x.db"), os("/h"));
+        assert!(!found.is_empty());
+        assert!(found.iter().all(|p| p.starts_with("/h/Library/Application Support")), "{found:?}");
+        assert!(candidates(false, None, None).is_empty());
+    }
 }

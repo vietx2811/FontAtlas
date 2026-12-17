@@ -27,6 +27,8 @@ mod adapter {
         pub skipped_smart: Vec<String>,
         /// Số lượt thành viên ghép được.
         pub matched: usize,
+        /// Số face khác nhau ghép được.
+        pub matched_fonts: usize,
         /// PostScript name của mục không ghép được.
         pub unmatched: Vec<String>,
         /// Mã để hoàn tác (rỗng ở preview).
@@ -47,6 +49,7 @@ mod adapter {
             skipped_empty: r.skipped_empty,
             skipped_smart: r.skipped_smart,
             matched: r.matched as usize,
+            matched_fonts: r.matched_fonts as usize,
             unmatched: r.unmatched,
             undo: r.undo.unwrap_or_default(),
         }
@@ -64,6 +67,10 @@ mod adapter {
         let u = fex_import::undo(st, token).map_err(|e| format!("{e:?}"))?;
         Ok(Undone { removed: u.removed, edited: u.edited })
     }
+}
+
+fn code_of(st: &Arc<AppState>, db: &Path) -> String {
+    app_lib::services::fex_import::preview(st, db.to_str().unwrap()).unwrap_err().code
 }
 
 fn setup(root: &Path, bulk: usize) -> Arc<AppState> {
@@ -224,6 +231,8 @@ fn import_creates_font_sets_and_tags() {
     assert!(!after.tags.contains_key("Rating 5"), "mục không ghép được thì không tạo tag");
     assert_eq!(after.smart_rules, 0, "không tạo Smart Set");
     assert_eq!(after.activations, 0, "không nhập trạng thái bật");
+    let unique: BTreeSet<&str> = after.sets.values().chain(after.tags.values()).flatten().filter_map(|m| m.split('|').nth(1)).collect();
+    assert_eq!(r.matched_fonts, unique.len(), "một face nằm ở nhiều Set/tag chỉ đếm một lần");
 }
 
 #[test]
@@ -335,10 +344,34 @@ fn bad_input_is_an_error_and_writes_nothing() {
     }
     assert!(adapter::import(&st, &d.path().join("khong-co.db")).is_err());
     // SQLite hợp lệ nhưng không phải của FEX
+    assert_eq!(code_of(&st, &d.path().join("rac.db")), "not_fex_db");
     let other = d.path().join("khac.db");
     let c = rusqlite::Connection::open(&other).unwrap();
     c.execute_batch("CREATE TABLE ghi_chu(x TEXT); INSERT INTO ghi_chu VALUES ('a');").unwrap();
     drop(c);
     assert!(adapter::import(&st, &other).is_err());
+    assert_eq!(code_of(&st, &other), "not_fex_db");
+    assert_eq!(code_of(&st, &d.path().join("khong-co.db")), "not_found");
     assert_eq!(user_state(&st), before);
+}
+
+/// Dò DB của FEX dưới HOME (ở đây là thư mục tạm, không đụng ~/Library thật).
+#[test]
+fn detect_finds_only_a_real_fex_database_under_the_given_home() {
+    use app_lib::services::fex_import;
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), 0);
+    let home = d.path().join("home");
+    assert!(fex_import::detect(&st, &home).is_none(), "không có gì thì null, không lỗi");
+    let dir = home.join("Library/Application Support/Linotype/FontExplorer X");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("FontExplorer X.fexsdb"), [7u8; 4096]).unwrap();
+    assert!(fex_import::detect(&st, &home).is_none(), "file rác đúng tên không được nhận");
+    let db = dir.join("FontDatabase.db");
+    fex::write_fex_db(&fex::sample(0), &db);
+    let found = fex_import::detect(&st, &home).unwrap();
+    assert_eq!(PathBuf::from(&found.path), db.canonicalize().unwrap());
+    // số trong chính file FEX: Set có thành viên, và tag từ điểm sao/nhãn
+    let preview = adapter::preview(&st, &db).unwrap();
+    assert!(found.sets >= preview.sets.len() as u32 && found.tags > 0, "{found:?}");
 }

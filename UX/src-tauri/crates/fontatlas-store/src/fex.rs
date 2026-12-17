@@ -9,8 +9,8 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::error::StoreError;
 use crate::fold::vi_fold;
-use crate::ingest::FaceKey;
-use crate::open::{Store, hash_from_blob};
+use crate::ingest::{FaceKey, hash_from_blob};
+use crate::open::Store;
 
 const MAX_FONTS: usize = 500_000;
 const MAX_SETS: usize = 20_000;
