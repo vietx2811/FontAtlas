@@ -180,7 +180,7 @@ export function ClassCell({ face }: { face: CompareFace }): React.JSX.Element {
   const conf = Number.isFinite(c.confidence) ? Math.round(c.confidence * 100) : null;
   return (
     <div className="cmp-cls">
-      <span className="c" data-uncertain={uncertain}><TermTip term={classTermKey(c.class)}><span data-term={classTermKey(c.class)}>{classLabel(c.class)}</span></TermTip>{c.source === 'override' && <NoteMark inline kind="info" text={t('class.edited')} />}</span>
+      <span className="c" data-uncertain={uncertain}><TermTip term={classTermKey(c.class)}><span data-term={classTermKey(c.class)}>{classLabel(c.class)}</span></TermTip>{c.source === 'override' && <NoteMark inline kind="info" text={t('class.edited')} />}{c.source === 'google' && <NoteMark inline kind="info" text={t('gft.class', { label: c.autoClass ? classLabel(c.autoClass) : '—' })} />}</span>
       {uncertain && c.candidate && <span className="s">{t('class.maybe', { label: classLabel(c.candidate) })}</span>}
       {!uncertain && c.subclass && <TermTip term={subclassTermKey(c.subclass)}><span className="s" data-term={subclassTermKey(c.subclass)}>{subclassLabel(c.subclass)}</span></TermTip>}
       {traits.length > 0 && <span className="s">{traits.map(traitLabel).join(' · ')}</span>}

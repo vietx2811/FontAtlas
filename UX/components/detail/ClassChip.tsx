@@ -70,9 +70,14 @@ export function ClassChip({ api, face, info, onChanged }: Props): React.JSX.Elem
     els[(i + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length]?.focus();
   };
 
+  // tag do người gắn trên Google Fonts: không có độ chắc hay tín hiệu đo, chỉ nói nguồn và số đo của máy
+  const google = info.source === 'google';
+  const fromGoogle = google ? t('gft.class', { label: info.autoClass ? classLabel(info.autoClass) : '—' }) : '';
   const tip = [
-    t('class.tip.conf', { pct: Math.round(info.confidence * 100) }),
-    ...topSignals(info.signals).map(s => `${s.key ? '' : `${signalSource(s.source)}: `}${signalReason(s)} → ${classLabel(s.vote)}`),
+    ...(google ? [fromGoogle] : [
+      t('class.tip.conf', { pct: Math.round(info.confidence * 100) }),
+      ...topSignals(info.signals).map(s => `${s.key ? '' : `${signalSource(s.source)}: `}${signalReason(s)} → ${classLabel(s.vote)}`),
+    ]),
     traits.length ? traits.map(traitLabel).join(', ') : '',
     info.usage.length ? t('class.tip.usage', { usage: info.usage.map(usageLabel).join(', ') }) : '',
   ].filter(Boolean).join(' · ');
@@ -89,6 +94,7 @@ export function ClassChip({ api, face, info, onChanged }: Props): React.JSX.Elem
       </Tooltip>
       {likely && <NoteMark inline kind="info" glyph="?" testId="class-likely" text={t('class.likely', { label: classLabel(likely) })} />}
       {!uncertain && info.secondary && <NoteMark inline kind="info" testId="class-secondary" text={t('class.secondary', { label: [classLabel(info.secondary.class), info.secondary.subclass ? subclassLabel(info.secondary.subclass) : ''].filter(Boolean).join(' · ') })} />}
+      {google && <NoteMark inline kind="info" testId="class-google" text={fromGoogle} />}
       {overridden && <Tooltip label={t('class.machine', { label: info.autoClass ? classLabel(info.autoClass) : '—' })}><span className="fa-class-edited" tabIndex={0}>{t('class.edited')}</span></Tooltip>}
       {open && <div ref={menu} role="menu" aria-label={t('class.menu')} className="fa-class-menu" onKeyDown={onMenuKey}>
         {PICKABLE.map(c => <button key={c} type="button" role="menuitemradio" aria-checked={info.class === c} data-current={info.class === c} onClick={() => void act(() => api.setClassificationOverride({ face, class: c, subclass: null }))}>{classLabel(c)}<small>{classGloss(c)}</small></button>)}

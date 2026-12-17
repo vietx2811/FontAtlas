@@ -58,6 +58,7 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'side.notDownloaded': '{n} items not downloaded',
   'side.readyTip': '{n} fonts already on this device',
   'side.tags': 'Tags',
+  'gft.tags.group': 'Google Fonts', 'gft.tags.tip': 'Tags from Google Fonts',
   'side.themeLight': 'Switch to the light theme',
   'side.themeDark': 'Switch to the dark theme',
   'side.themeToggle': 'Light/dark theme',

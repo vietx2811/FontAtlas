@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FamilyCardDto } from '../../bindings';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { formatNumber, t, useLocale } from '../../i18n';
+import { userTagsFirst } from '../../store/tags';
 import './familyCard.css';
 
 /** Số chip tag hiện thẳng ở chân thẻ; phần còn lại nằm sau "+n". */
@@ -11,7 +12,9 @@ export type CardTag = { label: string; hot: boolean; isClass?: boolean; /** Lớ
 
 /** Ưu tiên: tag đang lọc → tag của người dùng → class (hoặc danh mục nguồn khi chưa đo). */
 export function cardTags(card: Pick<FamilyCardDto, 'tagIds' | 'class' | 'category'> & { likely?: string | null }, tagNames: ReadonlyMap<number, string>, filtered: ReadonlySet<number>): CardTag[] {
-  const mine = card.tagIds.filter(id => tagNames.has(id)).sort((a, b) => Number(filtered.has(b)) - Number(filtered.has(a)));
+  // thứ tự theo `tagNames` (lưới dựng với tag người dùng đứng trước tag Google Fonts)
+  const rank = new Map([...tagNames.keys()].map((id, i) => [id, i]));
+  const mine = card.tagIds.filter(id => tagNames.has(id)).sort((a, b) => Number(filtered.has(b)) - Number(filtered.has(a)) || rank.get(a)! - rank.get(b)!);
   const out: CardTag[] = mine.map(id => ({ label: tagNames.get(id)!, hot: filtered.has(id) }));
   const cls = card.class ?? card.category;
   // Class không chắc thì không dựng chip (chip không nói được gì, và "Uncertain" không phải thuật ngữ chữ).
@@ -21,8 +24,8 @@ export function cardTags(card: Pick<FamilyCardDto, 'tagIds' | 'class' | 'categor
 }
 
 /** Thẻ kiểu đơn không mang class: chỉ tag gán cho face, tag đang lọc đứng đầu. */
-export function faceTags(tags: ReadonlyArray<{ id: number; name: string }>, filtered: ReadonlySet<number>): CardTag[] {
-  return tags.map(x => ({ label: x.name, hot: filtered.has(x.id) })).sort((a, b) => Number(b.hot) - Number(a.hot));
+export function faceTags(tags: ReadonlyArray<{ id: number; name: string; source?: string }>, filtered: ReadonlySet<number>): CardTag[] {
+  return userTagsFirst(tags).map(x => ({ label: x.name, hot: filtered.has(x.id) })).sort((a, b) => Number(b.hot) - Number(a.hot));
 }
 
 const LICENSE_KEY: Record<string, 'view.license.ofl' | 'view.license.apache' | 'view.license.other' | 'view.license.unknown'> = { ofl: 'view.license.ofl', apache: 'view.license.apache', other: 'view.license.other', unknown: 'view.license.unknown' };

@@ -147,6 +147,8 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const activation = useActivationFlow(api);
+  // Tag tạo từ Google Fonts có thể rất nhiều: gom một nhóm gập lại, để tag của người dùng không bị chìm.
+  const [googleToggle, setGoogleToggle] = useState<boolean | null>(null);
   const [removingSrc, setRemovingSrc] = useState<SourceDto | null>(null);
   const [syncing, setSyncing] = useState<SourceDto | null>(null);
   const [colouring, setColouring] = useState<TagDto | null>(null);
@@ -555,6 +557,21 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
   const libMark = (s: SourceDto) => ((s.notInLibrary ?? 0) > 0
     ? <Tooltip label={t('lib.notIn.tip', { n: formatNumber(s.notInLibrary!) })}><span className="fa-status" data-testid="src-notin" role="img" tabIndex={0} aria-label={t('lib.notIn', { n: formatNumber(s.notInLibrary!) })}><Icon name="book" size={12} />{s.notInLibrary}</span></Tooltip>
     : null);
+  const userTags = tags.filter(x => x.source !== 'google');
+  const googleTags = tags.filter(x => x.source === 'google');
+  const filteredTagIds = useUiStore(s => s.filters.tagIds);
+  // chưa bấm lần nào thì mở khi đang lọc theo một tag trong nhóm
+  const googleOpen = googleToggle ?? googleTags.some(x => filteredTagIds?.includes(x.id));
+  const tagChip = (t: TagDto) => (renamingTag === t.id
+              ? <input key={t.id} className="fa-inline-input fa-tag-input" data-testid="tag-rename" aria-label={tl('smenu.tag.renameLabel')} autoFocus defaultValue={t.name}
+                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTagRename(t.id, true); } }}
+                  onBlur={e => void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'blur')} />
+              : (
+              <button key={t.id} data-tag-id={t.id} data-drop-tag={isSystemTag(t.name) ? undefined : t.id} data-drop-name={t.name} data-drop-over={tagOver(t.id)} data-drop-armed={dragging && !isSystemTag(t.name) ? 'true' : undefined} type="button" className="fa-tag" style={tagColours[String(t.id)] ? ({ '--tag-c': tagColours[String(t.id)] } as React.CSSProperties) : undefined} data-coloured={tagColours[String(t.id)] ? 'true' : undefined} aria-pressed={tag === String(t.id)} data-context={ctx?.kind === 'tag' && ctx.id === t.id ? 'true' : undefined}
+                onContextMenu={e => { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); }}
+                onKeyDown={e => { if (e.key === 'F2' && !isSystemTag(t.name)) { e.preventDefault(); setRenamingTag(t.id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: 0, y: 0, keyboard: true, el: e.currentTarget }); } }} onClick={() => setTag(tag === String(t.id) ? null : String(t.id))}>{t.name}</button>
+            ));
+
   return (
     <>
     <CloudAsk api={api} sources={sources} />
@@ -595,15 +612,13 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
 
         <NavSection title={t('side.tags')} open={open.tag} onToggle={() => toggleSection('tag')}>
           <div className="fa-tags">
-            {tags.map(t => renamingTag === t.id
-              ? <input key={t.id} className="fa-inline-input fa-tag-input" data-testid="tag-rename" aria-label={tl('smenu.tag.renameLabel')} autoFocus defaultValue={t.name}
-                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'enter'); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endTagRename(t.id, true); } }}
-                  onBlur={e => void commitTagRename(t, e.currentTarget.value, e.currentTarget, 'blur')} />
-              : (
-              <button key={t.id} data-tag-id={t.id} data-drop-tag={isSystemTag(t.name) ? undefined : t.id} data-drop-name={t.name} data-drop-over={tagOver(t.id)} data-drop-armed={dragging && !isSystemTag(t.name) ? 'true' : undefined} type="button" className="fa-tag" style={tagColours[String(t.id)] ? ({ '--tag-c': tagColours[String(t.id)] } as React.CSSProperties) : undefined} data-coloured={tagColours[String(t.id)] ? 'true' : undefined} aria-pressed={tag === String(t.id)} data-context={ctx?.kind === 'tag' && ctx.id === t.id ? 'true' : undefined}
-                onContextMenu={e => { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: e.clientX, y: e.clientY, keyboard: false, el: e.currentTarget }); }}
-                onKeyDown={e => { if (e.key === 'F2' && !isSystemTag(t.name)) { e.preventDefault(); setRenamingTag(t.id); } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); openCtx('tag', t.id, t.name)({ x: 0, y: 0, keyboard: true, el: e.currentTarget }); } }} onClick={() => setTag(tag === String(t.id) ? null : String(t.id))}>{t.name}</button>
-            ))}
+            {userTags.map(tagChip)}
+            {googleTags.length > 0 && <Tooltip label={tl('gft.tags.tip')}>
+              <button type="button" className="fa-tags-group" data-testid="tags-google" aria-expanded={googleOpen} onClick={() => setGoogleToggle(!googleOpen)}>
+                <Icon name="chevron" size={11} />{tl('gft.tags.group')}<span>{googleTags.length}</span>
+              </button>
+            </Tooltip>}
+            {googleOpen && googleTags.map(tagChip)}
           </div>
         </NavSection>
         </>)}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { userTagsFirst } from '../../store/tags';
 import type { Api } from '../../api';
 import type { FaceDetailDto, FamilyStyleDto, TagDto } from '../../bindings';
 import { formatNumber, t, tn, useLocale } from '../../i18n';
@@ -48,7 +49,7 @@ export function FamilyInfo({ api, family }: { api: Api; family: string }): React
       {item('lang', t('fam.info.lang'), 'Ặ', [detail.vietnamese.supports ? 'VI' : null, ...scriptNames(m.scripts)].filter(Boolean).join(' · ') || '—')}
       {item('source', t(inLibrary ? 'fam.info.inLibrary' : 'fam.info.inFolder'), <Icon name={inLibrary ? 'book' : 'folder'} size={13} />, inLibrary ? 'Library' : 'Local')}
       {m.designer?.trim() && item('designer', t('fam.info.designer'), '✎', m.designer.trim())}
-      {tags.length > 0 && item('tags', t('fam.info.tags'), '#', tags.map(x => x.name).join(' · '))}
+      {tags.length > 0 && item('tags', t('fam.info.tags'), '#', userTagsFirst(tags).map(x => x.name).join(' · '))}
     </ul>
   );
 }

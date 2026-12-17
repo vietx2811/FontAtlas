@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { userTagsFirst } from '../../store/tags';
 import type { ReactNode } from 'react';
 import type { Api, CollectionDto, FaceKeyDto, TagDto } from '../../api';
 import type { CaseSummaryDto } from '../../bindings';
@@ -78,7 +79,7 @@ export function FaceActionsProvider({ api, children }: { api: Api; children: Rea
     let alive = true;
     setData(null);
     Promise.all([api.listCollections(), api.listTags(), api.listCases().catch(() => [] as CaseSummaryDto[])]).then(
-      ([cols, tags, cases]) => { if (alive) setData({ cols, tags, cases }); },
+      ([cols, tags, cases]) => { if (alive) setData({ cols, tags: userTagsFirst(tags), cases }); },
       e => { if (alive) { setData({ cols: [], tags: [], cases: [] }); say('error', t('faces.listFail', { msg: errText(e) })); } },
     );
     return () => { alive = false; };
