@@ -63,6 +63,8 @@ pub enum ScanEvent {
         count: u32,
         trigger: ScanTrigger,
     },
+    /// Bản thẻ họ mới đã dựng xong ở nền sau khi quét: lưới đọc lại.
+    CardsReady,
     Paused,
     Resumed,
     Finished {

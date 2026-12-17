@@ -80,7 +80,8 @@ export async function startScanSync(api: Api, store: ScanStore = useScanStore): 
             action: { label: t('scan.grant'), run: () => { void openPrivacySettings(); } },
           }));
       } else useNoticeStore.getState().push({ kind: 'error', text: t('scan.fail', { code: e.error.code, msg: e.error.message }) });
-    } else if (e.type === 'idle') { set({ scanning: false, written: 0 }); if (changed) bumpNow(); changed = false; } // xác nhận total=0 khi hết quét do LibraryGrid tự làm (scanning true→false)
+    } else if (e.type === 'cardsReady') { bumpNow(); } // sau quét backend trả thẻ cũ tới khi dựng xong bản mới
+    else if (e.type === 'idle') { set({ scanning: false, written: 0 }); if (changed) bumpNow(); changed = false; } // xác nhận total=0 khi hết quét do LibraryGrid tự làm (scanning true→false)
   }, 'scan.store');
   try {
     const st = await api.scanStatus();
