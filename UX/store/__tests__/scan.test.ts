@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../api/mock';
 import { useNoticeStore } from '../notices';
-import { BUMP_THROTTLE_MS, createScanStore, startScanSync } from '../scan';
+import { BUMP_THROTTLE_MS, createScanStore, startScanSync, IDLE_COALESCE_MS } from '../scan';
 
 beforeEach(() => { vi.useFakeTimers(); useNoticeStore.setState({ notices: [] }); });
 afterEach(() => vi.useRealTimers());
@@ -125,6 +125,7 @@ describe('scan store: trigger + changed (02)', () => {
     expect(s.getState().scanning).toBe(true);
     const v0 = s.getState().version;
     push({ type: 'finished', sourceId: 1, changed: true, trigger: 'user', stats: {} });
+    push({ type: 'idle' });
     expect(s.getState().version).toBe(v0 + 1);
   });
 });
@@ -140,6 +141,7 @@ describe('scan store: changed=false / purged', () => {
     push({ type: 'finished', sourceId: 1, changed: false, trigger: 'user', stats: { purged: 0 } });
     expect(s.getState().version).toBe(v0);
     push({ type: 'finished', sourceId: 1, changed: false, trigger: 'user', stats: { purged: 2 } });
+    push({ type: 'idle' });
     expect(s.getState().version).toBe(v0 + 1);
   });
 });
@@ -154,33 +156,39 @@ describe('scan store: một lượt một bump', () => {
     return { s, push: (e: object) => push(e) };
   };
   const stats = (o: object = {}) => ({ missing: 0, purged: 0, relinked: 0, failed: 0, ...o });
-  it('facesAdded → finished → idle chỉ 1 bump', async () => {
+  // Trong lúc quét, backend được phép trả thẻ cũ; chỉ lượt đọc SAU khi hết hàng mới chắc chắn mới.
+  it('facesAdded → finished → idle: đọc lại lúc hết quét dù lượt này đã đọc giữa chừng', async () => {
     const { s, push } = await setup();
     const v0 = s.getState().version;
     push({ type: 'queued', sourceId: 1, trigger: 'user' });
     push({ type: 'facesAdded', sourceId: 1, count: 2, trigger: 'user' });
+    expect(s.getState().version).toBe(v0 + 1);
     push({ type: 'finished', sourceId: 1, changed: true, trigger: 'user', stats: stats() });
     push({ type: 'idle' });
-    expect(s.getState().version).toBe(v0 + 1);
+    expect(s.getState().version).toBe(v0 + 2); // finished + idle liền nhau: một lượt đọc
   });
-  it('bump đang chờ (throttle) được finished xả, vẫn đúng 1 lần thêm', async () => {
+  it('bump đang chờ (throttle) được gộp vào lượt đọc lúc idle', async () => {
     const { s, push } = await setup();
     push({ type: 'queued', sourceId: 1, trigger: 'user' });
     push({ type: 'facesAdded', sourceId: 1, count: 1, trigger: 'user' }); // bump ngay
     const v1 = s.getState().version;
     push({ type: 'facesAdded', sourceId: 1, count: 1, trigger: 'user' }); // chờ throttle
     push({ type: 'finished', sourceId: 1, changed: true, trigger: 'user', stats: stats() });
-    expect(s.getState().version).toBe(v1 + 1);
     push({ type: 'idle' });
     expect(s.getState().version).toBe(v1 + 1);
   });
-  it('có xoá/đổi chỗ (missing/purged) mà facesAdded không báo: finished vẫn bump lại', async () => {
+  it('còn nguồn khác đang chờ: sau finished vẫn đọc lại (hơi trễ), rồi đọc nữa lúc idle', async () => {
     const { s, push } = await setup();
-    push({ type: 'queued', sourceId: 1, trigger: 'user' });
-    push({ type: 'facesAdded', sourceId: 1, count: 1, trigger: 'user' });
-    const v1 = s.getState().version;
-    push({ type: 'finished', sourceId: 1, changed: true, trigger: 'user', stats: stats({ missing: 2 }) });
-    expect(s.getState().version).toBe(v1 + 1);
+    vi.useFakeTimers();
+    try {
+      const v0 = s.getState().version;
+      push({ type: 'finished', sourceId: 1, changed: true, trigger: 'user', stats: stats({ missing: 2 }) });
+      vi.advanceTimersByTime(IDLE_COALESCE_MS);
+      expect(s.getState().version).toBe(v0 + 1);
+      push({ type: 'finished', sourceId: 2, changed: false, trigger: 'user', stats: stats() });
+      push({ type: 'idle' });
+      expect(s.getState().version).toBe(v0 + 2);
+    } finally { vi.useRealTimers(); }
   });
 });
 
@@ -229,6 +237,7 @@ describe('scan store: sourcesRev (chỉ nạp lại danh sách nguồn)', () => 
     const { s, push } = await setup();
     const { version: v0, sourcesRev: r0 } = s.getState();
     push(fin(true, 3, { analyzed: 2 }));
+    push({ type: 'idle' });
     expect(s.getState().sourcesRev).toBe(r0);
     expect(s.getState().version).toBe(v0 + 1);
   });
