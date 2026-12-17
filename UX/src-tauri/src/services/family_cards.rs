@@ -605,11 +605,13 @@ fn scanning(state: &AppState) -> bool {
     match SCANNING.load(std::sync::atomic::Ordering::SeqCst) {
         1 => true,
         2 => false,
-        _ => {
-            let s = state.scans.status();
-            s.running && !s.paused
-        }
+        _ => scan_active(&state.scans.status()),
     }
+}
+
+fn scan_active(s: &crate::dto::library::ScanStatusDto) -> bool {
+    // không dùng `running`: nó còn true lúc phát `Idle` (đang chạy móc sau quét)
+    !s.paused && (s.current_source_id.is_some() || !s.queued.is_empty())
 }
 
 /// Bản cũ dùng tạm được khi đang quét: chỉ khác ở dữ liệu quét/việc nền ghi (DB, độ phủ ngôn ngữ).
@@ -1227,6 +1229,17 @@ pub fn preview_family_style(state: &AppState, key: &FamilyKeyDto, style_index: u
 #[cfg(test)]
 mod scripts_tests {
     use super::family_scripts;
+
+    /// Lúc `Idle` phát ra thì `running` còn true (giữ tới khi móc xong): khi đó lượt đọc lại của giao diện phải nhận thẻ mới.
+    #[test]
+    fn a_queue_with_nothing_left_is_not_scanning_even_while_running() {
+        let st = |running, paused, current_source_id, queued: &[i64]| super::scan_active(&crate::dto::library::ScanStatusDto { running, paused, current_source_id, queued: queued.to_vec() });
+        assert!(st(true, false, Some(1), &[]));
+        assert!(st(true, false, None, &[2]), "giữa hai nguồn");
+        assert!(!st(true, false, None, &[]), "lúc Idle");
+        assert!(!st(true, true, Some(1), &[2]), "tạm dừng");
+        assert!(!st(false, false, None, &[]));
+    }
 
     fn v(x: &[&str]) -> Vec<String> {
         x.iter().map(|s| s.to_string()).collect()
