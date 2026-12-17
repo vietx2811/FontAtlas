@@ -58,6 +58,13 @@ fn lib() -> Lib {
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let rows = library::query_faces(&st, &FaceQueryDto { limit: 100, ..Default::default() }).unwrap().items;
     let faces: Vec<_> = rows.iter().map(|r| (r.family.clone(), FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index })).collect();
+    // Hàng đợi quét rỗng chưa có nghĩa chỉ mục trong bộ nhớ đã nạp đủ face (đôi khi trễ khi máy tải nặng).
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let lang = app_lib::dto::analysis::LangDto::En;
+    while faces.len() < 3 || faces.iter().any(|(_, k)| app_lib::services::analysis::get_face(&st, k, lang).is_err()) {
+        assert!(std::time::Instant::now() < deadline, "chỉ mục chưa nạp đủ face: {faces:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
     let ps = |file: &str| fontatlas_core::analyze_path(&fixture(file)).unwrap().faces[0].metadata.postscript_name.clone().unwrap();
     let bytes = std::fs::read(fixture("roboto.ttf")).unwrap();
     let sha: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
