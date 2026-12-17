@@ -110,6 +110,13 @@ pub struct NewCombo {
     pub slots: Vec<(String, FaceKey)>,
 }
 
+/// Giữ khoá ghi user.db NGAY khi mở khối, trước lượt đọc đầu tiên. Đọc rồi mới ghi trong transaction trì hoãn mà một
+/// kết nối khác ghi xen giữa thì SQLite trả "database is locked" ngay, `busy_timeout` không chờ.
+fn lock_user(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    conn.execute("UPDATE u.cases SET id = id WHERE 0", [])?;
+    Ok(())
+}
+
 /// Khối nguyên tử lồng được (SAVEPOINT): lỗi hoặc thả mà chưa `commit` thì hoàn tác. Dùng thay cho transaction
 /// để các thao tác gộp lại (`peek_open`) vẫn là MỘT đơn vị dù mỗi bước đã tự bọc.
 pub(crate) struct Atomic<'a> {
@@ -120,7 +127,9 @@ pub(crate) struct Atomic<'a> {
 impl<'a> Atomic<'a> {
     pub(crate) fn begin(conn: &'a rusqlite::Connection) -> rusqlite::Result<Atomic<'a>> {
         conn.execute_batch("SAVEPOINT atomic_block")?;
-        Ok(Atomic { conn, done: false })
+        let block = Atomic { conn, done: false };
+        lock_user(conn)?;
+        Ok(block)
     }
     pub(crate) fn commit(mut self) -> rusqlite::Result<()> {
         self.done = true;
@@ -464,6 +473,7 @@ impl Store {
         let anchor_role = anchor_role.as_str();
         self.conn.execute_batch("SAVEPOINT peek_open")?;
         let run = |s: &mut Store| -> Result<PeekOutcome, StoreError> {
+            lock_user(&s.conn)?;
             let (case_id, created) = match case_id {
                 Some(id) => (id, false),
                 None => match s.latest_case()? {
@@ -508,6 +518,7 @@ impl Store {
     pub fn add_to_latest_case(&mut self, keys: &[FaceKey], origin: &str) -> Result<(i64, usize, usize, bool), StoreError> {
         self.conn.execute_batch("SAVEPOINT add_latest")?;
         let run = |s: &mut Store| -> Result<(i64, usize, usize, bool), StoreError> {
+            lock_user(&s.conn)?;
             let (id, created) = match s.latest_case()? {
                 Some(id) => (id, false),
                 None => (s.create_case("Pairing 1", None, None)?, true),
