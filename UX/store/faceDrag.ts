@@ -58,7 +58,7 @@ export function edgeScrollSpeed(r: { left: number; right: number; top: number; b
   return (up > down ? -1 : 1) * Math.max(2, Math.round(EDGE_MAX * Math.min(1, depth / edge)));
 }
 /** Cuộn một nhịp mọi cột đang nằm dưới con trỏ; trả true nếu có cột thật sự dịch. */
-function edgeScroll(x: number, y: number): boolean {
+export function edgeScroll(x: number, y: number): boolean {
   let moved = false;
   for (const el of document.querySelectorAll<HTMLElement>('[data-drag-scroll]')) {
     const v = edgeScrollSpeed(el.getBoundingClientRect(), x, y);

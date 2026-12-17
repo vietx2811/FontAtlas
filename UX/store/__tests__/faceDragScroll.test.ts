@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginFaceDrag, cancelFaceDrag, edgeScrollSpeed } from '../faceDrag';
+import { hoverFinderDrop, useFinderDropStore } from '../finderDrop';
 import type { FaceRow } from '../../features/library-grid/types';
 
 const rect = { left: 0, right: 200, top: 100, bottom: 500 };
@@ -54,5 +55,35 @@ describe('sidebar tự cuộn khi kéo font', () => {
     const c = el.scrollTop;
     vi.advanceTimersByTime(200);
     expect(el.scrollTop).toBe(c);
+  });
+});
+
+describe('sidebar tự cuộn khi kéo file từ Finder vào', () => {
+  beforeEach(() => { vi.useFakeTimers(); document.elementFromPoint = () => null; });
+  afterEach(() => { hoverFinderDrop(null); vi.runAllTimers(); vi.useRealTimers(); document.body.innerHTML = ''; });
+
+  it('file đứng yên ở mép dưới thì cột cuộn tiếp; rời cửa sổ hoặc thả thì ngừng', () => {
+    const el = scroller();
+    hoverFinderDrop({ x: 100, y: 490 }); // webview chỉ báo khi con trỏ nhúc nhích
+    vi.advanceTimersByTime(200);
+    const a = el.scrollTop;
+    expect(a).toBeGreaterThan(300);
+    vi.advanceTimersByTime(200);
+    expect(el.scrollTop).toBeGreaterThan(a);
+    hoverFinderDrop(null);
+    const b = el.scrollTop;
+    vi.advanceTimersByTime(200);
+    expect(el.scrollTop).toBe(b);
+  });
+
+  it('cuộn xong thì đích sáng là mục mới nằm dưới con trỏ', () => {
+    const el = scroller();
+    const item = (id: number) => { const d = document.createElement('div'); d.setAttribute('data-drop-col', String(id)); d.dataset.dropName = `S${id}`; document.body.append(d); return d; };
+    const first = item(1), second = item(2);
+    document.elementFromPoint = () => (el.scrollTop > 330 ? second : first);
+    hoverFinderDrop({ x: 100, y: 490 });
+    expect(useFinderDropStore.getState().over?.id).toBe(1);
+    vi.advanceTimersByTime(300);
+    expect(useFinderDropStore.getState().over?.id).toBe(2);
   });
 });
