@@ -112,3 +112,13 @@ export function CardTagChips({ tags: given = NO_TAGS }: { tags?: readonly CardTa
     </>
   );
 }
+
+/** Chip phân loại đứng riêng ở ô cố định của dòng thông tin, để cùng một chỗ trên mọi thẻ. */
+export function ClassChip({ tag }: { tag: CardTag }): React.JSX.Element {
+  useLocale();
+  return (
+    <Tooltip label={tag.likely ? t('class.likely', { label: tag.label }) : t('fam.class.tip', { name: tag.label })}>
+      <span className="fa-fam-tag" data-likely={tag.likely || undefined} data-testid="card-tag" tabIndex={0}>{tag.label}{tag.likely && <i className="fa-fam-q" aria-hidden="true"> ?</i>}</span>
+    </Tooltip>
+  );
+}
