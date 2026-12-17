@@ -866,6 +866,27 @@ fn c_paths_and_files_stay_off_until_the_user_switches_them_on_and_every_send_is_
     let p = m.ok("get_font_path", json!({ "ref": a }));
     let path = p["path"].as_str().unwrap();
     assert!(path.starts_with(lib.root.to_str().unwrap()) && Path::new(path).is_file(), "{p}");
+    // bản chép của app trong Thư viện (thấy gần nhất) không được chen trước vị trí gốc của người dùng;
+    // chỉ khi vị trí gốc mất thì mới gửi bản chép
+    let copy = lib.data.join("Library").join("copy.ttf");
+    std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    std::fs::copy(path, &copy).unwrap();
+    let u = rusqlite::Connection::open(lib.data.join("user.db")).unwrap();
+    u.execute("DELETE FROM sources WHERE kind = 'library'", []).unwrap();
+    u.execute("INSERT INTO sources(source_id,kind,name,path,enabled,created_at) VALUES (999,'library','Library',?1,1,1)", [lib.data.join("Library").to_str().unwrap()]).unwrap();
+    let c = rusqlite::Connection::open(lib.data.join("library.db")).unwrap();
+    c.execute(
+        "INSERT INTO file_locations(file_id,source_id,path,size,mtime_ns,last_seen_at) SELECT file_id, 999, ?2, size, mtime_ns, last_seen_at + 1000 FROM file_locations WHERE path = ?1",
+        [path, copy.to_str().unwrap()],
+    )
+    .unwrap();
+    assert_eq!(m.ok("get_font_path", json!({ "ref": a }))["path"], path);
+    c.execute("UPDATE file_locations SET missing = 1 WHERE source_id <> 999 AND file_id IN (SELECT file_id FROM file_locations WHERE source_id = 999)", []).unwrap();
+    assert_eq!(m.ok("get_font_path", json!({ "ref": a }))["path"], copy.to_str().unwrap());
+    c.execute("UPDATE file_locations SET missing = 0", []).unwrap();
+    c.execute("DELETE FROM file_locations WHERE source_id = 999", []).unwrap();
+    u.execute("DELETE FROM sources WHERE source_id = 999", []).unwrap();
+    drop((c, u));
     let f = m.call("get_font_file", json!({ "ref": a }));
     let content = f["result"]["content"].as_array().unwrap();
     let blob = content.iter().find(|c| c["type"] == "resource").unwrap_or_else(|| panic!("{f}"));
@@ -875,7 +896,7 @@ fn c_paths_and_files_stay_off_until_the_user_switches_them_on_and_every_send_is_
     assert!(f["result"]["structuredContent"]["licenseNotice"].as_str().unwrap().contains("responsibility"));
     assert!(f["result"]["structuredContent"].get("_file").is_none() && !f["result"]["structuredContent"].to_string().contains(&lib.root.to_string_lossy().to_string()));
     let log = ai_control::list_share_log(&st, 10).unwrap();
-    assert_eq!(log.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["file", "path"], "mỗi lần gửi một dòng nhật ký: {log:?}");
+    assert_eq!(log.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["file", "path", "path", "path"], "mỗi lần gửi một dòng nhật ký: {log:?}");
     assert_eq!(log[0].app, "test");
 
     // công tắc tắt trong app → app từ chối dù DB MCP đọc được cũ (kiểm kép)
