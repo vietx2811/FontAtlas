@@ -159,3 +159,24 @@ fn facets_count_catalogue_families_and_ignore_their_own_filter() {
     let f = fc::facets_families(&st, &google(Some(FaceQueryDto { formats: vec!["otf".into()], ..q() }))).unwrap();
     assert_eq!((f.total, facet(&f, "format").0), (1, pairs(&[("otf", 1), ("ttf", 4)])));
 }
+
+#[test]
+fn text_search_ignores_vietnamese_marks_in_names_and_designers() {
+    let d = tempfile::tempdir().unwrap();
+    let st = AppState::new(AppDirs::under(&d.path().join("data")), Box::new(NoActivation));
+    boot::run_boot(&st);
+    let mut dep = family("Đẹp Chữ", "SERIF", "OFL", &[(400, false)], None, true, "ttf", 1);
+    dep.designers = vec!["Nguyễn Văn Á".into()];
+    let plain = family("Alpha Sans", "SANS_SERIF", "OFL", &[(400, false)], None, false, "ttf", 2);
+    gf::set_catalog_for_test(&st, Catalog { schema_version: 1, repo_commit: "0".repeat(40), families: vec![dep, plain] });
+    let names = |text: &str| -> Vec<String> {
+        let q = FamilyQueryDto { text: Some(text.into()), ..Default::default() };
+        fc::query_families(&st, &q).unwrap().items.into_iter().map(|c| c.family).collect()
+    };
+    for text in ["dep", "DEP CHU", "depchu", "đẹp", "nguyen van a", "Nguyễn"] {
+        assert_eq!(names(text), ["Đẹp Chữ"], "{text}");
+    }
+    assert_eq!(names("alphasans"), ["Alpha Sans"]);
+    assert_eq!(names("zzz"), Vec::<String>::new());
+    assert_eq!(names("  ").len(), 2);
+}

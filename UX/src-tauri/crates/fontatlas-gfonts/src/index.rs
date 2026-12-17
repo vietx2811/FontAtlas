@@ -2,6 +2,9 @@
 
 use std::collections::HashMap;
 
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
+
 use crate::catalog::{Catalog, Family};
 
 #[derive(Debug, Clone, Default)]
@@ -21,6 +24,17 @@ pub struct Index {
     pub catalog: Catalog,
     by_name: HashMap<String, usize>,
     by_ps: HashMap<String, usize>,
+    /// Song song với `catalog.families`: tên họ và nhà thiết kế đã bỏ dấu, cho `search`.
+    text: Vec<Vec<String>>,
+}
+
+/// Cùng quy tắc với `fontatlas_store::vi_fold`: bỏ dấu (kể cả đ), chữ thường, gộp khoảng trắng.
+pub fn fold(s: &str) -> String {
+    let plain: String = s.nfd().filter(|c| !is_combining_mark(*c)).map(|c| match c {
+        'đ' | 'Đ' => 'd',
+        c => c,
+    }).collect();
+    plain.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Chữ thường, bỏ mọi ký tự không phải chữ/số: "Open Sans" = "OpenSans" = "open-sans".
@@ -40,7 +54,8 @@ impl Index {
                 }
             }
         }
-        Self { catalog, by_name, by_ps }
+        let text = catalog.families.iter().map(|f| std::iter::once(&f.family).chain(&f.designers).map(|x| fold(x)).collect()).collect();
+        Self { catalog, by_name, by_ps, text }
     }
 
     pub fn family(&self, name: &str) -> Option<&Family> {
@@ -63,13 +78,13 @@ impl Index {
 
     /// Chỉ số họ khớp, theo thứ tự danh mục (đã sắp theo tên).
     pub fn search(&self, q: &Query) -> Vec<usize> {
-        let text = q.text.as_deref().map(str::trim).filter(|t| !t.is_empty()).map(str::to_lowercase);
+        let text = q.text.as_deref().map(fold).filter(|t| !t.is_empty());
         self.catalog
             .families
             .iter()
             .enumerate()
-            .filter(|(_, f)| {
-                text.as_ref().is_none_or(|t| f.family.to_lowercase().contains(t) || f.designers.iter().any(|d| d.to_lowercase().contains(t)))
+            .filter(|(i, f)| {
+                text.as_ref().is_none_or(|t| self.text[*i].iter().any(|x| x.contains(t)))
                     && q.category.as_ref().is_none_or(|c| f.category.eq_ignore_ascii_case(c))
                     && q.license.as_ref().is_none_or(|l| f.license.eq_ignore_ascii_case(l))
                     && (!q.vietnamese || f.vietnamese)
@@ -78,5 +93,34 @@ impl Index {
             })
             .map(|(i, _)| i)
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_ignores_vietnamese_marks_and_case() {
+        let fam = Family {
+            family: "Đẹp Chữ".into(),
+            dir: "ofl/dep".into(),
+            category: "SERIF".into(),
+            designers: vec!["Nguyễn Văn Á".into()],
+            license: "OFL".into(),
+            date_added: None,
+            axes: vec![],
+            subsets: vec![],
+            vietnamese: true,
+            styles: vec![],
+            files: vec![],
+            license_file: None,
+        };
+        let ix = Index::new(Catalog { schema_version: 1, repo_commit: "0".repeat(40), families: vec![fam] });
+        let hits = |t: &str| ix.search(&Query { text: Some(t.into()), ..Default::default() }).len();
+        for t in ["dep", "DEP  CHU", "đẹp", "nguyen van a", "Nguyễn"] {
+            assert_eq!(hits(t), 1, "{t}");
+        }
+        assert_eq!(hits("zzz"), 0);
     }
 }

@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use fontatlas_gfonts::index::norm;
-use fontatlas_store::FaceKey;
+use fontatlas_store::{FaceKey, vi_fold};
 
 use crate::dto::family_cards::*;
 use crate::dto::library::{FaceKeyDto, FaceQueryDto, FaceRowDto};
@@ -462,8 +462,9 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
             }
         }
     }
-    out.sort_by_key(|c| card_id(&c.key));
-    Ok(Built { cards: out, faces: faces_of_card, facts: facts_of_card })
+    out.sort_by_cached_key(|c| card_id(&c.key));
+    let meta = out.iter().map(|c| CardMeta::of(c, &faces_of_card)).collect();
+    Ok(Built { cards: out, meta, faces: faces_of_card, facts: facts_of_card })
 }
 
 // ---------- bộ nhớ đệm ----------
@@ -471,8 +472,50 @@ fn build_cards_uncached(state: &AppState) -> Result<Built, CmdError> {
 /// Mọi thẻ + danh sách face ĐẦY ĐỦ của từng thẻ (thẻ chỉ mang tối đa 64 style; thao tác theo họ dùng danh sách này).
 pub(crate) struct Built {
     pub cards: Vec<FamilyCardDto>,
+    /// Song song với `cards`: khoá tính sẵn để lọc/sắp không phải chuẩn hoá lại ở mỗi truy vấn.
+    meta: Vec<CardMeta>,
     pub faces: HashMap<String, Vec<FaceKeyDto>>,
     facts: HashMap<String, CardFacts>,
+}
+
+struct CardMeta {
+    id: String,
+    /// Chữ thường, khoá xếp theo tên.
+    sort_name: String,
+    /// Tên họ đã bỏ dấu, và bản chỉ còn chữ/số.
+    name: String,
+    name_compact: String,
+    designers: Vec<String>,
+    /// Mọi face của thẻ, dạng khoá thô của Store.
+    faces: Vec<([u8; 32], u32)>,
+}
+
+impl CardMeta {
+    fn of(c: &FamilyCardDto, faces: &HashMap<String, Vec<FaceKeyDto>>) -> Self {
+        let id = card_id(&c.key);
+        let name = vi_fold(&c.family);
+        let faces = faces.get(&id).into_iter().flatten().filter_map(|f| Some((*blake3::Hash::from_hex(&f.hash_hex).ok()?.as_bytes(), f.face_index))).collect();
+        Self { sort_name: lower(&c.family), name_compact: norm(&name), name, designers: c.designers.iter().map(|d| vi_fold(d)).collect(), faces, id }
+    }
+}
+
+/// Chuỗi tìm đã bỏ dấu (một lần cho cả truy vấn).
+struct Needle {
+    text: String,
+    compact: String,
+}
+
+impl Needle {
+    fn of(q: &FamilyQueryDto) -> Option<Self> {
+        let text = vi_fold(q.text.as_deref()?);
+        (!text.is_empty()).then(|| Self { compact: norm(&text), text })
+    }
+
+    fn matches(&self, m: &CardMeta) -> bool {
+        m.name.contains(&self.text)
+            || (!self.compact.is_empty() && m.name_compact.contains(&self.compact))
+            || m.designers.iter().any(|d| d.contains(&self.text))
+    }
 }
 
 static CACHE: std::sync::Mutex<Option<Cached>> = std::sync::Mutex::new(None);
@@ -730,15 +773,6 @@ fn contains_ci(hay: &[String], v: &str) -> bool {
     hay.iter().any(|h| h.eq_ignore_ascii_case(v))
 }
 
-fn text_match(c: &FamilyCardDto, text: &str) -> bool {
-    let t = lower(text);
-    if t.is_empty() {
-        return true;
-    }
-    let tn = norm(&t);
-    lower(&c.family).contains(&t) || (!tn.is_empty() && norm(&c.family).contains(&tn)) || c.designers.iter().any(|d| lower(d).contains(&t))
-}
-
 /// Họ Google đã tải nằm ở CẢ Library và trang Google.
 fn sources_of(c: &FamilyCardDto) -> Vec<FamilySourceDto> {
     let mut v = vec![c.key.source];
@@ -749,9 +783,8 @@ fn sources_of(c: &FamilyCardDto) -> Vec<FamilySourceDto> {
 }
 
 /// Họ chưa tải không có face nào: bộ lọc theo face áp bằng metadata danh mục.
-fn catalogue_match(c: &FamilyCardDto, m: &Measured, skip: Skip) -> Match {
-    let id = card_id(&c.key);
-    let Some(facts) = m.built.facts.get(&id) else { return Match::No };
+fn catalogue_match(c: &FamilyCardDto, meta: &CardMeta, m: &Measured, skip: Skip) -> Match {
+    let Some(facts) = m.built.facts.get(&meta.id) else { return Match::No };
     if !m.query.gf_tags.is_empty() && !m.tags.as_ref().is_some_and(|t| t.family_matches(&c.family, &m.query.gf_tags)) {
         return Match::No;
     }
@@ -779,9 +812,9 @@ fn catalogue_only(c: &FamilyCardDto) -> bool {
     c.key.source == FamilySourceDto::Google && c.availability == FamilyAvailabilityDto::NotDownloaded
 }
 
-fn keep(c: &FamilyCardDto, q: &FamilyQueryDto, measured_ok: Option<&Measured>, skip: Skip) -> bool {
-    if let Some(t) = &q.text
-        && !text_match(c, t)
+fn keep(c: &FamilyCardDto, meta: &CardMeta, q: &FamilyQueryDto, needle: Option<&Needle>, measured_ok: Option<&Measured>, skip: Skip) -> bool {
+    if let Some(n) = needle
+        && !n.matches(meta)
     {
         return false;
     }
@@ -825,11 +858,11 @@ fn keep(c: &FamilyCardDto, q: &FamilyQueryDto, measured_ok: Option<&Measured>, s
     if let Some(m) = measured_ok
         && catalogue_only(c)
     {
-        return catalogue_match(c, m, skip) == Match::Yes;
+        return catalogue_match(c, meta, m, skip) == Match::Yes;
     }
     if let Some(m) = measured_ok
         && !(skip == Skip::Class && m.needs_measure)
-        && !((c.measured || !m.needs_measure) && m.ok.contains(&card_id(&c.key)))
+        && !((c.measured || !m.needs_measure) && m.ok.contains(meta.id.as_str()))
     {
         return false;
     }
@@ -879,6 +912,7 @@ fn filters_membership(m: &FaceQueryDto) -> bool {
 }
 
 struct Measured {
+    /// id thẻ có ít nhất một face khớp.
     ok: HashSet<String>,
     needs_measure: bool,
     query: FaceQueryDto,
@@ -897,38 +931,20 @@ fn measured_set(state: &AppState, q: &FamilyQueryDto, built: &Arc<Built>) -> Res
     let mut mq = mq.clone();
     mq.text = None;
     let query = mq.clone();
-    mq.sort = Default::default();
-    mq.offset = 0;
-    mq.limit = 1000;
-    mq.group_by_family = false;
-    let mut face_ok: HashSet<String> = HashSet::new();
-    let mut offset = 0u32;
-    loop {
-        mq.offset = offset;
-        let page = library::query_faces(state, &mq)?;
-        let n = page.items.len() as u32;
-        face_ok.extend(page.items.iter().map(|r| format!("{}:{}", r.hash_hex, r.face_index)));
-        offset += n;
-        if n == 0 || offset as u64 >= page.total {
-            break;
-        }
-    }
-    let mut out = HashSet::new();
+    mq.sort = Default::default(); // thứ tự không liên quan khi chỉ lấy khoá
+    let face_ok = library::matching_face_keys(state, &mq)?;
     // danh sách face ĐẦY ĐỦ (thẻ chỉ mang 64 style)
-    for c in &built.cards {
-        let id = card_id(&c.key);
-        if built.faces.get(&id).is_some_and(|v| v.iter().any(|f| face_ok.contains(&format!("{}:{}", f.hash_hex, f.face_index)))) {
-            out.insert(id);
-        }
-    }
+    let out = built.meta.iter().filter(|m| m.faces.iter().any(|f| face_ok.contains(f))).map(|m| m.id.clone()).collect();
     let tags = if query.gf_tags.is_empty() { None } else { crate::services::gf::tag_table(state) };
     Ok(Some(Measured { ok: out, needs_measure: needs, query, built: built.clone(), tags }))
 }
 
-fn sort_cards(v: &mut [&FamilyCardDto], q: &FamilyQueryDto) {
-    v.sort_by(|a, b| {
+type CardRef<'a> = (&'a FamilyCardDto, &'a CardMeta);
+
+fn sort_cards(v: &mut [CardRef], q: &FamilyQueryDto) {
+    v.sort_by(|(a, am), (b, bm)| {
         let o = match q.sort {
-            FamilySortDto::Name => lower(&a.family).cmp(&lower(&b.family)),
+            FamilySortDto::Name => am.sort_name.cmp(&bm.sort_name),
             // ngày trống xuống cuối ở cả hai chiều
             FamilySortDto::DateAdded => match (&a.date_added, &b.date_added) {
                 (Some(x), Some(y)) => x.cmp(y),
@@ -939,7 +955,7 @@ fn sort_cards(v: &mut [&FamilyCardDto], q: &FamilyQueryDto) {
             FamilySortDto::StyleCount => a.style_count.cmp(&b.style_count),
         };
         let o = if q.descending { o.reverse() } else { o };
-        o.then_with(|| lower(&a.family).cmp(&lower(&b.family))).then_with(|| src_str(a.key.source).cmp(src_str(b.key.source)))
+        o.then_with(|| am.sort_name.cmp(&bm.sort_name)).then_with(|| src_str(a.key.source).cmp(src_str(b.key.source)))
     });
 }
 
@@ -948,18 +964,19 @@ pub fn query_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyPage
         crate::services::smart_sets::refresh_set(state, id);
     }
     let built = build_cards(state)?;
-    let cards = &built.cards;
     let ok = measured_set(state, q, &built)?;
-    let mut hits: Vec<&FamilyCardDto> = cards.iter().filter(|c| keep(c, q, ok.as_ref(), Skip::None)).collect();
+    let needle = Needle::of(q);
+    let n = needle.as_ref();
+    let all = || built.cards.iter().zip(&built.meta);
+    let mut hits: Vec<CardRef> = all().filter(|&(c, meta)| keep(c, meta, q, n, ok.as_ref(), Skip::None)).collect();
     let excluded_unmeasured = match ok.as_ref() {
         Some(m) => {
             let mut qq = q.clone();
             qq.measured = None;
-            cards
-                .iter()
-                .filter(|c| keep(c, &qq, None, Skip::None))
+            all()
+                .filter(|&(c, meta)| keep(c, meta, &qq, n, None, Skip::None))
                 // chưa tải: chỉ đếm họ mà danh mục không trả lời được; đã có file: họ chưa đo bị bộ lọc đo loại
-                .filter(|c| if catalogue_only(c) { catalogue_match(c, m, Skip::None) == Match::Unknown } else { m.needs_measure && !c.measured })
+                .filter(|&(c, meta)| if catalogue_only(c) { catalogue_match(c, meta, m, Skip::None) == Match::Unknown } else { m.needs_measure && !c.measured })
                 .count() as u32
         }
         None => 0,
@@ -967,7 +984,7 @@ pub fn query_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyPage
     sort_cards(&mut hits, q);
     let limit = q.limit.unwrap_or(100).clamp(1, MAX_PAGE) as usize;
     let total = hits.len() as u32;
-    let items: Vec<FamilyCardDto> = hits.into_iter().skip(q.offset as usize).take(limit).cloned().collect();
+    let items: Vec<FamilyCardDto> = hits.into_iter().skip(q.offset as usize).take(limit).map(|(c, _)| c.clone()).collect();
     Ok(FamilyPageDto { total, offset: q.offset, items, excluded_unmeasured })
 }
 
@@ -985,11 +1002,13 @@ fn count_by<'a>(cards: impl Iterator<Item = &'a FamilyCardDto>, f: impl Fn(&Fami
 
 pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFacetsDto, CmdError> {
     let built = build_cards(state)?;
-    let cards = &built.cards;
     let ok = measured_set(state, q, &built)?;
-    let total = cards.iter().filter(|c| keep(c, q, ok.as_ref(), Skip::None)).count() as u32;
+    let needle = Needle::of(q);
+    let n = needle.as_ref();
+    let all = || built.cards.iter().zip(&built.meta);
     let okr = ok.as_ref();
-    let sel = |skip: Skip| cards.iter().filter(move |c| keep(c, q, okr, skip));
+    let sel = |skip: Skip| all().filter(move |&(c, meta)| keep(c, meta, q, n, okr, skip)).map(|(c, _)| c);
+    let total = sel(Skip::None).count() as u32;
     let src = |c: &FamilyCardDto| sources_of(c).into_iter().map(|s| src_str(s).to_string()).collect::<Vec<_>>();
     let avail = |c: &FamilyCardDto| {
         vec![match c.availability {
@@ -1035,7 +1054,7 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
             clear(m);
         }
         let ok = measured_set(state, &qq, &built)?;
-        Ok(cards.iter().filter(|c| keep(c, &qq, ok.as_ref(), Skip::None)).collect())
+        Ok(all().filter(|&(c, meta)| keep(c, meta, &qq, n, ok.as_ref(), Skip::None)).map(|(c, _)| c).collect())
     };
     let mq = q.measured.clone().unwrap_or_default();
     let facts = |c: &FamilyCardDto| built.facts.get(&card_id(&c.key)).cloned().unwrap_or_default();
@@ -1057,7 +1076,8 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
 
 pub fn get_family_card(state: &AppState, key: &FamilyKeyDto) -> Result<FamilyCardDto, CmdError> {
     let want = card_id(key);
-    let mut c = build_cards(state)?.cards.iter().find(|c| card_id(&c.key) == want).cloned().ok_or_else(|| CmdError::not_found("family"))?;
+    let built = build_cards(state)?;
+    let mut c = built.cards.iter().zip(&built.meta).find(|(_, m)| m.id == want).map(|(c, _)| c.clone()).ok_or_else(|| CmdError::not_found("family"))?;
     // thẻ trong danh sách giới hạn 64 style; bản đầy đủ chỉ khác khi họ có hơn 64 style (hiếm)
     if c.styles.len() < c.style_count as usize
         && c.key.source == FamilySourceDto::Google
