@@ -328,7 +328,7 @@ pub fn specs() -> Vec<Spec> {
         },
         Spec {
             name: "get_font",
-            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies, color font flag, activation state, anatomy (measured details such as zero style, each with code and beta flag; only those that could be measured) and personality (brand personality scores, only dimensions rated high; all dimensions are Beta).",
+            description: "Details of one font: metadata, license, measured traits, languages, Vietnamese coverage, OpenType groups, variable axes, other copies, color font flag, activation state, anatomy (measured details such as zero style, each with code and beta flag; only those that could be measured) and personality (brand personality scores, only dimensions rated high; measured dimensions are Beta, those with source \"google\" come from Google Fonts tags).",
             schema: object(json!({ "ref": font }), &["ref"]),
             output: returns(&[("ref", "string"), ("family", "string"), ("axes", "array"), ("languages", "object"), ("openType", "array"), ("vietnamese", "object")]),
         },
@@ -618,7 +618,7 @@ impl<'a> Ctx<'a> {
         }
         // chỉ chiều đạt mức cao; không có thì bỏ trường
         if let Some(p) = analysis::personality_of(&self.r.state, &f.hash_hex, f.face_index) {
-            v["personality"] = p.iter().map(|p| json!({ "dim": p.dim.key(), "score": p.score, "confidence": p.confidence, "source": p.source, "beta": true })).collect();
+            v["personality"] = p.iter().map(|p| json!({ "dim": p.dim.key(), "score": p.score, "confidence": p.confidence, "source": p.source, "beta": p.source != "google" })).collect();
         }
         v
     }
