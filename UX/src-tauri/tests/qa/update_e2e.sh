@@ -106,6 +106,7 @@ backups() { find "$1" -path '*Backups/*/kind' -type f -exec cat {} + 2>/dev/null
 # Nhiều bản sao (APFS clone, không tốn chỗ) để lượt nhập còn đang chạy lúc thử cài.
 mkdir -p "$QA/many"; for i in $(seq 1 ${FONTATLAS_QA_BUSY_FILES:-4000}); do cp -c "$UX/src-tauri/crates/fontatlas-core/tests/fixtures/bebas_neue.ttf" "$QA/many/f$i.ttf"; done
 
+qa_rows() { local n; n="$(sqlite3 "file:$1/user.db?mode=ro" "select count(*) from settings where key like 'ui.qa.%'" 2>/dev/null)" || n=0; echo "${n:-0}"; }
 scenario() { # <good|badsig|busy|failover|failover404>
   local m="$1" dir="$APPS/$1" data="$QA/data-$1" app oldhash t0 flow="$1" feeds h0
   mkdir -p "$dir" "$data"; app="$dir/Font Atlas.app"; ditto "$QA/old/Font Atlas.app" "$app"
@@ -120,8 +121,18 @@ scenario() { # <good|badsig|busy|failover|failover404>
   sed -e "s/__MODE__/$flow/g" -e "s/__OLD__/$OLD/g" -e "s/__NEW__/$NEW/g" -e "s#__MANY__#$QA/many#g" -e "s/__ACTIVATE__/${FONTATLAS_QA_ACTIVATE:-0}/g" "$HERE/update_flow.js" > "$QA/flow-$m.js"
   echo "== ca $m"
   h0="$(wc -l < "$QA/http.log" | tr -d ' ')"
-  FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="$feeds" \
-    FONTATLAS_UPDATE_PUBKEY="$PUB" "$app/Contents/MacOS/app" > "$QA/app-$m.log" 2>&1 &
+  local try
+  for try in 1 2; do
+    h0="$(wc -l < "$QA/http.log" | tr -d ' ')"
+    FONTATLAS_DATA_DIR="$data" FONTATLAS_QA_SCRIPT="$QA/flow-$m.js" FONTATLAS_UPDATE_URL="$feeds" \
+      FONTATLAS_UPDATE_PUBKEY="$PUB" "$app/Contents/MacOS/app" > "$QA/app-$m.log" 2>&1 &
+    for i in $(seq 1 30); do sleep 2; [ "$(qa_rows "$data")" = 0 ] || break; done
+    [ "$(qa_rows "$data")" = 0 ] || break
+    # script QA chưa hề chạy (không có dòng nào sau 60 s; đã gặp một lần khi máy tải nặng): chưa bấm gì nên mở lại một lần là an toàn
+    [ "$try" = 2 ] && break
+    echo "INFO  $m: script QA không chạy sau 60 s, mở lại app một lần (log: app-$m.log.lan1)"
+    stop_apps; sleep 2; cp "$QA/app-$m.log" "$QA/app-$m.log.lan1"
+  done
   for i in $(seq 1 150); do
     sleep 2
     [ -n "$(sqlite3 "file:$data/user.db?mode=ro" "select 1 from settings where key like 'ui.qa.%' and json_extract(value,'\$.step')='done' limit 1" 2>/dev/null)" ] && break
