@@ -580,6 +580,54 @@ impl PartialEq for Stamp {
 struct Cached {
     stamp: Stamp,
     built: Arc<Built>,
+    /// Lúc dựng xong, và dựng mất bao lâu.
+    at: std::time::Instant,
+    cost: std::time::Duration,
+}
+
+// Đang quét thì dấu đổi theo từng lô file: thư viện lớn mà dựng lại mỗi lượt hỏi thì tìm kiếm mất hàng giây.
+// Lượt dựng đắt (>= SLOW) thì trả bản cũ, làm mới nền theo nhịp thưa (>= REFRESH và >= 10 lần giá dựng); quét xong dựng lại như thường.
+static SLOW_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(300);
+static REFRESH_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(30_000);
+/// 0 = hỏi hàng quét; 1 = coi như đang quét; 2 = coi như không (chỉ cho test).
+static SCANNING: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Chỉ cho test: (ngưỡng "lượt dựng đắt", nhịp làm mới khi quét, ép trạng thái quét).
+#[doc(hidden)]
+pub fn stale_policy_for_test(slow: std::time::Duration, refresh: std::time::Duration, scanning: Option<bool>) {
+    use std::sync::atomic::Ordering::SeqCst;
+    SLOW_MS.store(slow.as_millis() as u64, SeqCst);
+    REFRESH_MS.store(refresh.as_millis() as u64, SeqCst);
+    SCANNING.store(scanning.map_or(0, |on| if on { 1 } else { 2 }), SeqCst);
+}
+
+fn scanning(state: &AppState) -> bool {
+    match SCANNING.load(std::sync::atomic::Ordering::SeqCst) {
+        1 => true,
+        2 => false,
+        _ => {
+            let s = state.scans.status();
+            s.running && !s.paused
+        }
+    }
+}
+
+/// Bản cũ dùng tạm được khi đang quét: chỉ khác ở dữ liệu quét/việc nền ghi (DB, độ phủ ngôn ngữ).
+/// Thao tác của người dùng đi qua `invalidate()` (bỏ đệm) nên không bao giờ rơi vào đây.
+/// `due` = đã tới nhịp làm mới nền.
+fn stale(state: &AppState, now: &Stamp) -> Option<(Arc<Built>, bool)> {
+    use std::sync::atomic::Ordering::SeqCst;
+    if !scanning(state) {
+        return None;
+    }
+    let g = CACHE.lock().ok()?;
+    let c = g.as_ref()?;
+    if c.stamp == *now || c.cost < std::time::Duration::from_millis(SLOW_MS.load(SeqCst)) {
+        return None;
+    }
+    let only_data = Stamp { db: now.db, langs: now.langs, ..c.stamp.clone() } == *now;
+    let every = std::time::Duration::from_millis(REFRESH_MS.load(SeqCst)).max(c.cost * 10);
+    only_data.then(|| (c.built.clone(), c.at.elapsed() >= every))
 }
 
 /// Kết nối CHỈ ĐỌC, giữ mở để đọc bộ đếm thay đổi (`card_rev`) mà không mở lại mỗi lượt.
@@ -628,25 +676,41 @@ const WARM_FOR: std::time::Duration = std::time::Duration::from_secs(30);
 const WARM_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
 
 pub fn warm_in_background(state: &Arc<AppState>) {
-    let st = state.clone();
+    // giữ Weak: luồng sống cùng app (làm mới khi quét dài) nhưng không giữ AppState
+    let weak = Arc::downgrade(state);
     let spawned = std::thread::Builder::new().name("fontatlas-cards-warm".into()).spawn(move || {
         let started = std::time::Instant::now();
-        while started.elapsed() < WARM_FOR {
-            if st.store.get().is_some() {
-                let (before, t) = (builds(), std::time::Instant::now());
-                if let Err(e) = build_cards(&st) {
-                    log::warn!("làm ấm đệm thẻ lỗi: {}", e.message);
-                }
-                if builds() != before {
-                    crate::boot_trace::done("dựng thẻ (làm ấm)", t);
-                }
+        while let Some(st) = weak.upgrade() {
+            if st.store.get().is_some()
+                && let Err(e) = refresh_tick(&st, started.elapsed() < WARM_FOR)
+            {
+                log::warn!("làm ấm đệm thẻ lỗi: {}", e.message);
             }
+            drop(st);
             std::thread::sleep(WARM_EVERY);
         }
     });
     if let Err(e) = spawned {
         log::warn!("không mở được luồng làm ấm đệm thẻ: {e}");
     }
+}
+
+/// Một nhịp nền: tới hạn làm mới trong lúc quét thì dựng bản mới (các lượt hỏi vẫn nhận bản cũ, không phải chờ);
+/// trong giai đoạn làm ấm thì dựng sẵn như một lượt hỏi.
+fn refresh_tick(state: &AppState, warming: bool) -> Result<(), CmdError> {
+    let due = scanning(state) && stamp(state).and_then(|now| stale(state, &now)).is_some_and(|(_, due)| due);
+    if due {
+        let _one = BUILDING.lock().unwrap_or_else(|e| e.into_inner());
+        build_and_store(state, stamp(state))?;
+    } else if warming {
+        let before = builds();
+        let t = std::time::Instant::now();
+        build_cards(state)?;
+        if builds() != before {
+            crate::boot_trace::done("dựng thẻ (làm ấm)", t);
+        }
+    }
+    Ok(())
 }
 
 /// Số lần dựng lại toàn bộ thẻ trong tiến trình (test đếm lượt trúng đệm).
@@ -663,7 +727,12 @@ pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
         let now = now.as_ref()?;
         CACHE.lock().ok()?.as_ref().filter(|c| c.stamp == *now).map(|c| c.built.clone())
     };
-    if let Some(v) = hit(&stamp(state)) {
+    let now = stamp(state);
+    if let Some(v) = hit(&now) {
+        return Ok(v);
+    }
+    // trước khoá BUILDING: lượt hỏi không phải chờ lượt làm mới nền
+    if let Some((v, _)) = now.as_ref().and_then(|now| stale(state, now)) {
         return Ok(v);
     }
     // một lượt dựng tại một thời điểm; lượt chờ lấy dấu lại rồi dùng kết quả vừa dựng
@@ -672,12 +741,18 @@ pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
     if let Some(v) = hit(&now) {
         return Ok(v);
     }
+    build_and_store(state, now)
+}
+
+/// Dựng rồi cất vào đệm; người gọi đang giữ `BUILDING`, dấu lấy trước khi dựng.
+fn build_and_store(state: &AppState, now: Option<Stamp>) -> Result<Arc<Built>, CmdError> {
     BUILDS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let t = std::time::Instant::now();
     let v = Arc::new(build_cards_uncached(state)?);
     if let Some(stamp) = now
         && let Ok(mut g) = CACHE.lock()
     {
-        *g = Some(Cached { stamp, built: v.clone() });
+        *g = Some(Cached { stamp, built: v.clone(), at: std::time::Instant::now(), cost: t.elapsed() });
     }
     Ok(v)
 }
