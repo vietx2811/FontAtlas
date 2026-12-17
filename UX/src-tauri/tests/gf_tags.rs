@@ -58,6 +58,13 @@ fn lib() -> Lib {
     assert!(st.scans.wait_idle(Duration::from_secs(60)));
     let rows = library::query_faces(&st, &FaceQueryDto { limit: 100, ..Default::default() }).unwrap().items;
     let faces: Vec<_> = rows.iter().map(|r| (r.family.clone(), FaceKeyDto { hash_hex: r.hash_hex.clone(), face_index: r.face_index })).collect();
+    // Hàng đợi quét rỗng chưa có nghĩa chỉ mục trong bộ nhớ đã nạp đủ face (đôi khi trễ khi máy tải nặng).
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let lang = app_lib::dto::analysis::LangDto::En;
+    while faces.len() < 3 || faces.iter().any(|(_, k)| app_lib::services::analysis::get_face(&st, k, lang).is_err()) {
+        assert!(std::time::Instant::now() < deadline, "chỉ mục chưa nạp đủ face: {faces:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
     let ps = |file: &str| fontatlas_core::analyze_path(&fixture(file)).unwrap().faces[0].metadata.postscript_name.clone().unwrap();
     let bytes = std::fs::read(fixture("roboto.ttf")).unwrap();
     let sha: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
@@ -315,6 +322,14 @@ fn the_head_scores_embedded_faces_that_have_no_claude_label() {
     })
     .unwrap();
     app_lib::services::gf_tags::sync(&l.st).unwrap();
-    assert_eq!(personality::run(&l.st).unwrap(), 1, "chỉ Playfair; hai họ kia đã có nhãn Claude");
+    // Không đếm số `run` trả về: móc sau khi quét (`personality::spawn`) chạy nền và có thể chấm Playfair trước.
+    personality::run(&l.st).unwrap();
     assert_eq!(personality::info(&l.st).unwrap().scored, 3);
+    // Đọc thẳng bảng: `get_face` chỉ trả mức "high", vector giả có thể không đạt.
+    let by_head: Vec<String> = l.st.with_store(|s| {
+        let mut st = s.conn().prepare("SELECT DISTINCT lower(hex(hash)) FROM face_personality WHERE source='head'").unwrap();
+        Ok(st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect())
+    })
+    .unwrap();
+    assert_eq!(by_head, [l.key("Playfair Display").hash_hex.to_lowercase()], "chỉ Playfair; hai họ kia đã có nhãn Claude");
 }

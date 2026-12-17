@@ -1,4 +1,4 @@
-//! Đệm thẻ chỉ huỷ khi các bảng trong `LIBRARY_READS` đổi: bảng library.db nào truy vấn thẻ đọc mà không khai
+//! Đệm thẻ chỉ huỷ khi các bảng trong `CARD_LIBRARY_TABLES` đổi: bảng library.db nào truy vấn thẻ đọc mà không khai
 //! thì thẻ sẽ hiện dữ liệu cũ. Test này ghi lại mọi bảng được đọc bằng sqlite authorizer.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -71,5 +71,5 @@ fn every_library_table_the_cards_read_is_declared() {
     }
     let declared: BTreeSet<String> = family_cards::library_read_tables().iter().chain(NOT_IN_CARDS).map(|t| t.to_string()).collect();
     let missing: Vec<&String> = read.iter().filter(|t| !t.starts_with("sqlite_") && !declared.contains(*t)).collect();
-    assert!(missing.is_empty(), "thẻ đọc bảng library.db chưa khai trong LIBRARY_READS: {missing:?}");
+    assert!(missing.is_empty(), "thẻ đọc bảng library.db chưa khai trong CARD_LIBRARY_TABLES: {missing:?}");
 }
