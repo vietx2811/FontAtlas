@@ -661,6 +661,10 @@ pub struct CollectionDto {
     #[ts(as = "Option<u32>", optional)]
     #[serde(skip_serializing_if = "is_zero")]
     pub new_matches: u32,
+    /// Set do nhập FontExplorer X tạo (sidebar gom nhóm "FontExplorer X"). Thiếu = không.
+    #[ts(as = "Option<bool>", optional)]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub from_fex: bool,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -684,6 +688,7 @@ impl From<Collection> for CollectionDto {
             item_count: c.item_count,
             smart: c.smart,
             new_matches: 0,
+            from_fex: false,
         }
     }
 }

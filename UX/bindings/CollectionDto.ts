@@ -8,4 +8,8 @@ smart?: boolean,
 /**
  * Smart Set đang bật: số font khớp luật nhưng chưa bật (nút "Bật thêm N" = gọi lại `activate_collection`). Thiếu = 0.
  */
-newMatches?: number, };
+newMatches?: number, 
+/**
+ * Set do nhập FontExplorer X tạo (sidebar gom nhóm "FontExplorer X"). Thiếu = không.
+ */
+fromFex?: boolean, };

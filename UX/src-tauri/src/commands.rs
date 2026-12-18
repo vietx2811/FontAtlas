@@ -9,6 +9,7 @@ use tauri::State;
 
 use tauri::ipc::Channel;
 
+use crate::dto::fex::{FexDetectDto, FexReportDto, FexUndoDto};
 use crate::dto::activation::*;
 use crate::dto::ai_presence::AiPresenceDto;
 use crate::services::ai_control::{AiLogEntryDto, AiLogPageDto, AiShareEntryDto};
@@ -329,6 +330,10 @@ macro_rules! command_list {
             async gf_family_detail(family: String) -> Result<GfDetailDto, CmdError>;
             async gf_face_tags(face: FaceKeyDto) -> Result<Option<GfFaceTagsDto>, CmdError>;
             async gf_family_tags(family: String) -> Result<Vec<GfTagDto>, CmdError>;
+            async fex_detect() -> Result<Option<FexDetectDto>, CmdError>;
+            async fex_preview(path: String) -> Result<FexReportDto, CmdError>;
+            async fex_import(path: String) -> Result<FexReportDto, CmdError>;
+            async fex_undo(token: String) -> Result<FexUndoDto, CmdError>;
             async gf_tag_facets(q: FaceQueryDto) -> Result<Vec<GfTagCountDto>, CmdError>;
             async gf_untagged_count(q: FaceQueryDto) -> Result<u32, CmdError>;
             async maker_facets(q: FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Result<Vec<MakerCountDto>, CmdError>;
@@ -591,6 +596,10 @@ cmd!(gf_face_tags(face: FaceKeyDto) -> Option<GfFaceTagsDto> => |s| crate::servi
 cmd!(gf_family_tags(family: String) -> Vec<GfTagDto> => |s| Ok(crate::services::gf_tags::family_tags(s, &family)));
 cmd!(gf_tag_facets(q: FaceQueryDto) -> Vec<GfTagCountDto> => |s| crate::services::gf_tags::facets(s, &q));
 cmd!(gf_untagged_count(q: FaceQueryDto) -> u32 => |s| crate::services::gf_tags::untagged_count(s, &q));
+cmd!(fex_detect() -> Option<FexDetectDto> => |s| Ok(crate::services::fex_import::detect_auto(s)));
+cmd!(fex_preview(path: String) -> FexReportDto => |s| crate::services::fex_import::preview(s, &path));
+cmd!(fex_import(path: String) -> FexReportDto => |s| crate::services::fex_import::import(s, &path));
+cmd!(fex_undo(token: String) -> FexUndoDto => |s| crate::services::fex_import::undo(s, &token));
 cmd!(maker_facets(q: FaceQueryDto, kind: MakerKindDto, search: Option<String>) -> Vec<MakerCountDto> => |s| library::maker_facets(s, &q, kind, search));
 cmd!(personality_info() -> PersonalityInfoDto => |s| crate::services::personality::info(s));
 cmd!(personality_facets(q: FaceQueryDto) -> Vec<PersonalityFacetDto> => |s| crate::services::personality::facets(s, &q));

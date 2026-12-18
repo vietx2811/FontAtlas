@@ -26,6 +26,7 @@ pub mod auto;
 pub mod broker;
 pub mod cep;
 pub mod fontreq;
+pub mod fex_import;
 pub mod gf;
 pub mod gf_measure;
 pub mod gf_preview_queue;
