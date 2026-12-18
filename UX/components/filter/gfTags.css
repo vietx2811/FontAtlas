@@ -1,5 +1,7 @@
 /* Ba cột; cột Kiểu rộng hơn vì có nhãn hàng Sans/Serif/Slab/Script. */
 .fa-gft-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); }
+/* Có tag của bạn: thêm cột đầu. */
+.fa-gft-cols[data-mine] { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); }
 .fa-gft-cols > section { padding: 0 14px; min-width: 0; }
 .fa-gft-cols > section:first-child { padding-left: 0; }
 .fa-gft-cols > section:last-child { padding-right: 0; }

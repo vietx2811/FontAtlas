@@ -52,10 +52,10 @@ describe('gfTagHint', () => {
   afterEach(() => setLocale('vi'));
   it('adds the Vietnamese meaning in the Vietnamese interface only', () => {
     setLocale('vi');
-    expect(gfTagHint(gfTagId('/Expressive/Calm'))).toBe('Điềm tĩnh · Nhãn của Google Fonts');
-    expect(gfTagHint(gfTagId('/Seasonal/Diwali'))).toBe('Nhãn của Google Fonts');
+    expect(gfTagHint(gfTagId('/Expressive/Calm'))).toBe('Điềm tĩnh · Tag có sẵn');
+    expect(gfTagHint(gfTagId('/Seasonal/Diwali'))).toBe('Tag có sẵn');
     setLocale('en');
-    expect(gfTagHint(gfTagId('/Expressive/Calm'))).toBe('A Google Fonts tag');
+    expect(gfTagHint(gfTagId('/Expressive/Calm'))).toBe('Built-in tag');
   });
 });
 

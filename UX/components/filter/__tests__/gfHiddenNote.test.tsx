@@ -14,7 +14,7 @@ describe('cảnh báo font không phải Google Fonts bị ẩn', () => {
     expect(box.textContent).toContain('1.234 font khác bị ẩn');
     const mark = box.querySelector('.fa-note')!;
     expect(mark.getAttribute('data-kind')).toBe('warn');
-    expect(mark.getAttribute('aria-label')).toBe('Tag chỉ áp dụng cho font Google Fonts · 1.234 font khác bị ẩn');
+    expect(mark.getAttribute('aria-label')).toBe('Tag này chỉ có ở họ trong danh mục Google Fonts · 1.234 font khác bị ẩn');
   });
   it('EN số ít', () => {
     setLocale('en');

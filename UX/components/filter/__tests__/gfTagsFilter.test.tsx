@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi } from '../../../api/mock';
 import { useFilterBar } from '../../../store/filterBar';
 import { useUiStore } from '../../../store/ui';
+import { useTagsStore } from '../../../store/tags';
 import { filterChips } from '../../main/FilterChips';
 import { restrictsFaces } from '../../main/FamilyGrid';
 import { FilterGroups } from '../FilterGroups';
@@ -29,19 +30,19 @@ describe('lọc theo tag Google Fonts', () => {
 
   it('mỗi tag đang chọn là một chip gỡ được, và lưới thẻ họ coi đó là bộ lọc theo face', () => {
     const chips = filterChips({ gfTags: ['/Expressive/Calm', '/Sans/Humanist'] });
-    expect(chips.map(c => c.label)).toEqual(['Google: Calm', 'Google: Humanist']);
+    expect(chips.map(c => c.label)).toEqual(['Tags: Calm', 'Tags: Humanist']);
     expect(chips[0]!.remove({ gfTags: ['/Expressive/Calm', '/Sans/Humanist'] })).toEqual({ gfTags: ['/Sans/Humanist'] });
     expect(chips[0]!.remove({ gfTags: ['/Expressive/Calm'] })).toEqual({});
     expect(restrictsFaces({ gfTags: ['/Expressive/Calm'] })).toBe(true);
   });
 
-  it('nút "Google tags" đếm tag đang chọn; có cả ở trang Google Fonts', () => {
+  it('nút "Tags" đếm tag đang chọn; có cả ở trang Google Fonts', () => {
     render(<FilterGroups api={createMockApi()} count={null} />);
-    expect(btn()!.textContent).toBe('Google tags▾');
+    expect(btn()!.textContent).toBe('Tags▾');
     set({ gfTags: ['/Expressive/Calm', '/Sans/Humanist'] });
-    expect(btn()!.textContent).toBe('Google tags2▾');
+    expect(btn()!.textContent).toBe('Tags2▾');
     act(() => { useUiStore.setState({ view: 'gf' }); });
-    expect(btn()!.textContent).toBe('Google tags2▾');
+    expect(btn()!.textContent).toBe('Tags2▾');
   });
 
   it('popover: tên tiếng Anh kèm số đếm, tag không có kết quả bị mờ, bấm để bật/tắt', async () => {
@@ -86,6 +87,32 @@ describe('lọc theo tag Google Fonts', () => {
   it('chưa có tag nào (chưa có danh mục) thì nói rõ, không chỉ để toàn số 0', async () => {
     await open([]);
     expect(screen.getByTestId('gft-empty')).toBeTruthy();
+  });
+});
+
+describe('một nút Tags: tag của bạn cùng tag có sẵn', () => {
+  beforeEach(() => { localStorage.clear(); useUiStore.setState(initial, true); useFilterBar.setState({ group: null, pins: [], dropped: null }); });
+  afterEach(() => { vi.restoreAllMocks(); useTagsStore.setState({ tags: [], loaded: false }); });
+
+  it('cột "Của bạn" liệt kê tag người dùng (không lặp tag tự sinh từ danh mục), kèm số face; bấm là bật/tắt tagIds', async () => {
+    useTagsStore.getState().set([{ id: 1, name: 'Brief Tết', source: 'user', faceCount: 4 }, { id: 2, name: 'Vintage', source: 'google', faceCount: 9 }]);
+    await open();
+    const col = screen.getByTestId('mine-tags');
+    expect(within(col).getByText('Của bạn')).toBeTruthy();
+    expect(within(col).queryByText('Vintage')).toBeNull();
+    const mine = screen.getByTestId('mytag-1');
+    expect(mine.textContent).toBe('Brief Tết4');
+    expect(mine.className).toBe(chip('/Expressive/Calm').className); // cùng kiểu chip
+    fireEvent.click(mine);
+    expect(filters().tagIds).toEqual([1]);
+    expect(btn()!.textContent).toBe('Tags1▾'); // chip tag:1 tính vào cùng nút
+    fireEvent.click(screen.getByTestId('mytag-1'));
+    expect(filters().tagIds).toBeUndefined();
+  });
+  it('không có tag của người dùng thì không có cột đó', async () => {
+    useTagsStore.getState().set([]);
+    await open();
+    expect(screen.queryByTestId('mine-tags')).toBeNull();
   });
 });
 

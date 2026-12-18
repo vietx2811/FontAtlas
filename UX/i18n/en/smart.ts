@@ -39,7 +39,7 @@ export const SMART_EN: Record<keyof typeof SMART_I18N, string> = {
   'smart.field.license': 'License',
   'smart.field.format': 'Format',
   'smart.field.ot_feature': 'OpenType',
-  'smart.field.gf_tag': 'Google Fonts tags',
+  'smart.field.gf_tag': 'Built-in tag',
   'smart.field.variable': 'Variable',
   'smart.field.italic': 'Italic',
   'smart.field.color': 'Colour font',

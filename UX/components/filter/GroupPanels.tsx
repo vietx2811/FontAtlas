@@ -102,7 +102,6 @@ function More({ api }: { api: Api }): React.JSX.Element {
       </div>
       <div className="fa-fg-col">
         <Section api={api} id="traits" />
-        {tags.length > 0 && <Section api={api} id="tags" />}
         <Section api={api} id="library" />
         <Section api={api} id="license" />
       </div>

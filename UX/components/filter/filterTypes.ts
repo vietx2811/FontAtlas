@@ -70,7 +70,7 @@ export function groupOfChip(id: string): GroupId {
   if (type === 'class') return 'category';
   if (type === 'lang' || type === 'vi') return 'language';
   if (type === 'anatomy') return 'anatomy';
-  if (type === 'gftags') return 'google';
+  if (type === 'gftags' || type === 'tags') return 'google'; // một nút "Tags": tag của bạn + tag có sẵn
   if (id === 'italic' || id === 'weightClass' || id === 'widthClass' || id.startsWith('axis:') || id === 'trait:monoline' || id === 'trait:high_contrast') return 'properties';
   return 'more';
 }

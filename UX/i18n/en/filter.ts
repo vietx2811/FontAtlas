@@ -4,7 +4,7 @@ export const EN_FILTER: Record<keyof typeof FILTER_I18N, string> = {
 
 
   'fgroup.tags': 'Tags',
-  'filter.tag': 'Tag: {name}',
+  'filter.tag': 'Tags: {name}',
   'filter.hybrid': 'Include hybrid fonts',
   'filter.confident': 'Certain only',
   'filter.hybrid.need': 'Choose a class first.',
