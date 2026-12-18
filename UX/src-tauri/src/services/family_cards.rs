@@ -1090,6 +1090,8 @@ fn filters_membership(m: &FaceQueryDto) -> bool {
 struct Measured {
     /// id thẻ có ít nhất một face khớp.
     ok: HashSet<String>,
+    /// Face khớp `q.measured` (bộ đếm tag cần biết face nào).
+    faces: HashSet<([u8; 32], u32)>,
     needs_measure: bool,
     query: FaceQueryDto,
     built: Arc<Built>,
@@ -1112,7 +1114,7 @@ fn measured_set(state: &AppState, q: &FamilyQueryDto, built: &Arc<Built>) -> Res
     // danh sách face ĐẦY ĐỦ (thẻ chỉ mang 64 style)
     let out = built.meta.iter().filter(|m| m.faces.iter().any(|f| face_ok.contains(f))).map(|m| m.id.clone()).collect();
     let tags = if query.gf_tags.is_empty() && query.personality.as_ref().is_none_or(Vec::is_empty) { None } else { crate::services::gf::tag_table(state) };
-    Ok(Some(Measured { ok: out, needs_measure: needs, query, built: built.clone(), tags }))
+    Ok(Some(Measured { ok: out, faces: face_ok, needs_measure: needs, query, built: built.clone(), tags }))
 }
 
 type CardRef<'a> = (&'a FamilyCardDto, &'a CardMeta);
@@ -1247,7 +1249,59 @@ pub fn facets_families(state: &AppState, q: &FamilyQueryDto) -> Result<FamilyFac
     add("variable", without(mq.variable.is_some(), &|m| m.variable = None)?, &|c| vec![(!c.axes.is_empty()).to_string()]);
     add("weight", without(mq.weight_class.is_some(), &|m| m.weight_class = None)?, &|c| facts(c).weight_steps().into_iter().map(|w| w.to_string()).collect());
     add("lang", without(!mq.langs.is_empty(), &|m| m.langs.clear())?, &|c| if c.vi == FamilyViDto::Full { vec!["vie".into()] } else { vec![] });
+    if q.sources.contains(&FamilySourceDto::Google) {
+        let values = gf_tag_values(state, q, &built)?;
+        facets.push(FacetDto { id: "gfTag".into(), needs_measure: false, values, unmeasured: 0 });
+    }
     Ok(FamilyFacetsDto { total, facets })
+}
+
+/// Số HỌ theo tag Google Fonts, đúng bằng số thẻ ra khi bấm tag đó: họ chưa tải theo tag của họ, họ có face theo
+/// tag của face khớp bộ lọc. Mỗi nhóm tag bỏ lựa chọn của chính nhóm đó (cùng quy tắc `gf_tags::facets`).
+fn gf_tag_values(state: &AppState, q: &FamilyQueryDto, built: &Arc<Built>) -> Result<Vec<FacetValueDto>, CmdError> {
+    let group = |p: &str| p.split('/').nth(1).unwrap_or_default().to_string();
+    let chosen: HashSet<String> = q.measured.iter().flat_map(|m| &m.gf_tags).map(|p| group(p)).collect();
+    let table = gf::tag_table(state);
+    crate::services::gf_tags::sync(state)?;
+    let mut of_face: HashMap<([u8; 32], u32), Vec<String>> = HashMap::new();
+    for (path, key) in state.with_store(|s| Ok(s.gf_tag_faces()?))? {
+        if fontatlas_gfonts::tags::shown(&path) {
+            of_face.entry((key.hash, key.face_index)).or_default().push(path);
+        }
+    }
+    let needle = Needle::of(q);
+    let mut counts: std::collections::BTreeMap<String, u32> = Default::default();
+    // "" = các nhóm chưa chọn gì (không bỏ lựa chọn nào)
+    for slot in chosen.iter().map(String::as_str).chain([""]) {
+        let mut qq = q.clone();
+        if let Some(m) = qq.measured.as_mut() {
+            m.gf_tags.retain(|p| group(p) != slot);
+        }
+        let ok = measured_set(state, &qq, built)?;
+        let here = |p: &str| {
+            let g = group(p);
+            if slot.is_empty() { !chosen.contains(&g) } else { g == slot }
+        };
+        for (c, meta) in built.cards.iter().zip(&built.meta).filter(|&(c, meta)| keep(c, meta, &qq, needle.as_ref(), ok.as_ref(), Skip::None)) {
+            let tags: HashSet<&str> = if catalogue_only(c) {
+                let family = table.as_ref().map(|t| t.family(&c.family)).unwrap_or_default();
+                family.iter().map(|(p, _)| p.as_str()).filter(|p| fontatlas_gfonts::tags::shown(p) && here(p)).collect()
+            } else {
+                meta.faces
+                    .iter()
+                    .filter(|f| ok.as_ref().is_none_or(|m| m.faces.contains(*f)))
+                    .filter_map(|f| of_face.get(f))
+                    .flatten()
+                    .map(String::as_str)
+                    .filter(|p| here(p))
+                    .collect()
+            };
+            for p in tags {
+                *counts.entry(p.to_string()).or_default() += 1;
+            }
+        }
+    }
+    Ok(counts.into_iter().map(|(value, count)| FacetValueDto { value, count }).collect())
 }
 
 pub fn get_family_card(state: &AppState, key: &FamilyKeyDto) -> Result<FamilyCardDto, CmdError> {

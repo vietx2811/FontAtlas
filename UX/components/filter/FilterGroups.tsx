@@ -36,8 +36,8 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
   const group = useFilterBar(s => s.group);
   const setGroup = useFilterBar(s => s.setGroup);
   const allPins = useFilterBar(s => s.pins);
-  // Giải phẫu cần số đo hình chữ: không có ở danh mục Google Fonts chưa tải; tag Google ở trang đó chưa có số đếm.
-  const GROUPS = ALL_GROUPS.filter(g => !(view === 'gf' && (g === 'anatomy' || g === 'google')));
+  // Giải phẫu cần số đo hình chữ: không có ở danh mục Google Fonts chưa tải.
+  const GROUPS = ALL_GROUPS.filter(g => !(view === 'gf' && g === 'anatomy'));
   const pins = view === 'gf' ? allPins.filter(p => !catalogHidden(p)) : allPins;
   const tags = useTagsStore(s => s.tags);
   const bar = useRef<HTMLDivElement>(null);

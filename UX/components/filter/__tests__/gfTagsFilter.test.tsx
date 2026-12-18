@@ -35,13 +35,13 @@ describe('lọc theo tag Google Fonts', () => {
     expect(restrictsFaces({ gfTags: ['/Expressive/Calm'] })).toBe(true);
   });
 
-  it('nút "Google tags" đếm tag đang chọn; không có ở trang Google Fonts', () => {
+  it('nút "Google tags" đếm tag đang chọn; có cả ở trang Google Fonts', () => {
     render(<FilterGroups api={createMockApi()} count={null} />);
     expect(btn()!.textContent).toBe('Google tags▾');
     set({ gfTags: ['/Expressive/Calm', '/Sans/Humanist'] });
     expect(btn()!.textContent).toBe('Google tags2▾');
     act(() => { useUiStore.setState({ view: 'gf' }); });
-    expect(btn()).toBeNull();
+    expect(btn()!.textContent).toBe('Google tags2▾');
   });
 
   it('popover: tên tiếng Anh kèm số đếm, tag không có kết quả bị mờ, bấm để bật/tắt', async () => {

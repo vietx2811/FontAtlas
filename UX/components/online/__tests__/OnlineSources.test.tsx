@@ -53,11 +53,11 @@ describe('Google Fonts: cùng thẻ và lưới của Library', () => {
     expect(screen.getByTestId('view-open')).toBeTruthy();
   });
 
-  it('dùng đúng thanh lọc của Library: 4 nhóm, ô class đếm theo danh mục, tìm + xoá bộ lọc', async () => {
+  it('dùng đúng thanh lọc của Library: 5 nhóm (có Google tags, bỏ Anatomy), ô class đếm theo danh mục, tìm + xoá bộ lọc', async () => {
     const api = createMockApi();
     const query = vi.spyOn(api, 'queryFamilies');
     await mountGf(api);
-    expect([...screen.getByTestId('filter-groups').querySelectorAll('[data-group]')].map(x => x.getAttribute('data-group'))).toEqual(['category', 'properties', 'language', 'more']);
+    expect([...screen.getByTestId('filter-groups').querySelectorAll('[data-group]')].map(x => x.getAttribute('data-group'))).toEqual(['category', 'properties', 'language', 'google', 'more']);
     openGroup('category');
     fireEvent.click(await screen.findByTestId('class-facet-mono'));
     expect(await tipOf(screen.getByTestId('gf-class-note'))).toContain('chưa đo');

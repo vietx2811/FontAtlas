@@ -1,6 +1,8 @@
 /** Mock thẻ family: gom các face mock theo họ. */
 import type { FaceQueryDto, FacetDto, FamilyActivationDto, FamilyCardDto, FamilyKeyDto, FamilyQueryDto } from '../bindings';
 import type { GfFamilyDto } from './onlineTypes';
+import { matchesGfTags, mockGfTags } from './mockGfTags';
+import { GF_TAG_GROUPS } from '../features/gf-tags/gfTags';
 import type { FaceRow } from '../features/library-grid/types';
 import { familyQuery, type FamilyCardsApi } from './familyCards';
 import { CmdError } from './types';
@@ -13,6 +15,7 @@ const CLASS_OF: Record<string, string> = { 'sans-serif': 'sans', serif: 'serif',
 function matchCatalogue(c: FamilyCardDto, m: FaceQueryDto): boolean | null {
   if (m.classes?.length && !(c.class && m.classes.includes(c.class))) return false;
   if (m.variable != null && m.variable !== c.axes.length > 0) return false;
+  if (m.gfTags?.length && !matchesGfTags(c.family, m.gfTags)) return false;
   const unknown = m.subclasses?.length || m.traits?.length || m.anatomy?.length || m.otFeatures?.length || m.color != null || m.widthClass || m.rawAxisRanges?.length
     || m.langs?.some(l => l.code !== 'vie' || c.vi !== 'full');
   return unknown ? null : true;
@@ -85,6 +88,14 @@ export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoo
         for (const c of all) if (keep(c, q, skip)) for (const v of of(c)) m.set(v, (m.get(v) ?? 0) + 1);
         return { id: fid, needsMeasure: false, unmeasured: 0, values: [...m].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)) };
       };
+      // Đếm theo họ; mỗi nhóm tag bỏ lựa chọn của chính nhóm đó (như đếm theo face).
+      const chosen = q.measured?.gfTags ?? [];
+      const gfTag: FacetDto = { id: 'gfTag', needsMeasure: false, unmeasured: 0, values: GF_TAG_GROUPS.flatMap(g => {
+        const own = new Set(g.tags.map(x => x.path));
+        const qq: FamilyQueryDto = q.measured ? { ...q, measured: { ...q.measured, gfTags: chosen.filter(p => !own.has(p)) } } : q;
+        const hits = all.filter(c => c.key.source === 'google' && keep(c, qq, 'none'));
+        return g.tags.map(x => ({ value: x.path, count: hits.filter(c => mockGfTags(c.family)?.tags.some(y => y.path === x.path)).length })).filter(v => v.count > 0);
+      }) };
       return {
         total: all.filter(c => keep(c, q, 'none')).length,
         facets: [
@@ -93,6 +104,7 @@ export function createMockFamilyCards(rows: readonly FaceRow[], google?: MockGoo
           facet('vi', 'vi', c => [c.vi]),
           // Facet theo face bỏ chính bộ lọc của nó: người gọi đã bỏ trước khi hỏi.
           facet('class', 'none', c => (c.class ? [c.class] : [])), facet('format', 'none', () => ['ttf']), facet('lang', 'none', c => (c.vi === 'full' ? ['vie'] : [])), facet('favorite', 'favorite', c => (c.isFavorite ? ['true'] : [])),
+          gfTag,
         ],
       };
     },

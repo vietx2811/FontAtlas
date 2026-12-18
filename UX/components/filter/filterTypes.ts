@@ -9,7 +9,7 @@ import { AXIS_GROUPS } from './axisGroups';
 export const isAxisType = (id: string): boolean => AXIS_GROUPS.some(g => g.axes.includes(id));
 
 /** Mục không áp được cho họ chưa tải (cần đo hình chữ / đọc file): ẩn ở trang Google Fonts. Weight, Width lọc được theo danh mục. */
-export const catalogHidden = (id: string): boolean => id === 'anatomy' || id === 'ot' || id === 'gftags' || id === 'foundry' || id === 'designer' || id === 'personality' || (isAxisType(id) && id !== 'weight_class' && id !== 'width_class' && id !== 'contrast');
+export const catalogHidden = (id: string): boolean => id === 'anatomy' || id === 'ot' || id === 'foundry' || id === 'designer' || id === 'personality' || (isAxisType(id) && id !== 'weight_class' && id !== 'width_class' && id !== 'contrast');
 
 /** Thuật ngữ, luôn tiếng Anh. */
 export const MAKER_LABEL = { foundry: 'Foundry', designer: 'Designer' } as const;
