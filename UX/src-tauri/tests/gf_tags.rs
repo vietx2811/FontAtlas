@@ -425,3 +425,36 @@ fn a_user_tag_with_the_same_name_is_reused_and_stays_the_users() {
     let got: Vec<_> = library::list_tags(&l.st).unwrap().into_iter().map(|t| (t.id, t.name, t.source, t.face_count)).collect();
     assert_eq!(got, [(mine.id, "calm".to_string(), "user".to_string(), 2)]);
 }
+
+/// Số trên chip tag của trang Google Fonts = số thẻ ra khi bấm (mỗi nhóm bỏ lựa chọn của chính nó).
+#[test]
+fn family_facets_count_google_tags_exactly_as_the_filter_returns() {
+    use app_lib::dto::family_cards::{FamilyQueryDto, FamilySourceDto};
+    use app_lib::services::family_cards;
+    let l = lib();
+    l.write_tags();
+    let q = |sources: &[FamilySourceDto], tags: &[&str]| FamilyQueryDto { sources: sources.to_vec(), measured: Some(query(tags)), ..Default::default() };
+    let counts = |q: &FamilyQueryDto| -> Vec<(String, u32)> {
+        let facets = family_cards::facets_families(&l.st, q).unwrap().facets;
+        facets.into_iter().filter(|f| f.id == "gfTag").flat_map(|f| f.values).map(|v| (v.value, v.count)).collect()
+    };
+    use FamilySourceDto::{Google, Library};
+    for sources in [vec![Google], vec![Google, Library]] {
+        for chosen in [&[][..], &["/Sans/Humanist"][..], &["/Theme/Brush"][..], &["/Sans/Geometric", "/Expressive/Calm"][..]] {
+            let got = counts(&q(&sources, chosen));
+            let group = |p: &str| p.split('/').nth(1).unwrap().to_string();
+            for path in ["/Sans/Geometric", "/Sans/Humanist", "/Serif/Didone", "/Theme/Brush", "/Expressive/Calm", "/Quality/Drawing"] {
+                // bấm thêm `path`: giữ lựa chọn nhóm khác, nhóm của nó chỉ tính chính nó
+                let mut tags: Vec<&str> = chosen.iter().copied().filter(|t| group(t) != group(path)).collect();
+                tags.push(path);
+                let want = if fontatlas_gfonts::tags::shown(path) { family_cards::query_families(&l.st, &q(&sources, &tags)).unwrap().total } else { 0 };
+                let have = got.iter().find(|g| g.0 == path).map_or(0, |g| g.1);
+                assert_eq!(have, want, "{sources:?} {chosen:?} {path}: {got:?}");
+            }
+        }
+    }
+    assert!(!counts(&q(&[Google], &[])).is_empty(), "họ chưa tải phải được đếm");
+    assert!(counts(&q(&[Google, Library], &[])).iter().any(|c| c.0 == "/Sans/Geometric"));
+    assert!(counts(&q(&[Library], &[])).is_empty(), "trang Library không tính");
+    assert!(counts(&q(&[], &[])).is_empty());
+}
