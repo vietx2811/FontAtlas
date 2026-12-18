@@ -10,20 +10,21 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 #### Thanh bên mới
 - Rail biểu tượng và bảng theo khu: Fonts, Sets, Pairing, Nguồn. Tự cuộn khi kéo file từ Finder tới mép.
 
+#### Nhập từ FontExplorer X
+- Tìm thấy FontExplorer X thì đưa Set và tag sang Font Sets: xem trước, nhập, hoàn tác được. Set đã nhập nằm ở nhóm riêng trên thanh bên.
+
 #### Smart Sets
 - Lưu bộ lọc thành Smart Set; danh sách tự cập nhật theo điều kiện.
-
-#### Nhập từ FontExplorer X
-- Chuyển Set, tag, yêu thích, đánh giá và ghi chú từ FontExplorer X sang Font Atlas (chỉ đọc dữ liệu FontExplorer X).
 
 #### Tìm và lọc
 - Tìm nhanh hơn nhiều và không cần gõ dấu ("trang" tìm được "Trăng").
 - Bộ lọc Foundry / Designer.
-- Tag Google Fonts được đưa vào phân loại và tính cách; tag còn lại giữ thành tag riêng (chỉ font Google).
+- Một nút Tags chung cho mọi font: tag của bạn và tag có sẵn của font Google, cùng một kiểu, lọc chung một chỗ.
+- Tag có sẵn của font Google cũng được đưa vào phân loại và tính cách.
 - Personality (Beta): gõ từ tả tính cách để lọc và sắp xếp.
 
 #### Thẻ font
-- Thẻ font gọn hơn: mọi thông tin ở góc trên trái, nhãn thẳng hàng.
+- Thẻ font gọn hơn: tên và kiểu chữ ở góc trên trái, tag ở góc dưới, nhãn thẳng hàng.
 - Thư viện lớn: đang quét vẫn dùng được, thẻ cập nhật một lần khi quét xong.
 - Mở lại app với thư viện lớn: thẻ hiện ngay, không phải dựng lại.
 
@@ -43,20 +44,21 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 #### New sidebar
 - Icon rail plus sectioned panel: Fonts, Sets, Pairing, Sources. Scrolls while you drag files from Finder to its edge.
 
+#### Import from FontExplorer X
+- If FontExplorer X is found, bring its sets and tags into Font Sets: preview, import, undo. Imported sets get their own sidebar group.
+
 #### Smart Sets
 - Save a filter as a Smart Set; its contents follow the rules.
-
-#### Import from FontExplorer X
-- Bring sets, tags, favourites, ratings and notes from FontExplorer X into Font Atlas (reads FontExplorer X data only).
 
 #### Search and filters
 - Much faster search that ignores Vietnamese accents ("trang" finds "Trăng").
 - Foundry / Designer filter.
-- Google Fonts tags mapped into classification and personality; other tags kept as custom tags (Google fonts only).
+- One Tags control for every font: your own tags and the built-in tags of Google fonts, same style, one filter.
+- Built-in Google font tags also feed classification and personality.
 - Personality (Beta): type a personality word to filter and sort.
 
 #### Font cards
-- Cleaner font cards: everything top-left, aligned labels.
+- Cleaner font cards: name and style top-left, tags in the bottom corner, aligned labels.
 - Large libraries stay usable during a scan; cards refresh once when it finishes.
 - Reopening with a large library shows cards immediately, no rebuild.
 
