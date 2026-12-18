@@ -93,8 +93,8 @@ describe('FamilyCard', () => {
     expect(screen.getByTestId('family-card').dataset.density).toBe('comfortable');
     act(() => { useCardFields.getState().reset(); });
   });
-  it('thẻ gọn thấp hơn thẻ thoáng ít nhất 30% ở các cỡ chữ thường dùng', () => {
-    for (const size of [24, 30, 36, 48]) expect(cardHeight(bucketFor(size), size, 'compact'), `${size}`).toBeLessThanOrEqual(cardHeight(bucketFor(size), size, 'comfortable') * 0.7);
+  it('thẻ gọn thấp hơn thẻ thoáng ít nhất 28% ở các cỡ chữ thường dùng (hàng tag chung 22px làm hẹp khoảng cách)', () => {
+    for (const size of [24, 30, 36, 48]) expect(cardHeight(bucketFor(size), size, 'compact'), `${size}`).toBeLessThanOrEqual(cardHeight(bucketFor(size), size, 'comfortable') * 0.72);
   });
   it('lớp xếp chồng theo số kiểu: 1 kiểu không lớp, 2 kiểu một lớp, từ 3 kiểu hai lớp', () => {
     const el = () => screen.getByTestId('family-card');

@@ -156,7 +156,7 @@ export type CardDensity = 'compact' | 'comfortable';
 /** Gọn: đầu hai dòng (42) + lề dưới; vùng mẫu = 1,8 em (đủ dấu tiếng Việt chồng và nét xuống), phần đệm thừa của ảnh bị cắt. */
 export const CARD_COMPACT_CHROME_H = 50;
 /** Hàng tag riêng dưới chữ mẫu (góc dưới trái): thẻ nào cũng chừa chỗ, để lưới đều nhau dù thẻ không có tag. */
-export const CARD_TAG_ROW_H = 18;
+export const CARD_TAG_ROW_H = 22; // 16 (hàng) + 6 (lề dưới tăng từ 6 lên 12 = lề trên của đầu thẻ)
 export const cardHeight = (px: PxBucket, fontSize: number, density: CardDensity = 'comfortable'): number =>
   (density === 'compact' ? Math.ceil(CARD_COMPACT_CHROME_H + fontSize * 1.6) : Math.ceil(CARD_CHROME_H + previewBox(px, fontSize).height + 6)) + CARD_TAG_ROW_H;
 
