@@ -339,6 +339,13 @@ impl Store {
         Ok(out)
     }
 
+    /// Id mọi Font Set do nhập FontExplorer X tạo (còn tồn tại).
+    pub fn fex_set_ids(&self) -> Result<HashSet<i64>, StoreError> {
+        let mut st = self.conn.prepare("SELECT collection_id FROM u.fex_sets")?;
+        let ids = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<HashSet<i64>>>()?;
+        Ok(ids)
+    }
+
     /// Các Font Set của lần nhập còn tồn tại (service tắt font của chúng trước khi hoàn tác).
     pub fn fex_import_sets(&self, import_id: i64) -> Result<Vec<i64>, StoreError> {
         let mut st = self.conn.prepare("SELECT collection_id FROM u.fex_sets WHERE import_id=?1")?;

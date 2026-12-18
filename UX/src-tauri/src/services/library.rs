@@ -564,6 +564,10 @@ use fontatlas_store::FaceKey;
 pub fn list_collections(state: &AppState) -> Result<Vec<CollectionDto>, CmdError> {
     crate::services::smart_sets::refresh(state);
     let mut list: Vec<CollectionDto> = state.with_user(|u| Ok(u.collections()?.into_iter().map(Into::into).collect()))?;
+    let from_fex = state.with_user(|u| Ok(u.fex_set_ids()?))?;
+    for c in &mut list {
+        c.from_fex = from_fex.contains(&c.id);
+    }
     if list.iter().any(|c| c.smart) {
         let new = state.with_store(|s| Ok(s.smart_new_matches()?))?;
         for c in &mut list {

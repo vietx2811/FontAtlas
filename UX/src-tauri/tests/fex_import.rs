@@ -375,3 +375,22 @@ fn detect_finds_only_a_real_fex_database_under_the_given_home() {
     let preview = adapter::preview(&st, &db).unwrap();
     assert!(found.sets >= preview.sets.len() as u32 && found.tags > 0, "{found:?}");
 }
+
+/// Dấu để sidebar gom nhóm "FontExplorer X": theo id Set, không theo tên; mất cùng lúc hoàn tác.
+#[test]
+fn imported_sets_are_flagged_from_fex_and_the_flag_goes_with_undo() {
+    let d = tempfile::tempdir().unwrap();
+    let st = setup(d.path(), 0);
+    library::create_collection(&st, "Của tôi", None).unwrap();
+    let flags = || -> BTreeMap<String, bool> { library::list_collections(&st).unwrap().into_iter().map(|c| (c.name, c.from_fex)).collect() };
+    assert_eq!(flags(), BTreeMap::from([("Của tôi".to_string(), false)]));
+    let db = fex_db(d.path(), &fex::sample(0));
+    let r = adapter::import(&st, &db).unwrap();
+    let after = flags();
+    assert!(!r.sets.is_empty() && !after["Của tôi"]);
+    assert_eq!(after.values().filter(|f| **f).count(), r.sets.len());
+    library::rename_collection(&st, set_id(&st, "Khách A"), "Đổi tên").unwrap();
+    assert!(flags()["Đổi tên"], "đổi tên không làm mất dấu");
+    adapter::undo(&st, &r.undo).unwrap();
+    assert_eq!(flags(), BTreeMap::from([("Của tôi".to_string(), false)]));
+}
