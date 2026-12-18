@@ -22,6 +22,7 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 #### Thẻ font
 - Thẻ font gọn hơn: mọi thông tin ở góc trên trái, nhãn thẳng hàng.
 - Thư viện lớn: đang quét vẫn dùng được, thẻ cập nhật một lần khi quét xong.
+- Mở lại app với thư viện lớn: thẻ hiện ngay, không phải dựng lại.
 
 #### Khởi động và độ bền
 - Mở app nhanh hơn, màn chào đi ngay khi app dùng được.
@@ -51,6 +52,7 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 #### Font cards
 - Cleaner font cards: everything top-left, aligned labels.
 - Large libraries stay usable during a scan; cards refresh once when it finishes.
+- Reopening with a large library shows cards immediately, no rebuild.
 
 #### Startup and reliability
 - Faster launch; the splash leaves as soon as the app is usable.
