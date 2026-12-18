@@ -13,6 +13,9 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 #### Smart Sets
 - Lưu bộ lọc thành Smart Set; danh sách tự cập nhật theo điều kiện.
 
+#### Nhập từ FontExplorer X
+- Chuyển Set, tag, yêu thích, đánh giá và ghi chú từ FontExplorer X sang Font Atlas (chỉ đọc dữ liệu FontExplorer X).
+
 #### Tìm và lọc
 - Tìm nhanh hơn nhiều và không cần gõ dấu ("trang" tìm được "Trăng").
 - Bộ lọc Foundry / Designer.
@@ -42,6 +45,9 @@ Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 
 #### Smart Sets
 - Save a filter as a Smart Set; its contents follow the rules.
+
+#### Import from FontExplorer X
+- Bring sets, tags, favourites, ratings and notes from FontExplorer X into Font Atlas (reads FontExplorer X data only).
 
 #### Search and filters
 - Much faster search that ignores Vietnamese accents ("trang" finds "Trăng").
