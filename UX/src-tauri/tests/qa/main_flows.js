@@ -1034,7 +1034,7 @@
       if (size) { await win([size[0], size[1]]); for (let k = 0; k < 24 && Math.abs(window.innerWidth - size[0]) > 2; k++) await sleep(250); }
       const total = previews().length, loaded = previews().filter(p => p.dataset.loaded).length;
       await log('family-cards-preview', total > 0 && loaded === total && failed() === 0, { total, loaded, failed: failed() });
-      // Thẻ hai dòng + lớp xếp chồng, ở 1344 và 1000, Gọn và Thoáng: tên một dòng riêng, info dòng dưới, chip không bị bóp, lớp của cột cuối / hàng cuối không bị cắt.
+      // Thẻ hai dòng + lớp xếp chồng, ở 1344 và 1000, Gọn và Thoáng: tên một dòng riêng, info dòng dưới, chip tag ở hàng riêng dưới chữ mẫu (góc dưới trái), chip không bị bóp, lớp của cột cuối / hàng cuối không bị cắt.
       const density = async d => { document.querySelector('[data-testid=view-open]')?.click(); (await wait(() => document.querySelector('[data-testid=view-density-' + d + ']'), 5000))?.click(); document.querySelector('[data-testid=view-open]')?.click(); await settle(600); };
       const cardsNow = () => [...document.querySelectorAll('.fa-fam')];
       const cardFacts = () => {
@@ -1042,7 +1042,7 @@
         const names = cs.map(c => c.querySelector('.fa-fam-name b'));
         return { n: cs.length, cut: names.filter(b => b.scrollWidth > b.clientWidth + 1).length,
           twoLines: cs.every(c => c.querySelector('.fa-fam-info').getBoundingClientRect().top >= c.querySelector('.fa-fam-name').getBoundingClientRect().bottom - 1 && c.querySelector('.fa-fam-preview').getBoundingClientRect().top >= c.querySelector('.fa-fam-info').getBoundingClientRect().bottom - 1),
-          noFoot: !document.querySelector('.fa-fam-foot'), squashed: cs.flatMap(c => [...c.querySelectorAll('.fa-fam-info .fa-fam-tag')]).filter(t => t.offsetTop < 16 && t.clientWidth < 94 && t.scrollWidth > t.clientWidth + 1).length,
+          tagsBelow: cs.every(c => { const f = c.querySelector('.fa-fam-foot'); return !!f && !c.querySelector('.fa-fam-info .fa-fam-tags') && f.getBoundingClientRect().top >= c.querySelector('.fa-fam-preview').getBoundingClientRect().bottom - 1; }), squashed: cs.flatMap(c => [...c.querySelectorAll('.fa-fam-foot .fa-fam-tag')]).filter(t => t.clientWidth < 94 && t.scrollWidth > t.clientWidth + 1).length,
           stacks: cs.map(c => c.dataset.stack ?? '0').join(''), rightClear: g ? Math.round((g.left + grid.clientWidth - Math.max(...cs.map(c => c.getBoundingClientRect().right))) * 10) / 10 : null,
           height: Math.round(cs[0]?.getBoundingClientRect().height ?? 0) };
       };
@@ -1058,7 +1058,7 @@
           for (const th of ['light', 'dark']) { root.dataset.theme = th; await settle(500); await snap('card-family-' + w + '-' + d + '-' + th); }
           const grid = document.querySelector('[data-testid=family-grid]'); grid.scrollTop = grid.scrollHeight; await settle(500);
           const bottomClear = Math.round(grid.getBoundingClientRect().bottom - Math.max(...cardsNow().map(c => c.getBoundingClientRect().bottom))); grid.scrollTop = 0; await settle(300);
-          await log('card-layout-family-' + w + '-' + d, facts.n > 0 && facts.twoLines && facts.noFoot && facts.squashed === 0 && facts.rightClear >= 6 && bottomClear >= 6 && facts.stacks.includes('1') && facts.stacks.includes('2'), { ...facts, bottomClear });
+          await log('card-layout-family-' + w + '-' + d, facts.n > 0 && facts.twoLines && facts.tagsBelow && facts.squashed === 0 && facts.rightClear >= 6 && bottomClear >= 6 && facts.stacks.includes('1') && facts.stacks.includes('2'), { ...facts, bottomClear });
         }
       }
       await inv('remove_source', { sourceId: stackId });
