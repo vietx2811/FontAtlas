@@ -81,6 +81,10 @@ fn every_card_source_changes_the_hash_after_reopen() {
     run("UPDATE file_locations SET last_seen_at = last_seen_at + 1, scan_gen = scan_gen + 1");
     run("INSERT INTO u.settings(key, value) VALUES ('ui.state', '{}')");
     assert_eq!(s.card_marker().unwrap(), before);
+    // lượt đối soát lúc mở app chỉ đóng dấu giờ kiểm lại lên font đang bật
+    let before = s.card_marker().unwrap();
+    run("UPDATE u.activation_state SET verified_at = 5, updated_at = updated_at + 1");
+    assert_eq!(s.card_marker().unwrap(), before);
     // app ghi lại cài đặt y nguyên mỗi lần mở
     let mut s = s;
     s.set_setting("other.key", "1").unwrap();

@@ -10,8 +10,8 @@ pub const CARD_LIBRARY_TABLES: &[&str] = &["files", "file_locations", "faces", "
 /// user.db: mọi bảng TRỪ những thứ không vào thẻ; bảng thêm sau này tự được tính.
 const USER_IGNORED: &[&str] = &["recent_faces", "ai_log", "ai_share_log", "card_rev"];
 
-/// Cột của `file_locations` mà mỗi lượt quét ghi lại dù không có gì đổi; thẻ không đọc.
-const VOLATILE_LOCATION: &[&str] = &["last_seen_at", "scan_gen"];
+/// Cột mà lượt quét/đối soát lúc mở app ghi lại dù không có gì đổi; thẻ không đọc.
+const VOLATILE: &[(&str, &[&str])] = &[("file_locations", &["last_seen_at", "scan_gen"]), ("activation_state", &["verified_at", "updated_at"])];
 
 fn quoted(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
@@ -26,7 +26,7 @@ fn trigger_sql(conn: &Connection, schema: &str, table: &str, op: &str) -> rusqli
         .collect::<rusqlite::Result<_>>()?;
     let mut when: Vec<String> = Vec::new();
     if op == "UPDATE" {
-        let changed = columns.iter().filter(|c| !(table == "file_locations" && VOLATILE_LOCATION.contains(&c.as_str()))).map(|c| format!("old.{0} IS NOT new.{0}", quoted(c))).collect::<Vec<_>>();
+        let changed = columns.iter().filter(|c| !VOLATILE.iter().any(|(t, cs)| *t == table && cs.contains(&c.as_str()))).map(|c| format!("old.{0} IS NOT new.{0}", quoted(c))).collect::<Vec<_>>();
         when.push(format!("({})", changed.join(" OR ")));
     }
     // cài đặt giao diện `ui.*` ghi ngay khi người dùng thao tác và không vào thẻ
