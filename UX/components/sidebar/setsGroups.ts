@@ -4,9 +4,9 @@ export const IN_USE_DAYS = 14;
 export const IN_USE_MAX = 5;
 
 export type SetPrefsIn = { pins: readonly number[]; opened: Readonly<Record<number, number>>; /** Font Set đang được bật. */ active: ReadonlySet<number>; now: number };
-export type SetGroups = { pinned: CollectionDto[]; inUse: CollectionDto[]; rest: CollectionDto[] };
+export type SetGroups = { pinned: CollectionDto[]; inUse: CollectionDto[]; /** Set nhập từ FontExplorer X còn lại sau khi đã ghim / đang dùng. */ fex: CollectionDto[]; rest: CollectionDto[] };
 
-/** Mỗi set xuất hiện đúng một lần: đã ghim → đang dùng (đang bật, hoặc mở trong 14 ngày; tối đa 5) → còn lại. */
+/** Mỗi set xuất hiện đúng một lần: đã ghim → đang dùng (đang bật, hoặc mở trong 14 ngày; tối đa 5) → nhập từ FontExplorer X → còn lại. */
 export function groupSets(sets: readonly CollectionDto[], p: SetPrefsIn): SetGroups {
   const pinned = sets.filter(s => p.pins.includes(s.id));
   const since = p.now - IN_USE_DAYS * 86_400_000;
@@ -15,7 +15,8 @@ export function groupSets(sets: readonly CollectionDto[], p: SetPrefsIn): SetGro
     .sort((a, b) => Number(p.active.has(b.id)) - Number(p.active.has(a.id)) || (p.opened[b.id] ?? 0) - (p.opened[a.id] ?? 0))
     .slice(0, IN_USE_MAX);
   const taken = new Set([...pinned, ...inUse].map(s => s.id));
-  return { pinned, inUse, rest: sets.filter(s => !taken.has(s.id)) };
+  const left = sets.filter(s => !taken.has(s.id));
+  return { pinned, inUse, fex: left.filter(s => s.fromFex), rest: left.filter(s => !s.fromFex) };
 }
 
 /** Bỏ dấu tiếng Việt để tìm "cuoi" ra "Cưới". */

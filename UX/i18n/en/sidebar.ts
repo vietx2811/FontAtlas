@@ -139,6 +139,8 @@ export const EN_SIDEBAR: Record<keyof typeof SIDEBAR_I18N, string> = {
   'side.pinned': 'Pinned',
   'side.inUse': 'In use',
   'side.inUse.tip': 'Active sets, or sets you opened in the last 14 days (up to 5)',
+  'side.fex': 'FontExplorer X',
+  'side.fex.tip': 'Font Sets imported from FontExplorer X',
   'side.setOn': 'Active',
   'side.sets.search': 'Search sets',
   'side.sets.none': 'No set matches',

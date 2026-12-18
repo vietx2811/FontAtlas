@@ -38,7 +38,7 @@ export interface FexAdapter {
   undo(token: string): Promise<FexUndone>;
 }
 
-export const FEX_BACKEND_READY = false;
+export const FEX_BACKEND_READY = true;
 
 export function createTauriFex(): FexAdapter {
   const call = async <T>(cmd: string, args: Record<string, unknown>): Promise<T> => {
@@ -49,7 +49,7 @@ export function createTauriFex(): FexAdapter {
     detect: () => call('fex_detect', {}),
     pickFile: async () => {
       const { open } = await import('@tauri-apps/plugin-dialog');
-      const path = await open({ multiple: false, directory: false, filters: [{ name: 'FontExplorer X', extensions: ['db'] }] });
+      const path = await open({ multiple: false, directory: false, filters: [{ name: 'FontExplorer X', extensions: ['db', 'fexsdb', 'fexdb'] }] });
       return typeof path === 'string' ? path : null;
     },
     preview: path => call('fex_preview', { path }),
