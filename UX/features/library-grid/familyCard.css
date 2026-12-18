@@ -83,8 +83,8 @@
 .fa-fam-pop { position: absolute; left: 1px; right: 1px; top: 50px; bottom: 1px; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; padding: 8px; background: var(--float); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow-pop); font: 500 var(--text-2xs) var(--font-ui); color: var(--muted); z-index: 2; }
 .fa-fam-pop .fa-fam-tag { max-width: none; }
 /* Mật độ gọn: cùng bố cục, khít hơn. */
-.fa-fam[data-density="compact"] { padding-bottom: 6px; }
-.fa-fam[data-density="compact"] .fa-fam-head { gap: 1px; padding: 7px 8px 0 var(--pad-l); }
+.fa-fam[data-density="compact"] { --pad-t: 7px; } /* lề trên của đầu thẻ = lề dưới của hàng tag */
+.fa-fam[data-density="compact"] .fa-fam-head { gap: 1px; padding: var(--pad-t) 8px 0 var(--pad-l); }
 .fa-fam[data-density="compact"] .fa-fam-name .fa-state { top: 4px; }
 /* Thẻ gọn thấp: sao ở góc dưới phải nằm ngang tầm chữ mẫu, nên chữ mờ hết trước khi tới sao. */
 .fa-fam[data-density="compact"] .fa-fam-preview { padding-right: 8px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent calc(100% - 30px)); mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent calc(100% - 30px)); }
@@ -116,7 +116,6 @@
 .fa-grid-error { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 48px 0; color: var(--muted); }
 
 /* Tag ở góc dưới trái: một hàng riêng dưới chữ mẫu, không đè lên chữ. */
-.fa-fam { padding-bottom: 6px; }
 .fa-fam-foot { flex: none; display: flex; height: 16px; margin: 0 32px 0 var(--pad-l); font: 500 var(--text-2xs)/16px var(--font-ui); color: var(--muted); white-space: nowrap; }
 .fa-fam-foot .fa-fam-tags { flex: 1 1 0; justify-content: flex-start; }
 .fa-fam-foot .fa-fam-tags > .fa-fam-tag:first-child { flex: 0 1 auto; }
