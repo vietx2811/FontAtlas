@@ -640,6 +640,7 @@ export function Sidebar({ api, pickFolder = pickFolderWithDialog, onOpenSettings
                 <NavItem icon="list" label={t('fl.all')} count={cols.length} title={t('side.projects.tip')} navId="fontlists" current={cur('fontlists')} onClick={() => setView('fontlists')} />
                 {groups.pinned.length > 0 && <div data-testid="sets-pinned"><h3 className="fa-side-group">{t('side.pinned')}</h3>{groups.pinned.map(c => setRow(c))}</div>}
                 {groups.inUse.length > 0 && <div data-testid="sets-inuse"><Tooltip label={t('side.inUse.tip')}><h3 className="fa-side-group">{t('side.inUse')}</h3></Tooltip>{groups.inUse.map(c => setRow(c))}</div>}
+                {groups.fex.length > 0 && <div data-testid="sets-fex"><Tooltip label={t('side.fex.tip')}><h3 className="fa-side-group">{t('side.fex')} <span className="fa-side-count">{groups.fex.length}</span></h3></Tooltip>{groups.fex.map(c => setRow(c))}</div>}
                 <NavSection title={t('side.projects')} tip={t('side.projects.tip')} open={open.col} onToggle={() => toggleSection('col')}>
                   {groups.rest.map(c => setRow(c))}
                 </NavSection>

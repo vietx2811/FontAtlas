@@ -138,6 +138,8 @@ export const SIDEBAR_I18N = {
   'side.pinned': 'Đã ghim',
   'side.inUse': 'Đang dùng',
   'side.inUse.tip': 'Set đang bật, hoặc bạn đã mở trong 14 ngày qua (tối đa 5)',
+  'side.fex': 'FontExplorer X',
+  'side.fex.tip': 'Font Set đã nhập từ FontExplorer X',
   'side.setOn': 'Đang bật',
   'side.sets.search': 'Tìm set',
   'side.sets.none': 'Không thấy set nào',

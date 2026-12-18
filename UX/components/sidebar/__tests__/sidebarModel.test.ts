@@ -27,6 +27,21 @@ describe('groupSets', () => {
     const g = groupSets(sets, { pins: [1], opened: { 1: now }, active: new Set([1]), now });
     expect(names(g.inUse)).toEqual([]);
   });
+  it('sets imported from FontExplorer X get their own group and are not repeated in "the rest"', () => {
+    const fx = (id: number): CollectionDto => ({ ...set(id, `FEX ${id}`), fromFex: true });
+    const all = [...sets, fx(20), fx(21)];
+    const g = groupSets(all, { pins: [], opened: {}, active: new Set(), now });
+    expect(names(g.fex)).toEqual([20, 21]);
+    expect(names(g.rest)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(names(groupSets(sets, { pins: [], opened: {}, active: new Set(), now }).fex)).toEqual([]);
+  });
+  it('a pinned or in-use FontExplorer X set stays under pinned / in use, listed once', () => {
+    const fx = (id: number): CollectionDto => ({ ...set(id, `FEX ${id}`), fromFex: true });
+    const g = groupSets([...sets, fx(20), fx(21), fx(22)], { pins: [20], opened: {}, active: new Set([21]), now });
+    expect(names(g.pinned)).toEqual([20]);
+    expect(names(g.inUse)).toEqual([21]);
+    expect(names(g.fex)).toEqual([22]);
+  });
 });
 
 describe('set search', () => {
