@@ -125,6 +125,7 @@ mod qa {
     pub static PAGE_LOADED: AtomicBool = AtomicBool::new(false);
     static RAN: AtomicBool = AtomicBool::new(false);
     /// Chạy script QA đúng một lần, khi đã có script và trang đã load.
+    /// `eval` lỗi (webview chưa sẵn sàng) thì ghi log và thử lại một lần; vẫn lỗi thì thả cờ để lần trang tải xong sau thử tiếp.
     pub fn run_if_ready<R: tauri::Runtime>(w: &tauri::WebviewWindow<R>) {
         if !PAGE_LOADED.load(Ordering::SeqCst) {
             return;
@@ -132,7 +133,68 @@ mod qa {
         if let Some(js) = SCRIPT.get()
             && !RAN.swap(true, Ordering::SeqCst)
         {
-            let _ = w.eval(js);
+            let w = w.clone();
+            std::thread::spawn(move || {
+                let ok = run_with_retry(|| w.eval(js).map_err(|e| e.to_string()), std::time::Duration::from_secs(1), |m| log::warn!("{m}"));
+                if !ok {
+                    RAN.store(false, Ordering::SeqCst);
+                }
+            });
+        }
+    }
+
+    /// Hai lần thử; mỗi lần lỗi đều được ghi lại. Trả về true nếu một lần thành công.
+    pub(crate) fn run_with_retry(mut eval: impl FnMut() -> Result<(), String>, wait: std::time::Duration, log: impl Fn(&str)) -> bool {
+        for attempt in 1..=2 {
+            match eval() {
+                Ok(()) => return true,
+                Err(e) => {
+                    log(&format!("QA: eval script lần {attempt} lỗi: {e}"));
+                    if attempt == 1 {
+                        std::thread::sleep(wait);
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::run_with_retry;
+        use std::cell::{Cell, RefCell};
+        use std::time::Duration;
+
+        #[test]
+        fn a_failed_eval_is_logged_and_retried_once() {
+            let calls = Cell::new(0);
+            let logs = RefCell::new(Vec::new());
+            let ok = run_with_retry(
+                || {
+                    calls.set(calls.get() + 1);
+                    if calls.get() == 1 { Err("webview chưa sẵn sàng".into()) } else { Ok(()) }
+                },
+                Duration::ZERO,
+                |m| logs.borrow_mut().push(m.to_string()),
+            );
+            assert!(ok);
+            assert_eq!(calls.get(), 2);
+            assert_eq!(logs.borrow().len(), 1);
+            assert!(logs.borrow()[0].contains("webview chưa sẵn sàng"), "lỗi gốc phải có trong log");
+        }
+
+        #[test]
+        fn two_failures_give_up_and_report_both() {
+            let logs = RefCell::new(Vec::new());
+            assert!(!run_with_retry(|| Err("x".into()), Duration::ZERO, |m| logs.borrow_mut().push(m.to_string())));
+            assert_eq!(logs.borrow().len(), 2);
+        }
+
+        #[test]
+        fn a_working_eval_runs_once_without_logging() {
+            let calls = Cell::new(0);
+            assert!(run_with_retry(|| { calls.set(calls.get() + 1); Ok(()) }, Duration::ZERO, |_| panic!("không được log")));
+            assert_eq!(calls.get(), 1);
         }
     }
 }
