@@ -40,7 +40,7 @@ pub struct FamilyKeyDto {
     pub family: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct CardAxisDto {
@@ -50,7 +50,7 @@ pub struct CardAxisDto {
 }
 
 /// Một kiểu (style) trong thẻ: đủ để vẽ danh sách style và hover-scrub.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct CardStyleDto {
@@ -86,7 +86,7 @@ pub enum FamilyViDto {
     Unknown,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FamilyCardDto {
@@ -187,7 +187,7 @@ pub struct FamilyQueryDto {
     pub measured: Option<FaceQueryDto>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FamilyPageDto {
@@ -198,7 +198,7 @@ pub struct FamilyPageDto {
     pub excluded_unmeasured: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FacetValueDto {
@@ -206,7 +206,7 @@ pub struct FacetValueDto {
     pub count: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FacetDto {
@@ -221,7 +221,7 @@ pub struct FacetDto {
 }
 
 /// Facet theo cùng bộ lọc với `queryFamilies`, nhưng bỏ chính bộ lọc của facet đó (đếm kiểu faceted search).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FamilyFacetsDto {
@@ -252,7 +252,7 @@ pub enum PreviewPriorityDto {
 /// Kết quả `previewFamilyStyle` cho style CHƯA tải: file font xem trước đã nằm trong cache (tên = sha256 nội dung, không đoán được
 /// từ đường dẫn). Giao diện đổi `file` thành URL bằng `convertFileSrc(file, 'fontatlas-font')` (như `gfPreviewFetch`), nạp một lần bằng
 /// `@font-face` rồi vẽ mọi chữ mẫu/cỡ bằng CSS (rẻ khi hover-scrub). Style đã tải (`face != null`) dùng bộ nạp font của Library.
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FamilyStylePreviewDto {
@@ -266,7 +266,7 @@ pub struct FamilyStylePreviewDto {
 }
 
 /// Bật/tắt theo họ: Library = mọi face của họ; Google chưa tải = tải (việc nền trong khay) rồi bật.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FamilyActivationDto {
