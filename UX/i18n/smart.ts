@@ -37,7 +37,7 @@ export const SMART_I18N = {
   'smart.field.license': 'Giấy phép',
   'smart.field.format': 'Định dạng',
   'smart.field.ot_feature': 'OpenType',
-  'smart.field.gf_tag': 'Google Fonts tags',
+  'smart.field.gf_tag': 'Tag có sẵn',
   'smart.field.variable': 'Variable',
   'smart.field.italic': 'Nghiêng',
   'smart.field.color': 'Font màu',

@@ -42,15 +42,21 @@ describe('filter group bar', () => {
   it('a group popover lists what it is filtering and removes one item at a time, with Undo', async () => {
     mount();
     set({ italic: true, license: ['ofl'], tagIds: [1], favoritesOnly: true });
-    await openGroup('more');
-    const ids = [...document.querySelectorAll<HTMLElement>('[data-chip-remove]')].map(b => b.dataset.chipRemove);
-    expect(ids).toEqual(expect.arrayContaining(['license:ofl', 'tag:1', 'favorites']));
-    expect(ids).not.toContain('italic'); // thuộc Properties
+    await openGroup('google'); // một nút "Tags": tag của bạn nằm cùng nhóm với tag có sẵn
+    expect([...document.querySelectorAll<HTMLElement>('[data-chip-remove]')].map(b => b.dataset.chipRemove)).toEqual(['tag:1']);
     fireEvent.click(removeBtn('tag:1'));
     expect(filters().tagIds).toBeUndefined();
-    expect(filters().license).toEqual(['ofl']);
     act(() => { useNoticeStore.getState().notices[0].action!.run(); });
     expect(filters().tagIds).toEqual([1]);
+    await openGroup('more');
+    const ids = [...document.querySelectorAll<HTMLElement>('[data-chip-remove]')].map(b => b.dataset.chipRemove);
+    expect(ids).toEqual(expect.arrayContaining(['license:ofl', 'favorites']));
+    expect(ids).not.toContain('italic'); // thuộc Properties
+    expect(ids).not.toContain('tag:1'); // thuộc Tags
+    fireEvent.click(removeBtn('license:ofl'));
+    expect(filters().license).toBeUndefined();
+    act(() => { useNoticeStore.getState().notices[0].action!.run(); });
+    expect(filters().license).toEqual(['ofl']);
   });
 
   it('removing a range with a key step still pending never writes its value back', async () => {

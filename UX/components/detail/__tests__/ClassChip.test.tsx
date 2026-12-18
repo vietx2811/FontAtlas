@@ -167,7 +167,8 @@ describe('ClassChip: theo tag Google Fonts', () => {
   it('says the class comes from Google Fonts and what was measured, without a confidence figure', async () => {
     mount(info({ source: 'google', autoClass: 'sans', confidence: 1 }));
     const tip = await tipOf(screen.getByTestId('class-chip'));
-    expect(tip).toContain('Google Fonts');
+    expect(tip).not.toContain('Google');
+    expect(tip).toContain('Theo tag');
     expect(tip).toContain('Sans');
     expect(tip).not.toContain('100%');
     expect(screen.getByTestId('class-google')).toBeTruthy();

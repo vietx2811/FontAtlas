@@ -16,7 +16,7 @@
 .fa-fam[data-stack="2"] { --layers: 3px 3px 0 -1px var(--layer-1-fill), 3px 3px 0 0 var(--layer-1-line), 6px 6px 0 -1px var(--layer-2-fill), 6px 6px 0 0 var(--layer-2-line); }
 .fa-fam[data-stack]:hover { --layer-1-line: color-mix(in srgb, var(--accent) 32%, var(--border)); --layer-2-line: color-mix(in srgb, var(--accent) 18%, var(--border)); }
 .fa-fam-slot[data-selected] .fa-fam[data-stack] { --layer-ring: 0 0 0 3px var(--accent-soft); --layer-1-line: color-mix(in srgb, var(--accent) 45%, var(--border)); --layer-2-line: color-mix(in srgb, var(--accent) 25%, var(--border)); box-shadow: var(--layer-ring), var(--layers); }
-.fa-fam { --pad-l: 20px; padding-bottom: 18px; } /* lề trái chung của tên, info, chữ mẫu; chấm bật/tắt treo trong lề này */
+.fa-fam { --pad-l: 20px; padding-bottom: 6px; } /* lề trái chung của tên, info, chữ mẫu; chấm bật/tắt treo trong lề này */
 .fa-fam-head { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 12px 10px 0 var(--pad-l); min-width: 0; }
 .fa-fam-name { display: flex; align-items: center; gap: 6px; min-width: 0; font: 600 13px/18px var(--font-ui); white-space: nowrap; }
 .fa-fam-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
@@ -114,3 +114,11 @@
 .fa-fam-excluded { position: sticky; float: right; top: calc(var(--topbar-h, 48px) + 6px); margin: 6px 10px 0 0; z-index: 2; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 /* Lỗi tải ở lưới Theo họ: dấu "!" xám nhỏ + Thử lại, không khối lớn. */
 .fa-grid-error { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 48px 0; color: var(--muted); }
+
+/* Tag ở góc dưới trái: một hàng riêng dưới chữ mẫu, không đè lên chữ. */
+.fa-fam { padding-bottom: 6px; }
+.fa-fam-foot { flex: none; display: flex; height: 16px; margin: 2px 32px 0 var(--pad-l); font: 500 var(--text-2xs)/16px var(--font-ui); color: var(--muted); white-space: nowrap; }
+.fa-fam-foot .fa-fam-tags { flex: 1 1 0; justify-content: flex-start; }
+.fa-fam-foot .fa-fam-tags > .fa-fam-tag:first-child { flex: 0 1 auto; }
+/* Vạch lướt kiểu khi rê chiếm cùng dải dưới: tạm ẩn tag. */
+.fa-fam:hover:has(.fa-fam-ticks) .fa-fam-foot { visibility: hidden; }

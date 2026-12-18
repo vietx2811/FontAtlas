@@ -23,7 +23,7 @@ describe('Google Fonts tags in the sidebar', () => {
     expect(chips()).toEqual(['Menu']);
     const group = screen.getByTestId('tags-google');
     expect(group.getAttribute('aria-expanded')).toBe('false');
-    expect(group.textContent).toContain('Google Fonts');
+    expect(group.textContent).toContain('Có sẵn');
     expect(group.textContent).toContain('2');
     fireEvent.click(group);
     expect(chips()).toEqual(['Menu', 'Vintage', 'Scotch']);

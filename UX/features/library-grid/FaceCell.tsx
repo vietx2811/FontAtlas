@@ -245,7 +245,6 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
               {fields.includes('variable') && row.isVariable && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="face-variable">VAR</span></Tooltip>}
               <ReasonBadge reasons={reasons} reasonNames={reasonNames} />
             </span>
-            <CardTagChips tags={fields.includes('tags') ? chips : []} />
           </div>
         </div>
         <CompareWithSource row={row} />
@@ -270,6 +269,7 @@ function FaceCellImpl({ row, url, px, w = 10, text, selected, mode, blobs, loade
               onLoad={() => { setImgShown(url); setState('ready'); }} onError={() => setState('error')} />
           )}
         </div>
+        <div className="fa-fam-foot"><CardTagChips tags={fields.includes('tags') ? chips : []} /></div>
       </div>
     );
   }

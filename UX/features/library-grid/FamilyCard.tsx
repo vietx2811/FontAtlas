@@ -185,7 +185,6 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
             {fields.includes('variable') && card.axes.length > 0 && <Tooltip label={t('view.var.tip')}><span className="fa-fmt" data-testid="family-variable">VAR</span></Tooltip>}
           </span>
           {!fields.includes('style') && styleCount}
-          <CardTagChips tags={fields.includes('tags') ? tags.filter(x => !x.isClass) : []} />
         </div>
       </div>
       {onToggleFavorite && (
@@ -202,6 +201,7 @@ export function FamilyCard({ card, preview, sample, tagNames = NO_NAMES, filtere
           : <span key={font ? (variation ? font.family : fontId(font)) : ''} className="fa-fam-sample" dir="auto" lang={sampleSetOf(sample ?? '')?.lang} data-fade={ghost?.key === keyId || undefined} style={font && variation ? { fontVariationSettings: variation } : undefined}><GreyMissing text={font ? sample || t('fam.sample') : card.family} family={font?.family ?? null} weight={font?.weight ?? 400} italic={font?.italic} /></span>}
         {!error && ghost?.key === keyId && <span className="fa-fam-ghost" data-testid="family-ghost" aria-hidden="true" data-text={sample || t('fam.sample')} style={fontStyleOf(ghost.font)} />}
       </div>
+      <div className="fa-fam-foot"><CardTagChips tags={fields.includes('tags') ? tags.filter(x => !x.isClass) : []} /></div>
       {stops.length > 1 && (
         <>
           <div className="fa-fam-ticks" aria-hidden="true">{stops.map((_, i) => <i key={i} data-on={i === scrub.index || undefined} />)}</div>

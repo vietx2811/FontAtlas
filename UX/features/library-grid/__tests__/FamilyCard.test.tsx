@@ -56,9 +56,10 @@ describe('FamilyCard', () => {
     expect(el.querySelector('.fa-fam-preview')).not.toBeNull();
     expect(el.querySelector('.fa-fam-head > .fa-fam-name')).not.toBeNull();
     expect(el.querySelector('.fa-fam-head > .fa-fam-info')).not.toBeNull();
-    expect(el.querySelector('.fa-fam-foot')).toBeNull(); // không còn chân thẻ
+    expect(el.querySelector('.fa-fam-foot')).not.toBeNull(); // hàng tag riêng ở góc dưới trái
+    expect(el.querySelector('.fa-fam-head .fa-fam-tags')).toBeNull(); // tag không còn nằm ở dòng info
   });
-  it('dòng info: số kiểu · style · tag + class (một hàng, +n khi dư); dòng tên chỉ có chấm + tên', async () => {
+  it('dòng info: số kiểu · style; tag ở hàng riêng dưới chữ mẫu (một hàng, +n khi dư); dòng tên chỉ có chấm + tên', async () => {
     const names = new Map([[1, 'Brand'], [2, 'Một tag có tên rất dài không xuống dòng'], [3, 'Menu']]);
     render(<FamilyCard card={card({ tagIds: [1, 2, 3] })} preview={preview} tagNames={names} filteredTags={new Set([3])} onToggleActive={() => {}} />);
     const tags = screen.getAllByTestId('card-tag').map(e => e.textContent);
@@ -67,8 +68,12 @@ describe('FamilyCard', () => {
     expect(screen.getAllByTestId('card-tag')[0].getAttribute('tabindex')).toBe('0'); // chip phân loại
     expect(screen.getByTestId('card-tags-more').textContent).toBe('+1'); // tag dài
     const info = screen.getByTestId('family-card').querySelector('.fa-fam-info')!;
-    const order = [screen.getByTestId('family-count'), screen.getByTestId('family-style'), screen.getByTestId('card-tags')];
+    const order = [screen.getByTestId('family-count'), screen.getByTestId('family-style')];
     expect(order.every(x => info.contains(x))).toBe(true);
+    const foot = screen.getByTestId('family-card').querySelector('.fa-fam-foot')!;
+    expect(foot.contains(screen.getByTestId('card-tags'))).toBe(true);
+    expect(info.contains(screen.getByTestId('card-tags'))).toBe(false);
+    expect(screen.getByTestId('family-card').querySelector('.fa-fam-preview')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // dưới chữ mẫu
     order.slice(1).forEach((x, i) => expect(order[i].compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
     expect(screen.getByTestId('family-active').closest('.fa-fam-name')!.firstElementChild).toBe(screen.getByTestId('family-active')); // chấm đứng đầu dòng tên
     expect(info.contains(screen.getByTestId('family-active'))).toBe(false); // dòng info không có chấm

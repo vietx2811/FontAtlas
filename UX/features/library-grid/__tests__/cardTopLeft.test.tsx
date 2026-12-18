@@ -19,10 +19,11 @@ describe('card extras stay in the top-left cluster', () => {
   const face = (r: never) => <FaceCell row={r} url={null} px={64} text="Ag" selected={false} mode="img" blobs={{} as never} loader={null} onSelect={() => {}} />;
   const familyCard = (c: object = {}, tagNames = new Map([[1, 'Brand']])) => <FamilyCard card={{ ...(card as object), ...c } as never} preview={async () => null} tagNames={tagNames} />;
 
-  it('family card: style text first, then the classification chip, then badges, then user tags', () => {
+  it('family card: style text first, then the classification chip, then badges; user tags sit in the bottom-left row', () => {
     useCardFields.getState().set(['style', 'tags', 'license', 'variable']);
     const { container } = render(familyCard());
-    expect(order(container)).toEqual(['fa-fam-lead', 'fa-fam-class', 'fa-fam-badges', 'card-tags']);
+    expect(order(container)).toEqual(['fa-fam-lead', 'fa-fam-class', 'fa-fam-badges']);
+    expect(container.querySelector('.fa-fam-foot .fa-fam-tags')).not.toBeNull();
     const lead = container.querySelector('.fa-fam-lead')!;
     expect([...lead.children].map(c => c.getAttribute('data-testid'))).toEqual(['family-count', 'family-style']);
     expect(container.querySelector('.fa-fam-class')!.textContent).toBe('Serif');

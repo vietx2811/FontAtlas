@@ -1,42 +1,41 @@
-// Khối "Google Fonts tags" ở panel chi tiết: chỉ đọc, tách khỏi Tags của người dùng.
+// Khối "Tags" ở panel chi tiết: tag của người dùng rồi tag có sẵn, cùng kiểu chip, không ghi nguồn.
 import { useEffect, useState } from 'react';
 import type { Api, FaceKeyDto } from '../../api';
 import type { GfFaceTagsDto } from '../../bindings';
-import { GF_TAG_GROUPS, pickGfTags } from '../../features/gf-tags/gfTags';
+import { pickGfTags } from '../../features/gf-tags/gfTags';
 import { t } from '../../i18n';
+import { userTagsFirst } from '../../store/tags';
 import { GfTagTip } from '../ui/GfTagTip';
 import { NoteMark } from '../ui/noteMark';
-import { Tooltip } from '../ui/Tooltip';
 import './gfTagBlock.css';
 
 export function GfTagBlock({ api, face }: { api: Api; face: FaceKeyDto }): React.JSX.Element | null {
   const { hashHex, faceIndex } = face;
   const id = `${hashHex}:${faceIndex}`;
-  const [got, setGot] = useState<{ id: string; data: GfFaceTagsDto | null } | null>(null);
+  const [got, setGot] = useState<{ id: string; data: GfFaceTagsDto | null; mine: readonly string[] } | null>(null);
   useEffect(() => {
     let alive = true;
-    api.gfFaceTags({ hashHex, faceIndex }).then(data => { if (alive) setGot({ id, data }); }, () => { if (alive) setGot(null); });
+    // Một khối "Tags": tag của bạn (kể cả tag nhập từ FEX) rồi tag có sẵn của họ font; lỗi một nguồn thì vẫn hiện nguồn kia.
+    Promise.all([api.gfFaceTags({ hashHex, faceIndex }).catch(() => null), api.tagsOf({ hashHex, faceIndex }).catch(() => [])])
+      .then(([data, mine]) => { if (alive) setGot({ id, data, mine: userTagsFirst(mine).filter(x => x.source !== 'google').map(x => x.name) }); });
     return () => { alive = false; };
   }, [api, id, hashHex, faceIndex]);
   // Kết quả của face trước không được hiện dưới tên face mới.
-  const data = got?.id === id ? got.data : null;
-  const tags = data ? pickGfTags(data.tags) : [];
-  if (!data || !tags.length) return null;
+  const cur = got?.id === id ? got : null;
+  const data = cur?.data ?? null;
+  const catalogue = data ? pickGfTags(data.tags) : [];
+  const mine = cur?.mine ?? [];
+  if (!mine.length && !catalogue.length) return null;
   return (
     <section className="fa-gftb" data-testid="gf-tags">
       <div className="fa-gftb-head">
-        <Tooltip label={t('gft.title.tip')}><h3 tabIndex={0}>{t('gft.title')}</h3></Tooltip>
-        {!data.exact && <NoteMark kind="info" inline testId="gft-likely" text={t('gft.likely')} />}
+        <h3>{t('gft.title')}</h3>
+        {data && !data.exact && catalogue.length > 0 && <NoteMark kind="info" inline testId="gft-likely" text={t('gft.likely')} />}
       </div>
-      {GF_TAG_GROUPS.map(g => {
-        const mine = tags.filter(tag => g.tags.some(x => x.path === tag.path));
-        return mine.length ? (
-          <div key={g.id} className="fa-gftb-row" data-gft-group={g.id}>
-            <Tooltip label={t(`gft.group.${g.id}.tip`)}><span tabIndex={0}>{t(`gft.group.${g.id}`)}</span></Tooltip>
-            <ul>{mine.map(tag => <li key={tag.path}><GfTagTip tag={tag}><span tabIndex={0}>{tag.label}</span></GfTagTip></li>)}</ul>
-          </div>
-        ) : null;
-      })}
+      <ul className="fa-gftb-list">
+        {mine.map(name => <li key={`u:${name}`}><span data-testid="detail-tag">{name}</span></li>)}
+        {catalogue.map(tag => <li key={tag.path}><GfTagTip tag={tag}><span tabIndex={0} data-testid="detail-tag">{tag.label}</span></GfTagTip></li>)}
+      </ul>
     </section>
   );
 }

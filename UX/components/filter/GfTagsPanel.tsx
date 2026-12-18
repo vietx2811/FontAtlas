@@ -6,6 +6,7 @@ import { GF_TAG_GROUPS, type GfGroupId, type GfTag } from '../../features/gf-tag
 import { t, tn, formatNumber } from '../../i18n';
 import { useScanStore } from '../../store/scan';
 import { toMetadataQuery, useUiStore } from '../../store/ui';
+import { useTagsStore } from '../../store/tags';
 import { GfTagTip } from '../ui/GfTagTip';
 import { NoteMark } from '../ui/noteMark';
 import { classTermKey, TermTip } from '../ui/terms';
@@ -54,8 +55,38 @@ export function GfHiddenNote({ n }: { n: number | null }): React.JSX.Element | n
   return <p className="fa-gft-hidden" data-testid="gft-hidden"><NoteMark kind="warn" inline text={t('gft.hidden.tip', { n: formatNumber(n) })} /><span>{tn('gft.hidden.line', { n })}</span></p>;
 }
 
+/** Tag của người dùng (kể cả tag nhập từ FEX): cùng kiểu chip với tag có sẵn; số = số face gắn tag. Tag sinh tự động từ danh mục không lặp ở đây (nằm ở ba cột kia). */
+function MineColumn(): React.JSX.Element | null {
+  const all = useTagsStore(s => s.tags);
+  const selected = useUiStore(s => s.filters.tagIds);
+  const mine = all.filter(x => x.source !== 'google');
+  if (!mine.length) return null;
+  const toggle = (id: number) => {
+    const { filters, setFilters } = useUiStore.getState();
+    const next = filters.tagIds?.includes(id) ? filters.tagIds.filter(x => x !== id) : [...(filters.tagIds ?? []), id];
+    const { tagIds: _, ...rest } = filters;
+    setFilters(next.length ? { ...rest, tagIds: next } : rest);
+  };
+  return (
+    <section data-testid="mine-tags">
+      <h4><Tooltip label={t('gft.mine.tip')}><span tabIndex={0}>{t('gft.mine')}</span></Tooltip></h4>
+      <div className="fa-gft-chips">
+        {mine.map(x => {
+          const on = !!selected?.includes(x.id);
+          return (
+            <button key={x.id} type="button" className="fa-gft-chip" data-testid={`mytag-${x.id}`} aria-pressed={on} onClick={() => toggle(x.id)}>
+              <span>{x.name}</span><span className="fa-gft-n">{formatNumber(x.faceCount ?? 0)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function GfTagsPanel({ api }: { api: Api }): React.JSX.Element {
   const selected = useUiStore(s => s.filters.gfTags);
+  const hasMine = useTagsStore(s => s.tags.some(x => x.source !== 'google'));
   const counts = useGfTagCounts(api);
   const hiddenNoData = useGfUntagged(api, !!selected?.length);
   const seasonalOn = tagsOf('seasonal').some(tag => selected?.includes(tag.path));
@@ -86,7 +117,8 @@ export function GfTagsPanel({ api }: { api: Api }): React.JSX.Element {
     <>
       {!!selected?.length && <GfHiddenNote n={hiddenNoData} />}
       {counts?.size === 0 && !selected?.length && <p className="fa-gft-empty" data-testid="gft-empty">{t('gft.empty')}</p>}
-      <div className="fa-gft-cols">
+      <div className="fa-gft-cols" data-mine={hasMine || undefined}>
+        <MineColumn />
         <section><GroupTitle id="feeling" />{chips(tagsOf('feeling'))}</section>
         <section>
           <GroupTitle id="style" />

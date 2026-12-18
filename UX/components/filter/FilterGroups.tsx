@@ -198,7 +198,7 @@ export function FilterGroups({ api, count }: { api: Api; count: number | null })
       <span className="fa-sr-only" role="status" data-testid="fbar-announce">{announced}</span>
       {open && (
         <FilterPopover key={open} bar={bar} anchor={`[data-group="${isOut(open) ? 'overflow' : open}"]`} inside=".fa-fgroups" testId="group-popover" type={open}
-          label={open.startsWith('pin:') ? typeLabel(open.slice(4)) : t(LABEL[open as GroupId])} width={open.startsWith('pin:') ? 300 : WIDTH[open as GroupId]} onClose={close}
+          label={open.startsWith('pin:') ? typeLabel(open.slice(4)) : t(LABEL[open as GroupId])} width={open.startsWith('pin:') ? 300 : open === 'google' && tags.some(x => x.source !== 'google') ? 1080 : WIDTH[open as GroupId]} onClose={close}
           footer={open.startsWith('pin:') ? undefined : chips.length ? (
             <div className="fa-fg-footer">
               {chips.some(c => groupOfChip(c.id) === open) ? <ul className="fa-fg-active" aria-label={t('fgrp.active')} data-testid="group-active">

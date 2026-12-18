@@ -153,11 +153,11 @@ describe('Top Bar một hàng', () => {
     await mount();
     expect(btn('overflow').textContent).toBe('» 1');
     expect(btn('google').dataset.shrunk).toBe('true');
-    expect(btn('google').getAttribute('aria-label')).toBe('Google tags');
-    expect(btn('google').getAttribute('title')).toBe('Lọc theo tag Google Fonts');
+    expect(btn('google').getAttribute('aria-label')).toBe('Tags');
+    expect(btn('google').getAttribute('title')).toBe('Lọc theo tag');
     set({ gfTags: ['/Expressive/Calm'] });
     await settle();
-    expect(btn('google').getAttribute('aria-label')).toBe('Google tags 1');
+    expect(btn('google').getAttribute('aria-label')).toBe('Tags 1');
     expect(btn('google').querySelector('.fa-fg-n')!.textContent).toBe('1');
   });
 
