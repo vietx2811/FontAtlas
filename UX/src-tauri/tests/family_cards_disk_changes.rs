@@ -82,7 +82,8 @@ fn reopening_after_each_change_never_shows_old_cards() {
     library::add_to_collection(&st, set.id, &faces(&st)[..1]).unwrap();
     drop(st);
 
-    let changes: Vec<(&str, bool, Box<dyn Fn(&Arc<AppState>)>)> = vec![
+    type Change<'a> = (&'static str, bool, Box<dyn Fn(&Arc<AppState>) + 'a>);
+    let changes: Vec<Change<'_>> = vec![
         ("thêm font", true, Box::new(|st| { sources::add_source(st, b.to_str().unwrap()).unwrap(); })),
         ("yêu thích", true, Box::new(|st| library::set_favorite(st, &faces(st)[0], true).unwrap())),
         ("tag người dùng", true, Box::new(|st| {
