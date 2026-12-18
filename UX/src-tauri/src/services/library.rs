@@ -1,4 +1,5 @@
 //! Lệnh thư viện: truy vấn lưới, yêu thích, collection, tag, lỗi nạp, kiểu trong họ.
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use fontatlas_store::{FaceQuery, Store, StoreError};
@@ -148,7 +149,7 @@ fn sync_for_query(state: &AppState, q: &FaceQueryDto) -> Result<(), CmdError> {
     // nhãn tính cách của họ Google Fonts cũng ghi cùng lượt khớp này
     let by_dim = q.personality.as_ref().is_some_and(|p| !p.is_empty())
         || matches!(q.sort, SortKeyDto::Sincerity | SortKeyDto::Excitement | SortKeyDto::Competence | SortKeyDto::Sophistication | SortKeyDto::Ruggedness);
-    if !q.gf_tags.is_empty() || !q.designers.is_empty() || !q.classes.is_empty() || !q.subclasses.is_empty() || by_dim {
+    if !q.gf_tags.is_empty() || !q.designers.is_empty() || !q.classes.is_empty() || !q.subclasses.is_empty() || by_dim || personality_word(q).is_some() {
         crate::services::gf_tags::sync(state)?;
     }
     Ok(())
@@ -156,7 +157,26 @@ fn sync_for_query(state: &AppState, q: &FaceQueryDto) -> Result<(), CmdError> {
 
 pub fn query_faces(state: &AppState, q: &FaceQueryDto) -> Result<FacePageDto, CmdError> {
     sync_for_query(state, q)?;
-    query_faces_within(state, q, None)
+    let q = by_personality_word(state, q)?;
+    query_faces_within(state, &q, None)
+}
+
+/// Ô tìm kiếm là một từ tính cách ("thô ráp", "rugged") mà không font nào mang tên đó → lọc theo chiều ấy.
+/// Lưới, nhóm family và các phép đếm cùng đi qua đây để thấy một tập face.
+fn by_personality_word<'a>(state: &AppState, q: &'a FaceQueryDto) -> Result<Cow<'a, FaceQueryDto>, CmdError> {
+    let Some(dim) = personality_word(q) else { return Ok(Cow::Borrowed(q)) };
+    if !raw_face_keys(state, q)?.is_empty() {
+        return Ok(Cow::Borrowed(q));
+    }
+    let mut by_word = q.clone();
+    by_word.text = None;
+    by_word.personality.get_or_insert_with(Vec::new).push(dim);
+    Ok(Cow::Owned(by_word))
+}
+
+fn personality_word(q: &FaceQueryDto) -> Option<crate::dto::personality::PersonalityDimDto> {
+    let dim = fontatlas_core::personality::dim_of_word(q.text.as_deref()?)?;
+    crate::dto::personality::PersonalityDimDto::from_key(dim)
 }
 
 /// Danh sách hãng hoặc người thiết kế kèm số family trong tập thoả các bộ lọc khác; `search` không phân biệt hoa thường, dấu.
@@ -254,6 +274,10 @@ pub(crate) fn query_faces_ranked(state: &AppState, q: &FaceQueryDto, ranked: &[(
 
 /// Các nhóm family của truy vấn (cùng bộ lọc/scope với `query_faces`), theo đúng thứ tự `query_faces` với `groupByFamily`.
 pub fn family_groups(state: &AppState, q: &FaceQueryDto) -> Result<Vec<FamilyGroupDto>, CmdError> {
+    if personality_word(q).is_some() {
+        crate::services::gf_tags::sync(state)?;
+    }
+    let q = &*by_personality_word(state, q)?;
     let scope = scope_of(state, q)?;
     let sq = to_store_query(q);
     let groups = state.with_store(|s| Ok(s.family_groups(&sq, scope.as_deref())?))?;
@@ -500,7 +524,11 @@ pub(crate) fn matching_keys(
     state: &AppState,
     q: &FaceQueryDto,
 ) -> Result<std::collections::HashSet<fontatlas_index::FaceKey>, CmdError> {
-    Ok(raw_face_keys(state, q)?
+    if personality_word(q).is_some() {
+        crate::services::gf_tags::sync(state)?;
+    }
+    let q = by_personality_word(state, q)?;
+    Ok(raw_face_keys(state, &q)?
         .into_iter()
         .map(|(h, i)| fontatlas_index::FaceKey { hash: blake3::Hash::from(h).to_hex().to_string(), index: i })
         .collect())
@@ -509,7 +537,8 @@ pub(crate) fn matching_keys(
 /// Như `matching_keys` cho thẻ họ: khoá thô, kèm các bước đồng bộ dữ liệu dẫn xuất như `query_faces`.
 pub(crate) fn matching_face_keys(state: &AppState, q: &FaceQueryDto) -> Result<std::collections::HashSet<([u8; 32], u32)>, CmdError> {
     sync_for_query(state, q)?;
-    Ok(raw_face_keys(state, q)?.into_iter().collect())
+    let q = by_personality_word(state, q)?;
+    Ok(raw_face_keys(state, &q)?.into_iter().collect())
 }
 
 fn raw_face_keys(state: &AppState, q: &FaceQueryDto) -> Result<Vec<([u8; 32], u32)>, CmdError> {

@@ -238,3 +238,52 @@ impl GfLabels {
         &self.validated
     }
 }
+
+const WORDS_JSON: &str = include_str!("../../../resources/personality-words.json");
+
+#[derive(Deserialize)]
+struct WordsFile {
+    format: u32,
+    words: BTreeMap<String, String>,
+}
+
+/// Từ khoá (đã gập hoa/thường, dấu, đ) → chiều tính cách.
+static WORDS: LazyLock<HashMap<String, &'static str>> = LazyLock::new(|| {
+    let f: WordsFile = serde_json::from_str(WORDS_JSON).expect("personality-words.json nhúng trong app");
+    assert_eq!(f.format, 1, "personality-words.json: định dạng không hỗ trợ");
+    f.words.iter().map(|(w, d)| (fold_word(w), dim_key(d).expect("personality-words.json: chiều lạ"))).collect()
+});
+
+fn fold_word(s: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    s.trim().to_lowercase().replace('đ', "d").nfd().filter(|c| !('\u{300}'..='\u{36f}').contains(c)).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Cả ô tìm kiếm là một từ tính cách (EN/VI, không phân biệt hoa thường và dấu) → chiều của nó. Chỉ nhận khớp nguyên cụm.
+pub fn dim_of_word(text: &str) -> Option<&'static str> {
+    WORDS.get(&fold_word(text)).copied()
+}
+
+#[cfg(test)]
+mod word_tests {
+    use super::*;
+
+    #[test]
+    fn whole_box_words_map_to_a_dimension_ignoring_case_and_marks() {
+        assert_eq!(dim_of_word("thô ráp"), Some("ruggedness"));
+        assert_eq!(dim_of_word("  THO RAP "), Some("ruggedness"));
+        assert_eq!(dim_of_word("Rugged"), Some("ruggedness"));
+        assert_eq!(dim_of_word("honest"), Some("sincerity"));
+        assert_eq!(dim_of_word("thô"), None);
+        assert_eq!(dim_of_word("rough draft"), None);
+        assert_eq!(dim_of_word(""), None);
+    }
+
+    #[test]
+    fn every_listed_word_resolves_to_its_own_dimension() {
+        let f: WordsFile = serde_json::from_str(WORDS_JSON).unwrap();
+        for (w, d) in &f.words {
+            assert_eq!(dim_of_word(w), Some(dim_key(d).unwrap()), "{w}");
+        }
+    }
+}
