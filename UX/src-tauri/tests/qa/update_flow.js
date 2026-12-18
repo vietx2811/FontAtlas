@@ -102,6 +102,8 @@
   const attempt = async c => { try { await inv(c); return null; } catch (e) { return e && e.code ? e.code : String(e && e.message || e); } };
   try {
     let s = null; for (let i = 0; i < 150 && !s; i++) { try { s = await status(); } catch (e) { await sleep(200); } }
+    // update_status chạy được trước khi kho mở xong, còn set_setting (log) thì chưa: chờ đọc được settings rồi mới làm bước đầu.
+    for (let i = 0; i < 150; i++) { try { await inv('get_setting', { key: 'ui.qa.ready' }); break; } catch (e) { await sleep(200); } }
     if (['ui', 'skip1', 'skip2', 'skip3'].includes(MODE)) { await uiFlow(); return; }
     if (s.currentVersion === NEW) { await log('relaunched-new-version', MODE === 'good', s); await log('done', true); return; }
     await log('start-old-version', s.currentVersion === OLD && s.phase !== 'disabled', s);
