@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý của Font Atlas được ghi ở đây.
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/). Số phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/).
 Thuật ngữ typo giữ nguyên tiếng Anh, giống trong app.
 
-## [1.0.0] — 2026-12-17
+## [1.0.0] — 2026-12-18
 
 ### Tiếng Việt
 #### Thanh bên mới
