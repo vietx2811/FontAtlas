@@ -5,7 +5,7 @@ use crate::dto::family_cards::{FamilyCardDto, FamilyViDto};
 use crate::dto::langs::{LangModeDto, LangFilterDto};
 use crate::dto::library::{FaceQueryDto, ViFilterDto};
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct CardFacts {
     pub weights: Vec<u16>,
     pub italic: bool,

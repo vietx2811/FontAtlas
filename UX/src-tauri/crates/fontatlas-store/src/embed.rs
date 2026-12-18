@@ -137,7 +137,7 @@ impl Store {
 
     /// API người dùng: ghi `user.db`.
     pub fn set_setting(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
-        self.conn.execute("INSERT OR REPLACE INTO u.settings(key,value) VALUES (?1,?2)", [key, value])?;
+        self.conn.execute("INSERT INTO u.settings(key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value])?;
         Ok(())
     }
 

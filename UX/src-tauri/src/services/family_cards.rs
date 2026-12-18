@@ -484,6 +484,7 @@ pub(crate) struct Built {
     facts: HashMap<String, CardFacts>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct CardMeta {
     id: String,
     /// Chữ thường, khoá xếp theo tên.
@@ -591,7 +592,15 @@ struct Cached {
     /// Lúc dựng xong, và dựng mất bao lâu.
     at: std::time::Instant,
     cost: std::time::Duration,
+    /// Dấu bền lấy trước khi dựng; `None` = đã lưu đĩa (hoặc đọc từ đĩa lên).
+    unsaved: Option<String>,
+    /// Đọc từ đĩa lúc chỉ mục phân loại chưa nạp xong: khi nó tới mà dấu bền vẫn vậy thì giữ thẻ.
+    awaiting_index: Option<String>,
 }
+
+/// Chỉ thử đọc đĩa một lần mỗi tiến trình: sau `invalidate()` thì dựng lại.
+static DISK_TRIED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+mod disk;
 
 // Đang quét thì dấu đổi theo từng lô file: thư viện lớn mà dựng lại mỗi lượt hỏi thì tìm kiếm mất hàng giây.
 // Lượt dựng đắt (>= SLOW) thì trả bản cũ, làm mới nền theo nhịp thưa (>= REFRESH và >= 10 lần giá dựng).
@@ -731,6 +740,13 @@ pub fn warm_in_background(state: &Arc<AppState>) {
     }
 }
 
+/// Chỉ cho test: quên đệm trong bộ nhớ như vừa mở lại app.
+#[doc(hidden)]
+pub fn forget_memory_for_test() {
+    invalidate();
+    DISK_TRIED.store(false, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// Chỉ cho test: chạy tay một nhịp nền (app thật: luồng làm ấm).
 #[doc(hidden)]
 pub fn tick_for_test(state: &AppState) -> Result<(), CmdError> {
@@ -757,6 +773,7 @@ fn refresh_tick(state: &AppState, warming: bool) -> Result<(), CmdError> {
             crate::boot_trace::done("dựng thẻ (làm ấm)", t);
         }
     }
+    save_tick(state);
     Ok(())
 }
 
@@ -821,6 +838,9 @@ pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
     if let Some(v) = hit(&now) {
         return Ok(v);
     }
+    if let Some(v) = now.as_ref().and_then(|now| adopt(state, now)) {
+        return Ok(v);
+    }
     // trước khoá BUILDING: lượt hỏi không phải chờ lượt làm mới nền
     if let Some((v, _)) = now.as_ref().and_then(|now| stale(state, now)) {
         return Ok(v);
@@ -831,18 +851,70 @@ pub(crate) fn build_cards(state: &AppState) -> Result<Arc<Built>, CmdError> {
     if let Some(v) = hit(&now) {
         return Ok(v);
     }
+    if let Some(v) = now.as_ref().and_then(|now| from_disk(state, now)) {
+        return Ok(v);
+    }
     build_and_store(state, now)
+}
+
+/// Lượt đầu của tiến trình: dùng thẻ đã lưu nếu dữ liệu y nguyên.
+fn from_disk(state: &AppState, now: &Stamp) -> Option<Arc<Built>> {
+    if DISK_TRIED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return None;
+    }
+    let key = disk::key(state)?;
+    let t = std::time::Instant::now();
+    let (built, cost) = disk::load(state, &key)?;
+    crate::boot_trace::done("đọc thẻ đã lưu", t);
+    let built = Arc::new(built);
+    let awaiting_index = now.bundle.is_none().then_some(key);
+    *CACHE.lock().ok()? = Some(Cached { stamp: now.clone(), built: built.clone(), at: std::time::Instant::now(), cost, unsaved: None, awaiting_index });
+    Some(built)
+}
+
+/// Chỉ mục phân loại nạp xong sau khi đã đọc thẻ từ đĩa: giữ thẻ nếu dấu bền vẫn vậy.
+fn adopt(state: &AppState, now: &Stamp) -> Option<Arc<Built>> {
+    let key = CACHE.lock().ok()?.as_ref()?.awaiting_index.clone()?;
+    now.bundle.as_ref()?;
+    let same = disk::key(state).is_some_and(|k| k == key);
+    let mut g = CACHE.lock().ok()?;
+    let c = g.as_mut()?;
+    c.awaiting_index = None;
+    same.then(|| {
+        c.stamp = now.clone();
+        c.built.clone()
+    })
+}
+
+/// Lưu bản đang đệm khi nó đắt, đủ phân loại và còn đúng dữ liệu. Chạy ở luồng nền.
+fn save_tick(state: &AppState) {
+    use std::sync::atomic::Ordering::SeqCst;
+    if scanning(state) || !CACHE.lock().is_ok_and(|g| g.as_ref().is_some_and(|c| c.unsaved.is_some())) {
+        return;
+    }
+    let Some(now) = stamp(state).filter(|s| s.bundle.is_some()) else { return };
+    let take = CACHE.lock().ok().and_then(|mut g| {
+        let c = g.as_mut()?;
+        if c.stamp != now || c.cost < std::time::Duration::from_millis(SLOW_MS.load(SeqCst)) {
+            return None;
+        }
+        Some((c.unsaved.take()?, c.cost, c.built.clone()))
+    });
+    if let Some((key, cost, built)) = take {
+        disk::save(state, &key, cost, &built);
+    }
 }
 
 /// Dựng rồi cất vào đệm; người gọi đang giữ `BUILDING`, dấu lấy trước khi dựng.
 fn build_and_store(state: &AppState, now: Option<Stamp>) -> Result<Arc<Built>, CmdError> {
     BUILDS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let key = disk::key(state);
     let t = std::time::Instant::now();
     let v = Arc::new(build_cards_uncached(state)?);
     if let Some(stamp) = now
         && let Ok(mut g) = CACHE.lock()
     {
-        *g = Some(Cached { stamp, built: v.clone(), at: std::time::Instant::now(), cost: t.elapsed() });
+        *g = Some(Cached { stamp, built: v.clone(), at: std::time::Instant::now(), cost: t.elapsed(), unsaved: key, awaiting_index: None });
     }
     Ok(v)
 }
